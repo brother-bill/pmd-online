@@ -7,6 +7,7 @@ import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
 import type { DueStoryBeat } from '../app/features/story/lib/story-director';
 import { runStoryMoment } from '../app/features/story/lib/story-director';
 import type { StoryCampaignsRecord } from '../app/features/story/lib/story-record';
+import type { JirachiWeekState } from '../app/features/story/lib/jirachi-week';
 import { emptyCampaignsRecord } from '../app/features/story/lib/story-record';
 
 /**
@@ -20,8 +21,18 @@ import { emptyCampaignsRecord } from '../app/features/story/lib/story-record';
  * `beats` is the save's truth state: seeded from `held`, grown by `played`,
  * and what a stand-in's `storyState.hasBeat` should read. The scheduling
  * record persists across moments, as the save's does, so patience counts.
+ *
+ * `clock` is what `jirachiWeek()` and `clockReading()` answer: the Week as
+ * it stands (null, no Act 2, unless a spec sets one) and today's game day.
+ * Both are plain fields a spec moves between calls.
  */
-export function fakeStoryDirector(options: { held?: string[]; cleared?: string[] } = {}) {
+export function fakeStoryDirector(
+    options: { held?: string[]; cleared?: string[]; week?: JirachiWeekState | null; today?: string } = {},
+) {
+    const clock: { week: JirachiWeekState | null; today: string } = {
+        week: options.week ?? null,
+        today: options.today ?? '2026-12-06',
+    };
     const beats = new Set(options.held ?? []);
     const cleared = new Set(options.cleared ?? []);
     const moments: StoryMoment[] = [];
@@ -30,6 +41,9 @@ export function fakeStoryDirector(options: { held?: string[]; cleared?: string[]
         moments,
         beats,
         cleared,
+        clock,
+        jirachiWeek: vi.fn(async (): Promise<JirachiWeekState | null> => clock.week),
+        clockReading: vi.fn(() => ({ today: clock.today, source: 'local' as const })),
         moment: vi.fn(async (moment: StoryMoment, owned: () => boolean = () => true): Promise<StoryMomentAnswer> => {
             if (!owned()) return { due: null, nudgeKeys: [] };
             moments.push(moment);

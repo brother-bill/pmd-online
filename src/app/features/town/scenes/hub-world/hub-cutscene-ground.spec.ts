@@ -21,8 +21,8 @@ import type { RewardSceneContext } from '../../../story/lib/reward-scene';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { playCharterScene } from './charter-cutscene';
 import type { CharterContext } from './charter-cutscene';
-import { playJirachiDay } from './jirachi-week-cutscene';
-import type { JirachiWeekContext } from './jirachi-week-cutscene';
+import { playFestivalPush, playJirachiDay } from './jirachi-week-cutscene';
+import type { FestivalPushContext, JirachiWeekContext } from './jirachi-week-cutscene';
 import { playVignetteBell } from './vignette-bell-cutscene';
 import type { VignetteBellContext } from './vignette-bell-cutscene';
 import { gateTriggerHolds } from './square-layout';
@@ -83,6 +83,12 @@ const SCENES: Record<string, { stages: boolean; still?: true; play: (ctx: Record
     'Jirachi day 3 (Chime)': { stages: true, play: ctx => playJirachiDay(3, ctx as unknown as JirachiWeekContext) },
     'Jirachi day 5 (Whiscash)': { stages: true, play: ctx => playJirachiDay(5, ctx as unknown as JirachiWeekContext) },
     'Jirachi day 6': { stages: true, play: ctx => playJirachiDay(6, ctx as unknown as JirachiWeekContext) },
+    // Jirachi stirs on the stone where the sleeper lay, and never walks.
+    'Jirachi day 4 due: the festival push': {
+        stages: true,
+        still: true,
+        play: ctx => playFestivalPush(ctx as unknown as FestivalPushContext),
+    },
     'A1-6 the bell vignette': { stages: true, play: ctx => playVignetteBell(ctx as unknown as VignetteBellContext) },
 };
 
