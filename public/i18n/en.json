@@ -2726,6 +2726,12 @@
                         "4": "Wake me if anything's scary. Or pretty. Zzz…"
                     },
                     "heal": "Fwah. There. Don't tell anyone I'm nice."
+                },
+                "festival_offer": {
+                    "title": "The Lantern Festival",
+                    "body": "Jirachi says the lanterns go up over the pond at the Landing tonight. Walk down there now?",
+                    "yes": "Go to the Landing",
+                    "no": "Not yet"
                 }
             },
             "sea": {
