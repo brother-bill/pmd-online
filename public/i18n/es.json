@@ -3122,7 +3122,9 @@
                 "fed": "¡{{name}} se comió {{item}}! Su CI subió {{amount}}.",
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
-                "took": "Has recuperado {{item}}."
+                "took": "Has recuperado {{item}}.",
+                "named": "{{species}} ahora se llama {{name}}.",
+                "unnamed": "{{name}} vuelve a llamarse {{species}}."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -7657,7 +7659,7 @@
                 "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
                 "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
                 "muzzled": "No puede comer. La barriga sigue bajando.",
-                "exposed": "Descubierto: ya no atraviesa las paredes.",
+                "exposed": "Descubierto: los movimientos de tipo Normal y Lucha lo alcanzan, y ya no atraviesa las paredes.",
                 "invisible": "Los enemigos no pueden elegirlo como objetivo.",
                 "magnetRise": "Los movimientos de tipo Tierra pasan por debajo.",
                 "whiffer": "Sus movimientos y ataques aciertan solo un {{percent}}% de las veces.",
@@ -7873,6 +7875,10 @@
                         "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
                         "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
+                        "iron-fist": "Puño Férreo con un puñetazo: ×{{factor}} = {{value}}.",
+                        "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
+                        "sniper": "Francotirador con un golpe crítico: ×{{factor}} = {{value}}.",
+                        "dry-skin": "Piel Seca contra Fuego: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
@@ -9258,6 +9264,26 @@
                 "control": "Un nombre de equipo no puede llevar algunos de esos caracteres.",
                 "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
             }
+        },
+        "nickname": {
+            "action": "Mote",
+            "title": "Ponle mote a {{species}}",
+            "body": "Dale a {{species}} un nombre propio. Tu equipo lo llamará así en todas partes: en la pantalla del equipo, en las mazmorras y en la historia.",
+            "label": "Mote",
+            "count": "{{n}} / {{max}}",
+            "hint": "Hasta {{max}} caracteres. Déjalo vacío para volver a llamarlo {{species}}.",
+            "keyboard": "Teclado en pantalla",
+            "hideKeyboard": "Ocultar el teclado",
+            "save": "Guardar mote",
+            "clear": "Quitar mote",
+            "cancel": "Cancelar",
+            "saveFailed": "No se pudo guardar el mote. Inténtalo otra vez.",
+            "refusal": {
+                "long": "Demasiado largo: {{max}} caracteres como máximo.",
+                "control": "Un mote no puede llevar algunos de esos caracteres.",
+                "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
+            },
+            "species_line": "Especie: {{species}}"
         },
         "hub_menu": {
             "bag": "Bolsa",
@@ -17087,6 +17113,7 @@
                 "shield-dust": "¡{{ability}} de {{name}} lo protegió del efecto secundario!",
                 "movement-speed-up": "¡{{ability}} de {{name}} aumentó su velocidad de movimiento!",
                 "hydration": "¡{{ability}} de {{name}} se llevó sus problemas!",
+                "healed-by": "¡{{ability}} de {{name}} le devolvió {{amount}} PS!",
                 "suction-cups": "¡{{ability}} de {{name}} lo mantuvo pegado al suelo!",
                 "sticky-hold": "¡{{name}} tropezó, pero su {{ability}} no soltó nada!",
                 "unburden": "¡{{ability}} de {{name}} aceleró su paso!",

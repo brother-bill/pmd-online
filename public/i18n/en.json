@@ -4851,7 +4851,9 @@
                 "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
-                "took": "Took the {{item}} back."
+                "took": "Took the {{item}} back.",
+                "named": "{{species}} is now called {{name}}.",
+                "unnamed": "{{name}} is called {{species}} again."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -9397,7 +9399,7 @@
                 "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
-                "exposed": "Seen: no longer walks through walls.",
+                "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",
                 "invisible": "Enemies cannot pick it as a target.",
                 "magnetRise": "Ground-type moves pass underneath.",
                 "whiffer": "Its moves and attacks land only {{percent}}% as often.",
@@ -9612,6 +9614,10 @@
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
+                        "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
+                        "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
+                        "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
+                        "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
@@ -11002,6 +11008,26 @@
                 "control": "A team name can't contain some of those characters.",
                 "filtered": "The Guild won't register that name. Try another."
             }
+        },
+        "nickname": {
+            "action": "Nickname",
+            "title": "Nickname {{species}}",
+            "body": "Give {{species}} a name of its own. Your team will call it that everywhere: on the team screen, in the dungeon and in the story.",
+            "label": "Nickname",
+            "count": "{{n}} / {{max}}",
+            "hint": "Up to {{max}} characters. Leave it empty to call it {{species}} again.",
+            "keyboard": "On-screen keyboard",
+            "hideKeyboard": "Hide the keyboard",
+            "save": "Save nickname",
+            "clear": "Clear nickname",
+            "cancel": "Cancel",
+            "saveFailed": "The nickname couldn't be saved. Try again.",
+            "refusal": {
+                "long": "Too long: {{max}} characters at most.",
+                "control": "A nickname can't contain some of those characters.",
+                "filtered": "The Guild won't register that name. Try another."
+            },
+            "species_line": "Species: {{species}}"
         },
         "hub_menu": {
             "rank": "{{rank}} Rank",
@@ -17445,6 +17471,7 @@
                 "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
                 "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
                 "hydration": "{{name}}'s {{ability}} washed its troubles away!",
+                "healed-by": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
                 "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
                 "unburden": "{{name}}'s {{ability}} quickened its step!",

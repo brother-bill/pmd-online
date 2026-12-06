@@ -2582,6 +2582,20 @@ export const BALANCE = {
         tangledFeetEvasionStages: 2,
         /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
         rainDishRegenScalar: 0.5,
+        /**
+         * Ice Body (hail) and Dry Skin (rain): scale on the natural-regen
+         * interval, four times as often. EoS raises those holders' regen
+         * fourfold in their weather (Bulbapedia, both abilities' Mystery
+         * Dungeon sections: 0.5% to 2% of max HP a turn for Dry Skin).
+         */
+        iceBodyRegenScalar: 0.25,
+        /** Iron Fist (punching moves) and Reckless (recoil moves): EoS's ×1.5. */
+        ironFistScalar: 1.5,
+        recklessScalar: 1.5,
+        /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
+        drySkinFireScalar: 1.5,
+        /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
+        sniperCritScalar: 2,
         /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
         pressureExtraPp: 1,
         /** Bad Dreams: flat HP per turn off each sleeper in reach — our pick. */
@@ -3196,6 +3210,15 @@ export const BALANCE = {
      * price (one belly per tile dug).
      */
     wallBreakBellyCost: 1,
+    /**
+     * How many tiles longer an open route may be before an Absolute Mover
+     * ally digs the shorter one instead, on its way to the leader or a foe
+     * (owner 2026-12-06: allies break walls on their follow path). 0 would
+     * dig whenever digging is shorter at all, which riddles a floor with
+     * tunnels a step or two long; a few tiles keeps a partner in the
+     * corridors it can walk and still lets it cut through a real detour.
+     */
+    allyWallBreakDetourTiles: 4,
     /**
      * Belly drained each turn a walker spends inside a wall. Explorers of Sky
      * charges 5; this starts lower, at 2, as the owner's brief allows, and can

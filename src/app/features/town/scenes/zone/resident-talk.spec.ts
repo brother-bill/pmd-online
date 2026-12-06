@@ -29,7 +29,7 @@ function harness(pick: 'swap' | 'stay', opts: { joins?: boolean } = {}) {
         residentTalk: false,
         dialogBusy: false,
         scene: { isActive: () => true },
-        storyState: { speciesName: (name: string) => name },
+        storyState: { speciesName: (name: string) => name, memberName: (entry: { species: string }) => entry.species },
         storyText: (key: string) => key,
         interactableClockDay: () => 'day-1',
         campSync: { markDirty: vi.fn() },

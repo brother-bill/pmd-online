@@ -1,4 +1,5 @@
 import type { PmdRosterEntry } from '../../../../../../core/services/database/database.service';
+import { validNickname } from '../../../../../../shared/lib/team/pokemon-nickname';
 import type { PartyInviteOutcome } from '../../../../../multiplayer/services/party-invite.service';
 import type { PresenceLocation } from '../../../../../../shared/config/scene-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
@@ -28,7 +29,7 @@ export interface SettingOutMember {
     /** The species whose portrait the card shows; null for an invite (no face yet). */
     readonly species: string | null;
     readonly shiny: boolean;
-    /** A player's name for a peer or an invitee; '' for your own Pokémon. */
+    /** A player's name for a peer or an invitee; your own Pokémon's nickname, or ''. */
     readonly name: string;
     readonly level: number | null;
     /** "Lv 12", or "Lv 12 → Lv 8 (capped)" under the first-clear cap. */
@@ -141,7 +142,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                         id: leader.id,
                         species: leader.species,
                         shiny: !!leader.shiny,
-                        name: '',
+                        name: validNickname(leader.nickname) ?? '',
                         level: leader.level,
                         state: 'you',
                         goes: true,
@@ -177,7 +178,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                         id: member.id,
                         species: member.species,
                         shiny: !!member.shiny,
-                        name: '',
+                        name: validNickname(member.nickname) ?? '',
                         level: member.level,
                         state: member.partySlot === 0 ? 'leader' : 'ally',
                         goes: true,

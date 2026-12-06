@@ -8,6 +8,7 @@ import {
     signal,
     type OnDestroy,
 } from '@angular/core';
+import { entityName } from '../../lib/turn-system/log-ref';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
@@ -311,11 +312,11 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             [species]="ally.speciesName"
                             [shiny]="!!ally.isShiny"
                             [down]="ally.stats.hp <= 0" />
-                        <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ ally.speciesName }}</span>
+                        <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ nameOf(ally) }}</span>
                         <span
                             class="mini-track"
                             role="img"
-                            [attr.aria-label]="miniLabel(ally.speciesName, ally.stats.hp, ally.stats.maxHp, ally.stats.hp <= 0)"
+                            [attr.aria-label]="miniLabel(nameOf(ally), ally.stats.hp, ally.stats.maxHp, ally.stats.hp <= 0)"
                             ><span
                                 class="mini-fill"
                                 [attr.data-tone]="hpTone(ally.stats.hp, ally.stats.maxHp)"
@@ -353,7 +354,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             <app-dungeon-hud-name-row
                                 class="ally-name"
                                 [attr.id]="'dhud-card-' + ally.id"
-                                [name]="ally.speciesName"
+                                [name]="nameOf(ally)"
                                 [level]="ally.stats.level"
                                 [shiny]="!!ally.isShiny"
                                 [mega]="!!ally.megaForme"
@@ -365,7 +366,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                                 [max]="ally.stats.maxHp"
                                 [label]="
                                     t('dungeon.hud.ally_hp_aria', {
-                                        name: ally.speciesName,
+                                        name: nameOf(ally),
                                         hp: ally.stats.hp,
                                         max: ally.stats.maxHp,
                                     })
@@ -1239,6 +1240,9 @@ export class PartySidebarComponent implements OnDestroy {
 
     /** Is this floor an arena? Drives the whole sparring read below. */
     protected readonly sparring = computed(() => this.floorSync.match() !== null);
+
+    /** What this client calls a party member: its nickname, else its species (`entityName`). */
+    protected readonly nameOf = entityName;
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));

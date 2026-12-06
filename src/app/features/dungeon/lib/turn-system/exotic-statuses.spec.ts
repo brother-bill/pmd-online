@@ -727,6 +727,9 @@ describe('Whiffer (Smokescreen)', () => {
             isPlayer: true,
             moves: ['Tackle', 'Aerial Ace', 'Smokescreen'],
         });
+        // Guts alone: Machop's other ability, No Guard, would ignore the
+        // accuracy Whiffer takes off (EoS), which is not this spec's subject.
+        delete attacker.stats.secondAbility;
         const target = makeEntity({ id: 'enemy-0', speciesName: 'Rattata', position: { x: 2, y: 1 } });
         return { attacker, target, ...makeContext([attacker, target]) };
     }

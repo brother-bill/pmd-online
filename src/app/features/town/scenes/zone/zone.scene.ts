@@ -37,6 +37,7 @@ import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambi
 import { ZoneNight, type ZoneNightReport } from './zone-night';
 import { ZoneLamps } from './zone-lamps';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
@@ -185,7 +186,7 @@ export class ZoneScene extends DistrictScene {
     protected override promptLabel(key: string): string {
         if (key.startsWith(RESIDENT_KEY)) {
             const entry = this.residents?.entry(key.slice(RESIDENT_KEY.length));
-            return entry ? this.storyText('story.camp.resident.label', { name: entry.species }) : '';
+            return entry ? this.storyText('story.camp.resident.label', { name: pokemonName(entry) }) : '';
         }
         return super.promptLabel(key);
     }
@@ -219,9 +220,11 @@ export class ZoneScene extends DistrictScene {
             // later: a flicker on screen, and a gap the camp e2e read as
             // the end of the talk (base-camps, run 41164509719).
             await this.storySay.hold(async () => {
+                // The player's own Pokémon, so its nickname when it has one.
+                const residentName = this.storyState.memberName(entry);
                 const speaker = {
                     dexNo: entry.dexNo,
-                    name: this.storyState.speciesName(entry.species),
+                    name: residentName,
                     emotion: 'Happy',
                     ...(entry.shiny ? { variant: { shiny: true } } : {}),
                 };
@@ -230,18 +233,18 @@ export class ZoneScene extends DistrictScene {
                 const greeting = 1 + (hashString(`${entry.id}:${this.interactableClockDay()}`) % CAMP_TALK_LINES);
                 const options = [
                     ally
-                        ? { key: 'swap', label: this.storyText('story.camp.resident.swap', { ally: ally.species }) }
+                        ? { key: 'swap', label: this.storyText('story.camp.resident.swap', { ally: pokemonName(ally) }) }
                         : { key: 'join', label: this.storyText('story.camp.resident.join') },
                     { key: 'stay', label: this.storyText('story.camp.resident.stay') },
                 ];
                 const answer = await this.sayStory([
-                    { text: this.storyText(`story.camp.talk.${greeting}`, { name: entry.species }), speaker },
-                    { text: this.storyText('story.camp.resident.offer', { name: entry.species }), speaker, choice: { id: 'camp-resident', options } },
+                    { text: this.storyText(`story.camp.talk.${greeting}`, { name: residentName }), speaker },
+                    { text: this.storyText('story.camp.resident.offer', { name: residentName }), speaker, choice: { id: 'camp-resident', options } },
                 ]);
                 if (!this.scene.isActive() || this.residents !== residents) return;
                 const pick = answer['camp-resident'];
                 if (pick !== 'join' && pick !== 'swap') {
-                    await this.sayStory([{ text: this.storyText('story.camp.resident.stayed', { name: entry.species }), speaker }]);
+                    await this.sayStory([{ text: this.storyText('story.camp.resident.stayed', { name: residentName }), speaker }]);
                     return;
                 }
                 if (pick === 'swap' && ally) await this.save.moveToStorage(ally.id);
@@ -254,7 +257,7 @@ export class ZoneScene extends DistrictScene {
                 }
                 this.campSync.markDirty();
                 residents.remove(entry.id);
-                await this.sayStory([{ text: this.storyText('story.camp.resident.joined', { name: entry.species }), speaker: { ...speaker, emotion: 'Joyous' } }]);
+                await this.sayStory([{ text: this.storyText('story.camp.resident.joined', { name: residentName }), speaker: { ...speaker, emotion: 'Joyous' } }]);
             });
         } finally {
             if (!joined) release();
