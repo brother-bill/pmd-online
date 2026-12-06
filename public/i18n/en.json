@@ -3262,7 +3262,8 @@
                 "1": "The treasure box contained...",
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "4": "Well alrighty then...",
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -6775,7 +6776,7 @@
                 },
                 "super": {
                     "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "desc": "The story-well's depths. Rarer Pokémon bite more often, and shiny ones twice as often.",
                     "gate": "Return all of Whiscash's lines and land 100 catches"
                 }
             },
@@ -6799,6 +6800,7 @@
                 "unlocked": "Unlocked",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
+                "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
                 "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
@@ -6831,8 +6833,7 @@
                     "common": "Common",
                     "uncommon": "Uncommon",
                     "rare": "Rare",
-                    "veryRare": "Very rare",
-                    "legendary": "Legendary"
+                    "veryRare": "Very rare"
                 },
                 "phase": {
                     "starting": "Preparing your line…",
@@ -11451,7 +11452,8 @@
             "boost-gold": "Gold",
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
-            "unknown-dungeon": "the dungeon"
+            "unknown-dungeon": "the dungeon",
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
         },
         "reward": {
             "thanks": {
@@ -17212,6 +17214,9 @@
                 "missing": "There's no {{item}} left there to use.",
                 "unusable": "The {{item}} can't be used here."
             }
+        },
+        "boss-reward": {
+            "given": "Its gift went to your first clear. Nothing glints here this time."
         }
     },
     "species": {
@@ -17501,11 +17506,13 @@
                 "rescue-away": "{{name}} was whisked to safety!",
                 "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
                 "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "deliver-ask-left-in-bag": "{{name}}: \"My {{item}}? Yours stayed at home: your bag was too full to carry it. Make room in your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stored": "{{name}}: \"My {{item}}? Yours is back in Kangaskhan storage. Only your bag comes into a dungeon. Withdraw it into your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stuck": "{{name}}: \"That {{item}} is stuck to your bag! A Cleanse Orb would free it. I'll wait right here.\"",
                 "deliver-declined": "{{name}}: \"Not yet? That's fine. Step away and come back when you're ready.\"",
                 "deliver-given": "You gave the {{item}} to {{name}}.",
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
+                "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",

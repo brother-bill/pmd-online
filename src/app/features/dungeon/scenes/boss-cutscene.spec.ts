@@ -1,7 +1,9 @@
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../story/lib/story-script';
 import type { StoryScriptCast } from '../../story/lib/story-script';
-import { bossCutsceneCast, playBossIntro } from './boss-cutscene';
+import { vi } from 'vitest';
+import { bossCutsceneCast, payStoryReward, playBossIntro, playBossOutro } from './boss-cutscene';
+import { GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
 import type { BossCutsceneContext } from './boss-cutscene';
 
 /**
@@ -86,5 +88,81 @@ describe('playBossIntro with a swapped leader', () => {
         expect(said.some(l => l.speaker?.dexNo === ORIGINAL.hero.dexNo)).toBe(false);
         expect(heroLines[0].text).toContain('player=Riolu');
         expect(heroLines[0].text).toContain('partner=Eevee');
+    });
+});
+
+describe('playBossOutro: the life savings pay on the first clear only (owner 2026-12-06)', () => {
+    function outroCtx(owed: boolean | undefined) {
+        const script = new StoryScript(trans, bossCutsceneCast(null, LEADER));
+        const batches: string[][] = [];
+        const awardMoney = vi.fn();
+        const sfx = { play: vi.fn(() => Promise.resolve()) };
+        const ctx = {
+            director: noop(),
+            music: noop(),
+            sfx,
+            player: {
+                sprite: {},
+                turnLocked: false,
+                cinematicWalkTo: () => Promise.resolve(),
+                face: () => undefined,
+            },
+            playerDexNo: LEADER.dexNo,
+            boss: { species: 'Bidoof', dexNo: 399 },
+            dungeonId: 'tiny-woods',
+            script,
+            say: async (lines: (string | StoryLine)[]) => {
+                batches.push(lines.map(l => (typeof l === 'string' ? l : l.text)));
+                return {};
+            },
+            spawnLoneBoss: async () => ({ destroy: () => undefined, sprite: {} }),
+            placeGoldenChest: async () => ({ destroy: () => undefined }),
+            awardMoney,
+            ...(owed === undefined ? {} : { storyRewardOwed: () => owed }),
+            walkAlliesTo: async () => undefined,
+            walkInTarget: { x: 5, y: 5 },
+            bossTile: { x: 5, y: 2 },
+        } as unknown as BossCutsceneContext;
+        return { ctx, batches, awardMoney, sfx };
+    }
+
+    const chestBatch = (batches: string[][]) => batches.find(b => b[0]?.startsWith('story.guardian.chest.1'));
+
+    it('pays 1,000 and shows the savings on the first clear', async () => {
+        const { ctx, batches, awardMoney, sfx } = outroCtx(true);
+        await playBossOutro(ctx);
+        expect(awardMoney).toHaveBeenCalledWith(1000);
+        expect(sfx.play).toHaveBeenCalledWith('DUN_Money');
+        expect(chestBatch(batches)?.[1]).toContain('story.guardian.chest.3');
+    });
+
+    it('pays nothing on a later clear: the box is empty, in the same number of lines', async () => {
+        const first = outroCtx(true);
+        await playBossOutro(first.ctx);
+        const later = outroCtx(false);
+        await playBossOutro(later.ctx);
+        expect(later.awardMoney).not.toHaveBeenCalled();
+        expect(later.sfx.play).not.toHaveBeenCalledWith('DUN_Money');
+        const chest = chestBatch(later.batches);
+        expect(chest?.[1]).toContain(GUARDIAN_CHEST_EMPTY_KEY);
+        expect(chest?.join(' ')).not.toContain('story.guardian.chest.3');
+        expect(later.batches.map(b => b.length)).toEqual(first.batches.map(b => b.length));
+    });
+
+    it('a stand-in context with no answer reads as owed (the boss floor gates the money itself)', async () => {
+        const { ctx, awardMoney } = outroCtx(undefined);
+        await playBossOutro(ctx);
+        expect(awardMoney).toHaveBeenCalledWith(1000);
+    });
+});
+
+describe('payStoryReward', () => {
+    it('pays and answers true while owed, and touches nothing otherwise', () => {
+        const owed = { awardMoney: vi.fn(), storyRewardOwed: () => true };
+        expect(payStoryReward(owed, 1000)).toBe(true);
+        expect(owed.awardMoney).toHaveBeenCalledWith(1000);
+        const paid = { awardMoney: vi.fn(), storyRewardOwed: () => false };
+        expect(payStoryReward(paid, 1000)).toBe(false);
+        expect(paid.awardMoney).not.toHaveBeenCalled();
     });
 });

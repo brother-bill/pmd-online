@@ -1139,8 +1139,8 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'Whoever lands it gets full experience.' },
-        { label: 'The partner', detail: 'Gets half.' },
+        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -1716,7 +1716,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'The Pokémon that lands a knockout gets full experience and its partner half, and a level-up can teach a move.',
+            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1732,6 +1732,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
             ], diagram: EXPERIENCE_STEPS,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -2087,7 +2088,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [
                 'Your best rod is used. The Good Rod comes with more catches or team rank. The Super Rod comes with more catches and a story event.',
-                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. Legendaries need the Super Rod and a dungeon clear.`,
+                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod.`,
+            ] },
+            { title: 'What bites', paragraphs: [
+                'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
+                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower.`,
+                'Legendary and mythical Pokémon never bite.',
             ] },
         ],
     },

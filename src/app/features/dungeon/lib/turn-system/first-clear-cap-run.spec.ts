@@ -147,9 +147,12 @@ describe('a capped body earning XP', () => {
         );
     });
 
-    it('earns at the level it fights at: the same yield as a native Lv 20 body', async () => {
+    it('earns for the Pokémon its XP is banked to: the same award as the real, uncapped body', async () => {
+        // EoS has no receiver scaling (doc 01 "EXP"); the award is converted
+        // at the REAL total it lands in, so the cap neither inflates nor
+        // shrinks what the real Pokémon earns.
         const capped = makeEngine(bodyStats(CAP));
-        const native = makeEngine(bodyStats(null, { level: CAP, xp: xpForLevel(CAP) }));
+        const native = makeEngine(bodyStats(null));
         const cappedBefore = capped.playerAdapter.stats.xp!;
         const nativeBefore = native.playerAdapter.stats.xp!;
 

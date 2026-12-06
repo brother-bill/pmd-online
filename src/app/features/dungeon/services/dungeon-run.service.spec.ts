@@ -12,7 +12,7 @@ import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
-import { dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { bossLevel, dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
@@ -40,20 +40,22 @@ describe('DungeonRunService', () => {
         // Regen rebalance 2026-07-15: floors span DL..DL+4 (was DL−2..DL+2)
         // Tiny Woods is three regular floors (PMD's 3F, 2026-10-26), and the
         // ramp is proportional, so floor 3 is the top of the band. The opening
-        // ease (2026-12-02, `BALANCE.openingFloorLevelEase`) takes one level
-        // off each of its floors: the ramp's 3 / 5 / 7 spawn at 2 / 4 / 6.
-        expect(service.enemyLevelFor(1)).toBe(2);
-        expect(service.enemyLevelFor(2)).toBe(4);
-        expect(service.enemyLevelFor(3)).toBe(6);
-        expect(service.bossLevel()).toBe(8);
+        // ease (`BALANCE.openingFloorLevelEase`, Explorers of Sky's Beach Cave
+        // since 2026-12-06) spawns the ramp's 3 / 5 / 7 at 1 / 2 / 2, and the
+        // Bidoof pair stands at Team Skull's Koffing, Lv 6, not the ramp's 8.
+        expect(service.enemyLevelFor(1)).toBe(1);
+        expect(service.enemyLevelFor(2)).toBe(2);
+        expect(service.enemyLevelFor(3)).toBe(2);
+        expect(service.bossLevel()).toBe(6);
     });
 
-    it('keeps the plain ramp on every dungeon the opening ease does not name', () => {
-        const frosty = getDungeonByIndex(2)!;
-        service.startRun(frosty);
-        for (let floor = 1; floor <= frosty.floors; floor++) {
-            expect(service.enemyLevelFor(floor)).toBe(enemyLevelForFloor(dungeonLevel(frosty.index), floor, frosty.floors));
+    it('keeps the plain ramp and boss on every dungeon the opening ease does not name', () => {
+        const thunder = getDungeonByIndex(3)!;
+        service.startRun(thunder);
+        for (let floor = 1; floor <= thunder.floors; floor++) {
+            expect(service.enemyLevelFor(floor)).toBe(enemyLevelForFloor(dungeonLevel(thunder.index), floor, thunder.floors));
         }
+        expect(service.bossLevel()).toBe(bossLevel(dungeonLevel(thunder.index)));
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {
