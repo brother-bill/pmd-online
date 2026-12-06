@@ -455,6 +455,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
+    swapsBehind: 'teammate swap',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */

@@ -57,6 +57,12 @@ export interface PartyStrikeResolution {
     defeats: string[];
     /** PP the owner still owes past its own cast (Pressure, No-Charger). */
     extraPp: { moveName: string; amount: number }[];
+    /**
+     * Volt Switch traded the attacker's tile with this teammate player's (the
+     * host's own peer id when it was the host's leader). Nobody moved here:
+     * `FloorHost.resolvedStrike` orders both steps behind the strike.
+     */
+    swapWith?: string;
 }
 
 /**
@@ -120,6 +126,8 @@ function resolveOnStream(
     // tile): recorded here, applied by `applyOwnStrikeSelf`.
     let bellyAfter: number | undefined;
     let warp = false;
+    // Volt Switch's partner: both tiles are their owners', ordered by the host.
+    let swapWith: string | undefined;
     const hp = watchHp(mirror.stats);
     // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
     const logEnds = new Map<CombatResult, number>();
@@ -148,6 +156,16 @@ function resolveOnStream(
         warpEntity: entity => {
             if (entity !== mirror) return host.warpEntity?.(entity) ?? false;
             warp = true;
+            return true;
+        },
+        swapTeammates: (user, mate) => {
+            if (user !== mirror) return host.swapTeammates?.(user, mate) ?? false;
+            const partner = mate.isRemotePeer
+                ? (mate as RemotePeerEntity).peerId
+                : mate.isPlayer ? options.localPeerId : undefined;
+            // One trade an action: a second swing would only trade back.
+            if (partner === undefined || swapWith !== undefined) return false;
+            swapWith = partner;
             return true;
         },
         // The owner's PP tracker, not ours: report it, spend nothing here.
@@ -250,7 +268,7 @@ function resolveOnStream(
     const defeats = strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),
     );
-    return { direction, confused, strikes, self, log, defeats, extraPp };
+    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
 }
 
 /**
