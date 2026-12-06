@@ -342,7 +342,7 @@ test('the CLI skips the worker step for a build without one, and refuses a dist 
 test('the deploy build writes stats.json and runs the guard after ng build', () => {
     const pkg = JSON.parse(readFileSync(join(APP_ROOT, 'package.json'), 'utf8'));
     assert.match(pkg.scripts.build, /\bng build && node scripts\/boot-js\.mjs(?: && |$)/);
-    assert.ok(chainedScripts(pkg.scripts.test).includes('test:boot-js'));
+    assert.ok(chainedScripts(pkg.scripts['test:full']).includes('test:boot-js'));
     const angular = JSON.parse(readFileSync(join(APP_ROOT, 'angular.json'), 'utf8'));
     const build = angular.projects['pmd-online'].architect.build;
     assert.equal(build.defaultConfiguration, 'production');

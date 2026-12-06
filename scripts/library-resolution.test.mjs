@@ -147,7 +147,9 @@ test('no script runs a library freshness guard or reaches above this root', () =
     }
     // ng build itself runs under scripts/e2e-build.mjs's exit watchdog (#3563).
     assert.match(scripts['e2e:build'], /^(NODE_OPTIONS="[^"]*" )?node scripts\/e2e-build\.mjs$/);
-    assert.ok(chainedScripts(scripts['test']).includes('test:library-resolution'));
+    // `test` is turbo over `test:full` (turbo.json); `test:full` is the chain.
+    assert.equal(scripts['test'], 'node scripts/turbo-run.mjs test:full --');
+    assert.ok(chainedScripts(scripts['test:full']).includes('test:library-resolution'));
 });
 
 test('angular.json writes and reads only under this root', () => {
@@ -175,7 +177,7 @@ test('package.json pins the toolchain it installs itself', () => {
     for (const name of [
         '@angular/build', '@angular/cli', '@angular/compiler-cli', '@angular/language-service', 'typescript', 'vitest',
         '@vitest/coverage-v8', 'jsdom', 'eslint', '@eslint/js', 'typescript-eslint', 'angular-eslint', 'eslint-config-prettier',
-        '@playwright/test', 'playwright', 'http-server', 'tslib', '@types/node', 'prettier',
+        '@playwright/test', 'playwright', 'http-server', 'tslib', '@types/node', 'prettier', 'turbo',
     ]) {
         assert.ok(manifest.devDependencies[name], `devDependencies: ${name}`);
     }
@@ -186,8 +188,8 @@ test('package.json pins the toolchain it installs itself', () => {
 test('pnpm-workspace.yaml is this root, over the nested libraries it compiles', () => {
     const workspace = text('pnpm-workspace.yaml');
     const packages = [...workspace.split(/^packages:\n/m)[1].matchAll(/^\s+- '([^']+)'/gm)].map(m => m[1]);
+    // The root is pnpm's without being listed; listed, turbo sees it twice.
     assert.deepEqual(packages, [
-        '.',
         'libs/kit/ngx-ui',
         'libs/kit/ngx-utils',
         'libs/kit/ngx-auth',
