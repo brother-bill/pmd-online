@@ -141,10 +141,13 @@ stop because their buttons say where the end is (§2.5).
   out) and `quickItemPage` cuts the page on show, padded with empty cells.
   The phone keeps its own bar (doc 69 H10): the strip still folds away
   there.
-- **‹ › at each side, a "2/3" count under ›**, disabled at the ends, named
-  "Previous items" / "Next items", each tooltip naming its key and pad
-  button ("Next items (Page Down or Right trigger (RT))"). They are
-  `libGameBtn`s at least 24 CSS px wide and a slot tall.
+- **‹ › at each side, a "2/3" count centered under the slots**, disabled
+  at the ends, named "Previous items" / "Next items", each tooltip naming
+  its key and pad button ("Next items (Page Down or Right trigger (RT))").
+  They are `libGameBtn`s at least 24 CSS px wide and a slot tall, level
+  with each other: the count has a row of its own, so it never pushes one
+  arrow out of line (owner 2026-12-06; it sat under › at first). The count
+  is text, not a target, at no less than the HUD's 12px rendered floor.
 - **Pages snap.** No free scroll and no drag, so Shift+1-8 always press the
   eight cells on show, and each slot's name carries its key on this page
   ("Oran Berry, 3, Shift + 1").
