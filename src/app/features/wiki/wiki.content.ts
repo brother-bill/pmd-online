@@ -45,6 +45,10 @@ import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-s
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
+import { commas, listAnd, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import {
+    EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
+} from './wiki-treasure.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -57,24 +61,8 @@ const TYPES: readonly TypeName[] = [
 ];
 const gen = pmdGenerations.get(9);
 
-/** `a, b and c`: a list as a sentence says it. */
-function listAnd(items: readonly string[]): string {
-    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
-function percent(fraction: number): string {
-    return `${Math.round(fraction * 1000) / 10}%`;
-}
-
-const commas = (n: number): string => n.toLocaleString('en');
-
-/** A `[min, max]` turn count as the wiki says it: "7 to 12", or "6" when fixed. */
-const turnSpan = ([min, max]: readonly [number, number]): string => (min === max ? String(min) : `${min} to ${max}`);
-
-const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
 /** A link to another section of this page. */
-const section = (id: string, label: string): WikiLink => ({ label, href: `/wiki#${id}` });
+const section = wikiSection;
 
 // ─── Battle ───
 
@@ -1245,7 +1233,7 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
 // ─── Shiny Pokémon ───
 
 /** `1 in 256`: a chance said the way players count shiny odds. */
-export const oneIn = (chance: number): string => `1 in ${commas(Math.round(1 / chance))}`;
+export { oneIn };
 
 /** The Colosseum's per-bout shiny shares, first bout to the Final. */
 const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
@@ -1285,11 +1273,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('battle', 'Grid battles with the Mystery Dungeon type chart and damage math.'),
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
+                section(TREASURE_SECTION_ID, 'Keys, sealed chambers and deposit boxes, with the odds of each find.'),
                 section('traps', 'Traps, and the Wonder Tile.'),
             ] },
             { title: 'Story and team', links: [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
                 section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
+                section(EVOLUTION_SECTION_ID, 'Evolution at the Luminous Spring, Eevee’s eight paths, and where evolution items come from.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
                 section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
                 section('shiny', 'Shiny Pokémon: the odds, and every way to get one.'),
@@ -1297,7 +1287,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'With other players', links: [
                 section('multiplayer', 'Co-op parties, rescues and Zosma, the public town.'),
-                section('trading-rescues', 'Trading with your party, and Pelipper’s Trade Post.'),
+                section('trading-rescues', 'Trading with your party, and Pelipper’s Trade Post: what each can carry.'),
             ] },
             { title: 'Town and home', links: [
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
@@ -1704,13 +1694,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     : 'The dungeon camera zooms for everyone right now.',
             ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
-            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.' },
+            difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
+            links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
-                'A Key opens one sealed staircase. Keys are found on floors, rarely, and never sold.',
+                'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
                 'Carry a deposit box out of the dungeon and Xatu in the square opens it for free. Inside is one item from the box’s tier, from a Max Reviver Seed up to a Mega stone. He will not open it if your bag is full.',
             ], table: KEY_BOX_TABLE,
-            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.' },
+            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.',
+            links: [section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds')] },
             { title: 'Crafting materials and tools', paragraphs: [
                 'A material is crafting stock: wood, string, ore and the like. A tool is kept and never used up. The Watering Can is the tool for watering flowers.',
                 'Neither is found on a dungeon floor or listed at the Trade Post. Both go to home storage. A material can be traded to a friend in your party; a tool cannot.',
@@ -1718,6 +1710,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'Materials and tools exist only in PMD Online. See Crafting for what they make.' },
         ],
     },
+    TREASURE_SECTION,
     {
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
@@ -1750,9 +1743,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'Evolving keeps your moves, experience and party slot.',
-            ], difference: 'Trade and friendship evolutions use a Luminous Ribbon instead.' },
+            ], difference: 'Trade and friendship evolutions use a Luminous Ribbon instead.',
+            links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
         ],
     },
+    EVOLUTION_SECTION,
     {
         id: 'recruitment', title: 'Recruitment & IQ',
         summary: 'Recruit the Pokémon you beat, and feed Gummis for IQ skills.',
@@ -2190,7 +2185,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'trading-rescues', title: 'Trading & the Trade Post',
         summary: 'Hand items to a friend in your party, or buy and sell at Pelipper’s Post.',
-        sources: ['src/app/shared/lib/items/item-trade.ts', 'src/app/features/town/services/market.service.ts'],
+        sources: [
+            'src/app/shared/lib/items/item-trade.ts',
+            'src/app/features/town/services/market.service.ts',
+            'src/app/shared/lib/items/treasure-rates.ts',
+        ],
         topics: [
             { title: 'Trading in your party', paragraphs: [
                 `Open Play Together and press Trade beside a party member. Each of you puts up to ${BALANCE.trade.maxRows} different items from your bag on the table and presses Ready. Any change clears both Readys.`,
@@ -2203,6 +2202,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only goods in your Vault trade here: starters, partners, raid prizes and what you bought at the Post. Bag items cannot be listed. Withdrawing moves a good into your save for good.',
                 `Your open listings are limited by rank, from ${stallSlotsForTier(RANK_TIERS[0].tier)} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)}.`,
             ], difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },
+            ...TRADE_VS_POST_TOPICS,
         ],
     },
     {
