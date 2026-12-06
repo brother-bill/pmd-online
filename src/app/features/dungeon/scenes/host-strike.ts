@@ -120,6 +120,7 @@ export function resolveHostedStrike(
         defeats: resolution.defeats,
         hitDelayMs: intent.hitDelayMs,
         animMs: intent.animMs,
+        ...(resolution.swapWith !== undefined ? { swapWith: resolution.swapWith } : {}),
     };
 }
 

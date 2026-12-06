@@ -282,6 +282,64 @@ export function importStallOdds(itemId: string): number {
     return rows / (max - min + 1) / pool;
 }
 
+// ─── where one item comes from ───
+
+/** One deposit box that can hold an item, and where that box turns up. */
+export interface ItemSourceBox {
+    boxId: string;
+    tier: DepositBoxTier;
+    /** The box is floor loot (an item tile can be one). */
+    onFloors: boolean;
+    /** A sealed chamber can hold the box, at some depth. */
+    inChambers: boolean;
+}
+
+/**
+ * Every place `itemId` can come from, read off the same odds as the table
+ * below: a place is listed exactly when its odds for the item are above
+ * zero, so the Luminous Spring's "where to find it" (player reports
+ * 2026-12-04) and the published odds cannot disagree after a retune.
+ */
+export interface ItemSources {
+    /** Loose on a dungeon floor. */
+    floor: boolean;
+    /** The dungeons whose evolution stalls can stock it, in table order. */
+    stallDungeons: readonly string[];
+    /** The boxes that can hold it once Xatu opens them, in `DEPOSIT_BOXES` order. */
+    boxes: readonly ItemSourceBox[];
+    /** The green Kecleon counter in town can list it (some days). */
+    greenCounter: boolean;
+    /** Pelipper's Import stall can list it (some days). */
+    importStall: boolean;
+}
+
+const sourcesCache = new Map<string, ItemSources>();
+
+export function itemSources(itemId: string): ItemSources {
+    const cached = sourcesCache.get(itemId);
+    if (cached) return cached;
+    const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
+    const band = stallBandOf(itemId);
+    const sources: ItemSources = {
+        floor: floorItemTileOdds(itemId) > 0,
+        stallDungeons: band && evolutionStallOdds(itemId, band) > 0 ? evolutionStallDungeons(band) : [],
+        boxes: DEPOSIT_BOXES.filter(box => boxPrizeOdds(box.id, itemId) > 0).map(box => ({
+            boxId: box.id,
+            tier: box.tier,
+            onFloors: floorItemTileOdds(box.id) > 0,
+            inChambers:
+                BALANCE.sealedChamberChance > 0 &&
+                (chamberBoxOdds(box.id, shallowLevel) > 0 || chamberBoxOdds(box.id, deepLevel) > 0),
+        })),
+        // Membership, not `greenCounterOdds`: the odds are a quadrature, and
+        // a row with a positive weight among the candidates has odds above zero.
+        greenCounter: dailyShopCandidates('items').some(([key, pricing]) => key === itemId && pricing.shopWeight > 0),
+        importStall: importStallOdds(itemId) > 0,
+    };
+    sourcesCache.set(itemId, sources);
+    return sources;
+}
+
 // ─── the table ───
 
 /** The rank tiers a player can hold, for the counter odds that depend on one. */

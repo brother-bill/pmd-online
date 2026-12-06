@@ -181,6 +181,62 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         );
     });
 
+    it('logs each share with what is left to the next level', async () => {
+        const { engine, playerAdapter, grid, store } = makeEngine();
+        const ally = makeAlly(grid);
+
+        await engine.awardSharedExperience(QUARRY, 2);
+
+        // Discord request 2026-12-05: the line says the EXP gained AND how
+        // far the next level still is, for the leader and the ally alike.
+        const next = xpForLevel(LEADER_LEVEL + 1);
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.exp.gained-next',
+            expect.objectContaining({
+                amount: expectedGain(LEADER_LEVEL, true),
+                remaining: next - xpOf(playerAdapter),
+                level: LEADER_LEVEL + 1,
+            }),
+        );
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.exp.gained-next',
+            expect.objectContaining({
+                amount: expectedGain(LEADER_LEVEL, false),
+                remaining: next - xpOf(ally),
+                level: LEADER_LEVEL + 1,
+            }),
+        );
+    });
+
+    it('logs the remaining EXP toward the level after a level-up', async () => {
+        const { engine, playerAdapter, store } = makeEngine();
+        playerAdapter.stats.xp = xpForLevel(LEADER_LEVEL + 1) - 1;
+
+        await engine.awardSharedExperience(QUARRY, 1);
+
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.exp.gained-next',
+            expect.objectContaining({
+                remaining: xpForLevel(LEADER_LEVEL + 2) - xpOf(playerAdapter),
+                level: LEADER_LEVEL + 2,
+            }),
+        );
+    });
+
+    it('logs the plain line at the top level, where there is no next one', async () => {
+        const { engine, playerAdapter, store } = makeEngine();
+        playerAdapter.stats.level = 100;
+        playerAdapter.stats.xp = xpForLevel(100);
+
+        await engine.awardSharedExperience(QUARRY, 1);
+
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.exp.gained',
+            expect.objectContaining({ amount: expect.any(Number) }),
+        );
+        expect(store.addMessage).not.toHaveBeenCalledWith('dungeon.log.exp.gained-next', expect.anything());
+    });
+
     it('pays nothing to a body that is down', async () => {
         const { engine, playerAdapter } = makeEngine();
         playerAdapter.stats.hp = 0;

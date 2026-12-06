@@ -7,6 +7,7 @@ import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-
 import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { getPMDSpecies, megaEligibility, resolveMega } from '../../../shared/lib/pokemon-data';
+import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
@@ -80,7 +81,7 @@ function leaderScene(
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         playerAdapter: adapter,
         leaderEntry,
-        leaderMegaActive: false,
+        leaderMega: undefined,
         currentPokemonId: String(leaderEntry.dexNo).padStart(4, '0'),
         player: { swapVisual },
         pokemonLoader: { loadPokemon },
@@ -90,7 +91,7 @@ function leaderScene(
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         leaderDriver: () => ({ name: 'driver' }),
     }) as DungeonScene;
-    const state = scene as unknown as { leaderMegaActive: boolean };
+    const state = scene as unknown as { leaderMega?: MegaForme };
     return { scene, adapter, state, loadPokemon, swapVisual, addMessage, submitIntent, manager };
 }
 
@@ -121,7 +122,7 @@ describe('a shiny Sceptile holding a Sceptilite (player report 2026-12-03)', () 
         await method('megaEvolveLeader').call(h.scene);
 
         expect(h.adapter.megaForme).toBe('Mega');
-        expect(h.state.leaderMegaActive).toBe(true);
+        expect(h.state.leaderMega?.megaSpecies).toBe('Sceptile-Mega');
         expect(h.adapter.stats.types).toEqual(['Grass', 'Dragon']);
         expect(h.adapter.stats.ability).toBe('Lightning Rod');
         expect(h.adapter.stats.atk).toBeGreaterThan(base.atk);
