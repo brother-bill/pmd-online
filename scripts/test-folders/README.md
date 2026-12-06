@@ -15,7 +15,7 @@ node scripts/test-folders/generate.mjs        # rewrite the tasks after the impo
 node scripts/test-folders/generate.mjs --check    # exit 1 when turbo.json or package.json is stale
 node scripts/test-folders/generate.mjs --report   # each folder's closure, what it reads whole, why it is wide
 node scripts/test-folders/measure.mjs --commits 50  # the numbers below
-node --test scripts/test-folders/*.test.mjs   # the spec (`test:test-folders`, part of `pnpm run test`)
+node --test scripts/test-folders/*.test.mjs   # the spec (`test:test-folders`; not part of `pnpm run test`)
 ```
 
 ## The folders
@@ -105,17 +105,15 @@ which came to 1), sampling the PSS + SwapPss of every process under
 `shared-components`. That is the same `ng test` the whole suite runs, minus
 most specs.
 
-The gate's own step, `pnpm run test`, does not change: it is main's chain
-plus this folder's node spec (`test:test-folders`, about 10 seconds, no
-Angular). Measured with `node scripts/measure-suite-memory.mjs --json 1`
-(`VITEST_MAX_WORKERS=1`, the scripts' own 6 GiB heap) on main's `1173d3fa7`
-and on this change over it: tree peak 7.19 GiB before and 7.22 GiB after
-(build phase 6.33 and 6.62 GiB), 1,287 s before and 1,117 s after. Both passed.
-The spread is the box's run-to-run noise.
+The gate's own step, `pnpm run test`, does not change at all: its command is
+main's, byte for byte, and this folder's node spec is not chained into it
+(`test:test-folders` is opt-in, like `test:folders`). The only things the gate
+sees are `turbo` as a devDependency and the root no longer listed under
+`pnpm-workspace.yaml`'s `packages` (pnpm includes it either way).
 
-With `NODE_OPTIONS=--max-old-space-size=4096` both trees failed the same way
-before a test ran: the spec program's compile no longer fits in a 4 GiB heap,
-and the build stopped with "The expression evaluated to a falsy value:
+With `NODE_OPTIONS=--max-old-space-size=4096`, `pnpm run test` failed on main
+and on this change alike before a test ran: the spec program's compile no
+longer fits in a 4 GiB heap, and the build stopped with "The expression evaluated to a falsy value:
 (compilation)", the worker-out-of-heap message the app's CLAUDE.md describes.
 That is the gate's unit step under a 4 GiB heap, turbo or not.
 
