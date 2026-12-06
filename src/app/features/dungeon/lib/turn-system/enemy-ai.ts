@@ -67,6 +67,7 @@ import {
     hasAfflictingStatus,
     hasStatus,
     isInvisibleToEnemies,
+    isPoisoned,
     mapDexStatus,
     statusRefused,
 } from './status-engine';
@@ -484,7 +485,7 @@ function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonE
     if (moveName === PURIFY_MOVE) return 0;
     if (moveName === SPITE_MOVE) return yes(targets.some(t => !!t.stats.lastMoveUsed && !t.isRemotePeer));
     if (POISONED_ONLY_BOOSTS[moveName]) {
-        return yes(targets.some(t => hasStatus(t, 'poison') || hasStatus(t, 'badPoison')));
+        return yes(targets.some(isPoisoned));
     }
     const caller = MOVE_CALLERS[moveName];
     if (caller === 'copycat') {
@@ -730,6 +731,7 @@ function sureDamage(
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
             defenderHasStatus: hasAfflictingStatus(foe),
+            defenderPoisoned: isPoisoned(foe),
             isCritical: false,
             isTeamMember: true,
             weather: context.getWeather?.() ?? undefined,

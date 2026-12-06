@@ -104,7 +104,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     acrobatics: { damageRule: 'empty-hand' }, // ×2 only when the user holds no item (SMD); the dex's 55 with one
     heavyslam: { pmdPower: 40, damageRule: 'weight-ratio' }, // Low Kick's weight classes over both weights (GtI, SMD)
     heatcrash: { pmdPower: 40, damageRule: 'weight-ratio' }, // as Heavy Slam
+    venoshock: { damageRule: 'poisoned-target' }, // the dex's 65, ×2 on a poisoned or badly poisoned target (GtI, SMD)
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
+    stompingtantrum: { damageRule: 'last-move-failed' }, // ×BALANCE.stompingTantrumFailedScalar after the user's last move failed (RTDX); its own power otherwise
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's
     // Final Gambit spent an HP total the user does not have, and Dragon Rage
@@ -717,6 +719,12 @@ export const PMD_VARIABLE_DAMAGE = {
      * to Infinity gave +50%). Read off the dungeon body's `heldItem`.
      */
     emptyHandScalar: 2,
+    /**
+     * Venoshock, which EoS never had: Gates to Infinity and Super Mystery
+     * Dungeon double its damage on a poisoned target, badly poisoned
+     * included (Bulbapedia).
+     */
+    poisonedTargetScalar: 2,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the

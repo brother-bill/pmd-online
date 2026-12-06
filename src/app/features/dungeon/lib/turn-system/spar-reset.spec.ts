@@ -29,6 +29,7 @@ describe('spar combatant reset', () => {
         player.stats.sealedMoves = ['Tackle'];
         player.stats.grudge = true;
         player.stats.lastMoveUsed = 'Dig';
+        player.stats.lastMoveFailed = true;
         player.stats.lastDamageTaken = { physical: 20 };
         player.stats.protectGuard = { streak: 3, lastTurn: 10 };
         player.stats.practiceSwinger = { atk: 1, spAtk: 1, turns: 2 };
@@ -42,7 +43,7 @@ describe('spar combatant reset', () => {
         expect(player.updateStatusIndicator).toHaveBeenCalledWith([]);
         expect(player.stats.statStages).toEqual(DEFAULT_PMD_STAT_STAGES);
         expect(player.stats.travelSpeed).toBe(1);
-        for (const key of ['charging', 'sealedMoves', 'grudge', 'lastMoveUsed', 'lastDamageTaken',
+        for (const key of ['charging', 'sealedMoves', 'grudge', 'lastMoveUsed', 'lastMoveFailed', 'lastDamageTaken',
             'protectGuard', 'practiceSwinger', 'waryRetreat'] as const) {
             expect(player.stats[key]).toBeUndefined();
         }
