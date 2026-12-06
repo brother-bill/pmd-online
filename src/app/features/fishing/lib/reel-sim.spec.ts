@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ReelSim, type ReelTier, reelAutoHold, reelParamsFor, reelRand01 } from './reel-sim';
 
-const TIERS: readonly ReelTier[] = ['junk', 'common', 'uncommon', 'rare', 'veryRare', 'legendary'];
+const TIERS: readonly ReelTier[] = ['junk', 'common', 'uncommon', 'rare', 'veryRare'];
 /** Two minutes of reel: far past any real fight, so a loop here always ends. */
 const MAX_STEPS = 60 * 120;
 const SEEDS = Array.from({ length: 40 }, (_, i) => 1 + i * 7919);
@@ -98,9 +98,9 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
             expect(params[i].diff).toBeGreaterThan(params[i - 1].diff);
             expect(params[i].zone).toBeLessThan(params[i - 1].zone);
         }
-        // The perfect controller takes longer on a legend than on a Magikarp.
+        // The perfect controller takes longer on a very rare than on a Magikarp.
         const quick = play(reelFor('common', 9), reelAutoHold).stepN;
-        const slow = play(reelFor('legendary', 9), reelAutoHold).stepN;
+        const slow = play(reelFor('veryRare', 9), reelAutoHold).stepN;
         expect(slow).toBeGreaterThan(quick);
     });
 
@@ -134,7 +134,7 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
     });
 
     it('the first second is free: the meter does not drain before the band can reach the fish', () => {
-        const sim = reelFor('legendary', 5);
+        const sim = reelFor('veryRare', 5);
         for (let i = 0; i < BALANCE.fishReel.graceSteps; i++) sim.step(false);
         expect(sim.progress).toBeGreaterThanOrEqual(BALANCE.fishReel.startProgress);
     });

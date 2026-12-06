@@ -61,7 +61,7 @@ export type OtherSource =
     | { readonly kind: 'boss'; readonly dungeonId: string; readonly group: boolean }
     | { readonly kind: 'raid' }
     | { readonly kind: 'pit'; readonly floor: number }
-    | { readonly kind: 'fishing'; readonly tier: FishTier }
+    | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
     | { readonly kind: 'partner' };
 
 export interface SpeciesSpawns {

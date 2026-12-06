@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { carryBagIntoRun } from './carry-bag';
+import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -113,6 +114,23 @@ describe('expedition loot comes home to the bag', () => {
         const { results } = await exitRun({ bossFloorController: { resultsHeading: null } });
         expect(results.headingKey).toBeUndefined();
         expect(results.subheadingKey).toBeUndefined();
+    });
+
+    it('records a boss story reward as paid when the run that carried it banks, and names it on the results (owner 2026-12-06)', async () => {
+        store.earnRunMoney(1400);
+        store.setEndReason('escape');
+        const { results } = await exitRun({ bossFloorController: { resultsHeading: null, storyRewardPaid: 1000 } });
+        expect(results.moneyEarned).toBe(1400);
+        expect(results.storyReward).toBe(1000);
+        expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(true);
+    });
+
+    it('records nothing and names no boss reward when the run paid none (a later clear)', async () => {
+        store.earnRunMoney(400);
+        store.setEndReason('escape');
+        const later = await exitRun({ bossFloorController: { resultsHeading: null, storyRewardPaid: 0 } });
+        expect(later.results.storyReward).toBeUndefined();
+        expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(false);
     });
 
     it('items carried in are back in the bag after a live exit', async () => {
