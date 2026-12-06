@@ -65,10 +65,20 @@ const FORBIDDEN = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u;
 
 /** `raw` as the team would be called, or why it would not. */
 export function checkTeamName(raw: string): TeamNameCheck {
+    return checkNameText(raw, TEAM_NAME_MAX_LENGTH);
+}
+
+/**
+ * The one name rule, at a given length: the team's name above and a
+ * Pokémon's nickname (`pokemon-nickname.ts`) are both this, so a name the
+ * Guild refuses for a team it refuses for a Pokémon too. `max` counts UTF-16
+ * units, the same units an input's `maxlength` counts.
+ */
+export function checkNameText(raw: string, max: number): TeamNameCheck {
     if (FORBIDDEN.test(raw)) return { ok: false, reason: 'control' };
     const name = raw.trim().replace(/\s+/gu, ' ');
     if (name === '') return { ok: false, reason: 'empty' };
-    if (name.length > TEAM_NAME_MAX_LENGTH) return { ok: false, reason: 'long' };
+    if (name.length > max) return { ok: false, reason: 'long' };
     if (filterChatText(name) !== name) return { ok: false, reason: 'filtered' };
     return { ok: true, name };
 }

@@ -1,4 +1,6 @@
 import { WardrobeDialogComponent } from '../../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { openNicknameDialog } from '../nickname-dialog/nickname-dialog.component';
+import { pokemonName, validNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -349,6 +351,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
             <div class="panel">
                 <h3 class="panel-title">{{ panelTitle() }}</h3>
                 @if (panelMember(); as pm) {
+                @if (speciesLine(pm); as line) {
+                <p class="detail-line" data-testid="panel-nickname-species">{{ line }}</p>
+                }
                 <p class="detail-line">
                     <app-species-art-note [status]="art.status(pm.species, pm.shiny === true, pm.arrivedAs)" />
                 </p>
@@ -368,6 +373,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                 @if (panelReport(); as report) {
                 <app-status-sheet class="detail-sheet" [report]="report" [headingLevel]="4" />
                 }
+                <button type="button" libGameBtn variant="secondary" class="action nickname" (click)="openNickname()">
+                    {{ t('story.nickname.action') }}
+                </button>
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="openWardrobe()">
                     {{ t('story.wardrobe.title') }}
                 </button>
@@ -672,8 +680,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                         </span>
                         <div class="detail-name">
                             <h3 class="detail-title" appAutoScrollLine>
-                                @if (m.shiny) {✨ }{{ m.species }}
+                                @if (m.shiny) {✨ }{{ nameOf(m) }}
                             </h3>
+                            @if (speciesLine(m); as line) {
+                            <p class="detail-row" appAutoScrollLine data-testid="nickname-species">{{ line }}</p>
+                            }
                             <p class="detail-row" appAutoScrollLine>
                                 {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
                             </p>
@@ -1619,7 +1630,7 @@ export class TeamManagementDialogComponent {
                 : (this.cells().find(c => c.key === key)?.member ?? null);
         if (!member) return null;
         return {
-            title: member.species,
+            title: this.nameOf(member),
             subtitle: this.t('story.register.detail.summary', {
                 level: member.level,
                 types: this.typesOf(member),
@@ -1657,7 +1668,7 @@ export class TeamManagementDialogComponent {
         const member = this.menuMember();
         return member
             ? this.t('story.register.menu.title', {
-                  species: member.species,
+                  species: this.nameOf(member),
                   level: member.level,
               })
             : '';
@@ -2015,7 +2026,7 @@ export class TeamManagementDialogComponent {
     protected freeRefusal(member: PmdRosterEntry): string | null {
         if (this.isAnchor(member.id)) {
             return this.t('story.register.free.anchor_aria', {
-                species: member.species,
+                species: this.nameOf(member),
                 level: member.level,
             });
         }
@@ -2075,7 +2086,8 @@ export class TeamManagementDialogComponent {
         const confirmed = await confirmRelease(
             this.dialogs,
             members.map(member => ({
-                species: member.species,
+                // The words name it: its nickname, else the species.
+                species: this.nameOf(member),
                 level: member.level,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
@@ -2170,7 +2182,32 @@ export class TeamManagementDialogComponent {
         const member = this.panelMember();
         if (!member) return;
         this.dialogs.open(WardrobeDialogComponent, {
-            data: { rosterId: member.id, species: member.species },
+            data: { rosterId: member.id, species: this.nameOf(member) },
+        });
+    }
+
+    /**
+     * Name the Pokémon whose details are open (owner, 2026-12-06), from
+     * its summary as Explorers of Sky does. The box is re-read on a save,
+     * so the panel's title, the cell and the detail pane take the new name.
+     */
+    protected openNickname(): void {
+        const member = this.panelMember();
+        if (!member) return;
+        const species = member.species;
+        const before = this.nameOf(member);
+        openNicknameDialog(this.dialogs, {
+            rosterId: member.id,
+            species,
+            current: member.nickname ?? null,
+        }).closed.subscribe(result => {
+            if (!result) return;
+            this.notice.set(
+                result.nickname === null
+                    ? this.t('story.register.notice.unnamed', { name: before, species })
+                    : this.t('story.register.notice.named', { name: result.nickname, species }),
+            );
+            this.refresh().catch(this.crashReports.reportRejection('TeamManagement.nickname'));
         });
     }
 
@@ -2278,7 +2315,8 @@ export class TeamManagementDialogComponent {
     }
 
     protected panelTitle(): string {
-        const species = this.panelMember()?.species ?? '';
+        const member = this.panelMember();
+        const species = member ? this.nameOf(member) : '';
         return this.t(
             this.panel() === 'give'
                 ? 'story.register.give.title'
@@ -2288,7 +2326,8 @@ export class TeamManagementDialogComponent {
     }
 
     protected giveAria(itemName: string): string {
-        return `Give ${itemName} to ${this.panelMember()?.species ?? ''}`;
+        const member = this.panelMember();
+        return `Give ${itemName} to ${member ? this.nameOf(member) : ''}`;
     }
 
     /**
@@ -2422,6 +2461,18 @@ export class TeamManagementDialogComponent {
         return this.t('story.camp.needs_home', { camp: this.t(friendAreaNameKey(camp)), price: friendAreaPrice(camp) });
     }
 
+    /** What the team calls this Pokémon: its nickname, else its species (`pokemonName`). */
+    protected nameOf(member: PmdRosterEntry): string {
+        return pokemonName(member);
+    }
+
+    /** "Species: Pikachu" under a nicknamed Pokémon's name, else '' (its name already is the species). */
+    protected speciesLine(member: PmdRosterEntry): string {
+        return validNickname(member.nickname)
+            ? this.t('story.nickname.species_line', { species: member.species })
+            : '';
+    }
+
     /** "Shown as Unown, arrived as Unown-B" for a Minecraft arrival PMD shows as its species, else ''. */
     protected arrivedLine(member: PmdRosterEntry): string {
         return arrivedAsLine(this.t.bind(this), member.species, member.arrivedAs);
@@ -2429,8 +2480,10 @@ export class TeamManagementDialogComponent {
 
     protected cellAria(member: PmdRosterEntry): string {
         const parts = [
-            this.t('story.register.cell.name', { species: member.species, level: member.level }),
+            this.t('story.register.cell.name', { species: this.nameOf(member), level: member.level }),
         ];
+        const species = this.speciesLine(member);
+        if (species) parts.push(species);
         const arrived = this.arrivedLine(member);
         if (arrived) parts.push(arrived);
         const homeless = this.homeNeeded(member);
@@ -2568,7 +2621,7 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: member.species }));
+        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
@@ -2586,7 +2639,7 @@ export class TeamManagementDialogComponent {
         const ok = await this.save.moveToParty(member.id);
         this.notice.set(
             ok
-                ? this.t('story.register.notice.joined', { name: member.species })
+                ? this.t('story.register.notice.joined', { name: this.nameOf(member) })
                 : this.t('story.register.notice.party-full'),
         );
         await this.refresh();
@@ -2594,7 +2647,7 @@ export class TeamManagementDialogComponent {
 
     protected async toStorage(member: PmdRosterEntry): Promise<void> {
         await this.save.moveToStorage(member.id);
-        this.notice.set(this.t('story.register.notice.stored', { name: member.species }));
+        this.notice.set(this.t('story.register.notice.stored', { name: this.nameOf(member) }));
         await this.refresh();
     }
 
@@ -2616,7 +2669,7 @@ export class TeamManagementDialogComponent {
     private stuckHeldRefusal(member: PmdRosterEntry): string {
         return this.t('story.bag.sticky.heldBlocked', {
             item: this.itemName(member.heldItem ?? ''),
-            pokemon: member.species,
+            pokemon: this.nameOf(member),
         });
     }
 
@@ -2657,7 +2710,7 @@ export class TeamManagementDialogComponent {
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
         this.notice.set(
-            this.t('story.register.notice.holding', { name: member.species, item: this.itemName(itemId) }),
+            this.t('story.register.notice.holding', { name: this.nameOf(member), item: this.itemName(itemId) }),
         );
         this.closePanel();
         await this.refresh();
@@ -2674,7 +2727,7 @@ export class TeamManagementDialogComponent {
         const gain = await this.save.feedGummi(member.id, best.itemId);
         this.notice.set(
             gain > 0
-                ? this.t('story.register.notice.fed', { name: member.species, item: best.name, amount: gain })
+                ? this.t('story.register.notice.fed', { name: this.nameOf(member), item: best.name, amount: gain })
                 : this.t('story.register.notice.feed-failed', { item: best.name }),
         );
         await this.refresh();

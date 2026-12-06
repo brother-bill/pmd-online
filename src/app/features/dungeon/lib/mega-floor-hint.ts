@@ -1,5 +1,6 @@
 import { megaEligibility, megaFormeByStone } from '../../../shared/lib/pokemon-data';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
+import { entityName } from './turn-system/log-ref';
 
 /**
  * The dungeon log's Mega Evolution hints (player report 2026-12-03: a shiny
@@ -21,6 +22,8 @@ export type MegaHintKind = 'ready' | 'wrong-stone';
 /** The leader as the hint reads it (a `DungeonEntity` fits). */
 export interface MegaHintLeader {
     readonly speciesName: string;
+    /** The player's own name for it; the hint's words read `entityName`. */
+    readonly nickname?: string;
     readonly heldItem?: string | null;
     readonly moves: readonly string[];
     readonly megaForme?: string;
@@ -46,8 +49,8 @@ export function megaFloorHint(
     shown: ReadonlySet<MegaHintKind>,
 ): MegaHint | null {
     if (!leader || leader.megaForme) return null;
-    const name = leader.speciesName;
-    if (megaEligibility(name, leader.heldItem, leader.moves)) {
+    const name = entityName(leader);
+    if (megaEligibility(leader.speciesName, leader.heldItem, leader.moves)) {
         return shown.has('ready') ? null : { kind: 'ready', line: logLine(MEGA_HINT_KEYS.ready, { name }) };
     }
     const stoneFor = megaFormeByStone(leader.heldItem);

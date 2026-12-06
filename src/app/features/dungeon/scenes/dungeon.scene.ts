@@ -51,7 +51,7 @@ import { DungeonDebugger } from '../lib/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold';
-import { who } from '../lib/turn-system/log-ref';
+import { entityName, who } from '../lib/turn-system/log-ref';
 import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wall-break';
@@ -3342,6 +3342,7 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter = adapter;
         const superseded = (): boolean => this.playerAdapter !== adapter;
         adapter.megaForme = leaderMegaForme?.forme;
+        adapter.nickname = this.leaderEntry?.nickname;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
         // not the one this body's forme wants.
@@ -3738,7 +3739,7 @@ export class DungeonScene extends BaseScene {
         // on "Save it" (see `allyRevivePrompt`).
         this.turnEngine.onConfirmAllyRevive = async ally =>
             this.dialogService.confirm(
-                allyRevivePrompt(ally.speciesName, (key, params) => this.promptText(key, params)),
+                allyRevivePrompt(entityName(ally), (key, params) => this.promptText(key, params)),
                 STORY_DIALOG_BACKDROP,
             );
 
@@ -3860,7 +3861,8 @@ export class DungeonScene extends BaseScene {
                 string | null
             >(MoveReplaceDialogComponent, {
                 data: {
-                    speciesName: entity.speciesName,
+                    // The dialog's words name the Pokémon: its nickname, else the species.
+                    speciesName: entityName(entity),
                     newMove,
                     currentMoves: [...entity.moves],
                 },
@@ -4057,7 +4059,7 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onThrowIntent = (from, seq, intent) => this.resolveThrow(from, seq, intent);
             this.floorSync.onThrowRefused = (seq, reason) => this.loseOwnThrow(seq, reason);
             this.floorSync.onItemRefused = itemKey => this.dungeonTurnStore.addMessage('dungeon.log.item.used-nothing', {
-                name: this.playerAdapter?.speciesName ?? '', item: getItemDef(itemKey)?.name ?? itemKey,
+                name: this.playerAdapter ? entityName(this.playerAdapter) : '', item: getItemDef(itemKey)?.name ?? itemKey,
             });
             this.floorSync.onItemIntent = (from, seq, intent) => {
                 const at = this.floorSync.peerSharedPos(from);
@@ -5622,7 +5624,7 @@ export class DungeonScene extends BaseScene {
             if (entity) {
                 entity.stats.iq = clampIq((entity.stats.iq ?? 0) + gain);
                 this.dungeonTurnStore.addMessage('dungeon.log.iq.rose', {
-                    name: entity.speciesName,
+                    name: entityName(entity),
                     amount: gain,
                 });
             }
@@ -9083,6 +9085,7 @@ export class DungeonScene extends BaseScene {
         );
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
+        ally.nickname = entry.nickname;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
         // A carry's stats are the live ones, which already hold the held
@@ -9136,6 +9139,7 @@ export class DungeonScene extends BaseScene {
                     .map(ally => ({
                         id: ally.id,
                         speciesName: ally.speciesName,
+                        ...(ally.nickname ? { nickname: ally.nickname } : {}),
                         pokemonId: ally.pokemonId,
                         tile: { ...ally.position },
                         fainted: ally.stats.hp <= 0,
@@ -9190,7 +9194,7 @@ export class DungeonScene extends BaseScene {
             announce: (candidate: SwitchCandidate) => {
                 this.dungeonTurnStore.addMessage(
                     'story.party.switch.done',
-                    { name: candidate.speciesName },
+                    { name: entityName(candidate) },
                 );
             },
         };
@@ -10073,7 +10077,7 @@ export class DungeonScene extends BaseScene {
         if (reason === 'timeout') this.floorSync.abandonStrike(seq);
         mplog('turn', `strike #${seq} lost: ${reason}`);
         this.dungeonTurnStore.addMessage('dungeon.log.party.strike-lost', {
-            name: this.playerAdapter?.speciesName ?? '',
+            name: this.playerAdapter ? entityName(this.playerAdapter) : '',
         });
         pending.settle(false);
     }
@@ -10433,7 +10437,7 @@ export class DungeonScene extends BaseScene {
         const item = getItemDef(cue.itemKey ?? '')?.name ?? cue.itemKey ?? '';
         if (cue.targetPeerId) {
             const target = cue.targetPeerId === this.session.selfId
-                ? this.playerAdapter?.speciesName ?? A_TEAMMATE
+                ? (this.playerAdapter ? entityName(this.playerAdapter) : A_TEAMMATE)
                 : this.peerName(cue.targetPeerId);
             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-gave', { name, item, target });
         } else {
@@ -11677,7 +11681,7 @@ export class DungeonScene extends BaseScene {
         if (!forme) {
             // The turn is already spent (a buffered press whose stone came
             // off meanwhile): say why nothing happened.
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: adapter.speciesName });
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: entityName(adapter) });
             return;
         }
 
@@ -11724,7 +11728,7 @@ export class DungeonScene extends BaseScene {
         }
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
-            name: adapter.speciesName,
+            name: entityName(adapter),
             forme: forme.displayName,
         });
     }
@@ -11768,7 +11772,7 @@ export class DungeonScene extends BaseScene {
         if (forme) body.stats = reformStats(body.stats, forme.megaSpecies, baseSpecies);
         body.updateStatusIndicator?.(body.statuses ?? []);
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
-            name: body.speciesName,
+            name: entityName(body),
             forme: forme?.displayName ?? baseSpecies,
         });
     }
@@ -12568,7 +12572,7 @@ export class DungeonScene extends BaseScene {
             const amount = member.stats.maxHp - member.stats.hp;
             if (member.stats.hp <= 0 || amount <= 0) continue;
             member.stats.hp = member.stats.maxHp;
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.recovered', { name: member.speciesName, amount });
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.recovered', { name: entityName(member), amount });
         }
         if (this.storyGuestHealed.has(guest.id)) return;
         this.storyGuestHealed.add(guest.id);
@@ -13762,7 +13766,7 @@ export class DungeonScene extends BaseScene {
      */
     private collectPartySummary(): NonNullable<ExpeditionResultsData['party']> {
         const summarize = (
-            entity: { speciesName: string; stats: EntityStats; heldItem?: string | null },
+            entity: { speciesName: string; nickname?: string; stats: EntityStats; heldItem?: string | null },
             statBoosts?: Partial<Record<string, number>>,
         ) => {
             const held = getItemDef(entity.heldItem ?? '')?.held;
@@ -13776,6 +13780,7 @@ export class DungeonScene extends BaseScene {
             if ((held?.spDef ?? 0) > 0) boosted.add('spDef');
             return {
                 species: entity.speciesName,
+                name: entityName(entity),
                 level: entity.stats.level,
                 hp: Math.max(0, entity.stats.hp),
                 maxHp: entity.stats.maxHp,

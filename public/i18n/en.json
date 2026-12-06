@@ -4851,7 +4851,9 @@
                 "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
-                "took": "Took the {{item}} back."
+                "took": "Took the {{item}} back.",
+                "named": "{{species}} is now called {{name}}.",
+                "unnamed": "{{name}} is called {{species}} again."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -11006,6 +11008,26 @@
                 "control": "A team name can't contain some of those characters.",
                 "filtered": "The Guild won't register that name. Try another."
             }
+        },
+        "nickname": {
+            "action": "Nickname",
+            "title": "Nickname {{species}}",
+            "body": "Give {{species}} a name of its own. Your team will call it that everywhere: on the team screen, in the dungeon and in the story.",
+            "label": "Nickname",
+            "count": "{{n}} / {{max}}",
+            "hint": "Up to {{max}} characters. Leave it empty to call it {{species}} again.",
+            "keyboard": "On-screen keyboard",
+            "hideKeyboard": "Hide the keyboard",
+            "save": "Save nickname",
+            "clear": "Clear nickname",
+            "cancel": "Cancel",
+            "saveFailed": "The nickname couldn't be saved. Try again.",
+            "refusal": {
+                "long": "Too long: {{max}} characters at most.",
+                "control": "A nickname can't contain some of those characters.",
+                "filtered": "The Guild won't register that name. Try another."
+            },
+            "species_line": "Species: {{species}}"
         },
         "hub_menu": {
             "rank": "{{rank}} Rank",

@@ -12,6 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { entityName } from '../../lib/turn-system/log-ref';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -1036,9 +1037,9 @@ export class DungeonHudOverlayComponent {
     /** The facts whose changes are said out loud. */
     private readonly watch = computed((): HudWatch => {
         if (!this.store.dungeonActive()) return EMPTY_HUD_WATCH;
-        const member = (e: { id: string; speciesName: string; stats: { hp: number; maxHp: number } }): HudWatchMember => ({
+        const member = (e: { id: string; speciesName: string; nickname?: string; stats: { hp: number; maxHp: number } }): HudWatchMember => ({
             id: e.id,
-            name: e.speciesName,
+            name: entityName(e),
             hp: e.stats.hp,
             maxHp: e.stats.maxHp,
             down: e.stats.hp <= 0,

@@ -3585,7 +3585,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             rosterId: leader.id,
             species: leader.species,
             dexNo: leader.dexNo,
-            name: this.storyState.speciesName(leader.species),
+            name: this.storyState.memberName(leader),
             shiny: leader.shiny === true,
         };
         return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
