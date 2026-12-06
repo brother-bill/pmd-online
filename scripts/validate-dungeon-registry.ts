@@ -11,8 +11,12 @@
  * A sprite failure is a CONTENT DECISION (swap that boss's dungeon into the
  * bonus pool and renumber) — this script only reports, never auto-fixes.
  *
- * Run: node --experimental-strip-types scripts/validate-dungeon-registry.ts
- * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1 for offline runs.
+ * Run: node --experimental-strip-types scripts/validate-dungeon-registry.ts [--offline | --cdn-only]
+ *   --offline   the registry, boss, spawn-table and pmd-contracts checks only
+ *               (no request): `validate:content:offline`, which turbo caches
+ *   --cdn-only  the CDN HEAD checks only: `validate:content:cdn`, never cached
+ *   neither     both, as before
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1 for offline runs (the same as --offline).
  */
 import { Dex } from '@pkmn/dex';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
@@ -21,8 +25,16 @@ import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 import { DEFAULT_BOARD_DUNGEONS } from '@singularity/pmd-contracts';
 import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = assetBase();
-const SKIP_CDN = process.env['SKIP_CDN'] === '1';
+const ARGS = new Set(process.argv.slice(2));
+const OFFLINE = ARGS.has('--offline');
+const CDN_ONLY = ARGS.has('--cdn-only');
+if (OFFLINE && CDN_ONLY) {
+    console.error('validate-dungeon-registry: --offline and --cdn-only are exclusive (neither runs both halves)');
+    process.exit(2);
+}
+const SKIP_CDN = OFFLINE || process.env['SKIP_CDN'] === '1';
+// Only a run that requests anything prints which tree it reads.
+const ASSET_BASE = SKIP_CDN ? '' : assetBase();
 const MAX_SPRITE_ID = 1025;
 const POOL_MIN = 8;
 const CONCURRENCY = 10;
@@ -32,65 +44,67 @@ const warnings: string[] = [];
 const fail = (msg: string) => errors.push(msg);
 const warn = (msg: string) => warnings.push(msg);
 
-// ─── registry invariants ───
+if (!CDN_ONLY) {
+    // ─── registry invariants ───
 
-if (DUNGEON_REGISTRY.length !== 104) {
-    fail(`registry has ${DUNGEON_REGISTRY.length} entries, expected 104`);
-}
-DUNGEON_REGISTRY.forEach((d, i) => {
-    if (d.index !== i + 1) fail(`index gap at position ${i}: ${d.id} has index ${d.index}`);
-});
-const ids = new Set<string>();
-const tilesets = new Set<string>();
-for (const d of DUNGEON_REGISTRY) {
-    if (ids.has(d.id)) fail(`duplicate id: ${d.id}`);
-    ids.add(d.id);
-    if (tilesets.has(d.tileset)) fail(`duplicate tileset: ${d.tileset} (${d.id})`);
-    tilesets.add(d.tileset);
-
-    const species = Dex.species.get(d.boss.species);
-    if (!species?.exists) {
-        fail(`${d.id}: boss species '${d.boss.species}' not found in dex`);
-    } else if (species.num !== d.boss.dexNo) {
-        fail(`${d.id}: boss dexNo ${d.boss.dexNo} ≠ dex num ${species.num} for ${d.boss.species}`);
+    if (DUNGEON_REGISTRY.length !== 104) {
+        fail(`registry has ${DUNGEON_REGISTRY.length} entries, expected 104`);
     }
-    if (d.boss.dexNo < 1 || d.boss.dexNo > MAX_SPRITE_ID) {
-        fail(`${d.id}: boss dexNo ${d.boss.dexNo} outside sprite range 1..${MAX_SPRITE_ID}`);
-    }
-}
-
-// ─── pmd-contracts parity (doc 09: server board-gen uses the snapshot) ───
-
-if (DEFAULT_BOARD_DUNGEONS.length !== DUNGEON_REGISTRY.length) {
-    fail(
-        `pmd-contracts DEFAULT_BOARD_DUNGEONS has ${DEFAULT_BOARD_DUNGEONS.length} entries, registry has ${DUNGEON_REGISTRY.length} — regenerate the snapshot`,
-    );
-} else {
     DUNGEON_REGISTRY.forEach((d, i) => {
-        const snap = DEFAULT_BOARD_DUNGEONS[i];
-        if (snap.id !== d.id || snap.index !== d.index) {
-            fail(`pmd-contracts snapshot mismatch at ${i}: ${snap.id}/${snap.index} ≠ ${d.id}/${d.index}`);
-        }
+        if (d.index !== i + 1) fail(`index gap at position ${i}: ${d.id} has index ${d.index}`);
     });
-}
+    const ids = new Set<string>();
+    const tilesets = new Set<string>();
+    for (const d of DUNGEON_REGISTRY) {
+        if (ids.has(d.id)) fail(`duplicate id: ${d.id}`);
+        ids.add(d.id);
+        if (tilesets.has(d.tileset)) fail(`duplicate tileset: ${d.tileset} (${d.id})`);
+        tilesets.add(d.tileset);
 
-// ─── spawn tables ───
-
-for (const d of DUNGEON_REGISTRY) {
-    const table = DUNGEON_SPAWN_TABLES[d.id];
-    if (!table) {
-        fail(`${d.id}: no spawn table — run generate-spawn-tables`);
-        continue;
-    }
-    if (table.length < POOL_MIN) fail(`${d.id}: spawn pool has only ${table.length} entries`);
-    for (const entry of table) {
-        const species = Dex.species.get(entry.species);
+        const species = Dex.species.get(d.boss.species);
         if (!species?.exists) {
-            fail(`${d.id}: spawn species '${entry.species}' not found in dex`);
-        } else if (species.num < 1 || species.num > MAX_SPRITE_ID) {
-            fail(`${d.id}: spawn '${entry.species}' dex ${species.num} outside sprite range`);
-        } else if (!hasSprite(species.num)) {
-            fail(`${d.id}: spawn '${entry.species}' (dex ${species.num}) has no CDN sprite`);
+            fail(`${d.id}: boss species '${d.boss.species}' not found in dex`);
+        } else if (species.num !== d.boss.dexNo) {
+            fail(`${d.id}: boss dexNo ${d.boss.dexNo} ≠ dex num ${species.num} for ${d.boss.species}`);
+        }
+        if (d.boss.dexNo < 1 || d.boss.dexNo > MAX_SPRITE_ID) {
+            fail(`${d.id}: boss dexNo ${d.boss.dexNo} outside sprite range 1..${MAX_SPRITE_ID}`);
+        }
+    }
+
+    // ─── pmd-contracts parity (doc 09: server board-gen uses the snapshot) ───
+
+    if (DEFAULT_BOARD_DUNGEONS.length !== DUNGEON_REGISTRY.length) {
+        fail(
+            `pmd-contracts DEFAULT_BOARD_DUNGEONS has ${DEFAULT_BOARD_DUNGEONS.length} entries, registry has ${DUNGEON_REGISTRY.length} — regenerate the snapshot`,
+        );
+    } else {
+        DUNGEON_REGISTRY.forEach((d, i) => {
+            const snap = DEFAULT_BOARD_DUNGEONS[i];
+            if (snap.id !== d.id || snap.index !== d.index) {
+                fail(`pmd-contracts snapshot mismatch at ${i}: ${snap.id}/${snap.index} ≠ ${d.id}/${d.index}`);
+            }
+        });
+    }
+
+    // ─── spawn tables ───
+
+    for (const d of DUNGEON_REGISTRY) {
+        const table = DUNGEON_SPAWN_TABLES[d.id];
+        if (!table) {
+            fail(`${d.id}: no spawn table — run generate-spawn-tables`);
+            continue;
+        }
+        if (table.length < POOL_MIN) fail(`${d.id}: spawn pool has only ${table.length} entries`);
+        for (const entry of table) {
+            const species = Dex.species.get(entry.species);
+            if (!species?.exists) {
+                fail(`${d.id}: spawn species '${entry.species}' not found in dex`);
+            } else if (species.num < 1 || species.num > MAX_SPRITE_ID) {
+                fail(`${d.id}: spawn '${entry.species}' dex ${species.num} outside sprite range`);
+            } else if (!hasSprite(species.num)) {
+                fail(`${d.id}: spawn '${entry.species}' (dex ${species.num}) has no CDN sprite`);
+            }
         }
     }
 }
@@ -148,7 +162,7 @@ if (!SKIP_CDN) {
 
     await runBatched(checks);
 } else {
-    console.log('SKIP_CDN=1 — skipping tileset/sprite HEAD checks');
+    console.log(`${OFFLINE ? '--offline' : 'SKIP_CDN=1'} — skipping tileset/sprite HEAD checks`);
 }
 
 // ─── report ───
@@ -162,4 +176,9 @@ if (errors.length > 0) {
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(1);
 }
-console.log(`✓ registry (${DUNGEON_REGISTRY.length} dungeons), spawn tables, and CDN content validated`);
+const checked = CDN_ONLY
+    ? `CDN content for ${DUNGEON_REGISTRY.length} dungeons`
+    : SKIP_CDN
+      ? `registry (${DUNGEON_REGISTRY.length} dungeons) and spawn tables (CDN not checked)`
+      : `registry (${DUNGEON_REGISTRY.length} dungeons), spawn tables, and CDN content`;
+console.log(`✓ ${checked} validated`);

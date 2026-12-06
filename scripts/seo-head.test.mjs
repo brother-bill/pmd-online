@@ -206,7 +206,7 @@ test('the production build checks its index.html, and pnpm run test runs this fi
     const scripts = JSON.parse(read('package.json')).scripts;
     assert.match(scripts.build, /ng build .*&& node scripts\/check-seo-head\.mjs/);
     assert.equal(scripts['test:seo-head'], 'node --test scripts/seo-head.test.mjs');
-    assert.ok(chainedScripts(scripts.test).includes('test:seo-head'));
+    assert.ok(chainedScripts(scripts['test:full']).includes('test:seo-head'));
 });
 
 test('the overlays the rules read are the ones the page draws while it boots', () => {
