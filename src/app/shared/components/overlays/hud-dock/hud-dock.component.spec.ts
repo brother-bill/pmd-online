@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
@@ -297,6 +298,93 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         // The walk mode's item is its host's, not the lazy view's: there from
         // the first frame of walk mode, while three.js is still loading.
         expect(read('src/app/features/home/view-3d/home/home-3d-view.component.ts')).not.toContain('appHudDockItem');
+    });
+});
+
+/** A docked button, as the Friends button and the chat's are declared. */
+@Component({
+    standalone: true,
+    imports: [HudDockComponent, HudDockItemDirective, LibGameButtonDirective],
+    template: `
+        <app-hud-dock />
+        <ng-template appHudDockItem [dockOrder]="30">
+            <button type="button" libGameBtn variant="secondary" class="docked">Friends</button>
+        </ng-template>
+    `,
+})
+class DockedButtonHost {}
+
+describe('HudDockComponent — every docked button is solid over the game (owner 2026-12-06)', () => {
+    /** The shared rule in styles.scss: .pmd-hud-btn's resting fills, declared on the dock's host too. */
+    const globalStyles = read('src/styles.scss').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const fillRule = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(globalStyles)?.[1];
+
+    /**
+     * The value an element INHERITS for a custom property: the nearest
+     * element, itself first, whose computed style declares it. jsdom
+     * computes declared values but does not inherit custom properties, so
+     * the walk is the cascade's last step done by hand.
+     */
+    function inherited(element: Element, name: string): { value: string; from: Element } | null {
+        for (let node: Element | null = element; node; node = node.parentElement) {
+            const value = getComputedStyle(node).getPropertyValue(name).trim();
+            if (value) return { value, from: node };
+        }
+        return null;
+    }
+
+    /** WCAG 2.x contrast of two #rrggbb colors. */
+    function contrast(a: string, b: string): number {
+        const lum = (hex: string) => {
+            const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+        };
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    let style: HTMLStyleElement | undefined;
+    afterEach(() => style?.remove());
+
+    it('declares the HUD button fills on the dock host in styles.scss', () => {
+        expect(fillRule, 'styles.scss shares .pmd-hud-btn\'s fills with app-hud-dock').toBeDefined();
+        expect(fillRule).toMatch(/--lib-game-btn-bg:\s*#[0-9a-f]{6};/i);
+        expect(fillRule).toMatch(/--lib-game-btn-color:\s*#(?:fff|ffffff);/i);
+    });
+
+    it('renders a docked libGameBtn on a solid fill, its label at 4.5:1 or better', () => {
+        style = document.createElement('style');
+        style.textContent = `app-hud-dock {${fillRule ?? ''}}`;
+        document.head.append(style);
+        TestBed.configureTestingModule({
+            imports: [DockedButtonHost],
+            providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+        });
+        const fixture = TestBed.createComponent(DockedButtonHost);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const dock = root.querySelector('app-hud-dock')!;
+        const button = dock.querySelector<HTMLButtonElement>('button.docked');
+        expect(button, 'the item renders inside the dock').not.toBeNull();
+        expect(button!.classList).toContain('lib-game-btn');
+        // No class of its own: the fill reaches it from the dock's host.
+        expect(button!.classList).not.toContain('pmd-hud-btn');
+
+        const bg = inherited(button!, '--lib-game-btn-bg');
+        const color = inherited(button!, '--lib-game-btn-color');
+        expect(bg?.from).toBe(dock);
+        expect(color?.from).toBe(dock);
+        // Solid: a six-digit hex, never the lib's translucent wash.
+        expect(bg!.value).toMatch(/^#[0-9a-f]{6}$/i);
+        const label = color!.value.length === 4 ? `#${[...color!.value.slice(1)].map(d => d + d).join('')}` : color!.value;
+        expect(contrast(label, bg!.value)).toBeGreaterThanOrEqual(4.5);
+        // Hover and pressed stay solid too.
+        for (const name of ['--lib-game-btn-bg-hover', '--lib-game-btn-bg-active']) {
+            const fill = inherited(button!, name);
+            expect(fill?.from, name).toBe(dock);
+            expect(fill!.value, name).toMatch(/^#[0-9a-f]{6}$/i);
+            expect(contrast(label, fill!.value), name).toBeGreaterThanOrEqual(4.5);
+        }
     });
 });
 

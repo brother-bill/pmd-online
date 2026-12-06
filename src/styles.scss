@@ -707,15 +707,30 @@ lib-game-popover {
 // fills are its tokens too. Solid, because what is under it may be light
 // grass, papered wall or a sunlit lake; ui-colours.config.spec.ts holds the
 // text and the gold icons to these fills. Size and padding are the wearer's.
-.pmd-hud-btn {
+//
+// The fills are shared with the HUD dock (app-hud-dock, #3112): every
+// button docked in the canvas's corner (Friends, the chat's, Decorate,
+// Residents, and whatever is docked next) sits over the stage too, and the
+// lib's 10% white wash under white text lost its contrast there, once a
+// button at a time (owner 2026-12-06, the Friends button). Declared on the
+// dock's host, they reach every docked button by inheritance, so a new item
+// is solid without remembering a class. Colors only: the dock's items size
+// themselves in em off the dock's font (hud-dock.component.ts), so the
+// geometry below stays .pmd-hud-btn's. A docked control that wants another
+// solid fill sets its own tokens (the 2D/3D switch, view-3d-toggle).
+.pmd-hud-btn,
+app-hud-dock {
     --lib-game-btn-bg: #142a5c;
     --lib-game-btn-bg-hover: #23418a;
     --lib-game-btn-bg-active: #2c4f9e;
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
+    --lib-game-btn-color: #fff;
+}
+
+.pmd-hud-btn {
     --lib-game-btn-border-width: 1px;
     --lib-game-btn-radius: 0.3em;
-    --lib-game-btn-color: #fff;
     --lib-game-btn-font-family: inherit;
     --lib-game-btn-font-size: inherit;
     --lib-game-btn-line-height: 1.2;
