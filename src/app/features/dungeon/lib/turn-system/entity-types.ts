@@ -739,6 +739,13 @@ export interface TurnEngineContext {
      */
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
     /**
+     * Learn the level-up moves of every level from `oldLevel + 1` to
+     * `newLevel`, keep-4 prompt included (`move-learn.ts`). The XP path
+     * and a level-raising item (Joy Seed, Golden Seed) share it, so a level
+     * learns the same moves however it was gained.
+     */
+    learnLevelUpMoves?(entity: DungeonEntity, oldLevel: number, newLevel: number): Promise<void>;
+    /**
      * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
      * scene writes the new moveset to the roster at once, as the relearner
      * does, rather than at the next checkpoint (`persistLeader`).

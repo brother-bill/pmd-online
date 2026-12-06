@@ -95,8 +95,8 @@ import {
     levelForXp,
     linkAccuracyScale,
     linkBoxRequiredAt,
+    learnLevelUpMoves,
     linksAfterAppend,
-    movesLearnedAtLevel,
     moveSlot,
     normalizeMoveLinks,
     shareXp,
@@ -7855,6 +7855,8 @@ export class TurnEngine implements TurnEngineContext {
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
+            learnLevelUpMoves: (entity, oldLevel, newLevel) =>
+                this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
         };
     }
@@ -8268,52 +8270,33 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
-    private async learnLevelUpMoves(
+    /**
+     * The shared learnset walk (`learnLevelUpMoves`, `move-learn.ts`) with this engine's
+     * PP tracker, log, keep-4 dialog and the leader's move links. The XP
+     * path and a level-raising item (`TurnEngineContext.learnLevelUpMoves`)
+     * both come through here, so a level learns the same moves however it
+     * was gained. Public, and on the class rather than only on the
+     * `withClaimedPositions` wrapper: the player's item use passes the
+     * engine itself as the context (see `getAllyTactic`).
+     */
+    learnLevelUpMoves(
         entity: DungeonEntity,
         oldLevel: number,
         newLevel: number,
     ): Promise<void> {
-        for (let level = oldLevel + 1; level <= newLevel; level++) {
-            const learned = await movesLearnedAtLevel(entity.speciesName, level);
-            for (const moveName of learned) {
-                if (entity.moves.includes(moveName)) continue;
-                if (entity.moves.length < 4) {
-                    entity.moves.push(moveName);
-                    this.ppTracker.addMove(entity.id, moveName);
-                    // A new slot arrives unlinked (doc 30 §1.6): joining the
-                    // chain that happened to end above it would link two
-                    // moves the player never chose to link.
-                    if (entity.isPlayer) {
-                        this.playerMoveLinks = linksAfterAppend(
-                            entity.moves,
-                            this.playerMoveLinks,
-                        );
-                    }
-                    this.addMessage('dungeon.log.move.learned', {
-                        name: who(entity),
-                        move: moveName,
-                    });
-                    continue;
+        return learnLevelUpMoves(entity, oldLevel, newLevel, {
+            ppTracker: this.ppTracker,
+            addMessage: (key, params) => this.addMessage(key, params),
+            promptMoveReplace: (learner, newMove) =>
+                this.tracked('move-replace-prompt', this.promptMoveReplace(learner, newMove)),
+            // A new slot arrives unlinked (doc 30 §1.6): joining the chain
+            // that happened to end above it would link two moves the player
+            // never chose to link.
+            onMoveAppended: learner => {
+                if (learner.isPlayer) {
+                    this.playerMoveLinks = linksAfterAppend(learner.moves, this.playerMoveLinks);
                 }
-                // Keep-4 flow (doc 03 §5): the scene's dialog picks the forget
-                const forget = await this.tracked('move-replace-prompt', this.promptMoveReplace(entity, moveName));
-                if (forget && entity.moves.includes(forget)) {
-                    entity.moves[entity.moves.indexOf(forget)] = moveName;
-                    this.ppTracker.replaceMove(entity.id, forget, moveName);
-                    if (entity.isPlayer && 'defaultMoveName' in entity) {
-                        // keep the quick-attack binding valid
-                        (entity as { defaultMoveName?: string }).defaultMoveName =
-                            entity.moves[0];
-                    }
-                    this.addMessage('dungeon.log.move.replaced', {
-                        name: who(entity),
-                        forgot: forget,
-                        move: moveName,
-                    });
-                } else {
-                    this.addMessage('dungeon.log.move.kept', { name: who(entity) });
-                }
-            }
-        }
+            },
+        });
     }
 }
