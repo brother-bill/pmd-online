@@ -1,8 +1,11 @@
 # Per-folder unit test tasks
 
 The unit suite, split into one turbo task per folder, so a change re-runs only
-the folders whose inputs it touched. The whole-suite `pnpm run test` is
-unchanged and stays the gate; this is the cheaper run beside it.
+the folders whose inputs it touched. The whole-suite `pnpm run test` stays
+the gate and does not go through turbo (#2422 took the turbo runner out of
+the gate path after the bump gate's unit run ran out of memory under it).
+`test:folders` is the only caller of turbo here, and `turbo.json` holds
+nothing but these tasks.
 
 ```bash
 pnpm run test:folders                         # --check, then every folder task through turbo, one at a time
@@ -91,6 +94,80 @@ go stale between regenerations; `test:folders` then refuses to start.
   seen. The heuristic errs wide (a directory literal reads the whole
   directory), and the full suite is the gate.
 
+## Memory
+
+`test:folders` runs one task at a time (`--concurrency=1`): each `ng test`
+compiles the whole spec program, so two side by side would need twice the
+build's peak. Measured on 2026-12-06 over a cold run of all 23 folders on the
+development box (4-CPU quota, 8 GiB cgroup, default `VITEST_MAX_WORKERS`,
+which came to 1), sampling the PSS + SwapPss of every process under
+`pnpm run test:folders` every 2 seconds: the tree peaked at 6.57 GiB, in
+`shared-components`. That is the same `ng test` the whole suite runs, minus
+most specs. The gate's own step is GATE_PLACEHOLDER
+
 ## Measured (2026-12-06)
 
-MEASUREMENTS_PLACEHOLDER
+`node scripts/test-folders/measure.mjs --commits 50 --from origin/main`, over
+main's last 50 first-parent commits (`e88e35d4d` back to `9d68c34ad`, which
+include #2419's turbo runner and its revert), each commit's plan built at that
+commit:
+
+- **23 folders.** Median closure 1,168 files (1,197 with the run's own config
+  and setup files), from 5 (`core-components`) to 2,323 (`features-town`).
+- **Hit rate 23.5%.** Per commit, 17.6 of 23 folders re-ran on average
+  (median 19.5). 5 commits re-ran none (e2e or docs only), 23 re-ran all.
+- The generated block changed in 7 of the 50 commits. Turbo hashes all of
+  `turbo.json` into every task, so each of those re-ran every folder.
+- Directory-level inputs (every file beside one in a closure), which change
+  the block less often (3 commits), did worse: 17.4%.
+- The static inputs the graph was meant to beat (the folder, `shared/`,
+  `core/`, `src/testing/`, `libs/` and the config) scored **34.7%**.
+
+Why the graph does not beat the static split here:
+
+1. **Fourteen folders read all of `src`.** Their specs scan the source tree
+   (`appSourceFiles`, an esbuild bundle of a lazy chunk, a whole-app search
+   for importers), so any `src` edit re-runs them: `core-scenes`,
+   `core-services`, `colosseum`, `dev-tools`, `dungeon`, `fishing`, `home`,
+   `settings`, `story`, `town`, `scripts`, `shared-components`,
+   `shared-config` and `shared-lib`. Every feature source file is in at least
+   those 14 closures.
+2. **The graph is dense.** `party-session.service`, the combat resolver, the
+   registries and `balance.config` sit in 18 to 23 closures, and the setup
+   files every `ng` folder carries reach the story campaigns and
+   `balance.config`.
+3. **Each folder pays a whole-program build.** `ng test --include` compiles
+   every spec, about two minutes before the first test, so a cold
+   `test:folders` took 76m50s against the whole suite's single build. A
+   commit that re-runs 18 folders costs far more than one `pnpm run test`.
+
+What would move it: putting the whole-tree scanners in a folder of their own
+(`src/testing/` or the shell) would take most of reason 1 away, and the same
+graph on the current tree then simulates to about 29% (estimated on today's
+plan, not per commit). Reasons 2 and 3 are the app's shape and the builder's.
+
+| folder | specs | closure (files) | reads all of `src` |
+|---|---:|---:|---|
+| `core-boot` | 6 | 489 | |
+| `core-components` | 1 | 5 | |
+| `core-scenes` | 33 | 749 | yes |
+| `core-services` | 152 | 1,622 | yes |
+| `features-colosseum` | 44 | 1,214 | yes |
+| `features-dev-tools` | 45 | 1,697 | yes |
+| `features-dungeon` | 476 | 2,130 | yes |
+| `features-fishing` | 28 | 1,168 | yes |
+| `features-home` | 242 | 1,865 | yes |
+| `features-multiplayer` | 145 | 1,483 | |
+| `features-restaurant` | 90 | 1,470 | |
+| `features-rhythm` | 31 | 1,094 | |
+| `features-settings` | 18 | 1,136 | yes |
+| `features-story` | 73 | 1,434 | yes |
+| `features-town` | 238 | 2,323 | yes |
+| `features-wiki` | 23 | 1,146 | |
+| `scripts` | 42 | 1,127 | yes |
+| `shared-class` | 2 | 55 | |
+| `shared-components` | 61 | 1,264 | yes |
+| `shared-config` | 62 | 840 | yes |
+| `shared-directives` | 2 | 274 | |
+| `shared-lib` | 254 | 1,372 | yes |
+| `shared-providers` | 3 | 297 | |

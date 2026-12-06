@@ -4,7 +4,7 @@
  * closures are, and how many folder tasks each of the last N commits would
  * have sent back to run (a hash that changed).
  *
- *   node scripts/test-folders/measure.mjs [--commits 50] [--json <file>]
+ *   node scripts/test-folders/measure.mjs [--commits 50] [--from <rev>] [--json <file>]
  *
  * Each commit's plan is built at that commit, in a scratch worktree beside
  * this checkout's node_modules, so a folder's inputs are the ones it had
@@ -126,8 +126,8 @@ function linkDependencies(worktree) {
 
 const sameInputs = (a, b) => a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i]);
 
-export function measure({ commits = 50 } = {}) {
-    const shas = git(['rev-list', '--first-parent', `--max-count=${commits}`, 'HEAD']).trim().split('\n');
+export function measure({ commits = 50, from = 'HEAD' } = {}) {
+    const shas = git(['rev-list', '--first-parent', `--max-count=${commits}`, from]).trim().split('\n');
     const scratch = mkdtempSync(join(tmpdir(), 'pmd-test-folders-'));
     const worktree = join(scratch, 'tree');
     git(['worktree', 'add', '--quiet', '--detach', worktree, shas.at(-1)]);
@@ -188,7 +188,7 @@ export function measure({ commits = 50 } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = process.argv.slice(2);
     const flag = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-    const result = measure({ commits: Number(flag('--commits') ?? 50) });
+    const result = measure({ commits: Number(flag('--commits') ?? 50), from: flag('--from') ?? 'HEAD' });
     if (flag('--json')) writeFileSync(flag('--json'), `${JSON.stringify(result, null, 2)}\n`);
     const { summary } = result;
     console.log(`folders ${summary.folders}; median closure ${summary.medianClosure} files (${summary.medianInputFiles} with the run's own config and setup files)`);
