@@ -111,6 +111,9 @@ Two invariants govern all integration:
   refused by name rather than building the wrong floor. The offline loop
   (`rescue-code.service.ts`) is SOS → accept as a mission whose id IS the
   code → all-clear code back → the frozen run thaws, with no server in it.
+  A board SOS hands out its code too (2026-12-06): an all-clear for a run
+  that is also on the board first withdraws the board job
+  (`RescueCodeService.redeemAokCode`), so nobody claims a team already home.
 
 ---
 
