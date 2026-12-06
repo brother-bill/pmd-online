@@ -416,7 +416,7 @@ describe('SetOutDialogComponent', () => {
 
         it('Jirachi’s Week on Wish Cave: why Jirachi is here, which day, and when the next day comes', async () => {
             for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
-            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date('2026-11-05T15:30:00Z'));
             await open();
             tab('set_out.tab.events.name').click();
@@ -441,7 +441,7 @@ describe('SetOutDialogComponent', () => {
 
         it('on a phone, a shut Wish Cave opens its detail page for the week by tap or the pad’s A, with Enter off', async () => {
             for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
-            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             const { ref } = await open();
             ref.componentInstance!['layout'].set('narrow');
             tab('set_out.tab.events.name').click();
@@ -473,7 +473,7 @@ describe('SetOutDialogComponent', () => {
 
         it('a shut place an event is on is named on its row and in the detail, with the lock still said', async () => {
             for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
-            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             await open();
             tab('set_out.tab.events.name').click();
             await settle();
@@ -541,7 +541,7 @@ describe('SetOutDialogComponent', () => {
 
         it('Jirachi’s Week waiting on Sky Tower: no countdown, the reason instead', async () => {
             for (const id of ['act2.jirachi-day-7', 'act2.rayquaza']) unplayed.add(id);
-            jirachiWeek = { played: 6, next: 7, waiting: 'sky-tower', finished: false, asleepOnStone: true, daysAway: 0 };
+            jirachiWeek = { played: 6, next: 7, waiting: 'sky-tower', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             await open();
             tab('set_out.tab.events.name').click();
             await settle();

@@ -82,6 +82,23 @@ describe('Act 2: The Toll on the registry (doc 68 §2.0)', () => {
         );
     });
 
+    it("brings Jirachi days 2, 3, 5, 6 and 7 forward after a clear, never day 4 (owner 2026-12-06, #5705)", () => {
+        const clocks = JIRACHI_DAY_BEATS.slice(1).map(id => ACT2_CAMPAIGN.beats.find(b => b.id === id)?.clock);
+        // Every day keeps the game-day clock on the day before it, offline path included.
+        clocks.forEach((clock, i) =>
+            expect(clock, jirachiDayBeat(i + 2)).toMatchObject({
+                kind: 'next-game-day',
+                after: jirachiDayBeat(i + 1),
+                source: 'server-game-day',
+                offline: 'local-game-day',
+            }),
+        );
+        const takesClears = clocks.map((clock, i) => [i + 2, clock?.orAfterClear === true]);
+        expect(takesClears).toEqual([[2, true], [3, true], [4, false], [5, true], [6, true], [7, true]]);
+        // Only the Week takes clears: no other Act 2 clock does.
+        expect(ACT2_CAMPAIGN.beats.filter(b => b.clock?.orAfterClear).every(b => JIRACHI_DAY_BEATS.includes(b.id))).toBe(true);
+    });
+
     const M0_TO_M2 = [
         'act2.sea-sound',
         'act2.team-alakazam',
