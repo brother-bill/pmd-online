@@ -1,4 +1,5 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
+import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -6390,6 +6391,18 @@ export class DungeonScene extends BaseScene {
                 results.moneyEarned += runMoney;
                 void this.saveService.earnMoney(runMoney);
             }
+        }
+        // The boss's story reward rode in the run money: banked above on a
+        // live exit, so it is recorded as paid here, with the bank (owner
+        // 2026-12-06: first clear only, `boss-story-reward.ts`). A story
+        // run records no clear, so this flag is its only record. A run that
+        // never built its boss floor paid none.
+        const storyReward = this.bossFloorController?.storyRewardPaid ?? 0;
+        if (def && endReason !== 'defeat' && !runFrozen && storyReward > 0) {
+            results.storyReward = Math.min(storyReward, runMoney);
+            await this.saveService
+                .setStoryFlag(bossRewardPaidFlag(def.id))
+                .catch(this.crashReports.reportRejection('dungeon/boss-reward-paid'));
         }
         if (runFrozen) {
             // Awaiting rescue: loot stays in the frozen run, not the bag.

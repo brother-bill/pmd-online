@@ -16,6 +16,7 @@ import {
     type KeeperBeat,
     type KeeperSceneSpec,
 } from './keeper-scene';
+import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 
 /**
  * The runner's in-dialogue directions (`KeeperStagingDirection`): walk,
@@ -763,5 +764,29 @@ describe('{ chains } (Pecharunt\'s chains, keeper-chains.ts)', () => {
         const { ctx, batches } = harness({ partner: chainedPartner() });
         await playKeeperIntro(ctx, spec([{ chains: 'partner' }, line('a'), { chains: 'partner', state: 'release' }, line('b')]));
         expect(batches).toEqual([['a'], ['b']]);
+    });
+});
+
+describe('The Keeper gift pays on the first clear only (owner 2026-12-06)', () => {
+    const gift = { money: 1000, key: 'gift' };
+
+    it('pays and says the gift line while the save is owed it', async () => {
+        const h = harness();
+        (h.ctx as { storyRewardOwed?: () => boolean }).storyRewardOwed = () => true;
+        await playKeeperOutro(h.ctx, spec([], { outro: [line('o1')], reward: gift }));
+        expect(h.ctx.awardMoney).toHaveBeenCalledWith(1000);
+        expect(h.batches).toContainEqual(['gift']);
+    });
+
+    it('pays nothing on a later clear, and says one line in its place so a party stays in step', async () => {
+        const owed = harness();
+        await playKeeperOutro(owed.ctx, spec([], { outro: [line('o1')], reward: gift }));
+        const paid = harness();
+        (paid.ctx as { storyRewardOwed?: () => boolean }).storyRewardOwed = () => false;
+        await playKeeperOutro(paid.ctx, spec([], { outro: [line('o1')], reward: gift }));
+        expect(paid.ctx.awardMoney).not.toHaveBeenCalled();
+        expect(paid.said).not.toContain('gift');
+        expect(paid.batches).toContainEqual([BOSS_REWARD_GIVEN_KEY]);
+        expect(paid.batches.length).toBe(owed.batches.length);
     });
 });

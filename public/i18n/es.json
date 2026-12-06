@@ -1533,7 +1533,8 @@
                 "1": "La caja del tesoro contenía...",
                 "2": "¡Los ahorros de toda la vida de {{species}}!",
                 "3": "(1.000 Poké)",
-                "4": "Pues muy bien..."
+                "4": "Pues muy bien...",
+                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -9672,7 +9673,8 @@
             "boost-gold": "Dorado",
             "boost-hint": "= mejorado con objetos/vitaminas",
             "return": "Volver al pueblo",
-            "unknown-dungeon": "la mazmorra"
+            "unknown-dungeon": "la mazmorra",
+            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)"
         },
         "reward": {
             "thanks": {
@@ -16042,6 +16044,9 @@
                 "missing": "Ya no queda {{item}} ahí.",
                 "unusable": "{{item}} no se puede usar aquí."
             }
+        },
+        "boss-reward": {
+            "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
         }
     },
     "species": {

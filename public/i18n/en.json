@@ -3262,7 +3262,8 @@
                 "1": "The treasure box contained...",
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "4": "Well alrighty then...",
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -11435,7 +11436,8 @@
             "boost-gold": "Gold",
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
-            "unknown-dungeon": "the dungeon"
+            "unknown-dungeon": "the dungeon",
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
         },
         "reward": {
             "thanks": {
@@ -17196,6 +17198,9 @@
                 "missing": "There's no {{item}} left there to use.",
                 "unusable": "The {{item}} can't be used here."
             }
+        },
+        "boss-reward": {
+            "given": "Its gift went to your first clear. Nothing glints here this time."
         }
     },
     "species": {
