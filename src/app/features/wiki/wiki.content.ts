@@ -1105,7 +1105,7 @@ export const DAMAGE_STEPS = {
     caption: 'How one hit is worked out, first step to last',
     steps: [
         { label: 'Hit or miss', detail: 'Accuracy is checked first. A miss does nothing.' },
-        { label: 'Critical hit?', detail: `A ${percent(BALANCE.critRate)} chance, for ×1.5.` },
+        { label: 'Critical hit?', detail: `A ${percent(BALANCE.critRate)} chance (${percent(BALANCE.highCritRate)} for Slash and the other high-ratio moves), for ×1.5.` },
         { label: 'Main-series damage', detail: 'The generation-9 calculator gives a range; the game takes its middle.' },
         { label: 'Mystery Dungeon type', detail: 'The main-series type factor is swapped for the PMD one.' },
         { label: 'Abilities, weather, items', detail: 'Boosts and cuts on top.' },
@@ -1550,9 +1550,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Concentrator makes your moves ×1.25 as accurate but you ×1.15 as easy to hit. Quick Dodger makes you ×0.9 as easy to hit, and Clutch Performer ×0.6 at a quarter HP or less.',
             ] } },
             { title: 'Critical hits', paragraphs: [
-                `The chance is ${percent(BALANCE.critRate)}. The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points, the Sharp Shooter IQ skill 15, and Type-Advantage Master 15 more on a super-effective hit. Focus Energy makes it certain. Battle Armor, Shell Armor, Critical Dodger and Lucky Chant block it.`,
+                `The chance is ${percent(BALANCE.critRate)}, and ${percent(BALANCE.highCritRate)} for a move with a high critical-hit ratio (Slash, Karate Chop, Night Slash, Razor Leaf, Stone Edge and the like). Wicked Blow and Surging Strikes always land one. The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points, the Sharp Shooter IQ skill 15, and Type-Advantage Master 15 more on a super-effective hit. Focus Energy makes it certain. Battle Armor, Shell Armor, Critical Dodger and Lucky Chant block it.`,
                 'A critical hit does ×1.5 and ignores the attacker’s lowered stats and the target’s raised ones.',
-            ], difference: 'Every move has the same critical chance. Slash and Stone Edge get no extra.' },
+            ], difference: `A high critical-hit ratio is a flat ${percent(BALANCE.highCritRate)}, as in Explorers of Sky, not the main series’ one stage up (1 in 8 today).` },
             { title: 'Multi-hit and special moves', bullets: [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
                 `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,

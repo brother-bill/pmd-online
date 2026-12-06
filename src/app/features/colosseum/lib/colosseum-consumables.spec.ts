@@ -387,9 +387,11 @@ describe('determinism', () => {
         // (#5461's status ticket), when the binding moves took EoS's 10%
         // constriction and a hold joined that guard (doc 83 §3.9), when a
         // Pokémon took both of its abilities (Explorers of Sky) and the
-        // regular attack's type swap reached the calc, and at bf060ee5, when
+        // regular attack's type swap reached the calc, at bf060ee5, when
         // the charge, out-of-view, recharge and Set Damage rules were held to
-        // EoS (doc 83 §3.8 and §3.17): all combat changes, not token ones.
+        // EoS (doc 83 §3.8 and §3.17), and at ecd95fd8 (2026-12-06), when a
+        // move's own critical-hit ratio began to count (Slash and Karate Chop
+        // 30%, Wicked Blow always): all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -398,7 +400,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('daad4049');
+        expect(h.toString(16).padStart(8, '0')).toBe('c51c16d5');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {
