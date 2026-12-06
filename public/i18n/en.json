@@ -6764,7 +6764,7 @@
                 },
                 "super": {
                     "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "desc": "The story-well's depths. Rarer Pokémon bite more often, and shiny ones twice as often.",
                     "gate": "Return all of Whiscash's lines and land 100 catches"
                 }
             },
@@ -6788,6 +6788,7 @@
                 "unlocked": "Unlocked",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
+                "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
                 "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
@@ -6820,8 +6821,7 @@
                     "common": "Common",
                     "uncommon": "Uncommon",
                     "rare": "Rare",
-                    "veryRare": "Very rare",
-                    "legendary": "Legendary"
+                    "veryRare": "Very rare"
                 },
                 "phase": {
                     "starting": "Preparing your line…",

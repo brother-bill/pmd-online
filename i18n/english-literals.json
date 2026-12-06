@@ -254,10 +254,6 @@
             "count": 1,
             "reason": "data-known 1: Link Box item name fallback (registry)"
         },
-        "src/app/features/fishing/config/fishing-pools.generated.ts": {
-            "count": 1,
-            "reason": "data-known: generated registry data"
-        },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
             "reason": "internal 1: canvas font spec"
@@ -543,7 +539,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1004,
+            "count": 1008,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

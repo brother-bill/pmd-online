@@ -5035,7 +5035,7 @@
                 },
                 "super": {
                     "name": "Supercaña",
-                    "desc": "Las profundidades del pozo de historias. Puede que respondan los Guardianes legendarios liberados.",
+                    "desc": "Las profundidades del pozo de historias. Los Pokémon más raros pican más a menudo, y los variocolor, el doble.",
                     "gate": "Devuelve todos los sedales de Whiscash y consigue 100 capturas"
                 }
             },
@@ -5086,8 +5086,7 @@
                     "common": "Común",
                     "uncommon": "Poco común",
                     "rare": "Raro",
-                    "veryRare": "Muy raro",
-                    "legendary": "Legendario"
+                    "veryRare": "Muy raro"
                 },
                 "phase": {
                     "starting": "Preparando la caña…",
@@ -5102,6 +5101,7 @@
                 "currentRodHint": "Siempre pescas con la mejor caña que hayas desbloqueado. En Cañas y premios aparecen las demás.",
                 "rods": "Cañas",
                 "rodsHelp": "Una caña mejor llega a zonas más profundas. Pescas con la mejor que hayas desbloqueado. La línea junto a cada caña bloqueada indica cómo conseguirla.",
+                "poolsHelp": "Al principio solo pican Pokémon sin evolucionar. Uno evolucionado pica cuando tu equipo ha superado una mazmorra tan profunda como la primera en la que vive. Los legendarios nunca pican.",
                 "prizesHelp": "Se compran con boletos del estanque: uno por cada captura que consigas.",
                 "lake": {
                     "loading": "Preparando el lago…",
