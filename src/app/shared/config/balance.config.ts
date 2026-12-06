@@ -2935,9 +2935,10 @@ export const BALANCE = {
     gastroAcidTurns: { min: 6, max: 8 },
     destinyBondTurns: 11,
     /**
-     * Roar and Whirlwind (EoS): the target is blown up to this many tiles
-     * straight back, and a wall or a Pokémon it hits on the way costs it (and
-     * the Pokémon it hit) this much HP.
+     * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
+     * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
+     * blown up to this many tiles straight back, and a wall or a Pokémon it
+     * hits on the way costs it (and the Pokémon it hit) this much HP.
      */
     blowAwayTiles: 10,
     blowAwayDamage: 5,
