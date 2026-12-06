@@ -145,7 +145,10 @@ async function harness(rankPoints = 0) {
 
     const homeBag = async () => (await save.getBag()).map(({ itemId, qty }) => ({ itemId, qty }));
 
-    return { db, save, store, stock, enter, park, total, homeBag };
+    /** What the scene reads after the carry to say where a delivery's item was left. */
+    const home = async () => ({ bag: await save.getBag(), storage: await save.getStorage() });
+
+    return { db, save, store, stock, enter, park, total, homeBag, home };
 }
 
 afterEach(async () => {
@@ -276,7 +279,7 @@ describe('mission items across a resume', () => {
         await h.enter(await h.park());
 
         expect(h.store.looseCount(SEED)).toBe(1);
-        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.save.getStorage())).toEqual([]);
+        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.home())).toEqual([]);
         expect(await h.total(SEED)).toBe(2);
     });
 
@@ -285,15 +288,15 @@ describe('mission items across a resume', () => {
         await h.stock({ [SEED]: 1 });
         await h.enter(null);
         // On the way in it was in storage: the scene's warning names it
-        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.save.getStorage()))
-            .toEqual([MISSION]);
+        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.home()))
+            .toEqual([{ mission: MISSION, at: 'storage' }]);
         const parked = await h.park();
 
         await h.save.withdrawFromStorage(SEED, 1);
         await h.enter(parked);
 
         expect(h.store.looseCount(SEED)).toBe(1);
-        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.save.getStorage())).toEqual([]);
+        expect(deliveryItemsLeftHome([MISSION], key => h.store.looseCount(key), await h.home())).toEqual([]);
         expect(h.store.removeFromInventory(SEED, 1)).toBe(1);
         expect(await h.total(SEED)).toBe(0);
     });

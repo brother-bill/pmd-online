@@ -754,6 +754,23 @@ export class TurnEngine implements TurnEngineContext {
         done: Promise<void>;
     }[] = [];
     private activeExternalTick: (typeof this.pendingExternalTicks)[number] | undefined;
+    /**
+     * Round mode: the leader's step still in flight when the world round it
+     * completed was queued, carried into that round's movement batch
+     * (`landOrCarryLeaderStep`), with the tile he walked off.
+     *
+     * A floor in round mode can hold local partners: a party session with
+     * nobody else in it fields them (`mayFieldLocalAllies`) and still runs
+     * on the round. They take their turn in the world round's ally phase,
+     * and with the leader's walk awaited whole before that round ran, the
+     * leader stepped and THEN the partner did, a full step apart and every
+     * tile taking two (Discord report 2026-12-03). Carried, the partner's
+     * walk joins the leader's as it does on a solo floor. Null outside that
+     * window.
+     */
+    private carriedLeaderStep: { walk: Promise<void>; vacated: GridPosition | null } | null = null;
+    /** Wakes `landOrCarryLeaderStep` when a world round is queued. */
+    private wakeOnRoundQueued: (() => void) | null = null;
     private lastProcessedRound = 0;
     private halted = false;
     /**
@@ -855,6 +872,7 @@ export class TurnEngine implements TurnEngineContext {
         // Before run() (floor reveal / cinematic), retain the round too.
         if (this.running) this.playerAdapter.tickIdleWait();
         this.wakeTurnGate?.();
+        this.wakeOnRoundQueued?.();
         return done;
     }
     /**
@@ -1765,6 +1783,11 @@ export class TurnEngine implements TurnEngineContext {
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     }
                 }
+            } else if (playerAction.synthetic && this.carriedLeaderStep) {
+                // The world round a carried step completed: the leader's walk
+                // is the adapter's armed animation, and awaiting it here would
+                // hold the round until he lands. It walks in this round's
+                // movement batch instead.
             } else {
                 // Wait/other actions
                 await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'player-action');
@@ -1785,10 +1808,10 @@ export class TurnEngine implements TurnEngineContext {
             // world tick (requestExternalTick on roundAdvanced)
             if (this.mpRoundMode?.() && !playerAction.synthetic) {
                 if (playerAction.type === 'move') {
-                    // The step's walk animation still has to finish
-                    await this.awaitAnimation(
+                    // The step's walk animation still has to finish, here or
+                    // in the movement batch of the round it completed.
+                    await this.landOrCarryLeaderStep(
                         Promise.all([this.playerAdapter.executeAction(playerAction, this), swapWalk]),
-                        'mp-player-move',
                     );
                 }
                 // Free-roam personal clock (doc 10 §3): out of combat our own
@@ -1800,7 +1823,11 @@ export class TurnEngine implements TurnEngineContext {
                     this.playerAttackedThisTurn = playerAction.type === 'attack';
                     await this.processWorldPhase('personal');
                 }
-                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                // A carried step goes straight on to its round: the yield is
+                // there so a round that took no frame cannot spin, and that
+                // round's batch waits out the walk. A frame spent here is a
+                // frame the partner starts behind the leader.
+                if (!this.carriedLeaderStep && !this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
                 continue;
             }
 
@@ -1901,6 +1928,8 @@ export class TurnEngine implements TurnEngineContext {
                 movementPromises.push(this.playerAdapter.executeAction(playerAction, this));
             }
             if (swapWalk) movementPromises.push(swapWalk);
+            // Round mode: the step this world round completed, still walking.
+            if (this.carriedLeaderStep) movementPromises.push(this.carriedLeaderStep.walk);
 
             // Ally decisions join the SAME batch (2026-07-23): they decide
             // AFTER the enemy grid commits (react to final positions — the
@@ -1936,6 +1965,7 @@ export class TurnEngine implements TurnEngineContext {
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises), 'movement-batch');
             }
+            this.carriedLeaderStep = null;
 
             // Traps spring AFTER the walk batch: a trap can fell or remove
             // the stepper, and doing that mid-tween would run an action on a
@@ -4149,7 +4179,8 @@ export class TurnEngine implements TurnEngineContext {
 
     /** `phase` turns 'player', and `onPlayerPhase` claims it before any prompt opens. */
     private beginPlayerPhase(): void {
-        this.leaderVacated = null;
+        // The world round a carried step completed is still that step's.
+        this.leaderVacated = this.carriedLeaderStep?.vacated ?? null;
         this.store.setPhase('player');
         this.onPlayerPhase?.();
     }
@@ -4204,6 +4235,41 @@ export class TurnEngine implements TurnEngineContext {
         const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
         if (outcome === stalled) {
             this.animationStalls.set(label, (this.animationStalls.get(label) ?? 0) + 1);
+        }
+    }
+
+    /**
+     * Round mode: see the leader's committed step to its landing, or hand it
+     * to the world round it completed (`carriedLeaderStep`).
+     *
+     * A round queued before he lands (already queued at the commit, as a
+     * lone host's is, or arriving mid-step when a teammate's action
+     * completes it) takes the step into its movement batch, so the round's
+     * partners walk WITH him, the way a solo round's do. A round still open
+     * when he lands is left alone: nothing moves on a round nobody has
+     * completed. A puppet always waits the walk out here, since it has no
+     * ally phase and replays its world on the host's word.
+     */
+    private async landOrCarryLeaderStep(walk: Promise<unknown>): Promise<void> {
+        let landed = false;
+        const step = walk.then(() => {
+            landed = true;
+        });
+        if (this.isPuppet()) {
+            await this.awaitAnimation(step, 'mp-player-move');
+            return;
+        }
+        const roundQueued = new Promise<void>(resolve => {
+            this.wakeOnRoundQueued = resolve;
+            if (this.pendingExternalTicks.length > 0) resolve();
+        });
+        try {
+            await this.awaitAnimation(Promise.race([step, roundQueued]), 'mp-player-move');
+        } finally {
+            this.wakeOnRoundQueued = null;
+        }
+        if (!landed && this.running && this.pendingExternalTicks.length > 0) {
+            this.carriedLeaderStep = { walk: step, vacated: this.leaderVacated };
         }
     }
 
@@ -7294,12 +7360,15 @@ export class TurnEngine implements TurnEngineContext {
      * The leader's step in flight, for `followerWalkPlan` (grid-walk.ts); null
      * when he is not stepping.
      *
-     * Always null on a co-op floor. There nothing walks WITH the leader's
-     * step: partners and enemies move on the shared world round, and every
-     * other walk is a replay of a step the floor host ordered
-     * (`queueReplicatedMoveAnim`), arriving whenever the network delivers it.
-     * Entering one of those partway through a step the local leader happens
-     * to be taking would jump a body that was never part of that step.
+     * Null on a co-op floor, with one exception. There partners and enemies
+     * move on the shared world round, and every other walk is a replay of a
+     * step the floor host ordered (`queueReplicatedMoveAnim`), arriving
+     * whenever the network delivers it. Entering one of those partway
+     * through a step the local leader happens to be taking would jump a body
+     * that was never part of that step. The exception is the world round
+     * the leader's step completed while it was still in flight
+     * (`carriedLeaderStep`): that round's movers walk WITH the step, as on a
+     * solo floor, and the step is theirs to match.
      */
     /** The tile the leader walked off this round (`leaderVacatedTile`). */
     private leaderVacated: GridPosition | null = null;
@@ -7309,14 +7378,16 @@ export class TurnEngine implements TurnEngineContext {
      * trails him (`EnemyAI.trailLeader`). Null when he did not walk, and on
      * a co-op floor, where partners move on the shared world round: the tile
      * a player left some rounds ago is not a place to send one.
+     * The world round a carried step completed is the exception, as for
+     * `leaderStep`: that step is this round's.
      */
     leaderVacatedTile(): GridPosition | null {
-        if (this.mpRoundMode?.()) return null;
+        if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.leaderVacated;
     }
 
     leaderStep(): LeaderStep | null {
-        if (this.mpRoundMode?.()) return null;
+        if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.playerAdapter.currentStep?.() ?? null;
     }
 

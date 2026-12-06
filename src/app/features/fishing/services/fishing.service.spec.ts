@@ -34,7 +34,7 @@ function pokemonCatch(
 ): Extract<FishingCatch, { kind: 'pokemon' }> {
     return {
         kind: 'pokemon',
-        entry: { species: 'Magikarp', dexNo: 129, bst: 200, baseSizeCm: 90 },
+        entry: { species: 'Magikarp', dexNo: 129, bst: 200, baseSizeCm: 90, stage: 'basic', opensAtLevel: 0 },
         tier: 'common',
         shiny: false,
         sizeCm: 95,
@@ -47,7 +47,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     let service: FishingService;
     let seams: FishingSeams;
     let savedRecord: PmdFishingRecord | null;
-    let rosterEntries: { partySlot: number }[];
+    let rosterEntries: { partySlot: number; level?: number }[];
     const addToRoster = vi.fn(async () => ({}));
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
@@ -109,7 +109,11 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 },
                 {
                     provide: ProgressService,
-                    useValue: { whenLoaded: async () => undefined, isCleared: () => false },
+                    useValue: {
+                        whenLoaded: async () => undefined,
+                        isCleared: () => false,
+                        clearedIds: () => new Set<string>(),
+                    },
                 },
                 {
                     provide: StoryStateService,
@@ -147,6 +151,19 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(savedRecord?.bySpecies['Magikarp']?.best).toBe(95);
         expect(savedRecord?.tickets).toBe(BALANCE.fishTicketsPerCatch);
         expect(service.messages()).toContain('story.fishing.msg.landed');
+    });
+
+    it('a catch never lands above the leader (owner, 2026-12-06)', async () => {
+        rosterEntries = [{ partySlot: 0, level: 3 }, { partySlot: 1, level: 40 }];
+        await seams.resolvePokemon(pokemonCatch());
+        expect((addToRoster.mock.calls[0] as unknown as [string, number])[1]).toBe(3);
+
+        addToRoster.mockClear();
+        rosterEntries = [{ partySlot: 0, level: 40 }];
+        await seams.resolvePokemon(pokemonCatch());
+        expect((addToRoster.mock.calls[0] as unknown as [string, number])[1]).toBe(
+            BALANCE.fishCatchLevel,
+        );
     });
 
     it('full storage refuses the catch with a logged line — never lost silently', async () => {

@@ -52,7 +52,14 @@ export interface ExpeditionResultsData {
     headingKey?: string;
     subheadingKey?: string;
     firstClear: boolean;
+    /** Every Poké banked on this exit, the story reward included. */
     moneyEarned: number;
+    /**
+     * The boss's story reward inside `moneyEarned`, paid on the save's first
+     * clear only (owner 2026-12-06): its own line, marked as the first
+     * clear's. Absent on a later clear.
+     */
+    storyReward?: number;
     rpEarned: number;
     clearItem?: { itemId: string; qty: number };
     /** Repeatable boss-defeat drop (doc 03 §1) — paid on every clear. */
@@ -116,8 +123,11 @@ export interface ExpeditionResultsData {
             <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
             <p class="subtitle" pmdDialogHeader>{{ subheading }}</p>
             <ul class="lines">
-                @if (data.moneyEarned > 0) {
-                <li>{{ t('story.results.money-earned', { amount: data.moneyEarned }) }}</li>
+                @if (otherMoney > 0) {
+                <li>{{ t('story.results.money-earned', { amount: otherMoney }) }}</li>
+                }
+                @if ((data.storyReward ?? 0) > 0) {
+                <li>{{ t('story.results.boss-reward', { amount: data.storyReward ?? 0 }) }}</li>
                 }
                 @if (data.rpEarned > 0) {
                 <li>{{ t('story.results.rp-earned', { amount: data.rpEarned }) }}</li>
@@ -348,6 +358,9 @@ export class ExpeditionResultsDialogComponent {
     private readonly trans = inject(TranslateService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
+
+    /** The Poké banked besides the boss's story reward, which has its own line. */
+    protected readonly otherMoney = Math.max(0, this.data.moneyEarned - (this.data.storyReward ?? 0));
 
     /** Every limit as it stands now the haul has landed; null until read. */
     private readonly usage = signal<StorageUsage | null>(null);

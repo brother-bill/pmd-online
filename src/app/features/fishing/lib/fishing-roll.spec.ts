@@ -1,33 +1,44 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FishPoolEntry, FishTier } from '../../../shared/config/fishing/fishing.config';
+import { dungeonLevel, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import {
     DRAWS_PER_ROLL,
+    catchLevel,
     eligibleInTier,
+    fishingProgressLevel,
     rollBite,
     type CatchRollContext,
 } from './fishing-roll';
 import { resetGameplayRng, seedGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 
 function entry(species: string, dexNo: number, extra: Partial<FishPoolEntry> = {}): FishPoolEntry {
-    return { species, dexNo, bst: 300, baseSizeCm: 90, ...extra };
+    return { species, dexNo, bst: 300, baseSizeCm: 90, stage: 'basic', opensAtLevel: 0, ...extra };
 }
 
+/** Every tier has something open from the start, so the roll reaches them all. */
 const POOLS: Record<FishTier, readonly FishPoolEntry[]> = {
     common: [entry('Magikarp', 129)],
     uncommon: [entry('Poliwhirl', 61, { bst: 385 })],
     rare: [entry('Lapras', 131, { bst: 535 })],
     veryRare: [entry('Dratini', 147, { bst: 300 })],
-    legendary: [
-        entry('Suicune', 245, { bst: 580, keeperDungeonId: 'northwind-field' }),
-        entry('Kyogre', 382, { bst: 670, keeperDungeonId: 'stormy-sea' }),
+};
+
+/** The shape the real pools have: commons open, the evolved behind dungeon levels. */
+const GATED: Record<FishTier, readonly FishPoolEntry[]> = {
+    common: [entry('Magikarp', 129), entry('Marill', 183, { stage: 'mid', opensAtLevel: 33 })],
+    uncommon: [
+        entry('Staryu', 120, { bst: 340 }),
+        entry('Poliwhirl', 61, { bst: 385, stage: 'mid', opensAtLevel: 32 }),
     ],
+    rare: [entry('Slowbro', 80, { bst: 490, stage: 'final', opensAtLevel: 12 })],
+    veryRare: [entry('Walrein', 365, { bst: 530, stage: 'final', opensAtLevel: 87 })],
 };
 
 function ctx(overrides: Partial<CatchRollContext> = {}): CatchRollContext {
     return {
         rod: 'old',
         pools: POOLS,
-        isKeeperFreed: () => false,
+        progressLevel: 0,
         contestSpecies: null,
         ...overrides,
     };
@@ -48,7 +59,7 @@ describe('fishing bite roll (doc 27 §4–§6)', () => {
         // Cover both outcomes across many rolls: the count never varies.
         for (let i = 0; i < 500; i++) {
             const before = draws;
-            rollBite(ctx({ rod: 'super', isKeeperFreed: () => true }));
+            rollBite(ctx({ rod: 'super' }));
             expect(draws - before).toBe(DRAWS_PER_ROLL);
         }
     });
@@ -61,34 +72,54 @@ describe('fishing bite roll (doc 27 §4–§6)', () => {
         expect(second).toEqual(first);
     });
 
-    it('never rolls a legendary without the Super Rod, even with every Keeper freed', () => {
+    it('a fresh pond bites only species open from the first day (owner, 2026-12-06)', () => {
         seedGameplayRng(0x60d);
-        for (let i = 0; i < 20_000; i++) {
-            const result = rollBite(ctx({ rod: 'good', isKeeperFreed: () => true }));
-            if (result.kind === 'pokemon') expect(result.tier).not.toBe('legendary');
-        }
-    });
-
-    it('never rolls a legendary whose Keeper dungeon is uncleared (Freed-Keeper rule)', () => {
-        seedGameplayRng(0x60d2);
         const seen = new Set<string>();
-        for (let i = 0; i < 50_000; i++) {
-            const result = rollBite(
-                ctx({ rod: 'super', isKeeperFreed: id => id === 'northwind-field' }),
-            );
-            if (result.kind === 'pokemon' && result.tier === 'legendary') {
-                seen.add(result.entry.species);
-            }
+        for (let i = 0; i < 20_000; i++) {
+            const result = rollBite(ctx({ rod: 'super', pools: GATED, progressLevel: 0 }));
+            if (result.kind === 'pokemon') seen.add(result.entry.species);
         }
-        // Suicune's dungeon is cleared, Kyogre's is not: only Suicune bites.
-        expect(seen.has('Kyogre')).toBe(false);
-        expect(seen.has('Suicune')).toBe(true);
+        expect([...seen].sort()).toEqual(['Magikarp', 'Staryu']);
     });
 
-    it('eligibleInTier filters exactly the freed legendaries', () => {
-        const context = ctx({ isKeeperFreed: id => id === 'stormy-sea' });
-        expect(eligibleInTier('legendary', context).map(e => e.species)).toEqual(['Kyogre']);
-        expect(eligibleInTier('common', context)).toBe(POOLS.common);
+    it('a species opens once the cleared depth reaches its gate, and not a level before', () => {
+        seedGameplayRng(0x60d2);
+        const caught = (progressLevel: number) => {
+            const seen = new Set<string>();
+            for (let i = 0; i < 20_000; i++) {
+                const result = rollBite(ctx({ rod: 'super', pools: GATED, progressLevel }));
+                if (result.kind === 'pokemon') seen.add(result.entry.species);
+            }
+            return seen;
+        };
+        expect(caught(11).has('Slowbro')).toBe(false);
+        expect(caught(12).has('Slowbro')).toBe(true);
+        expect(caught(86).has('Walrein')).toBe(false);
+        expect(caught(87).has('Walrein')).toBe(true);
+    });
+
+    it('eligibleInTier filters by the progress gate', () => {
+        const early = ctx({ pools: GATED, progressLevel: 0 });
+        expect(eligibleInTier('common', early).map(e => e.species)).toEqual(['Magikarp']);
+        expect(eligibleInTier('rare', early)).toEqual([]);
+        const late = ctx({ pools: GATED, progressLevel: 100 });
+        expect(eligibleInTier('common', late).map(e => e.species)).toEqual(['Magikarp', 'Marill']);
+    });
+
+    it('a tier with nothing open weighs 0 and the gated roll still spends DRAWS_PER_ROLL', () => {
+        let draws = 0;
+        let lcg = 0x5eed;
+        setGameplayRng(() => {
+            draws++;
+            lcg = (lcg * 1664525 + 1013904223) >>> 0;
+            return lcg / 2 ** 32;
+        });
+        for (let i = 0; i < 500; i++) {
+            const before = draws;
+            const result = rollBite(ctx({ rod: 'super', pools: GATED, progressLevel: 0 }));
+            expect(draws - before).toBe(DRAWS_PER_ROLL);
+            if (result.kind === 'pokemon') expect(['common', 'uncommon']).toContain(result.tier);
+        }
     });
 
     it('shiny rate sits at the mainline-rare 1/1024 with a mortal rod (fixed seed)', () => {
@@ -184,5 +215,29 @@ describe('fishing bite roll (doc 27 §4–§6)', () => {
             expect(result.sizeCm).toBeGreaterThanOrEqual(min);
             expect(result.sizeCm).toBeLessThanOrEqual(max);
         }
+    });
+});
+
+describe('fishing progress and catch level (owner, 2026-12-06)', () => {
+    it('progress is the deepest dungeon level cleared, 0 before any clear', () => {
+        const first = getDungeonByIndex(1)!;
+        const tenth = getDungeonByIndex(10)!;
+        expect(fishingProgressLevel([])).toBe(0);
+        expect(fishingProgressLevel([first.id])).toBe(dungeonLevel(1));
+        expect(fishingProgressLevel([tenth.id, first.id])).toBe(dungeonLevel(10));
+        expect(fishingProgressLevel(['not-a-dungeon'])).toBe(0);
+    });
+
+    it('a catch lands at fishCatchLevel, never above the leader', () => {
+        expect(catchLevel(50)).toBe(BALANCE.fishCatchLevel);
+        expect(catchLevel(BALANCE.fishCatchLevel)).toBe(BALANCE.fishCatchLevel);
+        expect(catchLevel(3)).toBe(Math.min(3, BALANCE.fishCatchLevel));
+        expect(catchLevel(1)).toBe(1);
+    });
+
+    it('no leader means no cap, and a bad level never lands a level-0 catch', () => {
+        expect(catchLevel(undefined)).toBe(BALANCE.fishCatchLevel);
+        expect(catchLevel(Number.NaN)).toBe(BALANCE.fishCatchLevel);
+        expect(catchLevel(0)).toBe(1);
     });
 });
