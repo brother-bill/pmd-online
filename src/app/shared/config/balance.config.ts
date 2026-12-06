@@ -3411,8 +3411,10 @@ export const BALANCE = {
         },
         /**
          * Chance a daily board notice of `boardTreasureMinDifficulty` stars
-         * or more also pays a treasure-band item. EoS paid each of the three
-         * on 1.7–2.7% of its 5-star-and-up jobs.
+         * or more also pays a treasure-band item (`lib/items/board-treasure.ts`).
+         * EoS paid each of the three on 1.7–2.7% of its 5-star-and-up jobs.
+         * 5-star notices come only from dungeons past index 85 (one or two a
+         * day), so 0.06 is about one treasure notice every ten days.
          */
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
@@ -7976,6 +7978,25 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * What a save that has made no real progress can hold (`hasRealProgress`,
+     * `core/services/sync/save-progress.ts`): a new game played through the
+     * tutorial, or with it skipped. Above any of these, a save has progress
+     * that a fresh one must never silently replace (Discord report, user 842,
+     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
+     *
+     * - `rosterMax`: the quiz starter and the partner.
+     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
+     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
+     *   with room to spare: too low only asks a question (or restores a cloud
+     *   save with this one put aside), too high could let a fresh save win.
+     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
+     */
+    freshSave: {
+        rosterMax: 2,
+        pokeMax: 1_000,
+        rankPointsMax: 20,
+    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

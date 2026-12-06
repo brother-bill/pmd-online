@@ -18643,7 +18643,9 @@
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
-            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud."
+            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
+            "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
+            "freshReplaced": "Your cloud save is back on this device, in place of the new game started here."
         }
     },
     "minecraftLink": {
@@ -18794,7 +18796,12 @@
                 "refused": "The save file could not be loaded right now. Nothing changed."
             },
             "loaded": "The save file was loaded into this slot.",
-            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings."
+            "loadFailed": "The save file could not be loaded completely, so this slot may not hold what you expect. Try loading the file again from Settings.",
+            "setAside": {
+                "title": "Set-aside save",
+                "detail": "{{team}}, put aside on {{date}} when another save replaced it in Slot {{slot}}. Download it to keep it as a file, and Load save file brings it back.",
+                "button": "Download set-aside save"
+            }
         }
     },
     "minecraftTravel": {
@@ -19587,11 +19594,14 @@
         "conflict": {
             "label": "Two saves to choose between",
             "title": "Which save do you want?",
-            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save, and the other is kept as a backup you can ask about.",
+            "body": "Your cloud save and this device's save have gone their separate ways. Pick the one to carry on with: it becomes your cloud save.",
             "cloud": "Cloud save",
             "device": "This device",
             "use_cloud": "Use the cloud save",
-            "keep_device": "Keep this device's save"
+            "keep_device": "Keep this device's save",
+            "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+            "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",

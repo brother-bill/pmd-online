@@ -18391,7 +18391,9 @@
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida mientras otra cuenta lo usaba, y ya la tienes de vuelta.",
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
-            "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo."
+            "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
+            "freshSetAside": "Tu partida en la nube ha vuelto a este dispositivo. La partida nueva que empezaste aquí se ha apartado: Ajustes → Ranuras de guardado → Descargar partida apartada la guarda como archivo.",
+            "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí."
         }
     },
     "minecraftLink": {
@@ -19342,11 +19344,14 @@
         "conflict": {
             "label": "Dos partidas entre las que elegir",
             "title": "¿Qué partida quieres?",
-            "body": "Tu partida en la nube y la de este dispositivo ya no coinciden. Elige con cuál quieres seguir: se convertirá en tu partida en la nube, y la otra se guardará como copia de seguridad por la que puedes preguntar.",
+            "body": "Tu partida en la nube y la de este dispositivo ya no coinciden. Elige con cuál quieres seguir: se convertirá en tu partida en la nube.",
             "cloud": "Partida en la nube",
             "device": "Este dispositivo",
             "use_cloud": "Usar la partida en la nube",
-            "keep_device": "Conservar la partida de este dispositivo"
+            "keep_device": "Conservar la partida de este dispositivo",
+            "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
+            "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
+            "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla."
         },
         "foreign": {
             "label_interrupted": "Una partida que no terminó de cargarse",
@@ -19462,7 +19467,12 @@
                 "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."
             },
             "loaded": "El archivo de partida se ha cargado en esta ranura.",
-            "loadFailed": "El archivo de partida no se ha podido cargar del todo, así que puede que esta ranura no tenga lo que esperas. Intenta cargar el archivo de nuevo desde Ajustes."
+            "loadFailed": "El archivo de partida no se ha podido cargar del todo, así que puede que esta ranura no tenga lo que esperas. Intenta cargar el archivo de nuevo desde Ajustes.",
+            "setAside": {
+                "title": "Partida apartada",
+                "detail": "{{team}}, apartada el {{date}} cuando otra partida la reemplazó en la Ranura {{slot}}. Descárgala para guardarla como archivo, y Cargar archivo de partida la recupera.",
+                "button": "Descargar partida apartada"
+            }
         }
     },
     "spriteViewer": {
