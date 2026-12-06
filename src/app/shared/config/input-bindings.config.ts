@@ -123,6 +123,12 @@ export const INPUT_ACTIONS = {
     DIALOG_DETAIL_PRIMARY: 'dialog.detail-primary',
     /** Dialogs: move focus from the cell into its preview card's actions. */
     DIALOG_DETAIL_ACTIONS: 'dialog.detail-actions',
+    /**
+     * The bag pages (the dungeon ground menu's Items, the town menu's Bag):
+     * Sort, Explorers of Sky's (doc 85 §9 Q1, owner 2026-12-06). Orders the
+     * stacks by category, then registry order (`sortBagRows`).
+     */
+    BAG_SORT: 'bag.sort',
     /** Fishing: the one configured strike during the lake's bite window. */
     FISHING_STRIKE: 'fishing.strike',
     /** Fishing: leave the lake view, from any phase. */
@@ -333,6 +339,12 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // on one control, and a screen reader user expects the native one.
     [INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: { keys: ['r'], buttons: [LibGamepadButton.X] },
+    // S for "sort", and Y. Both are free on a bag page: the ground menu's
+    // pad is A (pick), B (back), X and START (close), the d-pad and the
+    // page triggers, and the town menu's is a subset of those; the walker
+    // that owns S (and the face-in-place Y) is paused while either menu is
+    // open. Neither bag list reads letters (no typeahead).
+    [INPUT_ACTIONS.BAG_SORT]: { keys: ['s'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
     // The Colosseum's two panels: the face buttons A and B leave free (A
@@ -491,6 +503,9 @@ export const DIALOG_DETAIL_ACTIONS: readonly InputAction[] = [
 ];
 
 /** The pond's pair, in the order its keyboard matcher resolves them. */
+/** The bag pages' own command: Sort (doc 85 §9 Q1). */
+export const BAG_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.BAG_SORT];
+
 export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_STRIKE,
     INPUT_ACTIONS.FISHING_LEAVE,
@@ -572,6 +587,7 @@ export type InputActionGroupId =
     | 'camp3d'
     | 'plot'
     | 'dialogs'
+    | 'bag'
     | 'fishing'
     | 'colosseum'
     | 'global';
@@ -609,6 +625,10 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         id: 'dialogs',
         actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
     },
+    // A bag page (the ground menu's Items, the town menu's Bag) pages on
+    // the dialogs' page pair, so Sort is checked against it. The page rows
+    // stay the dialogs' and are named here in a note.
+    { id: 'bag', actions: [...BAG_ACTIONS, ...DIALOG_PAGE_ACTIONS] },
     // The 3D view's camera is live beside the docked editor and its pane
     // tabs and pages, so a remap is checked against all of them. After the
     // dialogs, so the tab and page rows stay theirs and are named here in a

@@ -6434,7 +6434,7 @@
             },
             "withdraw": "Retirar",
             "withdraw-one": "Retirar un {{item}}",
-            "withdraw-all": "Retirar todo ×{{count}}",
+            "withdraw-all": "Retirar todo",
             "withdraw-all-aria": "Retirar los {{count}} {{item}}",
             "lists": "Listas del almacén",
             "bag": "Tu bolsa",
@@ -6520,6 +6520,11 @@
             },
             "restore": {
                 "title": "¿Qué movimiento recargar?"
+            },
+            "sort": {
+                "label": "Ordenar",
+                "done": "Bolsa ordenada.",
+                "already": "La bolsa ya está en orden."
             }
         },
         "shop": {
@@ -9103,7 +9108,8 @@
                 "home3d": "Casa en 3D",
                 "colosseum": "Coliseo",
                 "camp3d": "Campamento en 3D",
-                "dungeon": "En una mazmorra"
+                "dungeon": "En una mazmorra",
+                "bag": "La bolsa"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -9163,7 +9169,8 @@
                 "dungeonMove2": "Usar movimiento 2",
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
-                "dungeonMapWalk": "Caminar a un punto del mapa"
+                "dungeonMapWalk": "Caminar a un punto del mapa",
+                "bagSort": "Ordenar la bolsa"
             },
             "key": {
                 "arrowUp": "Flecha arriba",

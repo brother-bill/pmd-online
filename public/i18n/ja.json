@@ -6434,7 +6434,7 @@
             },
             "withdraw": "ひきだす",
             "withdraw-one": "{{item}}を 1つ ひきだす",
-            "withdraw-all": "ぜんぶ ひきだす ×{{count}}",
+            "withdraw-all": "ぜんぶ ひきだす",
             "withdraw-all-aria": "{{item}}を {{count}}こ ひきだす",
             "lists": "倉庫のリスト",
             "bag": "どうぐばこ",
@@ -6520,6 +6520,11 @@
             },
             "restore": {
                 "title": "どの わざを かいふくする？"
+            },
+            "sort": {
+                "label": "整理",
+                "done": "バッグを整理しました。",
+                "already": "バッグはもう整理されています。"
             }
         },
         "shop": {
@@ -9103,7 +9108,8 @@
                 "home3d": "3Dのハウス",
                 "colosseum": "コロシアム",
                 "camp3d": "3Dのキャンプ",
-                "dungeon": "ダンジョン内"
+                "dungeon": "ダンジョン内",
+                "bag": "バッグ"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -9163,7 +9169,8 @@
                 "dungeonMove2": "わざ2を使う",
                 "dungeonMove3": "わざ3を使う",
                 "dungeonMove4": "わざ4を使う",
-                "dungeonMapWalk": "マップの地点まで歩く"
+                "dungeonMapWalk": "マップの地点まで歩く",
+                "bagSort": "バッグを整理する"
             },
             "key": {
                 "arrowUp": "上矢印",

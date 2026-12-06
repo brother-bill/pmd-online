@@ -8163,7 +8163,7 @@
             },
             "withdraw": "Withdraw",
             "withdraw-one": "Withdraw one {{item}}",
-            "withdraw-all": "Withdraw all ×{{count}}",
+            "withdraw-all": "Withdraw all",
             "withdraw-all-aria": "Withdraw all {{count}} {{item}}",
             "lists": "Storage lists",
             "bag": "Your bag",
@@ -8249,6 +8249,11 @@
             },
             "restore": {
                 "title": "Restore which move?"
+            },
+            "sort": {
+                "label": "Sort",
+                "done": "Bag sorted.",
+                "already": "The bag is already in order."
             }
         },
         "shop": {
@@ -10847,7 +10852,8 @@
                 "home3d": "Home in 3D",
                 "colosseum": "Colosseum",
                 "camp3d": "Camp in 3D",
-                "dungeon": "In a dungeon"
+                "dungeon": "In a dungeon",
+                "bag": "The bag"
             },
             "action": {
                 "dungeonMove1": "Use move 1",
@@ -10907,7 +10913,8 @@
                 "campCameraTurnRight": "3D camera: turn right",
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
-                "dungeonMapWalk": "Walk to a spot on the map"
+                "dungeonMapWalk": "Walk to a spot on the map",
+                "bagSort": "Sort the bag"
             },
             "key": {
                 "arrowUp": "Up Arrow",
