@@ -103,10 +103,11 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         fixture.detectChanges();
         TestBed.tick();
         expect(prefetch.prefetch).toHaveBeenCalledTimes(1);
-        expect(prefetch.prefetch).toHaveBeenLastCalledWith(['house_house', 'bench'], 'desktop');
-        TestBed.inject(GraphicsSettingsService).setMode('low');
-        TestBed.tick();
+        // Auto on a desktop is Medium at most (owner, 2026-12-06): the phone tier.
         expect(prefetch.prefetch).toHaveBeenLastCalledWith(['house_house', 'bench'], 'phone');
+        TestBed.inject(GraphicsSettingsService).setMode('high');
+        TestBed.tick();
+        expect(prefetch.prefetch).toHaveBeenLastCalledWith(['house_house', 'bench'], 'desktop');
         // No offer, no prefetch.
         offered.set(false);
         TestBed.inject(GraphicsSettingsService).setMode('ultra');
