@@ -258,11 +258,22 @@ and rewrites every import and path that named them. Run it directly
 [`restructure/README.md`](restructure/README.md) has the target layout and
 the slices.
 
+## Per-folder unit test tasks (`test-folders/`)
+
+`pnpm run test:folders` runs the unit suite as one turbo task per folder,
+each keyed on that folder's import closure, so a change re-runs only the
+folders it reaches. [`test-folders/generate.mjs`](test-folders/generate.mjs)
+writes the tasks into `../turbo.json` (and `--check`s them),
+[`turbo-run.mjs`](turbo-run.mjs) starts turbo, and
+[`test-folders/README.md`](test-folders/README.md) says what the inputs are and
+what they buy. `pnpm run test` does not use any of it.
+
 ## Tests of the scripts themselves
 
 | File | Run by |
 |---|---|
 | [`library-resolution.test.mjs`](library-resolution.test.mjs) | `test:library-resolution` (also the first step of `pnpm run test`) |
+| [`test-folders/*.test.mjs`](test-folders/) | `test:test-folders` (also a step of `pnpm run test`): the import graph, the generated tasks, their turbo wiring and [`turbo-run.mjs`](turbo-run.mjs) |
 | [`author-zone-collision.spec.ts`](author-zone-collision.spec.ts) | `test:dir scripts` |
 | [`generate-site-portraits.spec.ts`](generate-site-portraits.spec.ts) | `test:dir scripts` |
 | [`site-pages/**/*.spec.ts`](site-pages/) | `test:site-pages` (also a step of `pnpm run test`) |
