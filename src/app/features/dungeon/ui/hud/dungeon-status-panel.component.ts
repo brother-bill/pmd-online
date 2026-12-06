@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { entityName } from '../../lib/turn-system/log-ref';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { bellyWarningLevel } from '../../lib/turn-system/belly-warning';
@@ -187,7 +188,10 @@ export class DungeonStatusPanelComponent {
     }
 
     protected readonly player = this.store.playerEntity;
-    protected readonly name = computed(() => this.player()?.speciesName ?? '');
+    protected readonly name = computed(() => {
+        const player = this.player();
+        return player ? entityName(player) : '';
+    });
     protected readonly hp = computed(() => this.player()?.stats?.hp ?? 0);
     protected readonly maxHp = computed(() => this.player()?.stats?.maxHp ?? 0);
     protected readonly exp = computed((): ExpProgress => {

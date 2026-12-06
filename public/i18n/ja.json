@@ -3122,7 +3122,9 @@
                 "fed": "{{name}}は {{item}}を たべた！ IQが {{amount}} あがった。",
                 "feed-failed": "{{item}}を あげられなかった。",
                 "take-no-room": "{{item}}を しまう あきが バッグに ない。 さきに あきを つくろう。",
-                "took": "{{item}}を とりもどした。"
+                "took": "{{item}}を とりもどした。",
+                "named": "{{species}}は {{name}}に なった！",
+                "unnamed": "{{name}}は {{species}}に もどった。"
             },
             "release": {
                 "title_one": "{{species}}を にがしますか？",
@@ -9262,6 +9264,26 @@
                 "control": "チームの なまえに つかえない もじが まざっています。",
                 "filtered": "ギルドは その なまえを とうろくしません。ほかの なまえに してね。"
             }
+        },
+        "nickname": {
+            "action": "ニックネーム",
+            "title": "{{species}}に ニックネームを つける",
+            "body": "{{species}}に じぶんだけの なまえを つけよう。チームの がめん、ダンジョン、ストーリーで その なまえで よばれます。",
+            "label": "ニックネーム",
+            "count": "{{n}} / {{max}}",
+            "hint": "{{max}}もじ まで。からっぽに すると {{species}}に もどります。",
+            "keyboard": "がめんキーボード",
+            "hideKeyboard": "キーボードを とじる",
+            "save": "ニックネームを セーブ",
+            "clear": "ニックネームを けす",
+            "cancel": "やめる",
+            "saveFailed": "ニックネームを セーブできなかった。もう いちど ためしてね。",
+            "refusal": {
+                "long": "ながすぎる。{{max}}もじ まで。",
+                "control": "ニックネームに つかえない もじが まざっています。",
+                "filtered": "ギルドは その なまえを とうろくしません。ほかの なまえに してね。"
+            },
+            "species_line": "しゅるい: {{species}}"
         },
         "hub_menu": {
             "bag": "どうぐばこ",

@@ -17,13 +17,14 @@ import {
 } from '../lib/story-record';
 import { storyClockChoiceId } from '../lib/campaign';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../lib/nib-name';
+import { validNickname } from '../../../shared/lib/team/pokemon-nickname';
 
 /** A story-cast member resolved to live roster data (evolution-safe). */
 export interface StoryCastMember {
     rosterId: string;
     species: string;
     dexNo: number;
-    /** Display name — `species.<slug>` i18n key when present, else the species. */
+    /** Display name — the nickname, else the `species.<slug>` i18n key when present, else the species. */
     name: string;
     /** The member's coat: a shiny hero is shiny in their own cutscenes. */
     shiny: boolean;
@@ -417,6 +418,15 @@ export class StoryStateService {
         };
     }
 
+    /**
+     * What the story calls one of the team's Pokémon: the player's nickname
+     * for it (owner 2026-12-06), else its species through i18n. The cast's
+     * `name`, so `{{player}}`, `{{partner}}` and the nameplates say it.
+     */
+    memberName(entry: Pick<PmdRosterEntry, 'species' | 'nickname'>): string {
+        return validNickname(entry.nickname) ?? this.speciesName(entry.species);
+    }
+
     /** Species display name through i18n (doc 13 §14 rule 5), species fallback. */
     speciesName(species: string): string {
         const key = `species.${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
@@ -574,7 +584,7 @@ export class StoryStateService {
             rosterId: entry.id,
             species: entry.species,
             dexNo: entry.dexNo,
-            name: this.speciesName(entry.species),
+            name: this.memberName(entry),
             shiny: entry.shiny === true,
         };
     }

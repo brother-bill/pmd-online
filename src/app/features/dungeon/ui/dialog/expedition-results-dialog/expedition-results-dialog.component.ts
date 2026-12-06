@@ -99,6 +99,8 @@ export interface ExpeditionResultsData {
      *  highlighted). */
     party?: {
         species: string;
+        /** What the team calls it: its nickname, else the species. Absent = the species. */
+        name?: string;
         level: number;
         hp: number;
         maxHp: number;
@@ -212,7 +214,7 @@ export interface ExpeditionResultsData {
                 @for (member of data.party; track member.species) {
                 <div class="member">
                     <span class="member-name">
-                        {{ member.species }} <small>{{ t('common_units.level', { level: member.level }) }}</small>
+                        {{ member.name ?? member.species }} <small>{{ t('common_units.level', { level: member.level }) }}</small>
                         <small class="member-hp">{{ t('common_units.hp', { hp: member.hp, max: member.maxHp }) }}</small>
                     </span>
                     <span class="member-stats">

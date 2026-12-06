@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logSideOf, who } from './log-ref';
+import { entityName, logSideOf, who } from './log-ref';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { logLine, translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from './entity-types';
@@ -48,4 +48,21 @@ describe('who / logSideOf (doc 69 §5.1, H9)', () => {
     // The status family's own proof is status-engine.spec's refusal line
     // (`entityRef('foe', 'Testmon')`); item, combat and party lines are
     // pinned as refs in their specs too.
+});
+
+describe('entityName / who: the player’s nickname for their own Pokémon (owner 2026-12-06)', () => {
+    const ally = { speciesName: 'Pikachu', isPlayer: false, isAlly: true };
+
+    it('names a nicknamed body by its nickname, in the log and the HUD alike', () => {
+        expect(entityName({ ...ally, nickname: 'Sparky' })).toBe('Sparky');
+        const translate = (key: string, params?: Record<string, string | number>) => `${key}:${params?.['name']}`;
+        const line = translateLine(logLine('dungeon.log.combat.fainted', { name: who({ ...ally, nickname: 'Sparky' }) }), translate);
+        expect(line).toBe('dungeon.log.combat.fainted:Sparky');
+    });
+
+    it('falls back to the species with no nickname, or one the rule refuses', () => {
+        expect(entityName(ally)).toBe('Pikachu');
+        expect(entityName({ ...ally, nickname: '' })).toBe('Pikachu');
+        expect(entityName({ ...ally, nickname: 'Fuck' })).toBe('Pikachu');
+    });
 });
