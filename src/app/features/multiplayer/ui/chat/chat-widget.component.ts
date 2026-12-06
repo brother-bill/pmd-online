@@ -1531,11 +1531,11 @@ const LOG_STICK_EPSILON_PX = 24;
              * height" (owner 2026-11-04), then "taller when the screen has
              * room: its history is how the player knows what is happening"
              * (2026-12-06). On a desktop (the dock's start lane, in every
-             * scene since 2026-11-06) the panel is $log-share of the canvas
-             * box's height, held short of the party column's natural foot
+             * scene since 2026-11-06) the resting panel grows with its
+             * history up to $log-share of the canvas box's height, held short of the party column's natural foot
              * on a floor (HUD_PARTY_BLOCK_END_VAR, which the dungeon HUD
              * publishes; 32 design px leaves the column's drop and its 8px
-             * gap), and never under $log-height, the old set height, in this
+             * gap), and stands no shorter than $log-height, the old set height, in this
              * widget's em (design-em(), above) and capped at 40dvh as
              * before. So a team of two leaves the log its whole share, a
              * full team whose column already runs down the side leaves it
@@ -1587,14 +1587,20 @@ const LOG_STICK_EPSILON_PX = 24;
                    one is meant to outgrow the lane (the bar bounds it). */
                 max-width: none;
                 --chat-box-h: calc(var(--ui-box-h, 1080px) * var(--ui-scale, 1));
+                --chat-dock-floor: min(#{design-em($log-height)}, 40dvh);
                 --chat-dock-h: max(
-                    min(#{design-em($log-height)}, 40dvh),
+                    var(--chat-dock-floor),
                     min(
                         calc(var(--chat-box-h) * #{$log-share}),
                         calc(var(--chat-box-h) - var(--hud-party-block-end, 0px) - #{design-em(32px)})
                     )
                 );
-                height: var(--chat-dock-h);
+                /* Its content's height between the two: two lines in the
+                   square stand in the old 240, not in an empty box twice
+                   that, and a floor's log grows a line at a time to its
+                   room, then scrolls. */
+                height: auto;
+                min-height: var(--chat-dock-floor);
                 padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
                 gap: design-em(4px);
                 overflow: visible;
@@ -1612,14 +1618,15 @@ const LOG_STICK_EPSILON_PX = 24;
                 width: max(calc(100% - (#{design-em(16px)} - 12px)), min(24em, 40vw));
             }
 
-            .chat-panel.dock-start:not(.resting),
-            .chat-panel.dock-start.log-folded,
-            .chat-panel.dock-start.resting.idle {
-                height: auto;
+            /* Resting only: composing keeps the base caps (48dvh, and the
+               on-screen keyboard's whole height), which are never lower. */
+            .chat-panel.dock-start.resting {
+                max-height: var(--chat-dock-h);
             }
 
-            .chat-panel.dock-start:not(.resting) {
-                min-height: var(--chat-dock-h);
+            .chat-panel.dock-start.log-folded,
+            .chat-panel.dock-start.resting.idle {
+                min-height: 0;
             }
 
             .chat-panel.dock-start .log-head {

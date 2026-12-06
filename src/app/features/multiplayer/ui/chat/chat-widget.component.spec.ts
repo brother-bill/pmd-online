@@ -2699,11 +2699,17 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
         expect(height).toBeGreaterThan(156);
         expect(height).toBeLessThanOrEqual(300);
         const panel = rule('.chat-panel.dock-start');
-        // The old set height is the floor now (owner 2026-12-06, below).
-        expect(panel).toMatch(/--chat-dock-h:\s*max\(\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\),/);
-        expect(panel).toMatch(/height:\s*var\(--chat-dock-h\);/);
-        // Composing never shrinks it below its resting height.
-        expect(rule('.chat-panel.dock-start:not(.resting)')).toMatch(/min-height:\s*var\(--chat-dock-h\);/);
+        // The old set height is the floor now (owner 2026-12-06, below):
+        // the panel stands at least that tall, resting or composing, and
+        // grows with its history up to --chat-dock-h at rest.
+        expect(panel).toMatch(/--chat-dock-floor:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/);
+        expect(panel).toMatch(/--chat-dock-h:\s*max\(\s*var\(--chat-dock-floor\),/);
+        expect(panel).toMatch(/height:\s*auto;\s*min-height:\s*var\(--chat-dock-floor\);/);
+        expect(rule('.chat-panel.dock-start.resting')).toMatch(/max-height:\s*var\(--chat-dock-h\);/);
+        // Folded or faded, the floor lets go (the newest two lines, the footer).
+        expect(source).toMatch(
+            /\.chat-panel\.dock-start\.log-folded,\s*\.chat-panel\.dock-start\.resting\.idle \{\s*min-height:\s*0;/,
+        );
     });
 
     it('grows with the canvas box on a desktop, up to the party column’s natural foot (owner 2026-12-06)', () => {
