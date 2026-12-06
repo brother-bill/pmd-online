@@ -167,3 +167,10 @@ export {
     type ReactiveState,
     type ReactiveStateRule,
 } from './move-rules/counter';
+export {
+    doublesOnHiddenPlace,
+    hiddenPlaceOf,
+    reachesHiddenPlace,
+    weatherSkipsCharge,
+    type HiddenPlace,
+} from './move-rules/deferred';
