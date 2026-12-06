@@ -384,7 +384,9 @@ describe('determinism', () => {
         // and Tail Whip in front, Rock Slide off the room, the range and field
         // ticket), and when the status moves and side effects took EoS's
         // accuracy, chances and durations with the sleep and paralysis guard
-        // (#5461's status ticket): all combat changes, not token ones.
+        // (#5461's status ticket), and when the binding moves took EoS's 10%
+        // constriction and a hold joined that guard (doc 83 §3.9): all combat
+        // changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -393,7 +395,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('0f271a47');
+        expect(h.toString(16).padStart(8, '0')).toBe('ba96c85e');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {
