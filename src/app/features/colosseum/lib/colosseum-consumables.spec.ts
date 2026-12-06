@@ -397,7 +397,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('NEWHASH0');
+        expect(h.toString(16).padStart(8, '0')).toBe('e83181a7');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

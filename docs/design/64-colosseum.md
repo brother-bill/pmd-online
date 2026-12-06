@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.vNEWBANK0.json` since a Pokémon took both of its abilities, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` since a Pokémon took both of its abilities, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,7 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `NEWBANK0` today. A Pokémon taking BOTH of its abilities at once
+- It is `25b14937` today. A Pokémon taking BOTH of its abilities at once
   (Explorers of Sky's rule, 2026-12-06, the player-reported ability ticket)
   moved it from `c601aba1`: a Rattata is Run Away and Guts, a Machop Guts
   and No Guard. Two damage fixes ride with it. The type swap that makes the
@@ -2286,7 +2286,7 @@ that a bank ships for it.
   from the species record, so the regular attack no longer deals 1 to a
   Ghost or half to a Rock type. And Iron Fist, Reckless, Sniper and Dry Skin
   take EoS's numbers. The bank was regenerated with `pnpm sim:colosseum bank
-  --shards 3` ("simVersion NEWBANK0: STATS"),
+  --shards 3` ("simVersion 25b14937: 110 rows, 84848 sims, 323 candidates"),
   and `bank.vc601aba1.json` is gone. §9.5's curve was not re-measured on it.
   (This branch had first regenerated it as `9a3d14d0` over `63262338`,
   then as `a29043dd` over `fd8bd16f`, before the trapping ticket landed
