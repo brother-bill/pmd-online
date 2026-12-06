@@ -137,6 +137,8 @@ function expeditionFloor() {
         defaultMoveName: 'Tackle',
         setTerrainPolicy: vi.fn(),
     };
+    // Which wild shinies have had their first-sight cue (`shiny-sighting.ts`)
+    const shinySightings = { reset: vi.fn() };
     const scene: Record<string, unknown> = Object.assign(Object.create(DungeonScene.prototype) as object, {
         player,
         leaderEntry: leader(),
@@ -173,6 +175,7 @@ function expeditionFloor() {
         dungeonGenerationResult: { generationSteps: [{ dungeon_data: { list_tiles: [] } }] },
         allyCarry: new Map(),
         enemies: [],
+        shinySightings,
         testApi: { registerTurnEngine },
         partySpawnReservation: () => undefined,
         spawnPartyAllies: vi.fn(async () => undefined),
@@ -189,6 +192,7 @@ function expeditionFloor() {
     return {
         stages,
         engine,
+        shinySightings,
         build: (sameFloor: boolean) =>
             method('initTurnSystem').call(scene, 4, 4, false, sameFloor) as Promise<void>,
     };
@@ -198,9 +202,11 @@ describe('initTurnSystem on the same floor (a leader switch)', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('a floor arrival rolls the weather, stages the missions and arms the story room', async () => {
-        const { stages, engine, build } = expeditionFloor();
+        const { stages, engine, shinySightings, build } = expeditionFloor();
         await build(false);
         expect(stages.maybeArmGraypatch).toHaveBeenCalledOnce();
+        // A new floor: no shiny on it has been seen yet
+        expect(shinySightings.reset).toHaveBeenCalledOnce();
         expect(stages.spawnMissionObjectives).toHaveBeenCalledOnce();
         expect(stages.rollFloorWeather).toHaveBeenCalledOnce();
         expect(stages.spawnShopkeeper).toHaveBeenCalledOnce();
@@ -208,9 +214,11 @@ describe('initTurnSystem on the same floor (a leader switch)', () => {
     });
 
     it('a switch does none of that again, and stands only the walkers back up', async () => {
-        const { stages, engine, build } = expeditionFloor();
+        const { stages, engine, shinySightings, build } = expeditionFloor();
         await build(true);
         expect(stages.maybeArmGraypatch).not.toHaveBeenCalled();
+        // A shiny the party already met does not announce itself again
+        expect(shinySightings.reset).not.toHaveBeenCalled();
         expect(stages.spawnMissionObjectives).not.toHaveBeenCalled();
         expect(stages.rollFloorWeather).not.toHaveBeenCalled();
         // The escorts and the story guest are bodies: torn down, so stood up

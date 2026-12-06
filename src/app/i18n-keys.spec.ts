@@ -353,7 +353,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
     // What the minimap's walk-to cursor is over, said aloud (dungeon-minimap.component.ts).
     'dungeon.hud.map.thing.*': one(members<MapCursorThing>()([
-        'leader', 'foe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'buried', 'trap', 'wall', 'floor', 'unexplored',
+        'leader', 'foe', 'shinyFoe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'buried', 'trap', 'wall', 'floor', 'unexplored',
     ])),
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
     'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),

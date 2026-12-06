@@ -18031,6 +18031,7 @@
                 "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
                 "quiet-room": "A quiet room, and nobody else in it…",
                 "shiny-nearby": "✨ Something on this floor is sparkling…",
+                "shiny-sighted": "✨ A shiny {{name}} appeared!",
                 "shop-here": "There is a Kecleon shop on this floor!",
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
@@ -18444,6 +18445,7 @@
                 "thing": {
                     "leader": "You are here",
                     "foe": "an enemy",
+                    "shinyFoe": "a shiny enemy",
                     "ally": "a teammate",
                     "downed": "a teammate who is down",
                     "stairs": "the stairs",
