@@ -1,9 +1,12 @@
 import {
+    GREEN_COUNTER_STAPLES,
     SHOP_PRICING,
     WORKSHOP_MATERIALS,
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     dailyShopStock,
+    foodRestockCandidates,
+    foodRestockStock,
     gardenShelf,
     isCraftGated,
     isWaresRollCandidate,
@@ -27,6 +30,7 @@ import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from '../craft-r
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
 import { getEmoteDef } from '../emotes/emote-registry';
+import { greenCounterOdds } from '../../lib/items/treasure-rates';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import { BALANCE } from '../balance.config';
@@ -69,6 +73,57 @@ describe('dailyShopStock', () => {
     it('prices every current item', () => {
         for (const key of Object.keys(ITEM_CONFIGS)) {
             expect(SHOP_PRICING[key], `missing pricing for ${key}`).toBeDefined();
+        }
+    });
+});
+
+describe('the green counter always has Apples (owner 2026-12-06: food is never optional)', () => {
+    const days = Array.from({ length: 400 }, (_, d) =>
+        new Date(Date.UTC(2026, 0, 1) + d * 86_400_000).toISOString().slice(0, 10),
+    );
+
+    it('stocks an Apple first every day, on every rank and every refresh, inside the 6–10 rows', () => {
+        expect(GREEN_COUNTER_STAPLES).toEqual(['apple_red']);
+        for (const day of days) {
+            for (const rankTier of [1, 10]) {
+                for (const refresh of [0, 1, 2]) {
+                    const stock = dailyShopStock(day, rankTier, 'items', refresh);
+                    const at = `${day} tier ${rankTier} #${refresh}`;
+                    expect(stock[0], at).toMatchObject({
+                        itemKey: 'apple_red',
+                        qty: BALANCE.greenCounterStapleQty,
+                        buyPrice: SHOP_PRICING['apple_red'].buyPrice,
+                    });
+                    expect(stock.filter(row => row.itemKey === 'apple_red'), at).toHaveLength(1);
+                    expect(stock.length, at).toBeGreaterThanOrEqual(6);
+                    expect(stock.length, at).toBeLessThanOrEqual(10);
+                }
+            }
+        }
+    });
+
+    it('leaves the TM counter without a staple', () => {
+        for (const day of days.slice(0, 50)) {
+            expect(dailyShopStock(day, 10, 'tms').some(row => row.itemKey === 'apple_red'), day).toBe(false);
+        }
+    });
+
+    it('publishes the Apple at certain odds, and the rest at what the staple leaves', () => {
+        expect(greenCounterOdds('apple_red', [1, 10])).toEqual([1, 1]);
+        // The published odds of a rolled row still match the days it shows.
+        const id = 'oran_berry';
+        const seen = days.filter(day => dailyShopStock(day, 1, 'items').some(row => row.itemKey === id)).length;
+        const [p] = greenCounterOdds(id, [1]);
+        expect(p).toBeGreaterThan(0);
+        expect(p).toBeLessThan(1);
+        expect(Math.abs(seen / days.length - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / days.length));
+    });
+
+    it('never delivers an Apple after a clear: the shelf already lists one', () => {
+        expect(foodRestockCandidates().map(([key]) => key)).not.toContain('apple_red');
+        expect(foodRestockCandidates().length).toBeGreaterThan(0);
+        for (let seed = 1; seed <= 300; seed++) {
+            expect(foodRestockStock(seed).some(row => row.itemKey === 'apple_red'), `seed ${seed}`).toBe(false);
         }
     });
 });

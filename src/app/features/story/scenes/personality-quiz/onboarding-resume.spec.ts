@@ -19,7 +19,7 @@ import { onboardingOwed } from '../../../../shared/lib/save-repair/onboarding-ow
 import { mulberry32 } from '@singularity/pmd-contracts';
 import EN from '../../../../../../public/i18n/en.json';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
-import { QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizQuestionCount } from './quiz-sitting';
+import { CHOOSABLE_STARTER_SPECIES, QUIZ_LENGTHS, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizQuestionCount } from './quiz-sitting';
 import type { QuizLength } from './quiz-sitting';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -370,12 +370,13 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
  * beside this one is the report of 2026-12-02 ("Pikachu as Sassy"). The
  * register refuses such a mint (`NATURE_STARTERS`), so it is not filed.
  */
-describe('"Neither, let me choose": any of the nineteen, a nature only where it suits (owner 2026-12-02)', () => {
-    it('lists nineteen starters', () => {
+describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only where it suits (owner 2026-12-02)', () => {
+    it('lists the nineteen starters and Klefki, the one extra (owner 2026-12-06)', () => {
         expect(QUIZ_STARTER_SPECIES).toHaveLength(19);
+        expect(CHOOSABLE_STARTER_SPECIES).toEqual([...QUIZ_STARTER_SPECIES, 'Klefki'].sort());
     });
 
-    it.each(QUIZ_STARTER_SPECIES.map(species => [species]))('first run: %s from the grid on a Hardy verdict', async species => {
+    it.each(CHOOSABLE_STARTER_SPECIES.map(species => [species]))('first run: %s from the grid on a Hardy verdict', async species => {
         const f = fixture();
         const s = f.scene({ choose: { species } });
         await s.init();
@@ -401,14 +402,14 @@ describe('"Neither, let me choose": any of the nineteen, a nature only where it 
         expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
     });
 
-    it('tent retakes: every one of the nineteen joins from the grid, with no partner pick', async () => {
+    it('tent retakes: every one of the nineteen and Klefki joins from the grid, with no partner pick', async () => {
         let now = Date.UTC(2026, 11, 2);
         vi.spyOn(Date, 'now').mockImplementation(() => now++);
         try {
             const f = fixture();
             await f.save.completeQuiz(NATURE, STARTER);
             await f.save.recruitPartner(PARTNER);
-            for (const species of QUIZ_STARTER_SPECIES) {
+            for (const species of CHOOSABLE_STARTER_SPECIES) {
                 const s = f.scene({ choose: { species } });
                 await s.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
                 s.stand['natureScores'] = { Calm: 4 };
@@ -423,8 +424,8 @@ describe('"Neither, let me choose": any of the nineteen, a nature only where it 
             }
             const roster = await f.save.getRoster();
             const joined = roster.filter(r => r.origin === 'quiz').map(r => r.species);
-            // The first quiz's starter, then each of the nineteen once.
-            expect(joined.slice().sort()).toEqual([STARTER, ...QUIZ_STARTER_SPECIES].sort());
+            // The first quiz's starter, then each of the twenty once.
+            expect(joined.slice().sort()).toEqual([STARTER, ...CHOOSABLE_STARTER_SPECIES].sort());
             const profile = await f.save.getProfile();
             expect(roster.find(r => r.id === profile.heroRosterId)?.species).toBe(STARTER);
             // The hero keeps the first quiz's nature; each retake starter has

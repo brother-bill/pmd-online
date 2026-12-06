@@ -2,6 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import { RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
+import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
@@ -1293,7 +1294,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Story and team', links: [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
-                section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
+                section('party', `A leader and up to ${MAX_PARTY_SLOT} more, with levels, evolution and linked moves.`),
                 section(EVOLUTION_SECTION_ID, 'Evolution at the Luminous Spring, Eevee’s eight paths, and where evolution items come from.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
                 section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
@@ -1675,7 +1676,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'The bag on a floor, with Oran Berries and a Reviver Seed. The line under the list says what the chosen item does.' } },
             { title: 'Kecleon’s shop in the square', bullets: [
                 'The Kecleon brothers’ counters in Pokémon Square sell a new stock every game day, the same for every player. A higher team rank gets a bigger stock.',
-                'The green counter sells food, seeds, orbs and ordinary held items. The purple counter sells TMs. The Mega counter always has every Mega stone.',
+                `The green counter sells food, seeds, orbs and ordinary held items, and always has Apples, ${BALANCE.greenCounterStapleQty} a day. The purple counter sells TMs. The Mega counter always has every Mega stone.`,
                 'Kecleon also keeps shops on some dungeon floors (see Inside a floor).',
             ], figure: { kind: 'capture', media: 'town-shop',
                 caption: 'The green Kecleon’s counter in the square, with the day’s stock and prices.' },
@@ -1731,7 +1732,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
-            'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
+            `A dungeon team is your leader and up to ${MAX_PARTY_SLOT} more Pokémon. With other players, each brings only their leader.`,
             'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
         ],
         sources: [
@@ -1741,9 +1742,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Who goes in', paragraphs: [
-                'A dungeon team is the leader and one partner. Arrange it at Chansey’s desk in the square.',
+                `A dungeon team is the leader and up to ${MAX_PARTY_SLOT} more, a team of ${MAX_PARTY_SLOT + 1} as in Explorers of Sky. Arrange it at Chansey’s desk in the square.`,
                 'Playing with other people, each player brings only their leader.',
-                'You can hand the lead to your partner mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
+                'You can hand the lead to a teammate mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
@@ -1818,6 +1819,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/features/dungeon/lib/shiny-sighting.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/core/services/save/save.service.ts',
@@ -1826,6 +1828,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
                 'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
