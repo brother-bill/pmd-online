@@ -40,7 +40,8 @@ import {
  * The strip shows every usable stack, eight to a page (doc 86 §4, owner
  * 2026-12-04). Pages snap, never scroll freely, so Shift+1-8 always press
  * the eight cells on show and each slot's name says which. ‹ and › turn the
- * page (disabled, not hidden, at the ends) beside a "2/3" count; so do a
+ * page (disabled, not hidden, at the ends), both a slot tall and level with
+ * each other, and a "2/3" count sits centered under the slots; so do a
  * wheel gesture or a sideways swipe over the strip, PageUp / PageDown and
  * the pad's LT / RT while focus is in it (through `appPmdPager`, the one
  * page-input owner every list shares), and an arrow off either end of a
@@ -94,21 +95,19 @@ import {
             (pointerdown)="onPointerDown($event)"
             (pointerup)="onPointerUp($event)"
             (pointercancel)="onPointerCancel()">
-            <div class="pager-col">
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="pager prev"
-                    tabindex="-1"
-                    [disabled]="page() === 0"
-                    [attr.aria-label]="t('dungeon.hud.items.prev')"
-                    [title]="pageHint('dungeon.hud.items.prev', INPUT_ACTIONS.DIALOG_PAGE_PREV)"
-                    (mousedown)="$event.preventDefault()"
-                    (click)="pageBy(-1)">
-                    <app-hud-icon class="chevron" name="chevron-left" />
-                </button>
-            </div>
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="pager prev"
+                tabindex="-1"
+                [disabled]="page() === 0"
+                [attr.aria-label]="t('dungeon.hud.items.prev')"
+                [title]="pageHint('dungeon.hud.items.prev', INPUT_ACTIONS.DIALOG_PAGE_PREV)"
+                (mousedown)="$event.preventDefault()"
+                (click)="pageBy(-1)">
+                <app-hud-icon class="chevron" name="chevron-left" />
+            </button>
             <div class="slots" libRovingToolbar [attr.aria-label]="toolbarLabel()">
             @for (cell of cells(); track $index) {
             @if (cell; as slot) {
@@ -130,22 +129,20 @@ import {
             <span class="slot empty" [attr.data-quick-slot]="$index + 1"></span>
             } }
             </div>
-            <div class="pager-col">
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="pager next"
-                    tabindex="-1"
-                    [disabled]="page() >= pageCount() - 1"
-                    [attr.aria-label]="t('dungeon.hud.items.next')"
-                    [title]="pageHint('dungeon.hud.items.next', INPUT_ACTIONS.DIALOG_PAGE_NEXT)"
-                    (mousedown)="$event.preventDefault()"
-                    (click)="pageBy(1)">
-                    <app-hud-icon class="chevron" name="chevron-right" />
-                </button>
-                <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
-            </div>
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="pager next"
+                tabindex="-1"
+                [disabled]="page() >= pageCount() - 1"
+                [attr.aria-label]="t('dungeon.hud.items.next')"
+                [title]="pageHint('dungeon.hud.items.next', INPUT_ACTIONS.DIALOG_PAGE_NEXT)"
+                (mousedown)="$event.preventDefault()"
+                (click)="pageBy(1)">
+                <app-hud-icon class="chevron" name="chevron-right" />
+            </button>
+            <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
         </div>
         <div class="system" data-hud-group="system">
             <button
@@ -191,23 +188,32 @@ import {
                 pointer-events: none;
             }
 
-            /* The strip: ‹, the page of slots, ›. The whole of it takes the
-               wheel and a sideways swipe (a vertical pan and a pinch stay
-               the browser's). */
+            /* The strip: ‹, the page of slots, › on one row, and the "2/3"
+               count centered under the slots on a second (owner 2026-12-06:
+               a count under › alone pushed that arrow up out of line with ‹).
+               Both arrows sit in the first row only, so they share its
+               height and center whatever the count's size. The whole of it
+               takes the wheel and a sideways swipe (a vertical pan and a
+               pinch stay the browser's). */
             .strip {
                 pointer-events: auto;
-                display: flex;
+                display: grid;
+                grid-template-columns: auto auto auto;
+                grid-template-areas:
+                    'prev slots next'
+                    '. count .';
                 align-items: center;
-                gap: 4px;
+                column-gap: 4px;
+                row-gap: 2px;
                 touch-action: pan-y pinch-zoom;
             }
 
-            .pager-col {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 4px;
+            .prev {
+                grid-area: prev;
+            }
+
+            .next {
+                grid-area: next;
             }
 
             /* SC 2.5.8: 24 CSS px at every scale (--ui-target-min is real
@@ -232,16 +238,30 @@ import {
                 color: var(--dhud-text-dim);
             }
 
+            /* Text only, never a target (the pointer goes through to the
+               strip's swipe). The bar has ~26 design px under the two rows
+               of slots, so the line box is the font's own (0.625,
+               UI_FONT_LINE_HEIGHT: digits and the slash are all
+               Pokemon-MD's). The floor is the HUD's 12px rendered size
+               (--pmd-hud-text-floor, raised on a touch screen for this
+               font's small capitals), said in design space over the scale. */
             .page-count {
+                grid-area: count;
+                justify-self: center;
+                pointer-events: none;
                 color: var(--dhud-text);
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: chrome.$line-height;
+                font-size: max(
+                    calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)),
+                    calc(9px * var(--ui-font-scale, 1))
+                );
+                line-height: 0.625;
                 font-variant-numeric: tabular-nums;
                 white-space: nowrap;
             }
 
             .slots {
+                grid-area: slots;
                 display: grid;
                 grid-template-columns: repeat(4, 54px);
                 grid-auto-rows: 54px;
