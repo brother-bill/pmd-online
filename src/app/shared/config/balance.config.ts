@@ -2695,18 +2695,33 @@ export const BALANCE = {
 
     // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
     /**
-     * Protect / Detect / King's Shield / Spiky Shield / Baneful Bunker all
-     * grant the same PMD `protect` state: no damage, no move-inflicted
-     * status. EoS keeps it short so it is a read, not a wall.
+     * The Protect status's length (Protect, Detect and the shields), and the
+     * team guards' (Wide Guard, Quick Guard, Crafty Shield, Mat Block; doc 83
+     * §3.14): Explorers of Sky's `PROTECT_TURN_RANGE`, [1, 3) in
+     * pmdsky-debug's overlay10, so a read, not a wall.
      */
     protectTurns: { min: 1, max: 2 },
     /**
-     * EoS consecutive-use decay: the first Protect in a streak is free, each
-     * immediate repeat multiplies the success chance by this. A failed guard
-     * resets the streak (mainline rule), so spam self-corrects in two turns.
+     * The odds of a guard that starts a chain (Protect, Detect, Endure, the
+     * shields and team guards; `move-rules/protection.ts`). Explorers of Sky
+     * gives Protect, Detect and Endure 75% accuracy where a sure-hit self
+     * move reads "—" (Bulbapedia's Explorers rows, read 2026-12-05).
+     */
+    protectBaseChance: 0.75,
+    /**
+     * EoS's rising failure on a repeat ("if the user's most recently used
+     * move was Protect or a move that evades enemies' attacks"): each guard
+     * in a row before this one multiplies the odds by this. Neither
+     * Bulbapedia nor pmdsky-debug gives the factor, so this is the halving
+     * of Explorers' own generation (Diamond and Pearl). A failed guard
+     * resets the chain (mainline rule), so spam self-corrects.
      */
     protectConsecutiveDecay: 0.5,
-    /** Turns of not attempting Protect after which the streak is forgotten. */
+    /**
+     * Turns without a guard attempt after which the chain is forgotten,
+     * beside EoS's own reset (any other move used in between). This game's
+     * addition: walking away is how you get your guard back.
+     */
     protectStreakResetTurns: 2,
     /**
      * Reflect (physical) / Light Screen (special) duration. EoS runs these

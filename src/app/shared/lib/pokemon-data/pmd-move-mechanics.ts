@@ -22,7 +22,7 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule } from './move-rules/protection';
+import { protectionRule, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
@@ -207,6 +207,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        guard: resolveGuard(input),
         swapsBehind: resolveSwapsBehind(input),
     };
     const fields: MoveMechanicFields = {
@@ -227,6 +228,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        guard: resolved.guard.value,
         swapsBehind: resolved.swapsBehind.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
@@ -246,6 +248,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        guard: resolved.guard.source,
         swapsBehind: resolved.swapsBehind.source,
     });
 

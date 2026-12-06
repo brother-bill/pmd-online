@@ -1,4 +1,5 @@
 import type { BoostID } from '@pkmn/data';
+import type { StatusType } from '../../../types/status';
 
 /**
  * The value types of the move mechanics profile that `PMD_MOVE_OVERRIDES`
@@ -44,6 +45,46 @@ export interface MoveHitCount {
  * since no Explorers of Sky move faints its own user outright.
  */
 export type MoveSelfKo = 'always' | 'ifHit';
+
+/**
+ * What a guard does to an attacker whose CONTACT move it turned away (doc 83
+ * §3.14): the shields' mainline punishments, each through a state or a
+ * stage the dungeon already has. Every field is optional; a guard with none
+ * of them (Protect, Max Guard) punishes nothing.
+ */
+export interface GuardPunishment {
+    /** A status laid on the attacker (Baneful Bunker's poison, Burning Bulwark's burn). */
+    readonly status?: StatusType;
+    /**
+     * Stages laid on the attacker, in steps (`StageSteps`): the shields are
+     * moves EoS never had, so their mainline stages go through doc 83 §4.9's
+     * rule (King's Shield's Attack −1 is one step).
+     */
+    readonly boosts?: StageSteps;
+    /** A share of the attacker's max HP it loses (Spiky Shield's eighth). */
+    readonly maxHpShare?: DamageFraction;
+}
+
+/**
+ * A guard move (doc 83 §3.14): the state it lays, on whom, and how its odds
+ * run. What the state holds against is the state's, not the move's
+ * (`guardHolds`), so two moves that lay one state hold the same.
+ */
+export interface MoveGuard {
+    /** The state laid: `protect`, `enduring`, or a team guard. */
+    readonly state: StatusType;
+    /** `self`: the user. `team`: the user and its team in its room. */
+    readonly reach: 'self' | 'team';
+    /**
+     * How its success is rolled. `chain`: Explorers of Sky's guard odds,
+     * lower on a repeat (`BALANCE.protectBaseChance`, then
+     * `protectConsecutiveDecay` per guard in a row). `first`: the same, but
+     * a repeat always fails (Mat Block's first-turn rule, doc 83 §4.2).
+     */
+    readonly odds: 'chain' | 'first';
+    /** What a contact move it turned away costs its user. */
+    readonly punish?: GuardPunishment;
+}
 
 /**
  * An Explorers of Sky explosion (`TryExplosion`): every body within
@@ -95,5 +136,6 @@ export interface MoveMechanicsOverride {
     readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly guard?: MoveGuard | null;
     readonly swapsBehind?: boolean;
 }
