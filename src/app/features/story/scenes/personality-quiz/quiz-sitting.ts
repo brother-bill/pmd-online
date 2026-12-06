@@ -76,9 +76,30 @@ export function isQuizStarterFor(nature: string, species: string): boolean {
  */
 export const QUIZ_STARTER_SPECIES: readonly string[] = [...new Set(Object.values(QUIZ_STARTERS).flat())].sort();
 
+/**
+ * Starters from outside Explorers of Sky's table, offered ONLY in "Neither,
+ * let me choose" (owner 2026-12-06, players' request): no nature names them,
+ * so the quiz never suggests one and its results, its fairness simulation
+ * and the register's `NATURE_STARTERS` are the table's alone. A hero chosen
+ * from here carries no nature, like any pick outside the verdict's pair, and
+ * its gender is rolled from the species (`starterGender`, a species the
+ * table never names). The deviation is written up in
+ * `docs/implementation/personality-quiz-length.md`, "Starters outside the
+ * table".
+ */
+export const EXTRA_STARTER_SPECIES: readonly string[] = ['Klefki'];
+
+/**
+ * Everything "Neither, let me choose" opens, A to Z: the table's nineteen and
+ * the extras. This is the list the choice accepts.
+ */
+export const CHOOSABLE_STARTER_SPECIES: readonly string[] = [
+    ...new Set([...QUIZ_STARTER_SPECIES, ...EXTRA_STARTER_SPECIES]),
+].sort();
+
 /** True for any species the starter choice offers, the nature's pair or the full list. */
 export function isQuizStarter(species: string): boolean {
-    return QUIZ_STARTER_SPECIES.includes(species);
+    return CHOOSABLE_STARTER_SPECIES.includes(species);
 }
 
 export function isQuizLength(value: unknown): value is QuizLength {
