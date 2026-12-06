@@ -95,4 +95,5 @@ export interface MoveMechanicsOverride {
     readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly swapsBehind?: boolean;
 }

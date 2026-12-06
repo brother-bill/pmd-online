@@ -215,6 +215,8 @@ export interface MoveMechanicFields {
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
+    readonly swapsBehind: boolean;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */

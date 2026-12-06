@@ -3119,6 +3119,62 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
     });
 });
 
+describe("FloorHost: Volt Switch's trade between two players", () => {
+    // PEER at 6,5 strikes right, so the tile behind it is HOST's 5,5.
+    function voltSwitch(over: Partial<HostStrikeOutcome> = {}): HostStrikeOutcome {
+        return {
+            moveName: 'Volt Switch',
+            direction: 'right',
+            at: { x: 6, y: 5 },
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-9', damage: 3, hpAfter: 9 }] }],
+            log: [{ key: 'dungeon.log.combat.switched-places', params: { name: 'Pikachu', target: 'Eevee' } }],
+            defeats: [],
+            swapWith: HOST,
+            ...over,
+        };
+    }
+
+    it('orders both steps right behind the strike, free, and every screen replays them', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const events = host.resolvedStrike(state, PEER, 1, voltSwitch());
+        expect(events.map(event => event.body)).toEqual([
+            expect.objectContaining({ kind: 'strikeResolved', peerId: PEER, moveName: 'Volt Switch' }),
+            { kind: 'peerMoved', peerId: PEER, to: { x: 5, y: 5 }, roomIndex: 0, free: true },
+            { kind: 'peerMoved', peerId: HOST, to: { x: 6, y: 5 }, roomIndex: 0, free: true },
+        ]);
+        expect(events.map(event => event.seq)).toEqual([1, 2, 3]);
+        // What every peer receives parses back to itself, and the reducer
+        // every screen runs lands both bodies on the traded tiles.
+        for (const event of events) expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        const after = replay(events, state);
+        expect(after.peers[PEER].pos).toEqual({ x: 5, y: 5 });
+        expect(after.peers[HOST].pos).toEqual({ x: 6, y: 5 });
+        // The strike spent the attacker's turn once; the teammate did nothing.
+        expect(after.peers[PEER].spent).toBe(1);
+        expect(after.peers[HOST].spent).toBe(0);
+    });
+
+    it('trades nothing when the pair no longer stands that way, or the partner is not a teammate here', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const moves = (over: Partial<HostStrikeOutcome>) =>
+            host.resolvedStrike(state, PEER, 1, voltSwitch(over)).filter(event => event.body.kind === 'peerMoved');
+        // HOST is in front of a strike to the left, not behind it.
+        expect(moves({ direction: 'left' })).toEqual([]);
+        // The attacker struck from a tile the board does not have it on (a
+        // second swing after the first trade landed).
+        expect(moves({ at: { x: 5, y: 5 } })).toEqual([]);
+        expect(moves({ swapWith: 'zzz-stranger' })).toEqual([]);
+        expect(moves({ swapWith: PEER })).toEqual([]);
+        expect(moves({ direction: 'toString' })).toEqual([]);
+        expect(moves({ swapWith: undefined })).toEqual([]);
+        const parked = applyEvent(state, { seq: 1, floor: 2, body: { kind: 'peerAtStairs', peerId: HOST, waiting: true } });
+        expect(host.resolvedStrike(parked, PEER, 1, voltSwitch()).filter(event => event.body.kind === 'peerMoved'))
+            .toEqual([]);
+    });
+});
+
 /**
  * #3268: an area move the floor host resolved, on the host and on a peer.
  * The host resolves the targets one at a time and puts each hit's own lines
