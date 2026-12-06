@@ -21,7 +21,6 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
-import { openCredits } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import {
@@ -1077,7 +1076,12 @@ export class AudioSettingsDialogComponent {
     }
 
     /** The Credits screen, stacked over Settings so closing it lands back here. */
-    protected openCredits(): void {
+    protected async openCredits(): Promise<void> {
+        // Loaded on demand: the credits table is ~42 KB the title screen never
+        // needs, and the boot path has a size cap (scripts/boot-js.mjs).
+        const { openCredits } = await import(
+            '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component'
+        );
         openCredits(this.dialogs);
     }
 
