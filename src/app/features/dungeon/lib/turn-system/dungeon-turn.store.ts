@@ -12,6 +12,7 @@ import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-typ
 import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
+import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 
@@ -797,6 +798,26 @@ export const DungeonTurnStore = signalStore(
                     .filter(i => i.count > 0),
             }));
             return { ...slot, count: take };
+        },
+        /**
+         * The bag's Sort command (doc 85 §9 Q1, owner 2026-12-06): reorder
+         * the stacks by category, then registry order (`sortBagRows`), in
+         * ONE write. Order only — the same stack objects, so counts, sticky
+         * flags and the slots used are untouched, and nothing merges.
+         *
+         * Free, local and never on the wire: no party message names a bag
+         * INDEX (every item action and floor message carries an `itemKey`),
+         * so a peer's bag order is nobody else's business, and the quick
+         * slots are rebuilt from the bag by item (`quickItemSlots`). The
+         * order reaches the save with the bag at the next quicksave
+         * (`RunResume.inventory` keeps stack order). Returns false when the
+         * bag was already in order.
+         */
+        sortInventory(): boolean {
+            const inventory = store.inventory();
+            if (isBagSorted(inventory, stack => stack.itemKey)) return false;
+            patchState(store, { inventory: sortBagRows(inventory, stack => stack.itemKey) });
+            return true;
         },
         /**
          * The bag slots a Sticky Trap is allowed to glue down, by INDEX:
