@@ -16,12 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **738** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **589** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **216** carry a risk flag: 78 can chain-disable, 119 can one-shot, 34 reach past walls.
-- **630** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
-- **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
-- **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **223** carry a risk flag: 78 can chain-disable, 126 can one-shot, 34 reach past walls.
-- **628** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **631** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -580,10 +576,8 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Pain Split | ✓ |   | range eos | L26 E16 | Bewear, Chandelure, Chesnaught +13 |   |   | same |
 | Parabolic Charge |  | recoil-drain | range eos | L4 E2 | Helioptile |   |   | same |
 | Pay Day | ✓ |   | range eos | L5 E2 | Meowth |   |   | same |
-| Payback | ✓ | counter | accuracy eos, range eos | L49 E2 | Bronzong, Bronzor, Cacnea +22 |   |   | same |
-| Peck | ✓ |   | range eos | L71 E6 | Arrokuda, Combusken, Fletchinder +16; boss: Zapdos | Piplup, Torchic |   | same |
 | Payback | ✓ | counter | accuracy eos, range eos, damage rule override | L49 E2 | Bronzong, Bronzor, Cacnea +22 |   | KO reflected | same |
-| Peck | ✓ |   | range eos | L71 E6 | Arrokuda, Combusken, Fletchinder +17; boss: Zapdos | Piplup, Torchic |   | same |
+| Peck | ✓ |   | range eos | L71 E6 | Arrokuda, Combusken, Fletchinder +16; boss: Zapdos | Piplup, Torchic |   | same |
 | Perish Song | ✓ | range | accuracy override, range eos | L15 E20 | Absol, Altaria, Celebi +7 |   | chain perishSong, wall floor | same |
 | Petal Blizzard |  | range | range eos | L11 E3 | Arboliva, Flabébé, Floette +1 |   | wall room | same |
 | Petal Dance | ✓ |   | range eos | L17 E3 | Arboliva, Comfey, Flabébé +8 |   | KO 53% HP | same |
