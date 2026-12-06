@@ -17267,7 +17267,8 @@
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",
                 "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。",
-                "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！"
+                "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！",
+                "wall-smashed": "{{name}}は かべを こなごなに くだいた！"
             },
             "stat": {
                 "rose": "{{name}}の {{stat}}が あがった！",
@@ -17344,7 +17345,10 @@
                 "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
                 "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
-                "target-gone": "その ポケモンは ここに いない！"
+                "target-gone": "その ポケモンは ここに いない！",
+                "tunnel-one": "かべを 1つ ほりぬいた！",
+                "tunnel-many": "かべを {{count}}つ ほりぬいた！",
+                "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。"
             },
             "status": {
                 "poison": {

@@ -17267,7 +17267,8 @@
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
                 "teleported": "¡{{name}} se teletransportó!",
                 "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra.",
-                "guard-hurt": "¡{{name}} resultó herido por {{move}} de {{source}}!"
+                "guard-hurt": "¡{{name}} resultó herido por {{move}} de {{source}}!",
+                "wall-smashed": "¡{{name}} hizo pedazos el muro!"
             },
             "stat": {
                 "rose": "¡{{name}} aumentó su {{stat}}!",
@@ -17344,7 +17345,10 @@
                 "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
                 "take-nothing": "{{name}} no lleva ningún objeto.",
                 "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
-                "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!"
+                "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
+                "tunnel-one": "¡Se abrió un túnel a través de 1 muro!",
+                "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
+                "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar."
             },
             "status": {
                 "poison": {
