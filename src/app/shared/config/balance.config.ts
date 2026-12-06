@@ -2131,6 +2131,8 @@ export const BALANCE = {
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
+     * Articuno itself no longer reads it: Frosty Forest holds it to its EoS
+     * level kit (`levelKit` in the dungeon registry, owner 2026-12-06).
      */
     bossMoveBpCap: 60,
     /**

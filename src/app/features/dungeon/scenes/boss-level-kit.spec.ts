@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DungeonScene } from './dungeon.scene';
+import type { BossFloor } from './boss-floor';
+import { EntityGrid } from '../lib/turn-system/entity-grid';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    bossLevel,
+    bossUsesLevelKit,
+    DUNGEON_REGISTRY,
+    dungeonLevel,
+    getDungeonById,
+    type DungeonDef,
+} from '../../../shared/config/dungeon-registry';
+import { pmdLevelUpMoves } from '../../../shared/lib/pokemon-data/pmd-learnset';
+import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+
+/**
+ * Frosty Forest's Articuno, held to Explorers of Sky (owner 2026-12-06,
+ * Discord: "hail plus a room-wide area attack feels unfair"). EoS teaches
+ * Articuno Gust and Powder Snow at 1 and Mist at 8, and nothing else before
+ * Ice Shard at 15, so a Lv-9 guardian knows those three. It used to fight
+ * with `getBossMoveset`'s pick from the gen-9 learnset: Ancient Power, Gust,
+ * Ice Shard and Powder Snow. Powder Snow keeps EoS's room range, and the
+ * hail stays milder than EoS's, so neither changes.
+ */
+
+const FROSTY = getDungeonById('frosty-forest')!;
+const LEVEL = bossLevel(dungeonLevel(FROSTY.index));
+
+/** `spawnBosses` on a stand-in scene, as `boss-spawn-lifecycle.spec.ts` drives it. */
+function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean } = {}): Promise<EnemyEntity[]> {
+    vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => {
+        const sprite = { scene: {}, destroy: vi.fn() };
+        const shadow = { scene: {}, destroy: vi.fn() };
+        return { sprite, shadow } as unknown as ReturnType<PMDAnimationDriver['initSprites']>;
+    });
+    vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => {});
+    vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => {});
+    const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        scene: { isActive: () => true },
+        player: {},
+        entityGrid: new EntityGrid(),
+        bossArena: { bossSpawns: [{ x: 4, y: 4 }] },
+        run: {
+            dungeon: () => def,
+            runInstanceId: () => 'run-1',
+            runSeed: () => 42,
+            bossLevel: () => LEVEL,
+            dl: () => dungeonLevel(def.index),
+            isRaid: () => where.raid ?? false,
+            isPit: () => where.pit ?? false,
+            isActive: () => true,
+        },
+        dungeonTurnStore: { floorNumber: () => FROSTY.floors + 1 },
+        session: { isActive: () => false },
+        pokemonLoader: { loadPokemon: vi.fn(async () => ({ getCurrentVariantId: () => '0000' })) },
+    });
+    return (scene as unknown as { bossFloor: BossFloor }).bossFloor.spawnBosses();
+}
+
+describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is a Lv 9 guardian whose registry row holds it to the level kit', () => {
+        expect(FROSTY.boss).toMatchObject({ species: 'Articuno', kit: 'level' });
+        expect(LEVEL).toBe(9);
+    });
+
+    it('stands up knowing Gust, Powder Snow and Mist: no Ancient Power, no Ice Shard', async () => {
+        const [boss] = await spawn(FROSTY);
+        expect(boss.speciesName).toBe('Articuno');
+        expect(boss.moves).toEqual(['Gust', 'Powder Snow', 'Mist']);
+    });
+
+    it('knows only moves EoS has taught Articuno by its level', async () => {
+        const [boss] = await spawn(FROSTY);
+        const taught = (pmdLevelUpMoves('Articuno') ?? []).filter(([lv]) => lv <= LEVEL).map(([, move]) => move);
+        expect(taught.length).toBeGreaterThan(0);
+        for (const move of boss.moves) expect(taught).toContain(move);
+    });
+
+    it('keeps Powder Snow at EoS\'s range: every foe in the room', () => {
+        expect(getPMDMove('Powder Snow')).toMatchObject({ range: 'room', target: 'enemy' });
+    });
+
+    it('chips with hail no harder than EoS (3 HP every 10 turns)', () => {
+        // pmdsky-debug: BAD_WEATHER_DAMAGE on a 10-turn counter (balance.config's note).
+        const eosPerTurn = 3 / 10;
+        expect(BALANCE.damagingWeatherDamage / BALANCE.damagingWeatherTickEvery).toBeLessThanOrEqual(eosPerTurn);
+    });
+
+    it('keeps the guardian kit where Articuno is not Frosty Forest\'s own guardian', async () => {
+        expect(bossUsesLevelKit(FROSTY.boss, { crew: true, raid: false, pit: false })).toBe(false);
+        expect(bossUsesLevelKit(FROSTY.boss, { crew: false, raid: true, pit: false })).toBe(false);
+        const [pit] = await spawn(FROSTY, { pit: true });
+        expect(pit.moves).toContain('Ancient Power');
+    });
+
+    it('changes no other guardian: only Frosty Forest carries the flag, and a swarm keeps the level kit', () => {
+        const flagged = DUNGEON_REGISTRY.filter(def => def.boss.kit === 'level').map(def => def.id);
+        expect(flagged).toEqual(['frosty-forest']);
+        expect(bossUsesLevelKit({ count: 2 }, { crew: false, raid: true, pit: true })).toBe(true);
+        expect(bossUsesLevelKit({}, { crew: false, raid: false, pit: false })).toBe(false);
+    });
+});
