@@ -21,7 +21,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
-import { openCredits } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import {
@@ -821,6 +821,7 @@ export class AudioSettingsDialogComponent {
     private readonly injector = inject(Injector);
     private readonly brobot = inject(BrobotTransferService);
     private readonly dialogs = inject(DialogService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
     private readonly reloadPage = inject(PAGE_RELOAD);
@@ -1076,9 +1077,15 @@ export class AudioSettingsDialogComponent {
         openIssueReport(this.dialogs);
     }
 
-    /** The Credits screen, stacked over Settings so closing it lands back here. */
+    /**
+     * The Credits screen, stacked over Settings so closing it lands back here.
+     * Lazy: the roll carries every third-party notice (credits.generated.ts,
+     * 42 KB), and Settings is on the boot path, which scripts/boot-js.mjs caps.
+     */
     protected openCredits(): void {
-        openCredits(this.dialogs);
+        import('../../../../../shared/components/dialog/credits-dialog/credits-dialog.component')
+            .then(m => m.openCredits(this.dialogs))
+            .catch(this.crashReports.reportRejection('settings/open-credits'));
     }
 
     /** Keyboard and pad remapping, stacked over Settings rather than replacing it. */

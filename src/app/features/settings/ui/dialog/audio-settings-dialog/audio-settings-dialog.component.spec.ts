@@ -732,8 +732,9 @@ describe('Settings Credits', () => {
 
     it('opens the Credits screen over Settings, which its X lands back in', async () => {
         button.click();
+        // The dialog is a lazy chunk: wait for it, inside this test.
+        await vi.waitFor(() => expect(document.querySelector('app-credits-dialog')).not.toBeNull());
         await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('app-credits-dialog')).not.toBeNull();
         expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
         document.querySelector<HTMLButtonElement>('app-credits-dialog [data-pmd-frame-close]')!.click();
         await TestBed.inject(ApplicationRef).whenStable();
@@ -753,8 +754,7 @@ describe('Settings Credits', () => {
         pad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(button);
         pad(LibGamepadButton.A);
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
+        await vi.waitFor(() => expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent));
     });
 });
 
