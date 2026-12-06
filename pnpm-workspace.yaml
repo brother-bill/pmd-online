@@ -14,12 +14,8 @@
 # arrives as a pointer bump. singularity's lib-pin-parity.mjs fails the bump
 # gate when libs/pmd-shared differs from singularity's, or when a catalog
 # entry below differs from singularity's.
-#
-# The root is not listed under `packages`: pnpm always includes it. Listed as
-# `.`, turbo saw it twice (`//` and @singularity/pmd-online), and the root
-# tasks' lockfile hash came from either entry at random, so half of the runs
-# missed the cache (turbo.json; scripts/turbo-tasks.test.mjs).
 packages:
+  - '.'
   # The libraries the app, its specs, its e2e and its scripts compile. Not
   # ngx-sky (nothing here renders it) and not a group root, which has no
   # package.json.

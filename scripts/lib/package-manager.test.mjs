@@ -104,8 +104,8 @@ test('run-scripts.mjs as a command, with the package manager taken from npm_exec
     }
 });
 
-test('pnpm run test (turbo over test:full) runs every chained script through run-scripts.mjs, and each exists', () => {
-    const chained = chainedScripts(pkg.scripts['test:full']);
+test('pnpm run test runs every chained script through run-scripts.mjs, and each exists', () => {
+    const chained = chainedScripts(pkg.scripts.test);
     assert.ok(chained.includes('test:package-manager'));
     for (const script of chained) assert.equal(typeof pkg.scripts[script], 'string', script);
     assert.deepEqual(chainedScripts('node scripts/run-scripts.mjs a b && node x.mjs && node scripts/run-scripts.mjs c'), ['a', 'b', 'c']);
