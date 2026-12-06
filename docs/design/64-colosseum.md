@@ -2277,7 +2277,19 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `bf060ee5` today. The charge, recharge and Set Damage rules held to
+- It is `ecd95fd8` today. A move's own critical-hit ratio counting in the
+  crit roll (2026-12-06, doc 83's critical-hit rows) moved it from
+  `bf060ee5`: a move whose dex `critRatio` is above 1 (Slash, Karate Chop,
+  Night Slash, Razor Leaf, Stone Edge …) crits at `BALANCE.highCritRate`
+  (30%, Explorers' number) instead of 12%, and Wicked Blow and Surging
+  Strikes always crit; still one draw a strike. The probe's Karate Chop and
+  Mega Charizard X's Slash read it. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion ecd95fd8: 109 rows, 81824 sims, 341 candidates"; exhibition cards 95.9% repeat-free, army cards 100%), and
+  `bank.vbf060ee5.json` is gone. Its cards repeat a little more: 95.6% of
+  2000 runs repeat no species (`CARD_CLEAN_SHARE` 0.95). §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `5782f71e` over `e88997e1`,
+  before the range, trapping, ability and charge tickets landed beside it.)
+- It was `bf060ee5` before that. The charge, recharge and Set Damage rules held to
   Explorers of Sky (2026-12-06, #5461, doc 83 §3.8 and §3.17) moved it from
   `25b14937`: a body on the charge turn of Fly, Dig, Dive, Bounce or Shadow
   Force is out of reach of every move but the ones that name its place (and

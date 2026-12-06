@@ -13,7 +13,7 @@ const C = BALANCE.colosseum;
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
-const SIM_VERSION = 'be15927d';
+const SIM_VERSION = 'ecd95fd8';
 /**
  * Share of runs whose card repeats no species, and the most any card repeats
  * (the shipped bank, measured, less a margin). 0.97 until bank e88997e1, which
@@ -28,9 +28,13 @@ const SIM_VERSION = 'be15927d';
  * 0.97 again from bank bf060ee5, which measures 99.05% over these 2000 seeds
  * (the harness's 5000 exhibition cards: 99.4%, never more than one repeat):
  * the charge, out-of-view, recharge and Set Damage rules (doc 83 §3.8 and
- * §3.17) moved the bands back toward a clean card.
+ * §3.17) moved the bands back toward a clean card. 0.95 again from bank
+ * ecd95fd8, which measures 95.6% over these 2000 seeds (the harness's 5000
+ * exhibition cards: 95.9%, still never more than one repeat), because a
+ * move's own critical-hit ratio counting (Slash 30%, Wicked Blow always)
+ * moved which matchups land in each bout's band. The army run is unchanged.
  */
-const CARD_CLEAN_SHARE = 0.97;
+const CARD_CLEAN_SHARE = 0.95;
 const CARD_WORST_REPEATS = 2;
 
 const row = (bout: number, id: string, red = 'Rattata', blue = 'Onix') => ({
