@@ -64,6 +64,7 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     }
     if (stats.iq !== undefined) sheet.iq = stats.iq;
     if (stats.stockpile) sheet.stockpile = stats.stockpile;
+    if (stats.lastMoveFailed) sheet.lastMoveFailed = true;
     if (extras.belly !== undefined) sheet.belly = Math.max(0, Math.round(extras.belly));
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
     return sheet;

@@ -2948,6 +2948,13 @@ export const BALANCE = {
     /** Me First (EoS): the called move deals half again its damage. */
     meFirstDamageScale: 1.5,
     /**
+     * Stomping Tantrum when the user's last move failed (`lastMoveFailed`).
+     * Rescue Team DX boosts it then, and Bulbapedia's page gives no number
+     * for that game ("Its damage is increased if the move the user last used
+     * was unsuccessful"), so this is the main series' doubled power.
+     */
+    stompingTantrumFailedScalar: 2,
+    /**
      * The floor conditions dungeon moves 2/2 lay (`FLOOR_CONDITION_MOVES`),
      * in turns. Explorers of Sky's where the move is in it, the later games'
      * where it is not (Bulbapedia, "Dungeon status"):

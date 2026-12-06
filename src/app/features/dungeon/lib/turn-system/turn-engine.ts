@@ -6644,6 +6644,7 @@ export class TurnEngine implements TurnEngineContext {
             CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
         }
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
+        if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
         // Dungeon moves 1/2: what lives only on this client — the cures of
         // a Refresh or a Take Heart, the team's Belly after a Belly Drum, a
         // Grudge's flag, and Teleport's tile, picked on this board.
@@ -7111,6 +7112,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.protectGuard = undefined;
         stats.statusRecovery = undefined;
         stats.lastMoveUsed = undefined;
+        stats.lastMoveFailed = undefined;
         this.fatalDamage = null;
         this.mercyEndureUsed = false;
         this.pendingSpeedAction = null;
