@@ -2103,7 +2103,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [
                 'Your best rod is used. The Good Rod comes with more catches or team rank. The Super Rod comes with more catches and a story event.',
-                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. Legendaries need the Super Rod and a dungeon clear.`,
+                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod.`,
+            ] },
+            { title: 'What bites', paragraphs: [
+                'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
+                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower.`,
+                'Legendary and mythical Pokémon never bite.',
             ] },
         ],
     },

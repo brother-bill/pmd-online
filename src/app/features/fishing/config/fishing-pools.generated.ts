@@ -8,241 +8,321 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "species": "Squirtle",
             "dexNo": 7,
             "bst": 314,
-            "baseSizeCm": 83
+            "baseSizeCm": 83,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Psyduck",
             "dexNo": 54,
             "bst": 320,
-            "baseSizeCm": 108
+            "baseSizeCm": 108,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Poliwag",
             "dexNo": 60,
             "bst": 300,
-            "baseSizeCm": 93
+            "baseSizeCm": 93,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Slowpoke",
             "dexNo": 79,
             "bst": 315,
-            "baseSizeCm": 132
+            "baseSizeCm": 132,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Shellder",
             "dexNo": 90,
             "bst": 305,
-            "baseSizeCm": 63
+            "baseSizeCm": 63,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Horsea",
             "dexNo": 116,
             "bst": 295,
-            "baseSizeCm": 80
+            "baseSizeCm": 80,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Goldeen",
             "dexNo": 118,
             "bst": 320,
-            "baseSizeCm": 99
+            "baseSizeCm": 99,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Magikarp",
             "dexNo": 129,
             "bst": 200,
-            "baseSizeCm": 86
+            "baseSizeCm": 86,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Totodile",
             "dexNo": 158,
             "bst": 314,
-            "baseSizeCm": 85
+            "baseSizeCm": 85,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Marill",
             "dexNo": 183,
             "bst": 250,
-            "baseSizeCm": 82
+            "baseSizeCm": 82,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Wooper",
             "dexNo": 194,
             "bst": 210,
-            "baseSizeCm": 82
+            "baseSizeCm": 82,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Remoraid",
             "dexNo": 223,
             "bst": 300,
-            "baseSizeCm": 92
+            "baseSizeCm": 92,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Mudkip",
             "dexNo": 258,
             "bst": 310,
-            "baseSizeCm": 79
+            "baseSizeCm": 79,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Lotad",
             "dexNo": 270,
             "bst": 220,
-            "baseSizeCm": 55
+            "baseSizeCm": 55,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Wingull",
             "dexNo": 278,
             "bst": 270,
-            "baseSizeCm": 85
+            "baseSizeCm": 85,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Surskit",
             "dexNo": 283,
             "bst": 269,
-            "baseSizeCm": 48
+            "baseSizeCm": 48,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Carvanha",
             "dexNo": 318,
             "bst": 305,
-            "baseSizeCm": 110
+            "baseSizeCm": 110,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Barboach",
             "dexNo": 339,
             "bst": 288,
-            "baseSizeCm": 50
+            "baseSizeCm": 50,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Corphish",
             "dexNo": 341,
             "bst": 308,
-            "baseSizeCm": 90
+            "baseSizeCm": 90,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Feebas",
             "dexNo": 349,
             "bst": 200,
-            "baseSizeCm": 78
+            "baseSizeCm": 78,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Spheal",
             "dexNo": 363,
             "bst": 290,
-            "baseSizeCm": 136
+            "baseSizeCm": 136,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Piplup",
             "dexNo": 393,
             "bst": 314,
-            "baseSizeCm": 69
+            "baseSizeCm": 69,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Oshawott",
             "dexNo": 501,
             "bst": 308,
-            "baseSizeCm": 72
+            "baseSizeCm": 72,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Panpour",
             "dexNo": 515,
             "bst": 316,
-            "baseSizeCm": 95
+            "baseSizeCm": 95,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Tympole",
             "dexNo": 535,
             "bst": 294,
-            "baseSizeCm": 66
+            "baseSizeCm": 66,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Ducklett",
             "dexNo": 580,
             "bst": 305,
-            "baseSizeCm": 71
+            "baseSizeCm": 71,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Froakie",
             "dexNo": 656,
             "bst": 314,
-            "baseSizeCm": 77
+            "baseSizeCm": 77,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Binacle",
             "dexNo": 688,
             "bst": 306,
-            "baseSizeCm": 126
+            "baseSizeCm": 126,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Skrelp",
             "dexNo": 690,
             "bst": 320,
-            "baseSizeCm": 78
+            "baseSizeCm": 78,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Popplio",
             "dexNo": 728,
             "bst": 320,
-            "baseSizeCm": 78
+            "baseSizeCm": 78,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Wishiwashi",
             "dexNo": 746,
             "bst": 175,
-            "baseSizeCm": 27
+            "baseSizeCm": 27,
+            "stage": "single",
+            "opensAtLevel": 0
         },
         {
             "species": "Mareanie",
             "dexNo": 747,
             "bst": 305,
-            "baseSizeCm": 80
+            "baseSizeCm": 80,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Dewpider",
             "dexNo": 751,
             "bst": 269,
-            "baseSizeCm": 63
+            "baseSizeCm": 63,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Wimpod",
             "dexNo": 767,
             "bst": 230,
-            "baseSizeCm": 92
+            "baseSizeCm": 92,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Sobble",
             "dexNo": 816,
             "bst": 310,
-            "baseSizeCm": 63
+            "baseSizeCm": 63,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Chewtle",
             "dexNo": 833,
             "bst": 284,
-            "baseSizeCm": 82
+            "baseSizeCm": 82,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Arrokuda",
             "dexNo": 846,
             "bst": 280,
-            "baseSizeCm": 40
+            "baseSizeCm": 40,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Quaxly",
             "dexNo": 912,
             "bst": 310,
-            "baseSizeCm": 73
+            "baseSizeCm": 73,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Wiglett",
             "dexNo": 960,
             "bst": 245,
-            "baseSizeCm": 49
+            "baseSizeCm": 49,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Finizen",
             "dexNo": 963,
             "bst": 315,
-            "baseSizeCm": 157
+            "baseSizeCm": 157,
+            "stage": "basic",
+            "opensAtLevel": 0
         }
     ],
     "uncommon": [
@@ -250,193 +330,257 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "species": "Wartortle",
             "dexNo": 8,
             "bst": 405,
-            "baseSizeCm": 113
+            "baseSizeCm": 113,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Poliwhirl",
             "dexNo": 61,
             "bst": 385,
-            "baseSizeCm": 109
+            "baseSizeCm": 109,
+            "stage": "mid",
+            "opensAtLevel": 32
         },
         {
             "species": "Tentacool",
             "dexNo": 72,
             "bst": 335,
-            "baseSizeCm": 143
+            "baseSizeCm": 143,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Seel",
             "dexNo": 86,
             "bst": 325,
-            "baseSizeCm": 179
+            "baseSizeCm": 179,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Krabby",
             "dexNo": 98,
             "bst": 325,
-            "baseSizeCm": 75
+            "baseSizeCm": 75,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Staryu",
             "dexNo": 120,
             "bst": 340,
-            "baseSizeCm": 130
+            "baseSizeCm": 130,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Omanyte",
             "dexNo": 138,
             "bst": 355,
-            "baseSizeCm": 78
+            "baseSizeCm": 78,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Kabuto",
             "dexNo": 140,
             "bst": 355,
-            "baseSizeCm": 90
+            "baseSizeCm": 90,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Croconaw",
             "dexNo": 159,
             "bst": 405,
-            "baseSizeCm": 117
+            "baseSizeCm": 117,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Chinchou",
             "dexNo": 170,
             "bst": 330,
-            "baseSizeCm": 92
+            "baseSizeCm": 92,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Azumarill",
             "dexNo": 184,
             "bst": 420,
-            "baseSizeCm": 122
+            "baseSizeCm": 122,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Corsola",
             "dexNo": 222,
             "bst": 410,
-            "baseSizeCm": 68
+            "baseSizeCm": 68,
+            "stage": "single",
+            "opensAtLevel": 25
         },
         {
             "species": "Marshtomp",
             "dexNo": 259,
             "bst": 405,
-            "baseSizeCm": 121
+            "baseSizeCm": 121,
+            "stage": "mid",
+            "opensAtLevel": 37
         },
         {
             "species": "Lombre",
             "dexNo": 271,
             "bst": 340,
-            "baseSizeCm": 128
+            "baseSizeCm": 128,
+            "stage": "mid",
+            "opensAtLevel": 19
         },
         {
             "species": "Wailmer",
             "dexNo": 320,
             "bst": 400,
-            "baseSizeCm": 203
+            "baseSizeCm": 203,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Sealeo",
             "dexNo": 364,
             "bst": 410,
-            "baseSizeCm": 178
+            "baseSizeCm": 178,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Clamperl",
             "dexNo": 366,
             "bst": 345,
-            "baseSizeCm": 150
+            "baseSizeCm": 150,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Luvdisc",
             "dexNo": 370,
             "bst": 330,
-            "baseSizeCm": 82
+            "baseSizeCm": 82,
+            "stage": "single",
+            "opensAtLevel": 0
         },
         {
             "species": "Prinplup",
             "dexNo": 394,
             "bst": 405,
-            "baseSizeCm": 114
+            "baseSizeCm": 114,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Bibarel",
             "dexNo": 400,
             "bst": 410,
-            "baseSizeCm": 126
+            "baseSizeCm": 126,
+            "stage": "final",
+            "opensAtLevel": 82
         },
         {
             "species": "Buizel",
             "dexNo": 418,
             "bst": 330,
-            "baseSizeCm": 124
+            "baseSizeCm": 124,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Shellos",
             "dexNo": 422,
             "bst": 325,
-            "baseSizeCm": 74
+            "baseSizeCm": 74,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Finneon",
             "dexNo": 456,
             "bst": 330,
-            "baseSizeCm": 77
+            "baseSizeCm": 77,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Mantyke",
             "dexNo": 458,
             "bst": 345,
-            "baseSizeCm": 161
+            "baseSizeCm": 161,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Dewott",
             "dexNo": 502,
             "bst": 413,
-            "baseSizeCm": 116
+            "baseSizeCm": 116,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Palpitoad",
             "dexNo": 536,
             "bst": 384,
-            "baseSizeCm": 103
+            "baseSizeCm": 103,
+            "stage": "mid",
+            "opensAtLevel": 29
         },
         {
             "species": "Frogadier",
             "dexNo": 657,
             "bst": 405,
-            "baseSizeCm": 89
+            "baseSizeCm": 89,
+            "stage": "mid",
+            "opensAtLevel": 32
         },
         {
             "species": "Clauncher",
             "dexNo": 692,
             "bst": 330,
-            "baseSizeCm": 81
+            "baseSizeCm": 81,
+            "stage": "basic",
+            "opensAtLevel": 0
         },
         {
             "species": "Brionne",
             "dexNo": 729,
             "bst": 420,
-            "baseSizeCm": 104
+            "baseSizeCm": 104,
+            "stage": "mid",
+            "opensAtLevel": 32
         },
         {
             "species": "Pyukumuku",
             "dexNo": 771,
             "bst": 410,
-            "baseSizeCm": 43
+            "baseSizeCm": 43,
+            "stage": "single",
+            "opensAtLevel": 58
         },
         {
             "species": "Drizzile",
             "dexNo": 817,
             "bst": 420,
-            "baseSizeCm": 90
+            "baseSizeCm": 90,
+            "stage": "mid",
+            "opensAtLevel": 33
         },
         {
             "species": "Quaxwell",
             "dexNo": 913,
             "bst": 410,
-            "baseSizeCm": 111
+            "baseSizeCm": 111,
+            "stage": "mid",
+            "opensAtLevel": 33
         }
     ],
     "rare": [
@@ -444,253 +588,337 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "species": "Golduck",
             "dexNo": 55,
             "bst": 500,
-            "baseSizeCm": 170
+            "baseSizeCm": 170,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Slowbro",
             "dexNo": 80,
             "bst": 490,
-            "baseSizeCm": 171
+            "baseSizeCm": 171,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Dewgong",
             "dexNo": 87,
             "bst": 475,
-            "baseSizeCm": 197
+            "baseSizeCm": 197,
+            "stage": "final",
+            "opensAtLevel": 87
         },
         {
             "species": "Kingler",
             "dexNo": 99,
             "bst": 475,
-            "baseSizeCm": 157
+            "baseSizeCm": 157,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Seadra",
             "dexNo": 117,
             "bst": 440,
-            "baseSizeCm": 117
+            "baseSizeCm": 117,
+            "stage": "mid",
+            "opensAtLevel": 12
         },
         {
             "species": "Seaking",
             "dexNo": 119,
             "bst": 450,
-            "baseSizeCm": 136
+            "baseSizeCm": 136,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Omastar",
             "dexNo": 139,
             "bst": 495,
-            "baseSizeCm": 131
+            "baseSizeCm": 131,
+            "stage": "final",
+            "opensAtLevel": 46
         },
         {
             "species": "Kabutops",
             "dexNo": 141,
             "bst": 495,
-            "baseSizeCm": 137
+            "baseSizeCm": 137,
+            "stage": "final",
+            "opensAtLevel": 74
         },
         {
             "species": "Lanturn",
             "dexNo": 171,
             "bst": 460,
-            "baseSizeCm": 113
+            "baseSizeCm": 113,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Politoed",
             "dexNo": 186,
             "bst": 500,
-            "baseSizeCm": 129
+            "baseSizeCm": 129,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Quagsire",
             "dexNo": 195,
             "bst": 430,
-            "baseSizeCm": 169
+            "baseSizeCm": 169,
+            "stage": "final",
+            "opensAtLevel": 73
         },
         {
             "species": "Slowking",
             "dexNo": 199,
             "bst": 490,
-            "baseSizeCm": 172
+            "baseSizeCm": 172,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Qwilfish",
             "dexNo": 211,
             "bst": 440,
-            "baseSizeCm": 63
+            "baseSizeCm": 63,
+            "stage": "single",
+            "opensAtLevel": 12
         },
         {
             "species": "Octillery",
             "dexNo": 224,
             "bst": 480,
-            "baseSizeCm": 122
+            "baseSizeCm": 122,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Mantine",
             "dexNo": 226,
             "bst": 485,
-            "baseSizeCm": 241
+            "baseSizeCm": 241,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Ludicolo",
             "dexNo": 272,
             "bst": 480,
-            "baseSizeCm": 152
+            "baseSizeCm": 152,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Pelipper",
             "dexNo": 279,
             "bst": 440,
-            "baseSizeCm": 121
+            "baseSizeCm": 121,
+            "stage": "final",
+            "opensAtLevel": 89
         },
         {
             "species": "Sharpedo",
             "dexNo": 319,
             "bst": 460,
-            "baseSizeCm": 178
+            "baseSizeCm": 178,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Wailord",
             "dexNo": 321,
             "bst": 500,
-            "baseSizeCm": 294
+            "baseSizeCm": 294,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Whiscash",
             "dexNo": 340,
             "bst": 468,
-            "baseSizeCm": 115
+            "baseSizeCm": 115,
+            "stage": "final",
+            "opensAtLevel": 94
         },
         {
             "species": "Crawdaunt",
             "dexNo": 342,
             "bst": 468,
-            "baseSizeCm": 128
+            "baseSizeCm": 128,
+            "stage": "final",
+            "opensAtLevel": 86
         },
         {
             "species": "Huntail",
             "dexNo": 367,
             "bst": 485,
-            "baseSizeCm": 120
+            "baseSizeCm": 120,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Gorebyss",
             "dexNo": 368,
             "bst": 485,
-            "baseSizeCm": 113
+            "baseSizeCm": 113,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Relicanth",
             "dexNo": 369,
             "bst": 485,
-            "baseSizeCm": 114
+            "baseSizeCm": 114,
+            "stage": "single",
+            "opensAtLevel": 32
         },
         {
             "species": "Floatzel",
             "dexNo": 419,
             "bst": 495,
-            "baseSizeCm": 129
+            "baseSizeCm": 129,
+            "stage": "final",
+            "opensAtLevel": 26
         },
         {
             "species": "Gastrodon",
             "dexNo": 423,
             "bst": 475,
-            "baseSizeCm": 124
+            "baseSizeCm": 124,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Lumineon",
             "dexNo": 457,
             "bst": 460,
-            "baseSizeCm": 115
+            "baseSizeCm": 115,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Basculin",
             "dexNo": 550,
             "bst": 460,
-            "baseSizeCm": 105
+            "baseSizeCm": 105,
+            "stage": "single",
+            "opensAtLevel": 47
         },
         {
             "species": "Swanna",
             "dexNo": 581,
             "bst": 473,
-            "baseSizeCm": 116
+            "baseSizeCm": 116,
+            "stage": "final",
+            "opensAtLevel": 97
         },
         {
             "species": "Jellicent",
             "dexNo": 593,
             "bst": 480,
-            "baseSizeCm": 205
+            "baseSizeCm": 205,
+            "stage": "final",
+            "opensAtLevel": 100
         },
         {
             "species": "Alomomola",
             "dexNo": 594,
             "bst": 470,
-            "baseSizeCm": 126
+            "baseSizeCm": 126,
+            "stage": "single",
+            "opensAtLevel": 58
         },
         {
             "species": "Barbaracle",
             "dexNo": 689,
             "bst": 500,
-            "baseSizeCm": 183
+            "baseSizeCm": 183,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Clawitzer",
             "dexNo": 693,
             "bst": 500,
-            "baseSizeCm": 131
+            "baseSizeCm": 131,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Toxapex",
             "dexNo": 748,
             "bst": 495,
-            "baseSizeCm": 98
+            "baseSizeCm": 98,
+            "stage": "final",
+            "opensAtLevel": 84
         },
         {
             "species": "Araquanid",
             "dexNo": 752,
             "bst": 454,
-            "baseSizeCm": 174
+            "baseSizeCm": 174,
+            "stage": "final",
+            "opensAtLevel": 57
         },
         {
             "species": "Bruxish",
             "dexNo": 779,
             "bst": 475,
-            "baseSizeCm": 107
+            "baseSizeCm": 107,
+            "stage": "single",
+            "opensAtLevel": 49
         },
         {
             "species": "Drednaw",
             "dexNo": 834,
             "bst": 485,
-            "baseSizeCm": 195
+            "baseSizeCm": 195,
+            "stage": "final",
+            "opensAtLevel": 94
         },
         {
             "species": "Cramorant",
             "dexNo": 845,
             "bst": 475,
-            "baseSizeCm": 105
+            "baseSizeCm": 105,
+            "stage": "single",
+            "opensAtLevel": 82
         },
         {
             "species": "Wugtrio",
             "dexNo": 961,
             "bst": 425,
-            "baseSizeCm": 70
+            "baseSizeCm": 70,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Palafin",
             "dexNo": 964,
             "bst": 457,
-            "baseSizeCm": 157
+            "baseSizeCm": 157,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Veluza",
             "dexNo": 976,
             "bst": 478,
-            "baseSizeCm": 179
+            "baseSizeCm": 179,
+            "stage": "single",
+            "opensAtLevel": 85
         },
         {
             "species": "Tatsugiri",
             "dexNo": 978,
             "bst": 475,
-            "baseSizeCm": 80
+            "baseSizeCm": 80,
+            "stage": "single",
+            "opensAtLevel": 60
         }
     ],
     "veryRare": [
@@ -698,209 +926,201 @@ export const FISHING_POOLS: Record<FishTier, FishPoolEntry[]> = {
             "species": "Blastoise",
             "dexNo": 9,
             "bst": 530,
-            "baseSizeCm": 176
+            "baseSizeCm": 176,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Poliwrath",
             "dexNo": 62,
             "bst": 510,
-            "baseSizeCm": 151
+            "baseSizeCm": 151,
+            "stage": "final",
+            "opensAtLevel": 59
         },
         {
             "species": "Tentacruel",
             "dexNo": 73,
             "bst": 515,
-            "baseSizeCm": 152
+            "baseSizeCm": 152,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Cloyster",
             "dexNo": 91,
             "bst": 525,
-            "baseSizeCm": 204
+            "baseSizeCm": 204,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Starmie",
             "dexNo": 121,
             "bst": 520,
-            "baseSizeCm": 172
+            "baseSizeCm": 172,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Gyarados",
             "dexNo": 130,
             "bst": 540,
-            "baseSizeCm": 247
+            "baseSizeCm": 247,
+            "stage": "final",
+            "opensAtLevel": 32
         },
         {
             "species": "Lapras",
             "dexNo": 131,
             "bst": 535,
-            "baseSizeCm": 241
+            "baseSizeCm": 241,
+            "stage": "single",
+            "opensAtLevel": 12
         },
         {
             "species": "Vaporeon",
             "dexNo": 134,
             "bst": 525,
-            "baseSizeCm": 123
+            "baseSizeCm": 123,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Feraligatr",
             "dexNo": 160,
             "bst": 530,
-            "baseSizeCm": 178
+            "baseSizeCm": 178,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Kingdra",
             "dexNo": 230,
             "bst": 540,
-            "baseSizeCm": 213
+            "baseSizeCm": 213,
+            "stage": "final",
+            "opensAtLevel": 12
         },
         {
             "species": "Swampert",
             "dexNo": 260,
             "bst": 535,
-            "baseSizeCm": 174
+            "baseSizeCm": 174,
+            "stage": "final",
+            "opensAtLevel": 96
         },
         {
             "species": "Milotic",
             "dexNo": 350,
             "bst": 540,
-            "baseSizeCm": 218
+            "baseSizeCm": 218,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Walrein",
             "dexNo": 365,
             "bst": 530,
-            "baseSizeCm": 213
+            "baseSizeCm": 213,
+            "stage": "final",
+            "opensAtLevel": 87
         },
         {
             "species": "Empoleon",
             "dexNo": 395,
             "bst": 530,
-            "baseSizeCm": 176
+            "baseSizeCm": 176,
+            "stage": "final",
+            "opensAtLevel": 93
         },
         {
             "species": "Samurott",
             "dexNo": 503,
             "bst": 528,
-            "baseSizeCm": 182
+            "baseSizeCm": 182,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Seismitoad",
             "dexNo": 537,
             "bst": 509,
-            "baseSizeCm": 158
+            "baseSizeCm": 158,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Greninja",
             "dexNo": 658,
             "bst": 530,
-            "baseSizeCm": 137
+            "baseSizeCm": 137,
+            "stage": "final",
+            "opensAtLevel": 52
         },
         {
             "species": "Primarina",
             "dexNo": 730,
             "bst": 530,
-            "baseSizeCm": 141
+            "baseSizeCm": 141,
+            "stage": "final",
+            "opensAtLevel": 47
         },
         {
             "species": "Golisopod",
             "dexNo": 768,
             "bst": 530,
-            "baseSizeCm": 190
+            "baseSizeCm": 190,
+            "stage": "final",
+            "opensAtLevel": 63
         },
         {
             "species": "Inteleon",
             "dexNo": 818,
             "bst": 530,
-            "baseSizeCm": 142
+            "baseSizeCm": 142,
+            "stage": "final",
+            "opensAtLevel": 58
         },
         {
             "species": "Dracovish",
             "dexNo": 882,
             "bst": 505,
-            "baseSizeCm": 240
+            "baseSizeCm": 240,
+            "stage": "single",
+            "opensAtLevel": 95
         },
         {
             "species": "Arctovish",
             "dexNo": 883,
             "bst": 505,
-            "baseSizeCm": 224
+            "baseSizeCm": 224,
+            "stage": "single",
+            "opensAtLevel": 87
         },
         {
             "species": "Basculegion",
             "dexNo": 902,
             "bst": 530,
-            "baseSizeCm": 192
+            "baseSizeCm": 192,
+            "stage": "final",
+            "opensAtLevel": 75
         },
         {
             "species": "Quaquaval",
             "dexNo": 914,
             "bst": 530,
-            "baseSizeCm": 158
+            "baseSizeCm": 158,
+            "stage": "final",
+            "opensAtLevel": 84
         },
         {
             "species": "Dondozo",
             "dexNo": 977,
             "bst": 530,
-            "baseSizeCm": 241
-        }
-    ],
-    "legendary": [
-        {
-            "species": "Suicune",
-            "dexNo": 245,
-            "bst": 580,
-            "baseSizeCm": 229,
-            "keeperDungeonId": "northwind-field"
-        },
-        {
-            "species": "Kyogre",
-            "dexNo": 382,
-            "bst": 670,
-            "baseSizeCm": 282,
-            "keeperDungeonId": "stormy-sea"
-        },
-        {
-            "species": "Palkia",
-            "dexNo": 484,
-            "bst": 680,
-            "baseSizeCm": 278,
-            "keeperDungeonId": "spacial-rift"
-        },
-        {
-            "species": "Phione",
-            "dexNo": 489,
-            "bst": 480,
-            "baseSizeCm": 58,
-            "keeperDungeonId": "miracle-sea"
-        },
-        {
-            "species": "Manaphy",
-            "dexNo": 490,
-            "bst": 600,
-            "baseSizeCm": 45,
-            "keeperDungeonId": "waterfall-pond"
-        },
-        {
-            "species": "Keldeo",
-            "dexNo": 647,
-            "bst": 580,
-            "baseSizeCm": 146,
-            "keeperDungeonId": "craggy-coast"
-        },
-        {
-            "species": "Volcanion",
-            "dexNo": 721,
-            "bst": 600,
-            "baseSizeCm": 232,
-            "keeperDungeonId": "steam-cave"
-        },
-        {
-            "species": "Tapu Fini",
-            "dexNo": 788,
-            "bst": 570,
-            "baseSizeCm": 111,
-            "keeperDungeonId": "water-maze"
+            "baseSizeCm": 241,
+            "stage": "single",
+            "opensAtLevel": 47
         }
     ]
 };

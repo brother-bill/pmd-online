@@ -75,7 +75,11 @@ function setup(seed: Seed = {}, answers: unknown[] = []) {
                 },
                 {
                     provide: ProgressService,
-                    useValue: { whenLoaded: async () => undefined, isCleared: () => false },
+                    useValue: {
+                        whenLoaded: async () => undefined,
+                        isCleared: () => false,
+                        clearedIds: () => new Set<string>(),
+                    },
                 },
                 {
                     provide: StoryStateService,
