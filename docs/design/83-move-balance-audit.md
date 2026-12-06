@@ -16,10 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **219** carry a risk flag: 77 can chain-disable, 120 can one-shot, 40 reach past walls.
-- **626** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **53** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **32** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
 - **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **49** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **29** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **48** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **28** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -855,8 +853,6 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Vise Grip | ✓ |   |   | L19 | Corphish, Grubbin, Klang +1 |   |   | same |
 | Vital Throw | ✓ |   | accuracy eos | L10 E3 | Machoke, Makuhita, Pancham +1 |   |   | same |
 | Volt Switch |  |   | teammate swap rule | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | same |
-| Volt Tackle | ✓ | status-chance, recoil-drain | range eos | E4 |   |   | chain paralysis, KO 53% HP | same |
-| Volt Switch |  |   |   | L9 | Emolga, Heliolisk, Kilowattrel +1; boss: Thundurus |   |   | differs (no category ticket) |
 | Volt Tackle | ✓ | status-chance, recoil-drain | range eos, paralysis chance eos | E4 |   |   | KO 53% HP | same |
 | Wake-Up Slap | ✓ |   |   | L20 E16 | Froslass, Gurdurr, Hariyama +9; boss: Meloetta |   |   | same |
 | Water Gun | ✓ |   | range eos | L119 E3 | Anorith, Azurill, Barboach +37; boss: Suicune | Froakie, Mudkip, Oshawott +3 |   | same |
