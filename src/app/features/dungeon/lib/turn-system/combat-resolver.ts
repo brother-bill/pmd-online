@@ -42,6 +42,7 @@ import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-confi
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
+import { moveUseFailed, recordMoveOutcome } from './move-outcome';
 import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
@@ -424,9 +425,18 @@ export class CombatResolver {
         action: EntityAction,
         context: TurnEngineContext,
     ): Generator<() => CombatResult[]> {
+        // Each use ends by recording whether it failed (`move-outcome.ts`),
+        // which Stomping Tantrum reads on the user's NEXT use. It is written
+        // after the strike resolves, so a single-strike move (Stomping
+        // Tantrum, or the move a Metronome calls) reads the one before.
+        const single = (strikeTargets?: DungeonEntity[]) => () => {
+            const results = this.resolveStrike(attacker, action, context, strikeTargets);
+            recordMoveOutcome(attacker, action, moveUseFailed(results));
+            return results;
+        };
         const hits = action.moveName ? getMoveMechanics(action.moveName).hits : null;
         if (!hits) {
-            yield () => this.resolveStrike(attacker, action, context);
+            yield single();
             return;
         }
         // Lock the original targets: a KO must not retarget the next body
@@ -435,11 +445,14 @@ export class CombatResolver {
             attacker, action.moveName!, context, action.confused,
         );
         if (targets.length === 0) {
-            yield () => this.resolveStrike(attacker, action, context, targets);
+            yield single(targets);
             return;
         }
         const count = rollHitCount(hits);
         let landed = 0;
+        // A multi-hit use failed only if no strike of it worked. Recorded
+        // after each strike, because the engine stops asking at a knockout.
+        let worked = false;
         for (let strike = 0; strike < count; strike++) {
             const living = targets.filter(target => target.stats.hp > 0);
             if (attacker.stats.hp <= 0 || living.length === 0) break;
@@ -451,6 +464,8 @@ export class CombatResolver {
             yield () => {
                 const results = this.resolveStrike(attacker, strikeAction, context, living);
                 landed += results.filter(result => result.hit && result.damage > 0).length;
+                worked ||= !moveUseFailed(results);
+                recordMoveOutcome(attacker, action, !worked);
                 return results;
             };
         }

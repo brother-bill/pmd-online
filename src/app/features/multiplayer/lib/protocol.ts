@@ -410,6 +410,11 @@ export interface CombatSheet {
     /** Stockpile's stocks (`EntityStats.stockpile`), 0–3: Spit Up's power. */
     stockpile?: number;
     /**
+     * The body's last move failed (`EntityStats.lastMoveFailed`): Stomping
+     * Tantrum's power. Sent only when true; absent is a last move that worked.
+     */
+    lastMoveFailed?: boolean;
+    /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.
      */
@@ -424,6 +429,8 @@ export interface PeerSelfEffect {
     boosts?: Record<string, number>;
     /** Stockpile's count after the strike (Stockpile stores, Spit Up spends). */
     stockpile?: number;
+    /** Whether the strike's move failed, when that changed the body's record (`lastMoveFailed`). */
+    lastMoveFailed?: boolean;
     /** Afflictions the strike took off the attacker (Refresh, Take Heart). */
     cured?: string[];
     /** The team's Belly after the strike (Belly Drum); the owner keeps the Belly. */

@@ -73,10 +73,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     stompingtantrum: {
         explorers: 'Rescue Team DX: more damage when the user\'s last move failed.',
-        differs: true,
-        gap: 'flat power: nothing records whether the user\'s last move failed',
+        differs: false,
+        gap: '',
         owner: 'none',
-        file: RESOLVER,
+        file: 'src/app/features/dungeon/lib/turn-system/move-outcome.ts',
         source: `${BP}Stomping_Tantrum_(move)`,
     },
     dragontail: {

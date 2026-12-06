@@ -304,6 +304,9 @@ export function strikeDamageContext(
         defenderDigging: target.stats.charging?.moveName === 'Dig',
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
+        // Stomping Tantrum: the record the user's previous use left
+        // (`move-outcome.ts`), not yet overwritten by this one.
+        attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.

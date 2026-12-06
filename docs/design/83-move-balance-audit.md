@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **48** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **28** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **47** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **27** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -60,7 +60,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Sky Attack | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Sky_Attack_(move)) |
 | Slash | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Slash_(move)) |
 | Spacial Rend | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Spacial_Rend_(move)) |
-| Stomping Tantrum | flat power: nothing records whether the user's last move failed | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Stomping_Tantrum_(move)) |
 | Stone Edge | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Stone_Edge_(move)) |
 | Surging Strikes | always a critical hit in the dex; crits at the flat rate here | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Surging_Strikes_(move)) |
 | Triple Arrows | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Triple_Arrows_(move)) |
@@ -769,7 +768,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Steel Wing | ✓ | stat-stages | stages chance eos, side stages eos | L5 E33 | Fletchinder, Fletchling, Skarmory +1 |   |   | same |
 | Stockpile | ✓ |   | accuracy eos, range eos | L25 E41 | Arbok, Cradily, Ekans +7 |   |   | same |
 | Stomp | ✓ | flinch | cringe chance eos | L51 E27 | Dracozolt, Exeggutor, Exploud +13 |   | chain cringe | same |
-| Stomping Tantrum |  |   |   | L9 E2 | Annihilape, Golett |   |   | differs (no category ticket) |
+| Stomping Tantrum |  | fixed-damage | damage rule override | L9 E2 | Annihilape, Golett |   |   | same |
 | Stone Axe |  |   |   | L1 |   |   |   |   |
 | Stone Edge | ✓ |   |   | L43 TM | Barbaracle, Boldore, Carbink +24; boss: Diancie, Heatran |   |   | differs (no category ticket) |
 | Stored Power |  |   |   | L9 E20 | Munna, Musharna; boss: Chimecho, Latias +1 |   |   | unchecked |
