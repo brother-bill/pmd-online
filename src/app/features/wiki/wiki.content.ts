@@ -31,6 +31,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
@@ -356,16 +357,19 @@ export const ABILITY_TABLE: WikiTable = {
 };
 
 /**
- * Who has each ability as the game reads it: a Pokémon's first ability
- * (`species.abilities['0']`, as `createEntityStats` takes it), over every
- * species in the dex and every Mega forme (`megaFormes`, whose ability a
- * Mega Evolved leader takes). Names in dex order.
+ * Who has each ability as the game reads it: BOTH of a Pokémon's abilities
+ * (`eosAbilities`, as `createEntityStats` takes them: Explorers of Sky gives
+ * a Pokémon both at once), over every species in the dex, and every Mega
+ * forme (`megaFormes`, whose one ability a Mega Evolved leader takes).
+ * Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
     for (const species of gen.species) {
         if (species.forme || species.num <= 0) continue;
-        holders.push({ ability: species.abilities['0'], name: species.name, num: species.num });
+        for (const ability of eosAbilities(species.name)) {
+            holders.push({ ability, name: species.name, num: species.num });
+        }
     }
     for (const mega of megaFormes()) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
@@ -378,20 +382,31 @@ function abilityHolders(): Map<string, string[]> {
 
 const ABILITY_HOLDERS = abilityHolders();
 
+/** Every ability Explorers of Sky has: generation 4's. */
+const gens4Abilities: ReadonlySet<string> = new Set([...pmdGenerations.get(4).abilities].map(a => a.name));
+
 /**
  * Abilities a Pokémon has that the table above does not describe (#5647):
- * they have no dungeon effect of their own yet. The game shows the
- * main-series summary for one (the team screen's fallback), so the page
- * prints that one too.
+ * they are not implemented yet, and the page says so by name rather than
+ * leaving them out. The game shows the main-series summary for one (the
+ * team screen's fallback), so the page prints that one too.
  */
 export const ABILITY_UNBUILT: WikiTable = {
-    caption: 'Abilities not built yet',
+    caption: 'Abilities not implemented yet',
     headings: ['Ability', 'Pokémon with it', 'Main-series effect'],
     rows: [...ABILITY_HOLDERS.keys()]
         .filter(name => !PMD_ABILITY_EFFECTS[name])
         .sort((a, b) => a.localeCompare(b))
         .map(name => [name, ABILITY_HOLDERS.get(name)!.join(', '), gen.abilities.get(name)?.shortDesc ?? '']),
 };
+
+/**
+ * The unbuilt abilities Explorers of Sky has (generation 4's), which the
+ * page names apart: those are the gap from the game this one follows.
+ */
+export const ABILITY_UNBUILT_EOS: readonly string[] = ABILITY_UNBUILT.rows
+    .map(row => row[0])
+    .filter(name => gens4Abilities.has(name));
 
 export const ABILITY_COUNTS = {
     total: Object.keys(PMD_ABILITY_EFFECTS).length,
@@ -1139,8 +1154,8 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'Whoever lands it gets full experience.' },
-        { label: 'The partner', detail: 'Gets half.' },
+        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -1625,15 +1640,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
-                'A Pokémon has one ability: the first one the main-series games list for it. A Mega Evolved leader takes its Mega’s ability.',
+                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. A Pokémon from Explorers of Sky has the pair it had there. A later one has the first two the main series lists for it. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
-            { title: 'Abilities not built yet', paragraphs: [
-                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon but have no dungeon effect of their own yet. The game shows their main-series summary, given here.`,
-                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Technician powers up weak moves and Fluffy halves contact damage. Nothing else they do happens yet, such as a stat change or a status on contact.',
+            { title: 'Abilities not implemented yet', paragraphs: [
+                `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
+                `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`,
+                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Fluffy halves contact damage, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
             ], table: ABILITY_UNBUILT,
-            note: 'Not built yet, except for what some of them do to damage.' },
+            note: 'Not implemented yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
         ],
     },
@@ -1716,7 +1732,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'The Pokémon that lands a knockout gets full experience and its partner half, and a level-up can teach a move.',
+            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1732,6 +1748,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
             ], diagram: EXPERIENCE_STEPS,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -2089,7 +2106,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [
                 'Your best rod is used. The Good Rod comes with more catches or team rank. The Super Rod comes with more catches and a story event.',
-                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod. Legendaries need the Super Rod and a dungeon clear.`,
+                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod.`,
+            ] },
+            { title: 'What bites', paragraphs: [
+                'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
+                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower.`,
+                'Legendary and mythical Pokémon never bite.',
             ] },
         ],
     },
@@ -2216,7 +2238,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld. See Moves.`,
                 `${listAnd(UNMODELLED_STATUSES)} are not in the game.`,
                 ...(ABILITY_COUNTS.inert > 0 ? [`${ABILITY_COUNTS.inert} abilities have no effect yet.`] : []),
-                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not built yet, beyond what some of them do to damage. See Abilities.`] : []),
+                ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not implemented yet, beyond what some of them do to damage. See Abilities.`] : []),
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',

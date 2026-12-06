@@ -1,4 +1,6 @@
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
+import { payStoryReward } from './boss-cutscene';
+import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 import type { BossEncounterScript } from '../config/boss-encounters.config';
 import type { StoryStateService } from '../../story/services/story-state.service';
 import { bounded } from '../../../core/scenes/base/camera-fade';
@@ -133,8 +135,9 @@ export async function playMoltresOutro(ctx: BossEncounterContext, storyState: En
             ? moltres('story.act1.moltres.outro.moltres')
             : moltres('story.act1.moltres.outro.zapdos', 'Angry')]);
         if (!active()) return;
-        ctx.awardMoney(1000);
-        await ctx.say([script.narrator('story.act1.moltres.reward.1')]);
+        // Paid on the first clear only (owner 2026-12-06).
+        const paid = payStoryReward(ctx, 1000);
+        await ctx.say([script.narrator(paid ? 'story.act1.moltres.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
         if (!active()) return;
         await bounded(director.fadeToWhite(500));
     } finally {

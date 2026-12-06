@@ -30,9 +30,8 @@
  * - Floor loot is `getFloorItemDensity(dl)` draws a floor, each a Poké pile
  *   at `BALANCE.moneyPileChance`, else one draw of `FLOOR_LOOT_POOL`; only
  *   healing berries and seeds are kept, the rest changes no fight here.
- * - XP is the engine's payout: the killer's full share, the partner's half;
- *   in a party every standing leader takes the full share (a kill that lands
- *   on a teammate's client pays the leader as killer). A level-up rebuilds
+ * - XP is the engine's payout: EoS's award, the whole of it to every
+ *   standing member, leaders and partners alike. A level-up rebuilds
  *   the stats at the new level and relearns the level's default moveset.
  *
  * It estimates, it does not replay: no corridors, traps, belly, statuses
@@ -42,7 +41,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE, getFloorItemDensity, isMeleeRange } from '../../app/shared/config/balance.config';
 import {
-    bossLevel,
+    dungeonBossLevel,
     clampSpawnLevel,
     dungeonEnemyLevel,
     dungeonLevel,
@@ -50,6 +49,7 @@ import {
     type DungeonDef,
 } from '../../app/shared/config/dungeon-registry';
 import { FLOOR_LOOT_POOL } from '../../app/shared/config/item-registry';
+import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
@@ -58,9 +58,9 @@ import { createEntityStats, getDefaultMoveset } from '../../app/features/dungeon
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
 import { StatusEngine } from '../../app/features/dungeon/lib/turn-system/status-engine';
-import { DEFAULT_PMD_STAT_STAGES, getPMDMove, getPMDSpecies, pmdGenerations } from '../../app/shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
-import { levelForXp, shareXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
+import { levelForXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
 import { withGameplayRng } from '../../app/shared/lib/util/rng';
 import type { Direction8, GridPosition } from '../../app/shared/types/grid';
 import type { StatusType } from '../../app/shared/types/status';
@@ -332,11 +332,11 @@ export class OpeningRunSim {
     }
 
     private async bossGroup(): Promise<DungeonEntity[]> {
-        const level = bossLevel(this.dl);
+        const level = dungeonBossLevel(this.def);
         const count = this.def.boss.count ?? 1;
         const swarm = count > 1;
         const standing = this.teamBodies().length;
-        const mult = swarm ? 1 : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * Math.max(0, standing - 1);
+        const mult = bossHpMultiplier({ extraMembers: Math.max(0, standing - 1), isSwarm: swarm, isRaid: false, dungeonId: this.def.id });
         const out: DungeonEntity[] = [];
         for (let i = 0; i < count; i++) {
             const boss = await makeBody(`boss-${i}`, this.def.boss.species, level, 'wild', false);
@@ -537,21 +537,16 @@ export class OpeningRunSim {
             }
             e.stats.hp = 0;
             this.grid.remove(e);
-            if (before?.has(e.id) || killer) this.payXp(e, killer);
+            if (before?.has(e.id) || killer) this.payXp(e);
         }
     }
 
-    private payXp(defeated: DungeonEntity, killer: Body | null): void {
-        const species = getPMDSpecies(defeated.speciesName);
-        const bst = species ? Object.values(species.baseStats).reduce((s, v) => s + v, 0) : 300;
+    private payXp(defeated: DungeonEntity): void {
         for (const team of this.teams) {
             for (const member of [team.leader, team.partner]) {
                 if (!member || member.stats.hp <= 0) continue;
-                const total = xpYield(bst, defeated.stats.level, member.stats.level);
-                // In a party every leader is paid as the killer; solo the partner takes half unless it landed the blow.
-                const full = this.party ? true : killer?.entity === member || (!killer && member === team.leader);
-                const gained = Math.max(1, shareXp(total, full));
-                this.gainXp(member, gained);
+                // EoS's rule, as the engine pays it: every member the whole award.
+                this.gainXp(member, xpYield(defeated.speciesName, defeated.stats.level, member.stats.xp ?? xpForLevel(member.stats.level)));
             }
         }
     }

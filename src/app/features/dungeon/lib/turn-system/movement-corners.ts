@@ -19,8 +19,8 @@ export function movementCornersClear(
  * The tiles an entity's body could occupy, by terrain alone: open ground
  * (`isWalkable`, the context's non-wall read) plus whatever its own
  * traversal opens, which for a Ghost is a wall. An Absolute Mover's is not:
- * it breaks a wall rather than standing in one, and only on the leader's own
- * step (`DungeonPlayer`'s terrain policy), so here a wall is solid to it. Not
+ * it breaks a wall rather than standing in one (`breaksInto`, read by
+ * `movementWallBlocker` for its steps), so here a wall is solid to it. Not
  * per-entity standability: a Pokémon that cannot swim still reaches a foe
  * in a pond.
  *
@@ -37,11 +37,16 @@ export function reachFor(
     return pos => context.isWalkable(pos) || (context.isWalkableFor?.(entity, pos) ?? false);
 }
 
-/** isWalkable is the context's terrain-only non-wall read, not per-entity standability. */
+/**
+ * isWalkable is the context's terrain-only non-wall read, not per-entity
+ * standability. A wall breaker's corner is cleared by a wall it could break
+ * (`breaksInto`), exactly as a phaser's is by one it could enter; only the
+ * destination ever breaks.
+ */
 export function movementWallBlocker(
     entity: DungeonEntity,
     context: TurnEngineContext,
 ): (pos: GridPosition) => boolean {
     const reach = reachFor(entity, context);
-    return pos => !reach(pos);
+    return pos => !reach(pos) && !(context.breaksInto?.(entity, pos) ?? false);
 }

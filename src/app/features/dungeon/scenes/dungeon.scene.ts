@@ -1,4 +1,5 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
+import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -211,7 +212,7 @@ import {
     runMissionsFromPlan,
     runMissionsFromShared,
 } from '../../../shared/lib/mission-ledger/run-missions';
-import type { RunMission } from '../../../shared/lib/mission-ledger/run-missions';
+import type { DeliveryLeftAt, RunMission } from '../../../shared/lib/mission-ledger/run-missions';
 import {
     isRunObjectiveDone,
     unfinishedFloorObjectives,
@@ -1305,12 +1306,13 @@ export class DungeonScene extends BaseScene {
             needsCopy: boolean;
         }
     >();
-    /** Mission-client sprites to destroy on floor teardown, by mission id. */
     /**
-     * Items a deliver job on this run wants that were in storage, not the
-     * bag, on the way in (`warnDeliveriesLeftInStorage`).
+     * Items a deliver job on this run wants that did not come along, and
+     * where the player's copy was left instead: the home bag (no room) or
+     * storage (`warnDeliveriesLeftHome`).
      */
-    private storedDeliveryItems = new Set<string>();
+    private deliveryItemsLeftAt = new Map<string, DeliveryLeftAt>();
+    /** Mission-client sprites to destroy on floor teardown, by mission id. */
     private missionClientSprites = new Map<
         string,
         { destroy(): void; warpAway?(): void }
@@ -6404,6 +6406,18 @@ export class DungeonScene extends BaseScene {
                 results.moneyEarned += runMoney;
                 void this.saveService.earnMoney(runMoney);
             }
+        }
+        // The boss's story reward rode in the run money: banked above on a
+        // live exit, so it is recorded as paid here, with the bank (owner
+        // 2026-12-06: first clear only, `boss-story-reward.ts`). A story
+        // run records no clear, so this flag is its only record. A run that
+        // never built its boss floor paid none.
+        const storyReward = this.bossFloorController?.storyRewardPaid ?? 0;
+        if (def && endReason !== 'defeat' && !runFrozen && storyReward > 0) {
+            results.storyReward = Math.min(storyReward, runMoney);
+            await this.saveService
+                .setStoryFlag(bossRewardPaidFlag(def.id))
+                .catch(this.crashReports.reportRejection('dungeon/boss-reward-paid'));
         }
         if (runFrozen) {
             // Awaiting rescue: loot stays in the frozen run, not the bag.
@@ -11808,7 +11822,7 @@ export class DungeonScene extends BaseScene {
             );
             this.restoreFoundMissionItems();
             this.publishMissionObjectives();
-            await this.warnDeliveriesLeftInStorage();
+            await this.warnDeliveriesLeftHome();
             return;
         }
         const shared = this.run.consumeSharedMissions();
@@ -11825,7 +11839,7 @@ export class DungeonScene extends BaseScene {
         }
         this.restoreFoundMissionItems();
         this.publishMissionObjectives();
-        await this.warnDeliveriesLeftInStorage();
+        await this.warnDeliveriesLeftHome();
     }
 
     /** Restore parked-run find evidence from the accepted ledger. */
@@ -11842,24 +11856,32 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A deliver job whose item is in Kangaskhan storage and not in the bag
-     * cannot be finished on this run — only the bag comes along
-     * (`carryBagIntoRun`). Say so on the way in rather than five floors
-     * down, and flag the client so its own line says where the item is.
+     * A deliver job whose item did not come along cannot be finished on this
+     * run — only what the bag carried in is there (`carryBagIntoRun`). Say
+     * so on the way in rather than five floors down, and flag the client so
+     * its own line says where the item is: still in the home bag, which had
+     * no room for it, or in Kangaskhan storage. Runs after the carry, so the
+     * home bag read here is what the carry left behind.
      */
-    private async warnDeliveriesLeftInStorage(): Promise<void> {
-        this.storedDeliveryItems = new Set();
-        const wanted = deliveryItemsLeftHome(
+    private async warnDeliveriesLeftHome(): Promise<void> {
+        this.deliveryItemsLeftAt = new Map();
+        const [bag, storage] = await Promise.all([
+            this.saveService.getBag().catch(() => []),
+            this.saveService.getStorage().catch(() => []),
+        ]);
+        const left = deliveryItemsLeftHome(
             this.activeMissions.map(({ mission }) => mission),
             itemKey => this.dungeonTurnStore.looseCount(itemKey),
-            await this.saveService.getStorage().catch(() => []),
+            { bag, storage },
         );
-        for (const mission of wanted) {
-            this.storedDeliveryItems.add(mission.target!);
-            this.dungeonTurnStore.addMessage('dungeon.log.mission.deliver-in-storage', {
-                name: mission.client,
-                item: indefiniteItem(mission.target!),
-            });
+        for (const { mission, at } of left) {
+            this.deliveryItemsLeftAt.set(mission.target!, at);
+            this.dungeonTurnStore.addMessage(
+                at === 'bag'
+                    ? 'dungeon.log.mission.deliver-left-in-bag'
+                    : 'dungeon.log.mission.deliver-in-storage',
+                { name: mission.client, item: indefiniteItem(mission.target!) },
+            );
         }
     }
 
@@ -12292,7 +12314,7 @@ export class DungeonScene extends BaseScene {
             species,
             kind,
             wants,
-            stored: !!wants && this.storedDeliveryItems.has(wants),
+            leftAt: wants ? this.deliveryItemsLeftAt.get(wants) : undefined,
         });
         this.missionClientTiles.set(mission.id, placed);
         try {

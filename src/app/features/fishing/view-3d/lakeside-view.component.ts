@@ -132,7 +132,6 @@ const TIER_KEYS: Record<FishTier, string> = {
     uncommon: 'story.fishing.ui.tier.uncommon',
     rare: 'story.fishing.ui.tier.rare',
     veryRare: 'story.fishing.ui.tier.veryRare',
-    legendary: 'story.fishing.ui.tier.legendary',
 };
 
 /** Visible log lines on the stage; the whole session log is the service's. */

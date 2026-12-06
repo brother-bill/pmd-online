@@ -3262,7 +3262,8 @@
                 "1": "The treasure box contained...",
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "4": "Well alrighty then...",
+                "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -4700,7 +4701,10 @@
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
                 "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ"
+                "feed_hint": "Raises IQ",
+                "free": "Set free",
+                "free_hint": "Leaves your team for good",
+                "free_refused_leader": "Make another Pokémon leader first"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4759,11 +4763,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}} anchors your story and cannot be set free",
-                "confirm_title": "Set them free?",
-                "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
-                "confirm_body_sealed": "Set {{count}} Pokémon free? {{sealed}} of them carry the guild seal, and a released Pokémon loses its seal for good: it cannot be registered again.",
-                "confirm_yes": "Set them free",
-                "confirm_no": "Keep them",
                 "done": "{{count}} Pokémon set free.",
                 "cancelled": "Nobody was set free.",
                 "refused_hero": "Your partner in this story cannot be set free: you woke up in that body.",
@@ -4772,7 +4771,9 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
-                "button_count": "Set free ({{count}})"
+                "button_count": "Set free ({{count}})",
+                "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -4823,7 +4824,6 @@
                 "art": "Art",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}",
                 "iq": "IQ",
-                "iq-skills": "IQ Skills",
                 "exp": "Exp",
                 "weak": "Weak to",
                 "resist": "Resists",
@@ -4831,7 +4831,6 @@
                 "xp-max": "{{xp}} · max level",
                 "xp-next": "{{xp}} · {{remaining}} to Lv {{level}}",
                 "iq-group": "{{iq}} · Group {{group}}",
-                "iq-none": "none yet, feed Gummis",
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit"
@@ -4853,6 +4852,20 @@
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back."
+            },
+            "release": {
+                "title_one": "Set {{species}} free?",
+                "title_many": "Set {{count}} Pokémon free?",
+                "intro_one": "This Pokémon leaves your team for good:",
+                "intro_many": "These Pokémon leave your team for good:",
+                "list_label": "Pokémon to set free",
+                "row": "{{species}} · Lv {{level}}",
+                "holds": "Holds {{item}}, which goes to storage",
+                "holds_nothing": "Holds nothing",
+                "sealed": "Carries the guild seal",
+                "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
+                "yes": "Set free",
+                "no": "Keep"
             }
         },
         "yard": {
@@ -6763,7 +6776,7 @@
                 },
                 "super": {
                     "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "desc": "The story-well's depths. Rarer Pokémon bite more often, and shiny ones twice as often.",
                     "gate": "Return all of Whiscash's lines and land 100 catches"
                 }
             },
@@ -6787,6 +6800,7 @@
                 "unlocked": "Unlocked",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
+                "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
                 "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
@@ -6819,8 +6833,7 @@
                     "common": "Common",
                     "uncommon": "Uncommon",
                     "rare": "Rare",
-                    "veryRare": "Very rare",
-                    "legendary": "Legendary"
+                    "veryRare": "Very rare"
                 },
                 "phase": {
                     "starting": "Preparing your line…",
@@ -9280,7 +9293,8 @@
                 "stats": "Stats",
                 "stages": "Stat stages",
                 "speed": "Action speed",
-                "modifiers": "Active modifiers"
+                "modifiers": "Active modifiers",
+                "iq-skills": "IQ skills"
             },
             "stages": {
                 "none": "Every stat is at its normal level."
@@ -9383,7 +9397,7 @@
                 "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
-                "exposed": "Seen: no longer walks through walls.",
+                "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",
                 "invisible": "Enemies cannot pick it as a target.",
                 "magnetRise": "Ground-type moves pass underneath.",
                 "whiffer": "Its moves and attacks land only {{percent}}% as often.",
@@ -9407,6 +9421,9 @@
                 "quickGuard": "Moves used from more than a tile away are turned away.",
                 "craftyShield": "Status moves from other Pokémon are turned away.",
                 "matBlock": "Damaging moves from other Pokémon are turned away."
+            },
+            "iq-skills": {
+                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
             }
         },
         "wiki": {
@@ -9595,6 +9612,10 @@
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
+                        "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
+                        "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
+                        "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
+                        "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
@@ -11435,7 +11456,8 @@
             "boost-gold": "Gold",
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
-            "unknown-dungeon": "the dungeon"
+            "unknown-dungeon": "the dungeon",
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
         },
         "reward": {
             "thanks": {
@@ -17196,6 +17218,9 @@
                 "missing": "There's no {{item}} left there to use.",
                 "unusable": "The {{item}} can't be used here."
             }
+        },
+        "boss-reward": {
+            "given": "Its gift went to your first clear. Nothing glints here this time."
         }
     },
     "species": {
@@ -17424,6 +17449,7 @@
                 "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
                 "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
                 "hydration": "{{name}}'s {{ability}} washed its troubles away!",
+                "healed-by": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
                 "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
                 "unburden": "{{name}}'s {{ability}} quickened its step!",
@@ -17485,11 +17511,13 @@
                 "rescue-away": "{{name}} was whisked to safety!",
                 "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
                 "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "deliver-ask-left-in-bag": "{{name}}: \"My {{item}}? Yours stayed at home: your bag was too full to carry it. Make room in your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stored": "{{name}}: \"My {{item}}? Yours is back in Kangaskhan storage. Only your bag comes into a dungeon. Withdraw it into your bag and bring it next time. I'll wait right here.\"",
                 "deliver-ask-stuck": "{{name}}: \"That {{item}} is stuck to your bag! A Cleanse Orb would free it. I'll wait right here.\"",
                 "deliver-declined": "{{name}}: \"Not yet? That's fine. Step away and come back when you're ready.\"",
                 "deliver-given": "You gave the {{item}} to {{name}}.",
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
+                "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",

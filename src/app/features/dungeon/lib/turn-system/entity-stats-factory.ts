@@ -1,6 +1,7 @@
 import type { StatID } from '@pkmn/data';
 
 import {
+    eosAbilities,
     getPMDSpecies,
     pmdDefaultMoveset,
     DEFAULT_PMD_STAT_STAGES,
@@ -67,6 +68,12 @@ export function applyPermanentBoosts(
     }
 }
 
+/** `ability` and, when the species has one, `secondAbility` (`eosAbilities`). */
+function abilitySlots(speciesName: string): Pick<EntityStats, 'ability' | 'secondAbility'> {
+    const [ability, secondAbility] = eosAbilities(speciesName);
+    return secondAbility ? { ability, secondAbility } : { ability };
+}
+
 /**
  * Create real EntityStats for a Pokemon species at a given level.
  * Uses @pkmn/data for base stats, types, and abilities.
@@ -111,7 +118,8 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
         speed: calcStat('spe'),
         level,
         types: species.types,
-        ability: species.abilities['0'],
+        // Both of the species' abilities, as Explorers of Sky gives them.
+        ...abilitySlots(speciesName),
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
         travelSpeed: 1,
         // Any ability slot counts for Levitate: PMD terrain rules go by what
@@ -166,6 +174,7 @@ export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: 
         speed: shift('speed'),
         types: to.types,
         ability: to.ability,
+        secondAbility: to.secondAbility,
         traversal,
     };
 }
@@ -270,7 +279,9 @@ export async function getDefaultMoveset(
  * dungeon-tier cap so late-game guardians keep their big moves). A
  * guardian fights with its real kit — the level-appropriate learnset left
  * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
- * when fewer than 4 qualify.
+ * when fewer than 4 qualify. A guardian the registry holds to its EoS kit
+ * (`BossDef.kit`, Frosty Forest's Articuno since 2026-12-06) never comes
+ * here: the boss floor asks `bossUsesLevelKit` first.
  */
 export async function getBossMoveset(
     speciesName: string,

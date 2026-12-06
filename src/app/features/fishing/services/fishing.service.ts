@@ -24,6 +24,8 @@ import {
 } from '../lib/fishing-machine-3d';
 import {
     type FishingCatch,
+    catchLevel,
+    fishingProgressLevel,
     rollBite,
 } from '../lib/fishing-roll';
 import {
@@ -424,7 +426,7 @@ export class FishingService {
             rollBite({
                 rod,
                 pools: FISHING_POOLS,
-                isKeeperFreed: id => this.progress.isCleared(id),
+                progressLevel: fishingProgressLevel(this.progress.clearedIds()),
                 contestSpecies: contest?.species ?? null,
             });
         // The fish is rolled at the bite, before the configured strike can
@@ -548,9 +550,11 @@ export class FishingService {
             return;
         }
 
-        // All catches are level 5 (doc 27 §5) with the level-5 learnset.
-        const moves = await getDefaultMoveset(entry.species, 5);
-        await this.save.addToRoster(entry.species, 5, {
+        // Every catch is level 5 (doc 27 §5.4), never above the leader
+        // (owner, 2026-12-06), with that level's learnset.
+        const level = catchLevel(roster.find(r => r.partySlot === 0)?.level);
+        const moves = await getDefaultMoveset(entry.species, level);
+        await this.save.addToRoster(entry.species, level, {
             moves,
             shiny,
             toStorage: true,
