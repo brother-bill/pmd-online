@@ -108,7 +108,13 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
-    | 'useMove';
+    | 'useMove'
+    /**
+     * Break the wall at `targetPosition` without stepping onto it: an
+     * Absolute Mover ally opening the wall a foe stands in, so its next
+     * swing reaches (owner 2026-12-06). AI only.
+     */
+    | 'breakWall';
 
 export interface EntityAction {
     type: EntityActionType;
@@ -543,6 +549,12 @@ export interface TurnEngineContext {
     /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
      *  Fall back to isWalkable when absent. */
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /**
+     * Would this entity's step onto `pos` break the wall there (Absolute
+     * Mover)? Movement only: sight and attack reach never read it. Absent →
+     * nobody breaks walls.
+     */
+    breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
