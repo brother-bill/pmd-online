@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DungeonStateManager } from './dungeon-state';
+import { moneyPileCenter } from './money-curve';
 import { DungeonGenerator } from './dungeon-generator/dungeon-generator';
 import type { Tile } from '../../../shared/lib/floor-generator';
 import {
@@ -184,7 +185,7 @@ describe('buried items', () => {
                 total++;
                 if (item.itemKey === POKE_MONEY_ITEM_ID) {
                     // The money-pile curve at DL 10, on the buried stream.
-                    const base = BALANCE.moneyPileBase + 10 * BALANCE.moneyPilePerDL;
+                    const base = moneyPileCenter(10);
                     expect(item.count).toBeGreaterThanOrEqual(
                         Math.max(BALANCE.moneyPileMin, Math.floor(base * (1 - BALANCE.moneyPileVariance))),
                     );
@@ -249,6 +250,20 @@ describe('buried item API', () => {
 
         state.restoreBuriedItem(x, y, buried);
         expect(state.getBuriedItemAt(x, y)).toEqual(buried);
+    });
+
+    it('a party claim retires the floor item first, then the buried one', () => {
+        const { state, x, y } = oneWall();
+        // A teammate's Ghost took it out of the rock: the claim retires it here.
+        expect(state.retireClaimedItem(x, y)).toBe(true);
+        expect(state.hasBuriedItemAt(x, y)).toBe(false);
+        expect(state.retireClaimedItem(x, y)).toBe(false);
+
+        // A floor item on the tile is what a claim there is about.
+        const other = oneWall();
+        other.state.setItemAt(other.x, other.y, 'apple', 1);
+        expect(other.state.retireClaimedItem(other.x, other.y)).toBe(true);
+        expect(other.state.hasBuriedItemAt(other.x, other.y)).toBe(true);
     });
 
     it('a rollback of a dig puts the dug-out item back into the wall', () => {

@@ -146,7 +146,10 @@ describe('CombatResolver enemy damage tuning', () => {
         expect(results[0].damage).toBe(Math.max(1, Math.floor(raw * 0.75)));
     });
 
-    it('procs dex secondary effects (Nuzzle always paralyzes)', () => {
+    it("procs a secondary effect at the move's dungeon chance (Nuzzle, held to the non-EoS cap)", () => {
+        // Nuzzle's dex paralysis is 100%; doc 83 §4.1 holds a move EoS never
+        // had to `nonEosStatusChanceCap` (30%). A roll of 0.2 lands under it.
+        setGameplayRng(() => 0.2);
         const player = makeEntity({
             id: 'player',
             speciesName: 'Pikachu',
@@ -165,7 +168,7 @@ describe('CombatResolver enemy damage tuning', () => {
         expect(appliedStatuses).toContainEqual({ targetId: 'enemy-1', status: 'paralysis' });
     });
 
-    it('maps pure status stat drops onto the PMD scale at ×2 (Growl)', () => {
+    it("lays a pure status stat drop at EoS's own count, one step (Growl)", () => {
         const player = makeEntity({
             id: 'player',
             speciesName: 'Pikachu',
@@ -181,7 +184,7 @@ describe('CombatResolver enemy damage tuning', () => {
 
         CombatResolver.resolve(player, { type: 'attack', moveName: 'Growl' }, context);
 
-        expect(enemy.stats.statStages.atk).toBe(8);
+        expect(enemy.stats.statStages.atk).toBe(9);
     });
 
     it('executes pure status infliction moves (Thunder Wave)', () => {

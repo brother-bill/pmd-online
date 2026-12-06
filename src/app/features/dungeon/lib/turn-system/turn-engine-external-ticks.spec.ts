@@ -77,6 +77,7 @@ function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
             getItemLocations: () => [],
             // The minimap POI sync reads all three every step (doc 30 §1.2).
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     engine.mpRoundMode = () => true;

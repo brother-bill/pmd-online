@@ -1,4 +1,5 @@
 import type { BoostID } from '@pkmn/data';
+import type { StatusType } from '../../../types/status';
 
 /**
  * The value types of the move mechanics profile that `PMD_MOVE_OVERRIDES`
@@ -8,6 +9,15 @@ import type { BoostID } from '@pkmn/data';
 
 /** A stat-stage change in mainline stages, as the dex writes it. */
 export type MoveBoosts = Readonly<Partial<Record<BoostID, number>>>;
+
+/**
+ * A stat-stage change in steps on Explorers of Sky's 0 to 20 scale (10
+ * neutral), the unit the bodies store: what the mechanics profile resolves
+ * a move's stages to (`move-rules/stat-stages.ts`). Swords Dance is
+ * `{ atk: 2 }` in both units by EoS's own count, Growl `{ atk: -1 }`. Speed is a
+ * travel level, moved one level per use in the sign's direction.
+ */
+export type StageSteps = Readonly<Partial<Record<BoostID, number>>>;
 
 /** A share of the damage dealt, as the dex writes it: `[numerator, denominator]`. */
 export type DamageFraction = readonly [number, number];
@@ -19,13 +29,114 @@ export type DamageFraction = readonly [number, number];
 export interface MoveHitCount {
     readonly min: number;
     readonly max: number;
+    /**
+     * Each strike lands harder than the one before: the nth strike deals n
+     * times its damage (Triple Kick in Explorers of Sky, Triple Axel by doc
+     * 83 §4.4). Absent for a flat move.
+     */
+    readonly rising?: true;
 }
 
 /**
- * A dex self-KO: `'always'` faints the user hit or miss (Explosion), and
- * `'ifHit'` only when the move does its thing (Memento, Final Gambit).
+ * The dex's self-KO flag: `'always'` hit or miss (Explosion), `'ifHit'`
+ * only when the move does its thing (Memento, Final Gambit). It marks the
+ * self-sacrifice family, which the ally AI never picks (doc 83 §4.5); what
+ * the user actually pays in the dungeon is `MoveExplosion` and `MoveHpCost`,
+ * since no Explorers of Sky move faints its own user outright.
  */
 export type MoveSelfKo = 'always' | 'ifHit';
+
+/**
+ * The hold a trapping move lays (doc 83 §3.9, `move-rules/trapping.ts`), as
+ * the dungeon's `immobilized`:
+ *
+ * - `'bind'` remembers its binder (`sourceId`): the binder squeezes it on the
+ *   status tick and walking off frees the victim. EoS's Constriction (Bind,
+ *   Clamp, Fire Spin, Whirlpool, Sand Tomb, Magma Storm) and its Wrapped.
+ * - `'hold'` has no author: EoS's Shadow Hold (Mean Look, Block, Spider
+ *   Web), which nobody squeezes and walking away frees nobody.
+ */
+export interface MoveTrap {
+    readonly kind: 'bind' | 'hold';
+    /**
+     * The chance a landed hit lays it, 0 to 1, before Serene Grace. A status
+     * move's hold is its whole effect, so its chance is its accuracy and this
+     * is 1.
+     */
+    readonly chance: number;
+    /** How many of the holder's turns it lasts, both ends included (before a boss's halving). */
+    readonly turns: readonly [number, number];
+}
+
+/**
+ * What a guard does to an attacker whose CONTACT move it turned away (doc 83
+ * §3.14): the shields' mainline punishments, each through a state or a
+ * stage the dungeon already has. Every field is optional; a guard with none
+ * of them (Protect, Max Guard) punishes nothing.
+ */
+export interface GuardPunishment {
+    /** A status laid on the attacker (Baneful Bunker's poison, Burning Bulwark's burn). */
+    readonly status?: StatusType;
+    /**
+     * Stages laid on the attacker, in steps (`StageSteps`): the shields are
+     * moves EoS never had, so their mainline stages go through doc 83 §4.9's
+     * rule (King's Shield's Attack −1 is one step).
+     */
+    readonly boosts?: StageSteps;
+    /** A share of the attacker's max HP it loses (Spiky Shield's eighth). */
+    readonly maxHpShare?: DamageFraction;
+}
+
+/**
+ * A guard move (doc 83 §3.14): the state it lays, on whom, and how its odds
+ * run. What the state holds against is the state's, not the move's
+ * (`guardHolds`), so two moves that lay one state hold the same.
+ */
+export interface MoveGuard {
+    /** The state laid: `protect`, `enduring`, or a team guard. */
+    readonly state: StatusType;
+    /** `self`: the user. `team`: the user and its team in its room. */
+    readonly reach: 'self' | 'team';
+    /**
+     * How its success is rolled. `chain`: Explorers of Sky's guard odds,
+     * lower on a repeat (`BALANCE.protectBaseChance`, then
+     * `protectConsecutiveDecay` per guard in a row). `first`: the same, but
+     * a repeat always fails (Mat Block's first-turn rule, doc 83 §4.2).
+     */
+    readonly odds: 'chain' | 'first';
+    /** What a contact move it turned away costs its user. */
+    readonly punish?: GuardPunishment;
+}
+
+/**
+ * An Explorers of Sky explosion (`TryExplosion`): every body within
+ * `radius` tiles of the user AND the user itself take the blast. A team
+ * member loses half its current HP (at least 1), anyone else `foeDamage`,
+ * and a Fire type half of either. Damp anywhere on the floor, or rain,
+ * stops the whole explosion (doc 83 §3.16).
+ */
+export interface MoveExplosion {
+    readonly radius: 1 | 2;
+    readonly foeDamage: number;
+}
+
+/**
+ * What a move costs its own user's HP (doc 83 §3.16), beside an explosion.
+ * `when` is `'always'` (hit or miss), `'if-hit'` (only when the move landed
+ * on something), or `'up-front'` (checked before the move does anything:
+ * at or below the cost, the move fails and costs nothing).
+ *
+ * - `to-one-hp`: the user drops to 1 HP (Memento, Healing Wish), and with
+ *   `warp` is then warped elsewhere on the floor (Memento).
+ * - `current-hp`: a share of the user's current HP, rounded down, never
+ *   leaving it below 1 HP (a Ghost's Curse).
+ * - `max-hp`: a share of the user's max HP, rounded down and at least 1,
+ *   never leaving it below 1 HP (Steel Beam, Clangorous Soul).
+ */
+export type MoveHpCost =
+    | { readonly kind: 'to-one-hp'; readonly when: 'always' | 'if-hit'; readonly warp?: true }
+    | { readonly kind: 'current-hp'; readonly share: DamageFraction }
+    | { readonly kind: 'max-hp'; readonly share: DamageFraction; readonly when: 'always' | 'if-hit' | 'up-front' };
 
 /**
  * The per-move mechanics this game pins over the dex: one optional field per
@@ -38,9 +149,15 @@ export interface MoveMechanicsOverride {
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;
     readonly priority?: number;
-    readonly boosts?: MoveBoosts | null;
-    readonly selfBoosts?: MoveBoosts | null;
+    /** In steps (`StageSteps`), not the dex's mainline stages. */
+    readonly boosts?: StageSteps | null;
+    /** In steps (`StageSteps`), not the dex's mainline stages. */
+    readonly selfBoosts?: StageSteps | null;
     readonly selfKo?: MoveSelfKo | null;
+    readonly explosion?: MoveExplosion | null;
+    readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly guard?: MoveGuard | null;
+    readonly swapsBehind?: boolean;
 }

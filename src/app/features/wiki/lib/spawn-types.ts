@@ -61,7 +61,7 @@ export type OtherSource =
     | { readonly kind: 'boss'; readonly dungeonId: string; readonly group: boolean }
     | { readonly kind: 'raid' }
     | { readonly kind: 'pit'; readonly floor: number }
-    | { readonly kind: 'fishing'; readonly tier: FishTier }
+    | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
     | { readonly kind: 'partner' };
 
 export interface SpeciesSpawns {
@@ -83,6 +83,8 @@ export interface SpeciesSpawns {
     readonly recruitLine: string;
     /** `otherSourceText` of each of `other`. */
     readonly otherLines: readonly string[];
+    /** `otherSourceShort` of each of `other`: the Pokédex's few words. */
+    readonly otherShort: readonly string[];
 }
 
 /** The two non-English name tables (`species-names.generated.ts`), by dex number. */

@@ -6,6 +6,8 @@ import { pickBuriedLoot } from '../../../shared/config/buried-loot.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
+import { moneyPileCenter } from './money-curve';
+import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 export interface TileState {
     hasItem?: {
@@ -83,12 +85,13 @@ export interface TileState {
         /** Item key the client wants (deliver missions). */
         wants?: string;
         /**
-         * The wanted item was in Kangaskhan storage when the client was
-         * placed (deliver missions). Storage never travels — only the bag is
-         * carried into a run — so the client's ask says to withdraw it
-         * rather than leaving the player to wonder why it doesn't count.
+         * Where the player's copy of the wanted item was left when the run
+         * set out without one (deliver missions, `deliveryItemsLeftHome`):
+         * in the home bag, which had no room for it, or in Kangaskhan
+         * storage. Neither travels, so the client's ask says which, rather
+         * than leaving the player to wonder why it doesn't count.
          */
-        stored?: boolean;
+        leftAt?: DeliveryLeftAt;
     };
     // Add other tile features as needed
 }
@@ -334,6 +337,17 @@ export class DungeonStateManager {
     }
 
     /**
+     * A party claim settled this tile (doc 10 §2: a teammate's pickup, a
+     * race we lost, a joiner's ledger): its floor item is gone, or, with no
+     * floor item there, the item buried in its wall, which a phasing
+     * teammate took out of the rock. Returns whether anything went.
+     */
+    retireClaimedItem(x: number, y: number): boolean {
+        if (this.pickUpItem(x, y)) return true;
+        return this.takeBuriedItem(x, y) !== null;
+    }
+
+    /**
      * Put a buried item back (a party rollback: the host refused the dig or
      * the take). An unpicked floor item of the same key still on the tile is
      * the dug-out copy of this one, so it goes back into the wall with it.
@@ -392,11 +406,19 @@ export class DungeonStateManager {
         return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
     }
 
-    /** Dungeon level driving money-pile amounts; the scene sets it per floor. */
+    /** Dungeon level and floor driving money-pile amounts; the scene sets them per floor. */
     private moneyLevel = 1;
+    private moneyFloor = 1;
 
-    setMoneyLevel(dungeonLevel: number): void {
+    /**
+     * What this floor's Poké piles are worth (`moneyPileCenter`): the run's
+     * dungeon level and the floor's number below B1F. A caller that has no
+     * depth to count (the Pit, whose DL already climbs, a dojo mat) leaves
+     * `floor` at 1.
+     */
+    setMoneyLevel(dungeonLevel: number, floor = 1): void {
         this.moneyLevel = Math.max(1, dungeonLevel);
+        this.moneyFloor = Math.max(1, Math.floor(floor) || 1);
     }
 
     /** One pile = the whole roll, on the balance curve ± variance, seeded
@@ -404,7 +426,7 @@ export class DungeonStateManager {
      *  `rng` is the gameplay stream for a floor pile, the buried stream for
      *  a buried one. */
     private rollMoneyAmount(rng: () => number = gameplayRng): number {
-        const base = BALANCE.moneyPileBase + this.moneyLevel * BALANCE.moneyPilePerDL;
+        const base = moneyPileCenter(this.moneyLevel, this.moneyFloor);
         const spread = BALANCE.moneyPileVariance;
         return Math.max(
             BALANCE.moneyPileMin,

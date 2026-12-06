@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXIT_MARKER_ART } from '../../config/exit-marker-art.config';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { DistrictExitMarkers, chevron, pathTiles } from './district-exit-markers';
+import { DistrictExitMarkers, chaseTiming, chevron, pathTiles } from './district-exit-markers';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
@@ -58,33 +58,75 @@ describe('DistrictExitMarkers', () => {
     it('outlines exactly the trigger and points chevrons down the road patch, on the ground band', () => {
         const { scene, graphics } = recordingScene();
         new DistrictExitMarkers(scene as never, [FOREST_ROAD_HOME], options(false));
-        expect(graphics).toHaveLength(1);
-        const [g] = graphics;
-        expect(g['depth']).toBe(DISTRICT_DEPTHS.exitMarker);
+        const rows = Math.floor(40 / BALANCE.exitMarker.chevronSpacingPx);
+        // The ground layer, then one layer per row of chevrons.
+        expect(graphics).toHaveLength(1 + rows);
+        expect(graphics.every(g => g['depth'] === DISTRICT_DEPTHS.exitMarker)).toBe(true);
         expect(DISTRICT_DEPTHS.exitMarker).toBeGreaterThan(DISTRICT_DEPTHS.patch);
         expect(DISTRICT_DEPTHS.exitMarker).toBeLessThan(DISTRICT_DEPTHS.prop);
-        const calls = g['calls'] as [string, ...number[]][];
-        expect(calls).toContainEqual(['fillRect', 383, 304, 8, 16]);
-        expect(calls).toContainEqual(['strokeRect', 383.5, 304.5, 7, 15]);
-        const tips = calls.filter(call => call[0] === 'fillTriangle').map(call => [call[1], call[2]]);
+        const [ground, ...layers] = graphics;
+        const groundCalls = ground['calls'] as [string, ...number[]][];
+        expect(groundCalls).toContainEqual(['fillRect', 383, 304, 8, 16]);
+        expect(groundCalls).toContainEqual(['strokeRect', 383.5, 304.5, 7, 15]);
         // The road patch washed too, fainter than the trigger.
-        expect(calls).toContainEqual(['fillRect', 343, 304, 40, 16]);
-        // One every `chevronSpacingPx` down the 40 px patch, the last one's tip on the trigger's inner edge.
-        expect(tips).toHaveLength(Math.floor(40 / BALANCE.exitMarker.chevronSpacingPx));
-        expect(tips.at(-1)).toEqual([383, 312]);
-        expect(tips.every(([x, y]) => x >= 343 && x <= 383 && y === 312)).toBe(true);
+        expect(groundCalls).toContainEqual(['fillRect', 343, 304, 40, 16]);
+        // One row every `chevronSpacingPx` down the 40 px patch, one column on a 16 px road, the last tip on the trigger's inner edge.
+        const tips = layers.map(g => (g['calls'] as [string, ...number[]][])
+            .filter(call => call[0] === 'fillTriangle').map(call => [call[1], call[2]]));
+        expect(tips.every(row => row.length === 1)).toBe(true);
+        expect(tips.at(-1)?.[0]).toEqual([383, 312]);
+        expect(tips.flat().every(([x, y]) => x >= 343 && x <= 383 && y === 312)).toBe(true);
     });
 
-    it('breathes, and holds still under reduced motion', () => {
+    it('rings the gold in a dark halo, under it, so it reads on a pale road', () => {
+        const { scene, graphics } = recordingScene();
+        new DistrictExitMarkers(scene as never, [FOREST_ROAD_HOME], options(false));
+        const { haloWidthPx } = BALANCE.exitMarker;
+        for (const g of graphics) {
+            const calls = (g['calls'] as [string, ...number[]][]).map(call => call[0] === 'lineStyle' ? `lineStyle:${call[1]}` : call[0]);
+            const halo = calls.indexOf(`lineStyle:${haloWidthPx}`);
+            expect(halo).toBeGreaterThanOrEqual(0);
+            // Every gold shape is drawn after its halo.
+            const gold = calls.findIndex(call => call === 'fillTriangle' || call === 'lineStyle:1');
+            expect(gold).toBeGreaterThan(halo);
+        }
+        expect(haloWidthPx).toBeGreaterThan(1);
+    });
+
+    it('marks a wide road mouth across its width', () => {
+        const guildRoad: ExitSign = {
+            ...FOREST_ROAD_HOME,
+            dir: 'down',
+            trigger: { x: 112, y: 680, w: 96, h: 16 },
+            path: { x: 112, y: 640, w: 96, h: 40 },
+        };
+        const { scene, graphics } = recordingScene();
+        new DistrictExitMarkers(scene as never, [guildRoad], options(false));
+        const last = (graphics.at(-1)?.['calls'] as [string, ...number[]][]).filter(call => call[0] === 'fillTriangle');
+        expect(last.map(call => [call[1], call[2]])).toEqual([[128, 680], [160, 680], [192, 680]]);
+    });
+
+    it('lights the rows in turn toward the way out, stepping that way, and holds still under reduced motion', () => {
         const moving = recordingScene();
         new DistrictExitMarkers(moving.scene as never, [FOREST_ROAD_HOME], options(false));
-        expect(moving.tweens).toHaveLength(1);
-        expect(moving.tweens[0]['config']).toMatchObject({ alpha: BALANCE.exitMarker.maxAlpha, yoyo: true, repeat: -1 });
+        const rows = moving.graphics.length - 1;
+        expect(moving.tweens).toHaveLength(rows);
+        const configs = moving.tweens.map(tween => tween['config'] as Record<string, unknown>);
+        for (const config of configs) {
+            expect(config).toMatchObject({ alpha: 1, x: BALANCE.exitMarker.chaseNudgePx, y: 0, yoyo: true, repeat: -1 });
+        }
+        const delays = configs.map(config => config['delay'] as number);
+        expect(delays).toEqual([...delays].sort((a, b) => a - b));
+        expect(new Set(delays).size).toBe(rows);
+        // The ground layer never dims; a row never below the chase's floor.
+        expect(moving.graphics[0]['alpha']).toBe(1);
+        expect(moving.graphics.slice(1).every(g => g['alpha'] === BALANCE.exitMarker.chaseMinAlpha)).toBe(true);
+        expect(BALANCE.exitMarker.chaseMinAlpha).toBeGreaterThanOrEqual(0.6);
 
         const still = recordingScene();
         new DistrictExitMarkers(still.scene as never, [FOREST_ROAD_HOME], options(true));
         expect(still.tweens).toHaveLength(0);
-        expect(still.graphics[0]['alpha']).toBe(BALANCE.exitMarker.restAlpha);
+        expect(still.graphics.slice(1).every(g => g['alpha'] === BALANCE.exitMarker.restAlpha)).toBe(true);
     });
 
     it('takes everything down with it', () => {
@@ -112,6 +154,15 @@ describe('the marker shapes', () => {
         expect(chevron(10, 10, 'left', 5, 4)).toEqual([{ x: 10, y: 10 }, { x: 14, y: 5 }, { x: 14, y: 15 }]);
         expect(chevron(10, 10, 'down', 5, 4)).toEqual([{ x: 10, y: 10 }, { x: 5, y: 6 }, { x: 15, y: 6 }]);
         expect(chevron(10, 10, 'up', 5, 4)).toEqual([{ x: 10, y: 10 }, { x: 5, y: 14 }, { x: 15, y: 14 }]);
+    });
+
+    it('runs the chase once per period, first row first and the last finishing as it ends', () => {
+        const period = 1200;
+        const timings = [0, 1, 2].map(index => chaseTiming(index, 3, period));
+        for (const timing of timings) expect(2 * timing.duration + timing.repeatDelay).toBe(period);
+        expect(timings[0].delay).toBe(0);
+        expect(timings[2].delay + 2 * timings[2].duration).toBe(period);
+        expect(chaseTiming(0, 1, period).delay).toBe(0);
     });
 
     it('covers a road patch in whole path tiles, the last row and column cropped', () => {

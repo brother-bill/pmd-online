@@ -20,6 +20,7 @@ import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
@@ -878,7 +879,7 @@ export class BulletinBoardDialogComponent {
                             money: mission.reward.money,
                             rp: mission.reward.rp,
                         }),
-                        bonus: this.bonusLabel(mission.reward.item),
+                        bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission)),
                         action: this.t(claimed
                             ? 'story.board.action.claimed'
                             : taken ? 'story.board.action.accepted' : 'story.board.action.accept'),
@@ -928,7 +929,7 @@ export class BulletinBoardDialogComponent {
                                 rp: mission.reward.rp,
                             }) +
                             this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
-                        bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
+                        bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
                         action: pending
                             ? this.t('story.board.turn-in.pending-action')
                             : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
@@ -1653,6 +1654,17 @@ export class BulletinBoardDialogComponent {
                 source: 'bonus',
             });
         }
+        // A top-rank daily notice's treasure (owner 2026-12-04): the
+        // client's own extra, decided by the notice's id, owed under a fixed
+        // grant id like the reward item above.
+        const treasure = boardTreasure(mission);
+        if (treasure) {
+            await this.grants.grant({
+                id: `mission:${doc.id}:treasure`,
+                itemId: treasure,
+                source: 'mission',
+            });
+        }
         // The state machine's word is final: only a `completed` doc becomes
         // `claimed`, once. Refused (already claimed from another board, or
         // never completed), nothing below is paid — the reward item above
@@ -1664,7 +1676,7 @@ export class BulletinBoardDialogComponent {
         }
         await this.save.earnMoney(mission.reward.money);
         const { crossed } = await this.save.awardRp(mission.reward.rp);
-        const itemNames = [mission.reward.item, bonusItem]
+        const itemNames = [mission.reward.item, bonusItem, treasure]
             .filter((id): id is string => !!id)
             .map(id => getItemDef(id)?.name ?? id);
         const reward = { money: mission.reward.money, rp: mission.reward.rp };

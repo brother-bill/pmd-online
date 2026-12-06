@@ -3,9 +3,32 @@ import type { StatusType } from '../../../types/status';
 import type { PMDMoveOverride } from '../pmd-move-overrides';
 import type { MoveDamageRule } from '../pmd-move-power';
 import type { PMDMoveRange } from '../pmd-types';
-import type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo } from './mechanics-types';
+import type {
+    DamageFraction,
+    MoveBoosts,
+    MoveExplosion,
+    MoveGuard,
+    MoveHitCount,
+    MoveHpCost,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+    MoveTrap,
+    StageSteps,
+} from './mechanics-types';
 
-export type { DamageFraction, MoveBoosts, MoveHitCount, MoveMechanicsOverride, MoveSelfKo } from './mechanics-types';
+export type {
+    DamageFraction,
+    GuardPunishment,
+    MoveBoosts,
+    MoveExplosion,
+    MoveGuard,
+    MoveHitCount,
+    MoveHpCost,
+    MoveMechanicsOverride,
+    MoveSelfKo,
+    MoveTrap,
+    StageSteps,
+} from './mechanics-types';
 
 /**
  * The move categories of doc 83 §3, one rule file each in this folder. A
@@ -60,10 +83,18 @@ export interface MoveEffect {
     readonly status: string | null;
     /** The dex's volatile id (`'flinch'`, `'confusion'`), when it has one. */
     readonly volatileStatus: string | null;
-    /** Stages laid on the target. */
-    readonly boosts: MoveBoosts | null;
-    /** Stages laid on the user. */
-    readonly selfBoosts: MoveBoosts | null;
+    /**
+     * A secondary that lays ONE of these, picked with one more draw once the
+     * chance lands (Tri Attack, Dire Claw: `status-chance.ts`'s
+     * `RANDOM_STATUS_EFFECTS`), or `null`. `lays` is `null` for one.
+     */
+    readonly laysOneOf: readonly StatusType[] | null;
+    /** Stages laid on the target, in steps (`stat-stages.ts`). */
+    readonly boosts: StageSteps | null;
+    /** Stages laid on the user, in steps (`stat-stages.ts`). */
+    readonly selfBoosts: StageSteps | null;
+    /** The layer `boosts` and `selfBoosts` came from, `null` when the effect moves no stage. */
+    readonly stagesSource: MechanicSource | null;
     /** The dungeon's chance, 0 to 1, before Serene Grace. */
     readonly chance: number;
     /** The dex's chance, in percent. */
@@ -161,10 +192,10 @@ export interface MoveMechanicFields {
     readonly hits: MoveHitCount | null;
     /** One per dex secondary, each with its chance from `flinch.ts`, `trapping.ts`, `status-chance.ts` or `stat-stages.ts`. */
     readonly effects: readonly MoveEffect[];
-    /** `stat-stages.ts`: a status move's stages on its target. */
-    readonly boosts: MoveBoosts | null;
-    /** `stat-stages.ts`: the move's own `self.boosts` (no turn-system file reads it yet). */
-    readonly selfBoosts: MoveBoosts | null;
+    /** `stat-stages.ts`: a status move's stages on its target, in steps. */
+    readonly boosts: StageSteps | null;
+    /** `stat-stages.ts`: the move's own `self.boosts`, in steps (no turn-system file reads it yet). */
+    readonly selfBoosts: StageSteps | null;
     /** `status-chance.ts`: the dex's top-level major status (a status move's). */
     readonly status: string | null;
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */
@@ -179,12 +210,22 @@ export interface MoveMechanicFields {
     readonly range: PMDMoveRange;
     /** `fixed-damage.ts`: this game's damage rule, `null` for the plain calc. */
     readonly damageRule: MoveDamageRule | null;
-    /** `self-ko.ts`. */
+    /** `self-ko.ts`: the dex's self-KO flag (the ally AI's refusal), not what the user pays. */
     readonly selfKo: MoveSelfKo | null;
+    /** `self-ko.ts`: the move is an EoS explosion that takes its user in too. */
+    readonly explosion: MoveExplosion | null;
+    /** `self-ko.ts`: what the move costs its user's HP. */
+    readonly hpCost: MoveHpCost | null;
     /** `deferred.ts`: a two-turn move's charge turn. */
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /** `trapping.ts`: the hold the move lays, its chance and its length. `null` for none. */
+    readonly trap: MoveTrap | null;
+    /** `protection.ts`: the guard the move puts up, `null` for none. */
+    readonly guard: MoveGuard | null;
+    /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
+    readonly swapsBehind: boolean;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */

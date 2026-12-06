@@ -121,6 +121,14 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.warpTo(pos.x, pos.y);
     }
 
+    /**
+     * A step the leader did not take (Volt Switch's trade): walked when the
+     * body is free to walk, else the warp flight (`DungeonPlayer.displaceWalkTo`).
+     */
+    displaceWalkTo(pos: GridPosition): void {
+        if (!this.player.displaceWalkTo(pos.x, pos.y)) this.player.warpTo(pos.x, pos.y);
+    }
+
     get direction(): Direction8 {
         return this.player.direction;
     }

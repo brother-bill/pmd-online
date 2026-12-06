@@ -9,10 +9,10 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
-import { isAirborne } from './terrain-traversal';
+import { isAirborne, traversalOf } from './terrain-traversal';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
-import { isEnemy } from './entity-queries';
+import { isEnemy, isWalkingPartyAlly } from './entity-queries';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { who } from './log-ref';
 
@@ -125,9 +125,14 @@ export class TileInteractionHandler {
 
         // Stairs, pickups and mission clients are the LEADER's business;
         // traps are everyone's (doc 30 §1.2 — enemies trip them too, which
-        // this handler used to make impossible by returning here).
+        // this handler used to make impossible by returning here). The one
+        // pickup an ally makes is an item buried in the wall it phased into
+        // (`allyTakesBuriedItem`); floor items stay the leader's.
         if (!entity.isPlayer) {
-            return this.checkTrapTile(entity, pos, context);
+            return (
+                this.allyTakesBuriedItem(entity, pos, context) ??
+                this.checkTrapTile(entity, pos, context)
+            );
         }
 
         // Monster House ambush (doc 02): entering the marked room springs
@@ -187,7 +192,9 @@ export class TileInteractionHandler {
         // stairs came first and left the floor at once, so anything lying on
         // them (a generator item, an enemy's drop, a full-bag swap, a throw
         // that landed there) could never be taken.
-        const item = this.pickUpTileItem(tileState, pos, context);
+        const item =
+            this.pickUpTileItem(tileState, pos, context) ??
+            this.pickUpBuriedItem(entity, tileState, pos, context);
 
         // Priority 2: the stairs, as an offer the engine asks about.
         if (tileState.hasStairs) {
@@ -242,6 +249,102 @@ export class TileInteractionHandler {
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
             x: pos.x, y: pos.y, itemKey, count, missionId,
         });
+        return { type: 'item', itemKey };
+    }
+
+    /**
+     * The item buried in the wall a phasing leader stands in (a Ghost, and
+     * anything else whose traversal has `walls`): taken straight out of the
+     * rock (`takeBuriedItem`), and the wall stays a wall. A Poké pile goes
+     * to run money and anything else into the bag, with the same log line
+     * and the same `ITEM_PICKED_UP` as a floor pickup, so the scene's claim
+     * (`floorSync.claimItem`) arbitrates it in a party unchanged.
+     *
+     * A full bag leaves it buried, with the step-over line. There is no
+     * swap: a swap would put the dropped stack on a wall tile, where nobody
+     * but a phaser could ever reach it.
+     *
+     * An Absolute Mover never gets here: its step broke the wall first and
+     * dug the item out onto the ground (`TurnEngine.breakWallUnder`).
+     */
+    private pickUpBuriedItem(
+        entity: DungeonEntity,
+        tileState: TileState,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult | null {
+        const buried = tileState.hasBuriedItem;
+        if (!buried || !traversalOf(entity.stats).walls) return null;
+        const { itemKey, count } = buried;
+        if (itemKey === POKE_MONEY_ITEM_ID) {
+            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+            this.store.earnRunMoney(count);
+            context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
+        } else if (this.store.addToInventory(itemKey, count)) {
+            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+            context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+        } else {
+            context.addMessage('dungeon.log.bag.full-stepped-over', {
+                item: itemDisplayName(itemKey),
+                used: this.store.inventorySlots(),
+                max: this.store.bagCap(),
+            });
+            return { type: 'none' };
+        }
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        return { type: 'item', itemKey };
+    }
+
+    /**
+     * Whether `entity` would take a buried item by finishing a step on
+     * `pos` (`allyTakesBuriedItem`). The engine asks before queueing an
+     * ally's step for the tile check, which it otherwise only queues onto a
+     * trap.
+     */
+    allyPicksUpAt(entity: DungeonEntity, pos: GridPosition): boolean {
+        return (
+            isWalkingPartyAlly(entity) &&
+            traversalOf(entity.stats).walls &&
+            this.dungeonState.hasBuriedItemAt(pos.x, pos.y)
+        );
+    }
+
+    /**
+     * A phasing ally standing in a wall with an item buried in it puts the
+     * item in the team bag (Explorers of Sky: walk a Ghost partner through
+     * the rock and it comes out holding what was in there). The only pickup
+     * an ally makes: allies still walk past floor items. Same
+     * `ITEM_PICKED_UP` as the leader's, so a party claims it the same way.
+     * A full bag leaves it buried, and says nothing: the ally did not choose
+     * to stand there, and the leader's own step-over line is for the leader.
+     * Null when there is nothing to take, so the trap check runs instead.
+     */
+    private allyTakesBuriedItem(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult | null {
+        if (!this.allyPicksUpAt(entity, pos)) return null;
+        const buried = this.dungeonState.getBuriedItemAt(pos.x, pos.y);
+        if (!buried) return null;
+        const { itemKey, count } = buried;
+        if (itemKey === POKE_MONEY_ITEM_ID) {
+            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+            this.store.earnRunMoney(count);
+            context.addMessage('dungeon.log.tile.ally-poke-picked-up', {
+                name: who(entity),
+                amount: count,
+            });
+        } else if (this.store.addToInventory(itemKey, count)) {
+            this.dungeonState.takeBuriedItem(pos.x, pos.y);
+            context.addMessage('dungeon.log.tile.ally-picked-up', {
+                name: who(entity),
+                item: indefiniteItem(itemKey),
+            });
+        } else {
+            return { type: 'none' };
+        }
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
         return { type: 'item', itemKey };
     }
 
@@ -640,7 +743,9 @@ export class TileInteractionHandler {
     /**
      * "Do you have my X?" — and, when the answer is "yes, but not on me",
      * where it is: stuck to the bag (a Sticky trap; only a Cleanse Orb frees
-     * it) or back in Kangaskhan storage (withdraw it before the next run).
+     * it), left at home in a bag too full to carry it (make room before the
+     * next run) or back in Kangaskhan storage (withdraw it before the next
+     * run).
      */
     private askForDelivery(
         client: NonNullable<TileState['hasMissionClient']>,
@@ -652,7 +757,8 @@ export class TileInteractionHandler {
             .inventory()
             .some(i => i.itemKey === wanted && i.sticky && i.count > 0);
         if (stuck) context.addMessage('dungeon.log.mission.deliver-ask-stuck', params);
-        else if (client.stored) context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
+        else if (client.leftAt === 'bag') context.addMessage('dungeon.log.mission.deliver-ask-left-in-bag', params);
+        else if (client.leftAt === 'storage') context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
         else context.addMessage('dungeon.log.mission.deliver-ask', params);
     }
 

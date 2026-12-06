@@ -48,9 +48,9 @@ export function initialExpeditionResults(
     };
 }
 
-/** Victory money (doc 03 §1): scales with dungeon level. */
+/** Victory money (doc 03 §1): proportional to the dungeon level (`BALANCE.clearMoneyPerDL`). */
 export function clearMoney(dungeonLevel: number): number {
-    return 50 + dungeonLevel * 25;
+    return Math.max(1, Math.round(dungeonLevel)) * BALANCE.clearMoneyPerDL;
 }
 
 /**

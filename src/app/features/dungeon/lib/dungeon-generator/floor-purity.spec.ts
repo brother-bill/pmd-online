@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 10;
+const PINNED_GENERATOR_VERSION = 11;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -77,9 +77,14 @@ const PINNED: Record<string, number> = {
     // their own stream) and the fingerprint carries them; the density went
     // 10 → `BALANCE.buriedItemDensity` (3). All three moved, and only in the
     // new `buried` field: each hash with that field left out is v9's.
-    'tiny-woods@3#123456789': 2320356589,
+    // v11 (owner 2026-12-04): a Poké pile is 6 × DL with a small climb per
+    // floor, no flat base (`moneyPileCenter`). Only the `poke_money` counts
+    // moved, floor piles and buried ones alike; the tiles, item identities,
+    // traps and both rng streams are identical. Surrounded Sea's B1F lays no
+    // pile, buried or not, so its hash did not move.
+    'tiny-woods@3#123456789': 4249174093,
     'surrounded-sea@1#-42': 4143367762,
-    'sky-tower@5#1592594996': 932359377,
+    'sky-tower@5#1592594996': 1500176726,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

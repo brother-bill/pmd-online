@@ -80,6 +80,7 @@ function fixture(rounds: number) {
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     // Scheduling is controlled by promises, independent of wall-clock speed:

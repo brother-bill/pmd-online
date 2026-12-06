@@ -37,8 +37,9 @@ export interface PartyCarry {
     pp?: number[];
     /**
      * The Mega forme `stats` were built in ('Mega-X'), absent for the base
-     * forme. An ally's forme on the next floor follows what it holds there,
-     * and its carried stats are re-formed when the two differ (2026-12-04).
+     * forme. Only the leader's carry can hold one: a leader switch hands it
+     * to the old leader as an ally, which never stays Mega (owner,
+     * 2026-12-04), so its stats are re-formed to the base species.
      */
     megaForme?: string;
     /**

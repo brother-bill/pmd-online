@@ -380,15 +380,15 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
     });
 
     describe('minimapRevealsFor — what X-Ray Specs show', () => {
-        it('items and foes, and nothing else', () => {
-            expect([...minimapRevealsFor('xray_specs')].sort()).toEqual(['foes', 'items']);
+        it('items, foes and buried items, and nothing else', () => {
+            expect([...minimapRevealsFor('xray_specs')].sort()).toEqual(['buried', 'foes', 'items']);
         });
 
         it('never stairs: no reveal family exists for them (doc 30 §1.3)', () => {
             for (const def of Object.values(ITEM_REGISTRY)) {
                 expect(
                     (def.held?.revealsOnMap ?? []).filter(
-                        r => r !== 'items' && r !== 'foes',
+                        r => r !== 'items' && r !== 'foes' && r !== 'buried',
                     ),
                     def.id,
                 ).toEqual([]);
@@ -406,6 +406,7 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
         it('does not depend on the zoom switch', () => {
             withSwitch(false, () => {
                 expect([...minimapRevealsFor('xray_specs')].sort()).toEqual([
+                    'buried',
                     'foes',
                     'items',
                 ]);
@@ -415,6 +416,7 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
 
     it('both say what they do in their Info pane', () => {
         expect(describeItem('xray_specs')).toContain('on the map');
+        expect(describeItem('xray_specs')).toContain('items, Pokémon and buried items');
         expect(describeItem('farsight_specs')).toContain('zoom');
     });
 

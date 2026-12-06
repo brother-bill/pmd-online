@@ -1,60 +1,98 @@
-import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import {
+    EOS_MEDIAN_BASE_EXP,
+    baseExpOf,
+    eosExpToGame,
+    eosKillExp,
+    levelForXp,
+    xpForLevel,
+    xpToNextLevel,
+    xpYield,
+} from '../../../../shared/lib/xp-engine/xp-engine';
+import { DERIVED_BASE_EXP, EOS_BASE_EXP, EOS_EXP_CURVE } from '../../../../shared/lib/xp-engine/eos-exp.generated';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
 import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';
 import {
     DUNGEON_REGISTRY,
-    bossLevel,
     clampSpawnLevel,
+    dungeonBossLevel,
+    dungeonEnemyLevel,
     dungeonLevel,
-    enemyLevelForFloor,
     recommendedLevel,
 } from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 
 describe('xp-engine', () => {
-    it('yields BST- and level-scaled XP', () => {
-        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(60 × (10 + 6) / 100) + 1 = 10
-        // (level offset 6, divisor 100, flat +1 — see xpYield docs)
-        expect(xpYield(300, 10)).toBe(10);
-        expect(xpYield(300, 1)).toBe(5);
+    it("pays EoS's GetExp: base + floor(base × (level − 1) / 10)", () => {
+        // Beach Cave's table (Explorers, Mystery Dungeon Franchise Wiki): what each kill paid.
+        expect(eosKillExp(baseExpOf('Corsola'), 2)).toBe(13);
+        expect(eosKillExp(baseExpOf('Kabuto'), 1)).toBe(11);
+        expect(eosKillExp(baseExpOf('Shellder'), 1)).toBe(9);
+        expect(eosKillExp(baseExpOf('Shellos-East'), 2)).toBe(16);
+        expect(eosKillExp(10, 21)).toBe(30);
+    });
+
+    it("reads EoS's base EXP, a forme's from its species, and a derived one for a species EoS never had", () => {
+        expect(baseExpOf('Corsola')).toBe(EOS_BASE_EXP['Corsola']);
+        expect(baseExpOf('Unown')).toBe(4);
+        // Rotom's appliances and a regional form are not in EoS's table: the species' row.
+        expect(EOS_BASE_EXP['Rotom-Wash']).toBeUndefined();
+        expect(baseExpOf('Rotom-Wash')).toBe(EOS_BASE_EXP['Rotom']);
+        expect(baseExpOf('Rattata-Alola')).toBe(EOS_BASE_EXP['Rattata']);
+        // Fomantis is Alola's: never in EoS, so the derived row.
+        expect(EOS_BASE_EXP['Fomantis']).toBeUndefined();
+        expect(baseExpOf('Fomantis')).toBe(DERIVED_BASE_EXP['Fomantis']);
+        expect(baseExpOf('Not A Pokemon')).toBe(EOS_MEDIAN_BASE_EXP);
+    });
+
+    it("moves the receiver through its level as far as EoS's award moves a Pokémon through EoS's", () => {
+        // EoS's whole Lv 5 → 6 step is our whole 125 → 216.
+        expect(eosExpToGame(xpForLevel(5), EOS_EXP_CURVE[5] - EOS_EXP_CURVE[4])).toBe(xpForLevel(6) - xpForLevel(5));
+        // Across two levels: EoS Lv 5 → 7 is our 125 → 343.
+        expect(eosExpToGame(xpForLevel(5), EOS_EXP_CURVE[6] - EOS_EXP_CURVE[4])).toBe(xpForLevel(7) - xpForLevel(5));
+        // Half of EoS's Lv 20 step is half of ours.
+        const half = (EOS_EXP_CURVE[20] - EOS_EXP_CURVE[19]) / 2;
+        expect(eosExpToGame(xpForLevel(20), half)).toBe(Math.round((xpForLevel(21) - xpForLevel(20)) / 2));
+        // Never 0 for a real award, 0 for none.
+        expect(eosExpToGame(xpForLevel(99), 1)).toBe(1);
+        expect(eosExpToGame(xpForLevel(5), 0)).toBe(0);
+    });
+
+    it('takes as many kills per level as EoS does, whatever the receiver level', () => {
+        for (const level of [5, 8, 15, 30, 60]) {
+            const award = eosKillExp(60, level);
+            const eosKills = Math.ceil((EOS_EXP_CURVE[level] - EOS_EXP_CURVE[level - 1]) / award);
+            let xp = xpForLevel(level);
+            let kills = 0;
+            while (levelForXp(xp) === level) {
+                xp += eosExpToGame(xp, award);
+                kills++;
+            }
+            expect(Math.abs(kills - eosKills), `Lv ${level}`).toBeLessThanOrEqual(1);
+        }
+    });
+
+    it("pays EoS's award scaled to the dungeon ladder, converted at the receiver's total", () => {
+        const award = eosKillExp(baseExpOf('Wurmple'), 3);
+        for (const xp of [xpForLevel(5), xpForLevel(12) + 40, xpForLevel(40)]) {
+            expect(xpYield('Wurmple', 3, xp)).toBe(eosExpToGame(xp, award * BALANCE.eosExpLadderScale));
+        }
     });
 
     it('pays a Lv 5 starter a real share of its bar for a Tiny Woods B1F kill', () => {
         // Owner report 2026-11-03: ~2% of the bar per kill (2 of the 91 XP
-        // from Lv 5 to 6). B1F enemies are Lv 3; the weighted average over
-        // the floor's spawn table is now 4.2 XP — under 22 kills a level.
-        const dl = dungeonLevel(1);
-        const floors = DUNGEON_REGISTRY[0].floors;
+        // from Lv 5 to 6), so 45 kills a level. On EoS's numbers, scaled to
+        // the ladder, it is under ten kills a level: Beach Cave pays a Lv 5
+        // an eighth of EoS's bar a kill.
+        const def = DUNGEON_REGISTRY[0];
         const table = DUNGEON_SPAWN_TABLES['tiny-woods'].filter(e => !e.floors || e.floors[0] <= 1);
         const weight = table.reduce((sum, e) => sum + e.weight, 0);
-        const average = table.reduce((sum, e) => {
-            const bst = Object.values(getPMDSpecies(e.species)!.baseStats).reduce((a, b) => a + b, 0);
-            return sum + e.weight * xpYield(bst, enemyLevelForFloor(dl, 1, floors), 5);
-        }, 0) / weight;
-        const bar = xpForLevel(6) - xpForLevel(5);
-        expect(average / bar).toBeGreaterThanOrEqual(0.045);
-        // A Lv 3 Wurmple (BST 195, base 25): floor(25 × 9 × 0.745 / 100) + 1 = 2
-        expect(xpYield(195, 3, 5)).toBe(2);
-    });
-
-    it('scales by receiver level (Gen 5/7 scaled experience)', () => {
-        // Equal levels → factor 1, same as the two-arg form
-        expect(xpYield(300, 10, 10)).toBe(xpYield(300, 10));
-        // Overleveled receiver gets less, underleveled gets more
-        expect(xpYield(300, 10, 20)).toBeLessThan(xpYield(300, 10));
-        expect(xpYield(300, 10, 5)).toBeGreaterThan(xpYield(300, 10));
-        // Monotonic damping: more overleveled → strictly less (until the floor)
-        expect(xpYield(300, 3, 13)).toBeLessThan(xpYield(300, 3, 8));
-        // Never zero, even massively overleveled (floor(0) + 1)
-        expect(xpYield(200, 1, 100)).toBe(1);
-    });
-
-    it('gives the killer full XP and others half', () => {
-        expect(shareXp(100, true)).toBe(100);
-        expect(shareXp(100, false)).toBe(50);
-        expect(shareXp(1, false)).toBe(1); // never zero
+        const average = table.reduce(
+            (sum, e) => sum + e.weight * xpYield(e.species, dungeonEnemyLevel(def, 1), xpForLevel(5)),
+            0,
+        ) / weight;
+        expect(average / (xpForLevel(6) - xpForLevel(5))).toBeGreaterThanOrEqual(0.1);
     });
 
     it('inverts the medium-fast curve', () => {
@@ -66,15 +104,29 @@ describe('xp-engine', () => {
     });
 });
 
+describe('xpToNextLevel', () => {
+    it('counts what is left from the real total to the next level', () => {
+        // 5³ = 125 to 6³ = 216
+        expect(xpToNextLevel(5, 170)).toEqual({ level: 5, next: 6, remaining: 46, into: 45, span: 91 });
+        expect(xpToNextLevel(5, 125)?.remaining).toBe(91);
+        expect(xpToNextLevel(5, 215)?.remaining).toBe(1);
+    });
+
+    it('reads the level off the XP, so a capped body or a pending level-up counts from its real level', () => {
+        // Capped at 5 with 1165 banked: really Lv 10 (1000), 11 is 1331.
+        expect(xpToNextLevel(5, 1165)).toEqual({ level: 10, next: 11, remaining: 166, into: 165, span: 331 });
+    });
+
+    it('starts a body with no XP at its level, and has nothing to say at the top', () => {
+        expect(xpToNextLevel(7, undefined)?.remaining).toBe(xpForLevel(8) - xpForLevel(7));
+        expect(xpToNextLevel(100, xpForLevel(100))).toBeNull();
+    });
+});
+
 describe('first-clear progression simulation', () => {
     const DUNGEONS_TO_SIMULATE = 20;
     const KILLS_PER_FLOOR = 4;
     const STARTING_LEVEL = 5;
-
-    function bstOf(species: string): number {
-        const data = getPMDSpecies(species);
-        return data ? Object.values(data.baseStats).reduce((sum, value) => sum + value, 0) : 300;
-    }
 
     function simulateFirstClears(): { levels: number[]; xpPerClear: number[] } {
         let xp = xpForLevel(STARTING_LEVEL);
@@ -93,19 +145,18 @@ describe('first-clear progression simulation', () => {
                 const weight = entries.reduce((sum, entry) => sum + entry.weight, 0);
 
                 for (let kill = 0; kill < KILLS_PER_FLOOR; kill++) {
-                    const receiverLevel = levelForXp(xp);
                     const averageGain = entries.reduce((sum, entry) => {
                         const enemyLevel = entry.level === undefined
-                            ? enemyLevelForFloor(dl, floor, dungeon.floors)
+                            ? dungeonEnemyLevel(dungeon, floor)
                             : clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
-                        return sum + entry.weight * xpYield(bstOf(entry.species), enemyLevel, receiverLevel);
+                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp);
                     }, 0) / weight;
                     xp += Math.max(1, Math.round(averageGain));
                 }
             }
 
             for (let boss = 0; boss < (dungeon.boss.count ?? 1); boss++) {
-                xp += xpYield(bstOf(dungeon.boss.species), bossLevel(dl), levelForXp(xp));
+                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp);
             }
 
             levels.push(levelForXp(xp));

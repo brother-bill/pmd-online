@@ -1,51 +1,115 @@
 /**
- * XP engine (design doc 03 §5). Pure functions, no Phaser.
+ * XP engine (design doc 03 §5, doc 01 "EXP"). Pure functions, no Phaser.
  *
- * Showdown dex data carries neither base-experience yields nor growth
- * rates, so both are approximated deterministically:
- * - base exp ≈ BST² / configured divisor (quadratic tracks the mainline table across the
- *   whole range: Bidoof 42 vs real 50, Charizard 190 vs 240, Mewtwo 308 vs
- *   306 — a flat BST/2 overshoots early-route mons 2×, which snowballed
- *   early-game levels)
- * - growth curve = medium-fast (level³), the mainline median
+ * A defeated Pokémon pays Explorers of Sky's EXP (owner 2026-12-06: "the
+ * EXP each foe yields (EoS's base EXP)"), measured in EoS's units and then
+ * converted onto this game's level curve:
+ *
+ * - **What a kill is worth** is EoS's `GetExp` (pret/pmd-sky
+ *   `main_0205283C.c`): `base + floor(base * (level - 1) / 10)`, with `base`
+ *   the species' EoS base EXP (`EOS_BASE_EXP`). A species EoS never had
+ *   takes `DERIVED_BASE_EXP`, a forme EoS lacks its base species' row.
+ *   Nothing about the receiver enters it: EoS has no level scaling.
+ * - **Who is paid** is every team member, each the whole award (EoS's
+ *   defeat handler calls `AddExpSpecial` for the attacker and then for every
+ *   other team slot with the same amount, `overlay_29_02308FBC.c`).
+ * - **The curve stays level³** (`pmdXpForLevel`, shared with brobot, and
+ *   every save's XP total is on it). EoS's curve is cheaper up to Lv 8 and
+ *   about 4.5× steeper from Lv 15 (`EOS_EXP_CURVE`), so EoS's EXP is never
+ *   added raw: `eosExpToGame` moves the receiver as far through its level as
+ *   EoS's award moves a Pokémon through the same level of EoS's curve. Kills
+ *   per level follow EoS's at every level; only the number in the log differs.
+ * - **One departure**: the award is scaled to this game's dungeon ladder,
+ *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`).
  */
 
+import { pmdXpForLevel } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { MAX_LEVEL } from '../../types/pokemon';
+import { pmdGenerations } from '../pokemon-data/pmd-generations';
+import { DERIVED_BASE_EXP, EOS_BASE_EXP, EOS_EXP_CURVE } from './eos-exp.generated';
+
+/** The median of `EOS_BASE_EXP`: the fallback for a name no table knows. */
+export const EOS_MEDIAN_BASE_EXP = (() => {
+    const values = Object.values(EOS_BASE_EXP).sort((a, b) => a - b);
+    return values[Math.floor(values.length / 2)];
+})();
 
 /**
- * XP awarded for defeating an enemy of the given BST and level.
- *
- * Applies the mainline Gen 5/7 "scaled experience" factor,
- * ((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5, per recipient:
- * equal-level kills are unaffected (factor = 1), overleveled recipients get
- * a trickle, underleveled recruits catch up fast. The flat +1 is also
- * mainline — and it matters here: low-BST early-route kills used to
- * truncate to 1 XP, which is how a whole 5-floor clear could pass without
- * a single level-up.
- *
- * The balance divisors are tuned for PMD kill volume (~15–40 kills per 5-floor
- * full clear vs a handful per mainline route). The progression spec simulates
- * a level-5 lead, four regular defeats per floor, and the authored boss count
- * through dungeons 1–20; the configured divisor keeps every post-clear lead
- * within three levels of the next dungeon's recommendation.
- *
- * The enemy level enters as `enemyLevel + BALANCE.xpYieldLevelOffset`: a
- * small offset that lifts the starved Lv 3–7 floors of the first dungeons
- * (a Lv 5 starter's Wingull kill at Lv 3, Tiny Woods B1F when it went in,
- * 2 → 4 XP) and fades as levels rise. Since the opening ease B1F is Lv 2,
- * where a kill pays that starter 2–7 XP by species (`odds-claims.spec.ts`).
+ * The base EXP a species yields: EoS's own (`EOS_BASE_EXP`), its base
+ * species' for a forme EoS did not list (a Mega, a regional form, Rotom's
+ * appliances), else the derived row for a species EoS never had. An unknown
+ * name gets EoS's median, so a bad name still pays something.
  */
-export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
-    const baseExp = Math.round((bst * bst) / BALANCE.xpBstDivisor);
-    const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
-    const levelTerm = enemyLevel + BALANCE.xpYieldLevelOffset;
-    return Math.max(1, Math.floor((baseExp * levelTerm * scale) / BALANCE.xpYieldDivisor) + 1);
+export function baseExpOf(speciesName: string): number {
+    const direct = EOS_BASE_EXP[speciesName] ?? DERIVED_BASE_EXP[speciesName];
+    if (direct !== undefined) return direct;
+    const species = pmdGenerations.get(9).species.get(speciesName);
+    if (species) {
+        const own = EOS_BASE_EXP[species.name] ?? DERIVED_BASE_EXP[species.name];
+        if (own !== undefined) return own;
+        const base = EOS_BASE_EXP[species.baseSpecies] ?? DERIVED_BASE_EXP[species.baseSpecies];
+        if (base !== undefined) return base;
+    }
+    return EOS_MEDIAN_BASE_EXP;
 }
 
-/** PMD share rule: the killer earns full XP, other party members half. */
-export function shareXp(total: number, isKiller: boolean): number {
-    return isKiller ? total : Math.max(1, Math.floor(total / 2));
+/** EoS's `GetExp`: what a kill of this base EXP at this level is worth, in EoS's units. */
+export function eosKillExp(baseExp: number, level: number): number {
+    const lv = Math.max(1, Math.floor(level));
+    return baseExp + Math.floor((baseExp * (lv - 1)) / 10);
+}
+
+/** EoS's total EXP at a level (1-based), the curve extended past Lv 100 by its last step. */
+function eosTotal(level: number): number {
+    if (level <= 1) return 0;
+    if (level <= MAX_LEVEL) return EOS_EXP_CURVE[level - 1];
+    return EOS_EXP_CURVE[MAX_LEVEL - 1] + (level - MAX_LEVEL) * (EOS_EXP_CURVE[MAX_LEVEL - 1] - EOS_EXP_CURVE[MAX_LEVEL - 2]);
+}
+
+/** Where a game XP total sits on EoS's curve: the same level, the same share of it. */
+function toEosPosition(xp: number): number {
+    let level = Math.max(1, Math.floor(Math.cbrt(Math.max(0, xp))));
+    // cbrt of an exact cube can land a hair under it (1000 → 9.999…).
+    while (pmdXpForLevel(level + 1) <= xp) level++;
+    while (level > 1 && pmdXpForLevel(level) > xp) level--;
+    const from = pmdXpForLevel(level);
+    const share = Math.max(0, (xp - from) / (pmdXpForLevel(level + 1) - from));
+    return eosTotal(level) + share * (eosTotal(level + 1) - eosTotal(level));
+}
+
+/** The inverse of `toEosPosition`. */
+function fromEosPosition(position: number): number {
+    let level = 1;
+    while (eosTotal(level + 1) <= position) level++;
+    const from = eosTotal(level);
+    const share = (position - from) / (eosTotal(level + 1) - from);
+    return pmdXpForLevel(level) + share * (pmdXpForLevel(level + 1) - pmdXpForLevel(level));
+}
+
+/**
+ * An award of `eosExp` (EoS's units) to a receiver holding `receiverXp`
+ * (this game's), in this game's units: the receiver ends as far through its
+ * level as EoS's award would take it through the same level of EoS's curve,
+ * across level boundaries too. At least 1 for any award above 0.
+ */
+export function eosExpToGame(receiverXp: number, eosExp: number): number {
+    if (eosExp <= 0) return 0;
+    const start = Math.max(0, receiverXp);
+    const gained = Math.round(fromEosPosition(toEosPosition(start) + eosExp) - start);
+    return Math.max(1, gained);
+}
+
+/**
+ * The XP one team member receives for a defeat: EoS's award for the species
+ * at `enemyLevel`, scaled to this game's dungeon ladder
+ * (`BALANCE.eosExpLadderScale`, the one departure, and why), converted for a
+ * receiver holding `receiverXp` (its REAL total — a first-clear-capped
+ * body's banked one, doc 02 §3.1).
+ */
+export function xpYield(speciesName: string, enemyLevel: number, receiverXp: number): number {
+    // At least 1, as EoS's defeat handler raises a 0 award (Shaymin's base is 0).
+    return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * BALANCE.eosExpLadderScale));
 }
 
 /**
@@ -59,4 +123,35 @@ export { pmdXpForLevel as xpForLevel } from '@singularity/pmd-contracts';
 export function levelForXp(xp: number): number {
     if (xp <= 0) return 1;
     return Math.min(MAX_LEVEL, Math.max(1, Math.floor(Math.cbrt(xp))));
+}
+
+/** Where a Pokémon stands between two levels: what `xpToNextLevel` returns. */
+export interface XpToNextLevel {
+    /** The level it is really at, read off its total (a capped body's real one). */
+    readonly level: number;
+    /** The level it is filling toward. */
+    readonly next: number;
+    /** EXP still to earn before `next`: at least 1. */
+    readonly remaining: number;
+    /** EXP earned since `level` began. */
+    readonly into: number;
+    /** EXP between `level` and `next`. */
+    readonly span: number;
+}
+
+/**
+ * EXP toward the next level, from the Pokémon's REAL total, or null at the
+ * top level. A first-clear-capped body fights at `level` (the cap) while `xp`
+ * keeps banking its real total, so the level is read off the XP, never below
+ * `level`. `xp` is lazily seeded, so a body without one sits at the start of
+ * its level. The dungeon HUD's EXP bar and the log's EXP line both read this.
+ */
+export function xpToNextLevel(level: number, xp: number | undefined): XpToNextLevel | null {
+    const real = xp === undefined ? level : Math.max(level, levelForXp(xp));
+    if (real >= MAX_LEVEL) return null;
+    const floor = pmdXpForLevel(real);
+    const ceil = pmdXpForLevel(real + 1);
+    const into = Math.max(0, (xp ?? floor) - floor);
+    const span = ceil - floor;
+    return { level: real, next: real + 1, remaining: Math.max(1, span - into), into, span };
 }

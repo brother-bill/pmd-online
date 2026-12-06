@@ -258,6 +258,9 @@ function mount(state: MinimapState = representativeState(), instant: Instant = k
                     minimapStairs: store.stairs,
                     minimapItems: store.items,
                     minimapTraps: store.traps,
+                    // Buried items have their own spec (buried-minimap.spec.ts);
+                    // none here keeps the legacy oracle call for call.
+                    minimapBuried: signal([]),
                     downedTeammates: store.downed,
                 },
             },

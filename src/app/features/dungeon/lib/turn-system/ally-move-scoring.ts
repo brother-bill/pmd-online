@@ -71,7 +71,7 @@ import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from
 import { landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
-import { strikeDamageContext, strikeHitChance, strikeMoveType, type StrikeUse } from './strike-inputs';
+import { strikeDamageContext, strikeHitChance, strikeMoveAccuracy, strikeMoveType, type StrikeUse } from './strike-inputs';
 
 /** One damaging option: a move (or the regular attack) aimed one way. */
 export interface AllyDamageOption {
@@ -82,6 +82,12 @@ export interface AllyDamageOption {
     value: number;
     /** The hostiles it catches that it can hurt. */
     targets: DungeonEntity[];
+    /**
+     * Whether a landed use knocks out at least one of them (its value carries
+     * `BALANCE.allyKoBonus`). A partner holding such a pick spends no turn on
+     * a status or setup move (#5608, `EnemyAI.addStatusCandidates`).
+     */
+    knocksOut: boolean;
 }
 
 /** What one strike of a move is expected to do to one foe. */
@@ -124,6 +130,12 @@ export function expectedStrikes(moveName: string | undefined): number {
     return moveName ? expectedHitCount(getMoveMechanics(moveName).hits) : 1;
 }
 
+/** Five even points across Psywave's uniform 128-383 (in 256ths): its mean, at a fifth of the calcs. */
+const PSYWAVE_SAMPLES: readonly number[] = (() => {
+    const [min, max] = PMD_VARIABLE_DAMAGE.psywaveRatio256;
+    return [0, 1, 2, 3, 4].map(i => Math.round(min + ((max - min) * i) / 4));
+})();
+
 /**
  * The variable inputs a use settles before it strikes, each with its odds:
  * Magnitude's levels, Present's gifts, Psywave's shares, Spit Up's stocks.
@@ -132,7 +144,7 @@ export function expectedStrikes(moveName: string | undefined): number {
 function useVariants(rule: MoveDamageRule | undefined, move: PMDMove, attacker: DungeonEntity): { use: StrikeUse; weight: number }[] {
     if (rule === 'magnitude') return PMD_VARIABLE_DAMAGE.magnitude.map(row => ({ use: { magnitudeLevel: row.level }, weight: row.weight }));
     if (rule === 'present') return PMD_VARIABLE_DAMAGE.present.map(row => ({ use: { presentPower: row.power }, weight: row.weight }));
-    if (move.id === 'psywave') return PMD_VARIABLE_DAMAGE.psywavePercents.map(p => ({ use: { psywavePercent: p }, weight: 1 }));
+    if (move.id === 'psywave') return PSYWAVE_SAMPLES.map(psywaveRatio => ({ use: { psywaveRatio }, weight: 1 }));
     if (rule === 'stockpile') return [{ use: { stockpileCount: attacker.stats.stockpile ?? 0 }, weight: 1 }];
     return [{ use: {}, weight: 1 }];
 }
@@ -165,6 +177,10 @@ export function estimateStrike(
         if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return immune;
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return immune;
     }
+
+    // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
+    const ownAccuracy = typeless ? (move.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+    if (ownAccuracy === null) return immune;
 
     const flat = rule === 'fixed' || rule === 'ohko';
     const burnWeakened =
@@ -204,7 +220,7 @@ export function estimateStrike(
     }
     const perStrike = weights > 0 ? total / weights : 0;
     const landed = perStrike * expectedStrikes(moveName);
-    const hitChance = strikeHitChance(move.accuracy ?? 100, attacker, target, context.getWeather?.());
+    const hitChance = strikeHitChance(ownAccuracy, attacker, target, context.getWeather?.());
     return { landed, hitChance, expected: landed * hitChance, effectiveness };
 }
 
@@ -233,9 +249,10 @@ function useValue(
     hostiles: readonly DungeonEntity[],
     context: TurnEngineContext,
     memo: Map<string, StrikeEstimate | null>,
-): { value: number; hurt: DungeonEntity[] } {
+): { value: number; hurt: DungeonEntity[]; knocksOut: boolean } {
     const hurt: DungeonEntity[] = [];
     let value = 0;
+    let knocksOut = false;
     let recoilHp = 0;
     const weakTypePicker = iqWeakTypePicker(entity);
     for (const target of hostiles) {
@@ -248,13 +265,16 @@ function useValue(
         if (!estimate || estimate.expected <= 0 || target.stats.maxHp <= 0) continue;
         const hp = Math.max(1, target.stats.hp);
         let worth = Math.min(estimate.expected, hp) / target.stats.maxHp;
-        if (estimate.landed >= hp) worth += BALANCE.allyKoBonus * estimate.hitChance;
+        if (estimate.landed >= hp) {
+            worth += BALANCE.allyKoBonus * estimate.hitChance;
+            knocksOut = true;
+        }
         if (weakTypePicker && estimate.effectiveness > 1) worth *= 1 + BALANCE.allyWeakTypePickerLean;
         value += worth * targetWeight(entity, target);
         recoilHp += Math.min(estimate.expected, hp);
         hurt.push(target);
     }
-    if (value <= 0 || !moveName) return { value, hurt };
+    if (value <= 0 || !moveName) return { value, hurt, knocksOut };
 
     const dex = pmdGenerations.get(9).moves.get(moveName);
     // A two-turn move spends a turn charging, unless sun (Solar Beam, the
@@ -270,7 +290,7 @@ function useValue(
         if (dex?.mindBlownRecoil) recoil += entity.stats.maxHp / 2;
         value -= (BALANCE.allyRecoilWeight * recoil) / entity.stats.maxHp;
     }
-    return { value, hurt };
+    return { value, hurt, knocksOut };
 }
 
 /** PP left of `moveName` (the regular attack has no PP to spend: Infinity). */
@@ -336,8 +356,10 @@ export function allyDamageOptions(
                 const caught = hostiles.map(t => t.id).sort().join(',');
                 if (seen.has(caught)) continue;
                 seen.add(caught);
-                const { value, hurt } = useValue(entity, moveName, hostiles, context, memo);
-                if (value > 0 && (!best || value > best.value)) best = { moveName, direction, value, targets: hurt };
+                const { value, hurt, knocksOut } = useValue(entity, moveName, hostiles, context, memo);
+                if (value > 0 && (!best || value > best.value)) {
+                    best = { moveName, direction, value, targets: hurt, knocksOut };
+                }
             }
             if (best) options.push(best);
         }

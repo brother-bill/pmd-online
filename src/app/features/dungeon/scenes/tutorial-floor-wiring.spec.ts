@@ -263,6 +263,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         };
         const engine = new TurnEngine(store as never, new EntityGrid(), { getTileAt: () => null } as never, leader as never, {
             getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never);
         vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
         vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();

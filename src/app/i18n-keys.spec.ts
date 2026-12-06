@@ -283,7 +283,8 @@ const STATUS_TYPES = members<StatusType>()([
     'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'luckyChant', 'followMe',
-    'paused', 'healBlock', 'gastroAcid', 'destinyBond',
+    'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
+    'craftyShield', 'matBlock',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -352,7 +353,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
     // What the minimap's walk-to cursor is over, said aloud (dungeon-minimap.component.ts).
     'dungeon.hud.map.thing.*': one(members<MapCursorThing>()([
-        'leader', 'foe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'trap', 'wall', 'floor', 'unexplored',
+        'leader', 'foe', 'ally', 'downed', 'stairs', 'hiddenStairs', 'item', 'buried', 'trap', 'wall', 'floor', 'unexplored',
     ])),
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
     'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),
@@ -482,7 +483,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     'story.register.sort.*': one(ROSTER_SORTS),
     // Only the two anchors reach the notice (the `find` above the template).
-    'story.register.free.refused_*': one(['hero', 'partner']),
+    'story.register.free.refused_*': one(['hero', 'partner', 'leader']),
 
     // ── party connection report (party-connection-report.ts's own unions) ──
     'story.party.status.report.candidate.*': one(['host', 'srflx', 'prflx', 'relay']),

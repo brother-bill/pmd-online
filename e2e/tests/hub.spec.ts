@@ -288,7 +288,7 @@ test.describe('hub stations (doc 08)', () => {
 
         // Party edit: promote the recruit to leader (doc 08 §5). Pressing a
         // cell opens its actions menu (aria-haspopup="menu"), anchored to the
-        // cell; "Make leader" is one of the five.
+        // cell; "Make leader" is one of the six.
         await expect(cell('Bulbasaur')).toHaveAttribute('aria-haspopup', 'menu');
         await cell('Bulbasaur').click();
         await page.getByRole('menuitem', { name: 'Make leader' }).click();

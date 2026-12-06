@@ -1533,7 +1533,8 @@
                 "1": "La caja del tesoro contenía...",
                 "2": "¡Los ahorros de toda la vida de {{species}}!",
                 "3": "(1.000 Poké)",
-                "4": "Pues muy bien..."
+                "4": "Pues muy bien...",
+                "empty": "...¡nada! Los ahorros de {{species}} ya fueron tuyos en tu primera superación."
             },
             "voice": {
                 "magma-cavern-pit": {
@@ -2937,7 +2938,7 @@
                 "register": "Registro"
             },
             "hint": {
-                "team": "El líder y hasta 2 miembros entran juntos en las mazmorras.",
+                "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
@@ -2961,7 +2962,7 @@
                 "lead_hint": "Guía al equipo por las mazmorras",
                 "lead_refused": "Ya lidera el equipo",
                 "join": "Unir al equipo",
-                "join_hint": "Líder + hasta 2 miembros",
+                "join_hint": "Líder + hasta {{count}} Pokémon más",
                 "rest": "Enviar a descansar",
                 "rest_hint": "Fuera del equipo, de vuelta al almacén",
                 "party_refused": "El líder siempre está en el equipo",
@@ -2971,7 +2972,10 @@
                 "take_hint": "De vuelta a la mochila",
                 "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
                 "feed": "Dar una Gumi",
-                "feed_hint": "Aumenta el CI"
+                "feed_hint": "Aumenta el CI",
+                "free": "Liberar",
+                "free_hint": "Deja tu equipo para siempre",
+                "free_refused_leader": "Antes, nombra líder a otro Pokémon"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3030,11 +3034,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}} sostiene tu historia y no se puede liberar",
-                "confirm_title": "¿Liberarlos?",
-                "confirm_body": "¿Liberar a {{count}} Pokémon? Dejarán tu equipo para siempre.",
-                "confirm_body_sealed": "¿Liberar a {{count}} Pokémon? {{sealed}} de ellos llevan el sello del gremio, y un Pokémon liberado pierde su sello para siempre: no se puede volver a registrar.",
-                "confirm_yes": "Liberarlos",
-                "confirm_no": "Quedármelos",
                 "done": "{{count}} Pokémon liberados.",
                 "cancelled": "No se ha liberado a nadie.",
                 "refused_hero": "Tu compañero en esta historia no se puede liberar: despertaste en ese cuerpo.",
@@ -3043,7 +3042,9 @@
                 "select_hint": "Modo marcar: pulsa Pokémon para marcarlos y luego Liberar.",
                 "select_on": "Modo marcar activado. Pulsar un Pokémon lo marca para liberarlo.",
                 "select_off": "Modo marcar desactivado. Marcas borradas.",
-                "button_count": "Liberar ({{count}})"
+                "button_count": "Liberar ({{count}})",
+                "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
+                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3094,7 +3095,6 @@
                 "art": "Arte",
                 "summary": "Nv. {{level}} · {{types}} · {{seal}}",
                 "iq": "CI",
-                "iq-skills": "Habilidades de CI",
                 "exp": "Exp.",
                 "weak": "Débil a",
                 "resist": "Resiste",
@@ -3102,7 +3102,6 @@
                 "xp-max": "{{xp}} · nivel máximo",
                 "xp-next": "{{xp}} · faltan {{remaining}} para el Nv. {{level}}",
                 "iq-group": "{{iq}} · Grupo {{group}}",
-                "iq-none": "ninguna aún: dale Gominolas",
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
                 "footer-boss": "reclutado tras vencerlo como jefe"
@@ -3124,6 +3123,20 @@
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
                 "took": "Has recuperado {{item}}."
+            },
+            "release": {
+                "title_one": "¿Liberar a {{species}}?",
+                "title_many": "¿Liberar a {{count}} Pokémon?",
+                "intro_one": "Este Pokémon dejará tu equipo para siempre:",
+                "intro_many": "Estos Pokémon dejarán tu equipo para siempre:",
+                "list_label": "Pokémon que vas a liberar",
+                "row": "{{species}} · Nv {{level}}",
+                "holds": "Lleva {{item}}, que irá al almacén",
+                "holds_nothing": "No lleva nada",
+                "sealed": "Lleva el sello del gremio",
+                "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
+                "yes": "Liberar",
+                "no": "Quedármelo"
             }
         },
         "yard": {
@@ -5034,7 +5047,7 @@
                 },
                 "super": {
                     "name": "Supercaña",
-                    "desc": "Las profundidades del pozo de historias. Puede que respondan los Guardianes legendarios liberados.",
+                    "desc": "Las profundidades del pozo de historias. Los Pokémon más raros pican más a menudo, y los variocolor, el doble.",
                     "gate": "Devuelve todos los sedales de Whiscash y consigue 100 capturas"
                 }
             },
@@ -5085,8 +5098,7 @@
                     "common": "Común",
                     "uncommon": "Poco común",
                     "rare": "Raro",
-                    "veryRare": "Muy raro",
-                    "legendary": "Legendario"
+                    "veryRare": "Muy raro"
                 },
                 "phase": {
                     "starting": "Preparando la caña…",
@@ -5101,6 +5113,7 @@
                 "currentRodHint": "Siempre pescas con la mejor caña que hayas desbloqueado. En Cañas y premios aparecen las demás.",
                 "rods": "Cañas",
                 "rodsHelp": "Una caña mejor llega a zonas más profundas. Pescas con la mejor que hayas desbloqueado. La línea junto a cada caña bloqueada indica cómo conseguirla.",
+                "poolsHelp": "Al principio solo pican Pokémon sin evolucionar. Uno evolucionado pica cuando tu equipo ha superado una mazmorra tan profunda como la primera en la que vive. Los legendarios nunca pican.",
                 "prizesHelp": "Se compran con boletos del estanque: uno por cada captura que consigas.",
                 "lake": {
                     "loading": "Preparando el lago…",
@@ -5673,7 +5686,8 @@
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
                 "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
-                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes estrictas (móviles, de centros de estudio o de trabajo) lo bloquean. Vuelve a intentarlo o prueba otra red, por ejemplo wifi en lugar de datos móviles."
+                "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Vuelve a intentarlo o prueba otra red. Si compartís wifi, uno de los dos puede pasarse a datos móviles.",
+                "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -5711,6 +5725,7 @@
                 "left": "Has salido del equipo.",
                 "no-signaling": "No se pudo conectar con la red de señalización.",
                 "retry": "Reintentar",
+                "sign-in": "Iniciar sesión",
                 "share-hint": "Compártelo con hasta {{count}} amigos y luego entrad en cualquier mazmorra por la puerta.",
                 "tab-party": "Equipo",
                 "tab-spar": "Amistosos",
@@ -6750,7 +6765,7 @@
             },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
-                "xray-active": "Gafas de Rayos X: objetos y rivales a la vista"
+                "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista"
             },
             "monsterHouse": {
                 "banner": "¡Es una casa de monstruos!"
@@ -7539,7 +7554,8 @@
                 "stats": "Características",
                 "stages": "Niveles de características",
                 "speed": "Velocidad de acción",
-                "modifiers": "Modificadores activos"
+                "modifiers": "Modificadores activos",
+                "iq-skills": "Habilidades de CI"
             },
             "stages": {
                 "none": "Todas las características están en su nivel normal."
@@ -7582,7 +7598,8 @@
             },
             "reveal": {
                 "items": "los objetos",
-                "foes": "los enemigos"
+                "foes": "los enemigos",
+                "buried": "los objetos enterrados"
             },
             "weather": {
                 "sunny": "Los movimientos de tipo Fuego pegan más fuerte; los de tipo Agua, más flojo.",
@@ -7659,9 +7676,16 @@
                 "luckyChant": "No puede recibir golpes críticos.",
                 "paused": "No puede actuar en absoluto.",
                 "sureShot": "Sus movimientos nunca fallan.",
-                "wish": "Su recuperación natural es del {{percent}}% de sus PS máximos cada turno."
+                "wish": "Su recuperación natural es del {{percent}}% de sus PS máximos cada turno.",
+                "wideGuard": "Rechaza los movimientos que alcanzan a más de un Pokémon.",
+                "quickGuard": "Rechaza los movimientos usados a más de una casilla.",
+                "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
+                "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon."
             },
-            "vitamin": "+{{amount}} por vitaminas"
+            "vitamin": "+{{amount}} por vitaminas",
+            "iq-skills": {
+                "none": "Aún no tiene habilidades de CI. Dale Gominolas en el mostrador de Chansey para subir su CI."
+            }
         },
         "wiki": {
             "comments": {
@@ -7960,7 +7984,7 @@
                     "chance": "{{percent}}% de probabilidad",
                     "never": "Nunca",
                     "none": "Ninguno",
-                    "buried": "{{range}}, fuera de alcance por ahora",
+                    "buried": "{{range}}, dentro de las paredes",
                     "riversNone": "Ninguno en el {{percent}}% de los pisos",
                     "riversSome": "{{count}} en el {{percent}}% de los pisos",
                     "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
@@ -9665,7 +9689,8 @@
             "boost-gold": "Dorado",
             "boost-hint": "= mejorado con objetos/vitaminas",
             "return": "Volver al pueblo",
-            "unknown-dungeon": "la mazmorra"
+            "unknown-dungeon": "la mazmorra",
+            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)"
         },
         "reward": {
             "thanks": {
@@ -15763,7 +15788,26 @@
             "empty": "El agua está en calma: nadie del equipo está listo para evolucionar todavía.",
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
-            "need-special-item": "Necesitas un objeto especial para esa evolución."
+            "need-special-item": "Necesitas un objeto especial para esa evolución.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "need-item-line": "→ {{into}} necesita:",
+            "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
+            "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
+            "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
+            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-bag": "({{count}} en la bolsa)",
+            "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
+            "where": "Dónde conseguirlo:",
+            "source": {
+                "stall": "Tiendas de evolución Kecleon, en algunos pisos de {{dungeons}}",
+                "box-floor-chamber": "{{boxes}}, en el suelo de las mazmorras o tras una escalera sellada (Xatu la abre en el pueblo)",
+                "box-chamber": "{{boxes}}, tras una escalera sellada en una mazmorra (Xatu la abre en el pueblo)",
+                "box-floor": "{{boxes}}, en el suelo de las mazmorras (Xatu la abre en el pueblo)",
+                "floor": "En el suelo de las mazmorras",
+                "counter": "La Tienda de Kecleon del pueblo, algunos días",
+                "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
+                "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -16016,6 +16060,9 @@
                 "missing": "Ya no queda {{item}} ahí.",
                 "unusable": "{{item}} no se puede usar aquí."
             }
+        },
+        "boss-reward": {
+            "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
         }
     },
     "species": {
@@ -17054,7 +17101,9 @@
                 "stairs-sealed": "La escalera está sellada a cal y canto. Una Llave abriría ese cerrojo.",
                 "stairs-found": "¡Encontraste las escaleras! Pasando al siguiente piso...",
                 "poke-picked-up": "¡Recogiste {{amount}} Poké!",
-                "item-picked-up": "¡Recogiste {{item}}!"
+                "item-picked-up": "¡Recogiste {{item}}!",
+                "ally-picked-up": "¡{{name}} sacó {{item}} de la pared!",
+                "ally-poke-picked-up": "¡{{name}} sacó {{amount}} Poké de la pared!"
             },
             "trap": {
                 "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",
@@ -17099,11 +17148,13 @@
                 "rescue-away": "¡{{name}} fue puesto a salvo!",
                 "deliver-thanks": "{{name}}: «¡Gracias, colega! ¡Justo lo que necesitaba!»",
                 "deliver-ask": "{{name}}: «¿Tienes mi {{item}}? Te espero aquí mismo.»",
+                "deliver-ask-left-in-bag": "{{name}}: «¿Mi {{item}}? El tuyo se quedó en casa: tu bolsa iba demasiado llena para llevarlo. Haz sitio en la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
                 "deliver-ask-stored": "{{name}}: «¿Mi {{item}}? El tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa. Retíralo a la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
                 "deliver-ask-stuck": "{{name}}: «¡Ese {{item}} está pegado a tu bolsa! Un Orbe Limpieza lo soltaría. Te espero aquí mismo.»",
                 "deliver-declined": "{{name}}: «¿Todavía no? No pasa nada. Aléjate y vuelve cuando estés listo.»",
                 "deliver-given": "Le diste el {{item}} a {{name}}.",
                 "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
+                "deliver-left-in-bag": "{{name}} espera un {{item}}, pero tu bolsa iba demasiado llena para llevar el tuyo y se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
                 "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
                 "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
                 "outlaw-here": "Una presencia amenazante acecha en este piso... (SE BUSCA: {{target}})",
@@ -17126,6 +17177,7 @@
                 "attacked": "¡{{name}} Nv.{{level}} atacó a {{target}} Nv.{{targetLevel}}!",
                 "attacked-nothing": "¡{{name}} Nv.{{level}} atacó! Pero no pasó nada.",
                 "blew-up": "¡{{name}} explotó!",
+                "rain-stops-explosion": "¡La lluvia impidió que {{name}} explotara!",
                 "fainted": "¡{{name}} se debilitó!",
                 "missed": "¡{{move}} de {{name}} falló contra {{target}}!",
                 "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",
@@ -17171,10 +17223,12 @@
                 "attack-maxed": "¡{{stat}} de {{name}} subió al máximo!",
                 "belly-drum": "¡{{name}} tamborileó hasta dejar su barriga en 1!",
                 "blown-away": "¡{{name}} salió volando!",
+                "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
+                "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",
                 "hp-cost": "¡{{name}} pagó {{amount}} PS!",
                 "nothing-to-cure": "{{name}} no tiene problemas de estado que curar.",
                 "pain-split": "¡{{name}} y {{target}} compartieron su dolor!",
@@ -17184,7 +17238,9 @@
                 "stages-inverted": "¡Los cambios de características de {{name}} se invirtieron!",
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
-                "teleported": "¡{{name}} se teletransportó!"
+                "teleported": "¡{{name}} se teletransportó!",
+                "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra.",
+                "guard-hurt": "¡{{name}} resultó herido por {{move}} de {{source}}!"
             },
             "stat": {
                 "rose": "¡{{name}} aumentó su {{stat}}!",
@@ -17501,6 +17557,22 @@
                 "wish": {
                     "applied": "¡{{name}} pidió un deseo!",
                     "expired": "El deseo de {{name}} se desvaneció."
+                },
+                "wideGuard": {
+                    "applied": "¡{{name}} está protegido de los movimientos amplios!",
+                    "expired": "¡La Vasta Guardia de {{name}} se desvaneció!"
+                },
+                "quickGuard": {
+                    "applied": "¡{{name}} está protegido de los movimientos lejanos!",
+                    "expired": "¡El Anticipo de {{name}} se desvaneció!"
+                },
+                "craftyShield": {
+                    "applied": "¡{{name}} está protegido de los movimientos de estado!",
+                    "expired": "¡El Truco Defensa de {{name}} se desvaneció!"
+                },
+                "matBlock": {
+                    "applied": "¡{{name}} se resguarda tras un tatami!",
+                    "expired": "¡El Escudo Tatami de {{name}} se desvaneció!"
                 }
             },
             "move": {
@@ -17576,7 +17648,9 @@
                 "shiny-nearby": "✨ Algo brilla en este piso…",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
-                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
+                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
+                "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -17639,6 +17713,7 @@
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
+                "gained-next": "¡{{name}} ganó {{amount}} puntos de Exp.! (Faltan {{remaining}} para el Nv. {{level}})",
                 "level-up": "¡{{name}} subió al nivel {{level}}! (+{{hp}} PS)",
                 "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
@@ -17861,7 +17936,9 @@
             "leader": {
                 "aria": "{{name}}, tú",
                 "exp": "EXP",
-                "exp_aria": "Experiencia: {{percent}}% del camino al nivel {{next}}",
+                "exp_next": "Sig.",
+                "exp_max": "MÁX",
+                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
                 "exp_top": "Experiencia: nivel máximo alcanzado"
             },
             "level_up": {
@@ -17987,6 +18064,7 @@
                     "stairs": "las escaleras",
                     "hiddenStairs": "las escaleras ocultas",
                     "item": "un objeto",
+                    "buried": "un objeto enterrado en la pared",
                     "trap": "una trampa",
                     "wall": "una pared",
                     "floor": "suelo libre",
@@ -18055,7 +18133,11 @@
                 "luckyChant": "Conjuro",
                 "paused": "En pausa",
                 "sureShot": "Tiro seguro",
-                "wish": "Deseo"
+                "wish": "Deseo",
+                "wideGuard": "Vasta Guardia",
+                "quickGuard": "Anticipo",
+                "craftyShield": "Truco Defensa",
+                "matBlock": "Escudo Tatami"
             }
         },
         "name": {
@@ -18233,6 +18315,13 @@
             "wiki": "Wiki del jugador",
             "wiki_hint": "Lee la guía del juego, las reglas de combate y los créditos (en inglés).",
             "settings_hint": "Tu cuenta e inicio de sesión, volumen, tamaño de la interfaz, movimiento, luz del día, chat, tus vínculos con Twitch y Minecraft, y los controles para verlos o reasignarlos."
+        },
+        "save": {
+            "loading": "Cargando tu partida…",
+            "offlineTitle": "No se pudo cargar tu partida",
+            "offlineBody": "El servidor no respondió, así que no se pudo comprobar tu partida en la nube. Inténtalo de nuevo o juega sin conexión: una partida nueva empezada ahora se queda en este dispositivo y nunca sustituye a tu partida en la nube.",
+            "playOffline": "Jugar sin conexión",
+            "tryAgain": "Reintentar"
         }
     },
     "population": {
@@ -18357,7 +18446,10 @@
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida mientras otra cuenta lo usaba, y ya la tienes de vuelta.",
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
-            "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo."
+            "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
+            "freshSetAside": "Tu partida en la nube ha vuelto a este dispositivo. La partida nueva que empezaste aquí se ha apartado: Ajustes → Ranuras de guardado → Descargar partida apartada la guarda como archivo.",
+            "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí.",
+            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla."
         }
     },
     "minecraftLink": {
@@ -19308,11 +19400,14 @@
         "conflict": {
             "label": "Dos partidas entre las que elegir",
             "title": "¿Qué partida quieres?",
-            "body": "Tu partida en la nube y la de este dispositivo ya no coinciden. Elige con cuál quieres seguir: se convertirá en tu partida en la nube, y la otra se guardará como copia de seguridad por la que puedes preguntar.",
+            "body": "Tu partida en la nube y la de este dispositivo ya no coinciden. Elige con cuál quieres seguir: se convertirá en tu partida en la nube.",
             "cloud": "Partida en la nube",
             "device": "Este dispositivo",
             "use_cloud": "Usar la partida en la nube",
-            "keep_device": "Conservar la partida de este dispositivo"
+            "keep_device": "Conservar la partida de este dispositivo",
+            "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
+            "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
+            "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla."
         },
         "foreign": {
             "label_interrupted": "Una partida que no terminó de cargarse",
@@ -19428,7 +19523,12 @@
                 "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."
             },
             "loaded": "El archivo de partida se ha cargado en esta ranura.",
-            "loadFailed": "El archivo de partida no se ha podido cargar del todo, así que puede que esta ranura no tenga lo que esperas. Intenta cargar el archivo de nuevo desde Ajustes."
+            "loadFailed": "El archivo de partida no se ha podido cargar del todo, así que puede que esta ranura no tenga lo que esperas. Intenta cargar el archivo de nuevo desde Ajustes.",
+            "setAside": {
+                "title": "Partida apartada",
+                "detail": "{{team}}, apartada el {{date}} cuando otra partida la reemplazó en la Ranura {{slot}}. Descárgala para guardarla como archivo, y Cargar archivo de partida la recupera.",
+                "button": "Descargar partida apartada"
+            }
         }
     },
     "spriteViewer": {

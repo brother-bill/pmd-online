@@ -1,6 +1,6 @@
-import { arrivedFormVariant, megaEligibility, resolveMega } from '../pokemon-data';
+import { arrivedFormVariant, formeFormVariant, megaEligibility, resolveMega } from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
-import type { PokemonVariant } from '../../types/sprite-manifest';
+import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
 
 /**
  * Which coat a sprite wears (owner report 2026-09-30: a shiny Brobot
@@ -47,7 +47,11 @@ export interface SpriteVariant {
 export type MegaRule =
     /** Town, cutscenes, menus: the base forme, whatever it holds. */
     | 'never'
-    /** A party ally: it enters a dungeon mega while holding its own stone. */
+    /**
+     * The forme its own held stone gives. No dungeon body uses it: only the
+     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
+     * stone stays in its base forme.
+     */
     | 'held-stone'
     /**
      * The leader after the in-battle "Mega Evolve" this run: the forme it
@@ -77,15 +81,30 @@ export function megaFormeFor(
 }
 
 /**
+ * The SpriteCollab form a species draws in: the form it arrived as
+ * (`arrivedFormVariant`), else its own forme's (`formeFormVariant`: a
+ * Deoxys-Attack is form 0001, a Wormadam-Sandy 0001, a Gimmighoul-Roaming
+ * 0001), else none, the base. A wild Deoxys-Attack drew Normal Deoxys
+ * before 2026-12-05: nothing asked for its form.
+ */
+export function speciesFormVariant(species: string, arrivedAs?: ArrivedFormName | null): string | null {
+    // A name read off a save or a peer can be missing whatever the type says,
+    // and the dex's own lookup throws on one: no name is no form.
+    if (typeof species !== 'string' || species === '') return null;
+    return arrivedFormVariant(species, arrivedAs) ?? formeFormVariant(species);
+}
+
+/**
  * A roster Pokémon's coat: its shiny flag, its mega forme under `rule`, and
- * the form it arrived as (`arrivedFormVariant`: none for a battle state,
- * whatever `rule` says, since PMD plays it as its species).
+ * its form (`speciesFormVariant`: the form it arrived as, else its own
+ * forme's; none for a battle state, whatever `rule` says, since PMD plays it
+ * as its species).
  */
 export function spriteVariantFor(
     entry: SpriteVariantSource | null | undefined,
     rule: MegaRule = 'never',
 ): SpriteVariant {
-    const form = entry ? arrivedFormVariant(entry.species, entry.arrivedAs) : null;
+    const form = entry ? speciesFormVariant(entry.species, entry.arrivedAs) : null;
     return {
         ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
         ...(form ? { form } : {}),
@@ -212,4 +231,52 @@ export function pickSpriteVariant(
         if (form) return form;
     }
     return want.shiny ? find(false, true) : undefined;
+}
+
+/** The manifest fields the variant rules below read. */
+export type SpriteVariantManifest = Pick<PokemonManifest, 'default_variant' | 'variants'>;
+
+/** A manifest's variants as `pickSpriteVariant` reads them, `id` being the manifest KEY. */
+export function manifestVariants(manifest: SpriteVariantManifest): PokemonVariant[] {
+    return Object.entries(manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
+}
+
+/**
+ * The variant a manifest draws when no coat or form is asked for: its
+ * `default_variant`, or its FIRST variant when the default has no art.
+ *
+ * Five CDN manifests name a default they do not carry (2026-12-05, `pnpm
+ * run emit:sprite-sets`): Pyroar 0668 (female art only), Oricorio 0741
+ * (Pom-Pom only), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
+ * has no Chest Form sprite) and Miraidon 1008. Drawing the missing id was a
+ * `missing-variant` fallback to the Substitute doll for a species whose
+ * other form was right there (player report 2026-12-03, Gimmighoul).
+ * Undefined only for a manifest with no variants at all.
+ */
+export function baseVariantId(manifest: SpriteVariantManifest): string | undefined {
+    return manifest.variants[manifest.default_variant]
+        ? manifest.default_variant
+        : Object.keys(manifest.variants)[0];
+}
+
+/**
+ * THE variant a sprite is drawn with: the coat `want` asks for when the
+ * manifest has it (`pickSpriteVariant`), else the manifest's base
+ * (`baseVariantId`). Every reader of a sprite manifest picks through here —
+ * the dungeon and town managers, the DOM still, the emote preview and the
+ * 3D billboards — so they cannot disagree about what a species looks like.
+ *
+ * When the base is a stand-in form (the default has no art), a coat is
+ * looked for on THAT form: a shiny Gimmighoul is `0001/0001`, Roaming_Shiny,
+ * which `pickSpriteVariant` alone would skip as "another form" and draw the
+ * plain coat.
+ */
+export function drawnVariantId(
+    manifest: SpriteVariantManifest,
+    want?: SpriteVariant,
+): string | undefined {
+    const base = baseVariantId(manifest);
+    const standIn = base !== undefined && base !== manifest.default_variant && !want?.form;
+    const asked = standIn ? { ...want, form: base.split('/')[0] } : want;
+    return pickSpriteVariant(manifestVariants(manifest), asked)?.id ?? base;
 }

@@ -12,6 +12,8 @@ import { zoneDescriptor } from './zone-descriptor';
 import type { DistrictDescriptor, DistrictExit } from './district-descriptor';
 import {
     EXIT_ARROWS,
+    exitChevronLanes,
+    exitChevronRows,
     exitChevronTips,
     exitDirection,
     exitDirectionKey,
@@ -217,6 +219,19 @@ describe('the sign geometry', () => {
         expect(tips.map(tip => tip.x)).toEqual([...tips.map(tip => tip.x)].sort((a, b) => a - b));
         expect(exitChevronTips({ dir: 'up', path: { x: 0, y: 16, w: 20, h: 40 } }, 12).at(-1)).toEqual({ x: 10, y: 16 });
         expect(exitChevronTips({ dir: 'down', path: { x: 0, y: 0, w: 20, h: 6 } }, 12)).toHaveLength(1);
+    });
+
+    it('marks a wide road across its width, a narrow one down its middle', () => {
+        // The Guild Grounds' road south: 96 px across, three columns 32 apart, centered.
+        const guildRoad = { dir: 'down' as const, path: { x: 112, y: 640, w: 96, h: 40 } };
+        expect(exitChevronLanes(guildRoad, 32)).toEqual([-32, 0, 32]);
+        const rows = exitChevronRows(guildRoad, 14, 32);
+        expect(rows).toHaveLength(2);
+        expect(rows.at(-1)).toEqual([{ x: 128, y: 680 }, { x: 160, y: 680 }, { x: 192, y: 680 }]);
+        // A camp's 16 px road home keeps one column on its middle line.
+        const narrow = { dir: 'right' as const, path: { x: 343, y: 304, w: 40, h: 16 } };
+        expect(exitChevronLanes(narrow, 32)).toEqual([0]);
+        expect(exitChevronRows(narrow, 14, 32).map(row => row.map(tip => tip.y))).toEqual([[312], [312]]);
     });
 
     it('files its prompt under a key no station or interactable uses', () => {

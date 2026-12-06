@@ -76,7 +76,12 @@ describe('partner fight sim', () => {
         expect(immune.duds.immune).toBe(0);
         expect(immune.actions.regular).toBeGreaterThan(0);
         expect(immune.partnerDamageDealt).toBeGreaterThan(0);
-        const status = (await runPartnerSeeds(scenario('status-kit'), 3)).summary;
+        // The partner declines Thunder Wave on the Ground foe (#5608), and
+        // since Thunder Wave took its Explorers range (the foe in front, not
+        // ten tiles) it casts only from the next tile: 7 casts in 60 seeds
+        // and none in the first 20 (measured 2026-12-05), so 20 seeds would
+        // be a coin toss.
+        const status = (await runPartnerSeeds(scenario('status-kit'), 60)).summary;
         expect(status.actions.status).toBeGreaterThan(0);
         const walk = (await runPartnerSeeds(scenario('walk-away'), 3)).summary;
         expect(walk.maxDistance).toBeGreaterThan(0);

@@ -222,6 +222,12 @@ describe('partner buff rung — when it does not', () => {
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
     });
 
+    it('never for a foe under allyStatusMinTargetHp (a nearly-downed foe is worth a hit, not setup)', () => {
+        const w = world({ moves: ['Swords Dance', 'Scratch'] });
+        w.foes[0]!.stats.hp = Math.max(1, Math.ceil(w.foes[0]!.stats.maxHp * BALANCE.allyStatusMinTargetHp) - 1);
+        expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);
+    });
+
     it('never for a foe beyond allyBuffFoeRange', () => {
         const w = world({ moves: ['Swords Dance', 'Scratch'], foes: [{ x: 2 + BALANCE.allyBuffFoeRange + 1, y: 3 }] });
         expect(cast(decisions(w.engine, w.partner), 'Swords Dance')).toBe(0);

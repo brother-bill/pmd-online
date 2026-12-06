@@ -136,20 +136,20 @@ describe('a dojo bout earns nothing', () => {
         };
         const award = (
             engine as never as {
-                awardExperience(killer: unknown, defeated: unknown): Promise<void>;
+                awardExperience(defeated: unknown): Promise<void>;
             }
         ).awardExperience.bind(engine);
 
         engine.setXpDisabled(true);
         const before = playerAdapter.stats.xp ?? 0;
-        await award(playerAdapter, defeated);
+        await award(defeated);
         expect(playerAdapter.stats.xp ?? 0).toBe(before);
         expect(playerAdapter.stats.level).toBe(10);
 
         // Control: the same call outside the dojo DOES award — otherwise
         // this test would pass just as well against a broken award path.
         engine.setXpDisabled(false);
-        await award(playerAdapter, defeated);
+        await award(defeated);
         expect(playerAdapter.stats.xp ?? 0).toBeGreaterThan(before);
     });
 

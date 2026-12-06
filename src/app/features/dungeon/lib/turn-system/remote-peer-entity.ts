@@ -313,6 +313,10 @@ export function applyCombatSheet(
     if (sheet.lastDamageTaken !== undefined) stats.lastDamageTaken = { ...sheet.lastDamageTaken };
     if (sheet.iq !== undefined) stats.iq = sheet.iq;
     if (sheet.stockpile !== undefined) stats.stockpile = sheet.stockpile;
+    // The owner's record of its last move, whole: the sheet carries the flag
+    // only when it is set, so a sheet without it is a last move that worked.
+    if (sheet.lastMoveFailed) stats.lastMoveFailed = true;
+    else if (stats.lastMoveFailed !== undefined) stats.lastMoveFailed = undefined;
     if (sheet.pp !== undefined) {
         mirror.movePp = {};
         sheet.pp.forEach((pp, slot) => {

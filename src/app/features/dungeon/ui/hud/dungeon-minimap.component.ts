@@ -47,6 +47,12 @@ export const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
  */
 export const MARKER_COLOURS = {
     item: '#3aa0ff',
+    /**
+     * An item buried in a wall (X-Ray Specs only): the item blue, as a
+     * hollow DOWNWARD triangle, a shape no other marker has, so "an item,
+     * but in the rock" survives greyscale (1.4.1).
+     */
+    buried: '#3aa0ff',
     stairs: '#33ffee',
     /** The hidden staircase, once seen (doc 30 §1.3). */
     hiddenStairs: '#ffcc33',
@@ -73,7 +79,10 @@ type ShowsMarker = (kind: MinimapReveal, x: number, y: number) => boolean;
  *
  * Walked-to ground always shows what is on it; a held item may widen
  * that, per marker family, out to `xrayRevealRadiusTiles` from the
- * leader (null = the whole floor, which is what ships). Walls are
+ * leader (null = the whole floor, which is what ships). The one family
+ * walked-to ground does NOT show is `buried`: walking past a wall does
+ * not show what is inside it, so a buried item is on the map only while
+ * the leader's reveals include it, explored or not. Walls are
  * NOT routed through here on purpose — the drawn shape of the floor
  * is the map itself, and revealing that is a Luminous Orb, not a
  * pair of Specs.
@@ -85,7 +94,7 @@ function markerShows(
 ): ShowsMarker {
     const radius = BALANCE.xrayRevealRadiusTiles;
     return (kind, x, y) => {
-        if (explored.has(x, y)) return true;
+        if (kind !== 'buried' && explored.has(x, y)) return true;
         if (!reveals.includes(kind)) return false;
         if (radius === null) return true;
         return !!leader && chebyshev(leader, { x, y }) <= radius;
@@ -199,7 +208,8 @@ interface WallLayer {
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
  * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
- * blinking white dot = you.
+ * hollow blue downward triangle = an item buried in a wall (X-Ray Specs
+ * only), blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
  *
  * TWO LAYERS. The walls only change when the explored set, the floor or the
@@ -215,7 +225,8 @@ interface WallLayer {
  * file. A revealed marker is drawn IDENTICALLY to a walked-to one, which is
  * also why this is 1.4.1-clean: the Specs introduce no colour that encodes
  * anything, and the fact that they are ON is stated in TEXT beside the map
- * rather than left to be inferred from extra dots.
+ * rather than left to be inferred from extra dots. The buried item is the
+ * one marker only the Specs draw, and it has a shape of its own.
  */
 @Component({
     selector: 'app-dungeon-minimap',
@@ -468,6 +479,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const terrainData = this.store.terrainData();
             const stairs = this.store.minimapStairs();
             const items = this.store.minimapItems();
+            const buried = this.store.minimapBuried();
             const traps = this.store.minimapTraps();
             const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
@@ -479,7 +491,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (!canvas) return;
 
             this.render(
-                canvas, entities, explored, terrainData, stairs, items, traps, downed,
+                canvas, entities, explored, terrainData, stairs, items, buried, traps, downed,
                 blink, reveals, blinded, cursor,
             );
         });
@@ -555,6 +567,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (stair) return stair.hidden ? 'hiddenStairs' : 'stairs';
         }
         if (this.store.minimapItems().some(item => item.x === x && item.y === y) && shows('items', x, y)) return 'item';
+        if (this.store.minimapBuried().some(item => item.x === x && item.y === y) && shows('buried', x, y)) return 'buried';
         if (!explored.has(x, y)) return 'unexplored';
         return (this.store.terrainData()?.[x]?.[y] ?? 0) === 0 ? 'wall' : 'floor';
     }
@@ -570,6 +583,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         terrainData: number[][] | null,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
+        buried: { x: number; y: number }[],
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
@@ -606,7 +620,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         if (layer) ctx.drawImage(layer.canvas, 0, 0);
 
         this.paintMarkers(
-            ctx, entities, explored, stairs, items, traps, downed, blink, reveals,
+            ctx, entities, explored, stairs, items, buried, traps, downed, blink, reveals,
             tilesWide, tilesHigh,
         );
         if (cursor) paintCursor(ctx, cursor);
@@ -684,6 +698,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         explored: ExploredGrid,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
+        buried: { x: number; y: number }[],
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
@@ -706,6 +721,26 @@ export class DungeonMinimapComponent implements OnDestroy {
             );
             ctx.fill();
         };
+
+        // Buried items: a hollow blue triangle pointing down, into the
+        // rock. Only with X-Ray Specs on (`shows('buried', …)` ignores
+        // explored ground), and under everything else: it sits in a wall,
+        // where no other marker is drawn. The stroke style is set per marker
+        // so a floor with none of them draws nothing here at all.
+        const armBuried = PIXELS_PER_TILE * 0.42;
+        for (const item of buried) {
+            if (!shows('buried', item.x, item.y)) continue;
+            const cx = item.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            const cy = item.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            ctx.strokeStyle = MARKER_COLOURS.buried;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - armBuried, cy - armBuried);
+            ctx.lineTo(cx + armBuried, cy - armBuried);
+            ctx.lineTo(cx, cy + armBuried);
+            ctx.closePath();
+            ctx.stroke();
+        }
 
         // Items: blue dots. Explored ground, or anywhere at all with X-Ray
         // Specs on — which is the whole point of the item.

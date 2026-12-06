@@ -135,6 +135,21 @@ Rules added 2026-07-11 (implemented):
   parked doc RESUMES it instead of starting fresh (a fresh run's first
   quicksave shares the doc id and would clobber the parked loot), for the
   pit too, and party follows sit out when a parked doc exists.
+- **A resume carries the home bag too** (player report 2026-12-03). The
+  parked stacks come back exactly as the quicksave wrote them, and then the
+  home bag is carried in on top, the same move a fresh run makes
+  (`stockRunBag` in `features/dungeon/scenes/carry-bag.ts`). So what the
+  player took out of storage while the run was parked, a deliver job's item
+  above all, comes along. What lands leaves the home bag, and what has no
+  room stays there. The carry runs under the rank's slot cap, set before
+  anything is added.
+- **A deliver client says where your copy really is** (the same report:
+  "it's in storage" with Blast Seeds in the bag AND storage). With none
+  loose in the run bag, `deliveryItemsLeftHome` (`run-missions.ts`), read
+  after the carry, checks the home bag first: a copy still there is one
+  the run bag had no slot for, and the client and the entry warning say the
+  bag was too full to carry it (`deliver-ask-left-in-bag`,
+  `deliver-left-in-bag`). Only with none in the bag do they name storage.
 
 This is server-authoritative end to end (both parties may be offline at
 different times) — exactly the split chosen in the persistence decision.

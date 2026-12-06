@@ -6,12 +6,14 @@ import { PMD_RECRUIT_DATA } from '../../dungeon/lib/progression/pmd-recruit-data
 import { recruitBase } from '../../dungeon/lib/progression/recruitment';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
-import { getPMDSpecies, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { enText } from '../../../../testing/en-pack';
 import { liveSpawnIndex } from '../spawn-finder/spawn-finder-data';
 import { SPECIES_NAMES_ES, SPECIES_NAMES_JA } from './species-names.generated';
-import { REGION_NAMES, gateClause, reachText, recruitText } from './spawn-index';
-import { floorsText, percentText, searchKey, searchSpecies } from './spawn-words';
+import { REGION_NAMES, gateClause, otherSourceShort, reachText, recruitText } from './spawn-index';
+import {
+    DEX_GENERATIONS, TIER_WORDS, floorsText, generationLabel, percentText, placeText, searchKey, searchSpecies, speciesOfGeneration,
+} from './spawn-words';
 
 const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
 
@@ -134,6 +136,51 @@ describe('buildSpawnIndex', () => {
         expect(index.speciesByName.get(fished.species)?.otherLines.some(line => line.startsWith('Caught at Whiscash Pond'))).toBe(true);
         expect(index.species.some(species => species.other.some(source => source.kind === 'pit'))).toBe(true);
         expect(index.speciesByName.get('Pikachu')?.other.some(source => source.kind === 'partner')).toBe(true);
+    });
+
+    it('says each other way in again in a Pokédex row’s few words', () => {
+        for (const species of index.species) {
+            expect(species.otherShort, species.name).toEqual(species.other.map(otherSourceShort));
+        }
+        const mewtwo = index.speciesByName.get('Mewtwo')!;
+        const lair = DUNGEON_REGISTRY.find(def => def.boss.species === 'Mewtwo')!;
+        expect(mewtwo.otherShort).toContain(`Boss of ${lair.displayName}`);
+        expect(mewtwo.otherShort).toContain('Weekly raid');
+        expect(index.speciesByName.get('Pikachu')!.otherShort).toContain('Partner choice');
+        expect(index.speciesByName.get(FISHING_POOLS.common[0].species)!.otherShort).toContain('Whiscash Pond (common)');
+    });
+});
+
+describe('the Pokédex by generation', () => {
+    const dex = pmdGenerations.get(9);
+
+    it('holds every generation’s range to the dex’s own generation of each species, end to end', () => {
+        DEX_GENERATIONS.forEach((generation, i) => {
+            expect(generation.gen).toBe(i + 1);
+            expect(generation.from).toBe(i === 0 ? 1 : DEX_GENERATIONS[i - 1].to + 1);
+        });
+        let last = 0;
+        for (const species of dex.species) {
+            if (species.forme || species.num <= 0) continue;
+            last = Math.max(last, species.num);
+            const generation = DEX_GENERATIONS.find(g => species.num >= g.from && species.num <= g.to);
+            expect(generation?.gen, species.name).toBe(species.gen);
+        }
+        expect(DEX_GENERATIONS.at(-1)!.to).toBe(last);
+        expect(generationLabel(DEX_GENERATIONS[0])).toBe('Generation 1 (Kanto), No. 1–151');
+    });
+
+    it('splits the index into generations with no Pokémon left out or listed twice', () => {
+        const pages = DEX_GENERATIONS.map(generation => speciesOfGeneration(index, generation));
+        expect(pages.flat().map(species => species.name)).toEqual(index.species.map(species => species.name));
+        expect(pages[0][0].name).toBe('Bulbasaur');
+        expect(pages[0].at(-1)!.name).toBe('Mew');
+    });
+
+    it('says a place the way the static page does: dungeon, tier, share and floors', () => {
+        const { dungeonId, row } = index.speciesByName.get('Gabite')!.foundIn[0];
+        const name = index.dungeonById.get(dungeonId)!.name;
+        expect(placeText(name, row)).toBe(`${name} (${TIER_WORDS[row.tier].toLowerCase()}, ${percentText(row.share)}, ${floorsText(row, true)})`);
     });
 });
 

@@ -606,7 +606,7 @@ function reviverEngine(seeds: string[]) {
         new EntityGrid(),
         { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     const pp = (engine as unknown as { ppTracker: PPTracker }).ppTracker;
     pp.initEntity('player', ['Tackle', 'Thunder Shock']);
@@ -696,7 +696,7 @@ function enterFloor(configure: (engine: TurnEngine, player: DungeonEntity) => vo
         new EntityGrid(),
         { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     configure(engine, player);
     return async () => {

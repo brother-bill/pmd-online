@@ -77,8 +77,16 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
  * There is no cancel. This is an `alertdialog` opened with `disableClose`,
  * because the alternative to answering is a session in which no checkpoint
  * can push (see `SyncService.pushSnapshot`) — a silent half-state is worse
- * than a question. Both answers are non-destructive on the server: the
- * overwritten blob lands in the server's recovery history (#458).
+ * than a question.
+ *
+ * What happens to the save NOT chosen is said, and only what is true
+ * (Discord report, 2026-12-04: the body promised "the other is kept as a
+ * backup you can ask about" while "Use the cloud save" kept nothing).
+ * "Use the cloud save" leaves this device's save put aside on the device,
+ * when the browser let `SyncService` write it as the question was raised
+ * (`SaveConflict.deviceKept`), and Settings → Save slots downloads it.
+ * "Keep this device's save" forks: the cloud copy it replaces lands in the
+ * server's recent history (#458), which only the Guild can read back.
  */
 @Component({
     selector: 'app-save-conflict-dialog',
@@ -91,6 +99,10 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
             <p class="body">
                 {{ 'save_recovery.conflict.body' | translate }}
             </p>
+            <ul class="outcomes">
+                <li>{{ (deviceKept ? 'save_recovery.conflict.kept_device' : 'save_recovery.conflict.not_kept_device') | translate }}</li>
+                <li>{{ 'save_recovery.conflict.kept_cloud' | translate }}</li>
+            </ul>
 
             <table class="compare">
                 <colgroup>
@@ -146,6 +158,14 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
             .body {
                 margin: 0 0 8px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+
+            /* What becomes of the save not chosen, one line per answer. */
+            .outcomes {
+                margin: 0 0 8px;
+                padding-inline-start: 1.2em;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
@@ -229,7 +249,8 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
                     margin-bottom: var(--ui-space-1, 2px);
                 }
 
-                .body {
+                .body,
+                .outcomes {
                     margin-bottom: var(--ui-space-1, 2px);
                     line-height: 1.25;
                 }
@@ -263,9 +284,10 @@ export class SaveConflictDialogComponent {
      * blob's `savedAt`: `savedAt` is stamped by `buildSaveBlob()` as it
      * assembles the snapshot, so it always reads "just now" and would tell
      * every player their stale device is the fresh one — the exact mistake
-     * this dialog exists to stop.
+     * this dialog exists to stop. `localPlayedAt` is that stamp moved onto
+     * the server's clock (the cloud column's), when this device knows it.
      */
-    protected readonly local = computed(() =>
-        summarise(this.data.local, this.data.local.profile.updatedAt, this.t),
-    );
+    protected readonly local = computed(() => summarise(this.data.local, this.data.localPlayedAt, this.t));
+    /** Whether "Use the cloud save" leaves this device's save put aside (`SaveConflict.deviceKept`). */
+    protected readonly deviceKept = this.data.deviceKept;
 }

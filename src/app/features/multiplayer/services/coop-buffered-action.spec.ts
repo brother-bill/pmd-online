@@ -173,7 +173,7 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
     const engine = new TurnEngine(
         store as never, new EntityGrid(), { getTileAt: () => null } as never,
         adapter,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     // The item effect itself is not under test: the harness only needs to

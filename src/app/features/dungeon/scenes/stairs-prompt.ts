@@ -1,4 +1,5 @@
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { LeaveAnswer } from '../lib/turn-system/turn-engine';
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
 
@@ -11,9 +12,9 @@ type Translate = (key: string, params?: Record<string, unknown>) => string;
  * Its own file, like `leaveMissionPrompt`, so a spec can open the very
  * prompt the dungeon does without booting the scene.
  *
- * `voteSecondsLeft` is for a party's stairs vote (ticket stairs-prompt-party):
- * the note says the team goes on when the vote's timer runs out, whatever
- * this player answers, so Cancel is not read as a veto.
+ * `voteSecondsLeft` is for a party's stairs vote already open (ticket
+ * stairs-prompt-party): the note says the team goes on when the vote's timer
+ * runs out, whatever this player answers, so Cancel is not read as a veto.
  *
  * `defaultTo: 'cancel'`: the floor cannot be come back to, so a press
  * already on its way when the prompt opens lands on the answer that stays
@@ -35,26 +36,28 @@ export function stairsPrompt(t: Translate, voteSecondsLeft?: number): ConfirmDat
 /** What `confirmStairs` needs from the scene. */
 export interface StairsConfirmHost {
     /**
-     * A party is on this floor with us: a teammate stands on it
-     * (`session.isActive()` and `peersOnFloor(floor)` not empty).
+     * Seconds left on the party's stairs vote for THIS floor, or undefined
+     * while none is open (solo, or nobody in the party has taken the stairs).
      */
-    partyOnFloor(): boolean;
+    voteSecondsLeft(): number | undefined;
     /** Open the confirm dialog; resolves with the answer. */
-    confirm(data: ConfirmData): Promise<boolean>;
+    confirm(data: ConfirmData): Promise<LeaveAnswer>;
     readonly t: Translate;
 }
 
 /**
- * The answer to the stairs prompt, as the dungeon wires it.
+ * The answer to the stairs prompt, as the dungeon wires it: solo and in a
+ * party alike (ticket stairs-prompt-party, #5511 part 3).
  *
- * In a party it answers Proceed WITHOUT a dialog, so a party's stairs keep
- * working exactly as before: the step proposes the stairs vote at once
- * (FLOOR_ADVANCED). Asking there is the stairs-prompt-party ticket's to
- * build, with the vote's countdown in the note (`stairsPrompt`'s
- * `voteSecondsLeft`).
+ * In a party, the one rule is that a vote, once proposed, ends with the
+ * whole party on the next floor, and nothing here can withdraw from one:
+ * - no vote open: Proceed proposes it (FLOOR_ADVANCED, as every step did
+ *   before the prompt), and Cancel sends nothing at all, so the player
+ *   stays a live combatant and the party never hears of it;
+ * - a vote open: the note gives its countdown. Proceed is ready; Cancel is
+ *   only "not ready", and the vote's timer pulls this player down with
+ *   everyone else.
  */
-export async function confirmStairs(host: StairsConfirmHost): Promise<boolean> {
-    // Party gate (ticket stairs-prompt-party turns the prompt on here).
-    if (host.partyOnFloor()) return true;
-    return host.confirm(stairsPrompt(host.t));
+export async function confirmStairs(host: StairsConfirmHost): Promise<LeaveAnswer> {
+    return host.confirm(stairsPrompt(host.t, host.voteSecondsLeft()));
 }

@@ -547,8 +547,10 @@ export class PeerGhostLayer {
             this.ghosts.set(peerId, ghost);
             // Destroyed by someone else (the scene's display list), it still
             // leaves the map: the hit test and the walk-up never read it.
+            // The body is already dying here, so it is not destroyed again
+            // (`destroyGhost`'s `bodyDying`).
             onGhostDestroyed(sprites.sprite, () => {
-                if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost);
+                if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost, true);
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
@@ -564,12 +566,24 @@ export class PeerGhostLayer {
         }
     }
 
-    private destroyGhost(peerId: string, ghost: PeerGhost): void {
+    /**
+     * Retire one body. `bodyDying` is the body's own DESTROY event calling
+     * (`onGhostDestroyed`), and then the sprite is left to finish dying.
+     * Phaser emits DESTROY after `Sprite.preDestroy` has dropped `anims` and
+     * before it clears `scene`, the guard against a second call, so
+     * destroying it again from inside the event threw on
+     * `this.anims.destroy()`. When the display list did that at a scene's
+     * shutdown, the throw broke off the shutdown and the handoff with it:
+     * a player who left the Guild Grounds for the Stadium while a peer still
+     * stood on the lawn kept the lawn on screen and never reached the floor
+     * (zosma-party, nightly run 47459928541).
+     */
+    private destroyGhost(peerId: string, ghost: PeerGhost, bodyDying = false): void {
         // Off the map first, so the body's own destroy event finds it gone.
         if (this.ghosts.get(peerId) === ghost) this.ghosts.delete(peerId);
         // Before the sprite dies, so a room reading it in `onDespawn` still can.
         this.opts.onDespawn?.(peerId);
-        ghost.sprite.destroy();
+        if (!bodyDying) ghost.sprite.destroy();
         ghost.shadow.destroy();
         ghost.label.destroy();
     }

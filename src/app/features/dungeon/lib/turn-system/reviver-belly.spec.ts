@@ -92,7 +92,7 @@ describe('a Reviver Seed revive fills the Belly (Explorers of Sky)', () => {
             grid,
             { getTileAt: () => ({ type: 2, roomIndex: 0 }) } as never,
             leader as never,
-            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+            { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
         );
         const tick = () => (engine as unknown as Internal).processPersonalWorldPhase();
         return { engine, grid, leader, tick };

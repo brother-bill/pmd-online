@@ -100,6 +100,7 @@ function fixture() {
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();

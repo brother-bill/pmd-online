@@ -71,6 +71,7 @@ function fixture(actions: EntityAction[]) {
             getStairLocations: () => [],
             getItemLocations: () => [],
             getTrapLocations: () => [],
+            getBuriedItemLocations: () => [],
         } as never,
     );
     // Scheduling is promise-driven; the frame yields and pacing delays are

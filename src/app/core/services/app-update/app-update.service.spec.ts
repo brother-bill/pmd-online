@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { APP_UPDATE_RELOAD, AppUpdateService, browserLabel, isStaleChunkError, type WorkerFailureReport } from './app-update.service';
+import { APP_UPDATE_RELOAD, AppUpdateService, RELOADED_FROM_KEY, browserLabel, isStaleChunkError, type WorkerFailureReport } from './app-update.service';
 import { BuildVersionService } from '../build-version/build-version.service';
+import type { BuildIdentity } from '../build-version/build-identity';
 import { WORKER_FAILED_BUILD_KEY } from './worker-registration';
 
 /**
@@ -34,7 +35,14 @@ function setup(enabled = true) {
         ],
     });
     const service = TestBed.inject(AppUpdateService);
+    // No server by default: a spec that needs one says which build it serves.
+    vi.spyOn(TestBed.inject(BuildVersionService), 'servedBuild').mockResolvedValue(null);
     return { service, versionUpdates, unrecoverable, checkForUpdate, activateUpdate, reload };
+}
+
+/** A served build named by its version only, as a stamp from before `build.main` reads. */
+function byVersion(served: string | null): BuildIdentity | null {
+    return served === null ? null : { version: served, main: null };
 }
 
 const version = { hash: 'abc', appData: undefined };
@@ -63,6 +71,7 @@ describe('AppUpdateService', () => {
     });
     afterEach(() => {
         vi.useRealTimers();
+        sessionStorage.clear();
         Reflect.deleteProperty(navigator, 'serviceWorker');
         Reflect.deleteProperty(window, 'caches');
     });
@@ -83,6 +92,7 @@ describe('AppUpdateService', () => {
         expect(service.prompting()).toBe(false);
 
         versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'def' } });
+        await settle();
         expect(service.prompting()).toBe(true);
         expect(reload).not.toHaveBeenCalled();
 
@@ -90,6 +100,7 @@ describe('AppUpdateService', () => {
         expect(service.prompting()).toBe(false);
         // A newer deploy asks again.
         versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'ghi' } });
+        await settle();
         expect(service.prompting()).toBe(true);
         await service.reload();
         expect(reload).toHaveBeenCalledTimes(1);
@@ -110,10 +121,10 @@ describe('AppUpdateService', () => {
             const build = TestBed.inject(BuildVersionService);
             vi.spyOn(build, 'version').mockReturnValue(booted);
             vi.spyOn(build, 'load').mockResolvedValue();
-            const servedVersion = vi.spyOn(build, 'servedVersion').mockResolvedValue(served);
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockResolvedValue(byVersion(served));
             const reports: WorkerFailureReport[] = [];
             made.service.reportWorkerFailuresTo(report => reports.push(report));
-            return { ...made, servedVersion, reports };
+            return { ...made, servedBuild, reports };
         }
 
         it('on the newest build: no prompt, the worker and its caches gone, the build remembered, one report', async () => {
@@ -245,7 +256,7 @@ describe('AppUpdateService', () => {
             const build = TestBed.inject(BuildVersionService);
             vi.spyOn(build, 'version').mockReturnValue(NEWEST);
             vi.spyOn(build, 'load').mockResolvedValue();
-            vi.spyOn(build, 'servedVersion').mockResolvedValue(NEWEST);
+            vi.spyOn(build, 'servedBuild').mockResolvedValue(byVersion(NEWEST));
             made.service.reportWorkerFailuresTo(() => {
                 throw new Error('tracker down');
             });
@@ -267,7 +278,7 @@ describe('AppUpdateService', () => {
                 const made = setup();
                 const build = TestBed.inject(BuildVersionService);
                 vi.spyOn(build, 'version').mockReturnValue(NEWEST);
-                vi.spyOn(build, 'servedVersion').mockResolvedValue(NEWEST);
+                vi.spyOn(build, 'servedBuild').mockResolvedValue(byVersion(NEWEST));
                 made.service.start();
                 made.versionUpdates.next({ type: 'VERSION_INSTALLATION_FAILED', version, error: 'QuotaExceededError' });
                 await settle();
@@ -349,8 +360,8 @@ describe('AppUpdateService', () => {
             const made = setup(enabled);
             const build = TestBed.inject(BuildVersionService);
             vi.spyOn(build, 'version').mockReturnValue(booted);
-            const servedVersion = vi.spyOn(build, 'servedVersion').mockResolvedValue(served);
-            return { ...made, servedVersion };
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockResolvedValue(byVersion(served));
+            return { ...made, servedBuild };
         }
 
         it('reads every engine\'s wording, and nothing else', () => {
@@ -384,16 +395,169 @@ describe('AppUpdateService', () => {
             TestBed.resetTestingModule();
             const dev = withBuilds('dev', '2026.11.30+0000000');
             await dev.service.chunkFailed();
-            expect(dev.servedVersion).not.toHaveBeenCalled();
+            expect(dev.servedBuild).not.toHaveBeenCalled();
             expect(dev.service.prompting()).toBe(false);
         });
 
         it('a burst of failed chunks asks the server once, and a later failure asks again', async () => {
-            const { service, servedVersion } = withBuilds('a', 'a');
+            const { service, servedBuild } = withBuilds('a', 'a');
             await Promise.all([service.chunkFailed(), service.chunkFailed(), service.chunkFailed()]);
-            expect(servedVersion).toHaveBeenCalledOnce();
+            expect(servedBuild).toHaveBeenCalledOnce();
             await service.chunkFailed();
-            expect(servedVersion).toHaveBeenCalledTimes(2);
+            expect(servedBuild).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('the running bundle against the served one (Discord report 2026-12-02: Reload on the newest build)', () => {
+        const OLD_MAIN = 'main-OLD00000.js';
+        const NEW_MAIN = 'main-NEW11111.js';
+        const NEWEST = '2026.12.04+2589b43';
+
+        /**
+         * A tab running `running` (its own main bundle; the version is the
+         * server's answer at boot, which a tab from the worker's cache also
+         * reads as the newest), against a server serving `served`.
+         */
+        function onBundles(running: string | null, served: BuildIdentity | null, options: { controlled?: boolean } = {}) {
+            if (options.controlled) {
+                Object.defineProperty(navigator, 'serviceWorker', {
+                    configurable: true,
+                    value: { controller: {}, getRegistrations: async () => [{ unregister }] },
+                });
+            }
+            const made = setup();
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue(NEWEST);
+            vi.spyOn(build, 'load').mockResolvedValue();
+            vi.spyOn(build, 'runningMain').mockReturnValue(running);
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockResolvedValue(served);
+            return { ...made, servedBuild };
+        }
+
+        const ready = { type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'def' } } as const;
+
+        it('a ready version whose main bundle is the one this tab runs puts nothing up', async () => {
+            // ngsw.json carries a timestamp, so a rebuild of the same code is a "new version" to the worker.
+            const { service, versionUpdates } = onBundles(NEW_MAIN, { version: '2026.12.05+0000000', main: NEW_MAIN });
+            service.start();
+            versionUpdates.next(ready);
+            await settle();
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('a tab the worker served from its cache is asked, though it read the newest version string at boot', async () => {
+            const { service, versionUpdates } = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
+            service.start();
+            versionUpdates.next(ready);
+            await settle();
+            expect(service.prompting()).toBe(true);
+        });
+
+        it('a ready version is still offered when the server cannot say, or names no bundle', async () => {
+            const offline = onBundles(OLD_MAIN, null);
+            offline.service.start();
+            offline.versionUpdates.next(ready);
+            await settle();
+            expect(offline.service.prompting()).toBe(true);
+
+            // Equal version strings alone are not proof: a cached tab reads the server's at boot.
+            TestBed.resetTestingModule();
+            const unstamped = onBundles(OLD_MAIN, { version: NEWEST, main: null });
+            unstamped.service.start();
+            unstamped.versionUpdates.next(ready);
+            await settle();
+            expect(unstamped.service.prompting()).toBe(true);
+        });
+
+        it('a missing chunk on a cached tab offers the update; on the newest bundle it is the network', async () => {
+            const cached = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN });
+            await cached.service.chunkFailed();
+            expect(cached.service.prompting()).toBe(true);
+
+            TestBed.resetTestingModule();
+            const newest = onBundles(NEW_MAIN, { version: '2026.12.05+0000000', main: NEW_MAIN });
+            await newest.service.chunkFailed();
+            expect(newest.service.prompting()).toBe(false);
+        });
+
+        it('a dropped worker on the newest bundle puts nothing up, even for a tab it answered', async () => {
+            const { service, unrecoverable } = onBundles(NEW_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
+            service.start();
+            unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'missing chunk' });
+            await settle();
+            expect(unregister).toHaveBeenCalled();
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('a dropped worker under an older bundle asks once; a tab that came back from that worker is not asked again', async () => {
+            const first = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
+            first.service.start();
+            first.unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'missing chunk' });
+            await settle();
+            expect(first.service.prompting()).toBe(true);
+
+            TestBed.resetTestingModule();
+            const again = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
+            again.service.start();
+            again.unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'missing chunk' });
+            await settle();
+            expect(again.service.prompting()).toBe(false);
+        });
+
+        describe('one reload clears it', () => {
+            it('Reload notes the bundle it leaves', async () => {
+                const { service, versionUpdates, reload } = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN });
+                service.start();
+                versionUpdates.next(ready);
+                await settle();
+                await service.reload();
+                expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBe(OLD_MAIN);
+                expect(reload).toHaveBeenCalledOnce();
+            });
+
+            it('a page that comes back on that bundle never asks again, and the worker that served it goes', async () => {
+                sessionStorage.setItem(RELOADED_FROM_KEY, OLD_MAIN);
+                const { service, versionUpdates, checkForUpdate } = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
+                service.start();
+                versionUpdates.next(ready);
+                await settle();
+                expect(service.prompting()).toBe(false);
+                expect(unregister).toHaveBeenCalledTimes(1);
+                expect(deleteCache.mock.calls.map(([name]) => name)).toEqual(['ngsw:/:db:control', 'ngsw:/:1:assets:app:cache']);
+
+                // Nor from a missing chunk, nor a second ready version; and no more checks on a worker that is gone.
+                await service.chunkFailed();
+                versionUpdates.next(ready);
+                await settle();
+                expect(service.prompting()).toBe(false);
+                expect(unregister).toHaveBeenCalledTimes(1);
+                const checks = checkForUpdate.mock.calls.length;
+                await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+                expect(checkForUpdate).toHaveBeenCalledTimes(checks);
+                // Still noted, so a further reload onto it stays quiet too.
+                expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBe(OLD_MAIN);
+            });
+
+            it('a page that came back on another bundle forgets the note and asks again for a newer deploy', async () => {
+                sessionStorage.setItem(RELOADED_FROM_KEY, OLD_MAIN);
+                const { service, versionUpdates } = onBundles(NEW_MAIN, { version: '2026.12.05+0000000', main: 'main-NEXT2222.js' });
+                service.start();
+                versionUpdates.next(ready);
+                await settle();
+                expect(service.prompting()).toBe(true);
+                expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBeNull();
+                expect(unregister).not.toHaveBeenCalled();
+            });
+
+            it('a page that cannot name its bundle notes nothing and is never held back', async () => {
+                const { service, versionUpdates } = onBundles(null, { version: NEWEST, main: NEW_MAIN });
+                service.start();
+                versionUpdates.next(ready);
+                await settle();
+                await service.reload();
+                expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBeNull();
+                expect(service.prompting()).toBe(true);
+            });
         });
     });
 });

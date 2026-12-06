@@ -154,5 +154,17 @@
  *     field against v9, only the new `buried` field moved: terrain, stairs,
  *     spawn tiles, floor items, traps and the gameplay stream are identical.
  *     A rescue code promises the floor's loot, buried loot included.
+ *
+ * 11 — Poké rewards scale with dungeon level (owner, 2026-12-04, player
+ *     feedback against farming Tiny Woods). A pile is now
+ *     `moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1))`
+ *     (`moneyPileCenter`), not 15 + 6·DL, so every pile's AMOUNT moved
+ *     (lower in the early dungeons, a little higher deep in the long ones).
+ *     It draws exactly as before: comparing the pinned floors field by
+ *     field, only the `poke_money` counts in `items` moved (Tiny Woods and
+ *     Sky Tower); tiles, item identities, traps, spawn tiles and the rng
+ *     stream are identical. Buried piles roll on the same curve on their
+ *     own stream. A v10 code's floor promised other sums of money on the
+ *     same squares.
  */
-export const GENERATOR_VERSION = 10;
+export const GENERATOR_VERSION = 11;

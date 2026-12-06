@@ -173,6 +173,12 @@ export interface DungeonTurnState {
      *  reaches this list once the player has actually seen it. */
     minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
+    /**
+     * Items still buried in this floor's walls (`getBuriedItemLocations`).
+     * Every one, whatever the leader holds: the minimap draws them only
+     * when the leader's reveals include `buried` (X-Ray Specs).
+     */
+    minimapBuried: { x: number; y: number }[];
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
     terrainData: number[][] | null;
@@ -350,6 +356,7 @@ const initialState: DungeonTurnState = {
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
@@ -461,6 +468,7 @@ export const DungeonTurnStore = signalStore(
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
+    minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
@@ -585,11 +593,13 @@ export const DungeonTurnStore = signalStore(
             stairs: MinimapStair[],
             items: { x: number; y: number }[],
             traps: MinimapTrap[] = [],
+            buried: { x: number; y: number }[] = [],
         ) {
             patchState(store, {
                 minimapStairs: stairs,
                 minimapItems: items,
                 minimapTraps: traps,
+                minimapBuried: buried,
             });
         },
         setGroundMenuOpen(open: boolean) {
@@ -1047,6 +1057,7 @@ export const DungeonTurnStore = signalStore(
                 // changes" a promise rather than an accident of timing.
                 minimapStairs: [] as MinimapStair[],
                 minimapItems: [] as { x: number; y: number }[],
+                minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,

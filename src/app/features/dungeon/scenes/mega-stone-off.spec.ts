@@ -3,15 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 import { DungeonScene } from './dungeon.scene';
-import { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
+import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-stats-factory';
 import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { PartyCarry } from '../lib/turn-system/leader-switch';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { megaFormeByName } from '../../../shared/lib/pokemon-data';
-import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 
 /**
  * Taking the Mega Stone off ends the Mega form at once (player report
@@ -74,7 +74,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         playerAdapter: adapter,
         leaderEntry,
-        leaderMegaActive: false,
+        leaderMega: undefined,
         currentPokemonId: String(leaderEntry.dexNo).padStart(4, '0'),
         player: { swapVisual },
         pokemonLoader: { loadPokemon },
@@ -84,7 +84,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
         // The new driver is not under test here; the walker's swap is.
         leaderDriver: () => ({ name: 'driver' }),
     }) as DungeonScene;
-    const state = scene as unknown as { leaderMegaActive: boolean; leaderEntry: PmdRosterEntry };
+    const state = scene as unknown as { leaderMega?: MegaForme; leaderEntry: PmdRosterEntry };
     return { scene, adapter, state, loadPokemon, swapVisual, addMessage, manager };
 }
 
@@ -108,7 +108,7 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
         give(h, 'oran_berry');
 
         expect(h.adapter.megaForme).toBeUndefined();
-        expect(h.state.leaderMegaActive).toBe(false);
+        expect(h.state.leaderMega).toBeUndefined();
         expect(h.adapter.stats).toEqual(before);
         expect(h.adapter.stats.types).toEqual(['Fire', 'Flying']);
         expect(h.adapter.stats.ability).toBe(createEntityStats('Charizard', 30).ability);
@@ -161,7 +161,7 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
         give(h, 'oran_berry');
 
         expect(h.adapter.megaForme).toBe('Mega');
-        expect(h.state.leaderMegaActive).toBe(true);
+        expect(h.state.leaderMega?.megaSpecies).toBe('Rayquaza-Mega');
         expect(h.adapter.stats).toEqual(mega);
     });
 
@@ -203,91 +203,122 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
     });
 });
 
-describe('an ally: it enters Mega holding its stone, and the stone coming off ends it', () => {
-    async function allyBody() {
-        const manifest = makeSpriteManifest(['Idle', 'Walk', 'Attack', 'Hurt'], { id: '0006', name: 'Charizard' });
-        const fake = fakePhaserScene(manifest);
-        // The fake's tweens finish inline, so there is never one to kill.
-        Object.assign(fake.scene, { cameras: { main: undefined } });
-        Object.assign(fake.scene.tweens, { killTweensOf: vi.fn() });
-        const manager = new PokemonSpriteManager(fake.scene, '0006');
-        manager.preloadManifest();
-        fake.scene.load.start();
-        await manager.initialize();
-        return { fake, manager };
+describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-12-04)', () => {
+    /** A stand-in scene that runs the real `spawnAllyEntity` (as `item-lifecycle-claims.spec.ts`). */
+    function allyScene() {
+        vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockReturnValue([]);
+        vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockReturnValue({ sprite: {}, shadow: {} } as never);
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        const loadPokemon = vi.fn(async () => ({}));
+        const addMessage = vi.fn();
+        const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            entityGrid: new EntityGrid(),
+            allyCarry: new Map<string, PartyCarry>(),
+            allyRoster: new Map(),
+            pokemonLoader: { loadPokemon },
+            appearance: { get: async () => [] },
+            session: { isActive: () => false },
+            playerAdapter: { id: 'player', stats: createEntityStats('Pikachu', 20), moves: ['Thunder Shock'] },
+            dungeonTurnStore: { addMessage },
+        }) as unknown as { entityGrid: EntityGrid; allyCarry: Map<string, PartyCarry> };
+        return { scene, loadPokemon, addMessage };
     }
 
-    it('a take: base stats and forme at once, and a new body drawn on the same tile', async () => {
-        const { fake, manager } = await allyBody();
-        const rosterEntry = entry({ id: 'ally-1', partySlot: 1 });
-        const megaSpecies = megaFormeByName('Charizard', 'Mega-X')!.megaSpecies;
-        const ally = new EnemyEntity(
-            'ally-1', 'Charizard', '0006', { x: 4, y: 5 }, fake.scene,
-            new PMDAnimationDriver(fake.scene, manager),
-            createRosterStats(rosterEntry, megaSpecies), ['Ember'],
-        );
-        ally.isAlly = true;
-        ally.megaForme = 'Mega-X';
-        ally.heldItem = null; // the engine has taken it
-        const oldBody = fake.sprites[fake.sprites.length - 1];
-        const addMessage = vi.fn();
-        const loadPokemon = vi.fn(async () => manager);
-        const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            // The ally's new driver draws on the scene it is given.
-            ...(fake.scene as object),
-            playerAdapter: { id: 'player' },
-            entityGrid: { getAllAllies: () => [ally] },
-            allyRoster: new Map([['ally-1', { ...rosterEntry, heldItem: null }]]),
-            pokemonLoader: { loadPokemon },
-            dungeonTurnStore: { addMessage },
-            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
-        }) as DungeonScene;
+    const allyEntry = () => entry({ id: 'ally-1', partySlot: 1 });
 
-        method('endMegaIfStoneGone').call(scene, 'ally-1');
+    it('holding its own stone, it spawns in its base forme: base stats, types, ability and sprite', async () => {
+        const { scene, loadPokemon } = allyScene();
 
+        await method('spawnAllyEntity').call(scene, allyEntry(), { x: 1, y: 1 });
+
+        const ally = scene.entityGrid.getAllAllies()[0] as EnemyEntity;
         expect(ally.megaForme).toBeUndefined();
-        expect(ally.stats).toEqual(createRosterStats(rosterEntry));
-        expect(addMessage).toHaveBeenCalledWith('dungeon.log.combat.mega-ended', {
-            name: 'Charizard',
-            forme: 'Mega Charizard X',
-        });
-        await vi.waitFor(() => expect(oldBody.scene).toBeFalsy());
+        expect(ally.heldItem).toBe('charizardite_x');
+        expect(ally.stats.types).toEqual(['Fire', 'Flying']);
+        expect(ally.stats.ability).toBe(createRosterStats(allyEntry()).ability);
+        expect(ally.stats.atk).toBe(createRosterStats(allyEntry()).atk);
         expect(loadPokemon).toHaveBeenCalledWith(
-            scene,
-            '0006', 'Charizard', expect.not.objectContaining({ mega: expect.anything() }),
+            scene, '0006', 'Charizard', expect.not.objectContaining({ mega: expect.anything() }),
         );
-        const newBody = fake.sprites[fake.sprites.length - 1];
-        expect(newBody).not.toBe(oldBody);
-        expect(newBody.scene).toBeTruthy();
-        expect({ x: newBody.x, y: newBody.y }).toEqual({ x: oldBody.x, y: oldBody.y });
     });
 
-    it('a stone handed over mid-run: Mega from the next floor, on Mega stats', () => {
-        const rosterEntry = entry({ id: 'ally-1', partySlot: 1 });
-        // Carried in the base forme: the stone was handed over on this floor.
-        const carry: PartyCarry = { stats: createRosterStats(rosterEntry), moves: ['Ember'] };
-        const mega = megaFormeByName('Charizard', 'Mega-X');
-        const scene = Object.create(DungeonScene.prototype) as DungeonScene;
+    it('a stone handed over mid-run changes nothing on the next floor', async () => {
+        const { scene } = allyScene();
+        await method('spawnAllyEntity').call(scene, entry({ id: 'ally-1', partySlot: 1, heldItem: null }), { x: 1, y: 1 });
+        scene.entityGrid.getAllAllies()[0].heldItem = 'charizardite_x';
+        method('captureCarryOver').call(scene);
+        scene.entityGrid = new EntityGrid();
 
-        const stats = method('carriedAllyStats').call(scene, rosterEntry, carry, mega) as EntityStats;
+        await method('spawnAllyEntity').call(scene, allyEntry(), { x: 1, y: 1 });
 
-        expect(stats.types).toEqual(['Fire', 'Dragon']);
-        const expected = createRosterStats(rosterEntry, mega!.megaSpecies);
+        const ally = scene.entityGrid.getAllAllies()[0] as EnemyEntity;
+        expect(ally.megaForme).toBeUndefined();
+        expect(ally.stats.types).toEqual(['Fire', 'Flying']);
+    });
+
+    it("an ally's held item changing is none of the stone-off handler's business", () => {
+        const { scene, addMessage } = allyScene();
+        method('endMegaIfStoneGone').call(scene, 'ally-1');
+        expect(addMessage).not.toHaveBeenCalled();
+    });
+
+    it('a Mega leader demoted by a leader switch comes back as an ally in its base forme, on base stats', async () => {
+        const { scene } = allyScene();
+        const rosterEntry = allyEntry();
+        const mega = megaFormeByName('Charizard', 'Mega-X')!;
+        // The old leader's carry, handed over by `repointPartyCarry`.
+        scene.allyCarry.set('ally-1', {
+            stats: createRosterStats(rosterEntry, mega.megaSpecies),
+            moves: ['Ember'],
+            megaForme: 'Mega-X',
+        });
+
+        await method('spawnAllyEntity').call(scene, rosterEntry, { x: 1, y: 1 });
+
+        const ally = scene.entityGrid.getAllAllies()[0] as EnemyEntity;
+        expect(ally.megaForme).toBeUndefined();
+        expect(ally.stats.types).toEqual(['Fire', 'Flying']);
+        const base = createRosterStats(rosterEntry);
         for (const key of ['maxHp', 'atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
-            expect(stats[key]).toBe(expected[key]);
+            expect(ally.stats[key]).toBe(base[key]);
         }
     });
 
-    it('the same forme as the carry is the carry as it was', () => {
-        const rosterEntry = entry({ id: 'ally-1', partySlot: 1 });
-        const mega = megaFormeByName('Charizard', 'Mega-X');
-        const carry: PartyCarry = {
-            stats: createRosterStats(rosterEntry, mega!.megaSpecies),
-            moves: ['Ember'],
-            megaForme: 'Mega-X',
-        };
+    it("the leader's carry records the forme its stats were built in, so a switch can undo it", async () => {
+        const h = leaderScene(entry());
+        await method('megaEvolveLeader').call(h.scene);
+        Object.assign(h.scene, { allyCarry: new Map(), entityGrid: new EntityGrid() });
+
+        method('captureCarryOver').call(h.scene);
+
+        const carry = (h.scene as unknown as { carryOver: PartyCarry }).carryOver;
+        expect(carry.megaForme).toBe('Mega-X');
+        expect(carry.stats.types).toEqual(['Fire', 'Dragon']);
+    });
+
+    it('a leader switch hands on no Mega: the new leader has not Mega Evolved', async () => {
+        const h = leaderScene(entry());
+        await method('megaEvolveLeader').call(h.scene);
+        expect(h.state.leaderMega?.forme).toBe('Mega-X');
+        const promoted = entry({ id: 'ally-1', species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' });
+        Object.assign(h.scene, {
+            saveService: { setLeader: vi.fn(async () => undefined), getLeader: vi.fn(async () => promoted) },
+            session: { reannounceIdentity: vi.fn(async () => undefined) },
+        });
+        const host = method('leaderSwitchHost').call(h.scene) as { promoteInRoster(id: string): Promise<void> };
+
+        await host.promoteInRoster('ally-1');
+
+        expect(h.state.leaderMega).toBeUndefined();
+        expect(method('resolveLeaderMega').call(h.scene)).toBeUndefined();
+    });
+
+    it('a base carry is the carry as it was', () => {
+        const rosterEntry = allyEntry();
+        const carry: PartyCarry = { stats: createRosterStats(rosterEntry), moves: ['Ember'] };
         const scene = Object.create(DungeonScene.prototype) as DungeonScene;
-        const stats = method('carriedAllyStats').call(scene, rosterEntry, carry, mega) as EntityStats;
+        const stats = method('carriedAllyStats').call(scene, rosterEntry, carry) as EntityStats;
         expect(stats.atk).toBe(carry.stats.atk);
         expect(stats.types).toEqual(carry.stats.types);
     });

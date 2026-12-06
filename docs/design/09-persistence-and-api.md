@@ -158,6 +158,24 @@ keeps the client and api-time consuming identical schema + seed logic.
 - On app start: quiz scene is skipped whenever `quizCompletedAt` exists
   (guest: local profile; logged-in: synced profile — so a returning user on
   a fresh device goes straight to the hub after login + restore).
+  - **The title's Play waits for that restore** (Discord #feedback,
+    2026-12-04: signing in on a second device started the quiz). While an
+    account session is signed in or still being restored, and its reconcile
+    has had no answer from the server, Play shows "Loading your save…" and
+    routes only once it has, from the save as it then reads
+    (`SyncService.readyForPlay`, joining the reconcile in flight, never a
+    second pull). No answer within `SAVE_SYNC.playWaitMs` (8 s), or an
+    error: a device with a game of its own plays it as before, and a device
+    with a new save is offered Play offline or Try again. A new game played
+    offline stays unowned and never replaces a cloud save with progress
+    (`freshOverMature`).
+  - **A save is never imported under a running scene.** A restore that
+    lands past the title (the quiz after Play offline, a guest signing in
+    from the quiz or the beach, an admin's restore mid-session) reloads the
+    page into the restored save, with the restore's banner line parked to be
+    said after the reload, and nothing is pushed in between
+    (`SyncService.reloadIfRestoredInPlay`). A guest's run is replaced whole
+    by the account's save, never merged into it.
 - Quiz is repeatable forever from the hub quiz tent (doc 08 §6) — retakes
   add a new starter to the roster, never reset `quizCompletedAt`.
 
