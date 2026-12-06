@@ -5,9 +5,11 @@ import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
+    counterEffect,
     explosionDamage,
     getMoveMechanics,
     hpCostAmount,
+    isStoringMove,
     getPMDMove,
     moveDamageRule,
     MovePowerError,
@@ -19,6 +21,8 @@ import {
     strikeDamageFactor,
     stageToMultiplier,
     pmdGenerations,
+    REACTIVE_STATE_RULES,
+    REACTIVE_STATES,
 } from '../../../../shared/lib/pokemon-data';
 import type {
     MoveExplosion,
@@ -114,9 +118,7 @@ import {
     AURORA_VEIL_MOVE,
     BEAT_UP_MOVE,
     BELLY_DRUM_MOVE,
-    BIDE_MOVE,
     BLOW_AWAY_MOVES,
-    COMEUPPANCE_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
     DEFOG_CLEARS,
@@ -369,7 +371,7 @@ function noteDamageTaken(
     const memory = { ...target.stats.lastDamageTaken };
     if (category === 'Physical') memory.physical = damage;
     if (category === 'Special') memory.special = damage;
-    if (target.stats.charging?.moveName === BIDE_MOVE) memory.bide = (memory.bide ?? 0) + damage;
+    if (isStoringMove(target.stats.charging?.moveName)) memory.bide = (memory.bide ?? 0) + damage;
     target.stats.lastDamageTaken = memory;
 }
 
@@ -570,16 +572,19 @@ export class CombatResolver {
             }
         }
 
-        // The four EoS effects that are not a hit on the tiles in range
-        // (move-support.ts), branched before range resolution for that
-        // reason. Counter, Mirror Coat and Metal Burst are not here: they
-        // are reactive STATES the user puts on itself, so they ride the
-        // defensive-state branch below.
-        if (moveName === COMEUPPANCE_MOVE) {
-            return [this.resolveComeuppance(attacker, action, moveData, context)];
+        // The EoS effects that are not a hit on the tiles in range, branched
+        // before range resolution for that reason. The Bide wait (Bide,
+        // Revenge, Avalanche) and Comeuppance's payback are the counter
+        // rule's (`move-rules/counter.ts`); Beat Up and Fling are named in
+        // move-support.ts. The reactive states (Counter, Payback, Mirror
+        // Coat, Metal Burst) are STATES the user puts on itself, so they
+        // ride the defensive-state branch below.
+        const counter = counterEffect(moveName);
+        if (counter?.kind === 'payback') {
+            return [this.resolveComeuppance(attacker, action, moveName, counter.scalar, moveData, context)];
         }
-        if (moveName === BIDE_MOVE) {
-            return [this.resolveBide(attacker, action, moveData, context)];
+        if (counter?.kind === 'store') {
+            return [this.resolveBide(attacker, action, moveName, counter.releaseMultiplier, moveData, context)];
         }
         if (moveName === BEAT_UP_MOVE) {
             return [this.resolveBeatUp(attacker, moveData, context)];
@@ -2573,7 +2578,7 @@ export class CombatResolver {
         // Counter / Mirror Coat / Metal Burst (EoS reactive states): a hit
         // the holder SURVIVES goes back at whoever dealt it.
         if (!targetDefeated) {
-            this.reflectDamage(target, attacker, move?.category, typeless, finalDamage, context);
+            this.reflectDamage(target, attacker, move?.category, finalDamage, context);
         }
 
         // Drain / recoil from the move's mechanics (no-mislabel rule: Absorb
@@ -3793,31 +3798,36 @@ export class CombatResolver {
 
     /**
      * Comeuppance (gen 9, no EoS counterpart): the mainline payback, kept —
-     * `BALANCE.comeuppanceScalar` times the last damage the user took from
+     * the counter rule's `scalar` times the last damage the user took from
      * a move, at the foe in front.
      */
     private static resolveComeuppance(
         attacker: DungeonEntity,
         action: EntityAction,
+        moveName: string,
+        scalar: number,
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        context.addMessage(usedMove(attacker, COMEUPPANCE_MOVE));
+        context.addMessage(usedMove(attacker, moveName));
         // The larger of the two memories stands in for "the last hit": the
         // sheet a party member sends carries only these two.
         const memory = attacker.stats.lastDamageTaken;
         const stored = Math.max(memory?.physical ?? 0, memory?.special ?? 0);
-        const damage = stored > 0 ? Math.max(1, Math.floor(stored * BALANCE.comeuppanceScalar)) : 0;
-        return this.payBack(attacker, COMEUPPANCE_MOVE, action, damage, moveData, context);
+        const damage = stored > 0 ? Math.max(1, Math.floor(stored * scalar)) : 0;
+        return this.payBack(attacker, moveName, action, damage, moveData, context);
     }
 
     /**
-     * Bide (EoS: "waits, then does double any damage it took under Bide
-     * status"). The wait is the engine's two-turn charge: the first use
+     * The Bide wait: Bide, and Revenge and Avalanche, which EoS gives the
+     * same Bide status ("waits, then does double any damage it took under
+     * Bide status"). The wait is the engine's two-turn charge: the first use
      * stands the user still, and every hit it takes until its next turn is
      * added to `lastDamageTaken.bide` (`noteDamageTaken`). The engine then
-     * fires the release, which pays the store back doubled at the foe in
-     * front. A store of nothing is a failed release.
+     * fires the release, which pays the store back times the counter rule's
+     * `releaseMultiplier` at the foe in front. A store of nothing is a
+     * failed release. EoS holds the wait for four turns; this one ends on
+     * the user's next turn.
      *
      * The charge turn logs `dungeon.log.combat.bide-storing`, which is what
      * a party member's own screen reads to know its body is biding (the
@@ -3826,13 +3836,15 @@ export class CombatResolver {
     private static resolveBide(
         attacker: DungeonEntity,
         action: EntityAction,
+        moveName: string,
+        releaseMultiplier: number,
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
         if (!action.chargedRelease) {
-            context.addMessage(usedMove(attacker, BIDE_MOVE));
+            context.addMessage(usedMove(attacker, moveName));
             attacker.stats.charging = {
-                moveName: BIDE_MOVE,
+                moveName,
                 direction: action.direction ?? attacker.direction,
             };
             attacker.stats.lastDamageTaken = { ...attacker.stats.lastDamageTaken, bide: 0 };
@@ -3848,14 +3860,7 @@ export class CombatResolver {
         }
         const { bide: stored = 0, ...rest } = attacker.stats.lastDamageTaken ?? {};
         attacker.stats.lastDamageTaken = rest;
-        return this.payBack(
-            attacker,
-            BIDE_MOVE,
-            action,
-            stored * BALANCE.bideReleaseMultiplier,
-            moveData,
-            context,
-        );
+        return this.payBack(attacker, moveName, action, stored * releaseMultiplier, moveData, context);
     }
 
     /**
@@ -4057,46 +4062,34 @@ export class CombatResolver {
     }
 
     /**
-     * The EoS reactive states, on a hit the holder survived (movelist.txt's
-     * status glossary):
-     *  - Counter returns the same damage from a physical MOVE to its user,
-     *    wherever it stood;
-     *  - Mirror Coat does the same for a special move "used by an enemy in
-     *    direct contact" — an adjacent one;
-     *  - Metal Burst answers moves AND the regular attack, half the damage,
-     *    to an attacker "that made direct contact".
-     * One state answers one hit, in that order. Only a hostile attacker is
-     * answered: confused friendly fire is not something to retaliate for.
+     * The EoS reactive states, on a hit the holder survived, each by its row
+     * in `REACTIVE_STATE_RULES` (`move-rules/counter.ts`):
+     *  - Counter (and Payback, which lays it) returns the same damage from a
+     *    physical move or the regular attack;
+     *  - Mirror Coat does the same for a special move;
+     *  - Metal Burst answers any hit, for half the damage.
+     * Each answers only an attacker next to the holder (EoS: "back to any
+     * adjacent opponents"), so a hit from range goes unanswered. One state
+     * answers one hit, in that order. Only a hostile attacker is answered:
+     * confused friendly fire is not something to retaliate for.
      */
     private static reflectDamage(
         holder: DungeonEntity,
         attacker: DungeonEntity,
         category: string | undefined,
-        typeless: boolean,
         damage: number,
         context: TurnEngineContext,
     ): void {
         if (damage <= 0 || holder.stats.hp <= 0 || attacker.stats.hp <= 0) return;
         if (attacker.id === holder.id || !areHostile(attacker, holder)) return;
-        const adjacent = chebyshev(attacker.position, holder.position) <= 1;
-        let state: 'counter' | 'mirrorCoat' | 'metalBurst' | null = null;
-        let scalar = 0;
-        if (hasStatus(holder, 'counter') && category === 'Physical' && !typeless) {
-            state = 'counter';
-            scalar = BALANCE.counterReflectScalar;
-        } else if (hasStatus(holder, 'mirrorCoat') && category === 'Special' && !typeless && adjacent) {
-            state = 'mirrorCoat';
-            scalar = BALANCE.mirrorCoatReflectScalar;
-        } else if (
-            hasStatus(holder, 'metalBurst') &&
-            (category === 'Physical' || category === 'Special') &&
-            adjacent
-        ) {
-            state = 'metalBurst';
-            scalar = BALANCE.metalBurstReflectScalar;
-        }
+        if (chebyshev(attacker.position, holder.position) > 1) return;
+        if (category !== 'Physical' && category !== 'Special') return;
+        const state = REACTIVE_STATES.find(reactive => {
+            const { answers } = REACTIVE_STATE_RULES[reactive];
+            return hasStatus(holder, reactive) && (answers === 'any' || answers === category);
+        });
         if (!state) return;
-        const amount = Math.max(1, Math.floor(damage * scalar));
+        const amount = Math.max(1, Math.floor(damage * REACTIVE_STATE_RULES[state].reflectScalar));
         context.recordFatalDamage?.(attacker, {
             source: holder.speciesName,
             move: statusNameLine(state),
