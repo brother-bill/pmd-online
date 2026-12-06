@@ -6,6 +6,7 @@ import {
     bandFloorFor,
     bossLevel,
     buriedItemDensityFor,
+    dungeonBossLevel,
     dungeonEnemyLevel,
     dungeonLevel,
     enemyLevelForFloor,
@@ -84,21 +85,30 @@ describe('dungeon registry', () => {
         expect(buriedItemDensityFor(null)).toBe(BALANCE.buriedItemDensity);
     });
 
-    describe('the opening ease (owner 2026-12-02)', () => {
+    describe("the opening ease: Explorers of Sky's first dungeons (owner 2026-12-06)", () => {
         const levels = (index: number) => {
             const def = getDungeonByIndex(index)!;
             return Array.from({ length: def.floors }, (_, i) => dungeonEnemyLevel(def, i + 1));
         };
 
-        it("takes one level off each of Tiny Woods' floors and leaves its boss", () => {
-            expect(levels(1)).toEqual([2, 4, 6]);
+        it("puts Tiny Woods on Beach Cave's Lv 1-2 and its Bidoof pair at Team Skull's Koffing, Lv 6", () => {
+            expect(levels(1)).toEqual([1, 2, 2]);
+            expect(dungeonBossLevel(getDungeonByIndex(1)!)).toBe(6);
             expect(bossLevel(dungeonLevel(1))).toBe(8);
         });
 
-        it('still climbs every floor into the boss', () => {
-            const floors = levels(1);
-            for (let i = 1; i < floors.length; i++) expect(floors[i]).toBeGreaterThan(floors[i - 1]);
-            expect(bossLevel(dungeonLevel(1))).toBeGreaterThan(floors[floors.length - 1]);
+        it("puts Frosty Forest on Drenched Bluff's Lv 3-5 and leaves Mt. Thunder on the ramp, Mt. Bristle's Lv 5-9", () => {
+            expect(levels(2)).toEqual([3, 4, 4, 5]);
+            expect(levels(3)).toEqual([5, 6, 7, 8, 9]);
+            expect(dungeonBossLevel(getDungeonByIndex(2)!)).toBe(bossLevel(dungeonLevel(2)));
+        });
+
+        it('never steps a floor down, and every boss stands above its last floor', () => {
+            for (const index of [1, 2, 3]) {
+                const floors = levels(index);
+                for (let i = 1; i < floors.length; i++) expect(floors[i]).toBeGreaterThanOrEqual(floors[i - 1]);
+                expect(dungeonBossLevel(getDungeonByIndex(index)!)).toBeGreaterThan(floors[floors.length - 1]);
+            }
         });
 
         it('names only dungeons that exist, and never takes a floor below 1 or above the ramp', () => {
@@ -112,18 +122,22 @@ describe('dungeon registry', () => {
                     expect(dungeonEnemyLevel(def, floor)).toBeLessThanOrEqual(ramp);
                 }
             }
+            for (const id of Object.keys(BALANCE.openingBossLevelEase)) expect(getDungeonById(id), id).toBeDefined();
         });
 
-        it("keeps today's curve on every other dungeon, so the next one joins without a cliff", () => {
+        it("keeps today's curve on every other dungeon, and each of the first three opens within a level of the last one's end", () => {
             for (const def of DUNGEON_REGISTRY) {
                 if (def.id in BALANCE.openingFloorLevelEase) continue;
                 for (let floor = 1; floor <= def.floors; floor++) {
                     expect(openingFloorLevelEase(def.id, floor)).toBe(0);
                     expect(dungeonEnemyLevel(def, floor)).toBe(enemyLevelForFloor(dungeonLevel(def.index), floor, def.floors));
                 }
+                if (!(def.id in BALANCE.openingBossLevelEase)) expect(dungeonBossLevel(def)).toBe(bossLevel(dungeonLevel(def.index)));
             }
-            // Frosty Forest still opens no higher than Tiny Woods' last floor: no cliff into the next dungeon.
-            expect(levels(2)[0]).toBeLessThanOrEqual(levels(1)[2]);
+            for (const index of [2, 3]) {
+                const before = levels(index - 1);
+                expect(levels(index)[0] - before[before.length - 1]).toBeLessThanOrEqual(1);
+            }
         });
     });
 

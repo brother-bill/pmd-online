@@ -1335,6 +1335,12 @@ and the partner cannot be marked: in select mode their cells are
 `aria-disabled` with an ⚓, their name says why, and a press says it again in
 the notice line.
 
+*Revised 2026-12-06 (owner):* players could not find release behind Select,
+so one Pokémon is now set free from its cell's menu (the sixth action), and
+**Set free (n)** shows only in select mode. Both paths ask through one
+confirmation that names each Pokémon and its held item, which goes to storage
+(doc 28 §6).
+
 **Unchanged:** the filters (the store's base is now `shelf: 'storage'`, which
 "Clear filters" returns to and the filter count does not count), the sort,
 the Team/Register tabs, the rail in the footer, every action and every save
