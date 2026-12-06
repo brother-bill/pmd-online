@@ -16,10 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
-- **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **46** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
-- **226** carry a risk flag: 77 can chain-disable, 127 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **54** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **33** of them in a way no category ticket under #5461 owns, and **32** are candidates not yet checked against Bulbapedia.
+- **228** carry a risk flag: 78 can chain-disable, 126 can one-shot, 40 reach past walls.
+- **628** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **46** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -29,8 +27,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **Reached by:** `L` level-up learnsets and `E` egg learnsets (species counts), `TM` a disc.
 - **Enemies:** the species whose spawn kit carries it, then bosses and dojo opponents.
 - **Starters by Lv 20:** quiz starters and partners whose level-5 kit or level-up moves through 20 carry it.
-- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO self` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); `KO fixed`, `KO one-hit` or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
-- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO fixed`, `KO one-hit`, `KO self`, `KO reflected` (one use sends back at least the whole hit its user survived: Counter, Payback, Mirror Coat, the Bide wait, Comeuppance), or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
+- **Risk:** `chain <status>` lays a turn-costing state of §5.1; `KO self` is an explosion, which can knock out its own user (every other price stops at 1 HP, §3.16); `KO reflected` (one use sends back at least the whole hit its user survived: Counter, Payback, Mirror Coat, the Bide wait, Comeuppance); `KO fixed`, `KO one-hit` or `KO n% HP` when one use deals more than half a same-level target's HP (Arceus against Arceus, STAB, neutral, top roll, no crit, every strike, at levels 10, 30, 50, 80); `wall room` or `wall floor` reaches bodies by room or floor range.
 - **Check:** for the priority subset only. `same` found no difference; `differs` names who owns the fix; `unchecked` is a damaging move in no category whose dex effect is handled nowhere by name, which plays as plain damage and still wants a Bulbapedia check.
 
 ## Differences
