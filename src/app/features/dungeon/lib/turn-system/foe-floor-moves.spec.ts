@@ -299,6 +299,29 @@ describe('the moves that move bodies (dungeon moves 2/2)', () => {
         expect(foe.position).toEqual({ x: 3, y: 2 });
     });
 
+    it('a landed Dragon Tail hits, then blows the foe down the line into the wall', () => {
+        const { leader, foe, context, messages } = duel();
+        foe.stats.maxHp = 999;
+        foe.stats.hp = 999;
+        const [hit, wall] = cast(leader, 'Dragon Tail', context);
+        expect(hit.hit).toBe(true);
+        expect(hit.damage).toBeGreaterThan(0);
+        expect(foe.position).toEqual({ x: 11, y: 2 });
+        expect(wall).toMatchObject({ hit: true, damage: BALANCE.blowAwayDamage, targetId: foe.id });
+        expect(999 - foe.stats.hp).toBe(hit.damage + BALANCE.blowAwayDamage);
+        expect(messages.some(line => line.includes('was blown away!'))).toBe(true);
+    });
+
+    it('a Dragon Tail that misses blows nobody', () => {
+        const { leader, foe, context } = duel();
+        setGameplayRng(() => 0.999);
+        const before = foe.stats.hp;
+        const results = cast(leader, 'Dragon Tail', context);
+        expect(results.map(result => result.hit)).toEqual([false]);
+        expect(foe.position).toEqual({ x: 3, y: 2 });
+        expect(foe.stats.hp).toBe(before);
+    });
+
     it('Trick Room moves every other Pokémon one travel level', () => {
         const { leader, foe, context } = duel();
         const [result] = cast(leader, 'Trick Room', context);

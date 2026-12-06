@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **738** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **589** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **223** carry a risk flag: 78 can chain-disable, 126 can one-shot, 34 reach past walls.
-- **631** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **631** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **31** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **25** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -46,7 +46,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Crabhammer | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Crabhammer_(move)) |
 | Cross Chop | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Cross_Chop_(move)) |
 | Cross Poison | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Cross_Poison_(move)) |
-| Dragon Tail | plain damage: no blow-away (`BLOW_AWAY_MOVES` does not hold it) | `src/app/features/dungeon/lib/turn-system/move-support.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Dragon_Tail_(move)) |
 | Drill Run | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Drill_Run_(move)) |
 | Ivy Cudgel | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Ivy_Cudgel_(move)) |
 | Karate Chop | high critical-hit ratio ignored; crits at the flat rate (Explorers gives Slash, Karate Chop, Night Slash and Razor Leaf 30%) | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Karate_Chop_(move)) |
@@ -286,7 +285,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Dragon Pulse | ✓ |   | range eos | L51 E20 | Altaria, Appletun, Cyclizar +20; boss: Latias, Naganadel +2 |   |   | same |
 | Dragon Rage | ✓ | fixed-damage | range eos, damage rule override | L27 E6 | Axew, Charizard, Charmander +7 | Axew, Charmander | KO fixed | same |
 | Dragon Rush | ✓ | flinch | range eos, cringe chance eos | L22 E27 | Cyclizar, Deino, Dracovish +13; boss: Guzzlord, Naganadel |   | chain cringe | same |
-| Dragon Tail |  |   |   | L19 E14 | Dipplin, Dracozolt, Jangmo-o |   |   | differs (no category ticket) |
+| Dragon Tail |  |   |   | L19 E14 | Dipplin, Dracozolt, Jangmo-o |   |   | same |
 | Drain Punch | ✓ | recoil-drain | drain eos, range eos | L5 E13 TM | boss: Marshadow |   |   | same |
 | Draining Kiss |  | recoil-drain | drain rule | L20 E1 | Milcery, Spritzee, Swirlix +2; boss: Enamorus |   |   | same |
 | Dream Eater | ✓ | recoil-drain | drain eos, range eos | L16 E5 | Darkrai, Gardevoir, Gastly +9; boss: Darkrai, Lunala |   |   | same |
