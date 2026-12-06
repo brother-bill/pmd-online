@@ -658,8 +658,20 @@ const LOG_STICK_EPSILON_PX = 24;
              * with it. The party column on a floor stops above whatever the
              * log takes (the HUD overlay reads the dock's published reach),
              * so the taller log never sits on a teammate's card.
+             *
+             * It is the FLOOR now (owner 2026-12-06: "taller when the screen
+             * has room"). See $log-share and '.chat-panel.dock-start'.
              */
             $log-height: 240px;
+
+            /*
+             * How much of the canvas box's height the desktop log may take
+             * when the left side has room (owner 2026-12-06). The same 40%
+             * that already capped it on a short window, so the log can be
+             * no taller than it could be before, only taller more often:
+             * 432 px at 1920x1080, against 240.
+             */
+            $log-share: 0.4;
 
             /*
              * The HUD panel's chrome (_dungeon-hud-chrome.scss's panel-frame):
@@ -1502,18 +1514,38 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
             }
 
+            /* On its side the transcript has no cap of its own: it takes the
+               whole room the deck publishes (owner 2026-12-06: "taller when
+               the screen has room"), not the 14em / 36dvh a phone held
+               upright keeps, and the panel still stops at that room. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel.in-dock .chat-log {
+                    max-height: none;
+                }
+            }
+
             /*
-             * ── Bottom-left, at a set height (owner 2026-11-04, 2026-11-10) ─
+             * ── Bottom-left, as tall as the left side has room for ────────
              *
              * "It should be on the bottom left with a scrollwheel and set
-             * height." On a desktop (the dock's start lane, in every scene
-             * since 2026-11-06) the panel is exactly $log-height tall, in
-             * this widget's em (design-em(), above), so it moves with the UI
-             * size, and off a floor the log is the same size it is there.
-             * It matched the bottom bar's height until the owner asked for
-             * a taller log (2026-11-10); its foot still shares the bar's
-             * bottom line, and 40dvh caps it on a short window at a large
-             * UI size. The transcript takes what
+             * height" (owner 2026-11-04), then "taller when the screen has
+             * room: its history is how the player knows what is happening"
+             * (2026-12-06). On a desktop (the dock's start lane, in every
+             * scene since 2026-11-06) the panel is $log-share of the canvas
+             * box's height, held short of the party column's natural foot
+             * on a floor (HUD_PARTY_BLOCK_END_VAR, which the dungeon HUD
+             * publishes; 32 design px leaves the column's drop and its 8px
+             * gap), and never under $log-height, the old set height, in this
+             * widget's em (design-em(), above) and capped at 40dvh as
+             * before. So a team of two leaves the log its whole share, a
+             * full team whose column already runs down the side leaves it
+             * the old 240 design px (that column scrolled under the old log
+             * too), and the party's cards are never pushed into a scroll by
+             * the log. The quick bar and the minimap are not in this lane:
+             * the width below stops at the bar, and the map is top-right.
+             * The box's height is --ui-box-h times --ui-scale (both on
+             * :root, ui-scale.config.ts), the container in screen px.
+             * Its foot still shares the bar's bottom line. The transcript takes what
              * the input row leaves and scrolls (wheel, keys while focused,
              * the thin game scrollbar); the log's name rides the top edge as
              * a gold tab and the fold arrow sits in the corner, so neither
@@ -1554,7 +1586,15 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* '.chat-panel.in-dock' caps the panel at its lane; this
                    one is meant to outgrow the lane (the bar bounds it). */
                 max-width: none;
-                height: min(#{design-em($log-height)}, 40dvh);
+                --chat-box-h: calc(var(--ui-box-h, 1080px) * var(--ui-scale, 1));
+                --chat-dock-h: max(
+                    min(#{design-em($log-height)}, 40dvh),
+                    min(
+                        calc(var(--chat-box-h) * #{$log-share}),
+                        calc(var(--chat-box-h) - var(--hud-party-block-end, 0px) - #{design-em(32px)})
+                    )
+                );
+                height: var(--chat-dock-h);
                 padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
                 gap: design-em(4px);
                 overflow: visible;
@@ -1579,7 +1619,7 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             .chat-panel.dock-start:not(.resting) {
-                min-height: min(#{design-em($log-height)}, 40dvh);
+                min-height: var(--chat-dock-h);
             }
 
             .chat-panel.dock-start .log-head {
@@ -2088,6 +2128,9 @@ export class ChatWidgetComponent {
                     this.toggleHeld = true;
                 }
                 if (event.type !== 'down' || !this.visible() || this.pickerBlocked()) return;
+                // B at rest, with focus left in the panel by a click or a tap:
+                // back to the game, as Escape does (log-only floors included).
+                if (event.action === PAD_ACTIONS.CLOSE && !this.chat.panelOpen() && this.releaseRestingFocus(true)) return;
                 // Log-only: no composer to open or close (SELECT stays the report's).
                 if (this.logOnly()) return;
                 switch (event.action) {
@@ -2168,13 +2211,18 @@ export class ChatWidgetComponent {
         // already gone, and there is no pill to hand it back to.
         // So does a floor turning log-only under an open composer (a party
         // ending on a floor before the induction): there is no footer left.
+        // Untracked writes: setInputFocused READS the gate, and tracked, a
+        // focus on a log-only floor's log re-ran this and dropped the gate it
+        // had just raised.
         effect(() => {
             if (!this.visible() || this.logOnly()) {
-                untracked(() => this.closeHelp(false));
-                this.chat.panelOpen.set(false);
-                this.quickOpen.set(false);
-                this.keyboardOpen.set(false);
-                this.chat.setInputFocused(false);
+                untracked(() => {
+                    this.closeHelp(false);
+                    this.chat.panelOpen.set(false);
+                    this.quickOpen.set(false);
+                    this.keyboardOpen.set(false);
+                    this.chat.setInputFocused(false);
+                });
             }
         });
 
@@ -2318,18 +2366,7 @@ export class ChatWidgetComponent {
                 if (active instanceof HTMLElement && active !== document.body && !panel?.contains(active)) {
                     return;
                 }
-                const canvas = this.scenes.getCurrentScene()?.game.canvas;
-                if (canvas) {
-                    canvas.tabIndex = -1;
-                    canvas.focus({ preventScroll: true });
-                } else {
-                    this.panelBox()?.nativeElement.focus();
-                }
-                // A 3D view hides the Phaser canvas, and a hidden element takes
-                // no focus: the composer would keep it, and with it every key
-                // (Escape for a notice, the walk keys). Let it go instead.
-                const still = document.activeElement;
-                if (still instanceof HTMLElement && still !== panel && panel?.contains(still)) still.blur();
+                this.focusGame(panel, true);
             });
     }
 
@@ -2718,17 +2755,66 @@ export class ChatWidgetComponent {
      * own), and not in any other overlay: a dialog opened over the composer
      * owns its own clicks, and `pickerBlocked` already stands chat down
      * while one is up.
+     *
+     * Composing, a press outside puts the composer away. Resting, it hands
+     * the keys back (owner 2026-12-06, a floor on local1: "clicking the chat
+     * log … focus stuck on it, and the leader cannot move until I press
+     * Escape"). A click on the resting log focuses it (the panel and the log
+     * are click-focusable), and `focusin` raises chat's input gate, which
+     * every scene's movement reads. A press on the game never took that focus
+     * away: Phaser cancels the canvas's mousedown, so the browser moves focus
+     * nowhere, and the gate stayed up until Escape.
      */
     private readonly onDocumentPointerDown = (event: PointerEvent): void => {
-        if (!this.chat.panelOpen() || this.dialogService.hasOpenDialogs()) return;
+        if (this.dialogService.hasOpenDialogs()) return;
         const target = event.composedPath()[0] ?? event.target;
         if (!(target instanceof Node)) return;
         if (this.panelBox()?.nativeElement.contains(target)) return;
         if (this.helpBox()?.nativeElement.contains(target)) return;
         const element = target instanceof Element ? target : target.parentElement;
         if (element?.closest('.cdk-overlay-container')) return;
-        this.closePanel();
+        if (this.chat.panelOpen()) this.closePanel();
+        else this.releaseRestingFocus();
     };
+
+    /**
+     * Resting, focus has no business staying in the panel once the player
+     * has gone back to the game: drop the input gate at once (no grace,
+     * since no key is in flight on a pointer press; the pad's B keeps it, so
+     * the same press never reaches the game) and give focus to the game. A press that lands on another control still moves focus there,
+     * after this, as the browser's own default.
+     *
+     * The dungeon HUD's focus mode is left alone while it owns the log: the
+     * game's canvas taking focus (below) is what ends that mode, so the
+     * HUD's own `focusin` reads it the same way.
+     */
+    private releaseRestingFocus(grace = false): boolean {
+        const panel = this.panelBox()?.nativeElement;
+        const active = document.activeElement;
+        if (!panel || !(active instanceof HTMLElement) || !panel.contains(active)) return false;
+        this.chat.setInputFocused(false, { grace });
+        this.focusGame(panel);
+        return true;
+    }
+
+    /**
+     * Focus on the game: the Phaser canvas, so Space and Enter act on the
+     * game. A 3D view hides that canvas, and a hidden element takes no
+     * focus, so whatever in the panel still holds it lets go instead (the
+     * composer would otherwise keep every key: Escape for a notice, the
+     * walk keys).
+     */
+    private focusGame(panel: HTMLElement | undefined, fallbackToPanel = false): void {
+        const canvas = this.scenes.getCurrentScene()?.game.canvas;
+        if (canvas) {
+            canvas.tabIndex = -1;
+            canvas.focus({ preventScroll: true });
+        } else if (fallbackToPanel) {
+            panel?.focus();
+        }
+        const still = document.activeElement;
+        if (still instanceof HTMLElement && panel?.contains(still) && !(fallbackToPanel && still === panel)) still.blur();
+    }
 
     /** Wait for the conditional input, and never steal focus from a newer dialog. */
     private focusTalkInput(): void {
