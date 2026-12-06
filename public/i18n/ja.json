@@ -6433,7 +6433,7 @@
             },
             "withdraw": "ひきだす",
             "withdraw-one": "{{item}}を 1つ ひきだす",
-            "withdraw-all": "ぜんぶ ひきだす ×{{count}}",
+            "withdraw-all": "ぜんぶ ひきだす",
             "withdraw-all-aria": "{{item}}を {{count}}こ ひきだす",
             "lists": "倉庫のリスト",
             "bag": "どうぐばこ",

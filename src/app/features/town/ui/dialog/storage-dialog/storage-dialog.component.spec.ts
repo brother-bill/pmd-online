@@ -1182,6 +1182,25 @@ describe('StorageDialogComponent', () => {
             expect(home.querySelectorAll('.sr-only')).toHaveLength(1);
         });
     });
+
+    /**
+     * Withdraw all (owner, 2026-12-06): the pile's total is already in the
+     * pane's heading and on the stepper, so the button just says "Withdraw
+     * all". Its accessible name still carries the count and the item.
+     */
+    it('labels Withdraw all without the count, and reads the count out', async () => {
+        TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+        const el = await render();
+        await openSide(el, 'vault');
+        await openCell(el, 0);
+        const all = actions(el)[1];
+        expect(all.textContent!.trim()).toBe('Withdraw all');
+        expect(all.getAttribute('aria-label')).toBe(
+            logText('story.storage.withdraw-all-aria', { count: 40, item: paneTitle(el) }),
+        );
+        expect(all.getAttribute('aria-label')).toContain('40');
+    });
+
     describe('the storage subsets', () => {
         const ROWS = [
             { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
