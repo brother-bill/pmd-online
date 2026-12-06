@@ -2277,7 +2277,16 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `e88997e1` today. The status moves and side effects taking
+- It is `5782f71e` today. A move's own critical-hit ratio counting in the
+  crit roll (2026-12-06, doc 83's critical-hit rows) moved it from
+  `e88997e1`: a move whose dex `critRatio` is above 1 (Slash, Karate Chop,
+  Night Slash, Razor Leaf, Stone Edge …) crits at `BALANCE.highCritRate`
+  (30%, Explorers' number) instead of 12%, and Wicked Blow and Surging
+  Strikes always crit; still one draw a strike. The probe's Karate Chop and
+  Mega Charizard X's Slash read it. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 2` ("simVersion 5782f71e: 112 rows, 83456 sims, 334 candidates", 89 minutes), and
+  `bank.ve88997e1.json` is gone. §9.5's curve was not re-measured on it.
+- It was `e88997e1` before that. The status moves and side effects taking
   Explorers of Sky's numbers (2026-12-05, #5461's status ticket) moved it
   from `63262338`: a status move rolls its EoS accuracy (Thunder Wave 65,
   Spore 88), a damaging move its EoS status chance (Thunderbolt 15,

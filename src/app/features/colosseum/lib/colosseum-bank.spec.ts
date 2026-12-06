@@ -13,7 +13,7 @@ const C = BALANCE.colosseum;
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
-const SIM_VERSION = 'e88997e1';
+const SIM_VERSION = '5782f71e';
 /**
  * Share of runs whose card repeats no species, and the most any card repeats
  * (the shipped bank, measured, less a margin). 0.97 until bank e88997e1, which
