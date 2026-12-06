@@ -4,6 +4,7 @@ import {
     missionBoardView,
     missionForPickup,
     normaliseMissionDocs,
+    unfinishableEscortJobs,
 } from './mission-status';
 
 /**
@@ -128,5 +129,36 @@ describe('normaliseMissionDocs — load-time repair', () => {
         expect(normaliseMissionDocs([doc('a', { status: 'done' })])).toEqual([
             { id: 'a', from: 'done', to: 'accepted', reason: 'unknown status' },
         ]);
+    });
+});
+
+describe('unfinishableEscortJobs — escorts to floor 1 leave the save (owner ruling 2026-12-04)', () => {
+    const stored = (id: string, over: Partial<Mission>, status = 'accepted') => ({
+        ...doc(id, { status }),
+        missionJson: mission({ id, ...over }) as unknown as Record<string, unknown>,
+    });
+
+    it('names an accepted escort to floor 1, and nothing else', () => {
+        const docs = [
+            stored('escort-b1', { type: 'escort', targetFloor: 1 }),
+            stored('escort-b2', { type: 'escort', targetFloor: 2 }),
+            stored('rescue-b1', { type: 'rescue', targetFloor: 1 }),
+            stored('find-b1', { type: 'find-item', targetFloor: 1 }),
+        ];
+        expect(unfinishableEscortJobs(docs).map(d => d.id)).toEqual(['escort-b1']);
+    });
+
+    it('treats an unknown status as accepted, and keeps a completed or claimed one', () => {
+        const docs = [
+            stored('odd', { type: 'escort', targetFloor: 1 }, 'done'),
+            stored('done', { type: 'escort', targetFloor: 1 }, 'completed'),
+            stored('paid', { type: 'escort', targetFloor: 1 }, 'claimed'),
+        ];
+        expect(unfinishableEscortJobs(docs).map(d => d.id)).toEqual(['odd']);
+    });
+
+    it('leaves a doc whose mission has no numeric floor alone', () => {
+        const broken = { ...doc('broken'), missionJson: { type: 'escort' } };
+        expect(unfinishableEscortJobs([broken])).toEqual([]);
     });
 });
