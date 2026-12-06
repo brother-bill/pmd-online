@@ -2,11 +2,14 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { PlayerCardTarget } from './player-card-target';
 
 /**
- * Where the card stands: the peer's ghost as drawn, in client px, published
- * every frame by the town map while the card is open (`DistrictScene`), the
- * way a room publishes the piece toolbar's anchor
- * (`HomePieceToolbarService.setAnchor`). Null while the ghost is off camera
- * or not drawn (a rebuild after a new leader).
+ * Where the card stands: the walker's box (a peer's ghost, or your own
+ * walker), in client px, published every frame by the town map while the
+ * card is open (`DistrictScene`), the way a room publishes the piece
+ * toolbar's anchor (`HomePieceToolbarService.setAnchor`). The box is the one
+ * drawn when the card opened, carried with the body's position
+ * (`ghostFootprint`), so it moves only when the body does and never with an
+ * animation frame of another size. Null while the ghost is off camera or
+ * not drawn (a rebuild after a new leader).
  */
 export interface PlayerCardAnchor {
     left: number;
@@ -16,10 +19,11 @@ export interface PlayerCardAnchor {
 }
 
 /**
- * How the card was opened: a click or a tap on the ghost (`pointer`), or the
- * walk-up press, a key or the pad (`key`). The card takes focus only for a
- * `key` opening: a pointer player keeps walking with the card beside them,
- * while a keyboard or pad player has no other way into it.
+ * How the card was opened: a click or a tap on a walker (`pointer`), or the
+ * walk-up press, a key, the pad or a menu row (`key`). Either way the card
+ * takes focus and holds the map's movement until it closes (owner
+ * 2026-12-06: a card a pointer player could walk away from shifted with
+ * every step, and WASD walked under it).
  */
 export type PlayerCardOpenedBy = 'pointer' | 'key';
 
@@ -89,13 +93,14 @@ export class PlayerCardService {
     /** Where the card stands, while one is up. */
     readonly anchor = computed(() => (this._target() ? this._anchor() : null));
 
-    private readonly _focused = signal(false);
     /**
-     * The card holds focus: the map stops reading the walker's keys, the
-     * walk-up press and clicks (`DistrictScene.isUiCaptured`), so typing or
-     * pressing in the card never walks the leader.
+     * The card is modal for the map while it is up, wherever focus is: the
+     * map reads no walker key, stick, walk-up press or click walk
+     * (`DistrictScene.isUiCaptured`), and a press on the canvas closes the
+     * card instead of walking (owner 2026-12-06). The same as `isOpen`,
+     * named for what the maps read it for.
      */
-    readonly capturesInput = computed(() => this._target() !== null && this._focused());
+    readonly capturesInput = this.isOpen;
 
     /** The opening map's figure source, for the card up now (own cards only). */
     private figureSource: PlayerCardFigureSource | null = null;
@@ -114,7 +119,6 @@ export class PlayerCardService {
     ): number {
         const opening = this._opening() + 1;
         this._anchor.set(null);
-        this._focused.set(false);
         this._openedBy.set(openedBy);
         this._opensInLook.set(options.editLook === true && !!target.own);
         this._target.set(copyTarget(target));
@@ -166,7 +170,6 @@ export class PlayerCardService {
         if (!this._target()) return;
         this._target.set(null);
         this._anchor.set(null);
-        this._focused.set(false);
         this._opensInLook.set(false);
         this.figureSource = null;
         this.figureDraws++;
@@ -184,11 +187,6 @@ export class PlayerCardService {
         if (opening !== this._opening() || !this._target()) return;
         if (sameAnchor(this._anchor(), anchor)) return;
         this._anchor.set(anchor ? { left: anchor.left, top: anchor.top, right: anchor.right, bottom: anchor.bottom } : null);
-    }
-
-    /** The card component: focus entered (true) or left (false) the card. */
-    setCapturesInput(captures: boolean): void {
-        this._focused.set(captures && this._target() !== null);
     }
 }
 
