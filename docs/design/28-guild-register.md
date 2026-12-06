@@ -638,12 +638,16 @@ market withdrawal of a Pokémon stays in the vault with the line, a raid prize
 stays claimable on the register until space exists. The line names the
 remedy: *set some free at Chansey's desk*.
 
-**Set free** is a first-class action in the team desk and storage dialogs:
-multi-select, a `DialogService.confirm()` that names the count and warns that
-registered Pokémon lose their seal for good, then the local delete (+ the
-server release for registered ones, §4). The hero and partner cast anchors
+**Set free** is a first-class action at the team desk: one Pokémon from its
+cell's menu, several through the select mode. Either way there is one
+confirmation, `ReleaseConfirmDialogComponent` (owner 2026-12-06), which names
+every Pokémon, what it holds and that the item goes to storage, and warns that
+registered Pokémon lose their seal for good. Then the local delete
+(`SaveService.releaseFromRoster`, which banks each held item into storage) and
+the server release for registered ones (§4). The hero and partner cast anchors
 (`heroRosterId`/`partnerRosterId`) cannot be freed — the story needs them
-(doc 13 §13) — and the UI says so instead of hiding the option. Freeing is a
+(doc 13 §13) — nor can the leader (a save always has one), and the UI says so
+instead of hiding the option. Freeing is a
 soft delete on the server (status), a hard delete locally (the RxDB row goes;
 the save is the player's).
 

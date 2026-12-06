@@ -99,6 +99,30 @@ export function speciesGenders(speciesName: string, genNum = 9): readonly ('M' |
     return ['M', 'F'];
 }
 
+/** The last dex number Explorers of Sky has: Arceus, generation 4's end. */
+const EOS_LAST_DEX = 493;
+
+/**
+ * The abilities a dungeon body of this species has, in slot order: one or
+ * two, and BOTH work at once. That is Explorers of Sky's rule: a Pokémon
+ * there carries every ability its species has (an Eevee is Run Away and
+ * Adaptability together), where the main series picks one. Hidden abilities
+ * are not among them (generation 5 brought those, after Explorers of Sky).
+ *
+ * A species Explorers of Sky has (dex 1 to 493) takes generation 4's pair,
+ * which is what that game read: thirteen species have changed since
+ * (Gengar's Levitate became Cursed Body in generation 7, Pelipper gained
+ * Drizzle in generation 5). A later species takes slots 0 and 1 of today's
+ * dex. Unknown species: an empty list.
+ */
+export function eosAbilities(speciesName: string): readonly string[] {
+    const today = gens.get(9).species.get(speciesName);
+    if (!today) return [];
+    const eos = today.num <= EOS_LAST_DEX ? gens.get(4).species.get(speciesName) : undefined;
+    const abilities = (eos ?? today).abilities;
+    return abilities[1] && abilities[1] !== abilities[0] ? [abilities[0], abilities[1]] : [abilities[0]];
+}
+
 export function getPMDSpecies(speciesName: string, genNum = 9): PMDSpeciesInfo | null {
     const gen = gens.get(genNum);
     const species = gen.species.get(speciesName);

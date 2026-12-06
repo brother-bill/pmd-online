@@ -13,16 +13,20 @@ const C = BALANCE.colosseum;
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
-const SIM_VERSION = 'c601aba1';
+const SIM_VERSION = '25b14937';
 /**
  * Share of runs whose card repeats no species, and the most any card repeats
  * (the shipped bank, measured, less a margin). 0.97 until bank e88997e1, which
  * measures 96.3% over these 2000 seeds (the harness's own 5000 exhibition
  * cards: 95.7%, never more than one repeat), because the status ticket's
  * combat change moved which matchups land in each bout's band. The army
- * run's cards still repeat no opponent species at all.
+ * run's cards still repeat no opponent species at all. 0.95 until bank
+ * 25b14937, which measures 93.4% over these 2000 seeds (the harness's 5000
+ * exhibition cards: 92.8%, still never more than one repeat), because a
+ * Pokémon taking both of its abilities (Explorers of Sky) moved which
+ * matchups land in each bout's band again. The army run is unchanged.
  */
-const CARD_CLEAN_SHARE = 0.95;
+const CARD_CLEAN_SHARE = 0.92;
 const CARD_WORST_REPEATS = 2;
 
 const row = (bout: number, id: string, red = 'Rattata', blue = 'Onix') => ({

@@ -2972,7 +2972,10 @@
                 "take_hint": "De vuelta a la mochila",
                 "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
                 "feed": "Dar una Gumi",
-                "feed_hint": "Aumenta el CI"
+                "feed_hint": "Aumenta el CI",
+                "free": "Liberar",
+                "free_hint": "Deja tu equipo para siempre",
+                "free_refused_leader": "Antes, nombra líder a otro Pokémon"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3031,11 +3034,6 @@
             },
             "free": {
                 "anchor_aria": "{{species}} sostiene tu historia y no se puede liberar",
-                "confirm_title": "¿Liberarlos?",
-                "confirm_body": "¿Liberar a {{count}} Pokémon? Dejarán tu equipo para siempre.",
-                "confirm_body_sealed": "¿Liberar a {{count}} Pokémon? {{sealed}} de ellos llevan el sello del gremio, y un Pokémon liberado pierde su sello para siempre: no se puede volver a registrar.",
-                "confirm_yes": "Liberarlos",
-                "confirm_no": "Quedármelos",
                 "done": "{{count}} Pokémon liberados.",
                 "cancelled": "No se ha liberado a nadie.",
                 "refused_hero": "Tu compañero en esta historia no se puede liberar: despertaste en ese cuerpo.",
@@ -3044,7 +3042,9 @@
                 "select_hint": "Modo marcar: pulsa Pokémon para marcarlos y luego Liberar.",
                 "select_on": "Modo marcar activado. Pulsar un Pokémon lo marca para liberarlo.",
                 "select_off": "Modo marcar desactivado. Marcas borradas.",
-                "button_count": "Liberar ({{count}})"
+                "button_count": "Liberar ({{count}})",
+                "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
+                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3095,7 +3095,6 @@
                 "art": "Arte",
                 "summary": "Nv. {{level}} · {{types}} · {{seal}}",
                 "iq": "CI",
-                "iq-skills": "Habilidades de CI",
                 "exp": "Exp.",
                 "weak": "Débil a",
                 "resist": "Resiste",
@@ -3103,7 +3102,6 @@
                 "xp-max": "{{xp}} · nivel máximo",
                 "xp-next": "{{xp}} · faltan {{remaining}} para el Nv. {{level}}",
                 "iq-group": "{{iq}} · Grupo {{group}}",
-                "iq-none": "ninguna aún: dale Gominolas",
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
                 "footer-boss": "reclutado tras vencerlo como jefe"
@@ -3125,6 +3123,20 @@
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
                 "took": "Has recuperado {{item}}."
+            },
+            "release": {
+                "title_one": "¿Liberar a {{species}}?",
+                "title_many": "¿Liberar a {{count}} Pokémon?",
+                "intro_one": "Este Pokémon dejará tu equipo para siempre:",
+                "intro_many": "Estos Pokémon dejarán tu equipo para siempre:",
+                "list_label": "Pokémon que vas a liberar",
+                "row": "{{species}} · Nv {{level}}",
+                "holds": "Lleva {{item}}, que irá al almacén",
+                "holds_nothing": "No lleva nada",
+                "sealed": "Lleva el sello del gremio",
+                "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
+                "yes": "Liberar",
+                "no": "Quedármelo"
             }
         },
         "yard": {
@@ -7542,7 +7554,8 @@
                 "stats": "Características",
                 "stages": "Niveles de características",
                 "speed": "Velocidad de acción",
-                "modifiers": "Modificadores activos"
+                "modifiers": "Modificadores activos",
+                "iq-skills": "Habilidades de CI"
             },
             "stages": {
                 "none": "Todas las características están en su nivel normal."
@@ -7644,7 +7657,7 @@
                 "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
                 "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
                 "muzzled": "No puede comer. La barriga sigue bajando.",
-                "exposed": "Descubierto: ya no atraviesa las paredes.",
+                "exposed": "Descubierto: los movimientos de tipo Normal y Lucha lo alcanzan, y ya no atraviesa las paredes.",
                 "invisible": "Los enemigos no pueden elegirlo como objetivo.",
                 "magnetRise": "Los movimientos de tipo Tierra pasan por debajo.",
                 "whiffer": "Sus movimientos y ataques aciertan solo un {{percent}}% de las veces.",
@@ -7669,7 +7682,10 @@
                 "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon."
             },
-            "vitamin": "+{{amount}} por vitaminas"
+            "vitamin": "+{{amount}} por vitaminas",
+            "iq-skills": {
+                "none": "Aún no tiene habilidades de CI. Dale Gominolas en el mostrador de Chansey para subir su CI."
+            }
         },
         "wiki": {
             "comments": {
@@ -7857,6 +7873,10 @@
                         "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
                         "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
+                        "iron-fist": "Puño Férreo con un puñetazo: ×{{factor}} = {{value}}.",
+                        "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
+                        "sniper": "Francotirador con un golpe crítico: ×{{factor}} = {{value}}.",
+                        "dry-skin": "Piel Seca contra Fuego: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
@@ -17071,6 +17091,7 @@
                 "shield-dust": "¡{{ability}} de {{name}} lo protegió del efecto secundario!",
                 "movement-speed-up": "¡{{ability}} de {{name}} aumentó su velocidad de movimiento!",
                 "hydration": "¡{{ability}} de {{name}} se llevó sus problemas!",
+                "healed-by": "¡{{ability}} de {{name}} le devolvió {{amount}} PS!",
                 "suction-cups": "¡{{ability}} de {{name}} lo mantuvo pegado al suelo!",
                 "sticky-hold": "¡{{name}} tropezó, pero su {{ability}} no soltó nada!",
                 "unburden": "¡{{ability}} de {{name}} aceleró su paso!",

@@ -77,7 +77,7 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
@@ -86,7 +86,9 @@ import {
     abilitySleepAura,
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
-    activeAbility,
+    abilityBlocksIndirectDamage,
+    abilityNamed,
+    hasAbilityMechanic,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -99,7 +101,6 @@ import {
     linksAfterAppend,
     moveSlot,
     normalizeMoveLinks,
-    shareXp,
     toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
@@ -161,6 +162,11 @@ import {
 } from './move-support';
 import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+
+/** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
+function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
+    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksIndirectDamage(entity);
+}
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver } from './range-resolver';
@@ -1778,7 +1784,7 @@ export class TurnEngine implements TurnEngineContext {
                         // swings in one turn.
                         this.addMessage('dungeon.log.ability.strike-again', {
                             name: who(this.playerAdapter),
-                            ability: this.playerAdapter.stats.ability ?? '',
+                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     }
@@ -2285,22 +2291,43 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Absolute Mover: the leader's step onto a breakable wall breaks it
-     * before the step resolves. Only the leader's own step gets here
-     * (`commitPlayerMove`, its main and speed sub-round steps): allies and
-     * the AI plan with `isWalkableFor`, which leaves a breaker's walls solid,
-     * so they follow on foot. A diagonal step's corners were already judged
-     * by `movementCornersClear` as a phaser's are, and only `at` breaks.
-     * Costs `BALANCE.wallBreakBellyCost` (none where the belly clock is off,
-     * the dojo), and a buried item in the wall becomes a floor item there.
+     * Absolute Mover: a party breaker's step onto a breakable wall breaks it
+     * before the step resolves (`breaksInto`). The leader's own step gets
+     * here through `commitPlayerMove` (its main and speed sub-round steps),
+     * an ally's through `commitStep` (owner 2026-12-06: allies break walls
+     * on their follow path rather than phasing), and an ally's `breakWall`
+     * action opens the wall a foe stands in. A diagonal step's corners were
+     * already judged by `movementCornersClear` as a phaser's are, and only
+     * `at` breaks. The leader's break costs `BALANCE.wallBreakBellyCost`
+     * (none where the belly clock is off, the dojo); an ally's costs nothing,
+     * since the store's belly is the leader's and an ally has none of its
+     * own. A buried item in the wall becomes a floor item there either way.
      */
     private breakWallUnder(breaker: DungeonEntity, at: GridPosition): void {
-        if (!this.onWallBroken) return;
-        const tile = this.dataManager.getTileAt(at.x, at.y);
-        if (!tile || !breaksIntoTile(tile.type, traversalOf(breaker.stats), tile.breakable)) return;
-        if (!this.bellyDisabled) this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        if (!this.onWallBroken || !this.breaksInto(breaker, at)) return;
+        if (breaker === this.playerAdapter && !this.bellyDisabled) {
+            this.store.depleteBelly(BALANCE.wallBreakBellyCost);
+        }
         this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
+    }
+
+    /**
+     * Would `entity` break the wall at `pos` by stepping onto it? A
+     * breakable wall, under a local party member (the leader or an ally,
+     * never an enemy, a teammate's mirror or a decoy) whose traversal breaks
+     * walls without phasing them (`breaksIntoTile`). Only roster members
+     * carry IQ skills, so no wild Pokémon ever does.
+     *
+     * Movement only: `canMoveTo` and the corner rule (`movementWallBlocker`)
+     * read it, and an ally's pursuit plans over it. Sight, room checks and
+     * attack reach (`isWalkableFor`, `reachFor`) keep the rock solid.
+     */
+    breaksInto(entity: DungeonEntity, pos: GridPosition): boolean {
+        if (entity.isRemotePeer || entity.isDecoy || isEnemy(entity)) return false;
+        if (!entity.isPlayer && !entity.isAlly) return false;
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        return !!tile && breaksIntoTile(tile.type, traversalOf(entity.stats), tile.breakable);
     }
 
     /**
@@ -2316,6 +2343,7 @@ export class TurnEngine implements TurnEngineContext {
         from: GridPosition,
         to: GridPosition,
     ): { from: GridPosition; to: GridPosition } | undefined {
+        this.breakWallUnder(entity, to);
         const keeper = this.entityGrid.getAt(to);
         if (!keeper || keeper === entity || !swapsPastShopkeeper(entity, keeper)) {
             this.entityGrid.moveEntity(entity, from, to);
@@ -2637,7 +2665,7 @@ export class TurnEngine implements TurnEngineContext {
 
         // The leader. A downed spectator (0 HP) is not chipped again.
         const leader = this.playerAdapter;
-        if (leader.stats.hp > 0 && !weatherChipImmune(leader.stats.types, weather)) {
+        if (leader.stats.hp > 0 && !chipImmune(leader, weather)) {
             moved = true;
             this.recordFatalDamage(leader, {
                 source: weather ? { key: `dungeon.hud.weather.${weather}` } : DEFEAT_SOURCE.weather,
@@ -2658,7 +2686,7 @@ export class TurnEngine implements TurnEngineContext {
         // Local allies, the same chip on the same turn (they were never
         // chipped at all before #5509, while their regen paused for it).
         for (const ally of this.getAllAllies()) {
-            if (ally.stats.hp <= 0 || weatherChipImmune(ally.stats.types, weather)) continue;
+            if (ally.stats.hp <= 0 || chipImmune(ally, weather)) continue;
             moved = true;
             ally.stats.hp -= chip;
             this.addMessage('dungeon.log.weather.buffets-ally', {
@@ -2815,7 +2843,7 @@ export class TurnEngine implements TurnEngineContext {
             // still bled on a teammate's rounds and never healed.
             const chip = BALANCE.damagingWeatherDamage;
             for (const enemy of this.enemies) {
-                if (!weatherChipImmune(enemy.stats.types, weatherTick) && enemy.stats.hp > 0) {
+                if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
                         enemy.stats.hp = 0;
@@ -3931,6 +3959,12 @@ export class TurnEngine implements TurnEngineContext {
             });
         } else if (action.type === 'attack') {
             await this.performEntityAttack(entity, action);
+        } else if (action.type === 'breakWall' && action.targetPosition) {
+            // An ally opening the wall a foe stands in, so its next swing
+            // reaches (owner 2026-12-06). Its turn; the foe stays put.
+            if (action.direction) entity.direction = action.direction;
+            this.breakWallUnder(entity, action.targetPosition);
+            await entity.executeAction(action, this);
         } else if (action.type === 'move' && action.targetPosition && deferMoveAnim) {
             // Grid commits NOW (enemy-batch pattern) — the walk tween is
             // cosmetic, so the caller may let it play out instead of
@@ -3941,6 +3975,8 @@ export class TurnEngine implements TurnEngineContext {
             this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
+            // A step into rock opens it before the walk, not after.
+            if (action.type === 'move' && action.targetPosition) this.breakWallUnder(entity, action.targetPosition);
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
@@ -4320,7 +4356,7 @@ export class TurnEngine implements TurnEngineContext {
         // input. Attacking is untouched, so a held enemy still hits what is
         // in reach (`STATUS_ACTIONS`).
         if (walkBlocker(entity)) return false;
-        if (!this.isWalkableFor(entity, pos)) return false;
+        if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
         // Mission clients are solid (2026-07-15): characters never share a
@@ -4428,9 +4464,9 @@ export class TurnEngine implements TurnEngineContext {
      * Only `walls` moves; a Ghost keeps its water and its lava.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
-     * `canEnterTile`): it breaks a wall only on the leader's own step
-     * (`breakWallUnder`), so every planner that reads this (the AI, an
-     * ally's follow, attack reach) treats rock as rock for it.
+     * `canEnterTile`): it breaks a wall rather than standing in one, so
+     * sight lines, room checks and attack reach treat rock as rock for it.
+     * Its STEPS are `breaksInto`'s (`canMoveTo`, an ally's pursuit).
      */
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -5746,7 +5782,7 @@ export class TurnEngine implements TurnEngineContext {
      * level deep (via the raw StatusEngine) to avoid a chain-recursion loop.
      */
     private applySynchronize(source: DungeonEntity, status: StatusType): void {
-        if (getPMDAbilityMechanic(activeAbility(source))?.kind !== 'synchronize') return;
+        if (!hasAbilityMechanic(source, 'synchronize')) return;
         if (status !== 'burn' && status !== 'poison' && status !== 'badPoison' && status !== 'paralysis') {
             return;
         }
@@ -5782,7 +5818,7 @@ export class TurnEngine implements TurnEngineContext {
             spares?: (entity: DungeonEntity) => boolean;
         } = {},
     ): number {
-        if (getPMDAbilityMechanic(activeAbility(defeated))?.kind !== 'faintExplode') return 0;
+        if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
         const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
         // Damp: its line promises Aftermath does not go off while a holder
         // is on the floor. Same guard the Self-Destruct moves
@@ -5791,7 +5827,7 @@ export class TurnEngine implements TurnEngineContext {
         if (damp) {
             say('dungeon.log.ability.prevents-explosions', {
                 name: who(damp),
-                ability: damp.stats.ability ?? '',
+                ability: abilityNamed(damp, 'suppressExplosions'),
             });
             return 0;
         }
@@ -5957,7 +5993,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.ability.bad-dreams', {
                     name: who(victim),
                     source: who(holder),
-                    ability: holder.stats.ability ?? '',
+                    ability: abilityNamed(holder, 'sleepAura'),
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,
@@ -8023,6 +8059,7 @@ export class TurnEngine implements TurnEngineContext {
             },
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
+            breaksInto: (entity, pos) => this.breaksInto(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
             hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
@@ -8204,7 +8241,7 @@ export class TurnEngine implements TurnEngineContext {
         this.collectGrudge(defeated, killer, killingMove);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
-            await this.tracked('experience', this.awardExperience(killer, defeated));
+            await this.tracked('experience', this.awardExperience(defeated));
         }
 
         const recruitCandidate = {
@@ -8356,14 +8393,14 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on OUR kill, PMD share rule: killer 100%, other party members 50%
-     * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
+     * XP on OUR kill, EoS's share rule: every member of the team takes the
+     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5).
+     * Level-ups recompute stats and learn level-up moves.
      */
-    private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
+    private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
             { speciesName: defeated.speciesName, level: defeated.stats.level },
-            killer.id,
             this.xpParticipantCount?.(defeated.id) ?? 1,
         );
     }
@@ -8377,27 +8414,23 @@ export class TurnEngine implements TurnEngineContext {
      * team here, through the same path its own kills use — so the moves,
      * the stat gains, the level-up line and the fanfare are the real ones.
      *
-     * Our LEADER takes the killer's share: the kill was their fight too,
-     * and they are the only body on this client that was ever in it. Their
-     * allies take the classic 50%, exactly as on a local kill.
+     * Our team is paid exactly as on a local kill: every member the whole
+     * award (EoS's rule, doc 01 "EXP").
      */
     async awardSharedExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
     ): Promise<void> {
         if (!this.running) return;
-        await this.grantPartyExperience(defeated, null, participants);
+        await this.grantPartyExperience(defeated, participants);
     }
 
     /**
-     * The one XP payout. `killerId` names the local body that landed the
-     * blow, or null when the kill landed on a teammate's client and the
-     * leader stands in for them. `participants` is how many human teams the
-     * award is shared between — read only by BALANCE.multiplayerXpShare.
+     * The one XP payout. `participants` is how many human teams the award is
+     * shared between — read only by BALANCE.multiplayerXpShare.
      */
     private async grantPartyExperience(
         defeated: { speciesName: string; level: number },
-        killerId: string | null,
         participants = 1,
     ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
@@ -8405,10 +8438,6 @@ export class TurnEngine implements TurnEngineContext {
         // levelling them would be a lie told with a real level-up jingle.
         if (this.isXpDisabled()) return;
 
-        const species = getPMDSpecies(defeated.speciesName);
-        const bst = species
-            ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
-            : 300;
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
@@ -8419,9 +8448,15 @@ export class TurnEngine implements TurnEngineContext {
             // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
-            // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
-            const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            // EoS's award, the whole of it to every member (doc 01 "EXP"),
+            // converted at the member's own REAL total (a capped body's
+            // banked one), so a kill moves each as far through its level as
+            // it would in EoS.
+            const total = xpYield(
+                defeated.speciesName,
+                this.experienceYieldLevel ?? defeated.level,
+                member.stats.xp ?? xpForLevel(member.stats.level),
+            );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
             // A bright café meal is the player's own (doc 75 §4.3): the
@@ -8429,12 +8464,12 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((shareXp(total, isKillersShare) * xpMult) / shares));
+            const gained = Math.max(1, Math.round((total * xpMult) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
-            // leader's — the 50% ally split was invisible before — with
+            // leader's — an ally's share was invisible before — with
             // what is left to the next REAL level (Discord request
             // 2026-12-05), the same reading as the HUD's EXP bar.
             const toNext = xpToNextLevel(member.stats.level, member.stats.xp);

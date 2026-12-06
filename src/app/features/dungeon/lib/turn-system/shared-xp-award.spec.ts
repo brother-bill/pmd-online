@@ -14,8 +14,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
-import { shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { FloorHost } from '../../../multiplayer/lib/floor-host';
 import {
     applyEvent,
@@ -55,15 +54,13 @@ function setShareMode(mode: 'full' | 'split'): void {
     (BALANCE as { multiplayerXpShare: 'full' | 'split' }).multiplayerXpShare = mode;
 }
 
-function bstOf(speciesName: string): number {
-    const species = getPMDSpecies(speciesName);
-    return species ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0) : 300;
-}
-
-/** What one recipient should get for QUARRY, by the doc 03 §5 rule. */
-function expectedGain(receiverLevel: number, isKillersShare: boolean, shares = 1): number {
-    const total = xpYield(bstOf(QUARRY.speciesName), QUARRY.level, receiverLevel);
-    return Math.max(1, Math.round(shareXp(total, isKillersShare) / shares));
+/**
+ * What one recipient at the floor of `receiverLevel` should get for QUARRY:
+ * EoS's rule, the whole award to every member (doc 01 "EXP", doc 03 §5).
+ */
+function expectedGain(receiverLevel: number, shares = 1): number {
+    const total = xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(receiverLevel));
+    return Math.max(1, Math.round(total / shares));
 }
 
 function makeEngine() {
@@ -132,34 +129,34 @@ function makeQuarry() {
 }
 
 /** The local kill path, reached the way the defeat pipeline reaches it. */
-function awardLocally(engine: TurnEngine, killer: unknown, defeated: unknown): Promise<void> {
+function awardLocally(engine: TurnEngine, defeated: unknown): Promise<void> {
     return (
         engine as unknown as {
-            awardExperience(killer: unknown, defeated: unknown): Promise<void>;
+            awardExperience(defeated: unknown): Promise<void>;
         }
-    ).awardExperience(killer, defeated);
+    ).awardExperience(defeated);
 }
 
 describe('shared EXP award (a teammate landed the kill)', () => {
-    it('pays our leader the killer\'s share and our allies theirs', async () => {
+    it('pays our leader and our allies the whole award each', async () => {
         const { engine, playerAdapter, grid } = makeEngine();
         const ally = makeAlly(grid);
 
         await engine.awardSharedExperience(QUARRY, 2);
 
         expect(xpOf(playerAdapter)).toBe(
-            xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL, true),
+            xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL),
         );
         // The ally keeps the classic 50% — being on the other client's kill
         // doesn't change how a party splits its own share.
-        expect(xpOf(ally)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL, false));
+        expect(xpOf(ally)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
     });
 
     it('pays a teammate\'s kill exactly what our own kill pays', async () => {
         const mine = makeEngine();
         const theirs = makeEngine();
 
-        await awardLocally(mine.engine, mine.playerAdapter, makeQuarry());
+        await awardLocally(mine.engine, makeQuarry());
         await theirs.engine.awardSharedExperience(QUARRY, 2);
 
         expect(xpOf(theirs.playerAdapter)).toBe(xpOf(mine.playerAdapter));
@@ -193,7 +190,7 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.exp.gained-next',
             expect.objectContaining({
-                amount: expectedGain(LEADER_LEVEL, true),
+                amount: expectedGain(LEADER_LEVEL),
                 remaining: next - xpOf(playerAdapter),
                 level: LEADER_LEVEL + 1,
             }),
@@ -201,7 +198,7 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.exp.gained-next',
             expect.objectContaining({
-                amount: expectedGain(LEADER_LEVEL, false),
+                amount: expectedGain(LEADER_LEVEL),
                 remaining: next - xpOf(ally),
                 level: LEADER_LEVEL + 1,
             }),
@@ -276,7 +273,7 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         const full = makeEngine();
         await full.engine.awardSharedExperience(QUARRY, 2);
         expect(xpOf(full.playerAdapter) - xpForLevel(LEADER_LEVEL)).toBe(
-            expectedGain(LEADER_LEVEL, true),
+            expectedGain(LEADER_LEVEL),
         );
 
         const before = BALANCE.multiplayerXpShare;
@@ -285,7 +282,7 @@ describe('shared EXP award (a teammate landed the kill)', () => {
             const split = makeEngine();
             await split.engine.awardSharedExperience(QUARRY, 2);
             expect(xpOf(split.playerAdapter) - xpForLevel(LEADER_LEVEL)).toBe(
-                expectedGain(LEADER_LEVEL, true, 2),
+                expectedGain(LEADER_LEVEL, 2),
             );
         } finally {
             setShareMode(before);
@@ -329,7 +326,7 @@ function makeClient(peerId: string, base: FloorSimState) {
                 // Our sim resolved this kill — the ordinary local path pays,
                 // and the scene marks it credited so no echo pays it again
                 credited.add(event.body.enemyId);
-                await awardLocally(engine, playerAdapter, makeQuarry());
+                await awardLocally(engine, makeQuarry());
                 return;
             }
             await credit(event.body.enemyId);
@@ -383,7 +380,7 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
     it('the host kills: both fighters gain, the bystander gains nothing', async () => {
         const gained = await playOut(HOST);
         expect(gained.participants.sort()).toEqual([HOST, PEER]);
-        expect(gained.host).toBe(expectedGain(LEADER_LEVEL, true));
+        expect(gained.host).toBe(expectedGain(LEADER_LEVEL));
         expect(gained.peer).toBe(gained.host);
         expect(gained.far).toBe(0);
     });
@@ -391,7 +388,7 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
     it('the peer kills: both fighters gain, the bystander gains nothing', async () => {
         const gained = await playOut(PEER);
         expect(gained.participants.sort()).toEqual([HOST, PEER]);
-        expect(gained.peer).toBe(expectedGain(LEADER_LEVEL, true));
+        expect(gained.peer).toBe(expectedGain(LEADER_LEVEL));
         expect(gained.host).toBe(gained.peer);
         expect(gained.far).toBe(0);
     });
@@ -424,12 +421,12 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
         // …and now the host's snapshot lands (scene.adoptSharedFloor)
         expect(participantsFor(authoritative, 'enemy-9')).toContain(PEER);
         await deaf.adopt(authoritative);
-        expect(deaf.xp() - xpForLevel(LEADER_LEVEL)).toBe(expectedGain(LEADER_LEVEL, true));
+        expect(deaf.xp() - xpForLevel(LEADER_LEVEL)).toBe(expectedGain(LEADER_LEVEL));
 
         // The late event, or a second snapshot, must not pay it twice
         await deaf.apply(kill);
         await deaf.adopt(authoritative);
-        expect(deaf.xp() - xpForLevel(LEADER_LEVEL)).toBe(expectedGain(LEADER_LEVEL, true));
+        expect(deaf.xp() - xpForLevel(LEADER_LEVEL)).toBe(expectedGain(LEADER_LEVEL));
     });
 });
 
@@ -444,9 +441,8 @@ describe('authored tutorial EXP without combat inflation', () => {
         for (const def of TUTORIAL_FLOOR.enemies) {
             const defeated = { ...makeQuarry(), speciesName: def.species,
                 stats: createEntityStats(def.species, def.level) };
-            const beforeLevel = playerAdapter.stats.level;
-            expected += xpYield(bstOf(def.species), BALANCE.tutorialExperienceLevel, beforeLevel);
-            await awardLocally(engine, playerAdapter, defeated);
+            expected += xpYield(def.species, BALANCE.tutorialExperienceLevel, expected);
+            await awardLocally(engine, defeated);
             expect(xpOf(playerAdapter)).toBe(expected);
             expect(defeated.stats.level).toBe(BALANCE.starterLevel);
         }
@@ -459,12 +455,12 @@ describe('authored tutorial EXP without combat inflation', () => {
         engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
         engine.setExperienceYieldLevel(undefined);
         const before = xpOf(playerAdapter);
-        await awardLocally(engine, playerAdapter, makeQuarry());
-        expect(xpOf(playerAdapter)).toBe(before + expectedGain(LEADER_LEVEL, true));
+        await awardLocally(engine, makeQuarry());
+        expect(xpOf(playerAdapter)).toBe(before + expectedGain(LEADER_LEVEL));
         engine.setXpDisabled(true);
         engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
         const stopped = xpOf(playerAdapter);
-        await awardLocally(engine, playerAdapter, makeQuarry());
+        await awardLocally(engine, makeQuarry());
         expect(xpOf(playerAdapter)).toBe(stopped);
     });
 });

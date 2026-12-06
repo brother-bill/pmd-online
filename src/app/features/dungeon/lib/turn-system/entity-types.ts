@@ -108,7 +108,13 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
-    | 'useMove';
+    | 'useMove'
+    /**
+     * Break the wall at `targetPosition` without stepping onto it: an
+     * Absolute Mover ally opening the wall a foe stands in, so its next
+     * swing reaches (owner 2026-12-06). AI only.
+     */
+    | 'breakWall';
 
 export interface EntityAction {
     type: EntityActionType;
@@ -265,7 +271,15 @@ export interface EntityStats {
      */
     iqSkills?: string[];
     types: TypeName[];
+    /** The species' first ability (the one a single-ability line names). */
     ability?: string;
+    /**
+     * The species' second ability, when it has one. Explorers of Sky gives a
+     * Pokémon BOTH, active at once (`eosAbilities`), so every rule asks
+     * `activeAbilities` (ability-engine.ts) rather than reading `ability`
+     * alone. Absent for a one-ability species and for a Mega forme.
+     */
+    secondAbility?: string;
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
@@ -535,6 +549,12 @@ export interface TurnEngineContext {
     /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
      *  Fall back to isWalkable when absent. */
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /**
+     * Would this entity's step onto `pos` break the wall there (Absolute
+     * Mover)? Movement only: sight and attack reach never read it. Absent →
+     * nobody breaks walls.
+     */
+    breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
