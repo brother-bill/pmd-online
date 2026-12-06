@@ -66,6 +66,15 @@ describe('town item use — the picker', () => {
         expect(rows.every(row => !row.refused)).toBe(true);
     });
 
+    it('a row names a nicknamed Pokémon by its nickname, keeping its species beside it (owner 2026-12-06)', () => {
+        const team = [entry('l', 'Charmander', 0, { nickname: 'Embers' }), entry('p', 'Bulbasaur', 1)];
+        const rows = townUseRows(def('grass_gummi'), team, () => 1);
+        expect(rows.map(row => [row.name, row.species])).toEqual([
+            ['Embers', 'Charmander'],
+            ['Bulbasaur', 'Bulbasaur'],
+        ]);
+    });
+
     it("a TM row is the bag picker's own fact: knows, checking, can, can't", () => {
         const tm = def(tmItemId('Energy Ball'));
         const team = [

@@ -16,6 +16,7 @@ import { strikeMoveAccuracy } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
+import { traversalOf } from './terrain-traversal';
 import { RangeResolver } from './range-resolver';
 import {
     iqEfficiencyExpert,
@@ -914,6 +915,24 @@ export class EnemyAI {
         if (player && orders && !orders.engage) {
             this.updateMemory(entity, player.position, true);
             return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
+        }
+
+        // Absolute Mover (owner 2026-12-06): a foe beside the ally but inside
+        // a wall it cannot hit (`findTarget` passes it over, `reachFor`)
+        // is a wall to break. Its turn; the next swing reaches. Only while no
+        // foe it CAN hit stands beside it, and never for an ally told to keep
+        // out of fights, running away, too hurt to trade blows or terrified.
+        if (
+            orders?.engage &&
+            !movementOnly &&
+            !orders.flee &&
+            !iqEscapistFleeing(entity) &&
+            !lowOnHp(entity, orders) &&
+            !hasStatus(entity, 'terrified') &&
+            (!player || chebyshev(entity.position, player.position) > 1)
+        ) {
+            const opening = this.breakToWalledFoe(entity, context);
+            if (opening) return opening;
         }
 
         if (player) {
@@ -2816,13 +2835,64 @@ export class EnemyAI {
      * this turn still waits, so a detour another partner holds never turns
      * into a walk onto the trap.
      */
+    /**
+     * An Absolute Mover ally's `breakWall` at the nearest foe beside it that
+     * stands in a breakable wall it cannot hit from here: hostile, alive,
+     * seen (not invisible), out of `reachFor`, a wall `breaksInto` would
+     * open, and across a clear corner. Null when there is none, and for
+     * anybody who breaks no walls.
+     */
+    private static breakToWalledFoe(entity: DungeonEntity, context: TurnEngineContext): EntityAction | null {
+        if (!context.breaksInto) return null;
+        const reach = reachFor(entity, context);
+        const blocker = movementWallBlocker(entity, context);
+        for (const dir of PMD_DIRECTIONS) {
+            const off = DIRECTION_OFFSETS[dir];
+            const at = { x: entity.position.x + off.x, y: entity.position.y + off.y };
+            const foe = context.getEntityAt(at);
+            if (!foe || foe.stats.hp <= 0 || !areHostile(entity, foe) || isInvisibleToEnemies(foe)) continue;
+            if (reach(at) || !context.breaksInto(entity, at)) continue;
+            if (!movementCornersClear(entity.position, at, blocker)) continue;
+            return { type: 'breakWall', direction: dir, targetPosition: at };
+        }
+        return null;
+    }
+
+    /**
+     * The walkability an Absolute Mover ally pursues `target` over (owner
+     * 2026-12-06: it breaks walls on its follow path instead of phasing).
+     * The open route stays its route unless digging saves more than
+     * `BALANCE.allyWallBreakDetourTiles`, or there is no open route at all;
+     * then breakable walls (`breaksInto`) count as ground and the step that
+     * lands on one breaks it (`commitStep`). Everyone else, and a target a
+     * step away, keeps `open`.
+     */
+    private static breakerRoute(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        open: (pos: GridPosition) => boolean,
+    ): (pos: GridPosition) => boolean {
+        if (!context.breaksInto || !entity.isAlly || isEnemy(entity) || traversalOf(entity.stats).breaksWalls !== true) {
+            return open;
+        }
+        if (chebyshev(entity.position, target) <= 1) return open;
+        const digging = (pos: GridPosition) => open(pos) || (context.breaksInto?.(entity, pos) ?? false);
+        const blocker = movementWallBlocker(entity, context);
+        const walked = DungeonPathfinder.findPath(entity.position, target, open, blocker);
+        if (walked.length === 0) return digging;
+        const dug = DungeonPathfinder.findPath(entity.position, target, digging, blocker);
+        return dug.length > 0 && walked.length > dug.length + BALANCE.allyWallBreakDetourTiles ? digging : open;
+    }
+
     private static pursueTarget(
         entity: DungeonEntity,
         target: GridPosition,
         context: TurnEngineContext,
-        isWalkable: (pos: GridPosition) => boolean,
+        walkable: (pos: GridPosition) => boolean,
         lastResortWalkable: ((pos: GridPosition) => boolean) | null = null,
     ): EntityAction {
+        const isWalkable = this.breakerRoute(entity, target, context, walkable);
         // First try direct diagonal-first approach (PMD preference)
         const directStep = this.diagonalFirstStep(entity, target, context, isWalkable);
         if (directStep) {

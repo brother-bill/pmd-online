@@ -8,6 +8,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 
 /** One Pokémon the player is about to set free, as the confirm names it. */
 export interface ReleaseConfirmMember {
+    /** What the team calls it: its nickname, else the species (words only). */
     species: string;
     level: number;
     /** The held item's display name, or null when it holds nothing. */

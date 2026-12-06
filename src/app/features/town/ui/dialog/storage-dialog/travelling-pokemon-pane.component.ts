@@ -51,6 +51,7 @@ import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 
 type BrobotState = TravellingListState | { kind: 'loading' };
 type MinecraftState = MinecraftListState | { kind: 'loading' };
@@ -143,7 +144,7 @@ interface Candidate {
                     }
                 </span>
                 <span class="name" appAutoScrollLine>
-                    {{ row.entry.species }}@if (row.entry.shiny) {<span class="shiny" aria-hidden="true"> ★</span>}@if (genderGlyph(row.entry.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
+                    {{ nameOf(row.entry) }}@if (row.entry.shiny) {<span class="shiny" aria-hidden="true"> ★</span>}@if (genderGlyph(row.entry.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
                 </span>
                 <span class="level" appAutoScrollLine>
                     {{ t('minecraftTravel.row.level', { level: row.entry.level }) }}
@@ -940,8 +941,13 @@ export class TravellingPokemonPaneComponent implements OnInit {
         return row.counter === 'brobot' ? !row.mon.canMove : row.mon.state === 'in-minecraft';
     }
 
+    /** What the team calls a local Pokémon: its nickname, else its species. */
+    protected nameOf(entry: PmdRosterEntry): string {
+        return pokemonName(entry);
+    }
+
     protected sendAria(row: Candidate): string {
-        const label = this.t('minecraftTravel.action.sendAria', { name: row.entry.species });
+        const label = this.t('minecraftTravel.action.sendAria', { name: pokemonName(row.entry) });
         const arrived = arrivedAsLine(this.t.bind(this), row.entry.species, row.entry.arrivedAs);
         return [label, arrived, row.block ? this.blockText(row) : ''].filter(Boolean).join(' — ');
     }
@@ -991,7 +997,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     }
 
     private blockText(row: Candidate): string {
-        return row.block ? this.t(minecraftRefusalKey(row.block), { name: row.entry.species }) : '';
+        return row.block ? this.t(minecraftRefusalKey(row.block), { name: pokemonName(row.entry) }) : '';
     }
 
     // ── actions ─────────────────────────────────────────────────────────────
@@ -1146,7 +1152,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
 
     protected async send(row: Candidate): Promise<void> {
         if (this.busy()) return;
-        const name = row.entry.species;
+        const name = pokemonName(row.entry);
         if (row.block) {
             this.notice.set(this.blockText(row));
             return;

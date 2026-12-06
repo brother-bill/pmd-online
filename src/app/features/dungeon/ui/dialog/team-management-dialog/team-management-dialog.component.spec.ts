@@ -31,6 +31,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
 import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confirm-dialog.component';
@@ -272,6 +273,15 @@ describe('team & guild register — the party as the first cells of one box of i
             updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
                 Object.assign(entry(id), patch);
                 return Promise.resolve();
+            }),
+            // Writes through, as the real one does, so the box re-reads the name.
+            setNickname: vi.fn((id: string, raw: string | null) => {
+                const check = checkNickname(raw ?? '');
+                if (check.ok) {
+                    if (check.nickname === null) delete entry(id).nickname;
+                    else entry(id).nickname = check.nickname;
+                }
+                return Promise.resolve(check);
             }),
         };
         session = {
@@ -898,6 +908,47 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(dialog.panel()).toBe('details');
         const listed = [...pane().querySelectorAll('.detail-moves strong')].map(el => el.textContent!.trim());
         expect(listed).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
+    });
+
+    // ─── Nicknames (owner, 2026-12-06) ───
+
+    it('names a Pokémon from its Info panel, and the box calls it that everywhere after', async () => {
+        const cubone = () => cell('mon-0009');
+        expect(cubone().getAttribute('aria-label')).toBe('Cubone, level 18, not registered');
+        await chooseFromMenu(cubone(), 'Info');
+        const open = pane().querySelector<HTMLButtonElement>('button.nickname')!;
+        expect(open.textContent!.trim()).toBe('Nickname');
+        open.click();
+        await settle();
+
+        const field = document.querySelector<HTMLInputElement>('app-nickname-dialog input.field')!;
+        expect(document.querySelector('app-nickname-dialog h2.title')!.textContent!.trim()).toBe('Nickname Cubone');
+        field.value = 'Bones';
+        field.dispatchEvent(new Event('input'));
+        tick();
+        document.querySelector<HTMLButtonElement>('app-nickname-dialog button.save')!.click();
+        await settle();
+        await settle();
+
+        expect(save['setNickname']).toHaveBeenCalledWith('mon-0009', 'Bones');
+        expect(document.querySelector('app-nickname-dialog')).toBeNull();
+        expect(pane().querySelector('.panel-title')!.textContent).toContain('Bones');
+        expect(pane().querySelector('[data-testid="panel-nickname-species"]')!.textContent!.trim()).toBe(
+            'Species: Cubone',
+        );
+        expect(pane().querySelector('.notice')!.textContent).toContain('Cubone is now called Bones.');
+
+        pane().querySelector<HTMLButtonElement>('button.back')!.click();
+        await settle();
+        // The cell says the name AND the species, in words.
+        expect(cubone().getAttribute('aria-label')).toBe('Bones, level 18, Species: Cubone, not registered');
+        cubone().focus();
+        tick();
+        expect(detailText()).toContain('Bones');
+        expect(pane().querySelector('.detail [data-testid="nickname-species"]')!.textContent!.trim()).toBe(
+            'Species: Cubone',
+        );
+        expect(dialog.hoverDetail()!.title).toBe('Bones');
     });
 
     it('offers no Reorder for a Pokémon with one move', async () => {
