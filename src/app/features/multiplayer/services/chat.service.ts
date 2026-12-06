@@ -7,6 +7,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -133,6 +134,7 @@ export class ChatService {
     private readonly trans = inject(TranslationService);
     private readonly gates = inject(FeatureGateService);
     private readonly records = inject(TownRecordsService);
+    private readonly uiSettings = inject(UiSettingsService);
 
     /**
      * The chat feature gate: the Charter's 'chat' row (doc 19 §3.1 row 1 —
@@ -754,6 +756,9 @@ export class ChatService {
     private onEntryAdded(entry: ChatEntry, speakerId: string): void {
         this._entries.set([...this.log.list()]);
         if (!this.panelOpen()) this._unread.update(n => n + 1);
+        // Settings → Chat on Hide: no chat UI anywhere, so no line floats
+        // over its speaker either (emotes below are not chat lines and play).
+        if (this.uiSettings.chatUi() === 'hide') return;
         this.bus?.EventBus.emit(this.bus.AppEvents.CHAT_BUBBLE, {
             speakerId,
             // Muted Quick Chat is glyph-only ('' text) — bubble the glyph

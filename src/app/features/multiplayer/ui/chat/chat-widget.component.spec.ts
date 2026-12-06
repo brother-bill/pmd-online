@@ -15,6 +15,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     MIN_UI_MAGNIFICATION,
@@ -1403,6 +1404,95 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         expect(ui.chat.panelOpen()).toBe(false);
         expect(ui.panel()?.classList.contains('log-only')).toBe(true);
         expect(ui.input()).toBeNull();
+    });
+});
+
+/**
+ * Settings → Chat, Hide (owner 2026-12-06: "Some users just don't want it
+ * at all"). The owner's correction the same day: Hide takes the WHOLE
+ * widget, the dungeon's combat and event log included, because the player
+ * opted into that. Show brings it all back, the lines said meanwhile too.
+ */
+describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
+    function hide(ui: Awaited<ReturnType<typeof setup>>, value: 'show' | 'hide' = 'hide') {
+        TestBed.inject(UiSettingsService).setChatUi(value);
+        ui.detect();
+    }
+
+    it('renders no dungeon log on a floor while hidden, and the log returns with Show', async () => {
+        const ui = await onAFloor();
+        expect(ui.root.querySelector('[role="log"]')).not.toBeNull();
+
+        hide(ui);
+        expect(ui.panel()).toBeNull();
+        expect(ui.root.querySelector('[role="log"]'), 'no combat or event log').toBeNull();
+        expect(ui.root.querySelector('.message'), 'no log line anywhere').toBeNull();
+        // A line the floor writes while hidden draws nothing either.
+        ui.store.addMessage('Pikachu used Quick Attack!');
+        ui.detect();
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+
+        hide(ui, 'show');
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]');
+        expect(log).not.toBeNull();
+        const lines = Array.from(log!.querySelectorAll('.message')).map(m => m.getAttribute('aria-label') ?? '');
+        expect(lines.some(line => line.includes('Pikachu used Quick Attack!')), 'lines written while hidden are there').toBe(true);
+    });
+
+    it('hides the floor log before chat unlocks too', async () => {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+
+        hide(ui);
+        expect(ui.panel()).toBeNull();
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+    });
+
+    it('puts nothing in the HUD dock in the square', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        expect(ui.root.querySelector('app-hud-dock .chat-panel')).not.toBeNull();
+        hide(ui);
+        expect(ui.root.querySelector('.chat-panel')).toBeNull();
+        expect(ui.root.querySelector('.chat-icon')).toBeNull();
+    });
+
+    it('takes no T, Enter, SELECT or RB while hidden: those stay the game\'s', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        hide(ui);
+        for (const key of ['t', 'Enter', 'y', '/']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(event);
+            ui.detect();
+            expect(event.defaultPrevented, key).toBe(false);
+            expect(ui.chat.panelOpen(), key).toBe(false);
+        }
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        pad.release(LibGamepadButton.SELECT);
+        pad.press(LibGamepadButton.RB);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        // SELECT is not chat's to claim, so the issue report keeps it.
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
+    it('closes an open composer and lets go of the keys when hidden under it', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        hide(ui);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.inputCaptured()).toBe(false);
+        expect(ui.input()).toBeNull();
+
+        hide(ui, 'show');
+        expect(ui.panel()).not.toBeNull();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
     });
 });
 
