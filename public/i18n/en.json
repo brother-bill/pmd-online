@@ -4842,7 +4842,7 @@
             "notice": {
                 "leader": "{{name}} is now the leader.",
                 "joined": "{{name}} joined the party.",
-                "party-full": "The party is full (leader + {{count}}).",
+                "party-full": "The party is full (leader + 1).",
                 "stored": "{{name}} is resting in storage.",
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
@@ -17626,7 +17626,8 @@
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
-                "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!"
+                "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!",
+                "wall-smashed": "{{name}} smashed the wall to rubble!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -17703,7 +17704,10 @@
                 "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
                 "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
-                "target-gone": "That Pokémon isn't here to use it on!"
+                "target-gone": "That Pokémon isn't here to use it on!",
+                "tunnel-one": "A tunnel opened through 1 wall!",
+                "tunnel-many": "A tunnel opened through {{count}} walls!",
+                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through."
             },
             "status": {
                 "poison": {

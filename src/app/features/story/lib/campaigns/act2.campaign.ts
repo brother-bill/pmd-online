@@ -63,19 +63,36 @@ const M5_OPENS = all(M2_DONE, M3_DONE, M4_DONE);
 
 /**
  * Jirachi's days run on the game day (doc 68 §2.6, §3.7): the server's,
- * and the device's own when offline.
+ * and the device's own when offline. `orAfterClear` also lets a full
+ * dungeon clear after `after` bring the day forward (owner 2026-12-06,
+ * #5705).
  */
-function nextGameDayAfter(after: string): StoryClockGate {
-    return { kind: 'next-game-day', after, source: 'server-game-day', offline: 'local-game-day' };
+function nextGameDayAfter(after: string, opts: { orAfterClear?: boolean } = {}): StoryClockGate {
+    return {
+        kind: 'next-game-day',
+        after,
+        source: 'server-game-day',
+        offline: 'local-game-day',
+        ...(opts.orAfterClear ? { orAfterClear: true as const } : {}),
+    };
 }
 
-/** Jirachi day `day` (2–7): the day before it, on a later game day. */
+/**
+ * The Lantern Festival is an evening on the calendar: day 4 keeps the pure
+ * game-day clock, and a clear never brings it forward (owner 2026-12-06).
+ */
+const FESTIVAL_DAY = 4;
+
+/**
+ * Jirachi day `day` (2–7): the day before it, on a later game day or after
+ * a full clear that finished after it (day 4 excepted).
+ */
 function jirachiDay(day: number, extra: Partial<StoryBeatDef> = {}): StoryBeatDef {
     const previous = jirachiDayBeat(day - 1);
     return {
         id: jirachiDayBeat(day),
         requires: beat(previous),
-        clock: nextGameDayAfter(previous),
+        clock: nextGameDayAfter(previous, { orAfterClear: day !== FESTIVAL_DAY }),
         home: { kind: 'hub' },
         patience: 0,
         priority: 85,

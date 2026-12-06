@@ -1227,12 +1227,14 @@ export const BALANCE = {
      * second and third bosses are legendaries by doc 02's dex-order map, so
      * they stood at 4.5× against a leader and partner, and the opening sim
      * lost 95% of Frosty Forest runs to Articuno with the floors cleared.
-     * 0.37 puts a leader and partner against EoS's Drowzee: 0.37 × 4.5 =
-     * 1.67×. Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     * 0.37 put a leader and partner against EoS's Drowzee (0.37 × 4.5 =
+     * 1.67×); the owner (2026-12-06) found that too soft for a legendary and
+     * set 0.5: 1.5× solo, 2.25× with a partner, 3× with a third member.
+     * Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
      */
     openingBossHpScale: {
-        'frosty-forest': 0.37,
-        'mt-thunder': 0.37,
+        'frosty-forest': 0.5,
+        'mt-thunder': 0.5,
     } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at

@@ -163,13 +163,20 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
         expect(spriteVariantFor(undefined)).toEqual({});
     });
 
-    it('mega only under a rule that shows one — never in town', () => {
+    it('mega only under a rule that shows one: the default is the base forme', () => {
         expect(spriteVariantFor({ ...charizard, shiny: true }, 'never')).toEqual({ shiny: true });
         expect(spriteVariantFor({ ...charizard, shiny: true }, 'held-stone')).toEqual({
             shiny: true,
             mega: 'Mega-X',
         });
         expect(spriteVariantFor(charizard, 'evolved')).toEqual({ mega: 'Mega-X' });
+    });
+
+    it("town's rule (held-stone) shows only the Pokémon's OWN stone", () => {
+        expect(spriteVariantFor({ species: 'Lucario', heldItem: 'lucarionite' }, 'held-stone')).toEqual({ mega: 'Mega' });
+        // Another species' stone, or no stone, is the base forme.
+        expect(spriteVariantFor({ species: 'Lucario', heldItem: 'charizardite_x' }, 'held-stone')).toEqual({});
+        expect(spriteVariantFor({ species: 'Lucario', heldItem: null }, 'held-stone')).toEqual({});
     });
 
     it('carries the form a Minecraft arrival came as, beside its coat', () => {
@@ -209,10 +216,14 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
 });
 
 describe('a peer coat, from presence', () => {
-    it('shiny everywhere, mega only in a dungeon', () => {
+    it('shiny everywhere; the fought forme in a dungeon, the held-stone forme in town', () => {
         const peer = { species: 'Charizard', shiny: 1, mega: 'Mega-X' };
         expect(peerSpriteVariant(peer, 'dungeon')).toEqual({ shiny: true, mega: 'Mega-X' });
+        // The last forme fought in never leaks into town.
         expect(peerSpriteVariant(peer, 'town')).toEqual({ shiny: true });
+        expect(peerSpriteVariant({ ...peer, tm: 'Mega-Y' }, 'town')).toEqual({ shiny: true, mega: 'Mega-Y' });
+        // And the town forme never stands in for a dungeon one.
+        expect(peerSpriteVariant({ tm: 'Mega' }, 'dungeon')).toEqual({});
         expect(peerSpriteVariant({}, 'dungeon')).toEqual({});
     });
 
@@ -220,6 +231,9 @@ describe('a peer coat, from presence', () => {
         const base = peerSpriteIdentity({ species: 'Eevee' }, 'town');
         expect(peerSpriteIdentity({ species: 'Eevee', shiny: 1 }, 'town')).not.toBe(base);
         expect(peerSpriteIdentity({ species: 'Eevee', mega: 'Mega' }, 'town')).toBe(base);
+        // A held stone given or taken in town rebuilds the ghost.
+        expect(peerSpriteIdentity({ species: 'Lucario', tm: 'Mega' }, 'town'))
+            .not.toBe(peerSpriteIdentity({ species: 'Lucario' }, 'town'));
     });
 });
 

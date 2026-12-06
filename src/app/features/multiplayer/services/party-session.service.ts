@@ -185,6 +185,7 @@ import type { KitchenMessage } from '../../restaurant/services/kitchen-transport
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -386,9 +387,17 @@ export interface PeerPresence {
     /**
      * Mega forme suffix while mega-evolved ('' / absent = base forme).
      * Dungeon ghosts only: it keeps the last forme fought in after the run,
-     * and town never shows a mega (`peerSpriteVariant(peer, 'town')`).
+     * so town never reads it (`peerSpriteVariant(peer, 'town')` reads `tm`).
      */
     mega?: string;
+    /**
+     * Town mega: the forme suffix the leader's held stone shows in town
+     * ('Mega', 'Mega-X', 'Mega-Y'; '' / absent = base forme). Purely visual
+     * (owner, 2026-12-04). IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity` (`megaFormeFor(leader, 'held-stone')`), never
+     * patched by a scene, and re-announced when the leader's held item moves.
+     */
+    tm?: string;
     /**
      * 1 while the leader is shiny (owner report 2026-09-30). IDENTITY, like
      * `vf`: read off the roster by `loadLocalIdentity`, never patched by a
@@ -533,6 +542,8 @@ interface PresencePayload {
     mega: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
+    /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
+    tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
@@ -863,6 +874,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         shiny: 0,
+        tm: '',
         mvs: '',
         rc: 0,
         vf: 0,
@@ -3577,6 +3589,8 @@ export class PartySessionService {
                 // The coat is identity too: a shiny made leader re-dresses
                 // every teammate's ghost of us through the same re-push.
                 shiny: leader?.shiny === true ? 1 : 0,
+                // So is the forme its own held stone shows in town.
+                tm: megaFormeFor(leader, 'held-stone')?.forme ?? '',
             };
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
