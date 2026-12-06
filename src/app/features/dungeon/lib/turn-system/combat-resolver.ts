@@ -90,6 +90,11 @@ import {
     abilityStatChangeScalar,
     abilitySuppressesExplosions,
     abilityWondersGuard,
+    abilityNamed,
+    abilityMaxesHits,
+    activeAbilities,
+    hasActiveAbility,
+    withAbilitiesSuppressed,
 } from './ability-engine';
 import {
     iqHealMultiplier,
@@ -453,7 +458,8 @@ export class CombatResolver {
             yield single(targets);
             return;
         }
-        const count = rollHitCount(hits);
+        // Skill Link: the most strikes the move can make, with no draw.
+        const count = hits && abilityMaxesHits(attacker) ? hits.max : rollHitCount(hits);
         let landed = 0;
         // A multi-hit use failed only if no strike of it worked. Recorded
         // after each strike, because the engine stops asking at a knockout.
@@ -1439,7 +1445,7 @@ export class CombatResolver {
         if (damp) {
             return logLine('dungeon.log.ability.prevents-explosions', {
                 name: who(damp),
-                ability: damp.stats.ability ?? '',
+                ability: abilityNamed(damp, 'suppressExplosions'),
             });
         }
         if (context.getWeather?.() === 'rain') {
@@ -1775,14 +1781,14 @@ export class CombatResolver {
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
             return logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'moveFlagImmunity'),
                 move: moveName,
             });
         }
         if (abilityResistsWarp(target)) {
             return logLine('dungeon.log.ability.suction-cups', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'warpImmunity'),
             });
         }
         if (isRooted(target)) return logLine('dungeon.log.status.ingrain.anchored', { name: who(target) });
@@ -2225,6 +2231,23 @@ export class CombatResolver {
         /** What this use settled once for all its targets (`resolveStrike`). */
         use: StrikeUse = {},
     ): CombatResult {
+        // Mold Breaker: the target's abilities are off for the whole of this
+        // strike (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit
+        // reactions, a status immunity), and back on the moment it returns.
+        return withAbilitiesSuppressed(attacker, target, () =>
+            this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+        );
+    }
+
+    private static resolveSingleTargetUnbroken(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        typeless: boolean,
+        accuracyScale: number,
+        use: StrikeUse,
+    ): CombatResult {
         const messages: LogLine[] = [];
 
         // Roll for accuracy
@@ -2275,7 +2298,7 @@ export class CombatResolver {
         ) {
             const blocked = logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'moveFlagImmunity'),
                 move: moveName,
             });
             context.addMessage(blocked);
@@ -2459,7 +2482,7 @@ export class CombatResolver {
         const burnWeakened =
             move?.category === 'Physical' &&
             hasStatus(attacker, 'burn') &&
-            (attacker.stats.ability ?? '').toLowerCase() !== 'guts';
+            !hasActiveAbility(attacker, 'Guts');
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
         // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
@@ -2544,7 +2567,7 @@ export class CombatResolver {
         // by the would-be damage and/or gains Sp. Atk stages.
         const absorb = abilityAbsorbs(target, effectType);
         if (absorb) {
-            const ability = target.stats.ability;
+            const ability = absorb.ability;
             if (absorb.heal) {
                 // Heal Block (EoS) drinks the hit and restores nothing.
                 const healed = isHealBlocked(target)
@@ -2575,6 +2598,12 @@ export class CombatResolver {
                 absorb.boostSpaStages > 0
                     ? this.applyStatStages(context, target, { spa: absorb.boostSpaStages }, messages)
                     : {};
+            // Motor Drive: one level faster, on the same timed counter a
+            // speed move lays, and replicated the same way (`speed` delta).
+            if (absorb.boostSpeed) {
+                const landed = this.stepTravelSpeed(target, 1, messages);
+                if (landed !== 0) boostDeltas['speed'] = landed;
+            }
             for (const msg of messages) context.addMessage(msg);
             return {
                 hit: true,
@@ -2620,7 +2649,7 @@ export class CombatResolver {
         if (abilityWondersGuard(target, damageResult.typeEffectiveness, typeless)) {
             const shrugged = logLine('dungeon.log.ability.shrugged', {
                 name: who(target),
-                ability: target.stats.ability ?? '',
+                ability: abilityNamed(target, 'superEffectiveOnly'),
             });
             messages.push(shrugged);
             for (const msg of messages) context.addMessage(msg);
@@ -2687,7 +2716,7 @@ export class CombatResolver {
             messages.push(
                 logLine('dungeon.log.ability.endured', {
                     name: who(target),
-                    ability: target.stats.ability ?? '',
+                    ability: abilityNamed(target, 'surviveOHKO'),
                 }),
             );
         }
@@ -2784,7 +2813,7 @@ export class CombatResolver {
                 context.addMessage('dungeon.log.ability.liquid-ooze', {
                     name: who(attacker),
                     source: who(target),
-                    ability: target.stats.ability ?? '',
+                    ability: abilityNamed(target, 'reverseDrain'),
                 });
                 emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                     entityId: attacker.id,
@@ -2866,7 +2895,7 @@ export class CombatResolver {
                     showStageArrows(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
                         name: who(target),
-                        ability: target.stats.ability ?? '',
+                        ability: abilityNamed(target, 'critMaxOffense'),
                     });
                     Object.assign(secondaries.boostDeltas, deltas);
                 }
@@ -3004,7 +3033,7 @@ export class CombatResolver {
             attempted = true;
             // Worry Seed's own shipped exception: "It doesn't affect a
             // Pokémon with the Truant ability."
-            if (moveName === 'Worry Seed' && target.stats.ability === 'Truant') {
+            if (moveName === 'Worry Seed' && hasActiveAbility(target, 'Truant')) {
                 messages.push(statusUnaffectedMessage(target));
             } else if (
                 context.applyStatusToEntity?.(
@@ -3170,14 +3199,14 @@ export class CombatResolver {
         const boosts = moveName !== STOCKPILE_MOVE ? MOVE_BOOSTS[moveName] : undefined;
         if (boosts) {
             handled = true;
-            const ability = target.stats.ability ?? '';
+            const abilities = activeAbilities(target);
             // Flower Shield and Rototiller (dungeon moves 2/2) reach one type.
             const gate = TYPE_GATED_BOOSTS[moveName];
             const gatedOut =
                 !!gate &&
                 (!target.stats.types.includes(gate.type as never) ||
                     (gate.grounded && !isGrounded(target, context.getFloorConditions?.() ?? [])));
-            if (PLUS_MINUS_MOVES.has(moveName) && ability !== 'Plus' && ability !== 'Minus') {
+            if (PLUS_MINUS_MOVES.has(moveName) && !abilities.includes('Plus') && !abilities.includes('Minus')) {
                 messages.push(statusUnaffectedMessage(target));
             } else if (gatedOut) {
                 messages.push(statusUnaffectedMessage(target));
@@ -3701,7 +3730,7 @@ export class CombatResolver {
                     messages.push(
                         logLine('dungeon.log.ability.shield-dust', {
                             name: who(target),
-                            ability: target.stats.ability ?? '',
+                            ability: abilityNamed(target, 'secondaryImmunity'),
                         }),
                     );
                 }
@@ -3810,7 +3839,7 @@ export class CombatResolver {
                 messages.push(
                     logLine('dungeon.log.ability.prevents-stat-loss', {
                         name: who(target),
-                        ability: target.stats.ability ?? '',
+                        ability: abilityNamed(target, 'statDropImmunity'),
                     }),
                 );
                 continue;
@@ -4170,7 +4199,7 @@ export class CombatResolver {
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {
                 name: who(thrown),
-                ability: thrown.stats.ability ?? '',
+                ability: abilityNamed(thrown, 'warpImmunity'),
             });
         }
         if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: who(thrown) });

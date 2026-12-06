@@ -7,7 +7,7 @@ import { isEnemy } from './entity-queries';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { pick, randInt } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
-import { abilityAnchorsItem, abilityResistsWarp, applyUnburdenOnItemLoss } from './ability-engine';
+import { abilityAnchorsItem, abilityNamed, abilityResistsWarp, applyUnburdenOnItemLoss } from './ability-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -106,7 +106,7 @@ export class TrapEffectHandler {
         if (result.warp && abilityResistsWarp(entity)) {
             context.addMessage('dungeon.log.ability.suction-cups', {
                 name: who(entity),
-                ability: entity.stats.ability ?? '',
+                ability: abilityNamed(entity, 'warpImmunity'),
             });
             return { ...result, warp: false };
         }
@@ -364,7 +364,7 @@ export class TrapEffectHandler {
         if (!entity.isPlayer && entity.heldItem && abilityAnchorsItem(entity)) {
             context.addMessage('dungeon.log.ability.sticky-hold', {
                 name: who(entity),
-                ability: entity.stats.ability ?? '',
+                ability: abilityNamed(entity, 'itemAnchor'),
             });
             return {};
         }
@@ -380,7 +380,7 @@ export class TrapEffectHandler {
             if (!entity.isPlayer && applyUnburdenOnItemLoss(entity)) {
                 context.addMessage('dungeon.log.ability.unburden', {
                     name: who(entity),
-                    ability: entity.stats.ability ?? '',
+                    ability: abilityNamed(entity, 'unburdenSpeed'),
                 });
             }
             return { droppedItemKey: droppedKey };

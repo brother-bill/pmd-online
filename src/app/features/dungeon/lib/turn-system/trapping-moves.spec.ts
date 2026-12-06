@@ -54,8 +54,10 @@ const LONGEST = 0.999;
 function body(id: string, species: string, x: number, flags: Partial<DungeonEntity> = {}): DungeonEntity {
     const stats = createEntityStats(species, 20);
     // No ability unless a test gives one: Serene Grace or a contact
-    // reaction would move the draws this spec is about.
+    // reaction would move the draws this spec is about. Both slots: a body
+    // has its species' second ability too (Explorers of Sky).
     stats.ability = undefined;
+    delete stats.secondAbility;
     stats.maxHp = stats.hp = 999;
     return {
         id,

@@ -58,12 +58,18 @@ function makeEntity(
  */
 function hero(speciesName: string, ability?: string): DungeonEntity {
     const e = makeEntity({ id: 'hero', speciesName, position: { x: 1, y: 1 }, isPlayer: true });
-    if (ability) e.stats.ability = ability;
+    // The ability under test, alone: the species' second one (a body has
+    // both, Explorers of Sky) would answer for it otherwise.
+    if (ability) setOnlyAbility(e, ability);
     return e;
+}
+function setOnlyAbility(e: DungeonEntity, ability: string): void {
+    e.stats.ability = ability;
+    delete e.stats.secondAbility;
 }
 function foe(speciesName: string, ability?: string, hp = 400): DungeonEntity {
     const e = makeEntity({ id: 'enemy-1', speciesName, position: { x: 2, y: 1 } });
-    if (ability) e.stats.ability = ability;
+    if (ability) setOnlyAbility(e, ability);
     e.stats.hp = e.stats.maxHp = hp;
     return e;
 }
@@ -444,7 +450,8 @@ describe('ability behaviour: the status engine', () => {
     it('Steadfast turns a flinch into movement speed', () => {
         const engine = new StatusEngine(() => 0.5);
         const lucario = makeEntity({ id: 'l', speciesName: 'Riolu' });
-        lucario.stats.ability = 'Steadfast';
+        // Steadfast alone: Riolu's other ability, Inner Focus, never cringes.
+        setOnlyAbility(lucario, 'Steadfast');
         lucario.stats.travelSpeed = 1;
         engine.apply(lucario, 'cringe');
         expect(lucario.stats.travelSpeed).toBe(1 + BALANCE.abilities.speedLevelsPerBoost);

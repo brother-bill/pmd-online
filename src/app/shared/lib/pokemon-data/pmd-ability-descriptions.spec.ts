@@ -34,6 +34,7 @@ const WEATHER_WORDS: Record<string, RegExp> = {
     sun: /\bsun\b/,
     rain: /\brain\b/i,
     sandstorm: /\bsandstorm\b/,
+    hail: /\bhail\b/i,
     clear: /\bclear skies\b/,
 };
 
@@ -48,9 +49,10 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     sleepDurationScalar: { 0.5: 'half as many turns' },
     statChangeScalar: { 2: 'counts double' },
     secondaryChanceScalar: { 2: 'twice as likely' },
-    weatherRegen: { 0.5: 'twice as often' },
+    weatherRegen: { 0.5: 'twice as often', 0.25: 'four times as often' },
     pinchTerrify: { 0.5: 'under half its maximum HP' },
     contactRecoil: { 0.5: 'half the damage' },
+    statusBleed: { 0.5: 'half as much' },
 };
 
 function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
@@ -65,6 +67,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.hpFraction;
         case 'contactRecoil':
             return mechanic.fraction;
+        case 'statusBleed':
+            return mechanic.scalar;
         default:
             return undefined;
     }
@@ -103,6 +107,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'typeAbsorb':
             out.push(`${mechanic.moveType}-type attack aimed at it deals no damage`);
             if (mechanic.heal) out.push(/heals it/);
+            if (mechanic.boostSpeed) out.push(/move one level faster/);
             if (mechanic.boostStat === 'spa') {
                 const stages = mechanic.boostStages ?? 0;
                 out.push(`raises its Special Attack by ${STAGE_WORDS[stages]} stage${stages === 1 ? '' : 's'}`);
@@ -157,6 +162,24 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'weatherRegen':
             out.push(WEATHER_WORDS[mechanic.weather]);
             break;
+        case 'statusBleed':
+            if (mechanic.heal) out.push(/heals it instead of hurting it/);
+            break;
+        case 'indirectDamageImmunity':
+            out.push(/Only a direct hit takes HP from it/, /weather/, /poison/, /burn/, /recoil/, /Rough Skin/);
+            break;
+        case 'maxHits':
+            out.push(/always strikes the most times it can/);
+            break;
+        case 'ignoreAccuracyStages':
+            out.push(/accuracy and evasion count for nothing/, /a move it uses or a move used on it/);
+            break;
+        case 'moldBreaker':
+            out.push(/abilities do nothing against its moves/);
+            break;
+        case 'normalize':
+            out.push(/Every move it uses is Normal-type/);
+            break;
         default:
             break;
     }
@@ -196,7 +219,9 @@ describe('pmd-ability descriptions: written for this game', () => {
     it('says what each mechanic does, with the numbers the engine uses', () => {
         const wrong: string[] = [];
         for (const effect of entries) {
-            for (const phrase of promisedBy(effect.mechanic)) {
+            // `also` too: every effect an ability has is in its line.
+            const phrases = [effect.mechanic, ...(effect.also ?? [])].flatMap(promisedBy);
+            for (const phrase of phrases) {
                 const ok =
                     typeof phrase === 'string'
                         ? effect.description.includes(phrase)
