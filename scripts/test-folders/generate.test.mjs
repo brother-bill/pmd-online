@@ -328,6 +328,25 @@ test('a directory literal is read whole unless it is only the base the file join
     assert.deepEqual([...scanning.dirs].sort(), ['src', 'src/app'], 'a file that lists directories reads them all');
 });
 
+test('a URL naming a folder is a base to join onto, never the folder (or the app root) as an input', () => {
+    const repo = fixture({
+        'tsconfig.spec.json': JSON.stringify({ compilerOptions: { moduleResolution: 'bundler', module: 'esnext' } }),
+        'scripts/a.spec.ts': "import { readFileSync } from 'node:fs';\nconst APP = new URL('../', import.meta.url);\nreadFileSync(new URL('public/data.json', APP));\n",
+        'public/data.json': '{}',
+        'public/other.json': '{}',
+    });
+    try {
+        const closure = createGraph(repo.root, ts, 'tsconfig.spec.json').closure(['scripts/a.spec.ts']);
+        assert.deepEqual([...closure.files].sort(), ['public/data.json', 'scripts/a.spec.ts']);
+        assert.deepEqual([...closure.dirs], []);
+        const inputs = compactInputs(closure.files, closure.dirs, ['public/data.json', 'public/other.json', 'scripts/a.spec.ts']);
+        assert.ok(!inputs.some(input => input === '.' || input === './' || input.startsWith('/')), inputs.join(', '));
+        assert.ok(EXCLUDED_GLOBS.includes('!.turbo/**'), "a task's own log never enters its hash");
+    } finally {
+        repo.rm();
+    }
+});
+
 test('a module read as text is an input, but its own imports are not', () => {
     const repo = fixture({
         'tsconfig.spec.json': JSON.stringify({ compilerOptions: { moduleResolution: 'bundler', module: 'esnext' } }),

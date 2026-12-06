@@ -83,8 +83,8 @@ export const NG_GLOBAL_FILES = [
 export const SCRIPTS_GLOBAL_FILES = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ts-extension-resolver.mjs'];
 /** Globs every task carries: the dependency patches, and every ambient declaration file. */
 export const GLOBAL_GLOBS = ['patches/**', 'src/**/*.d.ts'];
-/** Never hashed: installed dependencies and the local copy of the asset CDN (both excluded by the whole-suite tasks too). */
-export const EXCLUDED_GLOBS = ['!**/node_modules/**', '!public/assets/**'];
+/** Never hashed: installed dependencies, the local copy of the asset CDN, and turbo's own logs (a task's log would change its next hash). */
+export const EXCLUDED_GLOBS = ['!**/node_modules/**', '!public/assets/**', '!.turbo/**'];
 
 /** Everything a widened folder reads (the scripts folder: its own folder too). */
 export const WIDE_GLOBS = ['src/**'];
@@ -485,10 +485,14 @@ export function createGraph(root, ts, tsconfig) {
             add(result, `'${spec}'`);
             if (result.file) nodeImports.push(result.file);
         }
+        const literals = [...scan.literals];
         for (const ref of [...scan.resources, ...scan.urls]) {
-            const target = toPosix(posix.normalize(posix.join(posix.dirname(file), ref)));
-            if (existsSync(join(root, target))) edges.files.add(target);
-            else edges.wide.push(`${file}: cannot find '${ref}'`);
+            const target = toPosix(posix.normalize(posix.join(posix.dirname(file), ref))).replace(/\/+$/, '');
+            if (!existsSync(join(root, target))) edges.wide.push(`${file}: cannot find '${ref}'`);
+            // `new URL('../', import.meta.url)` is a folder the file joins
+            // paths onto: it is read like any other path literal.
+            else if (statSync(join(root, target)).isDirectory()) literals.push(ref);
+            else edges.files.add(target);
         }
         for (const url of scan.inlineSass) {
             // An inline stylesheet's rule that names nothing is more likely
@@ -500,7 +504,7 @@ export function createGraph(root, ts, tsconfig) {
         if (scan.dynamic > 0 && allowed?.count !== scan.dynamic) {
             edges.wide.push(`${file}: ${scan.dynamic} import() of a computed path`);
         }
-        return { edges, usesNode: scan.usesNode, scansDirs: scan.scansDirs, literals: scan.literals, imports: nodeImports };
+        return { edges, usesNode: scan.usesNode, scansDirs: scan.scansDirs, literals, imports: nodeImports };
     };
 
     /** Whether a file reads the filesystem itself or through a module it imports, and whether either lists directories. */

@@ -78,7 +78,10 @@ test('turbo accepts every folder task, and each hashes its own specs and nothing
             Object.keys(task.inputs).some(file => file.startsWith(`${dir}/`) && file.endsWith('.spec.ts')),
             `${task.taskId} hashes the specs under ${dir}`,
         );
-        for (const file of Object.keys(task.inputs)) assert.doesNotMatch(file, /(?:^|\/)node_modules\//, `${task.taskId}: ${file}`);
+        for (const file of Object.keys(task.inputs)) {
+            // Nothing installed, and not turbo's own log: a run must not change its next hash.
+            assert.doesNotMatch(file, /(?:^|\/)node_modules\/|^\.turbo\//, `${task.taskId}: ${file}`);
+        }
     }
 });
 

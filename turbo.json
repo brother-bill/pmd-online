@@ -484,7 +484,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -838,7 +839,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -1134,7 +1136,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -1444,7 +1447,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -1755,7 +1759,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -2065,7 +2070,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -2377,7 +2383,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -2687,7 +2694,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -3004,7 +3012,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -4245,7 +4254,8 @@
                 "src/**/*.d.ts",
                 "src/app/features/multiplayer/**/*.spec.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -5417,7 +5427,8 @@
                 "src/**/*.d.ts",
                 "src/app/features/restaurant/**/*.spec.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -6378,7 +6389,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -6688,7 +6700,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -6999,7 +7012,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -7310,7 +7324,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -8270,14 +8285,13 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
         "//#test:folder:scripts": {
             "inputs": [
-                ".",
-                "./",
                 ".nvmrc",
                 "README.md",
                 "docs/design/83-move-balance-audit.md",
@@ -8582,7 +8596,8 @@
                 "src/**",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -8971,7 +8986,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -9284,7 +9300,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -9594,7 +9611,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -9947,7 +9965,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -10265,7 +10284,8 @@
                 "vitest.config.ts",
                 "patches/**",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         },
@@ -10625,7 +10645,8 @@
                 "patches/**",
                 "src/**/*.d.ts",
                 "!**/node_modules/**",
-                "!public/assets/**"
+                "!public/assets/**",
+                "!.turbo/**"
             ],
             "outputs": []
         }
