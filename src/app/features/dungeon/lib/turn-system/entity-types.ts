@@ -265,7 +265,15 @@ export interface EntityStats {
      */
     iqSkills?: string[];
     types: TypeName[];
+    /** The species' first ability (the one a single-ability line names). */
     ability?: string;
+    /**
+     * The species' second ability, when it has one. Explorers of Sky gives a
+     * Pokémon BOTH, active at once (`eosAbilities`), so every rule asks
+     * `activeAbilities` (ability-engine.ts) rather than reading `ability`
+     * alone. Absent for a one-ability species and for a Mega forme.
+     */
+    secondAbility?: string;
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;

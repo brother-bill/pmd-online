@@ -63,12 +63,12 @@ const ABILITY_TUNING = BALANCE.abilities;
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: seven abilities,
- * for three kinds of reason — no live per-entity typing or ability in the
+ * `kind: 'declined'` WITH a reason, which the wiki prints: eight abilities,
+ * for four kinds of reason — no live per-entity typing or ability in the
  * damage path (Color Change, Forecast, Trace), no synchronous spawn path
- * (Illuminate), and the three that only reveal information in the main
+ * (Illuminate), the three that only reveal information in the main
  * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
- * Frisk). A reader can tell "not built yet" from "will not be built, here is
+ * Frisk), and one Explorers of Sky never made work (Multitype). A reader can tell "not built yet" from "will not be built, here is
  * why" without leaving the table. A declined ability's description says
  * first that it has no effect here, because the info boxes print the
  * description without the reason.
@@ -78,10 +78,17 @@ const ABILITY_TUNING = BALANCE.abilities;
  * is the shape this list is meant to have: a declined reason names a missing
  * PIECE, and building the piece is what takes the row off the list.
  *
- * Abilities absent from this table (e.g. Technician, No Guard, Sniper, Iron
- * Fist, Adaptability, Mold Breaker — gen-5+ or gen-4 mons not covered by the
- * classic PMD list) fall back to the mainline @pkmn `shortDesc` for text and
- * to @smogon for any damage effect.
+ * A Pokémon has BOTH of its abilities at once (Explorers of Sky's rule,
+ * `eosAbilities`), so every row here can be a body's first or its second.
+ *
+ * Abilities absent from this table fall back to the mainline @pkmn
+ * `shortDesc` for text and to @smogon for any damage effect, and the wiki
+ * lists them by name as not implemented yet. Seven of them are Explorers of
+ * Sky's (Gluttony, Honey Gather, Klutz, Leaf Guard, Quick Feet, Slow Start,
+ * Stall): each needs a piece this engine lacks (a weather read where a
+ * status lands, a timed or conditional travel speed on floor entry, a held
+ * item switch, the AI's ranged-move choice, Treasure Box contents). The rest
+ * came after Explorers of Sky.
  */
 
 export type PMDAbilityMechanic =
@@ -127,7 +134,15 @@ export type PMDAbilityMechanic =
      * Fire, Lightning Rod, Storm Drain. Levitate (Ground) is handled separately
      * by terrain-traversal.
      */
-    | { kind: 'typeAbsorb'; moveType: TypeName; heal?: boolean; boostStat?: 'spa'; boostStages?: number }
+    | {
+          kind: 'typeAbsorb';
+          moveType: TypeName;
+          heal?: boolean;
+          boostStat?: 'spa';
+          boostStages?: number;
+          /** Motor Drive: the absorbed hit makes the holder move one level faster. */
+          boostSpeed?: boolean;
+      }
     /** The holder can never be afflicted by these statuses (Limber, Insomnia…). */
     | { kind: 'statusImmunity'; statuses: StatusType[] }
     /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…). */
@@ -211,7 +226,26 @@ export type PMDAbilityMechanic =
      * that one rolls a chance against the ATTACKER, and this is a certainty
      * about the DEFENDER. Sharing the row would have made both unreadable.
      */
-    | { kind: 'pinchTerrify'; hpFraction: number };
+    | { kind: 'pinchTerrify'; hpFraction: number }
+    /**
+     * Magic Guard: nothing but a direct hit takes HP from the holder. The
+     * engine reads it where weather chip, the status bleeds, recoil and
+     * Rough Skin take HP, which is the list its description gives.
+     */
+    | { kind: 'indirectDamageImmunity' }
+    /**
+     * A status bleed on the holder changes: `heal` turns each beat into that
+     * much HP back (Poison Heal), `scalar` scales it (Heatproof's burn).
+     */
+    | { kind: 'statusBleed'; statuses: StatusType[]; heal?: boolean; scalar?: number }
+    /** A move that strikes a varying number of times strikes the most it can (Skill Link). */
+    | { kind: 'maxHits' }
+    /** Accuracy and evasion stages count for nothing on the holder's moves and on moves at it (No Guard). */
+    | { kind: 'ignoreAccuracyStages' }
+    /** The target's abilities do nothing against the holder's moves (Mold Breaker). */
+    | { kind: 'moldBreaker' }
+    /** Every move the holder uses is Normal-type (Normalize). */
+    | { kind: 'normalize' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -223,6 +257,12 @@ export interface PMDAbilityEffect {
     description: string;
     /** Structured effect the engine reads (Phase 2 mechanics). */
     mechanic: PMDAbilityMechanic;
+    /**
+     * Further effects of the same ability, for one that does more than one
+     * thing (Dry Skin: a Water absorb AND rain regen). The engine reads them
+     * beside `mechanic`; `mechanic` is the one that names the ability's kind.
+     */
+    also?: PMDAbilityMechanic[];
 }
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
@@ -822,12 +862,135 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: 'Only super-effective moves can damage it. Regular attacks and thrown items still hurt it.',
         mechanic: { kind: 'superEffectiveOnly' },
     },
+    // ─── Explorers of Sky's abilities the table lacked (2026-12-05) ───
+    //
+    // Player reports: abilities the wiki did not list "just do not work".
+    // Every generation 4 ability (Explorers of Sky's set) now has a row, or
+    // is in the wiki's "not built yet" table by name. The EoS facts are from
+    // Bulbapedia's Mystery Dungeon sections and pmdsky-debug, as cited.
+    Adaptability: {
+        name: 'Adaptability',
+        description: 'A move that shares one of its types deals double damage, instead of the usual 1.5 times.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Dry Skin': {
+        name: 'Dry Skin',
+        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead. Fire-type moves deal it 1.5 times their damage. In rain, its natural HP recovery comes four times as often. It does not lose HP in sunny weather here, as it does in Explorers of Sky.',
+        // The Fire half is an explicit modifier in pmd-damage.ts (EoS's ×1.5,
+        // not the calc's ×1.25), so the calc is never handed Dry Skin.
+        mechanic: { kind: 'typeAbsorb', moveType: 'Water', heal: true },
+        also: [{ kind: 'weatherRegen', weather: 'rain', intervalScalar: ABILITY_TUNING.iceBodyRegenScalar }],
+    },
+    Heatproof: {
+        name: 'Heatproof',
+        description: 'Fire-type moves deal it half damage, and a burn takes half as much HP from it.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'statusBleed', statuses: ['burn'], scalar: 0.5 }],
+    },
+    'Ice Body': {
+        name: 'Ice Body',
+        description: 'In hail, its natural HP recovery comes four times as often.',
+        mechanic: { kind: 'weatherRegen', weather: 'hail', intervalScalar: ABILITY_TUNING.iceBodyRegenScalar },
+    },
+    'Iron Fist': {
+        name: 'Iron Fist',
+        description: 'Its punching moves deal 1.5 times their damage.',
+        // EoS's ×1.5, an explicit modifier in pmd-damage.ts (the calc's own
+        // Iron Fist is the main series' ×1.2).
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Magic Guard': {
+        name: 'Magic Guard',
+        description: 'Only a direct hit takes HP from it: weather, poison, a burn, a nightmare, its own recoil and Rough Skin never do.',
+        mechanic: { kind: 'indirectDamageImmunity' },
+    },
+    'Mold Breaker': {
+        name: 'Mold Breaker',
+        description: "The target's abilities do nothing against its moves: a Sturdy, a Wonder Guard, a Volt Absorb or a Soundproof does not stop them, and a Static does not answer them.",
+        mechanic: { kind: 'moldBreaker' },
+    },
+    'Motor Drive': {
+        name: 'Motor Drive',
+        description: 'An Electric-type attack aimed at it deals no damage and makes it move one level faster instead.',
+        mechanic: { kind: 'typeAbsorb', moveType: 'Electric', boostSpeed: true },
+    },
+    Multitype: {
+        name: 'Multitype',
+        description: "It has no effect in this game. In the main series it changes its holder's type to match a held plate.",
+        mechanic: {
+            kind: 'declined',
+            reason: 'Explorers of Sky never made it work either: the ability is there only as an unused placeholder, and there are no plates to hold.',
+        },
+    },
+    'No Guard': {
+        name: 'No Guard',
+        description: 'Raised or lowered accuracy and evasion count for nothing in a move it uses or a move used on it, and its own accuracy and dodging IQ skills do nothing.',
+        mechanic: { kind: 'ignoreAccuracyStages' },
+    },
+    Normalize: {
+        name: 'Normalize',
+        description: 'Every move it uses is Normal-type. Its regular attack stays typeless.',
+        mechanic: { kind: 'normalize' },
+    },
+    'Poison Heal': {
+        name: 'Poison Heal',
+        description: 'Poison heals it instead of hurting it: each time the poison would take HP, it gets that much back.',
+        mechanic: { kind: 'statusBleed', statuses: ['poison', 'badPoison'], heal: true },
+    },
+    Reckless: {
+        name: 'Reckless',
+        description: 'Its moves with recoil, and the ones that hurt it when they miss, deal 1.5 times their damage.',
+        // EoS's ×1.5, an explicit modifier in pmd-damage.ts.
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Skill Link': {
+        name: 'Skill Link',
+        description: 'A move that strikes a varying number of times always strikes the most times it can.',
+        mechanic: { kind: 'maxHits' },
+    },
+    Sniper: {
+        name: 'Sniper',
+        description: 'Its critical hits deal double damage, instead of the usual 1.5 times.',
+        // An explicit modifier in pmd-damage.ts: the calc's own Sniper would
+        // stack its ×1.5 on top of the crit's ×1.5.
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Snow Cloak': {
+        name: 'Snow Cloak',
+        description: `In hail, it dodges as if its evasion were ${stagesText(ABILITY_TUNING.sandVeilEvasionStages)} higher.`,
+        mechanic: { kind: 'weatherEvasion', weather: 'hail', stages: ABILITY_TUNING.sandVeilEvasionStages },
+    },
+    'Snow Warning': {
+        name: 'Snow Warning',
+        description: `In a solo run, when a floor begins with it on the floor, hail falls for ${BALANCE.damagingWeatherTurns} turns. On a party floor it does nothing.`,
+        mechanic: { kind: 'weatherSetter', weather: 'hail' },
+    },
+    // Defeatist came after Explorers of Sky (generation 5), but the whole of
+    // what it does is a stat cut the damage calculator already applies off
+    // the real HP (`attackerHpFraction`), so it works, and has a line.
+    Defeatist: {
+        name: 'Defeatist',
+        description: 'While its HP is at half its maximum or less, its Attack and Special Attack are halved.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    Technician: {
+        name: 'Technician',
+        description: 'Its weaker moves, those with a power of 60 or less, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
 };
 
 /** This game's description of an ability, or undefined to fall back to @pkmn. */
 export function getPMDAbilityDesc(abilityName: string | undefined | null): string | undefined {
     if (!abilityName) return undefined;
     return PMD_ABILITY_EFFECTS[abilityName]?.description;
+}
+
+/** Every mechanic an ability gives (`mechanic`, then `also`); empty when not in the table. */
+export function getPMDAbilityMechanics(abilityName: string | undefined | null): readonly PMDAbilityMechanic[] {
+    if (!abilityName) return [];
+    const effect = PMD_ABILITY_EFFECTS[abilityName];
+    return effect ? [effect.mechanic, ...(effect.also ?? [])] : [];
 }
 
 /** Structured mechanic for an ability, or undefined if not in the PMD table. */

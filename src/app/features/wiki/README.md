@@ -112,8 +112,10 @@ Most tables are built from the registries the game runs on: the type chart,
 statuses, traps, abilities, IQ skills, withheld moves, the item catalog,
 the rank ladder, the town places, crafting, furniture sets and trade rules.
 The abilities section has two tables: the abilities this game describes
-(`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has as
-its first ability, the one the game reads (#5647). The second prints the
+(`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has,
+first or second (a Pokémon has both at once, as in Explorers of Sky:
+`eosAbilities`), titled "not implemented yet" and naming the Explorers of
+Sky ones apart (#5647). The second prints the
 main-series summary, which is what the game shows for those, and is built
 from the dex, so a new row in `PMD_ABILITY_EFFECTS` moves an ability from
 one table to the other.

@@ -50,6 +50,7 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (entity.megaForme) sheet.megaForme = entity.megaForme;
     if (stats.levelCap !== undefined) sheet.levelCap = stats.levelCap;
     if (stats.ability) sheet.ability = stats.ability;
+    if (stats.ability && stats.secondAbility) sheet.secondAbility = stats.secondAbility;
     if (entity.heldItem) sheet.heldItem = entity.heldItem;
     if (stats.combatBonuses) sheet.combatBonuses = { ...stats.combatBonuses };
     if (stats.gender) sheet.gender = stats.gender;

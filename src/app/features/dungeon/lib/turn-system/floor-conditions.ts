@@ -14,7 +14,7 @@ import {
  * `DungeonEntity` so this file stays a leaf of the import graph.
  */
 interface FloorBody {
-    stats: { types: readonly string[]; ability?: string | null };
+    stats: { types: readonly string[]; ability?: string | null; secondAbility?: string | null };
     statuses?: readonly { type: StatusType }[];
 }
 
@@ -41,7 +41,7 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
 export function isGrounded(entity: FloorBody, conditions: readonly FloorConditionType[]): boolean {
     if (conditions.includes('gravity')) return true;
     if (entity.stats.types.includes('Flying')) return false;
-    if (entity.stats.ability === 'Levitate' && !holds(entity, 'gastroAcid')) return false;
+    if ((entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate') && !holds(entity, 'gastroAcid')) return false;
     return !holds(entity, 'magnetRise');
 }
 
