@@ -18,7 +18,8 @@
  *     at the levels a run spawns it (the main quest, story runs and
  *     descents, the weekly raids and the Pit), the boss kits
  *     (`getBossMoveset` at the boss-floor cap, or the default kit for a
- *     swarm, as `boss-floor.ts` picks), and the dojo's bouts.
+ *     swarm or a guardian held to its EoS kit, as `boss-floor.ts` picks
+ *     through `bossUsesLevelKit`), and the dojo's bouts.
  *   - the starters and partners, by level 20: their level-5 default kit and
  *     every level-up move through level 20.
  *
@@ -40,6 +41,7 @@ import {
     DUNGEON_REGISTRY,
     bandFloorFor,
     bossLevel,
+    bossUsesLevelKit,
     clampSpawnLevel,
     dungeonEnemyLevel,
     dungeonLevel,
@@ -125,13 +127,14 @@ export function runKits(shape: RunShape): KitRequest[] {
 
 /**
  * A boss floor's bodies (`BossFloor`'s `movesFor`): a swarm (`count` above
- * one) keeps the level kit, a lone guardian fights with `getBossMoveset` at
- * the cap. `species` is one body per slot (a crew), or each forme of a
- * `phases` boss.
+ * one) or a guardian held to its EoS kit keeps the level kit
+ * (`bossUsesLevelKit` says which), a lone guardian fights with
+ * `getBossMoveset` at the cap. `species` is one body per slot (a crew), or
+ * each forme of a `phases` boss.
  */
-export function bossKits(species: readonly string[], level: number, swarm: boolean, bpCap: number): KitRequest[] {
+export function bossKits(species: readonly string[], level: number, levelKit: boolean, bpCap: number): KitRequest[] {
     return species.map(name =>
-        swarm ? { species: name, level, kit: 'default' as const, boss: true } : { species: name, level, kit: 'boss' as const, bpCap, boss: true },
+        levelKit ? { species: name, level, kit: 'default' as const, boss: true } : { species: name, level, kit: 'boss' as const, bpCap, boss: true },
     );
 }
 
@@ -161,7 +164,7 @@ export function mainQuestShape(def: DungeonDef, table: readonly SpawnEntry[]): R
                 entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
                 entry => (entry.level === undefined ? dungeonEnemyLevel(def, floor) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             ),
-        bosses: bossKits(phases, bossLevel(dl), (def.boss.count ?? 1) > 1, bossBpCap(dl)),
+        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl)),
     };
 }
 
@@ -180,7 +183,7 @@ function descentShape(source: DungeonDef, table: readonly SpawnEntry[], descent:
                 entry => (entry.level === undefined ? enemyLevelForFloor(dl, floor, def.floors) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             );
         },
-        bosses: bossKits(crew ?? [def.boss.species], bossLevel(dl), (def.boss.count ?? 1) > 1, bossBpCap(dl)),
+        bosses: bossKits(crew ?? [def.boss.species], bossLevel(dl), bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }), bossBpCap(dl)),
     };
 }
 
@@ -199,7 +202,7 @@ function storyRunShape(run: (typeof STORY_RUNS)[string]): RunShape {
         bosses: bossKits(
             run.crew.map(member => member.species),
             bossLevel(dl),
-            (def.boss.count ?? 1) > 1,
+            bossUsesLevelKit(def.boss, { crew: true, raid: false, pit: false }),
             bossBpCap(dl),
         ),
     };
@@ -221,7 +224,7 @@ function raidShape(week: (typeof RAID_SCHEDULE)[number]): RunShape | null {
                 entry => (entry.level === undefined ? raidEnemyLevel(floor) : clampSpawnLevel(entry.level, RAID_DUNGEON_LEVEL, floor, RAID_FLOORS)),
             );
         },
-        bosses: bossKits([def.boss.species], raidBossLevel(), (def.boss.count ?? 1) > 1, BALANCE.raidBossMoveBpCap),
+        bosses: bossKits([def.boss.species], raidBossLevel(), bossUsesLevelKit(def.boss, { crew: false, raid: true, pit: false }), BALANCE.raidBossMoveBpCap),
     };
 }
 
@@ -237,7 +240,7 @@ function pitShape(): RunShape {
     for (let floor = 1; floor <= floors; floor++) {
         if (!isPitBossFloor(floor)) continue;
         const def = pitSegmentDef(floor);
-        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, (def.boss.count ?? 1) > 1, bossBpCap(pitDungeonLevel(floor))));
+        bosses.push(...bossKits([def.boss.species], pitEnemyLevel(floor) + 5, bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: true }), bossBpCap(pitDungeonLevel(floor))));
     }
     return {
         floors,
