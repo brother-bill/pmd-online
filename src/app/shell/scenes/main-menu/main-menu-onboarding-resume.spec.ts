@@ -63,6 +63,7 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         recoveryInjector: TestBed.inject(Injector), events, scene: { isActive: () => true },
         recoveryDb: { saveGeneration: 1 }, recoveryAuth: auth,
+        cloudSave: { readyForPlay: async () => 'guest', playMayWait: () => false },
         skipRecovery: { recoverPending: async () => true }, saveService: save, storyState,
         homeArrival: { coldStartAtHome: async () => false }, trans: { instant: (key: string) => key },
         dialogService: { open: vi.fn() }, ensureScene: vi.fn(async (key: string) => key),

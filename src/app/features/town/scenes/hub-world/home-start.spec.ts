@@ -16,6 +16,7 @@ describe('home start and square arrival', () => {
             events: new TestEventEmitter(), scene: { isActive: () => true },
             recoveryDb: fakeDatabaseService().service,
             recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
+            cloudSave: { readyForPlay: async () => 'guest', playMayWait: () => false },
             skipRecovery: { recoverPending: vi.fn(async () => true) },
             saveService: { isQuizCompleted: async () => true, onboardingOwed: async () => null },
             storyState: { hasBeat: async () => true },

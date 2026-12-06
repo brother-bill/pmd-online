@@ -12,6 +12,10 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { startPmdAuth } from '../../../core/services/auth/pmd-auth.providers';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
+/** Play is past its cloud-save wait and inside the recovery (`recoverPending` asked). */
+async function recovering(recover: { mock: { calls: unknown[] } }): Promise<void> {
+    await vi.waitFor(() => expect(recover.mock.calls.length).toBeGreaterThan(0));
+}
 function held<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 function fixture() {
     const events = new TestEventEmitter();
@@ -27,6 +31,7 @@ function fixture() {
     });
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         recoveryInjector: TestBed.inject(Injector), events, scene: { isActive: () => true }, recoveryDb: db, recoveryAuth: auth,
+        cloudSave: { readyForPlay: async () => 'ready', playMayWait: () => false },
         skipRecovery: { recoverPending: recover }, saveService: { isQuizCompleted: quiz, onboardingOwed: async () => null },
         storyState: { hasBeat: async () => true, cast: async () => null },
         homeArrival: { coldStartAtHome: async () => true }, trans: { instant: (key: string) => key },
@@ -38,7 +43,7 @@ function fixture() {
 describe('Play recovers admitted tutorial skips before routing', () => {
     it('holds quiz and all routing until real recovery succeeds, then routes the granted home', async () => {
         const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
-        const work = f.play(); await Promise.resolve();
+        const work = f.play(); await recovering(f.recover);
         expect(f.quiz).not.toHaveBeenCalled(); expect(f.scene.transitionToKey).not.toHaveBeenCalled();
         pending.resolve(true); await work;
         expect(f.scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot, {});
@@ -52,7 +57,7 @@ describe('Play recovers admitted tutorial skips before routing', () => {
     });
     it.each(['shutdown', 'account', 'session', 'save'])('never routes a retired Play (%s)', async cause => {
         const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
-        const work = f.play(); await Promise.resolve();
+        const work = f.play(); await recovering(f.recover);
         if (cause === 'shutdown') f.events.emit('shutdown');
         if (cause === 'account') f.auth.accountVersion++;
         if (cause === 'session') f.auth.signedIn = false;
@@ -83,7 +88,7 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
     TestBed.runInInjectionContext(startPmdAuth);
     expect(auth.isSignedIn()).toBe(true);
     f.scene.recoveryAuth = auth;
-    const work = f.play(); await Promise.resolve();
+    const work = f.play(); await recovering(f.recover);
     const version = auth.accountVersion;
     // The server answers the restore: nobody is signed in (a 401).
     status.set('signed-out');

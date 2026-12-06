@@ -18518,6 +18518,13 @@
             "wiki": "Player Wiki",
             "wiki_hint": "Read the game guide, battle rules, and credits (English).",
             "settings_hint": "Your account and sign-in, volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap."
+        },
+        "save": {
+            "loading": "Loading your save…",
+            "offlineTitle": "Couldn't load your save",
+            "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
+            "playOffline": "Play offline",
+            "tryAgain": "Try again"
         }
     },
     "population": {
@@ -18644,7 +18651,8 @@
             "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
-            "freshReplaced": "Your cloud save is back on this device, in place of the new game started here."
+            "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
+            "restoredReload": "Your cloud save was loaded, so the game restarted to open it."
         }
     },
     "minecraftLink": {
