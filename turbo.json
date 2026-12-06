@@ -1,0 +1,348 @@
+// pmd-online's own turbo root. It is its own pnpm install root, so
+// singularity's turbo cannot see it, and the app is the workspace root
+// package: its tasks are root tasks (`//#...`).
+//
+// `pnpm run lint`, `typecheck`, `test` and `validate:content` keep their names
+// and meaning: each is `turbo run` over tasks below (through
+// scripts/turbo-run.mjs, which gives a Corepack-only clone a `pnpm` turbo can
+// start), and those tasks are the underlying commands under script names of
+// their own (`lint:code`, `typecheck:tsc`, `test:full`, ...), so nothing
+// recurses. Run one of those to skip the cache.
+//
+// Inputs are explicit, never turbo's git defaults, and every cached root task
+// reads the same list: the source, config and data files the checks read.
+// Turbo hashes a gitignored file that matches a glob, so dependencies, build
+// output, caches and the local asset tree are excluded by name. docs/ prose is
+// not an input. The docs files a spec or validator reads are: data under
+// docs/art, docs/design/cafe-art, docs/reference and docs/implementation, the
+// patch notes, and the six Markdown files a spec reads, named one by one
+// because turbo re-includes a literal path after an exclusion but not a glob.
+// scripts/turbo-tasks.test.mjs holds all of it.
+{
+    "$schema": "./node_modules/turbo/schema.json",
+    "ui": "stream",
+    // The callers' settings, passed through without entering any hash: the
+    // unit run's workers and heap (singularity's bump gate budgets both through
+    // scripts/unit-memory-fit.mjs), the fleet's e2e guard, CI, the package
+    // manager's store and cache (the fleet box moves both), and the asset tree
+    // the CDN audits read.
+    "globalPassThroughEnv": [
+        "NODE_OPTIONS",
+        "CI",
+        "VITEST_*",
+        "FLEET_*",
+        "PNPM_*",
+        "GITHUB_*",
+        "RUNNER_*",
+        "PLAYWRIGHT_*",
+        "PMD_*",
+        "ASSET_BASE_URL",
+        "SKIP_CDN",
+        "XDG_CACHE_HOME",
+        "TMPDIR"
+    ],
+    "tasks": {
+        "//#lint:code": {
+            "inputs": [
+                "src/**",
+                "e2e/**",
+                "scripts/**",
+                "config/**",
+                "eslint-rules/**",
+                "i18n/**",
+                "public/**",
+                "patches/**",
+                "libs/kit/*/src/**",
+                "libs/pmd-shared/*/src/**",
+                "libs/pmd-shared/pmd-contracts/data/**",
+                "libs/kit/eslint-config/**",
+                "libs/*/*/package.json",
+                "angular.json",
+                "tsconfig*.json",
+                "*.ts",
+                "*.mjs",
+                "eslint-suppressions.json",
+                ".prettierrc*",
+                ".prettierignore",
+                ".browserslistrc",
+                ".nvmrc",
+                "ngsw-config.json",
+                "package.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "THIRD_PARTY_NOTICES.md",
+                "NOTICE",
+                "LICENSE",
+                "docs/**",
+                "!docs/*.md",
+                "!docs/art/**/*.md",
+                "!docs/audit/**/*.md",
+                "!docs/design/**/*.md",
+                "!docs/implementation/**/*.md",
+                "!docs/reference/**/*.md",
+                "!docs/faq/**",
+                "!docs/favicon/**/*.md",
+                "!**/node_modules/**",
+                "!public/assets/**",
+                "!e2e/test-results/**",
+                "!e2e/playwright-report/**",
+                "docs/art/furniture-sets-2026-11/README.md",
+                "docs/asset-attribution.md",
+                "docs/design/29-retro-lists.md",
+                "docs/design/31-decoration-objects.md",
+                "docs/implementation/3d-look/furniture-fit.md",
+                "docs/implementation/3d-look/model-scale.md"
+            ],
+            "outputs": []
+        },
+        // Every Markdown file in the app and every template: a second or two,
+        // and it reads docs/ prose, so it is never cached.
+        "//#lint:spelling": {
+            "cache": false
+        },
+        "//#typecheck:tsc": {
+            "inputs": [
+                "src/**",
+                "e2e/**",
+                "scripts/**",
+                "config/**",
+                "eslint-rules/**",
+                "i18n/**",
+                "public/**",
+                "patches/**",
+                "libs/kit/*/src/**",
+                "libs/pmd-shared/*/src/**",
+                "libs/pmd-shared/pmd-contracts/data/**",
+                "libs/kit/eslint-config/**",
+                "libs/*/*/package.json",
+                "angular.json",
+                "tsconfig*.json",
+                "*.ts",
+                "*.mjs",
+                "eslint-suppressions.json",
+                ".prettierrc*",
+                ".prettierignore",
+                ".browserslistrc",
+                ".nvmrc",
+                "ngsw-config.json",
+                "package.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "THIRD_PARTY_NOTICES.md",
+                "NOTICE",
+                "LICENSE",
+                "docs/**",
+                "!docs/*.md",
+                "!docs/art/**/*.md",
+                "!docs/audit/**/*.md",
+                "!docs/design/**/*.md",
+                "!docs/implementation/**/*.md",
+                "!docs/reference/**/*.md",
+                "!docs/faq/**",
+                "!docs/favicon/**/*.md",
+                "!**/node_modules/**",
+                "!public/assets/**",
+                "!e2e/test-results/**",
+                "!e2e/playwright-report/**",
+                "docs/art/furniture-sets-2026-11/README.md",
+                "docs/asset-attribution.md",
+                "docs/design/29-retro-lists.md",
+                "docs/design/31-decoration-objects.md",
+                "docs/implementation/3d-look/furniture-fit.md",
+                "docs/implementation/3d-look/model-scale.md"
+            ],
+            "outputs": []
+        },
+        // The script specs, then the full `ng test --watch=false` run, which
+        // type-checks every template. UPDATE_GOLDENS rewrites the goldens, so
+        // a run with it is never the replay of one without.
+        "//#test:full": {
+            "env": ["UPDATE_GOLDENS"],
+            "inputs": [
+                "src/**",
+                "e2e/**",
+                "scripts/**",
+                "config/**",
+                "eslint-rules/**",
+                "i18n/**",
+                "public/**",
+                "patches/**",
+                "libs/kit/*/src/**",
+                "libs/pmd-shared/*/src/**",
+                "libs/pmd-shared/pmd-contracts/data/**",
+                "libs/kit/eslint-config/**",
+                "libs/*/*/package.json",
+                "angular.json",
+                "tsconfig*.json",
+                "*.ts",
+                "*.mjs",
+                "eslint-suppressions.json",
+                ".prettierrc*",
+                ".prettierignore",
+                ".browserslistrc",
+                ".nvmrc",
+                "ngsw-config.json",
+                "package.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "THIRD_PARTY_NOTICES.md",
+                "NOTICE",
+                "LICENSE",
+                "docs/**",
+                "!docs/*.md",
+                "!docs/art/**/*.md",
+                "!docs/audit/**/*.md",
+                "!docs/design/**/*.md",
+                "!docs/implementation/**/*.md",
+                "!docs/reference/**/*.md",
+                "!docs/faq/**",
+                "!docs/favicon/**/*.md",
+                "!**/node_modules/**",
+                "!public/assets/**",
+                "!e2e/test-results/**",
+                "!e2e/playwright-report/**",
+                "docs/art/furniture-sets-2026-11/README.md",
+                "docs/asset-attribution.md",
+                "docs/design/29-retro-lists.md",
+                "docs/design/31-decoration-objects.md",
+                "docs/implementation/3d-look/furniture-fit.md",
+                "docs/implementation/3d-look/model-scale.md"
+            ],
+            "outputs": []
+        },
+        // The content validators that read no network: the dungeon registry's
+        // own invariants, story keys, the translation manifest, the market,
+        // evolution and owned-art tables, and the cafe build.
+        "//#validate:content:offline": {
+            "inputs": [
+                "src/**",
+                "e2e/**",
+                "scripts/**",
+                "config/**",
+                "eslint-rules/**",
+                "i18n/**",
+                "public/**",
+                "patches/**",
+                "libs/kit/*/src/**",
+                "libs/pmd-shared/*/src/**",
+                "libs/pmd-shared/pmd-contracts/data/**",
+                "libs/kit/eslint-config/**",
+                "libs/*/*/package.json",
+                "angular.json",
+                "tsconfig*.json",
+                "*.ts",
+                "*.mjs",
+                "eslint-suppressions.json",
+                ".prettierrc*",
+                ".prettierignore",
+                ".browserslistrc",
+                ".nvmrc",
+                "ngsw-config.json",
+                "package.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "THIRD_PARTY_NOTICES.md",
+                "NOTICE",
+                "LICENSE",
+                "docs/**",
+                "!docs/*.md",
+                "!docs/art/**/*.md",
+                "!docs/audit/**/*.md",
+                "!docs/design/**/*.md",
+                "!docs/implementation/**/*.md",
+                "!docs/reference/**/*.md",
+                "!docs/faq/**",
+                "!docs/favicon/**/*.md",
+                "!**/node_modules/**",
+                "!public/assets/**",
+                "!e2e/test-results/**",
+                "!e2e/playwright-report/**",
+                "docs/art/furniture-sets-2026-11/README.md",
+                "docs/asset-attribution.md",
+                "docs/design/29-retro-lists.md",
+                "docs/design/31-decoration-objects.md",
+                "docs/implementation/3d-look/furniture-fit.md",
+                "docs/implementation/3d-look/model-scale.md"
+            ],
+            "outputs": []
+        },
+        // The audits that request the live CDN (assets.tahatime.com). Its
+        // answer is their input, and no hash sees it, so they always run.
+        "//#validate:content:cdn": {
+            "cache": false
+        },
+        // The nested libraries' compiled builds, dependencies first, so
+        // `turbo run build --filter=./libs/**` replays them from the cache
+        // (pmd-online's Node code loads http-contract's and pmd-contracts'
+        // dist). Inputs follow singularity's library tasks: the package's own
+        // files and what library-build-receipt.mjs seals from outside it (the
+        // packageManager and toolchain pins, the tsconfig chain, the guards).
+        "build": {
+            "dependsOn": ["^build"],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "!dist/**",
+                "!.test-dist/**",
+                "$TURBO_ROOT$/package.json",
+                "$TURBO_ROOT$/pnpm-lock.yaml",
+                "$TURBO_ROOT$/.nvmrc",
+                "$TURBO_ROOT$/tsconfig.base.json",
+                "$TURBO_ROOT$/libs/kit/tsconfig.angular.json",
+                "$TURBO_ROOT$/scripts/library-build-receipt.mjs",
+                "$TURBO_ROOT$/scripts/check-library-freshness.mjs"
+            ],
+            "outputs": ["dist/**"]
+        },
+        // The Angular libraries write where their ng-package.json `dest` says,
+        // ../../../dist/libs/kit/<name> (dist/libs/kit/<name> under this root,
+        // the same string singularity's turbo.json carries).
+        "@singularity/ngx-utils#build": {
+            "dependsOn": ["^build"],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "!dist/**",
+                "!.test-dist/**",
+                "$TURBO_ROOT$/package.json",
+                "$TURBO_ROOT$/pnpm-lock.yaml",
+                "$TURBO_ROOT$/.nvmrc",
+                "$TURBO_ROOT$/tsconfig.base.json",
+                "$TURBO_ROOT$/libs/kit/tsconfig.angular.json",
+                "$TURBO_ROOT$/scripts/library-build-receipt.mjs",
+                "$TURBO_ROOT$/scripts/check-library-freshness.mjs"
+            ],
+            "outputs": ["../../../dist/libs/kit/ngx-utils/**"]
+        },
+        "@singularity/ngx-auth#build": {
+            "dependsOn": ["^build"],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "!dist/**",
+                "!.test-dist/**",
+                "$TURBO_ROOT$/package.json",
+                "$TURBO_ROOT$/pnpm-lock.yaml",
+                "$TURBO_ROOT$/.nvmrc",
+                "$TURBO_ROOT$/tsconfig.base.json",
+                "$TURBO_ROOT$/libs/kit/tsconfig.angular.json",
+                "$TURBO_ROOT$/scripts/library-build-receipt.mjs",
+                "$TURBO_ROOT$/scripts/check-library-freshness.mjs"
+            ],
+            "outputs": ["../../../dist/libs/kit/ngx-auth/**"]
+        },
+        "@singularity/ngx-ui#build": {
+            "dependsOn": ["^build"],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "!dist/**",
+                "!.test-dist/**",
+                "$TURBO_ROOT$/package.json",
+                "$TURBO_ROOT$/pnpm-lock.yaml",
+                "$TURBO_ROOT$/.nvmrc",
+                "$TURBO_ROOT$/tsconfig.base.json",
+                "$TURBO_ROOT$/libs/kit/tsconfig.angular.json",
+                "$TURBO_ROOT$/scripts/library-build-receipt.mjs",
+                "$TURBO_ROOT$/scripts/check-library-freshness.mjs"
+            ],
+            "outputs": ["../../../dist/libs/kit/ngx-ui/**"]
+        }
+    }
+}

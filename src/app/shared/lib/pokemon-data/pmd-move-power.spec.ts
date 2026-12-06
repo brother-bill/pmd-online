@@ -143,7 +143,7 @@ describe('EoS variable damage', () => {
         expect(b.damage).toEqual(a.damage);
         expect(rng).toHaveBeenCalledTimes(1);
         expect(calculatePMDDamage('Geodude', 'Squirtle', 'Magnitude', {
-            magnitudeLevel, defenderDigging: true,
+            magnitudeLevel, defenderHiddenIn: 'underground',
         }).damage).toEqual([75, 75]);
     });
 
@@ -263,9 +263,9 @@ describe('the moves EoS never had, on their EoS sibling\'s rule', () => {
     const real = { attackerLevel: 30, defenderLevel: 30, attackerHp: 40, defenderHp: 40 };
 
     it.each([
-        ['Electro Ball', 'faster-user'], ['Heavy Slam', 'weight-ratio'], ['Heat Crash', 'weight-ratio'],
+        ['Electro Ball', 'faster-user'], ['Venoshock', 'poisoned-target'], ['Heavy Slam', 'weight-ratio'], ['Heat Crash', 'weight-ratio'],
         ['Hard Press', 'target-hp'], ['Nature\'s Madness', 'fixed'], ['Ruination', 'fixed'],
-        ['Guardian of Alola', 'fixed'], ['Final Gambit', 'fixed'],
+        ['Guardian of Alola', 'fixed'], ['Final Gambit', 'fixed'], ['Acrobatics', 'empty-hand'],
     ])('%s is on the %s rule', (name, rule) => {
         expect(moveDamageRule(getPMDMove(name).id)).toBe(rule);
     });
@@ -274,6 +274,36 @@ describe('the moves EoS never had, on their EoS sibling\'s rule', () => {
         const move = getPMDMove('Electro Ball');
         expect(resolveMovePower(move, {}, 10)).toEqual({ power: 60, scalar: 1 });
         expect(resolveMovePower(move, { attackerFaster: true }, 10)).toEqual({ power: 60, scalar: 1.5 });
+    });
+
+    it('Acrobatics: the dex\'s 55, ×2 only when the user holds no item (Super Mystery Dungeon)', () => {
+        const move = getPMDMove('Acrobatics');
+        expect(resolveMovePower(move, { attackerHoldsItem: false }, 10)).toEqual({ power: 55, scalar: 2 });
+        expect(resolveMovePower(move, { attackerHoldsItem: true }, 10)).toEqual({ power: 55, scalar: 1 });
+        // A caller that names an item and says nothing else holds one; one that names none is an empty hand.
+        expect(resolveMovePower(move, { attackerItem: 'Leftovers' }, 10).scalar).toBe(1);
+        expect(resolveMovePower(move, {}, 10).scalar).toBe(2);
+    });
+
+    it('Acrobatics: the calc doubles an empty hand once, and a holder not at all', () => {
+        const base = {
+            attackerLevel: 30, defenderLevel: 30,
+            attackerStatStages: DEFAULT_PMD_STAT_STAGES, defenderStatStages: DEFAULT_PMD_STAT_STAGES,
+        };
+        const empty = calculatePMDDamage('Fletchling', 'Rattata', 'Acrobatics', { ...base, attackerHoldsItem: false });
+        const holder = calculatePMDDamage('Fletchling', 'Rattata', 'Acrobatics', { ...base, attackerHoldsItem: true });
+        const named = calculatePMDDamage('Fletchling', 'Rattata', 'Acrobatics', { ...base, attackerItem: 'Leftovers' });
+        expect(named.damageRolls).toEqual(holder.damageRolls);
+        // Doubled once: not the calc's own ×2 under the rule's.
+        holder.damageRolls.forEach((roll, i) =>
+            expect(Math.abs(empty.damageRolls[i] - 2 * roll)).toBeLessThanOrEqual(1));
+    });
+
+    it('Venoshock: the dex\'s 65 power, ×2 on a poisoned or badly poisoned target (GtI, SMD)', () => {
+        const move = getPMDMove('Venoshock');
+        expect(resolveMovePower(move, {}, 10)).toEqual({ power: 65, scalar: 1 });
+        expect(resolveMovePower(move, { defenderHasStatus: true }, 10)).toEqual({ power: 65, scalar: 1 });
+        expect(resolveMovePower(move, { defenderPoisoned: true }, 10)).toEqual({ power: 65, scalar: 2 });
     });
 
     it.each(['Heavy Slam', 'Heat Crash'])('%s: 40 power over the main series\' weight-ratio classes', name => {

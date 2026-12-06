@@ -67,18 +67,16 @@ describe('PlayerCardService', () => {
         expect(card.anchor()).toBe(before);
     });
 
-    it('captures input only while a card is up and holds focus', () => {
+    it('holds the map\'s input for as long as any card is up, however it was opened (owner 2026-12-06)', () => {
         const card = new PlayerCardService();
-        card.setCapturesInput(true);
         expect(card.capturesInput()).toBe(false);
-        card.open(TARGET);
-        expect(card.capturesInput()).toBe(false);
-        card.setCapturesInput(true);
+        card.open(TARGET, 'pointer');
         expect(card.capturesInput()).toBe(true);
         card.close();
         expect(card.capturesInput()).toBe(false);
-        // A new card starts unfocused: the card takes focus on `opening`, then says so.
-        card.open(TARGET);
+        card.open(TARGET, 'key');
+        expect(card.capturesInput()).toBe(true);
+        card.close();
         expect(card.capturesInput()).toBe(false);
     });
 

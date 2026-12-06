@@ -31,6 +31,10 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
+import { of } from 'rxjs';
+import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
+import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confirm-dialog.component';
 
 /**
  * The Team & Guild Register as a BOX — one grid of icons whose first cells
@@ -222,7 +226,7 @@ describe('team & guild register — the party as the first cells of one box of i
         moveToParty: ReturnType<typeof vi.fn>;
         moveToStorage: ReturnType<typeof vi.fn>;
         feedGummi: ReturnType<typeof vi.fn>;
-        removeFromRoster: ReturnType<typeof vi.fn>;
+        releaseFromRoster: ReturnType<typeof vi.fn>;
         [key: string]: unknown;
     }
 
@@ -256,13 +260,28 @@ describe('team & guild register — the party as the first cells of one box of i
             feedableGummis: () =>
                 Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
             feedGummi: vi.fn(() => Promise.resolve(2)),
-            removeFromRoster: vi.fn((ids: string[]) =>
-                Promise.resolve({ freed: ids, refused: [] }),
+            // Reports ids as freed (what the register's release is checked
+            // against below) and the holders' items as stored.
+            releaseFromRoster: vi.fn((ids: string[]) =>
+                Promise.resolve({
+                    freed: ids,
+                    refused: [],
+                    stored: ids.flatMap(id => entry(id).heldItem ?? []),
+                }),
             ),
             // Writes through, so the refresh after a reorder reads it back.
             updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
                 Object.assign(entry(id), patch);
                 return Promise.resolve();
+            }),
+            // Writes through, as the real one does, so the box re-reads the name.
+            setNickname: vi.fn((id: string, raw: string | null) => {
+                const check = checkNickname(raw ?? '');
+                if (check.ok) {
+                    if (check.nickname === null) delete entry(id).nickname;
+                    else entry(id).nickname = check.nickname;
+                }
+                return Promise.resolve(check);
             }),
         };
         session = {
@@ -891,6 +910,47 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(listed).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
     });
 
+    // ─── Nicknames (owner, 2026-12-06) ───
+
+    it('names a Pokémon from its Info panel, and the box calls it that everywhere after', async () => {
+        const cubone = () => cell('mon-0009');
+        expect(cubone().getAttribute('aria-label')).toBe('Cubone, level 18, not registered');
+        await chooseFromMenu(cubone(), 'Info');
+        const open = pane().querySelector<HTMLButtonElement>('button.nickname')!;
+        expect(open.textContent!.trim()).toBe('Nickname');
+        open.click();
+        await settle();
+
+        const field = document.querySelector<HTMLInputElement>('app-nickname-dialog input.field')!;
+        expect(document.querySelector('app-nickname-dialog h2.title')!.textContent!.trim()).toBe('Nickname Cubone');
+        field.value = 'Bones';
+        field.dispatchEvent(new Event('input'));
+        tick();
+        document.querySelector<HTMLButtonElement>('app-nickname-dialog button.save')!.click();
+        await settle();
+        await settle();
+
+        expect(save['setNickname']).toHaveBeenCalledWith('mon-0009', 'Bones');
+        expect(document.querySelector('app-nickname-dialog')).toBeNull();
+        expect(pane().querySelector('.panel-title')!.textContent).toContain('Bones');
+        expect(pane().querySelector('[data-testid="panel-nickname-species"]')!.textContent!.trim()).toBe(
+            'Species: Cubone',
+        );
+        expect(pane().querySelector('.notice')!.textContent).toContain('Cubone is now called Bones.');
+
+        pane().querySelector<HTMLButtonElement>('button.back')!.click();
+        await settle();
+        // The cell says the name AND the species, in words.
+        expect(cubone().getAttribute('aria-label')).toBe('Bones, level 18, Species: Cubone, not registered');
+        cubone().focus();
+        tick();
+        expect(detailText()).toContain('Bones');
+        expect(pane().querySelector('.detail [data-testid="nickname-species"]')!.textContent!.trim()).toBe(
+            'Species: Cubone',
+        );
+        expect(dialog.hoverDetail()!.title).toBe('Bones');
+    });
+
     it('offers no Reorder for a Pokémon with one move', async () => {
         await chooseFromMenu(cell('mon-0005'), 'Info');
         expect(pane().querySelector('.reorder-toggle')).toBeNull();
@@ -963,7 +1023,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the five actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the six actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -975,6 +1035,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Join the party',
             'Give a held item',
             'Feed a Gummi',
+            'Set free',
         ]);
         const heading = document.getElementById(menu()!.getAttribute('aria-labelledby')!)!;
         expect(heading.textContent).toContain('Poliwag');
@@ -1005,7 +1066,7 @@ describe('team & guild register — the party as the first cells of one box of i
         press(document.activeElement!, 'ArrowUp');
         tick();
         // Wraps, so a pad with no Tab can always reach the last item.
-        expect(document.activeElement).toBe(menuItems()[4]);
+        expect(document.activeElement).toBe(menuItems()[menuItems().length - 1]);
     });
 
     it('Escape closes the menu and puts focus back on the CELL, not on the dialog', async () => {
@@ -1099,16 +1160,21 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(document.activeElement).toBe(cell(BOX_ORDER[COLS - PARTY_CELLS]));
     });
 
-    it('refuses the leader its two impossible actions without hiding them', async () => {
+    it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(5);
+        expect(menuLabels().length).toBe(6);
+        // Lead and Rest, and Set free: the hero anchors the story.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
             null,
             'true',
             'true',
             null,
             null,
+            'true',
         ]);
+        expect(menuItems()[5].querySelector('.item-hint')!.textContent).toContain(
+            'Bulbasaur anchors your story',
+        );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
             'Already leading',
         );
@@ -1132,7 +1198,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null]);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null]);
         expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
         menuItems()[2].click();
         await settle();
@@ -1174,14 +1240,62 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(menu()!.hasAttribute('data-pmd-arrow-owner')).toBe(true);
     });
 
-    // ─── Set free: a select mode, a count, a confirm ───
+    // ─── Set free: from a cell's menu, or a select mode; one confirm ───
+
+    /**
+     * Answer the release confirm without rendering it (its own spec renders
+     * it): every other dialog opens for real.
+     */
+    function answerRelease(answer: boolean): ReleaseConfirmData[] {
+        const asked: ReleaseConfirmData[] = [];
+        const dialogs = TestBed.inject(DialogService);
+        const open = dialogs.open.bind(dialogs);
+        vi.spyOn(dialogs, 'open').mockImplementation(((component: unknown, config?: { data?: unknown }) => {
+            if (component !== ReleaseConfirmDialogComponent) {
+                return open(component as never, config as never);
+            }
+            asked.push(config!.data as ReleaseConfirmData);
+            return { closed: of(answer) } as unknown as DialogRef<boolean>;
+        }) as typeof dialogs.open);
+        return asked;
+    }
+
+    it("sets one Pokémon free from its cell's menu, naming it and its item, which goes to storage", async () => {
+        const asked = answerRelease(true);
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+
+        expect(asked).toEqual([
+            { members: [{ species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true }] },
+        ]);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003']);
+        expect(release).toHaveBeenCalledWith(['mon-0003']);
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            '1 Pokémon set free. Held items went to storage: Oran Berry.',
+        );
+    });
+
+    it('keeps the Pokémon when the confirm is answered Keep', async () => {
+        const asked = answerRelease(false);
+        await chooseFromMenu(cell('mon-0005'), 'Set free');
+        expect(asked).toHaveLength(1);
+        expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        expect(pane().querySelector('.notice')!.textContent).toContain('Nobody was set free.');
+    });
+
+    it('shows Set free (n) only in select mode, where there are marks to set free', async () => {
+        expect(pane().querySelector('.free')).toBeNull();
+        await selectMode();
+        expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (0)');
+        await selectMode();
+        expect(pane().querySelector('.free')).toBeNull();
+    });
 
     it('marks cells in select mode instead of opening their menu', async () => {
         const free = () => pane().querySelector<HTMLButtonElement>('.free')!;
-        expect(free().textContent!.trim()).toBe('Set free (0)');
-        expect(free().disabled).toBe(true);
 
         await selectMode();
+        expect(free().textContent!.trim()).toBe('Set free (0)');
+        expect(free().disabled).toBe(true);
         expect(pane().querySelector('.select-toggle')!.getAttribute('aria-pressed')).toBe('true');
         expect(pane().querySelector('.hint')!.textContent).toContain('Select mode');
         const target = cell('mon-0005');
@@ -1217,7 +1331,7 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('keeps marks across a page turn, and confirms the lot', async () => {
-        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+        const asked = answerRelease(true);
         await windowOf(COLS);
         await selectMode();
         await pressCell(storageCells()[0]);
@@ -1227,29 +1341,39 @@ describe('team & guild register — the party as the first cells of one box of i
 
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
-        expect(confirm).toHaveBeenCalledTimes(1);
         const marked = [BOX_ORDER[0], BOX_ORDER[COLS - PARTY_CELLS]];
-        expect(save.removeFromRoster).toHaveBeenCalledWith(marked);
+        // ONE confirm, naming both marks (one of them off this page).
+        expect(asked).toHaveLength(1);
+        const species = (id: string) => SPECIES[Number(id.slice(4)) - 1];
+        expect(asked[0].members.map(m => m.species)).toEqual(marked.map(species));
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(marked);
         expect(release).toHaveBeenCalledWith(marked);
-        // Done is done: the marks and the mode go together.
+        // Done is done: the marks and the mode go together, and focus lands
+        // on Select rather than on the Set free button that just went away.
         expect(pane().querySelector('.select-toggle')!.getAttribute('aria-pressed')).toBe('false');
+        expect(pane().querySelector('.free')).toBeNull();
+        expect(document.activeElement).toBe(pane().querySelector('.select-toggle'));
     });
 
-    it('warns about the guild seal in the confirm when a sealed Pokémon is marked', async () => {
-        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(false);
+    it('hands the confirm the seal and the item of a marked Pokémon, and frees nobody on Keep', async () => {
+        const asked = answerRelease(false);
         await selectMode();
         await pressCell(cell('mon-0003'));
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
-        expect(confirm.mock.calls[0][0].body).toContain('1 of them carry the guild seal');
-        expect(save.removeFromRoster).not.toHaveBeenCalled();
+        expect(asked[0].members).toEqual([
+            { species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true },
+        ]);
+        expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        // Kept: the mark and the mode stay, to adjust and ask again.
+        expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (1)');
     });
 
     it('clears the marks when select mode is switched off', async () => {
         await selectMode();
         await pressCell(cell('mon-0005'));
         await selectMode();
-        expect(pane().querySelector('.free')!.textContent!.trim()).toBe('Set free (0)');
+        expect(pane().querySelector('.free')).toBeNull();
         expect(cell('mon-0005').querySelector('.check')).toBeNull();
         expect(cell('mon-0005').getAttribute('aria-pressed')).toBeNull();
     });

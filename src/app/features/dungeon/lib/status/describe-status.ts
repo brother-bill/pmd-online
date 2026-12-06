@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
@@ -19,6 +20,7 @@ import {
     getPMDAbilityDesc,
     hasIqSkill,
     stageToMultiplier,
+    unlockedIqSkills,
 } from '../../../../shared/lib/pokemon-data';
 
 /**
@@ -158,6 +160,8 @@ export interface StatusModifierRow {
 
 export interface StatusReport {
     speciesName: string;
+    /** What the panel calls it: the player's nickname for it, else `speciesName`. */
+    name: string;
     level: number;
     hp: number;
     maxHp: number;
@@ -172,6 +176,20 @@ export interface StatusReport {
     /** Null when the subject carries no travel speed (a town leader). */
     speed: ActionSpeedRow | null;
     modifiers: StatusModifierRow[];
+    /**
+     * Every IQ skill this Pokémon has unlocked, read-only, in the IQ table's
+     * order; `null` when the subject has no IQ group to read them from.
+     * The modifiers above keep only the skills that move a number; this is
+     * the whole list (owner 2026-12-06: a Pokémon's skills were visible only
+     * at Chansey's desk, where they are changed).
+     */
+    iqSkills: StatusIqSkillRow[] | null;
+}
+
+/** One unlocked IQ skill: its registry name and its effect line, both data. */
+export interface StatusIqSkillRow {
+    name: string;
+    effect: string;
 }
 
 /** The stat fields a report reads. `EntityStats` satisfies it as-is. */
@@ -187,6 +205,7 @@ export interface StatusSubjectStats {
     iq?: number;
     iqGroup?: string;
     ability?: string;
+    secondAbility?: string;
     types?: readonly string[];
     travelSpeed?: number;
     statStages?: Readonly<Partial<Record<StageStat, number>>> | null;
@@ -199,6 +218,8 @@ export interface StatusSubjectStats {
  */
 export interface StatusSubject {
     speciesName: string;
+    /** The player's own name for it (`PmdRosterEntry.nickname` / `DungeonEntity.nickname`). */
+    nickname?: string;
     stats: StatusSubjectStats;
     statuses?: readonly EntityStatus[] | null;
     heldItem?: string | null;
@@ -406,6 +427,8 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
             return { heal: BALANCE.aquaRingHeal, turns: BALANCE.aquaRingEveryTurns };
         case 'wish':
             return { percent: Math.round(BALANCE.wishRegenFraction * 1000) / 10 };
+        case 'setDamage':
+            return { damage: BALANCE.setDamageAmount };
         case 'blinker':
             return { tiles: BALANCE.blinkerSightTiles };
         case 'whiffer':
@@ -496,20 +519,22 @@ function weatherRows(
 
 // ─── ability and IQ ───
 
+/** One row per ability: a Pokémon has both of its species' (Explorers of Sky). */
 function abilityRows(subject: StatusSubject): StatusModifierRow[] {
-    const ability = subject.stats.ability;
-    if (!ability) return [];
-    const desc = getPMDAbilityDesc(ability);
-    return [
-        {
-            source: 'ability',
-            id: `ability.${ability}`,
-            name: ability,
-            effect: desc
-                ? logLine('story.status.ability.desc', { desc })
-                : logLine('story.status.ability.unknown'),
-        },
-    ];
+    const { ability, secondAbility } = subject.stats;
+    return [ability, secondAbility !== ability ? secondAbility : undefined]
+        .filter((name): name is string => !!name)
+        .map(name => {
+            const desc = getPMDAbilityDesc(name);
+            return {
+                source: 'ability' as const,
+                id: `ability.${name}`,
+                name,
+                effect: desc
+                    ? logLine('story.status.ability.desc', { desc })
+                    : logLine('story.status.ability.unknown'),
+            };
+        });
 }
 
 /**
@@ -573,6 +598,19 @@ function iqRows(subject: StatusSubject): StatusModifierRow[] {
     return rows;
 }
 
+/**
+ * The whole unlocked list, for the sheet's IQ skills section. Names and
+ * effect lines are registry data (`IQ_SKILL_EFFECTS`), English by design
+ * for now (#5348), the same rule as an item or ability name here.
+ */
+function iqSkillRows(stats: StatusSubjectStats): StatusIqSkillRow[] | null {
+    if (!stats.iqGroup) return null;
+    return unlockedIqSkills(stats.iq ?? 0, stats.iqGroup).map(skill => ({
+        name: skill.name,
+        effect: skill.effect,
+    }));
+}
+
 // ─── vitamins ───
 
 /** A saved boost as a whole, positive number; anything else is no mark. */
@@ -599,6 +637,7 @@ export function describeStatus(
     const stages = stageRows(stats);
     return {
         speciesName: subject.speciesName,
+        name: validNickname(subject.nickname) ?? subject.speciesName,
         level: stats.level,
         hp: stats.hp,
         maxHp: stats.maxHp,
@@ -622,6 +661,7 @@ export function describeStatus(
             ...abilityRows(subject),
             ...iqRows(subject),
         ],
+        iqSkills: iqSkillRows(stats),
     };
 }
 
@@ -630,6 +670,7 @@ export function describeStatus(
 /** The roster fields the town panel reads. `PmdRosterEntry` satisfies it. */
 export interface RosterStatusEntry {
     species: string;
+    nickname?: string;
     dexNo: number;
     level: number;
     iq?: number;
@@ -656,6 +697,7 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {
         speciesName: entry.species,
+        ...(entry.nickname ? { nickname: entry.nickname } : {}),
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,

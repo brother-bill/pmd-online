@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
-    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, abilityGapSentence, STAT_STAGES,
+    ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
     BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
@@ -22,6 +22,7 @@ import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -172,7 +173,7 @@ describe('what the game has to offer', () => {
         for (const id of [
             'exploring', 'floors', 'battle', 'moves', 'items', 'traps', 'party', 'recruitment', 'rank',
             'multiplayer', 'trading-rescues', 'home', 'crafting', 'flowers', 'fishing', 'cafe',
-            'dojo', 'colosseum', 'pastimes',
+            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure',
         ]) {
             expect(linked.has(id), id).toBe(true);
         }
@@ -295,7 +296,10 @@ describe('player wiki derived tables', () => {
     it('lists every ability a Pokémon or a Mega has that the table does not describe, with who has it', () => {
         const dex = pmdGenerations.get(9);
         const held = new Set<string>();
-        for (const species of dex.species) if (!species.forme && species.num > 0) held.add(species.abilities['0']);
+        // Both of a Pokémon's abilities: it has them at once (Explorers of Sky).
+        for (const species of dex.species) {
+            if (!species.forme && species.num > 0) for (const name of eosAbilities(species.name)) held.add(name);
+        }
         for (const mega of megaFormes()) held.add(mega.ability);
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
@@ -313,19 +317,39 @@ describe('player wiki derived tables', () => {
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
         for (const name of ['Healer', 'Prankster', 'Sap Sipper']) expect(row(name), name).toBeDefined();
-        expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not built yet`);
+        expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
+        // A second ability counts too: the page used to read only the first,
+        // which is how it left out a Deerling's Sap Sipper.
+        expect(row('Sap Sipper')[1].split(', ')).toContain('Deerling');
     });
 
-    it('keeps the damage the page says an unbuilt ability still does (Technician, Fluffy)', () => {
+    it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {
+        const eos = new Set<string>([...pmdGenerations.get(4).abilities].map(a => a.name));
+        const unbuiltEos = ABILITY_UNBUILT.rows.map(row => row[0]).filter(name => eos.has(name));
+        expect(ABILITY_UNBUILT_EOS).toEqual(unbuiltEos);
+        expect(unbuiltEos.length).toBeGreaterThan(0);
+        const text = prose('abilities');
+        expect(text).toContain('not implemented yet');
+        for (const name of unbuiltEos) expect(text, name).toContain(name);
+        // Every Explorers of Sky ability a Pokémon has is either in the table
+        // or named here as not implemented: none is left out.
+        const held = new Set<string>();
+        for (const species of pmdGenerations.get(9).species) {
+            if (!species.forme && species.num > 0) for (const name of eosAbilities(species.name)) held.add(name);
+        }
+        for (const name of eos) {
+            if (!held.has(name)) continue;
+            expect(!!PMD_ABILITY_EFFECTS[name] || unbuiltEos.includes(name), name).toBe(true);
+        }
+    });
+
+    it('keeps the damage the page says an unbuilt ability still does (Fluffy)', () => {
         const hit = (attacker: string, defender: string, move: string, context: Partial<PMDDamageContext>) =>
             calculatePMDDamage(attacker, defender, move, { attackerLevel: 50, defenderLevel: 50, ...context }).damage[1];
-        expect(PMD_ABILITY_EFFECTS['Technician']).toBeUndefined();
         expect(PMD_ABILITY_EFFECTS['Fluffy']).toBeUndefined();
-        expect(hit('Ambipom', 'Rattata', 'Swift', { attackerAbility: 'Technician' }))
-            .toBeGreaterThan(hit('Ambipom', 'Rattata', 'Swift', { attackerAbility: 'Pickup' }));
         expect(hit('Rattata', 'Wooloo', 'Tackle', { defenderAbility: 'Fluffy' }))
             .toBeLessThan(hit('Rattata', 'Wooloo', 'Tackle', { defenderAbility: 'Run Away' }));
-        expect(prose('abilities')).toContain('Technician powers up weak moves and Fluffy halves contact damage');
+        expect(prose('abilities')).toContain('Fluffy halves contact damage');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {

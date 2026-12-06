@@ -23,6 +23,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     heldItemSticky?: boolean;
     /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
     megaForme?: string;
+    /** The leader's nickname (`DungeonEntity.nickname`), from its roster entry. */
+    nickname?: string;
     /** Status badges / stat arrows above the leader (doc 30 §3.1, A2). */
     private badges?: StatusBadgeRig;
     /** What the badge row's stage arrows read instead of `stats`; see `showStatStages`. */
@@ -119,6 +121,14 @@ export class PlayerEntityAdapter implements DungeonEntity {
     /** Warp: grid + sprite + camera together (see DungeonPlayer.warpTo). */
     warpTo(pos: GridPosition): void {
         this.player.warpTo(pos.x, pos.y);
+    }
+
+    /**
+     * A step the leader did not take (Volt Switch's trade): walked when the
+     * body is free to walk, else the warp flight (`DungeonPlayer.displaceWalkTo`).
+     */
+    displaceWalkTo(pos: GridPosition): void {
+        if (!this.player.displaceWalkTo(pos.x, pos.y)) this.player.warpTo(pos.x, pos.y);
     }
 
     get direction(): Direction8 {

@@ -8,6 +8,7 @@ import {
     explainPMDDamage,
     getMoveMechanics,
     getPMDMove,
+    eosAbilities,
     getPMDSpecies,
     moveDamageRule,
     ohkoRefusal,
@@ -19,7 +20,7 @@ import {
 import { clamp } from '../../../shared/lib/util/clamp';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { scaledBossMaxHp, bossHpMultiplier } from '../../multiplayer/lib/run-entrants';
-import { abilityAbsorbs, abilityWondersGuard, activeAbility } from '../../dungeon/lib/turn-system/ability-engine';
+import { abilityAbsorbs, abilityWondersGuard, activeAbilities, activeAbility, hasActiveAbility } from '../../dungeon/lib/turn-system/ability-engine';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
@@ -101,9 +102,13 @@ export function firstFloorEnemyLevel(): number {
     return enemyLevelForFloor(dungeonLevel(FIRST_DUNGEON_INDEX), 1, floorsForDungeon(FIRST_DUNGEON_INDEX));
 }
 
-/** A species' first ability: the one a dungeon body built by `createEntityStats` has. */
+/**
+ * A species' first ability. A dungeon body built by `createEntityStats` has
+ * this one AND its second, both working (Explorers of Sky), and so does the
+ * calculator's body while the picker shows either of them (`paperBody`).
+ */
 export function defaultAbility(species: string): string {
-    return getPMDSpecies(species)?.abilities['0'] ?? '';
+    return eosAbilities(species)[0] ?? getPMDSpecies(species)?.abilities['0'] ?? '';
 }
 
 /** Every ability the species can have, first one first. */
@@ -146,8 +151,8 @@ export function speciesNames(): string[] {
  * the floor (Hidden Power, Natural Gift) or by stored stocks (Spit Up).
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
-    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-weight', 'weight-ratio',
-    'half-speed', 'faster-user', 'pp', 'fixed', 'ohko', 'iq',
+    undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
+    'half-speed', 'faster-user', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -185,7 +190,12 @@ function heldBonus(itemId: string): Partial<Record<'atk' | 'def' | 'spAtk' | 'sp
 /** A paper body: what the turn system's ability and screen checks read, nothing on a board. */
 function paperBody(id: string, who: CalcFighter, statuses: EntityStatus[], isPlayer: boolean): DungeonEntity {
     const stats = createEntityStats(who.species, who.level);
-    stats.ability = who.ability || stats.ability;
+    // One of the species' own two (Explorers of Sky's pair) is the body as a
+    // dungeon builds it: both at once. Any other pick is that ability alone.
+    if (who.ability && who.ability !== stats.ability && who.ability !== stats.secondAbility) {
+        stats.ability = who.ability;
+        delete stats.secondAbility;
+    }
     return {
         id,
         speciesName: who.species,
@@ -270,9 +280,11 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const { result: engine, trace } = explainPMDDamage(attacker.species, defender.species, inputs.move, {
         attackerHp: attackerBody.stats.hp,
         defenderHp,
-        defenderDigging: false,
         attackerHalfSpeed: false,
         attackerFaster: false,
+        attackerLastMoveFailed: false,
+        // The calculator has no held item: Acrobatics shows the empty hand.
+        attackerHoldsItem: false,
         attackerIq: 0,
         movePpFraction: rule === 'pp' ? 1 : undefined,
         hitsOverride: hits ? 1 : undefined,
@@ -282,11 +294,14 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderStatStages: { ...DEFAULT_PMD_STAT_STAGES, def: defenseStage, spDef: defenseStage },
         attackerAbility: activeAbility(attackerBody),
         defenderAbility: activeAbility(defenderBody),
+        attackerAbilities: activeAbilities(attackerBody),
+        defenderAbilities: activeAbilities(defenderBody),
         attackerHpFraction: 1,
         defenderHpFraction: 1,
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
         defenderHasStatus: false,
+        defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,
@@ -300,7 +315,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const layers: LandedDamageLayers = {
         flat,
         burnWeakened: pmdMove.category === 'Physical' && inputs.burned
-            && (attackerBody.stats.ability ?? '').toLowerCase() !== 'guts',
+            && !hasActiveAbility(attackerBody, 'Guts'),
         enemyTuning: foeAttacks
             ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1 }
             : null,

@@ -35,12 +35,12 @@ const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<s
 afterEach(() => TestBed.resetTestingModule());
 
 describe('GraphicsSettingsService', () => {
-    it('starts at Auto with nothing stored, standing at what it can guess without a GPU: High on a desktop, Low on a small phone', () => {
+    it('starts at Auto with nothing stored, standing at what it can guess without a GPU: Medium on a desktop, Low on a small phone', () => {
         const desktop = make();
         expect(desktop.mode()).toBe('auto');
         expect(desktop.autoVerdict()).toBeNull();
-        expect(desktop.preset()).toBe('high');
-        expect(desktop.settings()).toEqual(graphicsPreset('high'));
+        expect(desktop.preset()).toBe('medium');
+        expect(desktop.settings()).toEqual(graphicsPreset('medium'));
         expect(desktop.limits()).toEqual(DEFAULT_GRAPHICS_LIMITS);
         expect(stored()).toBeNull();
 
@@ -125,18 +125,69 @@ describe('GraphicsSettingsService', () => {
             const service = make();
             expect(service.autoWanted()).toBe(true);
             service.recordAutoGuess(rtx);
-            expect(service.autoVerdict()).toEqual({ preset: 'ultra', probed: false });
+            expect(service.autoVerdict()).toEqual({ preset: 'medium', probed: false });
             // A second guess does not move a standing one.
             service.recordAutoGuess({ gpu: 'Google SwiftShader', mobile: false });
-            expect(service.preset()).toBe('ultra');
+            expect(service.preset()).toBe('medium');
             service.recordAutoProbe(30, rtx);
-            expect(service.autoVerdict()).toEqual({ preset: 'high', probed: true });
+            expect(service.autoVerdict()).toEqual({ preset: 'low', probed: true });
             expect(service.autoWanted()).toBe(false);
-            expect(service.settings()).toEqual(graphicsPreset('high'));
+            expect(service.settings()).toEqual(graphicsPreset('low'));
 
             const next = reopen();
-            expect(next.autoVerdict()).toEqual({ preset: 'high', probed: true });
+            expect(next.autoVerdict()).toEqual({ preset: 'low', probed: true });
             expect(next.autoWanted()).toBe(false);
+        });
+
+        describe('never above Medium (owner, 2026-12-06)', () => {
+            const strongest = { gpu: 'NVIDIA GeForce RTX 4090', memoryGb: 64, mobile: false };
+
+            it('guesses, probes and settles at Medium on a strong device drawing fast, across a whole run', () => {
+                const service = make();
+                const run = new GraphicsAutoRun(service, () => undefined);
+                run.begin(strongest.gpu);
+                // 240 fps across the probe's window and long past it: the probe would step up, the watch never fires.
+                for (let frame = 0; frame <= 2000; frame++) run.frame(frame * (1000 / 240));
+                run.stop();
+                expect(service.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+                expect(service.preset()).toBe('medium');
+                expect(service.settings()).toEqual(graphicsPreset('medium'));
+                expect(reopen().preset()).toBe('medium');
+            });
+
+            it('guess and probe called directly stay at Medium too', () => {
+                const service = make();
+                service.recordAutoGuess(strongest);
+                expect(service.autoVerdict()).toEqual({ preset: 'medium', probed: false });
+                service.recordAutoProbe(240, strongest);
+                expect(service.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+            });
+
+            it('brings a High or Ultra verdict an earlier build stored down to Medium, and the watch still steps it to Low', () => {
+                for (const preset of ['high', 'ultra'] as const) {
+                    localStorage.setItem(KEY, JSON.stringify({ v: 1, mode: 'auto', limits: DEFAULT_GRAPHICS_LIMITS, auto: { preset, probed: true } }));
+                    const service = reopen();
+                    expect(service.autoVerdict(), preset).toEqual({ preset: 'medium', probed: true });
+                    expect(service.preset(), preset).toBe('medium');
+                    expect(service.autoWanted(), preset).toBe(false);
+                    expect(service.autoStepDown()?.preset, preset).toBe('low');
+                }
+            });
+
+            it('leaves High and Ultra to the player: a chosen one is kept, on a strong device, across a reload', () => {
+                for (const preset of ['high', 'ultra'] as const) {
+                    const service = make();
+                    service.setMode(preset);
+                    service.recordAutoGuess(strongest);
+                    service.recordAutoProbe(240, strongest);
+                    expect(service.preset(), preset).toBe(preset);
+                    expect(service.settings(), preset).toEqual(graphicsPreset(preset));
+                    expect(service.autoStepDown(), preset).toBeNull();
+                    expect(reopen().preset(), preset).toBe(preset);
+                    TestBed.resetTestingModule();
+                    localStorage.clear();
+                }
+            });
         });
 
         describe('while the browser asks to save data (owner, 2026-11-19)', () => {
@@ -169,9 +220,9 @@ describe('GraphicsSettingsService', () => {
             it('caps a stored verdict at Low and keeps it for when the browser stops asking', () => {
                 make().recordAutoProbe(120, rtx);
                 const saving = reopen(false, true);
-                expect(saving.autoVerdict()).toEqual({ preset: 'ultra', probed: true });
+                expect(saving.autoVerdict()).toEqual({ preset: 'medium', probed: true });
                 expect(saving.preset()).toBe('low');
-                expect(reopen().preset()).toBe('ultra');
+                expect(reopen().preset()).toBe('medium');
             });
 
             it('keeps the software row below Low', () => {
@@ -206,11 +257,13 @@ describe('GraphicsSettingsService', () => {
         it('steps down one preset at a time, to Low and no further, telling the player only the first time on this device', () => {
             const service = make();
             service.recordAutoProbe(50, rtx);
-            expect(service.preset()).toBe('ultra');
-            expect(service.autoStepDown()).toEqual({ preset: 'high', tell: true });
-            expect(service.autoStepDown()).toEqual({ preset: 'medium', tell: false });
+            expect(service.preset()).toBe('medium');
+            expect(service.autoStepDown()).toEqual({ preset: 'low', tell: true });
+            expect(service.autoStepDown()).toBeNull();
+            // Told once per device: a fresh verdict's step down says nothing.
             const next = reopen();
-            expect(next.preset()).toBe('medium');
+            next.resetToAuto();
+            next.recordAutoProbe(50, rtx);
             expect(next.autoStepDown()).toEqual({ preset: 'low', tell: false });
             expect(next.autoStepDown()).toBeNull();
         });
@@ -232,7 +285,7 @@ describe('GraphicsSettingsService', () => {
             expect(reopen().mode()).toBe('auto');
         });
 
-        it('Reset to Auto with a 3D view up stands at the guess from the GPU it told, never the blind High', () => {
+        it('Reset to Auto with a 3D view up stands at the guess from the GPU it told, never the blind Medium', () => {
             const service = make();
             // The camp's context told a software rasteriser; the player had picked Low.
             service.device('Google SwiftShader');
@@ -287,10 +340,10 @@ describe('GraphicsSettingsService', () => {
 
             it('does nothing for a graphics chip, so every other device keeps its verdict', () => {
                 const service = make();
-                service.recordAutoProbe(30, rtx);
+                service.recordAutoProbe(50, rtx);
                 service.noteSoftwareRenderer(rtx);
                 service.noteSoftwareRenderer({ gpu: '', mobile: false });
-                expect(service.autoVerdict()).toEqual({ preset: 'high', probed: true });
+                expect(service.autoVerdict()).toEqual({ preset: 'medium', probed: true });
             });
 
             it('Custom from the software row keeps its levers across a reload; a stored "software" mode is not a choice', () => {

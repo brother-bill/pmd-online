@@ -11,6 +11,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
+import type { WallBreakOptions } from '../wall-break/wall-break';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -58,6 +59,16 @@ export interface EntityStatus {
     };
 }
 
+/** How a status is laid, beyond who laid it and its payload (`StatusEngine.apply`). */
+export interface ApplyStatusOptions {
+    /**
+     * The move's own length for it, both ends included (a trapping move's
+     * `MoveTrap.turns`), in place of the table's `duration`. Still one draw,
+     * still halved for a boss.
+     */
+    readonly turns?: readonly [number, number];
+}
+
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
 
 /**
@@ -98,7 +109,13 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
-    | 'useMove';
+    | 'useMove'
+    /**
+     * Break the wall at `targetPosition` without stepping onto it: an
+     * Absolute Mover ally opening the wall a foe stands in, so its next
+     * swing reaches (owner 2026-12-06). AI only.
+     */
+    | 'breakWall';
 
 export interface EntityAction {
     type: EntityActionType;
@@ -255,7 +272,15 @@ export interface EntityStats {
      */
     iqSkills?: string[];
     types: TypeName[];
+    /** The species' first ability (the one a single-ability line names). */
     ability?: string;
+    /**
+     * The species' second ability, when it has one. Explorers of Sky gives a
+     * Pokémon BOTH, active at once (`eosAbilities`), so every rule asks
+     * `activeAbilities` (ability-engine.ts) rather than reading `ability`
+     * alone. Absent for a one-ability species and for a Mega forme.
+     */
+    secondAbility?: string;
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
@@ -320,8 +345,9 @@ export interface EntityStats {
      */
     grudge?: boolean;
     /**
-     * Protect-family consecutive-use decay (EoS): the first use always works,
-     * each immediate repeat is halved (BALANCE.protect*). `lastTurn` is the
+     * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
+     * body has put up, each lowering the next one's odds (BALANCE.protect*,
+     * `CombatResolver.rollProtectGuard`). `lastTurn` is the
      * engine turn the last ATTEMPT happened on, so walking away for a couple
      * of turns resets the streak rather than the guard staying cheap forever.
      * Plain data by contract — stats cross the MP wire and survive a save.
@@ -345,6 +371,16 @@ export interface EntityStats {
      */
     lastMoveUsed?: string;
     /**
+     * The last move this entity cast FAILED: it missed every target, or did
+     * nothing (`move-outcome.ts` says exactly what counts). Stomping Tantrum
+     * hits harder while it is set (`BALANCE.stompingTantrumFailedScalar`).
+     * The regular attack and a charge turn leave it as it was. Absent when
+     * the last move worked. Plain data like the rest of stats; on a shared
+     * floor the owner's sheet carries it to the host and the strike's `self`
+     * carries the new value back.
+     */
+    lastMoveFailed?: boolean;
+    /**
      * Stockpile's stocks (0–3), spent whole by Spit Up. Plain data like the
      * rest of stats; on a shared floor the owner's sheet carries it to the
      * host and the strike's `self` carries the spent count back.
@@ -362,6 +398,14 @@ export interface EntityStats {
 export interface DungeonEntity {
     readonly id: string;
     readonly speciesName: string;
+    /**
+     * What the player named this Pokémon (`PmdRosterEntry.nickname`), on
+     * this client's own leader and party only; never on a foe or a peer's
+     * marker, and never sent over the wire. Words only: the log (`who`) and
+     * the HUD (`entityName`) read it, and nothing in combat does, so it can
+     * never change an outcome. `speciesName` stays the identity.
+     */
+    nickname?: string;
     readonly pokemonId: string;
     position: GridPosition;
     direction: Direction8;
@@ -514,6 +558,12 @@ export interface TurnEngineContext {
     /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
      *  Fall back to isWalkable when absent. */
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /**
+     * Would this entity's step onto `pos` break the wall there (Absolute
+     * Mover)? Movement only: sight and attack reach never read it. Absent →
+     * nobody breaks walls.
+     */
+    breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
     /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
@@ -651,6 +701,7 @@ export interface TurnEngineContext {
         status: StatusType,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean;
     /**
      * Take every AFFLICTION off `target` (`StatusEngine.cureAfflictions`):
@@ -710,6 +761,15 @@ export interface TurnEngineContext {
      * body's PP, which the damage rule reports as missing context.
      */
     movePpFraction?(entity: DungeonEntity, moveName: string): number | undefined;
+    /**
+     * Break the breakable wall at `at` through the engine's one break path
+     * (`TurnEngine.breakWallAt`, which ends in `onWallBroken`, so a party
+     * floor shares it as the `breakWall` intent). True when it broke; false,
+     * touching nothing, for open ground, an unbreakable, impassable or border
+     * wall, or where no break hook is wired (the Colosseum, a headless run).
+     * Rock Smash and the Tunnel Wand call it (`wall-dig.ts`).
+     */
+    breakWallAt?(at: GridPosition, breaker: DungeonEntity, options?: WallBreakOptions): boolean;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /**
@@ -719,6 +779,14 @@ export interface TurnEngineContext {
      * `quiet` skips the warp columns, for a body that visibly flew there.
      */
     placeEntity?(entity: DungeonEntity, pos: GridPosition, opts?: { quiet?: boolean }): boolean;
+    /**
+     * Volt Switch: `user` and `mate`, two bodies on one side, trade tiles.
+     * The resolver has already judged that they may (neighbours, alive,
+     * neither anchored); the engine says whether the trade can be made here.
+     * A player's tile on a shared floor is the floor host's to order, so
+     * there the trade is recorded for the strike's outcome rather than made.
+     */
+    swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine
@@ -738,6 +806,13 @@ export interface TurnEngineContext {
      * Resolves with the forgotten move's name, or null to skip learning.
      */
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
+    /**
+     * Learn the level-up moves of every level from `oldLevel + 1` to
+     * `newLevel`, keep-4 prompt included (`move-learn.ts`). The XP path
+     * and a level-raising item (Joy Seed, Golden Seed) share it, so a level
+     * learns the same moves however it was gained.
+     */
+    learnLevelUpMoves?(entity: DungeonEntity, oldLevel: number, newLevel: number): Promise<void>;
     /**
      * A TM taught `entity` a move and the disc is spent (doc 03 §5). The
      * scene writes the new moveset to the roster at once, as the relearner
@@ -814,6 +889,8 @@ export interface MoveSlotSnapshot {
 export interface DungeonEntitySnapshot {
     id: string;
     speciesName: string;
+    /** The player's own name for it (`DungeonEntity.nickname`); the HUD reads `entityName`. */
+    nickname?: string;
     pokemonId: string;
     position: GridPosition;
     direction: Direction8;

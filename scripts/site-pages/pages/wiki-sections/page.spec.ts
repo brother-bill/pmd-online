@@ -21,6 +21,9 @@ import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
 import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import {
+    EEVEE_CHART, EVOLUTION_ITEM_TABLE, EVOLUTION_SECTION_ID, TREASURE_SECTION_ID,
+} from '../../../../src/app/features/wiki/wiki-treasure.content.ts';
+import {
     COOP_PARAGRAPH_KEYS,
     COOP_PARAMS,
     COOP_TOPIC_TITLE,
@@ -218,8 +221,8 @@ test('the planting figure shows its caption, a still only when one exists, and n
             assert.ok([...main.querySelectorAll('figcaption')].map(text).includes(figure!.caption));
             if (figure!.journalAction) assert.ok(!text(main).includes(figure!.journalAction), 'no journal action');
         }
-        // The planting time-lapse has no still yet; a game capture always has one.
-        assert.equal(main.querySelectorAll('figure:not(.site-capture) img').length, 0, 'no still for the time-lapse yet');
+        // The planting time-lapse has no still yet; a game capture always has one, and a gallery is art.
+        assert.equal(main.querySelectorAll('figure:not(.site-capture):not(.site-gallery) img').length, 0, 'no still for the time-lapse yet');
     }
     const still = { url: 'https://assets.tahatime.com/x.png', alt: 'A flower bed', width: 320, height: 64 };
     const figure = parseHtml(`<!DOCTYPE html><html><body>${renderFigure({ kind: 'planting-timelapse', caption: 'c', journalAction: 'Open' }, { 'planting-timelapse': still })}</body></html>`);
@@ -339,4 +342,30 @@ test('how floors are generated: one column per band and one row per setting, eve
     assert.deepEqual(hrefs, [DUNGEON_MYSTERY_URL, sectionPath('credits')]);
     assert.equal(root.querySelector('a[href^="https://"]')!.getAttribute('rel'), 'noopener');
     assert.equal(root.querySelectorAll('h3').length, 2, 'notes and lineage sit under the topic heading');
+});
+
+test('a gallery and a table row draw the game’s own art beside their words, alt empty, sized', () => {
+    const main = docOf(EVOLUTION_SECTION_ID).querySelector('main')!;
+    const gallery = main.querySelector('figure.site-gallery')!;
+    assert.ok(gallery, 'the Eevee chart is a gallery');
+    const tiles = [...gallery.querySelectorAll('li')];
+    assert.deepEqual(tiles.map(li => text(li.querySelector('strong'))), EEVEE_CHART.tiles.map(tile => tile.label));
+    const sylveon = tiles.find(li => text(li.querySelector('strong')) === 'Sylveon')!;
+    assert.ok(text(sylveon).includes('Fairy type. With a Luminous Ribbon.'));
+    const [portrait, ribbon] = [...sylveon.querySelectorAll('img')];
+    assert.match(portrait.getAttribute('src')!, /^https:\/\/assets\.tahatime\.com\/portraits\/0700\//);
+    assert.match(ribbon.getAttribute('src')!, /^https:\/\/assets\.tahatime\.com\/item\//);
+    for (const img of main.querySelectorAll('img')) {
+        assert.equal(img.getAttribute('alt'), '', 'art beside its name is decoration');
+        assert.ok(Number(img.getAttribute('width')) > 0 && Number(img.getAttribute('height')) > 0);
+    }
+    // The evolution item table: an icon in each row heading, then the name.
+    const table = [...main.querySelectorAll('table')].find(t => text(t.querySelector('caption')) === EVOLUTION_ITEM_TABLE.caption)!;
+    const heads = [...table.querySelectorAll('tbody th[scope="row"]')];
+    assert.equal(heads.length, EVOLUTION_ITEM_TABLE.rows.length);
+    heads.forEach((head, i) => {
+        assert.equal(head.querySelectorAll('img').length, 1);
+        assert.equal(text(head), EVOLUTION_ITEM_TABLE.rows[i][0]);
+    });
+    assert.ok(docOf(TREASURE_SECTION_ID).querySelector('main figure.site-gallery img[src$="Key_Brown.None.png"]'), 'the Key’s icon');
 });

@@ -121,12 +121,14 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * inside, the card claims the pad (`DialogService.claimInput`): the d-pad
  * walks its controls (Left/Right change a slot's piece, Up/Down move between
  * slots), A presses, B backs out, as in a dialog. An opening by key or
- * pad (`PlayerCardService.openedBy`) moves focus to the card; a click or
- * tap leaves it with the game, so a pointer player keeps walking. While focus is inside, the card tells the seam
- * (`setCapturesInput`) and the map stops reading the walker's keys. On
- * close, focus inside the card is released to the page, which is where the
- * game reads its keys (Phaser listens on window, and the canvas itself is
- * never focusable: `scope-phaser-keyboard.ts`).
+ * pad, a menu row, a click or a tap alike moves focus to the card's first
+ * control, with the game ring on it. While the card is up it is modal for
+ * the map (`PlayerCardService.capturesInput`, owner 2026-12-06): the walker
+ * takes no key, stick or click walk, and a press on the canvas closes the
+ * card instead of walking. On close, focus inside the card is released to
+ * the page, which is where the game reads its keys (Phaser listens on
+ * window, and the canvas itself is never focusable:
+ * `scope-phaser-keyboard.ts`).
  *
  * ## How it looks (owner 2026-11-20)
  *
@@ -166,7 +168,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             [class.editing]="editing()"
             [anchor]="sheet() ? null : placed()"
             [ariaLabelledby]="headingId"
-            [focusOnOpen]="card.focus"
+            focusOnOpen
             [restoreFocus]="false"
             (dismiss)="back()"
             (focusin)="onFocusIn($event)"
@@ -625,13 +627,13 @@ export class PlayerCardComponent {
 
     /**
      * The card up now, as a one-item list keyed on its opening: a new
-     * opening is a new popover, so it takes focus (or not) afresh, and the
-     * last one's live region and anchor go with it.
+     * opening is a new popover, so it takes focus afresh, and the last
+     * one's live region and anchor go with it.
      */
     protected readonly cards = computed(() => {
         const target = this.cardService.target();
         if (!target) return [];
-        return [{ opening: this.cardService.opening(), target, focus: this.cardService.openedBy() === 'key' }];
+        return [{ opening: this.cardService.opening(), target }];
     });
 
     /** Where the card stands: the live anchor, else where its ghost was last drawn this opening. */
@@ -768,7 +770,6 @@ export class PlayerCardComponent {
     }
 
     protected onFocusIn(event: FocusEvent): void {
-        this.cardService.setCapturesInput(true);
         const card = event.currentTarget;
         if (this.releaseClaim || !(card instanceof HTMLElement)) return;
         this.releaseClaim = this.dialogs.claimInput({ element: card, cancel: () => this.back() });
@@ -778,7 +779,6 @@ export class PlayerCardComponent {
         const next = event.relatedTarget;
         const card = event.currentTarget;
         if (next instanceof Node && card instanceof Node && card.contains(next)) return;
-        this.cardService.setCapturesInput(false);
         this.releasePad();
     }
 
@@ -880,7 +880,7 @@ export class PlayerCardComponent {
     /**
      * Once the pieces are drawn, move focus to the one worn in the first
      * slot (its "none" when bare), the way Tab lands in a radio group: but
-     * only when focus is in the card, so a pointer player's game keeps it.
+     * only when focus is still in the card.
      */
     private focusWornPiece(opening: number): void {
         afterNextRender(

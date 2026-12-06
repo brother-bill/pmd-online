@@ -18,6 +18,7 @@ import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
+import { GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
 import type { BoundGuardianVoice, GuardianTemplateSlot } from '../config/guardian-voices.config';
 
 /** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
@@ -71,12 +72,37 @@ export interface BossCutsceneContext {
     spawnLoneBoss(pos: GridPosition): Promise<CutsceneActor | null>;
     /** Place the golden treasure chest sprite at a grid tile. */
     placeGoldenChest(pos: GridPosition): Promise<{ destroy(): void } | null>;
+    /**
+     * The boss's story reward into the run money, if this save is still
+     * owed it (`boss-story-reward.ts`); a no-op otherwise. Through
+     * `payStoryReward`, which also picks the line to say.
+     */
     awardMoney(amount: number): void;
+    /**
+     * Whether this save is still owed the boss's story reward: the first
+     * clear is, every later clear is not (owner 2026-12-06). Absent (a
+     * stand-in context) reads as owed; `awardMoney` is the gate either way.
+     */
+    storyRewardOwed?(): boolean;
     /** Walk the party allies to flank a target tile (fire-and-forget ok). */
     walkAlliesTo(center: GridPosition): Promise<void>;
     /** Grid geometry of the boss arena. */
     walkInTarget: GridPosition;
     bossTile: GridPosition;
+}
+
+/**
+ * Pay a boss's story reward if this save is still owed it, and say which:
+ * true when it paid. A scene says its reward line on true and
+ * `BOSS_REWARD_GIVEN_KEY` on false, one line for one line.
+ */
+export function payStoryReward(
+    ctx: Pick<BossCutsceneContext, 'awardMoney' | 'storyRewardOwed'>,
+    amount: number,
+): boolean {
+    if (ctx.storyRewardOwed && !ctx.storyRewardOwed()) return false;
+    ctx.awardMoney(amount);
+    return true;
 }
 
 /**
@@ -344,18 +370,20 @@ export async function playBossOutro(
         lone?.destroy();
         const chest = await ctx.placeGoldenChest(ctx.bossTile);
 
-        // Walk up and claim it
+        // Walk up and claim it. The savings are paid on the first clear
+        // only (owner 2026-12-06): on a later one the box is empty, said in
+        // the same one line so a party's dialogue stays in step.
         await player.cinematicWalkTo(ctx.bossTile.x, ctx.bossTile.y + 1, 72);
         await director.wait(300);
-        void sfx.play('DUN_Money');
+        const paid = payStoryReward(ctx, 1000);
+        if (paid) void sfx.play('DUN_Money');
         chest?.destroy();
-        ctx.awardMoney(1000);
 
         await ctx.say([
             { text: script.t(line('chest.1'), bossName) },
-            {
-                text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), bossName)}`,
-            },
+            paid
+                ? { text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), bossName)}` }
+                : { text: script.t(GUARDIAN_CHEST_EMPTY_KEY, bossName) },
             script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : line('chest.4'), undefined, bossName),
         ]);
     } else {

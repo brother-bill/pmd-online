@@ -1,4 +1,6 @@
 import type { BossCutsceneContext } from './boss-cutscene';
+import { payStoryReward } from './boss-cutscene';
+import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 import { STORY_BGM, bossOutroTrack } from '../../../shared/config/music-registry';
 import { emitColumn } from '../lib/sheets/column-vfx';
 
@@ -125,8 +127,9 @@ export async function playLugiaOutro(ctx: LugiaCutsceneContext): Promise<void> {
     await ctx.say([script.partner('story.act1.lugia.aftermath.6')]);
 
     // Quiet reward — no comedy chest in a grief scene (doc 13 §12 rule 7)
-    ctx.awardMoney(1000);
-    await ctx.say([script.narrator('story.act1.lugia.reward.1')]);
+    // Paid on the first clear only (owner 2026-12-06).
+    const paid = payStoryReward(ctx, 1000);
+    await ctx.say([script.narrator(paid ? 'story.act1.lugia.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
 
     if (lone) {
         void director.emote(lone.sprite, '♪', 900);

@@ -100,12 +100,14 @@ import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.conf
 import {
     canTransitionMission,
     normaliseMissionDocs,
+    unfinishableEscortJobs,
 } from '../../../shared/lib/mission-ledger/mission-status';
 import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
+import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 
 const PROFILE_ID = 'main';
@@ -201,14 +203,24 @@ export interface ItemSpendStep {
     qty: number;
 }
 
-/** Why a Set-free was refused — the UI turns this into the keyed line. */
-export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
+/**
+ * Why a Set-free was refused — the UI turns this into the keyed line.
+ * `leader` only ever comes from `releaseFromRoster` (the player's release):
+ * the transfers' `removeFromRoster` may take the leader and refill the slot.
+ */
+export type ReleaseRefusal = 'hero' | 'partner' | 'leader' | 'missing';
 
 export interface ReleaseOutcome {
     /** Entries actually removed from the roster. */
     freed: PmdRosterEntry[];
     /** Entries left alone, with the reason the player is owed. */
     refused: { id: string; reason: ReleaseRefusal }[];
+}
+
+/** A player's Set free: what `removeFromRoster` says, and where the items went. */
+export interface PlayerReleaseOutcome extends ReleaseOutcome {
+    /** The held items the freed Pokémon carried, now in storage, one per holder. */
+    stored: string[];
 }
 
 /** One serialised town-records edit: what to merge, and what to hand back. */
@@ -1350,6 +1362,58 @@ export class SaveService {
     }
 
     /**
+     * The player's Set free, from Chansey's desk (owner 2026-12-06): the
+     * roster delete of `removeFromRoster`, with two things a player is owed
+     * that a transfer is not.
+     *
+     * - **A held item goes to storage**, never with the Pokémon. It is
+     *   banked (`bankToStorage`): what fits under the item's limit stores
+     *   normally and the rest waits in the locked bin, so a full storage
+     *   cannot eat it. A STUCK item comes off too: the Pokémon it was stuck
+     *   to is gone, and the item was the player's before it stuck.
+     * - **The leader is refused** (`leader`): a save always has one, and the
+     *   desk asks the player to pick the next leader rather than picking it
+     *   for them. (A transfer takes the leader and refills the slot itself,
+     *   `dropAwayElsewhere`.)
+     *
+     * One storage mutation for the lot, so a save swapped mid-release does
+     * not get half of it.
+     */
+    async releaseFromRoster(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+        return (
+            (await this.storageMutation(() => this.releaseFromRosterOwned(ids))) ?? {
+                freed: [],
+                refused: ids.map(id => ({ id, reason: 'missing' as const })),
+                stored: [],
+            }
+        );
+    }
+
+    private async releaseFromRosterOwned(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+        const collections = await this.db.collections();
+        const { heroRosterId, partnerRosterId } = await this.getProfile();
+        const refusedLeader: ReleaseOutcome['refused'] = [];
+        const rest: string[] = [];
+        for (const id of ids) {
+            // An anchor says why it is an anchor (removeFromRoster's
+            // refusal), even when it is leading too.
+            const anchor = id === heroRosterId || id === partnerRosterId;
+            const doc = anchor ? null : await collections.pmdRoster.findOne(id).exec();
+            if (doc?.partySlot === 0) refusedLeader.push({ id, reason: 'leader' });
+            else rest.push(id);
+        }
+        const outcome = await this.removeFromRoster(rest);
+        const stored: string[] = [];
+        for (const entry of outcome.freed) {
+            const item = entry.heldItem;
+            if (!item || !getItemDef(item)) continue;
+            await this.bankToStorageOwned(item, 1);
+            stored.push(item);
+        }
+        return { freed: outcome.freed, refused: [...refusedLeader, ...outcome.refused], stored };
+    }
+
+    /**
      * Drop the roster entries whose register row another game now holds
      * (brobot migration plan §4): the Pokémon was sent back to the Twitch
      * bot, or on to Minecraft — possibly from another device — and a Pokémon
@@ -1658,6 +1722,30 @@ export class SaveService {
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
         await doc.incrementalPatch(patch);
+    }
+
+    /**
+     * Name one of the team's Pokémon, or clear its name (`null`, or an empty
+     * field). Refuses, and writes nothing, exactly when `checkNickname` does;
+     * a member that is not on the roster is `{ ok: false, reason: 'missing' }`.
+     * The caller marks the save dirty for sync, as every roster write does.
+     */
+    async setNickname(
+        id: string,
+        raw: string | null,
+    ): Promise<NicknameCheck | { ok: false; reason: 'missing' }> {
+        const check = checkNickname(raw ?? '');
+        if (!check.ok) return check;
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return { ok: false, reason: 'missing' };
+        // A modify, not a patch: clearing has to DELETE the key, and a patch
+        // of `undefined` is not a deletion the schema validator accepts.
+        await doc.incrementalModify(current => {
+            const { nickname: _former, ...rest } = current;
+            return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+        });
+        return check;
     }
 
     /**
@@ -2896,13 +2984,31 @@ export class SaveService {
     }
 
     /**
-     * The load-time repair (`normaliseMissionDocs`), once per session and
-     * again after a snapshot restore. Logs what it healed, once.
+     * The load-time repair (`normaliseMissionDocs`, and the unfinishable
+     * escorts `unfinishableEscortJobs` names), once per session and again
+     * after a snapshot restore. Logs what it healed and dropped, once.
      */
     private async normaliseMissions(): Promise<void> {
-        const heals = normaliseMissionDocs(await this.readMissions());
-        if (heals.length === 0) return;
+        const stored = await this.readMissions();
+        const dropped = unfinishableEscortJobs(stored);
+        const droppedIds = new Set(dropped.map(doc => doc.id));
+        const heals = normaliseMissionDocs(stored.filter(doc => !droppedIds.has(doc.id)));
+        if (heals.length === 0 && dropped.length === 0) return;
         const collections = await this.db.collections();
+        if (dropped.length > 0) {
+            // Owner ruling 2026-12-04: an escort to floor 1 cannot be
+            // finished and should never have been posted. It paid nothing,
+            // so it goes with no refund.
+            for (const id of droppedIds) {
+                const doc = await collections.pmdMissions.findOne(id).exec();
+                if (doc) await doc.remove();
+            }
+            console.warn(
+                '[missions] dropped unfinishable escort jobs on load',
+                dropped.map(doc => doc.id),
+            );
+        }
+        if (heals.length === 0) return;
         for (const heal of heals) {
             const doc = await collections.pmdMissions.findOne(heal.id).exec();
             if (doc) await doc.incrementalPatch({ status: heal.to });

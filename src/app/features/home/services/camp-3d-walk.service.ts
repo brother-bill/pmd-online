@@ -373,6 +373,16 @@ export class Camp3dWalkService extends FullViewHost {
         untracked(this.source)?.tap?.(at);
     }
 
+    /**
+     * Whether a click at what the pointer is over (`PlotTap`, null: off the
+     * ground) would walk up to something and use it: the attached plot's
+     * answer (`PlotSceneSource.pointsAt`), false without one. The view's
+     * pointing hand.
+     */
+    pointsAt(at: PlotTap | null): boolean {
+        return untracked(this.source)?.pointsAt?.(at) ?? false;
+    }
+
     /** The right button held over the open view, at a ground point: the attached plot faces it (`PlotSceneSource.face`). */
     face(at: PlotPoint): void {
         untracked(this.source)?.face?.(at);

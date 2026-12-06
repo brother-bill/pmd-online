@@ -24,7 +24,7 @@ import {
     campaignStatuses,
     runStoryMoment,
 } from '../lib/story-director';
-import { clockAllows, isBeatBuilt, isBeatExcluded, isCampaignActive, isCampaignComplete, playableBeats, storyClockChoiceId } from '../lib/campaign';
+import { clockAllows, isBeatBuilt, isBeatExcluded, isCampaignActive, isCampaignComplete, playableBeats, storyClockChoiceId, storyClockClearChoiceId } from '../lib/campaign';
 import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
@@ -225,6 +225,42 @@ export class StoryDirectorService {
     }
 
     /**
+     * A full dungeon clear finished (owner 2026-12-06, #5705). For every
+     * playable campaign, each beat whose clock takes clears
+     * (`StoryClockGate.orAfterClear`), whose anchor has played and which has
+     * not played itself gets its anchor stamped (`markClearedAfter`), which
+     * makes the beat due now (`clockAllows`). The stamp names only the
+     * anchor that had played at the time, so a clear before a Jirachi day
+     * never counts for the day after it, and one clear moves the week at
+     * most one day. First stamp wins.
+     *
+     * The caller decides what a full clear is (an escape or a faint is not);
+     * this only records it. Never throws: a failed write leaves the clock to
+     * the game day, the same stance `moment` takes.
+     */
+    async recordFullClear(ownedBy: () => boolean = () => true): Promise<void> {
+        try {
+            const owned = this.onThisSave(ownedBy);
+            if (!owned()) return;
+            const snapshot = await this.snapshot();
+            if (!owned()) return;
+            const anchors = new Set<string>();
+            for (const campaign of this.playableCampaigns()) {
+                for (const beat of campaign.beats) {
+                    const clock = beat.clock;
+                    if (!clock?.orAfterClear || snapshot.beats.has(beat.id)) continue;
+                    if (!snapshot.beats.has(clock.after) || snapshot.clock?.clearedAfter?.has(clock.after)) continue;
+                    anchors.add(clock.after);
+                }
+            }
+            if (anchors.size === 0) return;
+            await this.storyState.markClearedAfter([...anchors], this.clockReading().today, owned);
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/record-full-clear')(error);
+        }
+    }
+
+    /**
      * The nudge of a beat its real-time clock is holding (doc 70 §15.3: the
      * Long Walk waits for the next dusk), or null. The beat is built, its
      * gate passes and only the clock says not yet, so `moment` never hands
@@ -390,11 +426,15 @@ export class StoryDirectorService {
                 .map(([key]) => stripSpine(key)),
         );
         const clockPrefix = storyClockChoiceId('');
+        const clearPrefix = storyClockClearChoiceId('');
         const playedOn: Record<string, string> = {};
+        const clearedAfter = new Set<string>();
         for (const [id, value] of Object.entries(choices)) {
-            if (id.startsWith(clockPrefix) && typeof value === 'string') playedOn[id.slice(clockPrefix.length)] = value;
+            if (typeof value !== 'string') continue;
+            if (id.startsWith(clockPrefix)) playedOn[id.slice(clockPrefix.length)] = value;
+            else if (id.startsWith(clearPrefix)) clearedAfter.add(id.slice(clearPrefix.length));
         }
-        const clock: StoryClockReading = { ...this.clockReading(), dusk: this.duskReading(), playedOn };
+        const clock: StoryClockReading = { ...this.clockReading(), dusk: this.duskReading(), playedOn, clearedAfter };
 
         return {
             beats,
@@ -487,7 +527,7 @@ export class StoryDirectorService {
         return duskKey(this.clock.now());
     }
 
-    clockReading(): Omit<StoryClockReading, 'playedOn' | 'dusk'> {
+    clockReading(): Omit<StoryClockReading, 'playedOn' | 'dusk' | 'clearedAfter'> {
         return { today: this.clock.gameDay(), source: this.clock.trusted() ? 'server' : 'local' };
     }
 }

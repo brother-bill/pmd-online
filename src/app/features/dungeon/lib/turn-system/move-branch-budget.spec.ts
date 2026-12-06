@@ -20,7 +20,7 @@ import { join } from 'node:path';
  * change; this spec fails until it does, so the number never drifts up
  * again behind a removal.
  */
-const MOVE_BRANCH_BUDGET = 47;
+const MOVE_BRANCH_BUDGET = 42;
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.

@@ -1,6 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../shared/lib/xp-engine/xp-engine';
+import { levelForXp, xpForLevel, xpYield } from '../../../shared/lib/xp-engine/xp-engine';
 import { TUTORIAL_FLOOR } from './tutorial.config';
 
 /**
@@ -8,9 +7,9 @@ import { TUTORIAL_FLOOR } from './tutorial.config';
  * The floor's three items, picked up and not yet used, and the experience
  * its two enemies pay at the authored yield level
  * (`BALANCE.tutorialExperienceLevel`, as `TurnEngine.setExperienceYieldLevel`
- * pays it): the leader lands both blows and takes the full share, the
- * partner takes the half share of each, and each kill is scaled by the level
- * its receiver stands at when it lands, as the engine's payout is.
+ * pays it): the leader and the partner each take the whole award of both
+ * kills (EoS's share rule), converted at the total each holds when it lands,
+ * as the engine's payout is.
  *
  * The opening sim starts a "tutorial played" team from it. A skip is NOT
  * topped up to it (owner 2026-12-04: a skip keeps only what it carried off
@@ -26,13 +25,10 @@ export interface TutorialHaul {
 }
 
 /** Total XP a body starting at `level` (with no XP past it) holds after the tutorial's kills. */
-export function tutorialExperience(level: number, killer: boolean): number {
+export function tutorialExperience(level: number): number {
     let xp = xpForLevel(level);
     for (const enemy of TUTORIAL_FLOOR.enemies) {
-        const species = getPMDSpecies(enemy.species);
-        const bst = species ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0) : 300;
-        const total = xpYield(bst, BALANCE.tutorialExperienceLevel, levelForXp(xp));
-        xp += Math.max(1, shareXp(total, killer));
+        xp += xpYield(enemy.species, BALANCE.tutorialExperienceLevel, xp);
     }
     return xp;
 }
@@ -45,8 +41,8 @@ export function tutorialFloorItems(): Readonly<Record<string, number>> {
 }
 
 export function tutorialHaul(): TutorialHaul {
-    const starterXp = tutorialExperience(BALANCE.starterLevel, true);
-    const partnerXp = tutorialExperience(BALANCE.starterLevel, false);
+    const starterXp = tutorialExperience(BALANCE.starterLevel);
+    const partnerXp = tutorialExperience(BALANCE.starterLevel);
     return {
         starterLevel: levelForXp(starterXp),
         starterXp,

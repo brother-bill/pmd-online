@@ -7,12 +7,14 @@ import {
     enumerateMoves,
     mainQuestShape,
     renderAudit,
+    riskFlags,
     runKits,
     type KitRequest,
     type MoveSources,
     type RunShape,
 } from './audit-move-mechanics.ts';
-import { bossLevel, clampSpawnLevel, dungeonEnemyLevel, dungeonLevel, type DungeonDef } from '../src/app/shared/config/dungeon-registry.ts';
+import { getMoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics.ts';
+import { bossLevel, clampSpawnLevel, dungeonEnemyLevel, dungeonLevel, getDungeonById, type DungeonDef } from '../src/app/shared/config/dungeon-registry.ts';
 
 /** A world of three species, two runs' kits, one dojo bout and one starter. */
 function fixtureSources(kits: readonly KitRequest[]): MoveSources & { calls: string[] } {
@@ -120,6 +122,14 @@ test('mainQuestShape fights each forme of a phases boss with its own boss kit', 
     );
 });
 
+test('mainQuestShape gives Frosty Forest\'s Articuno its EoS level kit, as the boss floor does', () => {
+    const def = getDungeonById('frosty-forest')!;
+    assert.deepEqual(
+        mainQuestShape(def, []).bosses.map(boss => `${boss.species} ${boss.kit}`),
+        ['Articuno default'],
+    );
+});
+
 test('enumerateMoves records every route: learnsets, eggs, TMs, enemies, bosses, the dojo and starters', async () => {
     const sources = fixtureSources([
         { species: 'Alpha', level: 12, kit: 'default', boss: false },
@@ -166,4 +176,13 @@ test('classify puts used and risk-flagged moves in the priority subset and names
     const text = renderAudit(rows);
     assert.match(text, /^# 83a\. Move balance audit/);
     assert.match(text, /\| Fake Out \| ✓ \| flinch, range \|/);
+});
+
+test('riskFlags flags the counter moves that send back at least the whole hit survived', () => {
+    for (const name of ['Counter', 'Payback', 'Mirror Coat', 'Bide', 'Revenge', 'Avalanche', 'Comeuppance']) {
+        assert.ok(riskFlags(name, getMoveMechanics(name)).includes('KO reflected'), name);
+    }
+    // Half the hit: never more than the holder had, so no reflected flag.
+    assert.ok(!riskFlags('Metal Burst', getMoveMechanics('Metal Burst')).includes('KO reflected'));
+    assert.ok(!riskFlags('Tackle', getMoveMechanics('Tackle')).includes('KO reflected'));
 });

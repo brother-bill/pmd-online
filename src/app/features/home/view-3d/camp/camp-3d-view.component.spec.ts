@@ -523,6 +523,22 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         });
     });
 
+    describe('the pointing hand while walking (owner report 2026-12-06)', () => {
+        it("hands the scene the plot's answer for what a click would use, and no hand while a dialog is up", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const pointsAt = rig.scene().options.pointsAt!;
+            const road = { point: { x: 360, y: 312 }, piece: null };
+            rig.pointsAt.mockReturnValue(true);
+            expect(pointsAt(road)).toBe(true);
+            expect(rig.pointsAt).toHaveBeenLastCalledWith(road);
+            rig.pointsAt.mockClear();
+            rig.dialogsOpen.set(true);
+            expect(pointsAt(road)).toBe(false);
+            expect(rig.pointsAt).not.toHaveBeenCalled();
+        });
+    });
+
     describe("a story on the camp (B3D-12)", () => {
         const cast = { id: '1', species: 'Lopunny', variant: {}, x: 150, y: 140, dir: 'left' as const, moving: false, alpha: 1 };
 
@@ -614,19 +630,20 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             const scene = () => rig!.scene();
             await rig.settle();
             expect(scene().gpuRenderer).toHaveBeenCalledOnce();
-            // A desktop GPU string with no family it knows (no deviceMemory in jsdom, so 8 GB) guesses High.
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
+            // A desktop GPU string with no family it knows (no deviceMemory in jsdom, so 8 GB) would be High:
+            // Auto's ceiling makes it Medium (owner, 2026-12-06).
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: false });
             // 20 fps through the probe's window: under 38, so one step down.
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'low', probed: true });
             TestBed.tick();
-            expect(scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('medium'));
+            expect(scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
         });
 
-        it('builds the camp at the guess: a software rasteriser\'s first frame, models and post chain are the software row\'s, never High\'s', async () => {
+        it('builds the camp at the guess: a software rasteriser\'s first frame, models and post chain are the software row\'s, never Medium\'s', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto', gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)' });
-            // Before any 3D view, a desktop's blind guess is High.
-            expect(rig.graphics.preset()).toBe('high');
+            // Before any 3D view, a desktop's blind guess is Medium (Auto's ceiling).
+            expect(rig.graphics.preset()).toBe('medium');
             await rig.settle();
             expect(rig.scene().gpuRenderer).toHaveBeenCalledOnce();
             // Final at once: no probe on a software rasteriser.
@@ -634,7 +651,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The scene was built at the software row (its model tier with it), not told afterwards.
             expect(rig.scene().currentGraphics).toEqual(graphicsPreset('software'));
             TestBed.tick();
-            expect(rig.scene().setGraphics).not.toHaveBeenCalledWith(graphicsPreset('high'));
+            expect(rig.scene().setGraphics).not.toHaveBeenCalledWith(graphicsPreset('medium'));
         });
 
         it('measures nothing while a preset is chosen', async () => {
@@ -654,20 +671,27 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             await rig.settle();
             // 50 fps through the probe: between 38 and 58, so the guess holds.
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: true });
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
             // Said by the one screen notice (owner 2026-11-30), not a box of the view's own.
             const notices = TestBed.inject(ScreenNoticeService);
             expect(rig.el.querySelector('.graphics-notice')).toBeNull();
             expect(notices.current()).toBeNull();
             // 30 fps: a second short of the watch is still nothing.
             drawFor(rig, clock, GRAPHICS.watchdog.forMs - 1000, 1000 / 30);
-            expect(rig.graphics.preset()).toBe('high');
-            drawFor(rig, clock, 2500, 1000 / 30);
             expect(rig.graphics.preset()).toBe('medium');
+            drawFor(rig, clock, 2500, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('low');
             expect(notices.current()?.text).toContain('story.settings.video.stepDown.line');
             expect(notices.current()?.dismissLabel).toContain('story.settings.video.stepDown.dismiss');
             notices.dismiss();
-            // Still slow: another step, and no second notice.
+            // Still slow at Low: nowhere further to step, and no second notice.
+            drawFor(rig, clock, GRAPHICS.watchdog.forMs + 2500, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('low');
+            expect(notices.current()).toBeNull();
+            // The next time on this device, a step down says nothing.
+            rig.graphics.resetToAuto();
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
             drawFor(rig, clock, GRAPHICS.watchdog.forMs + 2500, 1000 / 30);
             expect(rig.graphics.preset()).toBe('low');
             expect(notices.current()).toBeNull();
@@ -688,14 +712,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // Two frames a second through the probe's window and three watches: Auto keeps its guess.
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 500);
             drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 500);
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
-            expect(rig.graphics.preset()).toBe('high');
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: false });
+            expect(rig.graphics.preset()).toBe('medium');
             expect(TestBed.inject(ScreenNoticeService).current()).toBeNull();
             // Lifted: Auto begins again, and the probe reads the real rate (20 fps steps down once).
             expect(probe.pace(0)).toBe(true);
             expect(rig.scene().paced).toBe(false);
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'low', probed: true });
         });
 
         it('leaves the watch asleep under a 30 fps cap: that rate is the player\'s choice', async () => {
@@ -706,7 +730,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             await rig.settle();
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
             drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 1000 / 30);
-            expect(rig.graphics.preset()).toBe('high');
+            expect(rig.graphics.preset()).toBe('medium');
         });
     });
 

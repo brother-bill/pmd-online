@@ -1,4 +1,5 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
+import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -50,7 +51,7 @@ import { DungeonDebugger } from '../lib/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { REST_STOP_LINES, type RestWatch } from '../lib/dungeon-player/rest-hold';
-import { who } from '../lib/turn-system/log-ref';
+import { entityName, who } from '../lib/turn-system/log-ref';
 import { isCalmShopkeeper } from '../lib/turn-system/entity-queries';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wall-break';
@@ -211,7 +212,7 @@ import {
     runMissionsFromPlan,
     runMissionsFromShared,
 } from '../../../shared/lib/mission-ledger/run-missions';
-import type { RunMission } from '../../../shared/lib/mission-ledger/run-missions';
+import type { DeliveryLeftAt, RunMission } from '../../../shared/lib/mission-ledger/run-missions';
 import {
     isRunObjectiveDone,
     unfinishedFloorObjectives,
@@ -237,6 +238,9 @@ import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.s
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
+import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
+import { ShinySightings } from '../lib/shiny-sighting';
+import { playShinySparkle } from '../lib/shiny-sparkle';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -1302,12 +1306,13 @@ export class DungeonScene extends BaseScene {
             needsCopy: boolean;
         }
     >();
-    /** Mission-client sprites to destroy on floor teardown, by mission id. */
     /**
-     * Items a deliver job on this run wants that were in storage, not the
-     * bag, on the way in (`warnDeliveriesLeftInStorage`).
+     * Items a deliver job on this run wants that did not come along, and
+     * where the player's copy was left instead: the home bag (no room) or
+     * storage (`warnDeliveriesLeftHome`).
      */
-    private storedDeliveryItems = new Set<string>();
+    private deliveryItemsLeftAt = new Map<string, DeliveryLeftAt>();
+    /** Mission-client sprites to destroy on floor teardown, by mission id. */
     private missionClientSprites = new Map<
         string,
         { destroy(): void; warpAway?(): void }
@@ -1856,6 +1861,11 @@ export class DungeonScene extends BaseScene {
         // frame and a dark one pays one render-texture pass per step.
         this.onFrame('update', () => this.syncDarknessLayer());
 
+        // A wild shiny's first sight on this floor (owner 2026-12-06): the
+        // sparkle, the sound and the log line. One `some` over the enemies a
+        // frame on a floor with no unseen shiny, which is nearly every floor.
+        this.onFrame('update', () => this.watchShinySightings());
+
         // A detour room's (or a boss painting's) framing follows the zoom and
         // the viewport.
         this.onFrame('update', () => {
@@ -2040,6 +2050,7 @@ export class DungeonScene extends BaseScene {
             hitDelayMs: strike.hitDelayMs,
             animMs: strike.animMs,
             followUp: strike.followUp,
+            ...(strike.swapWith !== undefined ? { swapWith: strike.swapWith } : {}),
         });
     }
 
@@ -3331,6 +3342,7 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter = adapter;
         const superseded = (): boolean => this.playerAdapter !== adapter;
         adapter.megaForme = leaderMegaForme?.forme;
+        adapter.nickname = this.leaderEntry?.nickname;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
         // not the one this body's forme wants.
@@ -3618,6 +3630,8 @@ export class DungeonScene extends BaseScene {
             this.enemies = spawned;
             if (this.enemies.some(e => e.isShiny)) {
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
+                // Fetched now, so the first sight's sound lands on the sparkle
+                this.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             }
             this.turnEngine.setSpawnerContext(
                 this,
@@ -3628,6 +3642,10 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
+        // A new floor: nothing on it has been seen. A rebuild of the SAME
+        // floor (a leader switch, a faint cascade) keeps what was, so a shiny
+        // the party already met does not announce itself twice.
+        if (!continuesFloor) this.shinySightings.reset();
 
         // Seed the leader-switch lock for this floor (pit/dojo copies, an MP
         // party) so the ground menu greys the entry out before the player
@@ -3721,7 +3739,7 @@ export class DungeonScene extends BaseScene {
         // on "Save it" (see `allyRevivePrompt`).
         this.turnEngine.onConfirmAllyRevive = async ally =>
             this.dialogService.confirm(
-                allyRevivePrompt(ally.speciesName, (key, params) => this.promptText(key, params)),
+                allyRevivePrompt(entityName(ally), (key, params) => this.promptText(key, params)),
                 STORY_DIALOG_BACKDROP,
             );
 
@@ -3843,7 +3861,8 @@ export class DungeonScene extends BaseScene {
                 string | null
             >(MoveReplaceDialogComponent, {
                 data: {
-                    speciesName: entity.speciesName,
+                    // The dialog's words name the Pokémon: its nickname, else the species.
+                    speciesName: entityName(entity),
                     newMove,
                     currentMoves: [...entity.moves],
                 },
@@ -4005,7 +4024,8 @@ export class DungeonScene extends BaseScene {
             // so the prompt our bump left open closes; the loop opens it
             // again at once if the round still owes us an action.
             this.floorSync.onSwapped = (at, mutual) => {
-                this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
+                // A free trade is Volt Switch's: its strike's log said who swapped.
+                this.displacePlayerTo({ ...at }, mutual ? logLine('dungeon.log.party.swapped') : undefined);
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
             adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
@@ -4026,6 +4046,7 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.strikesViaHost = () =>
                 this.session.isActive() && this.floorSync.strikesViaHost();
             this.turnEngine.onHostStrike = strike => this.sendOwnStrike(strike);
+            this.turnEngine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
             this.turnEngine.configurePartyItems((itemKey, user, resolve) => {
                 const sent = this.floorSync.submitItem({
                     kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,
@@ -4038,7 +4059,7 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onThrowIntent = (from, seq, intent) => this.resolveThrow(from, seq, intent);
             this.floorSync.onThrowRefused = (seq, reason) => this.loseOwnThrow(seq, reason);
             this.floorSync.onItemRefused = itemKey => this.dungeonTurnStore.addMessage('dungeon.log.item.used-nothing', {
-                name: this.playerAdapter?.speciesName ?? '', item: getItemDef(itemKey)?.name ?? itemKey,
+                name: this.playerAdapter ? entityName(this.playerAdapter) : '', item: getItemDef(itemKey)?.name ?? itemKey,
             });
             this.floorSync.onItemIntent = (from, seq, intent) => {
                 const at = this.floorSync.peerSharedPos(from);
@@ -5603,7 +5624,7 @@ export class DungeonScene extends BaseScene {
             if (entity) {
                 entity.stats.iq = clampIq((entity.stats.iq ?? 0) + gain);
                 this.dungeonTurnStore.addMessage('dungeon.log.iq.rose', {
-                    name: entity.speciesName,
+                    name: entityName(entity),
                     amount: gain,
                 });
             }
@@ -6227,6 +6248,19 @@ export class DungeonScene extends BaseScene {
             void this.townRecords
                 .recordFoodRestock(this.run.runSeed())
                 .catch(this.crashReports.reportRejection('dungeon/food-restock'));
+            // A full clear moves Jirachi's Week (owner 2026-12-06, #5705):
+            // the next day plays on the next game day or after a clear,
+            // whichever comes first. Every clear counts, a raid's, a story
+            // run's, a repeat's and one made in someone else's party (doc 68
+            // §3.8), but not the Pit, which has no end. This branch is the
+            // only place a full clear is known. Awaited (it never throws) so
+            // the square entered next already sees the stamp.
+            if (!this.run.isPit()) {
+                const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+                await this.storyDirector.recordFullClear(
+                    () => this.db.saveGeneration === generation && this.auth.accountVersion === account,
+                );
+            }
             // Victory rewards (doc 03 §1): money scales with dungeon level
             results.moneyEarned = clearMoney(this.run.dl());
             void this.saveService.earnMoney(results.moneyEarned);
@@ -6387,6 +6421,18 @@ export class DungeonScene extends BaseScene {
                 results.moneyEarned += runMoney;
                 void this.saveService.earnMoney(runMoney);
             }
+        }
+        // The boss's story reward rode in the run money: banked above on a
+        // live exit, so it is recorded as paid here, with the bank (owner
+        // 2026-12-06: first clear only, `boss-story-reward.ts`). A story
+        // run records no clear, so this flag is its only record. A run that
+        // never built its boss floor paid none.
+        const storyReward = this.bossFloorController?.storyRewardPaid ?? 0;
+        if (def && endReason !== 'defeat' && !runFrozen && storyReward > 0) {
+            results.storyReward = Math.min(storyReward, runMoney);
+            await this.saveService
+                .setStoryFlag(bossRewardPaidFlag(def.id))
+                .catch(this.crashReports.reportRejection('dungeon/boss-reward-paid'));
         }
         if (runFrozen) {
             // Awaiting rescue: loot stays in the frozen run, not the bag.
@@ -6753,6 +6799,43 @@ export class DungeonScene extends BaseScene {
                 .filter(foe => !isCalmShopkeeper(foe))
                 .map(foe => foe.id),
         };
+    }
+
+    /** Which wild shinies have had their first-sight cue on this floor (`shiny-sighting.ts`). */
+    private readonly shinySightings = new ShinySightings();
+
+    /**
+     * Each frame: a wild shiny the leader can see for the first time on this
+     * floor gets its cue. "Can see" is `visibleEnemies()`, Z-targeting's own
+     * rule, so the line never names a Pokémon you could not have targeted.
+     * Only asked while an unseen shiny is on the floor at all, and only at
+     * the leader's prompt: never under the floor card's hold or a cutscene,
+     * where nobody would see the sparkle. A shiny that walks into view on
+     * the enemies' turn is announced the moment the prompt comes back.
+     */
+    private watchShinySightings(): void {
+        if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
+        if (!this.shinySightings.anyUnseen(this.enemies)) return;
+        if (!this.turnEngine.playerAcceptsActions()) return;
+        for (const shiny of this.shinySightings.sight(this.visibleEnemies())) {
+            this.announceShinySighting(shiny);
+        }
+    }
+
+    /**
+     * The cue itself: local presentation only (nothing on the wire; every
+     * client cues off its own leader). The log line and the sound are the
+     * same in any view; the sparkle is the 2D floor's, still under reduced
+     * motion.
+     */
+    private announceShinySighting(shiny: EnemyEntity): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-sighted', { name: who(shiny) });
+        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        void playShinySparkle(
+            this,
+            () => (shiny.stats.hp > 0 ? shiny.cinematicTarget() : null),
+            prefersReducedMotion(),
+        );
     }
 
     /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */
@@ -8759,19 +8842,47 @@ export class DungeonScene extends BaseScene {
                   shiny: recruit.shiny === true,
                   origin: 'wild',
               });
+        const placement = await this.placeWildRecruit(entry, recruit.position);
+        // A shiny that joined is celebrated as it was found (owner
+        // 2026-12-06): the sparkle off its body where it stood up, and the
+        // sound either way. The coat is the entry's, i.e. what the offer
+        // showed, a granted shiny included.
+        if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
+        return placement;
+    }
+
+    /** Where a recruit that said yes goes: a body on this floor, or the party or storage for later. */
+    private async placeWildRecruit(entry: PmdRosterEntry, position: GridPosition): Promise<'party' | 'storage'> {
         // A party floor holds no local-only ally (doc 51 §3 E): the roster
         // write above is ours alone (recruitment.ts), but a body on the
         // floor would fight and take tiles on this screen only. The
         // recruit keeps its party slot and walks in on the next solo run.
         if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
         if (entry.partySlot > 0 && this.entityGrid) {
-            const spawned = await this.spawnAllyEntity(entry, recruit.position);
+            const spawned = await this.spawnAllyEntity(entry, position);
             if (spawned) return 'party';
             // Couldn't materialize the sprite — demote to storage
             await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
             return 'storage';
         }
         return entry.partySlot > 0 ? 'party' : 'storage';
+    }
+
+    /**
+     * A shiny recruit's cue: the shiny sound, and the sparkle off the new
+     * teammate's body when one stood up at `at` (null: it went to the party
+     * for later or to storage, so there is no body to sparkle off). Local
+     * presentation; still under reduced motion (`shiny-sparkle.ts`).
+     */
+    private cueShinyRecruit(at: GridPosition | null): void {
+        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        const body = at ? (this.entityGrid?.getAt(at) as EnemyEntity | undefined) : undefined;
+        if (!body?.isAlly || typeof body.cinematicTarget !== 'function') return;
+        void playShinySparkle(
+            this,
+            () => (body.stats.hp > 0 ? body.cinematicTarget() : null),
+            prefersReducedMotion(),
+        );
     }
 
     /**
@@ -8987,6 +9098,7 @@ export class DungeonScene extends BaseScene {
         );
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
+        ally.nickname = entry.nickname;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
         // A carry's stats are the live ones, which already hold the held
@@ -9040,6 +9152,7 @@ export class DungeonScene extends BaseScene {
                     .map(ally => ({
                         id: ally.id,
                         speciesName: ally.speciesName,
+                        ...(ally.nickname ? { nickname: ally.nickname } : {}),
                         pokemonId: ally.pokemonId,
                         tile: { ...ally.position },
                         fainted: ally.stats.hp <= 0,
@@ -9094,7 +9207,7 @@ export class DungeonScene extends BaseScene {
             announce: (candidate: SwitchCandidate) => {
                 this.dungeonTurnStore.addMessage(
                     'story.party.switch.done',
-                    { name: candidate.speciesName },
+                    { name: entityName(candidate) },
                 );
             },
         };
@@ -9977,7 +10090,7 @@ export class DungeonScene extends BaseScene {
         if (reason === 'timeout') this.floorSync.abandonStrike(seq);
         mplog('turn', `strike #${seq} lost: ${reason}`);
         this.dungeonTurnStore.addMessage('dungeon.log.party.strike-lost', {
-            name: this.playerAdapter?.speciesName ?? '',
+            name: this.playerAdapter ? entityName(this.playerAdapter) : '',
         });
         pending.settle(false);
     }
@@ -10337,7 +10450,7 @@ export class DungeonScene extends BaseScene {
         const item = getItemDef(cue.itemKey ?? '')?.name ?? cue.itemKey ?? '';
         if (cue.targetPeerId) {
             const target = cue.targetPeerId === this.session.selfId
-                ? this.playerAdapter?.speciesName ?? A_TEAMMATE
+                ? (this.playerAdapter ? entityName(this.playerAdapter) : A_TEAMMATE)
                 : this.peerName(cue.targetPeerId);
             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-gave', { name, item, target });
         } else {
@@ -11581,7 +11694,7 @@ export class DungeonScene extends BaseScene {
         if (!forme) {
             // The turn is already spent (a buffered press whose stone came
             // off meanwhile): say why nothing happened.
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: adapter.speciesName });
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: entityName(adapter) });
             return;
         }
 
@@ -11628,7 +11741,7 @@ export class DungeonScene extends BaseScene {
         }
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
-            name: adapter.speciesName,
+            name: entityName(adapter),
             forme: forme.displayName,
         });
     }
@@ -11672,7 +11785,7 @@ export class DungeonScene extends BaseScene {
         if (forme) body.stats = reformStats(body.stats, forme.megaSpecies, baseSpecies);
         body.updateStatusIndicator?.(body.statuses ?? []);
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
-            name: body.speciesName,
+            name: entityName(body),
             forme: forme?.displayName ?? baseSpecies,
         });
     }
@@ -11726,7 +11839,7 @@ export class DungeonScene extends BaseScene {
             );
             this.restoreFoundMissionItems();
             this.publishMissionObjectives();
-            await this.warnDeliveriesLeftInStorage();
+            await this.warnDeliveriesLeftHome();
             return;
         }
         const shared = this.run.consumeSharedMissions();
@@ -11743,7 +11856,7 @@ export class DungeonScene extends BaseScene {
         }
         this.restoreFoundMissionItems();
         this.publishMissionObjectives();
-        await this.warnDeliveriesLeftInStorage();
+        await this.warnDeliveriesLeftHome();
     }
 
     /** Restore parked-run find evidence from the accepted ledger. */
@@ -11760,24 +11873,32 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A deliver job whose item is in Kangaskhan storage and not in the bag
-     * cannot be finished on this run — only the bag comes along
-     * (`carryBagIntoRun`). Say so on the way in rather than five floors
-     * down, and flag the client so its own line says where the item is.
+     * A deliver job whose item did not come along cannot be finished on this
+     * run — only what the bag carried in is there (`carryBagIntoRun`). Say
+     * so on the way in rather than five floors down, and flag the client so
+     * its own line says where the item is: still in the home bag, which had
+     * no room for it, or in Kangaskhan storage. Runs after the carry, so the
+     * home bag read here is what the carry left behind.
      */
-    private async warnDeliveriesLeftInStorage(): Promise<void> {
-        this.storedDeliveryItems = new Set();
-        const wanted = deliveryItemsLeftHome(
+    private async warnDeliveriesLeftHome(): Promise<void> {
+        this.deliveryItemsLeftAt = new Map();
+        const [bag, storage] = await Promise.all([
+            this.saveService.getBag().catch(() => []),
+            this.saveService.getStorage().catch(() => []),
+        ]);
+        const left = deliveryItemsLeftHome(
             this.activeMissions.map(({ mission }) => mission),
             itemKey => this.dungeonTurnStore.looseCount(itemKey),
-            await this.saveService.getStorage().catch(() => []),
+            { bag, storage },
         );
-        for (const mission of wanted) {
-            this.storedDeliveryItems.add(mission.target!);
-            this.dungeonTurnStore.addMessage('dungeon.log.mission.deliver-in-storage', {
-                name: mission.client,
-                item: indefiniteItem(mission.target!),
-            });
+        for (const { mission, at } of left) {
+            this.deliveryItemsLeftAt.set(mission.target!, at);
+            this.dungeonTurnStore.addMessage(
+                at === 'bag'
+                    ? 'dungeon.log.mission.deliver-left-in-bag'
+                    : 'dungeon.log.mission.deliver-in-storage',
+                { name: mission.client, item: indefiniteItem(mission.target!) },
+            );
         }
     }
 
@@ -12210,7 +12331,7 @@ export class DungeonScene extends BaseScene {
             species,
             kind,
             wants,
-            stored: !!wants && this.storedDeliveryItems.has(wants),
+            leftAt: wants ? this.deliveryItemsLeftAt.get(wants) : undefined,
         });
         this.missionClientTiles.set(mission.id, placed);
         try {
@@ -12464,7 +12585,7 @@ export class DungeonScene extends BaseScene {
             const amount = member.stats.maxHp - member.stats.hp;
             if (member.stats.hp <= 0 || amount <= 0) continue;
             member.stats.hp = member.stats.maxHp;
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.recovered', { name: member.speciesName, amount });
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.recovered', { name: entityName(member), amount });
         }
         if (this.storyGuestHealed.has(guest.id)) return;
         this.storyGuestHealed.add(guest.id);
@@ -13658,7 +13779,7 @@ export class DungeonScene extends BaseScene {
      */
     private collectPartySummary(): NonNullable<ExpeditionResultsData['party']> {
         const summarize = (
-            entity: { speciesName: string; stats: EntityStats; heldItem?: string | null },
+            entity: { speciesName: string; nickname?: string; stats: EntityStats; heldItem?: string | null },
             statBoosts?: Partial<Record<string, number>>,
         ) => {
             const held = getItemDef(entity.heldItem ?? '')?.held;
@@ -13672,6 +13793,7 @@ export class DungeonScene extends BaseScene {
             if ((held?.spDef ?? 0) > 0) boosted.add('spDef');
             return {
                 species: entity.speciesName,
+                name: entityName(entity),
                 level: entity.stats.level,
                 hp: Math.max(0, entity.stats.hp),
                 maxHp: entity.stats.maxHp,

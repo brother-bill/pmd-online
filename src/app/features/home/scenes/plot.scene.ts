@@ -259,6 +259,7 @@ import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend
 import { FRIEND_PLOT_SLOTS, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../config/friend-plots';
 import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
+import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
 /** The bell a `ring` sounds: the guild's assembly bell (`act4-square-cutscenes`, the café's order bell). */
@@ -359,8 +360,14 @@ const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
 /** A resident standing in the house (doc 22 §7). */
 interface ResidentSprite {
     id: string;
-    /** Species name — also the label and the `.species_<slug>` variant key. */
+    /** Species name — the sprite and the `.species_<slug>` variant key. */
     name: string;
+    /**
+     * The cursor's label: the owner's nickname for one of their own
+     * residents, else the species. A visited house's residents arrive as
+     * species only (doc 22 §6.2), so theirs is always the species.
+     */
+    label: string;
     /** The coat it was loaded in — the 3D view draws the same one. */
     shiny: boolean;
     cell: { x: number; y: number };
@@ -1965,18 +1972,34 @@ export class PlotScene extends DistrictScene {
      */
     private campWalkTap(at: PlotTap | null): void {
         if (this.standUpOnInput() || !at) return;
+        this.walk3dTo(this.campTapUse(at) ?? { key: null, point: at.point, arrive: () => undefined });
+    }
+
+    /**
+     * What a 3D tap at `at` walks up to and uses: a yard piece, else the
+     * walk-up or the way off the camp under it, by the 2D map's own click
+     * test (`clickTargetAt`: a station's box or point, an exit's trigger or
+     * road patch, which the camp's 3D pick already put a click on the road
+     * mouth or the gold shaft onto, `camp3dExitAt`). Null for bare ground.
+     * The tap and the pointing hand (`campWalkPointsAt`) read this one
+     * answer.
+     */
+    private campTapUse(at: PlotTap): Walk3dUse | null {
         const yard = this.yardRoom();
         const piece = at.piece && yard && this.yardSet ? pieceWalkTarget(yard, this.yardOrigin, at.piece) : null;
-        if (piece && yard) {
-            this.walk3dTo(this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly()));
-            return;
-        }
+        if (piece && yard) return this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly());
         const target = this.clickTargetAt(at.point);
-        if (target) {
-            this.walk3dTo({ key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) });
-            return;
-        }
-        this.walk3dTo({ key: null, point: at.point, arrive: () => undefined });
+        return target ? { key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) } : null;
+    }
+
+    /**
+     * The pointing hand over the camp's 3D canvas (`PlotSceneSource.pointsAt`,
+     * owner report 2026-12-06): over what a tap would walk up to and use, as
+     * `DistrictScene.updateClickCursor` shows it over a walk-up on a 2D map,
+     * and only while a tap may walk the leader at all.
+     */
+    private campWalkPointsAt(at: PlotTap | null): boolean {
+        return !!at && this.walk3dAllowed() && this.campTapUse(at) !== null;
     }
 
     /**
@@ -3488,7 +3511,7 @@ export class PlotScene extends DistrictScene {
             const inner = this.atInnerDoor();
             const label = inner ? this.storyText(`story.home.room.go.${inner.to}`)
                 : this.atDoor() ? this.storyText('story.home.plot.leave')
-                : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
+                : this.nearbyResident()?.label ?? (verb ? this.interactionLabel(verb) : '');
             // The piece the key reaches is what a 3D room outlines; the doorway and a resident are not pieces.
             if (verb && !inner && !this.atDoor() && !this.nearbyResident()) this.promptTarget = { kind: 'piece', instanceId: verb.target.item.instanceId };
             this.interactPrompt.setText(this.interactionPrompt(label))
@@ -6346,7 +6369,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             this.cursorLabel
-                .setText(resident ? resident.name : '')
+                .setText(resident ? resident.label : '')
                 .setPosition(world.x + CELL_PX / 2, world.y - 2)
                 .setVisible(!!resident);
         }
@@ -6476,7 +6499,7 @@ export class PlotScene extends DistrictScene {
     private async spawnResidents(room: RoomLayout): Promise<void> {
         if (this.lotView()) return;
         const visit = this.stagingGeneration;
-        let residents: { id: string; species: string; shiny: boolean }[];
+        let residents: { id: string; species: string; shiny: boolean; label?: string }[];
         const visited = this.visits.snapshot();
         if (visited) {
             // A visited house's people arrive as SPECIES, never as roster
@@ -6490,6 +6513,7 @@ export class PlotScene extends DistrictScene {
                     id: entry.id,
                     species: entry.species,
                     shiny: !!entry.shiny,
+                    label: pokemonName(entry),
                 }));
             } catch {
                 return; // a house with nobody in it is still a house
@@ -6537,6 +6561,7 @@ export class PlotScene extends DistrictScene {
                 this.residentSprites.set(entry.id, {
                     id: entry.id,
                     name: entry.species,
+                    label: entry.label ?? entry.species,
                     shiny: entry.shiny,
                     cell,
                     dir: 'down',
@@ -6804,6 +6829,7 @@ export class PlotScene extends DistrictScene {
             facts: () => this.campFacts(),
             frame: () => this.campFrame(),
             tap: at => this.campWalkTap(at),
+            pointsAt: at => this.campWalkPointsAt(at),
             face: at => this.walk3dFace(at),
             // The cover the view keeps once it is left (the road's black, its last step included).
             shade: () => cameraShade(this.cameras.main),
@@ -6831,6 +6857,8 @@ export class PlotScene extends DistrictScene {
             facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
             frame: () => this.lotCampFrame(lot, camp),
             tap: at => this.lotCampWalkTap(lot, camp, at),
+            // A slot's view has no road of its own: the hand points at its pieces.
+            pointsAt: at => !!at?.piece && this.walk3dAllowed() && pieceWalkTarget(this.lotRoom(lot), this.houseOrigin, at.piece) !== null,
             face: at => this.walk3dFace(lotCampToRoom(at, camp, this.lotRoom(lot))),
             shade: () => cameraShade(this.cameras.main),
         };
@@ -7125,7 +7153,7 @@ export class PlotScene extends DistrictScene {
         const anim = walkFrameAnimation(this.bodyAnimation('self'));
         return {
             species: this.leader?.species ?? '',
-            variant: spriteVariantFor(this.leader),
+            variant: spriteVariantFor(this.leader, 'held-stone'),
             x: sprite.x,
             y: sprite.y,
             dir: this.player.direction,

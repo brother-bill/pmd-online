@@ -108,4 +108,21 @@ describe('who counts as an entrant', () => {
     it('leaves a swarm at ×1 whatever the crowd', () => {
         expect(bossHpMultiplier({ extraMembers: 5, isSwarm: true, isRaid: false })).toBe(1);
     });
+
+    it('puts an opening boss facing a leader and partner at 2.25× (BALANCE.openingBossHpScale, owner 2026-12-06)', () => {
+        for (const dungeonId of ['frosty-forest', 'mt-thunder']) {
+            expect(bossHpMultiplier({ extraMembers: 1, isSwarm: false, isRaid: false, dungeonId })).toBeCloseTo(2.25, 3);
+            // Still grows with the crowd, in the same proportion.
+            expect(bossHpMultiplier({ extraMembers: 3, isSwarm: false, isRaid: false, dungeonId })).toBeCloseTo(
+                0.5 * (BALANCE.bossHpMultiplier + 3 * BALANCE.bossHpPerExtraMember), 9,
+            );
+        }
+        // Every other dungeon, and a raid, keep the plain multiplier.
+        expect(bossHpMultiplier({ extraMembers: 1, isSwarm: false, isRaid: false, dungeonId: 'western-cave' })).toBe(
+            BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember,
+        );
+        expect(bossHpMultiplier({ extraMembers: 1, isSwarm: false, isRaid: true, dungeonId: 'frosty-forest' })).toBe(
+            BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember,
+        );
+    });
 });

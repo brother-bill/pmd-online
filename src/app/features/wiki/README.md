@@ -30,6 +30,30 @@ draws each kind). Today there is one, the planting guide's time-lapse on the
 has no game behind it, so it shows the figure and never builds that button
 or the services behind it.
 
+A `gallery` figure is a list of tiles, each the game's own art (`WikiArt`:
+an item's icon or a Pokémon's portrait) with its name and a line of words:
+the Eevee chart and the Key and deposit boxes. A table can carry pictures
+too: `rowArt` puts an icon in each row's heading cell, before the name.
+`wiki-art/` draws one picture in the reader (`ItemIconComponent`, or
+`loadSpeciesPortraitUrl`); the static pages draw the same art from the CDN
+and the portrait snapshot. Every picture stands beside its name in words,
+so it is decoration to a screen reader (`aria-hidden`, empty alt), and no
+fact is told by a picture alone.
+
+## Evolution, treasure and the Post
+
+`wiki-treasure.content.ts` writes the `evolution` and `treasure` sections
+and the trade section's two topics on a party trade against the Post Vault
+(player report 2026-12-03, "how do I evolve my Eevee into a Fairy type?").
+Every odds cell reads `TREASURE_RATES` (`shared/lib/items/treasure-rates.ts`,
+held to the real draws by its own spec), every source list `itemSources`
+plus the daily notice treasure and a party trade, Eevee's chart the
+Luminous Spring's own edges, and the Post's columns the server's
+`isVaultEligible`, never the client's `ItemDef.vaultEligible`.
+`wiki-treasure.content.spec.ts` holds the claims a table cannot carry, such
+as Sylveon taking a Luminous Ribbon and no move. A new evolution-item source
+belongs in `itemSources` first, so the Spring and this page learn it together.
+
 ## Where Pokémon live
 
 The `where-pokemon-live` section carries a topic with `finder:
@@ -88,8 +112,10 @@ Most tables are built from the registries the game runs on: the type chart,
 statuses, traps, abilities, IQ skills, withheld moves, the item catalog,
 the rank ladder, the town places, crafting, furniture sets and trade rules.
 The abilities section has two tables: the abilities this game describes
-(`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has as
-its first ability, the one the game reads (#5647). The second prints the
+(`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has,
+first or second (a Pokémon has both at once, as in Explorers of Sky:
+`eosAbilities`), titled "not implemented yet" and naming the Explorers of
+Sky ones apart (#5647). The second prints the
 main-series summary, which is what the game shows for those, and is built
 from the dex, so a new row in `PMD_ABILITY_EFFECTS` moves an ability from
 one table to the other.

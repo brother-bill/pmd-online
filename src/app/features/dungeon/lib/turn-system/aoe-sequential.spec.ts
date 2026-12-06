@@ -129,7 +129,7 @@ describe('area moves: the order targets are hit in', () => {
     it('the moves this spec leans on have the ranges it assumes', () => {
         expect(getPMDMove('Bulldoze').range).toBe('around-1');
         expect(getPMDMove('Brutal Swing').range).toBe('around-2');
-        expect(getPMDMove('Rock Slide').range).toBe('room');
+        expect(getPMDMove('Blizzard').range).toBe('room');
         expect(getPMDMove('Fusion Bolt').range).toBe('front-area');
         expect(getPMDMove('Magnitude').range).toBe('room');
     });
@@ -169,7 +169,7 @@ describe('area moves: the order targets are hit in', () => {
                 { x: ORIGIN.x + 2, y: ORIGIN.y + 2 },
                 { x: ORIGIN.x, y: ORIGIN.y - 3 },
             ];
-            expect(orderFor('Rock Slide', facing, tiles)).toEqual(ids(expectedOrder(ORIGIN, facing, tiles)));
+            expect(orderFor('Blizzard', facing, tiles)).toEqual(ids(expectedOrder(ORIGIN, facing, tiles)));
         });
 
         it(`front-area facing ${facing}: the front row first, centre then the clockwise flank`, () => {
@@ -256,15 +256,16 @@ describe('area moves: one target at a time', () => {
         expect(shape).toEqual(['announce', 'damage', 'announce', 'damage', 'announce', 'damage']);
     });
 
-    it('Self-Destruct hits every target, then knocks out its user', () => {
+    it('Self-Destruct hits every target, then catches its user last (EoS: half a teammate’s HP)', () => {
         setGameplayRng(() => 0.5);
         const hero = makeEntity('hero', 'Geodude', ORIGIN, true);
         const bodies = [foe('a', up), foe('b', right)];
         const { context } = world([hero, ...bodies]);
+        const before = hero.stats.hp;
         const results = CombatResolver.resolve(hero, { type: 'attack', moveName: 'Self-Destruct' }, context);
         expect(results.map(r => r.targetId)).toEqual(['a', 'b']);
         expect(results.every(r => r.hit && r.damage > 0)).toBe(true);
-        expect(hero.stats.hp).toBe(0);
+        expect(hero.stats.hp).toBe(before - Math.floor(before / 2));
     });
 
     it('Magnitude rolls once for all its targets', () => {

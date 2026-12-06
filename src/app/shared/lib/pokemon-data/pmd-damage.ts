@@ -26,6 +26,7 @@ import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+import { getPMDAbilityMechanic } from './pmd-ability-effects';
 
 /**
  * Calculate PMD-style damage using @smogon/calc as the base engine.
@@ -59,6 +60,7 @@ export function calculatePMDDamage(
 /** A PMD multiplier the formula applied after the type swap, by name. */
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
+    | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
     | 'attack-bonus' | 'defense-bonus' | 'move-rule';
 
@@ -160,16 +162,24 @@ function computePMDDamage(
     const calcAbility = (name: string | undefined) => name as Pokemon['ability'];
     const calcItem = (name: string | undefined) => name as Pokemon['item'];
 
+    // Both of a body's abilities work at once (Explorers of Sky), but the
+    // calc's Pokemon holds one: it gets the one the calc itself applies, and
+    // every ability this file applies by hand is read off the whole list.
+    const attackerAbilities = abilityList(context.attackerAbilities, context.attackerAbility);
+    const defenderAbilities = abilityList(context.defenderAbilities, context.defenderAbility);
+    const attackerHas = (id: string) => attackerAbilities.some(a => normalizeAbility(a) === id);
+    const defenderHas = (id: string) => defenderAbilities.some(a => normalizeAbility(a) === id);
+
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: calcAbility(context.attackerAbility),
+        ability: calcAbility(calcAbilityOf(attackerAbilities)),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: calcAbility(context.defenderAbility),
+        ability: calcAbility(calcAbilityOf(defenderAbilities)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
     });
@@ -179,8 +189,7 @@ function computePMDDamage(
     // HP instead of always). Pinch-ability users are the exception: their
     // boost is PMD-authoritative below (2x under 25%) — giving the engine
     // their real HP would stack its mainline 1.5x-under-1/3 on top.
-    const attackerIsPinch =
-        PINCH_ABILITY_TYPES[normalizeAbility(context.attackerAbility)] !== undefined;
+    const attackerIsPinch = attackerAbilities.some(a => PINCH_ABILITY_TYPES[normalizeAbility(a)] !== undefined);
     if (!attackerIsPinch && context.attackerHpFraction != null) {
         attacker.originalCurHP = scaledCurHP(attacker.maxHP(), context.attackerHpFraction);
     }
@@ -189,7 +198,14 @@ function computePMDDamage(
     }
 
     const adapted = getPMDMove(moveName, genNum);
-    const resolved = resolveMovePower(adapted, context, defender.species.weightkg, attacker.species.weightkg);
+    // The live body's types when the caller has them (an explosion halves on
+    // Fire), else the species'.
+    const resolved = resolveMovePower(
+        adapted,
+        context.defenderTypes ? context : { ...context, defenderTypes: [...defender.types] },
+        defender.species.weightkg,
+        attacker.species.weightkg,
+    );
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
@@ -218,11 +234,11 @@ function computePMDDamage(
     // afterwards. A mainline immunity — Tackle into a Ghost — makes
     // @smogon/calc return a flat 0, and no ratio recovers a 0. Retyping the
     // defender to something the move hits for exactly 1× gives a clean
-    // neutral base instead. (`types` is a plain mutable field on the calc's
-    // Pokemon and the constructor ignores a `types` option, so assignment is
-    // the only way in. STAB is NOT fixable this way — see below.)
+    // neutral base instead. (The constructor ignores a `types` option, and
+    // `calculate` clones from the species record, so `retype` writes both.
+    // STAB is NOT fixable this way — see below.)
     if (context.typeless) {
-        defender.types = [neutralDefenderType(gen, move.type as TypeName)];
+        retype(defender, [neutralDefenderType(gen, move.type as TypeName)]);
     }
 
     // Scrappy: Normal and Fighting reach Ghosts. Same substitution trick as
@@ -232,13 +248,18 @@ function computePMDDamage(
     // the Ghost slot is swapped, so a Gengar's Poison still resists Fighting.
     // Handing "Scrappy" to the calc by name would not help either way: the
     // PMD effectiveness loop below re-reads the type chart from scratch.
+    //
+    // Exposed (Foresight, Odor Sleuth) is the same rule from the other side:
+    // an Exposed Ghost can be hit by Normal and Fighting moves (EoS). The
+    // fixed-damage branches below read these same retyped `types`, which is
+    // what lets Seismic Toss, Return and Frustration reach one too.
     if (
         !context.typeless &&
-        normalizeAbility(context.attackerAbility) === 'scrappy' &&
+        (attackerHas('scrappy') || context.defenderExposed === true) &&
         (move.type === 'Normal' || move.type === 'Fighting')
     ) {
         const neutral = neutralDefenderType(gen, move.type as TypeName);
-        defender.types = defender.types.map(t => (t === 'Ghost' ? neutral : t)) as typeof defender.types;
+        retype(defender, defender.types.map(t => (t === 'Ghost' ? neutral : t)) as typeof defender.types);
     }
 
     // The store's weather tokens are lowercase app words; @smogon/calc
@@ -380,7 +401,7 @@ function computePMDDamage(
     // mutate the shared dex entry for every other lookup. Dividing it back out
     // is exact: STAB is a flat 1.5, or 2 under Adaptability.
     if (context.typeless && attacker.hasOriginalType(move.type)) {
-        const undone = attacker.hasAbility('Adaptability') ? ADAPTABILITY_STAB : STANDARD_STAB;
+        const undone = attackerHas('adaptability') ? ADAPTABILITY_STAB : STANDARD_STAB;
         penalizedDamage /= undone;
         traced('typeless-stab', 1 / undone);
     }
@@ -390,9 +411,8 @@ function computePMDDamage(
     // can't apply because a pinch holder's attacker is built without its
     // real HP, above; this explicit modifier is the single source of the
     // pinch behavior).
-    const pinchType = PINCH_ABILITY_TYPES[normalizeAbility(context.attackerAbility)];
     if (
-        pinchType === attackType &&
+        attackerAbilities.some(a => PINCH_ABILITY_TYPES[normalizeAbility(a)] === attackType) &&
         (context.attackerHpFraction ?? 1) < PINCH_HP_FRACTION
     ) {
         penalizedDamage *= PINCH_MULTIPLIER;
@@ -406,7 +426,7 @@ function computePMDDamage(
     if (
         isPhysical &&
         context.attackerHasStatus &&
-        normalizeAbility(context.attackerAbility) === 'guts'
+        attackerHas('guts')
     ) {
         penalizedDamage *= GUTS_MULTIPLIER;
         traced('guts', GUTS_MULTIPLIER);
@@ -414,10 +434,36 @@ function computePMDDamage(
     if (
         isPhysical &&
         context.defenderHasStatus &&
-        normalizeAbility(context.defenderAbility) === 'marvelscale'
+        defenderHas('marvelscale')
     ) {
         penalizedDamage /= MARVEL_SCALE_DEF_MULTIPLIER;
         traced('marvel-scale', 1 / MARVEL_SCALE_DEF_MULTIPLIER);
+    }
+
+    // 4a. Explorers of Sky's numbers for four abilities the calc also knows,
+    // which is why the calc never holds them (`APPLIED_HERE`): Iron Fist and
+    // Reckless are ×1.5 (the calc's ×1.2), Sniper makes a crit ×2 in all
+    // (the calc's crit is ×1.5, so this is the rest of the way), and Dry
+    // Skin takes Fire at ×1.5 (the calc's ×1.25). Its Water half is the
+    // resolver's type absorb.
+    if (!context.typeless) {
+        if (attackerHas('ironfist') && move.flags.punch) {
+            penalizedDamage *= ABILITY_TUNING.ironFistScalar;
+            traced('iron-fist', ABILITY_TUNING.ironFistScalar);
+        }
+        if (attackerHas('reckless') && (move.recoil || move.hasCrashDamage)) {
+            penalizedDamage *= ABILITY_TUNING.recklessScalar;
+            traced('reckless', ABILITY_TUNING.recklessScalar);
+        }
+        if (defenderHas('dryskin') && attackType === 'Fire') {
+            penalizedDamage *= ABILITY_TUNING.drySkinFireScalar;
+            traced('dry-skin', ABILITY_TUNING.drySkinFireScalar);
+        }
+    }
+    if (attackerHas('sniper') && (context.isCritical ?? false)) {
+        const sniper = ABILITY_TUNING.sniperCritScalar / CALC_CRIT_SCALAR;
+        penalizedDamage *= sniper;
+        traced('sniper', sniper);
     }
 
     // 4b. EoS-only weather (doc 17). `@smogon/calc` has no Field for these,
@@ -432,7 +478,7 @@ function computePMDDamage(
     // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
     // mainline on-entry Attack drop — which @smogon/calc, being a single-
     // turn calculator, never applies at all).
-    if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
+    if (isPhysical && defenderHas('intimidate')) {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
         traced('intimidate', INTIMIDATE_PHYS_MULTIPLIER);
     }
@@ -455,7 +501,7 @@ function computePMDDamage(
     // never touches the damage; the two stages are folded in here as a
     // ratio instead, which scales the damage by exactly the table's factor.
     if (move.category === 'Physical' || move.category === 'Special') {
-        const stageFactors = pmdStageFactors(context, resolved, move, attacker, defender);
+        const stageFactors = pmdStageFactors(context, resolved, move, attackerHas('unaware'), defenderHas('unaware'));
         penalizedDamage *= stageFactors.attack;
         traced('attack-stage', stageFactors.attack);
         penalizedDamage /= stageFactors.defense;
@@ -588,6 +634,10 @@ export function pmdWeatherScalar(
     return 1;
 }
 
+const ABILITY_TUNING = BALANCE.abilities;
+/** The calc's critical-hit multiplier (gen 6 on), which Sniper's total is measured against. */
+const CALC_CRIT_SCALAR = 1.5;
+
 /** STAB multipliers the calc bakes in, for the typeless path to divide back out. */
 const STANDARD_STAB = 1.5;
 const ADAPTABILITY_STAB = 2;
@@ -610,6 +660,56 @@ const INTIMIDATE_PHYS_MULTIPLIER = 0.8;
 
 function normalizeAbility(ability?: string): string {
     return (ability ?? '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+/**
+ * Give the calc's defender these types for this hit. `calculate` CLONES
+ * both Pokemon, and a clone rebuilds `types` from its `species` record, so
+ * a write to `types` alone never reached the calc: the regular attack and
+ * Scrappy both dealt 1 to a Ghost (player report, 2026-12-04). The species
+ * record is the instance's own deep copy (the constructor `extend`s the dex
+ * entry), so writing it touches no other lookup.
+ */
+function retype(defender: Pokemon, types: Pokemon['types']): void {
+    defender.types = types;
+    (defender.species as { types: Pokemon['types'] }).types = types;
+}
+
+/** A side's abilities: the list when the caller gave one, else the single name. */
+function abilityList(list: readonly string[] | undefined, single: string | undefined): readonly string[] {
+    if (list) return list;
+    return single ? [single] : [];
+}
+
+/**
+ * Abilities this file applies by hand, off the whole list: the calc never
+ * needs to hold one of them, so the one ability it holds is another.
+ */
+const APPLIED_HERE: ReadonlySet<string> = new Set([
+    'blaze', 'torrent', 'overgrow', 'swarm', 'guts', 'marvelscale', 'intimidate',
+    'scrappy', 'unaware', 'plus', 'minus',
+    // EoS's numbers differ from the calc's own rule for these, so the calc
+    // must never hold one (it would stack its rule under this file's).
+    'ironfist', 'reckless', 'sniper', 'dryskin', 'normalize',
+]);
+
+/**
+ * The one ability handed to @smogon/calc's Pokemon: the first in slot order
+ * that the calc applies itself (a `smogonDamage` row not applied here, or
+ * an ability the table does not list, whose damage effect only the calc
+ * knows), else the first this file does not apply, else none. A body has two abilities at once, the calc's
+ * Pokemon one, and no Explorers of Sky species holds two the calc applies
+ * (`pmd-ability-effects.spec.ts` holds that).
+ */
+export function calcAbilityOf(abilities: readonly string[]): string | undefined {
+    return abilities.find(isCalcAbility) ?? abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)));
+}
+
+/** An ability whose damage effect only @smogon/calc applies. */
+export function isCalcAbility(name: string): boolean {
+    if (APPLIED_HERE.has(normalizeAbility(name))) return false;
+    const kind = getPMDAbilityMechanic(name)?.kind;
+    return kind === undefined || kind === 'smogonDamage' || kind === 'none';
 }
 
 /** HP fraction → @smogon/calc curHP (clamped, at least 1). */
@@ -657,8 +757,8 @@ function pmdStageFactors(
     context: Partial<PMDDamageContext>,
     resolved: { attackStageBonus?: number; ignoreDefenseBoosts?: boolean },
     move: Move,
-    attacker: Pokemon,
-    defender: Pokemon,
+    attackerUnaware: boolean,
+    defenderUnaware: boolean,
 ): { attack: number; defense: number } {
     const neutral = PMD_VARIABLE_DAMAGE.neutralStatStage;
     const critical = context.isCritical ?? false;
@@ -670,12 +770,12 @@ function pmdStageFactors(
         attackStage = Math.min(PMD_VARIABLE_DAMAGE.maxStatStage, attackStage + resolved.attackStageBonus);
     }
     if (critical) attackStage = Math.max(neutral, attackStage);
-    if (defender.hasAbility('Unaware')) attackStage = neutral;
+    if (defenderUnaware) attackStage = neutral;
 
     const hitsDefense = move.overrideDefensiveStat === 'def' || move.category === 'Physical';
     let defenseStage = context.defenderStatStages?.[hitsDefense ? 'def' : 'spDef'] ?? neutral;
     if (critical || resolved.ignoreDefenseBoosts) defenseStage = Math.min(neutral, defenseStage);
-    if (move.ignoreDefensive || attacker.hasAbility('Unaware')) defenseStage = neutral;
+    if (move.ignoreDefensive || attackerUnaware) defenseStage = neutral;
 
     return { attack: stageToMultiplier(attackStage), defense: stageToMultiplier(defenseStage) };
 }

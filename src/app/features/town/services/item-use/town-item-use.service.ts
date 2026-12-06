@@ -10,6 +10,7 @@ import { clampIq, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TmLearnability } from '../../../../shared/lib/items/item-target';
 import { canLearnMove, normalizeMoveLinks, teachMoveFromTm } from '../../../dungeon/lib/progression';
 import { ppAfterTm, townUseKind, type TownItemSource } from './town-item-use';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
 /** Why a use did nothing. Nothing is spent for any of these. */
 export type TownUseRefusal =
@@ -149,7 +150,7 @@ export class TownItemUseService {
         });
         if (!spent) return refused(reason);
         this.sync.markDirty();
-        return { kind: 'iq', name: member.species, gain, iq };
+        return { kind: 'iq', name: pokemonName(member), gain, iq };
     }
 
     private async teach(
@@ -192,14 +193,14 @@ export class TownItemUseService {
         });
         if (!spent) return refused(stale ? 'stale' : 'missing');
         this.sync.markDirty();
-        return { kind: 'learned', name: member.species, move, forgot: outcome.forgot };
+        return { kind: 'learned', name: pokemonName(member), move, forgot: outcome.forgot };
     }
 
     /** The dungeon's keep-4 prompt, by key, with the confirm grace a prompt gets. */
     private async askForget(member: PmdRosterEntry, move: string): Promise<string | null> {
         const ref = this.dialogs.openDialog(
             MOVE_REPLACE_DIALOG,
-            { data: { speciesName: member.species, newMove: move, currentMoves: [...member.moves] } },
+            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves] } },
             // The A that picked the Pokémon may still be down when it opens.
             { prompt: true },
         );

@@ -195,8 +195,8 @@
             "reason": "internal 2: move-name comparison; data-known 1: move name in the defeat headline"
         },
         "src/app/features/dungeon/lib/turn-system/enemy-ai.ts": {
-            "count": 6,
-            "reason": "internal 6: move-name key of a lookup table"
+            "count": 8,
+            "reason": "internal 8: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/enemy-spawner.ts": {
             "count": 1,
@@ -207,12 +207,12 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 160,
-            "reason": "internal 160: move-name key of a lookup table"
+            "count": 150,
+            "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 14,
-            "reason": "data-known 14: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
+            "count": 19,
+            "reason": "data-known 19: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
             "count": 1,
@@ -221,6 +221,10 @@
         "src/app/features/dungeon/lib/turn-system/turn-engine.ts": {
             "count": 6,
             "reason": "data-known 5: item name; internal 1: move-name lookup key"
+        },
+        "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
+            "count": 1,
+            "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
         },
         "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
             "count": 1,
@@ -253,10 +257,6 @@
         "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
             "count": 1,
             "reason": "data-known 1: Link Box item name fallback (registry)"
-        },
-        "src/app/features/fishing/config/fishing-pools.generated.ts": {
-            "count": 1,
-            "reason": "data-known: generated registry data"
         },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
@@ -538,8 +538,12 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-treasure.content.ts": {
+            "count": 131,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 999,
+            "count": 1012,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -575,8 +579,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 199,
-            "reason": "data-known 123: item name/description text (registry rows, describeItem): #5348"
+            "count": 201,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line included: #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -646,16 +650,28 @@
             "count": 1,
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
         },
+        "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
+            "count": 3,
+            "reason": "internal 3: move-name keys of the charge-skipping weather table, never rendered"
+        },
+        "src/app/shared/lib/pokemon-data/move-rules/hidden-place.ts": {
+            "count": 6,
+            "reason": "internal 6: move-name keys of the out-of-view lookup tables, never rendered"
+        },
+        "src/app/shared/lib/pokemon-data/move-rules/protection.ts": {
+            "count": 10,
+            "reason": "internal 10: move-name key of a lookup table (moves stay English, owner 2026-12-03)"
+        },
         "src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts": {
             "count": 7,
             "reason": "internal 7: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 217,
+            "count": 257,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 233,
+            "count": 234,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
@@ -683,7 +699,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 1,
+            "count": 8,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
@@ -713,6 +729,10 @@
         "src/app/shared/lib/three/look-switches.ts": {
             "count": 3,
             "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
+        },
+        "src/app/shared/lib/xp-engine/eos-exp.generated.ts": {
+            "count": 27,
+            "reason": "data-known: generated registry data (species names as lookup keys)"
         },
         "src/app/shared/types/dungeon-object-types.ts": {
             "count": 3,

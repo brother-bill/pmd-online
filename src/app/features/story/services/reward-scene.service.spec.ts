@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 import { TranslationService } from '@singularity/ngx-utils';
 import { vi } from 'vitest';
 import { enInstant } from '../../../../testing/en-pack';
@@ -50,7 +51,7 @@ describe('RewardSceneService', () => {
     let said: string[][];
     let sayHook: (() => Promise<void>) | null;
     let cast: typeof CAST | null;
-    let leader: { id: string; species: string; dexNo: number } | undefined;
+    let leader: { id: string; species: string; dexNo: number; nickname?: string } | undefined;
     const playAsset = vi.fn(async () => undefined);
     const updateLocalStatus = vi.fn();
     const preloadPortraitsFor = vi.fn(async () => undefined);
@@ -83,6 +84,7 @@ describe('RewardSceneService', () => {
                     useValue: {
                         cast: async () => (cast ? { current: cast, original: cast } : null),
                         speciesName: (species: string) => species,
+                        memberName: (entry: { species: string; nickname?: string }) => pokemonName(entry),
                     },
                 },
                 { provide: SaveService, useValue: { getLeader: async () => leader } },
@@ -219,5 +221,14 @@ describe('RewardSceneService', () => {
         await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
 
         expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Bulbasaur' })]]);
+    });
+
+    it('thanks a nicknamed leader by its nickname (owner 2026-12-06)', async () => {
+        hostScene();
+        cast = null;
+        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, nickname: 'Bulby' };
+        await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
+
+        expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Bulby' })]]);
     });
 });

@@ -38,6 +38,7 @@ import {
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import { digTunnel } from './wall-dig';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
@@ -1046,6 +1047,20 @@ export class ItemUseHandler {
             return true;
         }
         if (effect.kind === 'teach-move') return this.teachMove(effect.move, def, target, context);
+        if (effect.kind === 'level-change') {
+            // A Joy Seed's level, or a Golden Seed's five, learns what an
+            // experience level-up learns, keep-4 prompt and all: the same
+            // walk over every level crossed (`learnLevelUpMoves`). For our
+            // own team only, as the XP path is: a teammate's body learns on
+            // its own client, and an enemy's moveset is not ours to grow.
+            const before = target.stats.level;
+            const used = this.executeSync(effect, def, user, target, context, chosenMove);
+            const after = target.stats.level;
+            if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
+                await context.learnLevelUpMoves?.(target, before, after);
+            }
+            return used;
+        }
         return this.executeSync(effect, def, user, target, context, chosenMove);
     }
 
@@ -1436,6 +1451,24 @@ export class ItemUseHandler {
             case 'link-box':
                 context.addMessage('dungeon.log.item.link-box', { item: name });
                 return false;
+
+            case 'tunnel': {
+                // The Tunnel Wand (`digTunnel`). Nothing to dig is not a use:
+                // the wand stays in the bag and the turn is not spent, the
+                // way the Key answers away from a sealed staircase.
+                const dug = digTunnel(user, context).length;
+                if (dug === 0) {
+                    context.addMessage('dungeon.log.item.tunnel-nothing', { item: name });
+                    return false;
+                }
+                context.addMessage(usedItem(user, name));
+                context.addMessage(
+                    dug === 1
+                        ? logLine('dungeon.log.item.tunnel-one')
+                        : logLine('dungeon.log.item.tunnel-many', { count: dug }),
+                );
+                return true;
+            }
 
             case 'none':
             default:

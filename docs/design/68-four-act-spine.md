@@ -432,9 +432,9 @@ scene at the well has played.
 
 Gates: Act 2 starts on `act1.complete`. Movements 1 and 2 open together.
 Movement 3 opens when Movement 1 or 2 finishes. **Jirachi wakes in
-Movement 0** and its week runs beside Movements 1–3, one short scene per
-game day (§2.6), so the real-time wait overlaps play instead of blocking
-it. Wish Cave (day 7) also needs Sky Tower done. Movement 5 opens when
+Movement 0** and its week runs beside Movements 1–3, one short scene on
+each game day or sooner after each full dungeon clear, the festival
+excepted (§2.6), so the week moves with play instead of blocking it. Wish Cave (day 7) also needs Sky Tower done. Movement 5 opens when
 Movements 2, 3 and 4 are done. A player who skipped Purity Forest or the
 Aegis Caves hears less, never nothing.
 
@@ -991,17 +991,67 @@ first **real-time wait** (one of at most three in the campaign, §3.7), and
 it is built so the waiting *is* the story: a small, sleepy friend who is
 only here for seven days, and who the team will have to let go.
 
-**The rule.** Jirachi woke in A2-0c (day 1). After that, **one new Jirachi
-day unlocks per game day**: the server day (02:00 New York, the same
-`ServerClock` the daily systems use), or the device's own day when playing
-offline (`source: 'local'`, §3.7). Days never skip: a player who is away
-for a fortnight comes back to day 2, not day 8, and Jirachi complains
-about how long they took ("I aged a whole century. Look at me."). So the
-week takes at least seven days and never less than seven scenes. Each day
-is a short town scene (one to three minutes) that plays the first time the
-player enters the square that day; the Dungeon Gate's Week banner shows
-"Jirachi: day N of 7". Movements 1 to 3 run meanwhile, so nobody is stuck
-waiting with nothing to do.
+**The rule** (owner, 2026-12-06, #5705). Jirachi woke in A2-0c (day 1).
+After that, **a new Jirachi day unlocks on the next game day OR after a
+full dungeon clear, whichever comes first.** The game day is the server
+day (02:00 New York, the same `ServerClock` the daily systems use), or the
+device's own day when playing offline (`source: 'local'`, §3.7). A full
+clear is a run that reached the end of its dungeon, or beat its boss; an
+escape or a faint is not one. Any dungeon counts, a repeat or a party
+clear included. The Pit does not.
+
+- **The clear must finish after the previous day played.** A clear before
+  day N does not count for day N+1, so one clear moves the week at most
+  one day, and the first clear after a day is the one that counts.
+- **Days never skip.** A player who is away for a fortnight comes back to
+  day 2, not day 8, and Jirachi complains about how long they took ("I
+  aged a whole century. Look at me."). The week is never less than seven
+  scenes.
+- **Day 4, the Lantern Festival, is the week's one real-time wait.** It is
+  an evening on the calendar, so a clear never brings it forward: it waits
+  for the next game day after day 3, as every day used to.
+- **Days 6 and 7 still come before Movement 5**, which opens only when
+  Movement 4 is done (§2.0). Day 7 also still needs Sky Tower.
+
+Each day is a short town scene (one to three minutes) that plays the next
+time the player enters the square once it is due; the Dungeon Gate's Week
+banner shows "Jirachi: day N of 7".
+
+*Why it changed.* This section used to say that one day unlocked per game
+day and that "Movements 1 to 3 run meanwhile, so nobody is stuck waiting
+with nothing to do." That did not hold. A player report on 2026-12-06: a
+player who plays Act 2 in long sittings finishes Movements 1 to 3 well
+inside the week, and then has nothing left in the story but to come back
+tomorrow, five times. A week of seven calendar days asked more patience
+than the act gives play to fill it. With clears counting, a player who
+keeps exploring keeps the week moving, a player who plays a little each
+day still gets a day a day, and the festival keeps one night that is a
+real night.
+
+*Telling the player.* With days coming sooner, the two things that say a
+day is here change with the rule:
+
+- **The square's festival push.** Day 4 is the one day a player can
+  reach only by waiting, so it is no longer left to be found. It was found
+  at the Landing and never pushed (`pushAt: []`, the square only nudged);
+  now, once the festival is due, entering the square sends the player
+  down to the Landing's pond for it.
+- **The Gate's banner line.** Beside "Jirachi: day N of 7", the Dungeon
+  Gate's Week banner says a full clear brings the next day sooner while
+  that is true: the next day is held only by its clock and a clear would
+  release it (`JirachiWeekState.clearBringsForward`). While the festival
+  is next, or day 7 waits for Sky Tower, it says nothing about clears.
+
+*Where the rule lives.* `orAfterClear` on the day's clock gate
+(`StoryClockGate` in `campaign.ts`; `act2.campaign.ts` sets it on days 2,
+3, 5, 6 and 7, never day 4), read by `clockAllows`. The clear is stamped
+under `clock-clear.<anchor beat>` in the story record's `choices`
+(`storyClockClearChoiceId`, written by `StoryStateService.markClearedAfter`,
+value: the game day of the clear), beside the play day's `clock.<beat>`,
+so no save schema changes. `StoryDirectorService.recordFullClear` writes
+it, stamping only the anchor that had already played, and the dungeon's
+end-of-run code calls it when a run ends in a full clear.
+`jirachi-week.ts` reads the week, `clearBringsForward` included.
 
 Jirachi's voice: a sleepy child with very old eyes. Yawns mid-sentence
 (_fwaaah_), drifts off topic, is generous with tiny wishes and frightened
@@ -1910,8 +1960,9 @@ lands; the sheet is the reference for the dev story board's reviews.
    Faraway, Lugia's cameo) and the **Clash cutscene** reusing the title
    screen's Groudon, Kyogre and Rayquaza animations.
 4. **Weather-by-day override** for the square during Movement 3.
-5. **Jirachi's Week**: seven day-scenes unlocked one per game day
-   (`ServerClock`, local fallback, §3.7), a gate banner, Jirachi asleep on
+5. **Jirachi's Week**: seven day-scenes, each unlocked on the next game
+   day (`ServerClock`, local fallback, §3.7) or after a full dungeon clear,
+   except the festival (§2.6), a gate banner, Jirachi asleep on
    the crossroads stone between scenes, and Jirachi as a sleeping guest
    ally in Wish Cave.
 5a. **Chime** as a guest ally on two runs, and its clue lines.
@@ -2247,7 +2298,9 @@ that must not stop us making mechanics that use one.
   Nothing is locked behind it.
 - **Real-time waits: at most three in the campaign**, each one meaningful,
   each overlapping other play.
-  1. **Jirachi's Week** (Act 2): seven game days (§2.6).
+  1. **Jirachi's Week** (Act 2): one real-time wait, the festival. Day 4,
+     the Lantern Festival, waits for the game day after day 3; every other
+     day also comes after a full dungeon clear (owner, 2026-12-06, §2.6).
   2. *Proposed* (Act 3): after the Partner refuses Dialga, **the Long Walk
      plays at the next dusk in game time** (the day/night cycle), so the
      Partner's long walk happens at sunset. The Riven Hours stay open

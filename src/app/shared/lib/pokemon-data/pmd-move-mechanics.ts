@@ -6,6 +6,7 @@ import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
 import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { mapDexStatus } from './move-rules/dex-status';
 import { fixedDamageRule, resolveDamageRule } from './move-rules/fixed-damage';
 import { flinchChance, flinchRule } from './move-rules/flinch';
@@ -21,10 +22,10 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule } from './move-rules/protection';
+import { protectionRule, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
-import { resolveSelfKo, selfKoRule } from './move-rules/self-ko';
+import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
 import {
     resolveBoosts,
     resolveSelfBoosts,
@@ -41,7 +42,7 @@ import {
     statusChanceRule,
     statusEffectChance,
 } from './move-rules/status-chance';
-import { trapEffectChance, trappingRule } from './move-rules/trapping';
+import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -202,8 +203,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolveRange(input),
         damageRule: resolveDamageRule(input),
         selfKo: resolveSelfKo(input),
+        explosion: resolveExplosion(input),
+        hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        trap: resolveTrap(input),
+        guard: resolveGuard(input),
+        swapsBehind: resolveSwapsBehind(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -219,8 +225,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.value,
         damageRule: resolved.damageRule.value,
         selfKo: resolved.selfKo.value,
+        explosion: resolved.explosion.value,
+        hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        trap: resolved.trap.value,
+        guard: resolved.guard.value,
+        swapsBehind: resolved.swapsBehind.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -235,8 +246,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         range: resolved.range.source,
         damageRule: resolved.damageRule.source,
         selfKo: resolved.selfKo.source,
+        explosion: resolved.explosion.source,
+        hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        trap: resolved.trap.source,
+        guard: resolved.guard.source,
+        swapsBehind: resolved.swapsBehind.source,
     });
 
     return Object.freeze({

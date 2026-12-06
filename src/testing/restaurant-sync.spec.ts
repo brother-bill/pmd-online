@@ -81,6 +81,20 @@ const hashes = (rig: SyncRig, ids: readonly string[]) => ids.map(id => rig.sessi
  */
 const CLOSING_MS = (BALANCE.restaurant.closingMaxSeconds + 15) * 1000;
 
+/**
+ * The wall-clock budget of a case that plays a whole service. Vitest's 5 s
+ * default is the wrong bound for these: each case is one synchronous loop,
+ * seeded and stepped on the room's virtual clock, and `runUntil` stops at
+ * its virtual limit, so it cannot hang and its verdict never depends on how
+ * fast it ran. Vitest still fails a synchronous test that returns after its
+ * timeout, so only the CPU it got could fail one. The late joiner (some
+ * 3,700 ticks across four clients) runs in ~0.35 s warm here and in 3.5 s
+ * with this box's core shared seven ways. Bump run 47632834040 (2026-12-06)
+ * failed it on a loaded runner and passed it on the rerun. Every case that
+ * ran past 2.5 s on that shared core takes this; the rest stay under 2 s.
+ */
+const SERVICE_SIM_MS = 60_000;
+
 describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
     it('20% intents and 10% frames lost: every client ends on the replay of the host frames, every ia applied once', () => {
         const room = new FakeKitchenRoom({ seed: 1, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
@@ -106,7 +120,7 @@ describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
             expect(tally.ia).toBeGreaterThan(10);
             expect(iaCount(frames, chef)).toBe(tally.ia);
         });
-    });
+    }, SERVICE_SIM_MS);
 });
 
 describe('restaurant sync — a sprint (`mv.r`, owner 2026-11-26)', () => {
@@ -197,7 +211,7 @@ describe('restaurant sync — hosts (§3.6)', () => {
         expect(iaCount(chain, 2)).toBe(tallies[2].ia);
         // …and the departed host's chef was parked.
         expect(rig.session('bbb').current()!.chefs[0].parked).toBe(true);
-    });
+    }, SERVICE_SIM_MS);
 
     it('a hidden host tab hands off in a frame of its own (§3.2)', () => {
         const room = new FakeKitchenRoom({ seed: 3, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
@@ -244,7 +258,7 @@ describe('restaurant sync — joins and drops (§3.6)', () => {
         for (const h of rest) expect(h).toBe(a);
         expect(late.stats().desyncs).toBe(0);
         expect(late.stats().hostId).toBe('aaa');
-    });
+    }, SERVICE_SIM_MS);
 
     it('a dropped chef is parked, resumes inside the grace, and past it what they held lands on a counter', () => {
         const room = new FakeKitchenRoom({ seed: 5, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
@@ -342,7 +356,7 @@ describe('restaurant sync — the run (§16.6)', () => {
         // A whole four-minute day of a cooking crew (it has to be WON): ~3 s
         // of real stepKitchen on this box, over vitest's 5 s default on a
         // slower one.
-    }, 60_000);
+    }, SERVICE_SIM_MS);
 
     it('solo is the same session on the loopback: host, one tick per 50 ms, and the pause holds time', () => {
         let now = 0;
@@ -694,7 +708,7 @@ describe("restaurant sync — the Zosma café's guests (doc 75 §3.5)", () => {
         for (const h of rest) expect(h).toBe(a);
         expect(replay(start, frames)).toBe(a);
         for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
-    }, 60_000);
+    }, SERVICE_SIM_MS);
 
     it('a cook leaving mid-shift: the next-lowest hosts on, injects no guest twice, and every order is still served', () => {
         // 'aaa' is a cook, and the kitchen host; 'bbb' runs the café.
@@ -725,7 +739,7 @@ describe("restaurant sync — the Zosma café's guests (doc 75 §3.5)", () => {
         for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
         // Only the crew marked: nothing from the cook who left once they had.
         expect(relay.moves.every(move => move.taken)).toBe(true);
-    }, 60_000);
+    }, SERVICE_SIM_MS);
 
     it('an order the relay cancels walks out of the sim on every client, as nobody\'s loss', () => {
         const relay = new FakeCafeRelay(widOf('aaa'), [widOf('bbb'), widOf('ccc')], MENU);
@@ -759,7 +773,7 @@ describe("restaurant sync — the Zosma café's guests (doc 75 §3.5)", () => {
         for (const h of rest) expect(h).toBe(a);
         expect(replay(start, frames)).toBe(a);
         for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
-    }, 60_000);
+    }, SERVICE_SIM_MS);
 });
 
 describe('restaurant sync — Dev tools → Café (#4264 item 13)', () => {

@@ -1095,10 +1095,12 @@ export class GuildGroundsScene extends DistrictScene {
     private async confirmLevelSync(bout: DojoBout, unrestricted: boolean): Promise<boolean> {
         const levelCap = unrestricted ? null : getDojoRuleset(bout.ruleset).levelCap;
         const party = await this.save.getParty();
-        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => ({
-            ...row,
-            name: this.storyState.speciesName(row.species),
-        }));
+        const byId = new Map(party.map(entry => [entry.id, entry]));
+        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => {
+            const entry = byId.get(row.rosterId);
+            // The player's own party: its nicknames, else the species' names.
+            return { ...row, name: entry ? this.storyState.memberName(entry) : this.storyState.speciesName(row.species) };
+        });
         const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData, boolean>(
             LevelSyncDialogComponent,
             {

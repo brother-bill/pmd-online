@@ -22,7 +22,10 @@ export interface StatusPanelData {
  * This is where the something is named: every stat stage with the multiplier
  * it is actually worth, the action-speed rule in plain words, and one row per
  * active modifier — held item, status, weather, ability, IQ — carrying the
- * number it contributes.
+ * number it contributes. Under them, every IQ skill the Pokémon has
+ * unlocked, read-only: the town menu's Team page opens this panel, so a
+ * Pokémon's skills are readable there and not only at Chansey's desk,
+ * where they are changed (owner 2026-12-06).
  *
  * Every fact comes from `describeStatus()`, which is pure and shared: the
  * dungeon Tab menu, the dungeon HUD and the town Tab menu all open THIS
@@ -80,7 +83,7 @@ export class StatusPanelDialogComponent {
 
     protected readonly subtitle = computed(() =>
         this.t('story.status.subtitle', {
-            name: this.report().speciesName,
+            name: this.report().name,
             level: this.report().level,
         }),
     );

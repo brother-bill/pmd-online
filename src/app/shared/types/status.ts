@@ -31,14 +31,20 @@
  *
  * The seventh is the self and team states of the withheld status moves
  * (dungeon moves 1/2): each one is the Explorers of Sky status its move
- * gives (Enduring, Focus Energy, Aqua Ring, Wish, Sure Shot, Lucky Chant,
- * Decoy), produced off a dex volatile where the dex has one and off
+ * gives (Enduring, Focus Energy, Aqua Ring, Wish, Sure Shot, Set Damage,
+ * Lucky Chant, Decoy), produced off a dex volatile where the dex has one and off
  * `MOVE_INFLICTED_STATUSES` in move-support.ts where it does not.
  *
  * The eighth is the foe-facing half (dungeon moves 2/2): Paused, Heal Block,
  * Gastro Acid and Destiny Bond, the Explorers of Sky statuses Imprison, Heal
  * Block, Gastro Acid and Destiny Bond lay on an ENEMY. Every one is an
  * affliction, laid off `MOVE_INFLICTED_STATUSES` or a mapped dex volatile.
+ *
+ * The ninth is the team guards of doc 83 §3.14 (Wide Guard, Quick Guard,
+ * Crafty Shield, Mat Block): moves Explorers of Sky never had, each laid on
+ * the user and its team in the room, each turning away one kind of move
+ * the way Protect turns away every kind. What each holds against is
+ * `guardHolds` in `move-rules/protection.ts`.
  */
 export type StatusType =
     | 'sleep'
@@ -123,6 +129,11 @@ export type StatusType =
     | 'wish'
     /** Sure Shot (Lock-On, Mind Reader): its moves skip the accuracy roll. */
     | 'sureShot'
+    /**
+     * Set Damage (Future Sight, Doom Desire): every attack it lands deals a
+     * set amount, typeless, whatever else applies (EoS).
+     */
+    | 'setDamage'
     /** Lucky Chant: critical hits cannot land on it. */
     | 'luckyChant'
     /** Decoy (Follow Me, Rage Powder): enemies in sight go for it first. */
@@ -137,4 +148,12 @@ export type StatusType =
      * Destiny Bond: linked to the Pokémon that laid it (`sourceId`), so any
      * damage that Pokémon takes from a move is dealt to the holder as well.
      */
-    | 'destinyBond';
+    | 'destinyBond'
+    /** Wide Guard: moves that reach more than one tile's worth of bodies are turned away. */
+    | 'wideGuard'
+    /** Quick Guard: moves used from more than one tile away are turned away. */
+    | 'quickGuard'
+    /** Crafty Shield: status moves from other Pokémon are turned away. */
+    | 'craftyShield'
+    /** Mat Block: damaging moves from other Pokémon are turned away. */
+    | 'matBlock';

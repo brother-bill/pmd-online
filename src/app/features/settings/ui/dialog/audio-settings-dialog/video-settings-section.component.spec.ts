@@ -36,7 +36,7 @@ function pick(input: HTMLInputElement): void {
     render();
 }
 
-beforeEach(() => {
+function setUp(): void {
     TestBed.configureTestingModule({
         imports: [VideoSettingsSectionComponent],
         providers: [{ provide: TranslationService, useValue: enTranslation() }],
@@ -46,7 +46,9 @@ beforeEach(() => {
     el = fixture.nativeElement;
     document.body.append(el);
     render();
-});
+}
+
+beforeEach(setUp);
 
 afterEach(() => {
     el.remove();
@@ -73,9 +75,19 @@ describe('VideoSettingsSectionComponent', () => {
         expect(graphics.mode()).toBe('low');
         expect(graphics.settings()).toEqual(graphicsPreset('low'));
         graphics.setMode('auto');
+        // A strong desktop drawing fast: Auto says Medium, its ceiling (owner, 2026-12-06).
         graphics.recordAutoProbe(60, { gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 16, mobile: false });
         render();
-        expect(el.querySelector('#video-quality-auto-desc')!.textContent).toContain('Using Ultra on this device.');
+        expect(el.querySelector('#video-quality-auto-desc')!.textContent).toContain('Using Medium on this device.');
+    });
+
+    it('Auto names Medium, never High or Ultra, for a verdict an earlier build stored above it', () => {
+        localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'auto', limits: DEFAULT_GRAPHICS_LIMITS, auto: { preset: 'ultra', probed: true } }));
+        el.remove();
+        TestBed.resetTestingModule();
+        setUp();
+        expect(graphics.mode()).toBe('auto');
+        expect(el.querySelector('#video-quality-auto-desc')!.textContent).toContain('Using Medium on this device.');
     });
 
     it('Advanced is a disclosure: closed at first, its button says so, and opens the controls', () => {

@@ -19,11 +19,8 @@
   "Rattata's Run Away got the better of it. It's terrified!",
   "round=4 damage=7",
   "Lv10 Rattata used Tackle on Lv10 Pikachu!",
-  "Pikachu took 5 damage! (4/28 HP)",
-  "round=5 damage=5",
-  "Lv10 Pikachu used Tackle on Lv10 Rattata!",
-  "Rattata took 7 damage! (0/27 HP)",
-  "Rattata fainted!",
-  "round=6 damage=7",
-  "final player=4 enemy=0"
+  "Pikachu took 11 damage! (0/28 HP)",
+  "Pikachu fainted!",
+  "round=5 damage=11",
+  "final player=0 enemy=7"
 ]

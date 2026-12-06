@@ -1,4 +1,5 @@
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
+import { entityName } from '../../lib/turn-system/log-ref';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -700,7 +701,7 @@ export class DungeonGroundMenuComponent {
                 ? [
                       {
                           id: player.id,
-                          name: `${player.speciesName} (you)`,
+                          name: `${entityName(player)} (you)`,
                           held: player.heldItem,
                           stuck: player.heldItemSticky === true,
                       },
@@ -708,7 +709,7 @@ export class DungeonGroundMenuComponent {
                 : []),
             ...this.store.allyEntities().map(a => ({
                 id: a.id,
-                name: a.speciesName,
+                name: entityName(a),
                 held: a.heldItem,
                 stuck: a.heldItemSticky === true,
             })),
@@ -745,7 +746,7 @@ export class DungeonGroundMenuComponent {
         const entities = [...(player ? [player] : []), ...this.store.allyEntities()];
         return entities.map(entity => ({
             id: entity.id,
-            name: entity.speciesName,
+            name: entityName(entity),
             isLeader: entity.isPlayer === true,
             stats: entity.stats,
             moves: entity.moves,
@@ -1788,12 +1789,12 @@ export class DungeonGroundMenuComponent {
         const rows: { id: string; name: string; label: string; fact: string; aria: string | null }[] =
             [];
         if (leader) {
-            const label = this.t('story.party.menu.you', { name: leader.speciesName });
+            const label = this.t('story.party.menu.you', { name: entityName(leader) });
             const held = leader.heldItem;
             const heldName = held ? this.getItemName(held) : null;
             rows.push({
                 id: leader.id,
-                name: leader.speciesName,
+                name: entityName(leader),
                 label,
                 fact: heldName
                     ? `${heldName}${leader.heldItemSticky ? ` 🔒 ${this.stickyMark()}` : ''}`
@@ -1805,8 +1806,8 @@ export class DungeonGroundMenuComponent {
         for (const ally of this.store.allyEntities()) {
             rows.push({
                 id: ally.id,
-                name: ally.speciesName,
-                label: ally.speciesName,
+                name: entityName(ally),
+                label: entityName(ally),
                 fact: this.t(allyTacticLabelKey(this.store.allyTacticFor(ally.id))),
                 aria: null,
             });
@@ -1875,7 +1876,7 @@ export class DungeonGroundMenuComponent {
         if (!member.isPlayer) {
             const switchRefusal = this.switchRefusal();
             const switchLabel = this.t('story.party.switch.action', {
-                name: member.speciesName,
+                name: entityName(member),
             });
             rows.push(
                 {
@@ -1938,7 +1939,7 @@ export class DungeonGroundMenuComponent {
      */
     private takeRefusalLine(refusal: HeldTakeRefusal): LogLine {
         const member = this.selectedMember();
-        const name = member?.speciesName ?? '';
+        const name = member ? entityName(member) : '';
         if (refusal === 'stuck') return this.stuckHeldRefusal(name, member?.heldItem ?? '');
         return heldTakeRefusalLogLine(refusal, {
             name,

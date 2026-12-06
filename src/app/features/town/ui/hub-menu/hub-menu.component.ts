@@ -63,6 +63,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../../shared/lib/team/team-name';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
@@ -422,7 +423,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
                 (click)="openMemberStatus(member)">
-                <span class="item-name">{{ member.species }}</span>
+                <span class="item-name">{{ nameOf(member) }}</span>
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
@@ -1192,6 +1193,11 @@ export class HubMenuComponent {
      * shows the base stats, the held item, the ability and the IQ — and no
      * dungeon-only rows at all. Same dialog the dungeon opens.
      */
+    /** What the team calls this Pokémon: its nickname, else its species. */
+    protected nameOf(member: PmdRosterEntry): string {
+        return pokemonName(member);
+    }
+
     protected openMemberStatus(member: PmdRosterEntry): void {
         this.closeMenu();
         openStatusPanel(this.dialogService, rosterStatusSubject(member));

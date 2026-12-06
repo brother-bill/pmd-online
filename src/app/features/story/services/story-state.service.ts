@@ -15,15 +15,16 @@ import {
     migrateStoryRecord,
     stampCampaignMilestones,
 } from '../lib/story-record';
-import { storyClockChoiceId } from '../lib/campaign';
+import { storyClockChoiceId, storyClockClearChoiceId } from '../lib/campaign';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../lib/nib-name';
+import { validNickname } from '../../../shared/lib/team/pokemon-nickname';
 
 /** A story-cast member resolved to live roster data (evolution-safe). */
 export interface StoryCastMember {
     rosterId: string;
     species: string;
     dexNo: number;
-    /** Display name — `species.<slug>` i18n key when present, else the species. */
+    /** Display name — the nickname, else the `species.<slug>` i18n key when present, else the species. */
     name: string;
     /** The member's coat: a shiny hero is shiny in their own cutscenes. */
     shiny: boolean;
@@ -271,7 +272,10 @@ export class StoryStateService {
     /**
      * Record (or, with null, forget) the game day a beat played on. The
      * first day wins: a beat replayed on a later day keeps its first stamp,
-     * or a replay would push the next Jirachi day back.
+     * or a replay would push the next Jirachi day back. Forgetting the day
+     * forgets a clear recorded after it too (`markClearedAfter`): the story
+     * browser unplays a day this way, and a clear from before it was unplayed
+     * must not bring the next day forward once it plays again.
      */
     async setClockDay(beat: string, dayKey: string | null, opts: { overwrite?: boolean } = {}, owned: () => boolean = () => true): Promise<void> {
         if (!owned()) return;
@@ -280,12 +284,41 @@ export class StoryStateService {
             if (!owned()) return { patch: {}, result: null };
             const record = storyRecordOf(current);
             const choices = { ...record.choices };
-            if (dayKey === null) delete choices[key];
-            else if (choices[key] === undefined || opts.overwrite) choices[key] = dayKey;
+            if (dayKey === null) {
+                delete choices[key];
+                delete choices[`spine.${storyClockClearChoiceId(beat)}`];
+            } else if (choices[key] === undefined || opts.overwrite) choices[key] = dayKey;
             else return { patch: {}, result: null };
             return { patch: { story: toStored({ ...record, choices }) }, result: null };
         });
         this._revision.update(n => n + 1);
+    }
+
+    /**
+     * Record that a full dungeon clear finished after each of `anchors`
+     * played (owner 2026-12-06, #5705: a clear brings the next Jirachi day
+     * forward). Stored under `clock-clear.<beatId>`
+     * (`storyClockClearChoiceId`), value the game day of the clear. The
+     * first clear wins, as `setClockDay`'s first day does: a later clear
+     * changes nothing. Inside the profile write lock, like every story write.
+     */
+    async markClearedAfter(anchors: readonly string[], dayKey: string, owned: () => boolean = () => true): Promise<void> {
+        if (!owned() || anchors.length === 0) return;
+        const applied = await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: false };
+            const record = storyRecordOf(current);
+            const choices = { ...record.choices };
+            let changed = false;
+            for (const anchor of anchors) {
+                const key = `spine.${storyClockClearChoiceId(anchor)}`;
+                if (choices[key] !== undefined) continue;
+                choices[key] = dayKey;
+                changed = true;
+            }
+            if (!changed) return { patch: {}, result: false };
+            return { patch: { story: toStored({ ...record, choices }) }, result: true };
+        });
+        if (applied) this._revision.update(n => n + 1);
     }
 
     // ─── choices (doc 13 §8: tone / ripples / vows — lines change, routes never) ───
@@ -417,6 +450,15 @@ export class StoryStateService {
         };
     }
 
+    /**
+     * What the story calls one of the team's Pokémon: the player's nickname
+     * for it (owner 2026-12-06), else its species through i18n. The cast's
+     * `name`, so `{{player}}`, `{{partner}}` and the nameplates say it.
+     */
+    memberName(entry: Pick<PmdRosterEntry, 'species' | 'nickname'>): string {
+        return validNickname(entry.nickname) ?? this.speciesName(entry.species);
+    }
+
     /** Species display name through i18n (doc 13 §14 rule 5), species fallback. */
     speciesName(species: string): string {
         const key = `species.${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
@@ -461,6 +503,7 @@ export class StoryStateService {
                             k =>
                                 k.startsWith(`spine.${scope}-`) ||
                                 k.startsWith(`spine.${storyClockChoiceId(scope)}.`) ||
+                                k.startsWith(`spine.${storyClockClearChoiceId(scope)}.`) ||
                                 scopedChoices.includes(k),
                         ),
                         witnessed: keep(record.witnessed, k => k.startsWith(beatPrefix)),
@@ -574,7 +617,7 @@ export class StoryStateService {
             rosterId: entry.id,
             species: entry.species,
             dexNo: entry.dexNo,
-            name: this.speciesName(entry.species),
+            name: this.memberName(entry),
             shiny: entry.shiny === true,
         };
     }

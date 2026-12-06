@@ -2,22 +2,29 @@
  * Jirachi's Week (doc 68 §2.6), the act's first real-time wait.
  *
  * Seven day-scenes, one beat each (`act2.jirachi-day-N`). Day 1 is A2-0c,
- * "A star that yawned". After it, ONE new day unlocks per game day: each
- * day's beat carries a `next-game-day` clock on the day before it
- * (`StoryClockGate`), so the server's game day decides when it is due, and
- * the device's own game day does offline (doc 68 §3.7). Days never skip,
- * because each day also `requires` the one before it. Day 7 also needs Sky
- * Tower (A2-3e); until then it waits, and nothing is missed.
+ * "A star that yawned". After it, each day's beat carries a `next-game-day`
+ * clock on the day before it (`StoryClockGate`), so the server's game day
+ * decides when it is due, and the device's own game day does offline (doc
+ * 68 §3.7). Days 2, 3, 5, 6 and 7 also carry `orAfterClear` (owner
+ * 2026-12-06, #5705): a full dungeon clear that finished after the day
+ * before played brings the next day forward, whichever comes first. Day 4,
+ * the Lantern Festival, keeps the pure game-day clock. Days never skip,
+ * because each day also `requires` the one before it, and the director
+ * records a clear only against the day already played at the time, so one
+ * clear moves the week at most one day. Day 7 also needs Sky Tower (A2-3e);
+ * until then it waits, and nothing is missed.
  *
- * Where the week lives in the save: the beats themselves, and the game day
+ * Where the week lives in the save: the beats themselves, the game day
  * each one played on, in the story record's `choices` map under
- * `clock.act2.jirachi-day-N` (`storyClockChoiceId`). Both are existing
- * maps of the freeform `profile.story` object, so the week needs no RxDB
- * schema version, no contracts change and no api-time deploy.
+ * `clock.act2.jirachi-day-N` (`storyClockChoiceId`), and the game day of a
+ * qualifying clear after it under `clock-clear.act2.jirachi-day-N`
+ * (`storyClockClearChoiceId`). All are existing maps of the freeform
+ * `profile.story` object, so the week needs no RxDB schema version, no
+ * contracts change and no api-time deploy.
  *
  * This module only READS a snapshot: what day the week is on, why the next
- * one is not here yet, and whether Jirachi is asleep on the crossroads
- * stone. Pure: no Angular, no Phaser.
+ * one is not here yet, whether a clear would bring it forward, and whether
+ * Jirachi is asleep on the crossroads stone. Pure: no Angular, no Phaser.
  */
 import type { StoryCampaign, StorySnapshot } from './campaign';
 import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
@@ -55,6 +62,13 @@ export interface JirachiWeekState {
     next: number | null;
     /** Null when the next day is due right now. */
     waiting: JirachiWait | null;
+    /**
+     * The next day is held only by its clock, and a full dungeon clear would
+     * release it (`StoryClockGate.orAfterClear`). False when the day is due,
+     * for day 4 (the Lantern Festival keeps the calendar), and while day 7
+     * still waits for Sky Tower.
+     */
+    clearBringsForward: boolean;
     /** The week ended (day 7 played): Jirachi has gone home. */
     finished: boolean;
     /** Jirachi sleeps on the crossroads stone between scenes. */
@@ -78,10 +92,12 @@ export function jirachiWeekState(campaign: StoryCampaign, snapshot: StorySnapsho
     const lastBeat = played > 0 ? jirachiDayBeat(played) : null;
     const lastDay = lastBeat ? snapshot.clock?.playedOn[lastBeat] : undefined;
     const daysAway = lastDay && snapshot.clock ? gameDaysBetween(lastDay, snapshot.clock.today) : null;
+    const waiting = next === null ? null : waitFor(campaign, snapshot, next);
     return {
         played,
         next,
-        waiting: next === null ? null : waitFor(campaign, snapshot, next),
+        waiting,
+        clearBringsForward: waiting === 'tomorrow' && next !== null && heldOnlyByClear(campaign, snapshot, next),
         finished,
         asleepOnStone: played > 0 && !finished,
         daysAway,
@@ -101,6 +117,17 @@ function waitFor(campaign: StoryCampaign, snapshot: StorySnapshot, day: number):
         return day === JIRACHI_WEEK_LENGTH ? 'sky-tower' : 'act-not-started';
     }
     return null;
+}
+
+/**
+ * Would a full clear release this day? Its clock takes clears, and its gate
+ * already passes (day 7's Sky Tower included), so the clock is the one
+ * thing holding it.
+ */
+function heldOnlyByClear(campaign: StoryCampaign, snapshot: StorySnapshot, day: number): boolean {
+    const beat = campaign.beats.find(candidate => candidate.id === jirachiDayBeat(day));
+    if (!beat?.clock?.orAfterClear) return false;
+    return beat.requires === undefined || evaluateGate(beat.requires, snapshot);
 }
 
 /** Whole days from game day `from` to game day `to` (`YYYY-MM-DD`), never negative. */

@@ -286,7 +286,12 @@ export function applyCombatSheet(
         if (sheet.speed !== undefined && sheet.speed > 0) stats.speed = sheet.speed;
     }
 
-    if (sheet.ability !== undefined) stats.ability = sheet.ability;
+    if (sheet.ability !== undefined) {
+        // The sheet names the body's abilities whole: no second one is none.
+        stats.ability = sheet.ability;
+        if (sheet.secondAbility !== undefined) stats.secondAbility = sheet.secondAbility;
+        else delete stats.secondAbility;
+    }
     if (sheet.heldItem !== undefined) mirror.heldItem = sheet.heldItem;
     if (sheet.iqSkills !== undefined) stats.iqSkills = [...sheet.iqSkills];
     // Same two-clocks rule as presence: the owner ticks its own conditions.
@@ -313,6 +318,10 @@ export function applyCombatSheet(
     if (sheet.lastDamageTaken !== undefined) stats.lastDamageTaken = { ...sheet.lastDamageTaken };
     if (sheet.iq !== undefined) stats.iq = sheet.iq;
     if (sheet.stockpile !== undefined) stats.stockpile = sheet.stockpile;
+    // The owner's record of its last move, whole: the sheet carries the flag
+    // only when it is set, so a sheet without it is a last move that worked.
+    if (sheet.lastMoveFailed) stats.lastMoveFailed = true;
+    else if (stats.lastMoveFailed !== undefined) stats.lastMoveFailed = undefined;
     if (sheet.pp !== undefined) {
         mirror.movePp = {};
         sheet.pp.forEach((pp, slot) => {

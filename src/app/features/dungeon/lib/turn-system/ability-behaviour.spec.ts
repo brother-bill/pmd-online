@@ -58,12 +58,18 @@ function makeEntity(
  */
 function hero(speciesName: string, ability?: string): DungeonEntity {
     const e = makeEntity({ id: 'hero', speciesName, position: { x: 1, y: 1 }, isPlayer: true });
-    if (ability) e.stats.ability = ability;
+    // The ability under test, alone: the species' second one (a body has
+    // both, Explorers of Sky) would answer for it otherwise.
+    if (ability) setOnlyAbility(e, ability);
     return e;
+}
+function setOnlyAbility(e: DungeonEntity, ability: string): void {
+    e.stats.ability = ability;
+    delete e.stats.secondAbility;
 }
 function foe(speciesName: string, ability?: string, hp = 400): DungeonEntity {
     const e = makeEntity({ id: 'enemy-1', speciesName, position: { x: 2, y: 1 } });
-    if (ability) e.stats.ability = ability;
+    if (ability) setOnlyAbility(e, ability);
     e.stats.hp = e.stats.maxHp = hp;
     return e;
 }
@@ -306,11 +312,20 @@ describe('ability behaviour: the damage path', () => {
             const bystander = foe('Psyduck', bystanderAbility);
             const ctx = makeContext([electrode, bystander]);
             strike(electrode, bystander, 'Self-Destruct', ctx);
-            return { userHp: electrode.stats.hp, messages: ctx.messages };
+            return {
+                userHp: electrode.stats.hp,
+                maxHp: electrode.stats.maxHp,
+                bystanderHp: bystander.stats.hp,
+                bystanderMaxHp: bystander.stats.maxHp,
+                messages: ctx.messages,
+            };
         };
-        expect(build('Sturdy').userHp).toBe(0);
+        // Without Damp the blast goes off and catches its user too (EoS: half its HP).
+        const undamped = build('Sturdy');
+        expect(undamped.userHp).toBeLessThan(undamped.maxHp);
         const damped = build('Damp');
-        expect(damped.userHp).toBeGreaterThan(0);
+        expect(damped.userHp).toBe(damped.maxHp);
+        expect(damped.bystanderHp).toBe(damped.bystanderMaxHp);
         expect(damped.messages.join(' ')).toMatch(/Damp/);
     });
 
@@ -435,7 +450,8 @@ describe('ability behaviour: the status engine', () => {
     it('Steadfast turns a flinch into movement speed', () => {
         const engine = new StatusEngine(() => 0.5);
         const lucario = makeEntity({ id: 'l', speciesName: 'Riolu' });
-        lucario.stats.ability = 'Steadfast';
+        // Steadfast alone: Riolu's other ability, Inner Focus, never cringes.
+        setOnlyAbility(lucario, 'Steadfast');
         lucario.stats.travelSpeed = 1;
         engine.apply(lucario, 'cringe');
         expect(lucario.stats.travelSpeed).toBe(1 + BALANCE.abilities.speedLevelsPerBoost);

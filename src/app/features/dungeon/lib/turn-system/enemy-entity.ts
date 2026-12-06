@@ -45,6 +45,8 @@ export class EnemyEntity implements DungeonEntity {
     /** Weekly raid boss: steeper damage scalar, a low-HP enrage phase, and a Haze reset of a stacked foe. */
     isRaidBoss = false;
     isShiny = false;
+    /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
+    nickname?: string;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
     isPassive = false;
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
@@ -141,6 +143,8 @@ export class EnemyEntity implements DungeonEntity {
                 await this.executeMove(action, engine);
                 break;
             case 'attack':
+            case 'breakWall':
+                // Breaking a wall plays the regular attack's swing at it.
                 await this.executeAttack(action, engine);
                 break;
             case 'wait':
@@ -282,8 +286,8 @@ export class EnemyEntity implements DungeonEntity {
      * nothing claimed is undone on the third frame, or as soon as the leader
      * turns out not to be stepping.
      *
-     * Solo floors only: on a co-op floor `leaderStep()` and
-     * `leaderOvershoot()` are null and partners move on the shared world round.
+     * Solo floors only: on a co-op floor `leaderOvershoot()` is null and
+     * partners move on the shared world round.
      */
     private coastBehindLeader(tile: GridPosition, engine: TurnEngineContext): NonNullable<EnemyEntity['coast']> | null {
         this.endCoast(true);

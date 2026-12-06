@@ -13,6 +13,7 @@ import { FRIEND_AREAS_DIALOG } from '../../../../../core/dialogs/friend-areas.di
 import type { FriendAreasMode } from '../../../../../core/dialogs/friend-areas.dialog';
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
+import { pokemonName, type Nicknamed } from '../../../../../shared/lib/team/pokemon-nickname';
 
 /**
  * Friend Areas (doc 65): the camps your Pokémon live in.
@@ -256,7 +257,7 @@ export class FriendAreasDialogComponent {
         if (waiting.length === 0) return null;
         const names = waiting
             .slice(0, 4)
-            .map(({ entry, view }) => this.t('story.camp.list.waiting_one', { name: entry.species, camp: this.campName(view.slug) }))
+            .map(({ entry, view }) => this.t('story.camp.list.waiting_one', { name: pokemonName(entry), camp: this.campName(view.slug) }))
             .join(', ');
         const more = waiting.length > 4 ? this.t('story.camp.list.waiting_more', { count: waiting.length - 4 }) : '';
         return this.t('story.camp.list.waiting', { names: names + more });
@@ -279,8 +280,8 @@ export class FriendAreasDialogComponent {
         return this.t(friendAreaNameKey(slug));
     }
 
-    private names(entries: readonly { species: string }[]): string {
-        const shown = entries.slice(0, 3).map(entry => entry.species).join(', ');
+    private names(entries: readonly Nicknamed[]): string {
+        const shown = entries.slice(0, 3).map(entry => pokemonName(entry)).join(', ');
         return entries.length > 3 ? `${shown} +${entries.length - 3}` : shown;
     }
 

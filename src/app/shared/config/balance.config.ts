@@ -1090,33 +1090,26 @@ export const BALANCE = {
      *   host's frozen list for a teammate who stepped into range that same
      *   tick. Nobody is under-paid by more than that one share.
      *
-     * Allies (the AI teammates on one client) keep the classic doc 03 §5
-     * rule either way (`shareXp`): the killer's 100% (the leader's when no
-     * killer is known), everyone else's 50%.
+     * Allies (the AI teammates on one client) are paid as the leader is:
+     * EoS gives every team member the whole award (doc 01 "EXP").
      */
     multiplayerXpShare: 'full' as 'full' | 'split',
 
     /**
-     * Dungeon progression curve inputs. XP yield uses the base-stat-total
-     * approximation from the dex, while the level values keep the main quest
-     * moving one step at a time without hardcoding the curve into its users.
+     * What a defeat pays is Explorers of Sky's EXP (`xpYield`, xp-engine.ts:
+     * the species' EoS base EXP and EoS's level formula, converted onto the
+     * level³ curve so a kill moves a Pokémon as far through its level as in
+     * EoS), times this. The one departure from EoS's numbers, and its reason
+     * (doc 01 "EXP"): EoS's story dungeons climb about two levels each
+     * (Beach Cave 1-2, Drenched Bluff 3-5, Mt. Bristle 5-9, Waterfall Cave
+     * 9-12, Apple Woods 10-15) and ours climb `dungeonLevelSlope`, 0.95. At
+     * EoS's full pace a first clear of every dungeon ran four to nine levels
+     * over the next one's recommendation by dungeon 20; 0.4 is the largest
+     * share that holds doc 02 §3's ±3 (`progression.spec.ts`). It costs the
+     * opening little: a Lv 5 still levels in about six Tiny Woods kills, where
+     * a Lv 5 in Beach Cave takes eight.
      */
-    /** Base-stat-total square divisor for the dex-derived base XP estimate. */
-    xpBstDivisor: 1500,
-    /** XP yield divisor; four regular defeats per floor keeps a first-clear lead near the next gate. */
-    xpYieldDivisor: 100,
-    /**
-     * Levels added to the defeated enemy's level in the XP yield
-     * (`xpYield`: base × (enemyLv + this) ÷ divisor). The yield is linear in
-     * enemy level, so on the Lv 3–7 floors of the first dungeons it starved:
-     * 2 XP of the 91 a Lv 5 starter needs (2%) per Tiny Woods B1F kill, and a
-     * whole 3-floor first clear without a level-up — the failure doc 03 §5's
-     * flat +1 was added to stop, back when Tiny Woods had 5 floors (owner
-     * report 2026-11-03). The offset matters at low levels and fades with
-     * level; the divisor rose 80 → 100 with it so the mid and late game hold
-     * the same pace (`progression.spec.ts`'s ±3 simulation).
-     */
-    xpYieldLevelOffset: 6,
+    eosExpLadderScale: 0.4,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /**
@@ -1183,29 +1176,66 @@ export const BALANCE = {
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
     /**
-     * The opening ease (owner 2026-12-02, launch-day feedback: "make the
-     * first dungeon (not the tutorial one) slightly easier on players, but
-     * not too much easier as we need the scaling to feel good"): levels taken
-     * off each regular floor's enemies, by dungeon id and floor (index 0 is
-     * the first floor). A dungeon left out keeps the main quest's ramp
-     * (`enemyLevelForFloor`), and so does a floor past its list. Read only
-     * through `dungeonEnemyLevel`, which the run and the gate both use.
+     * The opening ease: levels taken off each regular floor's enemies, by
+     * dungeon id and floor (index 0 is the first floor). A dungeon left out
+     * keeps the main quest's ramp (`enemyLevelForFloor`), and so does a floor
+     * past its list. Read only through `dungeonEnemyLevel`, which the run and
+     * the gate both use.
      *
-     * Tiny Woods' floors were Lv 3 / 5 / 7 into the Lv 8 Bidoof pair; one
-     * level off each makes them 2 / 4 / 6, an even two-level climb into the
-     * same boss, and Frosty Forest (Lv 4 / 5 / 6 / 8, boss 9) still opens
-     * below Tiny Woods' last floor, so the next dungeon joins without a
-     * cliff. Measured with
-     * `pnpm sim:opening` (2026-12-02, every quiz starter and partner, 8 seeds
-     * a pair, a new save with the tutorial's haul): a melee leader with a
-     * melee partner cleared 49% before and 63% after (with a ranged partner
-     * 59% → 72%), a party of two melee leaders 65% → 78%, against 68-75%
-     * solo and 81-97% in a party for a ranged leader before the ease. The
-     * boss and every later dungeon keep today's curve.
+     * The numbers are Explorers of Sky's (owner 2026-12-06: "compare Tiny
+     * Woods and the first three dungeons against Explorers of Sky … fix
+     * whatever departs"; doc 01 "Enemy levels"). EoS's first three dungeons
+     * spawn at Lv 1-2 (Beach Cave, B1F-B4F), Lv 3-5 (Drenched Bluff, B1F-B6F)
+     * and Lv 5-9 (Mt. Bristle, B1F-B9F) against a Lv 5 team (Mystery Dungeon
+     * Franchise Wiki, Explorers dungeon tables). Ours, on the ramp, were
+     * Tiny Woods 3 / 5 / 7, Frosty Forest 4 / 5 / 6 / 8 and Mt. Thunder
+     * 5-9, so the first two sat two to five levels above EoS:
+     *
+     * - Tiny Woods → 1 / 2 / 2 (Beach Cave: Kabuto and Shellder Lv 1,
+     *   Corsola and Shellos Lv 2, on every floor).
+     * - Frosty Forest → 3 / 4 / 4 / 5 (Drenched Bluff: Lv 3-4 to B5F, 4-5
+     *   on B6F, mapped onto four floors).
+     * - Mt. Thunder keeps the ramp's 5-9, which is Mt. Bristle's band.
+     *
+     * Before this the ease was one level off each Tiny Woods floor (owner
+     * 2026-12-02, 3 / 5 / 7 → 2 / 4 / 6).
      */
     openingFloorLevelEase: {
-        'tiny-woods': [1, 1, 1],
+        'tiny-woods': [2, 3, 5],
+        'frosty-forest': [1, 1, 2, 3],
     } as Readonly<Record<string, readonly number[]>>,
+    /**
+     * Levels taken off a dungeon's boss (`dungeonBossLevel`), by dungeon id:
+     * the boss's half of the opening ease. Tiny Woods' Bidoof pair stood at
+     * the ramp's DL + 5 = Lv 8; EoS's first boss, Team Skull at Beach Cave
+     * Pit, is a Lv 6 Koffing and a Lv 3 Zubat (Mystery Dungeon Franchise
+     * Wiki, "Explorers of Sky: Bosses and Special Enemies"), so the pair
+     * stands at Koffing's Lv 6. Every other boss keeps `bossLevel`.
+     */
+    openingBossLevelEase: {
+        'tiny-woods': 2,
+    } as Readonly<Record<string, number>>,
+    /**
+     * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
+     * dungeon id. Explorers of Sky's first bosses carry 0.4-1.7× the HP of
+     * the same Pokémon met wild at their level: Team Skull's Zubat 15 of 36
+     * and Koffing 27 of 52 at Beach Cave, Mt. Bristle's Lv 12 Drowzee 100 of
+     * 60 (Mystery Dungeon Franchise Wiki, "Explorers of Sky: Bosses and
+     * Special Enemies", against the Explorers level tables). Its 4-7× walls
+     * are its late legendaries (Groudon 5.7×, Uxie 6.4×, Dialga 6.3×), which
+     * is what `bossHpMultiplier` (3 + 1.5 a teammate) was set for. Our
+     * second and third bosses are legendaries by doc 02's dex-order map, so
+     * they stood at 4.5× against a leader and partner, and the opening sim
+     * lost 95% of Frosty Forest runs to Articuno with the floors cleared.
+     * 0.37 put a leader and partner against EoS's Drowzee (0.37 × 4.5 =
+     * 1.67×); the owner (2026-12-06) found that too soft for a legendary and
+     * set 0.5: 1.5× solo, 2.25× with a partner, 3× with a third member.
+     * Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     */
+    openingBossHpScale: {
+        'frosty-forest': 0.5,
+        'mt-thunder': 0.5,
+    } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at
      * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the
@@ -2131,6 +2161,8 @@ export const BALANCE = {
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
+     * Articuno itself no longer reads it: Frosty Forest holds it to its EoS
+     * level kit (`levelKit` in the dungeon registry, owner 2026-12-06).
      */
     bossMoveBpCap: 60,
     /**
@@ -2413,6 +2445,28 @@ export const BALANCE = {
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
+    /**
+     * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
+     * rate, make them easy to spot): the sparkle off its sprite
+     * (`shiny-sparkle.ts`). Each wave is a ring of `stars` gold ✦ of
+     * `fontPx` bursting out to `radiusPx` over `burstMs`, bright until late
+     * in the flight; `waves` rings, `waveGapMs` apart, so the cue lasts long
+     * enough to catch an eye on a busy floor (a 2-wave, 640ms, 12px ring
+     * read faint over a sand floor in the 2026-12-06 probe). Under
+     * reduced motion nothing moves: one ✦ fades up over the sprite, holds
+     * and fades out (`glint*Ms`), well under three changes a second.
+     */
+    shinySighting: {
+        stars: 8,
+        fontPx: 16,
+        radiusPx: 30,
+        burstMs: 900,
+        waves: 3,
+        waveGapMs: 320,
+        glintInMs: 180,
+        glintHoldMs: 900,
+        glintOutMs: 420,
+    },
 
     // ─── Walking the grid (one motion model for every entity, doc 30) ───
     /**
@@ -2514,6 +2568,13 @@ export const BALANCE = {
      * `nonEosStages` for a move EoS never had.
      */
     pmdStagesPerMainlineStage: 2,
+    /**
+     * Retaliate's Attack rise when a teammate faints (Gates to Infinity and
+     * Super Mystery Dungeon: "sharply", the +2 Swords Dance takes), in steps
+     * on the 0–20 scale, for every Pokémon on the fallen one's side that
+     * knows the move (`turn-system/retaliate.ts`).
+     */
+    retaliateAttackStages: 2,
 
     /**
      * ─── Ability magnitudes (doc 16) ───
@@ -2552,6 +2613,20 @@ export const BALANCE = {
         tangledFeetEvasionStages: 2,
         /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
         rainDishRegenScalar: 0.5,
+        /**
+         * Ice Body (hail) and Dry Skin (rain): scale on the natural-regen
+         * interval, four times as often. EoS raises those holders' regen
+         * fourfold in their weather (Bulbapedia, both abilities' Mystery
+         * Dungeon sections: 0.5% to 2% of max HP a turn for Dry Skin).
+         */
+        iceBodyRegenScalar: 0.25,
+        /** Iron Fist (punching moves) and Reckless (recoil moves): EoS's ×1.5. */
+        ironFistScalar: 1.5,
+        recklessScalar: 1.5,
+        /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
+        drySkinFireScalar: 1.5,
+        /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
+        sniperCritScalar: 2,
         /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
         pressureExtraPp: 1,
         /** Bad Dreams: flat HP per turn off each sleeper in reach — our pick. */
@@ -2695,18 +2770,33 @@ export const BALANCE = {
 
     // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
     /**
-     * Protect / Detect / King's Shield / Spiky Shield / Baneful Bunker all
-     * grant the same PMD `protect` state: no damage, no move-inflicted
-     * status. EoS keeps it short so it is a read, not a wall.
+     * The Protect status's length (Protect, Detect and the shields), and the
+     * team guards' (Wide Guard, Quick Guard, Crafty Shield, Mat Block; doc 83
+     * §3.14): Explorers of Sky's `PROTECT_TURN_RANGE`, [1, 3) in
+     * pmdsky-debug's overlay10, so a read, not a wall.
      */
     protectTurns: { min: 1, max: 2 },
     /**
-     * EoS consecutive-use decay: the first Protect in a streak is free, each
-     * immediate repeat multiplies the success chance by this. A failed guard
-     * resets the streak (mainline rule), so spam self-corrects in two turns.
+     * The odds of a guard that starts a chain (Protect, Detect, Endure, the
+     * shields and team guards; `move-rules/protection.ts`). Explorers of Sky
+     * gives Protect, Detect and Endure 75% accuracy where a sure-hit self
+     * move reads "—" (Bulbapedia's Explorers rows, read 2026-12-05).
+     */
+    protectBaseChance: 0.75,
+    /**
+     * EoS's rising failure on a repeat ("if the user's most recently used
+     * move was Protect or a move that evades enemies' attacks"): each guard
+     * in a row before this one multiplies the odds by this. Neither
+     * Bulbapedia nor pmdsky-debug gives the factor, so this is the halving
+     * of Explorers' own generation (Diamond and Pearl). A failed guard
+     * resets the chain (mainline rule), so spam self-corrects.
      */
     protectConsecutiveDecay: 0.5,
-    /** Turns of not attempting Protect after which the streak is forgotten. */
+    /**
+     * Turns without a guard attempt after which the chain is forgotten,
+     * beside EoS's own reset (any other move used in between). This game's
+     * addition: walking away is how you get your guard back.
+     */
     protectStreakResetTurns: 2,
     /**
      * Reflect (physical) / Light Screen (special) duration. EoS runs these
@@ -2731,27 +2821,8 @@ export const BALANCE = {
     defensiveStatusBossMaxTurns: 2,
     /** Boss cap for Protect specifically — one turn, never a lock. */
     protectBossMaxTurns: 1,
-    /**
-     * The EoS reactive states (Counter, Mirror Coat, Metal Burst). EoS's own
-     * text is "this status lasts a certain number of turns" and names no
-     * number, so these are picks: long enough to outlast the walk-up of the
-     * foe it was cast against, short of a screen's 8.
-     */
-    counterTurns: 6,
-    mirrorCoatTurns: 6,
-    metalBurstTurns: 6,
-    /**
-     * Share of a survived hit each state sends back. EoS: Counter "inflicting
-     * the same damage back", Mirror Coat "bounces back the damage", Metal
-     * Burst "inflicts half the damage it took".
-     */
-    counterReflectScalar: 1,
-    mirrorCoatReflectScalar: 1,
-    metalBurstReflectScalar: 0.5,
-    /** Bide: "does double any damage it took under Bide status". */
-    bideReleaseMultiplier: 2,
-    /** Comeuppance (no EoS counterpart): mainline's 1.5x payback. */
-    comeuppanceScalar: 1.5,
+    // The reactive states' turns and shares, Bide's release and Comeuppance's
+    // payback are each move's own numbers: `move-rules/counter.ts`.
     /**
      * Fling: how far the user can see a second foe to hurl the first one at,
      * and what the collision costs each of them. EoS's table says "No
@@ -2772,12 +2843,11 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the user pays this share of its OWN max HP to lay it, and
-     * the cursed then bleeds `curseDamage` every `curseEveryTurns` ticks for
-     * `curseTurns`. The price is what keeps it out of the AI's spam pile —
+     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
+     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
+     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
      * a Gengar that curses twice has spent its floor.
      */
-    curseUserHpFraction: 0.25,
     curseDamage: 2,
     curseEveryTurns: 2,
     curseTurns: 10,
@@ -2924,6 +2994,15 @@ export const BALANCE = {
     wishTurns: { min: 11, max: 12 },
     wishRegenFraction: 0.033,
     sureShotTurns: { min: 11, max: 12 },
+    /**
+     * Set Damage (Future Sight, Doom Desire, EoS): 3-4 turns, and every attack
+     * the holder lands deals 30 HP (Explorers of Time, Darkness and Sky; the
+     * Rescue Team games dealt 35). Bulbapedia's status table says 2-4 turns
+     * and both move pages 3-4; the move pages win, being the ones that
+     * describe the cast.
+     */
+    setDamageTurns: { min: 3, max: 4 },
+    setDamageAmount: 30,
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**
@@ -2940,14 +3019,22 @@ export const BALANCE = {
     gastroAcidTurns: { min: 6, max: 8 },
     destinyBondTurns: 11,
     /**
-     * Roar and Whirlwind (EoS): the target is blown up to this many tiles
-     * straight back, and a wall or a Pokémon it hits on the way costs it (and
-     * the Pokémon it hit) this much HP.
+     * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
+     * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
+     * blown up to this many tiles straight back, and a wall or a Pokémon it
+     * hits on the way costs it (and the Pokémon it hit) this much HP.
      */
     blowAwayTiles: 10,
     blowAwayDamage: 5,
     /** Me First (EoS): the called move deals half again its damage. */
     meFirstDamageScale: 1.5,
+    /**
+     * Stomping Tantrum when the user's last move failed (`lastMoveFailed`).
+     * Rescue Team DX boosts it then, and Bulbapedia's page gives no number
+     * for that game ("Its damage is increased if the move the user last used
+     * was unsuccessful"), so this is the main series' doubled power.
+     */
+    stompingTantrumFailedScalar: 2,
     /**
      * The floor conditions dungeon moves 2/2 lay (`FLOOR_CONDITION_MOVES`),
      * in turns. Explorers of Sky's where the move is in it, the later games'
@@ -2988,8 +3075,6 @@ export const BALANCE = {
      * Pokémon pays in HP, and the drum fails when that would leave it at 0.
      */
     bellyDrumHpFraction: 0.5,
-    /** Shed Tail's price for its decoy, as a share of max HP (mainline: half). */
-    shedTailHpFraction: 0.5,
     /**
      * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
      * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
@@ -3019,7 +3104,9 @@ export const BALANCE = {
      * The most a damaging move Explorers of Sky never had may sleep,
      * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
      * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
-     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * Claw's 50% become 30%. The trapping moves EoS never had (Infestation,
+     * Snap Trap, Thunder Cage, Spirit Shackle, Anchor Shot) lay their hold
+     * at it too (`move-rules/trapping.ts`). Burn and poison cost no turn and are not
      * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
      * `move-rules/status-chance.ts`), and a status move's effect is its
      * accuracy, not a chance.
@@ -3163,6 +3250,15 @@ export const BALANCE = {
      * price (one belly per tile dug).
      */
     wallBreakBellyCost: 1,
+    /**
+     * How many tiles longer an open route may be before an Absolute Mover
+     * ally digs the shorter one instead, on its way to the leader or a foe
+     * (owner 2026-12-06: allies break walls on their follow path). 0 would
+     * dig whenever digging is shorter at all, which riddles a floor with
+     * tunnels a step or two long; a few tiles keeps a partner in the
+     * corridors it can walk and still lets it cut through a real detour.
+     */
+    allyWallBreakDetourTiles: 4,
     /**
      * Belly drained each turn a walker spends inside a wall. Explorers of Sky
      * charges 5; this starts lower, at 2, as the owner's brief allows, and can
@@ -3414,8 +3510,10 @@ export const BALANCE = {
         },
         /**
          * Chance a daily board notice of `boardTreasureMinDifficulty` stars
-         * or more also pays a treasure-band item. EoS paid each of the three
-         * on 1.7–2.7% of its 5-star-and-up jobs.
+         * or more also pays a treasure-band item (`lib/items/board-treasure.ts`).
+         * EoS paid each of the three on 1.7–2.7% of its 5-star-and-up jobs.
+         * 5-star notices come only from dungeons past index 85 (one or two a
+         * day), so 0.06 is about one treasure notice every ten days.
          */
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
@@ -5104,12 +5202,12 @@ export const BALANCE = {
      * look-ahead "perfect" one (catches every tier), no input at all (always
      * escapes, ~2.5s), and a player who sees the fish 200ms late (with
      * FriendSlop's numbers alone: every common/uncommon, most rares, about
-     * half the very rares and a fifth of legendaries; with `calm` on top, as
-     * every reel has it now, all of them).
+     * half the very rares and a fifth of the legendaries the pond had then;
+     * with `calm` on top, as every reel has it now, all of them).
      */
     fishReel: {
         /** How hard each rarity fights, 0..1 (FriendSlop: old boot 0.05 … the legend 0.95). */
-        tierDiff: { junk: 0.05, common: 0.14, uncommon: 0.32, rare: 0.5, veryRare: 0.6, legendary: 0.74 },
+        tierDiff: { junk: 0.05, common: 0.14, uncommon: 0.32, rare: 0.5, veryRare: 0.6 },
         /** A species' fixed nudge either side of its tier. */
         speciesSpread: 0.05,
         /** Band height = base - perDiff × diff, + the rod's bonus (FriendSlop 0.30 - 0.14 D, hook +0.03). */
@@ -5159,16 +5257,16 @@ export const BALANCE = {
         maxCatchUpMs: 250,
     },
     /**
-     * Tier weights for the bite roll, before rod multipliers. Legendary is
-     * additionally gated on the Super Rod + that Keeper's dungeon being
-     * cleared — the weight alone never opens the tier.
+     * Tier weights for the bite roll, before rod multipliers. A tier with no
+     * species open at the player's progress (`FishPoolEntry.opensAtLevel`)
+     * weighs 0 for that roll. There is no legendary tier: legendaries are
+     * never fishable (owner, 2026-12-06).
      */
     fishTierWeights: {
         common: 60,
         uncommon: 28,
         rare: 10,
         veryRare: 1.9,
-        legendary: 0.1,
     },
     /**
      * Per-rod multipliers over fishTierWeights — the rod ladder modifies
@@ -5176,9 +5274,9 @@ export const BALANCE = {
      * roll rather than swapping tables. A 0 closes the tier for that rod.
      */
     fishRodTierMult: {
-        old: { common: 1, uncommon: 1, rare: 0.5, veryRare: 0, legendary: 0 },
-        good: { common: 1, uncommon: 1.15, rare: 1, veryRare: 1, legendary: 0 },
-        super: { common: 1, uncommon: 1, rare: 1.25, veryRare: 1.5, legendary: 1 },
+        old: { common: 1, uncommon: 1, rare: 0.5, veryRare: 0 },
+        good: { common: 1, uncommon: 1.15, rare: 1, veryRare: 1 },
+        super: { common: 1, uncommon: 1, rare: 1.25, veryRare: 1.5 },
     },
     /**
      * Chance a bite is junk (pearls/berries/furniture/lines) instead of a
@@ -5193,6 +5291,12 @@ export const BALANCE = {
      */
     fishShinyChance: 1 / 1024,
     fishShinyChanceSuperRod: 1 / 512,
+    /**
+     * The level a fished Pokémon lands at (doc 27 §5.4), capped at the
+     * leader's level (owner, 2026-12-06): a catch never arrives above the
+     * Pokémon leading the team.
+     */
+    fishCatchLevel: 5,
     /** Catches needed to unlock the Good Rod (or rank tier 3 — either works). */
     fishGoodRodCatches: 25,
     /** Rank tier that also unlocks the Good Rod without the catch count. */
@@ -6901,6 +7005,13 @@ export const BALANCE = {
         maxRefreshesPerDay: 2,
     },
     /**
+     * Copies of each staple the green counter lists every day and on every
+     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
+     * The most a rolled row can list, so a day's Apples cover a run or two
+     * without filling a bag from one counter.
+     */
+    greenCounterStapleQty: 3,
+    /**
      * The green counter's free food delivery after every dungeon clear
      * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
      * a free refresh of food only after a clear, "very minimal", and
@@ -7979,6 +8090,33 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * How long the title's Play waits for a signed-in session's cloud save
+     * (`SyncService.readyForPlay`) before it says the server has not answered.
+     * A device with a game of its own then plays it; a device with a new
+     * save is offered Play offline or Try again. The pull goes on behind it,
+     * and a restore that lands later reloads into the restored save.
+     */
+    playWaitMs: 8_000,
+    /**
+     * What a save that has made no real progress can hold (`hasRealProgress`,
+     * `core/services/sync/save-progress.ts`): a new game played through the
+     * tutorial, or with it skipped. Above any of these, a save has progress
+     * that a fresh one must never silently replace (Discord report, user 842,
+     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
+     *
+     * - `rosterMax`: the quiz starter and the partner.
+     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
+     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
+     *   with room to spare: too low only asks a question (or restores a cloud
+     *   save with this one put aside), too high could let a fresh save win.
+     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
+     */
+    freshSave: {
+        rosterMax: 2,
+        pokeMax: 1_000,
+        rankPointsMax: 20,
+    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

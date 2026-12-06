@@ -34,6 +34,31 @@ produces the same answer._
 > Controls panel; old saves keep the `patientFishing` / `easyReel` profile
 > settings keys, unread, with no migration. §4.2 and §11 below describe the
 > retired settings.
+>
+> **Balance update (owner 2026-12-06): fishing is gated by progress.** A
+> Discord report showed fully evolved and legendary catches early in a save
+> (a level-5 Walrein). Three rules now hold, and they override §3, §5.1, §5.2,
+> §5.3, §5.4 and §7.2 where those say otherwise:
+>
+> 1. **Early ponds catch base-stage species only.** A `basic` (it evolves
+>    and has no pre-evolution), or a `single` with BST ≤ 350 (the spawn
+>    rules' "any depth" band), is open from the first day. Every other
+>    species carries `opensAtLevel`, which `scripts/generate-fishing-pools.ts`
+>    sets to the lowest dungeon level whose spawn table holds it: the point
+>    where a team can first recruit it in a dungeon. It bites once the
+>    player has cleared a dungeon of at least that level
+>    (`fishingProgressLevel`, the highest `dungeonLevel` among the cleared
+>    ids). A tier with nothing open weighs 0, so the roll still spends its
+>    five draws. Walrein, for example, opens at dungeon level 87.
+> 2. **Legendaries are never fishable.** The legendary tier is gone, and the
+>    generator leaves legendaries and mythicals out with the Ultra Beasts.
+>    §5.2's freed-Keeper rule is retired, and the Super Rod's reward is the
+>    rarer tiers and the 1/512 shiny floor.
+> 3. **A catch lands at level 5, capped at the leader's level**
+>    (`catchLevel`, `BALANCE.fishCatchLevel`).
+>
+> The daily contest picks only from species open on the first day, so every
+> player can catch it. Existing catches stay: nothing in a save is touched.
 
 **The owner's ask:** *"catch any water type pokemon, even legendaries (all
 with their own spawn chance based on rarity/strength/etc). Timed event
@@ -428,6 +453,9 @@ table. A spec asserts every entry has a sprite and every tier is non-empty.
 
 ### 5.2 The freed-Keeper rule
 
+> **Retired 2026-12-06 (owner): legendaries are never fishable.** See the
+> balance update at the top of this document.
+
 A legendary or mythical is fishable only when **both** hold:
 
 1. the player holds the **Super Rod** (§3), and
@@ -482,6 +510,9 @@ That is at most five draws per bite, fixed order, so a replay from the same
 seed reproduces the same pond.
 
 ### 5.4 Level 5, and what a catch is
+
+> **Update 2026-12-06 (owner):** level 5, but never above the leader's
+> level. See the balance update at the top of this document.
 
 **All fished Pokémon are level 5.** The owner suggested it and it is right,
 for three reasons the design can stand on:

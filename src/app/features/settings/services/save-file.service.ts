@@ -1,7 +1,10 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
+import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { readSetAsideSave } from '../../../core/services/sync/save-owner';
 import {
     SAVE_FILE_MAX_BYTES,
     downloadTextFile,
@@ -51,6 +54,34 @@ export class SaveFileService {
         return name;
     }
 
+    /**
+     * This device's own save as it was put aside in the slot in use, when
+     * another save replaced it here (`SET_ASIDE_SAVE_KEY`): the cloud save
+     * restored over a new game, or "Use the cloud save" answered in the
+     * "Which save do you want?" dialog, which promises this copy. Null when
+     * there is none, or what is there no longer reads as a save.
+     */
+    setAside(): SetAsideCopy | null {
+        const stored = readSetAsideSave();
+        if (!stored) return null;
+        const parsed = PmdSaveBlobSchema.safeParse(stored.blob);
+        if (!parsed.success) return null;
+        return { blob: parsed.data, setAsideAt: stored.setAsideAt, teamName: parsed.data.profile.teamName };
+    }
+
+    /**
+     * Write the set-aside save (`setAside`) to a file the browser downloads,
+     * in the same format as Download save, so Load save file takes it back.
+     * Resolves the file's name; rejects when there is none to write.
+     */
+    downloadSetAside(now: Date = new Date()): Promise<string> {
+        const copy = this.setAside();
+        if (!copy) return Promise.reject(new Error('No set-aside save in this slot'));
+        const name = saveFileName(copy.teamName, now);
+        downloadTextFile(this.document, serializeSaveFile(copy.blob, now), name, BALANCE.saveFileUrlRevokeMs);
+        return Promise.resolve(name);
+    }
+
     /** Read a picked file as a save. Never rejects: every failure is a refusal. */
     async read(file: Blob): Promise<SaveFileRead> {
         if (file.size > SAVE_FILE_MAX_BYTES) return { ok: false, reason: 'tooLarge' };
@@ -62,4 +93,12 @@ export class SaveFileService {
         }
         return parseSaveFile(text);
     }
+}
+
+/** A save put aside in the slot in use (`SaveFileService.setAside`). */
+export interface SetAsideCopy {
+    readonly blob: PmdSaveBlob;
+    /** When it was put aside (ISO), '' when unknown. */
+    readonly setAsideAt: string;
+    readonly teamName: string;
 }
