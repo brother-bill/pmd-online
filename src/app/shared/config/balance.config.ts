@@ -2131,6 +2131,8 @@ export const BALANCE = {
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
+     * Articuno itself no longer reads it: Frosty Forest holds it to its EoS
+     * level kit (`levelKit` in the dungeon registry, owner 2026-12-06).
      */
     bossMoveBpCap: 60,
     /**
@@ -2935,9 +2937,10 @@ export const BALANCE = {
     gastroAcidTurns: { min: 6, max: 8 },
     destinyBondTurns: 11,
     /**
-     * Roar and Whirlwind (EoS): the target is blown up to this many tiles
-     * straight back, and a wall or a Pokémon it hits on the way costs it (and
-     * the Pokémon it hit) this much HP.
+     * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
+     * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
+     * blown up to this many tiles straight back, and a wall or a Pokémon it
+     * hits on the way costs it (and the Pokémon it hit) this much HP.
      */
     blowAwayTiles: 10,
     blowAwayDamage: 5,
@@ -3019,7 +3022,9 @@ export const BALANCE = {
      * The most a damaging move Explorers of Sky never had may sleep,
      * paralyze, freeze or confuse for on a hit, 0 to 1 (doc 83 §4.1's
      * `statusChanceCap`, its default): Nuzzle's 100% paralysis and Dire
-     * Claw's 50% become 30%. Burn and poison cost no turn and are not
+     * Claw's 50% become 30%. The trapping moves EoS never had (Infestation,
+     * Snap Trap, Thunder Cage, Spirit Shackle, Anchor Shot) lay their hold
+     * at it too (`move-rules/trapping.ts`). Burn and poison cost no turn and are not
      * capped. EoS moves keep EoS's own chance (`EOS_STATUS_PERCENT` in
      * `move-rules/status-chance.ts`), and a status move's effect is its
      * accuracy, not a chance.
@@ -5106,12 +5111,12 @@ export const BALANCE = {
      * look-ahead "perfect" one (catches every tier), no input at all (always
      * escapes, ~2.5s), and a player who sees the fish 200ms late (with
      * FriendSlop's numbers alone: every common/uncommon, most rares, about
-     * half the very rares and a fifth of legendaries; with `calm` on top, as
-     * every reel has it now, all of them).
+     * half the very rares and a fifth of the legendaries the pond had then;
+     * with `calm` on top, as every reel has it now, all of them).
      */
     fishReel: {
         /** How hard each rarity fights, 0..1 (FriendSlop: old boot 0.05 … the legend 0.95). */
-        tierDiff: { junk: 0.05, common: 0.14, uncommon: 0.32, rare: 0.5, veryRare: 0.6, legendary: 0.74 },
+        tierDiff: { junk: 0.05, common: 0.14, uncommon: 0.32, rare: 0.5, veryRare: 0.6 },
         /** A species' fixed nudge either side of its tier. */
         speciesSpread: 0.05,
         /** Band height = base - perDiff × diff, + the rod's bonus (FriendSlop 0.30 - 0.14 D, hook +0.03). */
@@ -5161,16 +5166,16 @@ export const BALANCE = {
         maxCatchUpMs: 250,
     },
     /**
-     * Tier weights for the bite roll, before rod multipliers. Legendary is
-     * additionally gated on the Super Rod + that Keeper's dungeon being
-     * cleared — the weight alone never opens the tier.
+     * Tier weights for the bite roll, before rod multipliers. A tier with no
+     * species open at the player's progress (`FishPoolEntry.opensAtLevel`)
+     * weighs 0 for that roll. There is no legendary tier: legendaries are
+     * never fishable (owner, 2026-12-06).
      */
     fishTierWeights: {
         common: 60,
         uncommon: 28,
         rare: 10,
         veryRare: 1.9,
-        legendary: 0.1,
     },
     /**
      * Per-rod multipliers over fishTierWeights — the rod ladder modifies
@@ -5178,9 +5183,9 @@ export const BALANCE = {
      * roll rather than swapping tables. A 0 closes the tier for that rod.
      */
     fishRodTierMult: {
-        old: { common: 1, uncommon: 1, rare: 0.5, veryRare: 0, legendary: 0 },
-        good: { common: 1, uncommon: 1.15, rare: 1, veryRare: 1, legendary: 0 },
-        super: { common: 1, uncommon: 1, rare: 1.25, veryRare: 1.5, legendary: 1 },
+        old: { common: 1, uncommon: 1, rare: 0.5, veryRare: 0 },
+        good: { common: 1, uncommon: 1.15, rare: 1, veryRare: 1 },
+        super: { common: 1, uncommon: 1, rare: 1.25, veryRare: 1.5 },
     },
     /**
      * Chance a bite is junk (pearls/berries/furniture/lines) instead of a
@@ -5195,6 +5200,12 @@ export const BALANCE = {
      */
     fishShinyChance: 1 / 1024,
     fishShinyChanceSuperRod: 1 / 512,
+    /**
+     * The level a fished Pokémon lands at (doc 27 §5.4), capped at the
+     * leader's level (owner, 2026-12-06): a catch never arrives above the
+     * Pokémon leading the team.
+     */
+    fishCatchLevel: 5,
     /** Catches needed to unlock the Good Rod (or rank tier 3 — either works). */
     fishGoodRodCatches: 25,
     /** Rank tier that also unlocks the Good Rod without the catch count. */

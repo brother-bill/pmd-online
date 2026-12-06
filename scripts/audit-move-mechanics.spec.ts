@@ -14,7 +14,7 @@ import {
     type RunShape,
 } from './audit-move-mechanics.ts';
 import { getMoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics.ts';
-import { bossLevel, clampSpawnLevel, dungeonEnemyLevel, dungeonLevel, type DungeonDef } from '../src/app/shared/config/dungeon-registry.ts';
+import { bossLevel, clampSpawnLevel, dungeonEnemyLevel, dungeonLevel, getDungeonById, type DungeonDef } from '../src/app/shared/config/dungeon-registry.ts';
 
 /** A world of three species, two runs' kits, one dojo bout and one starter. */
 function fixtureSources(kits: readonly KitRequest[]): MoveSources & { calls: string[] } {
@@ -119,6 +119,14 @@ test('mainQuestShape fights each forme of a phases boss with its own boss kit', 
     assert.deepEqual(
         mainQuestShape(def, []).bosses.map(boss => `${boss.species} ${boss.kit}`),
         ['Deoxys-Defense boss', 'Deoxys-Attack boss'],
+    );
+});
+
+test('mainQuestShape gives Frosty Forest\'s Articuno its EoS level kit, as the boss floor does', () => {
+    const def = getDungeonById('frosty-forest')!;
+    assert.deepEqual(
+        mainQuestShape(def, []).bosses.map(boss => `${boss.species} ${boss.kit}`),
+        ['Articuno default'],
     );
 });
 

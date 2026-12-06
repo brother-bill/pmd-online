@@ -80,7 +80,7 @@ describe('mission staging is torn down with its floor', () => {
             missionClientSprites: new Map(),
             missionItemTiles: new Map(),
             floorObjectiveIds: new Set<string>(),
-            storedDeliveryItems: new Set<string>(),
+            deliveryItemsLeftAt: new Map<string, string>(),
             dungeonState,
             dungeonTurnStore: store,
             pokemonLoader: { loadPokemon },

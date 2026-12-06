@@ -58,6 +58,16 @@ export interface EntityStatus {
     };
 }
 
+/** How a status is laid, beyond who laid it and its payload (`StatusEngine.apply`). */
+export interface ApplyStatusOptions {
+    /**
+     * The move's own length for it, both ends included (a trapping move's
+     * `MoveTrap.turns`), in place of the table's `duration`. Still one draw,
+     * still halved for a boss.
+     */
+    readonly turns?: readonly [number, number];
+}
+
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
 
 /**
@@ -662,6 +672,7 @@ export interface TurnEngineContext {
         status: StatusType,
         source?: DungeonEntity,
         data?: EntityStatus['data'],
+        options?: ApplyStatusOptions,
     ): boolean;
     /**
      * Take every AFFLICTION off `target` (`StatusEngine.cureAfflictions`):

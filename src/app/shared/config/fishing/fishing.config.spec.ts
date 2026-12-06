@@ -57,10 +57,10 @@ describe('fishing config (rods, junk, contest)', () => {
         expect(bestRod(ctx({ rankTier: BALANCE.fishGoodRodRankTier }))).toBe('good');
     });
 
-    it('only the Super Rod carries legendary weight; every rod fishes commons', () => {
-        expect(tierWeightFor('old', 'legendary')).toBe(0);
-        expect(tierWeightFor('good', 'legendary')).toBe(0);
-        expect(tierWeightFor('super', 'legendary')).toBeGreaterThan(0);
+    it('the Old Rod cannot reach the very rare tier; every rod fishes commons', () => {
+        expect(tierWeightFor('old', 'veryRare')).toBe(0);
+        expect(tierWeightFor('good', 'veryRare')).toBeGreaterThan(0);
+        expect(tierWeightFor('super', 'veryRare')).toBeGreaterThan(tierWeightFor('good', 'veryRare'));
         for (const rod of ['old', 'good', 'super'] as const) {
             expect(tierWeightFor(rod, 'common')).toBeGreaterThan(0);
         }
@@ -100,7 +100,7 @@ describe('fishing config (rods, junk, contest)', () => {
         expect(row.qty).toBeGreaterThan(0);
     });
 
-    it('the daily contest pick is deterministic per day key and mortal-tier only', () => {
+    it('the daily contest pick is deterministic per day key, common or uncommon, and open to everyone', () => {
         const pools = { common: FISHING_POOLS.common, uncommon: FISHING_POOLS.uncommon };
         const a = contestSpeciesForDayKey('2026-09-09', pools);
         const b = contestSpeciesForDayKey('2026-09-09', pools);
@@ -110,6 +110,11 @@ describe('fishing config (rods, junk, contest)', () => {
             [...FISHING_POOLS.common, ...FISHING_POOLS.uncommon].map(e => e.species),
         );
         expect(eligible.has(a!.species)).toBe(true);
+        // Any player can catch it, whatever their progress (owner, 2026-12-06).
+        for (let day = 1; day <= 60; day++) {
+            const key = `2026-${day <= 30 ? '09' : '10'}-${String(((day - 1) % 30) + 1).padStart(2, '0')}`;
+            expect(contestSpeciesForDayKey(key, pools)?.opensAtLevel, key).toBe(0);
+        }
         // Different days shuffle the pick (not necessarily every day, but
         // across a month the pick must move — a frozen contest is a bug).
         const month = new Set(
