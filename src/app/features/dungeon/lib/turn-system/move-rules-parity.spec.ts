@@ -1,4 +1,4 @@
-import { COUNTER_MOVE_IDS } from '../../../../shared/lib/pokemon-data/move-rules/counter';
+import { COUNTER_EFFECTS, COUNTER_MOVE_IDS } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { INFLICTED_CRINGE_MOVE_IDS } from '../../../../shared/lib/pokemon-data/move-rules/flinch';
 import { PROTECTION_MOVE_IDS } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { HP_COST_MOVE_IDS } from '../../../../shared/lib/pokemon-data/move-rules/self-ko';
@@ -7,8 +7,6 @@ import { getMoveMechanics, pmdGenerations } from '../../../../shared/lib/pokemon
 import {
     BEAT_UP_MOVE,
     BELLY_DRUM_MOVE,
-    BIDE_MOVE,
-    COMEUPPANCE_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
@@ -45,15 +43,22 @@ describe('move rules: id lists match the turn system tables', () => {
         expect([...PROTECTION_MOVE_IDS].sort()).toEqual(expected);
     });
 
-    it('counter holds the reactive states, the resolver moves and the callers', () => {
+    it('counter holds the reactive states, the counter effects, the resolver moves and the callers', () => {
         const reactive = Object.entries(DEFENSIVE_STATUS_MOVES)
             .filter(([, state]) => REACTIVE_STATES.has(state))
-            .map(([name]) => name);
-        const dispatched = [...reactive, BIDE_MOVE, COMEUPPANCE_MOVE, BEAT_UP_MOVE, FLING_MOVE, ...Object.keys(MOVE_CALLERS)];
-        for (const id of dispatched.map(idOf)) expect(COUNTER_MOVE_IDS).toContain(id);
-        // The rest are the power-from-circumstance moves the calc still plays plainly.
-        const rest = COUNTER_MOVE_IDS.filter(id => !dispatched.map(idOf).includes(id)).sort();
-        expect(rest).toEqual(['assurance', 'avalanche', 'payback', 'revenge']);
+            .map(([name, state]) => [idOf(name), state] as const);
+        // The reactive rows ARE the counter rule's: Counter, Payback, Mirror Coat, Metal Burst.
+        const fromRule = Object.entries(COUNTER_EFFECTS)
+            .filter(([, effect]) => effect.kind === 'reactive')
+            .map(([id, effect]) => [id, effect.kind === 'reactive' ? effect.state : null] as const);
+        expect(Object.fromEntries(reactive)).toEqual(Object.fromEntries(fromRule));
+
+        const dispatched = [BEAT_UP_MOVE, FLING_MOVE, ...Object.keys(MOVE_CALLERS)].map(idOf);
+        for (const id of [...dispatched, ...Object.keys(COUNTER_EFFECTS)]) expect(COUNTER_MOVE_IDS).toContain(id);
+        // The rest is Assurance, whose power is a damage rule (`'target-half-hp'`).
+        const rest = COUNTER_MOVE_IDS.filter(id => !dispatched.includes(id) && !Object.hasOwn(COUNTER_EFFECTS, id));
+        expect(rest).toEqual(['assurance']);
+        expect(getMoveMechanics('assurance').damageRule).toBe('target-half-hp');
     });
 
     it('flinch and trapping hold the status moves that cringe or immobilize outright', () => {
