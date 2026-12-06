@@ -104,6 +104,14 @@ describe('StoryStateService.cast()', () => {
         expect(cast.current.partner.shiny).toBe(false);
     });
 
+    it('names a nicknamed cast member by its nickname, the rest by species (owner 2026-12-06)', async () => {
+        const { story } = setup([{ ...STARTER, nickname: 'Sparky' }, PICK], ANCHORS);
+        const cast = (await story.cast())!;
+        expect(cast.current.hero.name).toBe('Sparky');
+        expect(cast.current.hero.species).toBe(STARTER.species);
+        expect(cast.current.partner.name).toBe(`i18n:${PICK.species.toLowerCase()}`);
+    });
+
     it('after a leader + partner swap, current is the party and original the record', async () => {
         const { story } = setup(
             [

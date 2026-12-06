@@ -3124,7 +3124,9 @@
                 "fed": "¡{{name}} se comió {{item}}! Su CI subió {{amount}}.",
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
-                "took": "Has recuperado {{item}}."
+                "took": "Has recuperado {{item}}.",
+                "named": "{{species}} ahora se llama {{name}}.",
+                "unnamed": "{{name}} vuelve a llamarse {{species}}."
             }
         },
         "yard": {
@@ -9242,6 +9244,26 @@
                 "control": "Un nombre de equipo no puede llevar algunos de esos caracteres.",
                 "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
             }
+        },
+        "nickname": {
+            "action": "Mote",
+            "title": "Ponle mote a {{species}}",
+            "body": "Dale a {{species}} un nombre propio. Tu equipo lo llamará así en todas partes: en la pantalla del equipo, en las mazmorras y en la historia.",
+            "label": "Mote",
+            "count": "{{n}} / {{max}}",
+            "hint": "Hasta {{max}} caracteres. Déjalo vacío para volver a llamarlo {{species}}.",
+            "keyboard": "Teclado en pantalla",
+            "hideKeyboard": "Ocultar el teclado",
+            "save": "Guardar mote",
+            "clear": "Quitar mote",
+            "cancel": "Cancelar",
+            "saveFailed": "No se pudo guardar el mote. Inténtalo otra vez.",
+            "refusal": {
+                "long": "Demasiado largo: {{max}} caracteres como máximo.",
+                "control": "Un mote no puede llevar algunos de esos caracteres.",
+                "filtered": "El Gremio no va a registrar ese nombre. Prueba otro."
+            },
+            "species_line": "Especie: {{species}}"
         },
         "hub_menu": {
             "bag": "Bolsa",

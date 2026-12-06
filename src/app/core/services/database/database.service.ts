@@ -211,6 +211,18 @@ export interface PmdRosterEntry {
      */
     quizNature?: string;
     /**
+     * The name the player gave it (schema v12), 1 to `NICKNAME_MAX_LENGTH`
+     * characters and already through `checkNickname`. Absent = called by its
+     * species. Every surface that names this Pokémon reads `pokemonName`
+     * (`shared/lib/team/pokemon-nickname.ts`); species stays the identity
+     * (sprites, stats, evolution), and evolving keeps the nickname.
+     *
+     * Local for now, like `quizNature`: `PmdRosterEntrySchema` does not
+     * declare it, so a cloud push strips it and a cloud restore arrives
+     * without nicknames until the contract carries the field.
+     */
+    nickname?: string;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out

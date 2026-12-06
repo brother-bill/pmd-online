@@ -3,6 +3,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import type { ItemSpendStep } from '../../../../core/services/save/save.service';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { tmTargetFact, type TmLearnability } from '../../../../shared/lib/items/item-target';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
 /**
  * Using a bag or storage item on a Pokémon in town (owner-approved request
@@ -62,6 +63,8 @@ export function townUseOrder(roster: readonly PmdRosterEntry[]): PmdRosterEntry[
 export interface TownUseRow {
     id: string;
     species: string;
+    /** What the team calls it: its nickname, else its species (`pokemonName`). */
+    name: string;
     level: number;
     isLeader: boolean;
     inParty: boolean;
@@ -90,6 +93,7 @@ export function townUseRows(
         const base = {
             id: entry.id,
             species: entry.species,
+            name: pokemonName(entry),
             level: entry.level,
             isLeader: entry.partySlot === 0,
             inParty: entry.partySlot >= 0,

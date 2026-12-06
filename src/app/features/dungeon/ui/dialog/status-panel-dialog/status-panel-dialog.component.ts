@@ -80,7 +80,7 @@ export class StatusPanelDialogComponent {
 
     protected readonly subtitle = computed(() =>
         this.t('story.status.subtitle', {
-            name: this.report().speciesName,
+            name: this.report().name,
             level: this.report().level,
         }),
     );

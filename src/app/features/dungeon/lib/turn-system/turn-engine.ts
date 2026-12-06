@@ -179,7 +179,7 @@ import { ItemUseHandler } from './item-use-handler';
 import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import { who } from './log-ref';
+import { entityName, who } from './log-ref';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
@@ -1393,7 +1393,7 @@ export class TurnEngine implements TurnEngineContext {
                 heldBy: id => {
                     const holder = this.partyMember(id);
                     return holder
-                        ? { heldItem: holder.heldItem ?? null, sticky: !!holder.heldItemSticky, name: holder.speciesName }
+                        ? { heldItem: holder.heldItem ?? null, sticky: !!holder.heldItemSticky, name: entityName(holder) }
                         : null;
                 },
                 hasRoomFor: itemKey => this.store.hasRoomFor(itemKey),
@@ -4053,6 +4053,7 @@ export class TurnEngine implements TurnEngineContext {
         snapshots.push({
             id: this.playerAdapter.id,
             speciesName: this.playerAdapter.speciesName,
+            ...(this.playerAdapter.nickname ? { nickname: this.playerAdapter.nickname } : {}),
             pokemonId: this.playerAdapter.pokemonId,
             position: { ...this.playerAdapter.position },
             direction: this.playerAdapter.direction,
@@ -4100,6 +4101,7 @@ export class TurnEngine implements TurnEngineContext {
             snapshots.push({
                 id: ally.id,
                 speciesName: ally.speciesName,
+                ...(ally.nickname ? { nickname: ally.nickname } : {}),
                 pokemonId: ally.pokemonId,
                 position: { ...ally.position },
                 direction: ally.direction,

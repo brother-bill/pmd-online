@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
@@ -158,6 +159,8 @@ export interface StatusModifierRow {
 
 export interface StatusReport {
     speciesName: string;
+    /** What the panel calls it: the player's nickname for it, else `speciesName`. */
+    name: string;
     level: number;
     hp: number;
     maxHp: number;
@@ -199,6 +202,8 @@ export interface StatusSubjectStats {
  */
 export interface StatusSubject {
     speciesName: string;
+    /** The player's own name for it (`PmdRosterEntry.nickname` / `DungeonEntity.nickname`). */
+    nickname?: string;
     stats: StatusSubjectStats;
     statuses?: readonly EntityStatus[] | null;
     heldItem?: string | null;
@@ -599,6 +604,7 @@ export function describeStatus(
     const stages = stageRows(stats);
     return {
         speciesName: subject.speciesName,
+        name: validNickname(subject.nickname) ?? subject.speciesName,
         level: stats.level,
         hp: stats.hp,
         maxHp: stats.maxHp,
@@ -630,6 +636,7 @@ export function describeStatus(
 /** The roster fields the town panel reads. `PmdRosterEntry` satisfies it. */
 export interface RosterStatusEntry {
     species: string;
+    nickname?: string;
     dexNo: number;
     level: number;
     iq?: number;
@@ -656,6 +663,7 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {
         speciesName: entry.species,
+        ...(entry.nickname ? { nickname: entry.nickname } : {}),
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,
