@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
 );
 
 import { TestBed } from '@angular/core/testing';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { Tile, TerrainType } from '../../../shared/lib/floor-generator';
 import { getStoryQuest, storyQuestToMission, STORY_QUESTS } from '../../story/config/story-quests';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -93,31 +93,35 @@ function fakeSave(home: {
 }
 
 /**
- * Enter the quest's dungeon with this home, the way `initTurnSystem` does:
- * carry the bag in, work out which deliveries were left in storage, and
- * place the client with that flag.
+ * Enter the job's dungeon with this home, the way `initTurnSystem` does:
+ * carry the bag in, work out where each delivery's item was left (the home
+ * bag the carry left behind, or storage), and place the client with that.
+ * The quest's job by default; `mission` for a board job.
  */
-async function enterRun(save: ReturnType<typeof fakeSave>) {
+async function enterRun(
+    save: ReturnType<typeof fakeSave>,
+    opts: { mission?: Mission; bagCap?: number } = {},
+) {
+    const mission = opts.mission ?? MISSION;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
     const store = TestBed.inject(DungeonTurnStore);
     store.startDungeon();
-    store.setBagCap(16);
+    store.setBagCap(opts.bagCap ?? 16);
     await carryBagIntoRun(save as never, store, true);
 
-    const leftHome = deliveryItemsLeftHome(
-        [MISSION],
-        itemKey => store.looseCount(itemKey),
-        await save.getStorage(),
-    );
+    const leftHome = deliveryItemsLeftHome([mission], itemKey => store.looseCount(itemKey), {
+        bag: await save.getBag(),
+        storage: await save.getStorage(),
+    });
     const state = new DungeonStateManager();
     state.processGenerationResult(floorTiles());
     state.setMissionClient(CLIENT.x, CLIENT.y, {
-        missionId: MISSION.id,
-        species: QUEST.mission.client,
+        missionId: mission.id,
+        species: mission.client,
         kind: 'deliver',
-        wants: SEED,
-        stored: leftHome.some(m => m.id === MISSION.id),
+        wants: mission.target,
+        leftAt: leftHome.find(left => left.mission.id === mission.id)?.at,
     });
 
     const player = {
@@ -284,7 +288,7 @@ describe('the seed is in Kangaskhan storage', () => {
     // client cannot be handed it there — the player is told to withdraw it.
     it('is flagged on the way in, and the client says to withdraw it', async () => {
         const run = await enterRun(fakeSave({ storage: { [SEED]: 1 } }));
-        expect(run.leftHome.map(m => m.id)).toEqual([MISSION.id]);
+        expect(run.leftHome).toEqual([{ mission: MISSION, at: 'storage' }]);
 
         expect(run.step(BESIDE).delivery).toBeUndefined();
         expect(run.log.at(-1)).toEqual({
@@ -315,21 +319,94 @@ describe('the seed is in Kangaskhan storage', () => {
     });
 
     it('is not called out when a copy is already in the bag', () => {
-        const left = deliveryItemsLeftHome(
-            [MISSION],
-            () => 1,
-            [{ itemId: SEED, qty: 3, lockedQty: 0 }],
-        );
+        const left = deliveryItemsLeftHome([MISSION], () => 1, {
+            bag: [],
+            storage: [{ itemId: SEED, qty: 3, lockedQty: 0 }],
+        });
         expect(left).toEqual([]);
     });
 
     it('counts the locked over-cap bin too — it withdraws into the bag as well', () => {
-        const left = deliveryItemsLeftHome(
-            [MISSION],
-            () => 0,
-            [{ itemId: SEED, qty: 0, lockedQty: 1 }],
-        );
-        expect(left.map(m => m.id)).toEqual([MISSION.id]);
+        const left = deliveryItemsLeftHome([MISSION], () => 0, {
+            bag: [],
+            storage: [{ itemId: SEED, qty: 0, lockedQty: 1 }],
+        });
+        expect(left).toEqual([{ mission: MISSION, at: 'storage' }]);
+    });
+});
+
+/**
+ * The owner's report (2026-12-03): a board job, a Budew wanting a Blast
+ * Seed, with Blast Seeds in the bag AND in Kangaskhan storage, and the
+ * client said "Yours is back in Kangaskhan storage" with no hand-over.
+ *
+ * The client only ever says that when the RUN bag holds no loose copy, so
+ * the copy the player saw in their bag had not come along. Two ways that
+ * happened were fixed with the resume (`run-resume-bag.spec.ts`: a resume
+ * skipped the carry, and the first run after a page load carried under
+ * Normal's 16 slots). The one left is a bag with no room for it: the carry
+ * takes what fits and leaves the rest in the home bag, and the client then
+ * named storage, because storage also held one.
+ */
+describe("the owner's report: the job's item in the bag AND in storage", () => {
+    /** A real board job for a Blast Seed, as the daily board deals it. */
+    const BOARD_JOB = (() => {
+        const start = Date.UTC(2026, 0, 1);
+        for (let day = 0; day < 366; day++) {
+            const date = new Date(start + day * 86_400_000).toISOString().slice(0, 10);
+            const job = generateDailyBoard(date).find(
+                m => m.type === 'deliver-item' && m.target === 'blast_seed',
+            );
+            if (job) return job;
+        }
+        throw new Error('no Blast Seed delivery on a year of boards');
+    })();
+    const BLAST = 'blast_seed';
+
+    it('with a copy carried in, walking up offers the hand-over, and storage is never named', async () => {
+        const run = await enterRun(fakeSave({ bag: { [BLAST]: 3 }, storage: { [BLAST]: 5 } }), {
+            mission: BOARD_JOB,
+        });
+        expect(run.leftHome).toEqual([]);
+
+        const offer = run.step(BESIDE).delivery;
+        expect(offer).toEqual({
+            missionId: BOARD_JOB.id,
+            species: BOARD_JOB.client,
+            itemKey: BLAST,
+            at: CLIENT,
+        });
+        expect(run.log.map(line => line.key)).not.toContain('dungeon.log.mission.deliver-ask-stored');
+        await run.answer(offer!, true);
+        expect(run.reached.at(-1)).toEqual({ missionId: BOARD_JOB.id, kind: 'deliver', satisfied: true });
+        expect(run.store.looseCount(BLAST)).toBe(2);
+        run.done();
+    });
+
+    it('a bag too full to carry it: the client says it stayed in the bag, not that it is in storage', async () => {
+        // Two slots, two items ahead of the seeds (the carry walks the bag
+        // in its saved order): the seeds have no slot and stay home.
+        const save = fakeSave({ bag: { apple_red: 1, big_apple: 1, [BLAST]: 3 }, storage: { [BLAST]: 5 } });
+        const run = await enterRun(save, { mission: BOARD_JOB, bagCap: 2 });
+        expect(run.store.looseCount(BLAST)).toBe(0);
+        expect(save.bag.get(BLAST)).toBe(3);
+        expect(run.leftHome).toEqual([{ mission: BOARD_JOB, at: 'bag' }]);
+
+        expect(run.step(BESIDE).delivery).toBeUndefined();
+        expect(run.log.at(-1)).toEqual({
+            key: 'dungeon.log.mission.deliver-ask-left-in-bag',
+            params: { name: BOARD_JOB.client, item: 'Blast Seed' },
+        });
+        expect(run.log.map(line => line.key)).not.toContain('dungeon.log.mission.deliver-ask-stored');
+        run.done();
+    });
+
+    it('with none in the bag at all, the storage line is still the one', async () => {
+        const run = await enterRun(fakeSave({ storage: { [BLAST]: 5 } }), { mission: BOARD_JOB });
+        expect(run.leftHome).toEqual([{ mission: BOARD_JOB, at: 'storage' }]);
+        run.step(BESIDE);
+        expect(run.log.at(-1)?.key).toBe('dungeon.log.mission.deliver-ask-stored');
+        run.done();
     });
 });
 
