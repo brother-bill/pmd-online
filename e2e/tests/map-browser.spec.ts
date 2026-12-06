@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { previewableInGroup } from '../../src/app/shared/config/maps/map-preview-registry';
 import type { MapPreviewEntry } from '../../src/app/shared/config/maps/map-preview-registry';
 import { waitForPlayerControl } from '../helpers/walk';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 
 /**
  * Dev tools → Maps → Map browser (owner, 2026-10-22; reached from F3 since
@@ -111,15 +112,27 @@ async function positionIndex(banner: Locator): Promise<number> {
 }
 
 /**
- * A camp preview is up and built: the plot stands on that camp's ground and
- * the walker has control. A step camp to camp restarts the plot in place, so
- * the scene's name alone does not say the next one has come.
+ * A camp preview is up and built: the plot stands on that camp's ground, its
+ * staging is over and the walker has control. A step camp to camp restarts
+ * the plot in place, so the scene's name alone does not say the next one has
+ * come.
+ *
+ * Neither the ground nor the walker says the staging is over. The terrain is
+ * the new camp's from `resolveDescriptor` on, and the new walker takes input
+ * before `onDistrictCreate` runs; that hook awaits the saved layout before
+ * `refreshYardGeometry` puts the house on the camp. Until 2026-12-06 this
+ * waited on those two alone, so on a busy page `plotBase().house` was read
+ * in that gap and came back null (nightly 47631827293, and one local run in
+ * two with decorate-entry before it on the worker). The scene's lifecycle
+ * holds `create` until the hook has returned, which `waitForSceneRevealed`
+ * reads.
  */
 async function campReady(page: Page, camp: MapPreviewEntry): Promise<void> {
     const terrain = camp.target?.kind === 'base-camp' ? camp.target.terrain : null;
     await expect
         .poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.terrain ?? null), { message: camp.id, timeout: 60_000 })
         .toBe(terrain);
+    await waitForSceneRevealed(page, camp.id);
     await waitForPlayerControl(page);
 }
 

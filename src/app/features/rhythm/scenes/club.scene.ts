@@ -1362,7 +1362,7 @@ export class ClubScene extends BaseScene {
             CLUB_WALK.spawnY,
             String(leader?.dexNo ?? 0).padStart(4, '0'),
             CLUB_PLAYER_ANIMATIONS,
-            spriteVariantFor(leader),
+            spriteVariantFor(leader, 'held-stone'),
             'intended-only',
         ]) as HubWorldPlayer;
         this.player = player;

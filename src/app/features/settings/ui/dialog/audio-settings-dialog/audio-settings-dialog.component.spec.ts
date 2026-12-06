@@ -270,6 +270,71 @@ describe('Settings Quick slots use instantly', () => {
     });
 });
 
+/**
+ * Settings → Chat, Show / Hide (owner 2026-12-06: "Some users just don't
+ * want it at all"). Offered to every player, chat unlocked or not, because
+ * Hide also takes the dungeon's battle log, which every floor shows.
+ */
+describe('Settings Chat Show / Hide', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    const choices = () => [...document.querySelectorAll<HTMLInputElement>('input[name="pmd-chat-ui"]')];
+
+    async function open(chatEnabled: boolean): Promise<void> {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(ChatService, { useValue: {
+            chatEnabled: signal(chatEnabled), teamTalkOn: signal(true), setTeamTalkOn: vi.fn(async () => undefined),
+        } });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    }
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is under the Chat heading before chat unlocks: a labelled, described native radio group, Show by default', async () => {
+        await open(false);
+        expect(choices().map(radio => radio.value)).toEqual(['show', 'hide']);
+        expect(choices().find(radio => radio.checked)?.value).toBe('show');
+        expect(choices().every(radio => radio.classList.contains('lib-game-radio'))).toBe(true);
+        const group = choices()[0].closest<HTMLElement>('[role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim())
+            .toBe('story.chat.ui.label');
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe('story.chat.ui.hint');
+        const heading = [...document.querySelectorAll('h2.controls-title')]
+            .find(h => h.textContent?.trim() === 'story.chat.settingsTitle')!;
+        expect(heading).toBeDefined();
+        expect(heading.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // No chat yet, so no Team Talk switch.
+        expect(document.querySelector('#team-talk-toggle')).toBeNull();
+    });
+
+    it('a pick of Hide persists at once, and takes the Team Talk switch with it', async () => {
+        await open(true);
+        expect(document.querySelector('#team-talk-toggle')).not.toBeNull();
+        choices()[1].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.chatUi()).toBe('hide');
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).toMatchObject({ chatUi: 'hide' });
+        expect(document.querySelector('#team-talk-toggle')).toBeNull();
+
+        choices()[0].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.chatUi()).toBe('show');
+        expect(document.querySelector('#team-talk-toggle')).not.toBeNull();
+    });
+});
+
 describe('Settings screen options', () => {
     const controls = onScreenStrings;
     let dialogs: DialogService;
@@ -732,8 +797,12 @@ describe('Settings Credits', () => {
 
     it('opens the Credits screen over Settings, which its X lands back in', async () => {
         button.click();
+        // The credits dialog loads on demand (a dynamic import): wait for it to
+        // arrive, however long module loading takes on a busy machine.
+        await vi.waitFor(() => expect(document.querySelector('app-credits-dialog')).not.toBeNull(), {
+            timeout: 10_000,
+        });
         await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('app-credits-dialog')).not.toBeNull();
         expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
         document.querySelector<HTMLButtonElement>('app-credits-dialog [data-pmd-frame-close]')!.click();
         await TestBed.inject(ApplicationRef).whenStable();
@@ -754,6 +823,8 @@ describe('Settings Credits', () => {
         expect(document.activeElement).toBe(button);
         pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
+        // The credits dialog loads on demand (a dynamic import), so the open lands a tick later.
+        await vi.waitFor(() => expect(open).toHaveBeenCalled(), { timeout: 10_000 });
         expect(open.mock.calls[0]?.[0]).toBe(CreditsDialogComponent);
     });
 });

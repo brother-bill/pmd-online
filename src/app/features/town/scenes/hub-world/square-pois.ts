@@ -108,8 +108,8 @@ export interface TownsfolkLineSet {
 
 /**
  * A line set's look, over the row's own: any field left out is the row's.
- * Mega is a battle state and never shown in town (`MegaRule`), so a coat
- * here is a shiny or a fixed manifest variant only.
+ * Townsfolk hold no stones (a mega in town is a player's held-stone forme,
+ * `MegaRule`), so a coat here is a shiny or a fixed manifest variant only.
  */
 export interface TownsfolkSprite {
     species?: string;

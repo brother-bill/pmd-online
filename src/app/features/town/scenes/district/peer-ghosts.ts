@@ -511,7 +511,8 @@ export class PeerGhostLayer {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
             // keepers it pays for the Walk atlas on purpose. Town coat: the
-            // peer's shiny, never a mega (`peerSpriteVariant`).
+            // peer's shiny and held-stone forme, never the forme last
+            // fought in (`peerSpriteVariant`).
             const manager = await this.loader.loadPokemon(this.scene, spriteInfo.spriteId, species, {
                 ...peerSpriteVariant(peer, 'town'),
                 animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,

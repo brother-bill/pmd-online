@@ -270,6 +270,42 @@ place, so changing the answer later is one edit.
 | Q4 | **Tint**: color each move row faintly by its type, as the battle cards are? | No: the type edge and the badge only. Four tinted rows under a gold cursor wash read as noise in a list. | Tint every row like the cards (`TYPE_TINT_SHARE`) |
 | Q5 | **Art**: order the five icons in §6 from PixelLab? | Yes, as §6 and the order file | Keep the vector glyphs for good |
 
+**Q1 answered (owner, 2026-12-06): Sort**, the recommended option, and no
+manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
+
+- **The order** is `sortBagRows` (`shared/lib/items/bag-sort.ts`): the
+  categories in the order above (`BAG_SORT_CATEGORY_RANK`, a `Record` over
+  `ItemCategoryId`, so a new category does not compile until it has a
+  place), then the item's place in `ITEM_REGISTRY`. It is stable, so two
+  stacks of one item keep their order, and it returns the same row objects,
+  so counts, sticky flags, stuck counts and the slots used never change.
+  An id the registry does not know goes last.
+- **Where:** the dungeon ground menu's Items page (not Throw, which is a
+  picker) and the town menu's Bag. Each has a Sort button in its title
+  strip, beside the slot count, with the bound input drawn on it. The
+  binding is `bag.sort` (S, pad Y), in its own Controls section, checked
+  against the page keys it is live beside.
+- **Focus:** the button is a pointer control (`tabindex` -1, a press never
+  takes focus). The key and Y work from the list, so focus stays on the
+  list's cursor row, and the cursor stays on the stack it was on.
+  "Bag sorted." or "The bag is already in order." is announced politely.
+- **Multiplayer:** nothing changes on the wire. Every item action and party
+  message names an `itemKey`, never a bag index (`useItem`, `throwItem`,
+  `dropItem`, `itemClaimed` and the rest in `multiplayer/lib/protocol.ts`),
+  and a peer's bag is never sent. The run bag is reordered in one store
+  write (`DungeonTurnStore.sortInventory`). The quick slots are rebuilt
+  from the bag by item (`quickItemSlots`), so they follow the items.
+- **What persists:** in a dungeon the order is the run bag's, and the
+  quicksave keeps stack order (`RunResume.inventory`), so it survives a
+  floor change, a Rest and a reload from the last floor boundary. The
+  saved home bag (`pmdBag`) has no order field: it is keyed by item id and
+  reads back in id order, and a run's bag going home is written back the
+  same way. So in town, Sort sets how the Bag page lists the bag for the
+  rest of the session. Keeping it across a reload needs an order in the
+  save model (`core/services/database/database.schema.ts`,
+  `core/services/save/save.service.ts`'s `getBag` / `setBag`), a schema
+  version bump that this child does not make.
+
 ## §10 Children
 
 Each is one pull request; BM-1 and BM-4 come first, and the rest depend on

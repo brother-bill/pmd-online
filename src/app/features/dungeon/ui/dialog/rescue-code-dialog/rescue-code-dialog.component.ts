@@ -16,6 +16,7 @@ import { RescueCodeService } from '../../../services/rescue-code.service';
 import type {
     AcceptSosOutcome,
     MissionRunRefusal,
+    RedeemAokOutcome,
     RescueCodeOutboxEntry,
     RescueCodeReading,
     RescueCodeRejection,
@@ -732,13 +733,7 @@ export class RescueCodeDialogComponent {
                     });
                     return;
                 }
-                this.notice.set(
-                    this.t(
-                        outcome === 'wrong-kind'
-                            ? 'story.rescue_code.redeem.wrong_kind'
-                            : 'story.rescue_code.redeem.no_match',
-                    ),
-                );
+                this.notice.set(this.t(REDEEM_NOTICES[outcome]));
                 return;
             }
             case 'thank-you': {
@@ -824,4 +819,12 @@ const ACCEPT_NOTICES: Record<Exclude<AcceptSosOutcome, 'accepted'>, string> = {
     duplicate: 'story.rescue_code.accept.duplicate',
     full: 'story.rescue_code.accept.full',
     expedition: 'story.rescue_code.accept.expedition',
+};
+
+/** What an all-clear that did not thaw a run says, keyed by why. */
+const REDEEM_NOTICES: Record<Exclude<RedeemAokOutcome, 'revived'>, string> = {
+    'wrong-kind': 'story.rescue_code.redeem.wrong_kind',
+    'no-match': 'story.rescue_code.redeem.no_match',
+    'board-unreachable': 'story.rescue_code.redeem.board_unreachable',
+    'board-rescued': 'story.rescue_code.redeem.board_rescued',
 };

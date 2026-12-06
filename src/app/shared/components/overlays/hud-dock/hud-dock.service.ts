@@ -82,6 +82,37 @@ export const HUD_DOCK_START_INLINE_SIZE_VAR = '--hud-dock-start-inline-size';
 export const HUD_BAR_INLINE_START_VAR = '--hud-bar-inline-start';
 
 /**
+ * Where the dungeon's party column would END if nothing held it short: its
+ * natural foot, in screen px from the canvas box's top edge, published by the
+ * dungeon HUD on the same box (owner 2026-12-06: the log "should be taller
+ * when the screen has room"). The floor's log, docked in the start corner
+ * under that column, grows up to it and no further, so a taller log never
+ * takes a teammate's HP. Unset off a floor (and the log takes its share of
+ * the box then).
+ *
+ * No loop: it is the column's CONTENT height (`scrollHeight`), which the
+ * column's own cap (it stops above the log's reach) cannot change.
+ */
+export const HUD_PARTY_BLOCK_END_VAR = '--hud-party-block-end';
+
+/**
+ * The column's natural foot for `HUD_PARTY_BLOCK_END_VAR`. `rect` is the
+ * party panel's rendered box (screen px, after the overlay's scale), and
+ * `layout` its own layout-px sizes, which give the scale and how much
+ * content it holds past a clipped foot. Null when it is not on screen.
+ */
+export function hudPartyBlockEnd(
+    rect: Pick<DOMRectReadOnly, 'top' | 'height'>,
+    layout: { offsetHeight: number; clientHeight: number; scrollHeight: number },
+    box: Pick<DOMRectReadOnly, 'top' | 'bottom'>,
+): number | null {
+    if (rect.height <= 0 || layout.offsetHeight <= 0 || rect.top >= box.bottom) return null;
+    const scale = rect.height / layout.offsetHeight;
+    const natural = layout.scrollHeight + (layout.offsetHeight - layout.clientHeight);
+    return Math.ceil(rect.top - box.top + Math.max(natural, layout.offsetHeight) * scale);
+}
+
+/**
  * The bar's start for `HUD_BAR_INLINE_START_VAR`: its left edge's distance
  * from the box's left edge, floored to whole px (a px short of the bar is
  * on the safe side); null when it does not sit in the box at all.

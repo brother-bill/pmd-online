@@ -975,7 +975,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.spawnPoint.y,
                 leaderDexId,
                 this.playerAnimations(leader),
-                spriteVariantFor(leader),
+                // Its own held stone shows in town (owner 2026-12-04, `MegaRule`).
+                spriteVariantFor(leader, 'held-stone'),
             ]);
             await this.waitForPlayerInitialization(alive);
             if (!alive()) return;
@@ -997,7 +998,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
             this.player.isUiCaptured = () => this.isUiCaptured();
-            // Team → Your card in the Tab menu, on a map whose walker opens it.
+            // Friends → Your card in the Tab menu, on a map whose walker opens it.
             this.releaseOwnCardOpener?.();
             this.releaseOwnCardOpener = this.ownCardEnabled()
                 ? this.hubMenu.setOwnCardOpener(() => this.openOwnCardFromMenu())
@@ -2264,7 +2265,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             const leader = await this.save.getLeader();
             if (!leader || !this.scene.isActive() || !this.player) return;
             const dexId = String(leader.dexNo).padStart(4, '0');
-            const variant = spriteVariantFor(leader);
+            // A stone given or taken in a dialog repaints the walker here.
+            const variant = spriteVariantFor(leader, 'held-stone');
             if (
                 dexId !== this.player.currentPokemonId ||
                 spriteVariantKey(variant) !== this.player.currentCoat
@@ -3114,7 +3116,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /**
      * Whether the player's own walker opens their own card here (#4561): a
      * click or a tap on it, `[E]` with nothing in reach, and the Tab menu's
-     * Team → Your card. Wherever peers' cards open, by default.
+     * Friends → Your card. Wherever peers' cards open, by default.
      */
     protected ownCardEnabled(): boolean {
         return this.peerCardsEnabled();
@@ -3241,7 +3243,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             species: leader.species,
             shiny: leader.shiny === true,
         });
-        const variant = spriteVariantFor(leader);
+        const variant = spriteVariantFor(leader, 'held-stone');
         const opening = this.playerCard.open(
             target,
             openedBy,
@@ -3254,7 +3256,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
-     * Team → Your card in the Tab menu. Always a `key` opening, whatever
+     * Friends → Your card in the Tab menu. Always a `key` opening, whatever
      * device pressed the row (a mouse click included); only a click or tap
      * on a walker in the world is a `pointer` one. Every opening moves
      * focus into the card.

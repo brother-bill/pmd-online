@@ -807,7 +807,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         return { ...h, getLeader, hold: () => { gate.held = true; }, release };
     }
 
-    it('Team → Your card in the Tab menu moves focus in, whatever clicked the row', async () => {
+    it('Friends → Your card in the Tab menu moves focus in, whatever clicked the row', async () => {
         const h = withSave({ id: 'leader-1' });
         expect(h.call('openOwnCardFromMenu')).toBe(true);
         await settle();

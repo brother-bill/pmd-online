@@ -34,6 +34,23 @@ interface StoredSettings {
     onScreenControls?: OnScreenControls;
     /** Written only while on — see `quickSlotsInstant`. */
     quickSlotsInstant?: boolean;
+    /** Written only while Hide — see `chatUi`. */
+    chatUi?: ChatUi;
+}
+
+/**
+ * Settings → Chat, "Chat": Show (the default) or Hide (owner 2026-12-06:
+ * "Some users just don't want it at all"). Hide removes the whole chat
+ * widget everywhere, the dungeon's combat and event log included (the log
+ * is that widget), and chat lines stop floating over speakers. A player who
+ * picks it has opted out of the log too (owner correction 2026-12-06).
+ */
+export type ChatUi = 'show' | 'hide';
+export const CHAT_UI_CHOICES: readonly ChatUi[] = ['show', 'hide'];
+export const CHAT_UI_DEFAULT: ChatUi = 'show';
+
+export function isChatUi(value: unknown): value is ChatUi {
+    return (CHAT_UI_CHOICES as readonly unknown[]).includes(value);
 }
 
 /**
@@ -101,6 +118,7 @@ export class UiSettingsService {
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _quickSlotsInstant = signal(false);
+    private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -166,6 +184,14 @@ export class UiSettingsService {
      */
     readonly quickSlotsInstant = this._quickSlotsInstant.asReadonly();
 
+    /**
+     * Settings → Chat, Show or Hide (`ChatUi`). Hidden, `ChatWidgetComponent`
+     * renders nothing (no dock item, no composer, no dungeon log) and none of
+     * its keys or pad buttons act, and `ChatService` floats no chat line over
+     * a speaker. Emotes are not chat lines and still play.
+     */
+    readonly chatUi = this._chatUi.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -194,6 +220,9 @@ export class UiSettingsService {
                 }
                 if (stored.quickSlotsInstant === true) {
                     this._quickSlotsInstant.set(true);
+                }
+                if (isChatUi(stored.chatUi)) {
+                    this._chatUi.set(stored.chatUi);
                 }
             }
         } catch {
@@ -240,6 +269,12 @@ export class UiSettingsService {
 
     setQuickSlotsInstant(value: boolean): void {
         this._quickSlotsInstant.set(value === true);
+        this.persist();
+    }
+
+    setChatUi(value: ChatUi): void {
+        if (!isChatUi(value)) return;
+        this._chatUi.set(value);
         this.persist();
     }
 
@@ -294,6 +329,7 @@ export class UiSettingsService {
                         ? {}
                         : { onScreenControls: this._onScreenControls() }),
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
+                    ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
                 } satisfies StoredSettings),
             );
         } catch {
