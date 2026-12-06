@@ -5992,6 +5992,10 @@
                     "value": "{{px}} px"
                 },
                 "title": "Vídeo"
+            },
+            "tabs": {
+                "label": "Secciones de ajustes",
+                "help": "Ayuda"
             }
         },
         "issueReport": {
