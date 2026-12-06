@@ -662,7 +662,11 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
     if (category !== 'Status' && mechanics.priority > 0 && mechanics.sources.range === 'dex' && mechanics.range !== 'front-2') {
         gaps.push({ gap: `priority +${mechanics.priority} plays as ${mechanics.range}; §4.2 makes it the front-2 dash`, owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §4.2' });
     }
-    if (mechanics.range === 'floor' && touchesBodies(name, mechanics, target, category)) {
+    // §4.3 and §5.2 hold a body-touching move to the room, except an EoS
+    // floor row: Perish Song keeps Explorers' floor (the Perish Song ticket,
+    // #2229, with EoS's 15 accuracy per foe as its balance), and the floor
+    // party moves are canon (§4.3).
+    if (mechanics.range === 'floor' && mechanics.sources.range !== 'eos' && touchesBodies(name, mechanics, target, category)) {
         gaps.push({ gap: 'reaches bodies across the floor; §4.3 and §5.2 hold it to the room', owner: 'range', file: `${rules}/range.ts`, source: 'doc 83 §5.2' });
     }
     if (dex?.flags.futuremove) {

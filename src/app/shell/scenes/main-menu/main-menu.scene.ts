@@ -21,7 +21,8 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { GraphicsNoticeService } from '../../../core/services/graphics-notice/graphics-notice.service';
 import { GiftService } from '../../../core/services/grant/gift.service';
 import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, SAVE_SYNC } from '../../../shared/config/balance.config';
+import { SyncService, type PlaySaveState } from '../../../core/services/sync/sync.service';
 import { MENU_BGM } from '../../../shared/config/music-registry';
 import {
     MENU_BACKGROUND_KEY,
@@ -50,6 +51,8 @@ export class MainMenuScene extends BaseScene {
     private readonly recoveryDb = inject(DatabaseService);
     private readonly recoveryAuth = inject(PmdAuthService);
     private readonly recoveryInjector = inject(Injector);
+    /** The cloud save Play waits for on a signed-in device (`readyForPlay`). */
+    private readonly cloudSave = inject(SyncService);
     private releaseRecoveryFailure?: () => void;
     private playAttempt?: object;
 
@@ -192,15 +195,26 @@ export class MainMenuScene extends BaseScene {
         const attempt = {};
         this.playAttempt = attempt;
         const events = this.events;
-        const generation = this.recoveryDb.saveGeneration, account = this.recoveryAuth.accountVersion;
-        const signedIn = this.recoveryAuth.isSignedIn();
         let retired = false;
         const retire = () => { retired = true; if (this.playAttempt === attempt) this.playAttempt = undefined; };
         events.once('shutdown', retire); events.once('destroy', retire);
-        const owned = () => !retired && this.playAttempt === attempt && this.debugLifecycleVisit === visit && this.scene.isActive() &&
-            generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
-            signedIn === this.recoveryAuth.isSignedIn();
+        const onMenu = () => !retired && this.debugLifecycleVisit === visit && this.scene.isActive();
+        const live = () => onMenu() && this.playAttempt === attempt;
+        let again = false;
         try {
+            // A signed-in device routes from its account's save, never from
+            // the empty one a second device starts with (Discord #feedback,
+            // 2026-12-04: the quiz instead of the player's save).
+            const save = await this.waitForCloudSave(live);
+            if (save === 'retry') again = true;
+            if (save !== 'route' || !live()) return;
+            // Read after the wait: the restore it waited on is a new save,
+            // and it is the one this Play routes from.
+            const generation = this.recoveryDb.saveGeneration, account = this.recoveryAuth.accountVersion;
+            const signedIn = this.recoveryAuth.isSignedIn();
+            const owned = () => live() &&
+                generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
+                signedIn === this.recoveryAuth.isSignedIn();
             // Every scene Play leads to reads the Pokémon dex (PMD-04: a chunk
             // the preloader started fetching while the title was up).
             if (!isPmdDexLoaded()) {
@@ -268,6 +282,90 @@ export class MainMenuScene extends BaseScene {
         } finally {
             events.off('shutdown', retire); events.off('destroy', retire);
             if (this.playAttempt === attempt) this.playAttempt = undefined;
+            // Try again: the same Play, from the top, on the same menu.
+            if (again && onMenu()) await this.changeScene();
+        }
+    }
+
+    /**
+     * Play's wait for the cloud save, before anything reads the local one.
+     *
+     * - A guest, or a session whose reconcile has had the server's answer
+     *   (a restore included): `route`, from the save as it now reads.
+     * - A question about the save went up (restore or keep, another
+     *   account's save): `stop`. The prompt is on screen; Play is pressed
+     *   again after the answer.
+     * - No answer from the server, or none within `SAVE_SYNC.playWaitMs`: a
+     *   device with a game of its own plays it (`route`), as before; nothing
+     *   pushes it until a reconcile answers. A device with a new save is
+     *   asked (`askPlayOffline`), because routing it starts the quiz.
+     *
+     * "Loading your save…" shows, with a spinner, only while there is
+     * something to wait for (`playMayWait`), so a guest's Play does not
+     * flash it.
+     */
+    private async waitForCloudSave(live: () => boolean): Promise<'route' | 'stop' | 'retry'> {
+        const gate = this.cloudSave.readyForPlay().catch((): PlaySaveState => 'unanswered');
+        const busy = this.cloudSave.playMayWait();
+        if (busy) this.menuController.setBusy(String(this.trans.instant('title.save.loading')));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timedOut = new Promise<'timeout'>(resolve => {
+            timer = setTimeout(() => resolve('timeout'), SAVE_SYNC.playWaitMs);
+        });
+        let state: PlaySaveState | 'timeout';
+        try {
+            state = await Promise.race([gate, timedOut]);
+        } finally {
+            clearTimeout(timer);
+            if (busy) this.menuController.setBusy(null);
+        }
+        if (!live()) return 'stop';
+        if (state === 'guest' || state === 'ready') return 'route';
+        if (state === 'asking') return 'stop';
+        let fresh: boolean;
+        try {
+            fresh = await this.saveService.isFreshInstall();
+        } catch {
+            fresh = true;
+        }
+        if (!live()) return 'stop';
+        if (!fresh) return 'route';
+        return this.askPlayOffline(state === 'timeout' ? gate : null, live);
+    }
+
+    /**
+     * The server has not answered, and this device's save is a new one:
+     * say so, and offer Play offline (a new game here, which stays this
+     * device's and is never pushed over a cloud save: `freshOverMature`) or
+     * Try again. A wait that was cut short (`late`) still runs: if it ends
+     * with an answer while the question is up, the question is taken down
+     * and Play goes on from the save as it then reads.
+     */
+    private async askPlayOffline(
+        late: Promise<PlaySaveState> | null,
+        live: () => boolean,
+    ): Promise<'route' | 'stop' | 'retry'> {
+        const t = (key: string) => String(this.trans.instant(key));
+        const { ref, answer } = this.dialogService.ask({
+            title: t('title.save.offlineTitle'),
+            body: t('title.save.offlineBody'),
+            confirmLabel: t('title.save.playOffline'),
+            cancelLabel: t('title.save.tryAgain'),
+        });
+        const leave = () => ref.close();
+        this.events.once('shutdown', leave); this.events.once('destroy', leave);
+        try {
+            type Pick = 'offline' | 'retry' | PlaySaveState;
+            const picked = answer.then((offline): Pick => (offline ? 'offline' : 'retry'));
+            let pick: Pick = await (late ? Promise.race([picked, late]) : picked);
+            // The cut-short wait gave up too: the question stands.
+            if (pick === 'unanswered') pick = await picked;
+            if (pick !== 'offline' && pick !== 'retry') ref.close();
+            if (!live()) return 'stop';
+            if (pick === 'asking') return 'stop';
+            return pick === 'retry' ? 'retry' : 'route';
+        } finally {
+            this.events.off('shutdown', leave); this.events.off('destroy', leave);
         }
     }
 }
