@@ -617,7 +617,9 @@ Screen, Safeguard and Mist) plus §3.15's reactive rows.
   the way Rough Skin's recoil is), Baneful Bunker poison, Obstruct Defense
   −2, Silk Trap Speed −1 (a travel-speed step) and Burning Bulwark a burn.
   The punishment lands only when the turned-away move has the dex's
-  contact flag. The Protect status carries the move that laid it
+  contact flag. Its stage drops are in steps by §4.9's rule for a move EoS
+  never had (one step per mainline stage), so King's Shield is one step
+  of Attack and Obstruct two of Defense. The Protect status carries the move that laid it
   (`data.moveName`), which is how the punishment is found.
 - **Team guards** (Wide Guard, Quick Guard, Crafty Shield, Mat Block) were
   withheld ("a dungeon has no sides"). They now play as Gates to Infinity
