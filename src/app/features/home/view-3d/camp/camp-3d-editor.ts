@@ -21,9 +21,16 @@ import type { CampHeightfield } from './camp-heightfield';
  * the camp's, which asks for it right after that paint: the hover outline's
  * hull and ring (`ObjectOutline`, `Camp3dScene.outlineLayer`), and the dig
  * target, the watering and the emote particles
- * (`Camp3dScene.walkEffectsLayer`).
+ * (`Camp3dScene.walkEffectsLayer`), and a click's wider hit on a way off
+ * the camp (`camp3dExitAt`) with the ground march under every click
+ * (`camp3dGroundAt`), and the pointing hand over what a click would use
+ * (`Camp3dWalkHover`): none of them draws, and the curtain is still down
+ * when this lands (`Camp3dScene.walkPick`).
  */
 export { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+export { camp3dExitAt } from './camp-3d-exit-hit';
+export { camp3dGroundAt } from './camp-3d-walk-pick';
+export { Camp3dWalkHover } from './camp-3d-walk-hover';
 export { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 export { EmoteParticles } from '../home/home-3d-emote-particles';
 
