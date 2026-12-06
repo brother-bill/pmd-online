@@ -163,11 +163,14 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   §4): every acquisition asks `SaveService.canAddToRoster` first and refuses
   with a keyed line naming Set free. The pond also refuses a catch once
   storage holds `BALANCE.rosterStorageCap` (500).
-- **Active party: leader + 1 partner = 2 max in dungeon** (revised
-  2026-07-11 from leader + 2: multiplayer stacks each player's party into
-  one run, and three-mon teams trivialized bosses even solo). Party is
-  edited **only in the hub** (doc 08). Legacy saves with a member in the
-  old slot 2 are demoted to storage on the next party read.
+- **Active party: the leader + up to 3 more = 4 max in dungeon**, Explorers
+  of Sky's team of four (`MAX_PARTY_SLOT`, revised 2026-12-06 at the
+  owner's word on a players' request). From 2026-07-11 it was leader + 1,
+  because multiplayer then stacked each player's party into one run and
+  three-mon teams trivialized bosses even solo; party runs have brought
+  only each player's leader since (doc 10 §1), so the cap governs a solo
+  team alone. Party is edited **only in the hub** (doc 08). A member in a
+  slot past the cap is demoted to storage on the next party read.
 - **The leader's faint ends the run** (revised 2026-07-28, the classic PMD
   rule; `TurnEngine.handlePlayerDown`). A partner fainting is a setback; the
   leader fainting is **team collapse**: run ends, PMD penalty (lose money +

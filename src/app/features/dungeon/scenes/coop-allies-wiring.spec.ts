@@ -33,11 +33,13 @@ function blockAfter(source: string, opener: string): string {
 
 const spawnPartyAllies = blockAfter(sceneSource, 'private async spawnPartyAllies(');
 // The recruit prompt's body: `offerWildRecruit`, from its name to the end of
-// the method (its first brace is the parameter's type, so slice on the body).
-const onWildRecruit = blockAfter(
-    sceneSource.slice(sceneSource.indexOf('private async offerWildRecruit(')),
-    "}): Promise<'party' | 'storage' | null> {",
-);
+// the method (its first brace is the parameter's type, so slice on the body),
+// then `placeWildRecruit`, where it puts the recruit that said yes.
+const onWildRecruit =
+    blockAfter(
+        sceneSource.slice(sceneSource.indexOf('private async offerWildRecruit(')),
+        "}): Promise<'party' | 'storage' | null> {",
+    ) + blockAfter(sceneSource, 'private async placeWildRecruit(');
 const door = blockAfter(sceneSource, 'private mayFieldLocalAllies(): boolean');
 
 describe('co-op floors hold no local-only ally (wiring)', () => {
