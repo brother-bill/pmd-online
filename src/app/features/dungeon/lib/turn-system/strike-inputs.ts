@@ -12,6 +12,7 @@
 import {
     getMoveMechanics,
     getPMDMove,
+    hiddenPlaceOf,
     moveDamageRule,
     ohkoAccuracy,
     ohkoRefusal,
@@ -322,8 +323,9 @@ export function strikeDamageContext(
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
         defenderTypes: target.stats.types,
-        // Dig's charge turn is this engine's "underground".
-        defenderDigging: target.stats.charging?.moveName === 'Dig',
+        // Where a two-turn move's charge turn hid the target (Dig's
+        // underground, Fly's sky): read by the moves that double there.
+        defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
         attackerHalfSpeed: (attacker.stats.travelSpeed ?? 1) < 1,
         attackerFaster: (attacker.stats.travelSpeed ?? 1) > (target.stats.travelSpeed ?? 1),
         // Stomping Tantrum: the record the user's previous use left

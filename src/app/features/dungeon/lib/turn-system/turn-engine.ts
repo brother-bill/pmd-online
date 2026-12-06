@@ -169,7 +169,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, hiddenFromMove } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -3677,6 +3677,8 @@ export class TurnEngine implements TurnEngineContext {
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
         const target = this.getEntityAt(targetPos);
         if (!target || target.id === attacker.id) return [];
+        // A body on Fly's or Dig's charge turn is out of reach (doc 83 §3.8).
+        if (hiddenFromMove(target, 'Struggle')) return [];
 
         // Struggle does fixed low damage
         this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });

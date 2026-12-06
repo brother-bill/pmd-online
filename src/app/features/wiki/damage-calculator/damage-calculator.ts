@@ -280,7 +280,6 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const { result: engine, trace } = explainPMDDamage(attacker.species, defender.species, inputs.move, {
         attackerHp: attackerBody.stats.hp,
         defenderHp,
-        defenderDigging: false,
         attackerHalfSpeed: false,
         attackerFaster: false,
         attackerLastMoveFailed: false,
