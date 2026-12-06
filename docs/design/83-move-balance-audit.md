@@ -17,9 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **734** moves; **442** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **586** are in an enemy, boss or dojo kit; **92** reach a starter or partner by level 20.
 - **216** carry a risk flag: 78 can chain-disable, 119 can one-shot, 34 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **34** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **28** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
-- **221** carry a risk flag: 78 can chain-disable, 119 can one-shot, 40 reach past walls.
-- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **46** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
+- **627** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **32** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **26** of them in a way no category ticket under #5461 owns, and **31** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -750,8 +748,6 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Steel Wing | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L5 E33 | Fletchinder, Fletchling, Skarmory +1 |   |   | same |
 | Stockpile | ✓ |   | accuracy eos, range eos | L25 E41 | Arbok, Cradily, Ekans +7 |   |   | same |
 | Stomp | ✓ | flinch | range eos, cringe chance eos | L51 E27 | Dracozolt, Exeggutor, Exploud +13 |   | chain cringe | same |
-| Stomping Tantrum |  |   |   | L9 E2 | Annihilape, Golett |   |   | differs (no category ticket) |
-| Stomp | ✓ | flinch | cringe chance eos | L51 E27 | Dracozolt, Exeggutor, Exploud +13 |   | chain cringe | same |
 | Stomping Tantrum |  | fixed-damage | damage rule override | L9 E2 | Annihilape, Golett |   |   | same |
 | Stone Axe |  |   |   | L1 |   |   |   |   |
 | Stone Edge | ✓ |   | range eos | L43 TM | Barbaracle, Boldore, Carbink +24; boss: Diancie, Heatran |   |   | differs (no category ticket) |
