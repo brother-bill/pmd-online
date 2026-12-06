@@ -99,7 +99,6 @@ import {
     linksAfterAppend,
     moveSlot,
     normalizeMoveLinks,
-    shareXp,
     toggleMoveLink,
     wildRecruitChance,
     xpForLevel,
@@ -8206,7 +8205,7 @@ export class TurnEngine implements TurnEngineContext {
         this.collectGrudge(defeated, killer, killingMove);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
-            await this.tracked('experience', this.awardExperience(killer, defeated));
+            await this.tracked('experience', this.awardExperience(defeated));
         }
 
         const recruitCandidate = {
@@ -8358,14 +8357,14 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on OUR kill, PMD share rule: killer 100%, other party members 50%
-     * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
+     * XP on OUR kill, EoS's share rule: every member of the team takes the
+     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5).
+     * Level-ups recompute stats and learn level-up moves.
      */
-    private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
+    private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
             { speciesName: defeated.speciesName, level: defeated.stats.level },
-            killer.id,
             this.xpParticipantCount?.(defeated.id) ?? 1,
         );
     }
@@ -8379,27 +8378,23 @@ export class TurnEngine implements TurnEngineContext {
      * team here, through the same path its own kills use — so the moves,
      * the stat gains, the level-up line and the fanfare are the real ones.
      *
-     * Our LEADER takes the killer's share: the kill was their fight too,
-     * and they are the only body on this client that was ever in it. Their
-     * allies take the classic 50%, exactly as on a local kill.
+     * Our team is paid exactly as on a local kill: every member the whole
+     * award (EoS's rule, doc 01 "EXP").
      */
     async awardSharedExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
     ): Promise<void> {
         if (!this.running) return;
-        await this.grantPartyExperience(defeated, null, participants);
+        await this.grantPartyExperience(defeated, participants);
     }
 
     /**
-     * The one XP payout. `killerId` names the local body that landed the
-     * blow, or null when the kill landed on a teammate's client and the
-     * leader stands in for them. `participants` is how many human teams the
-     * award is shared between — read only by BALANCE.multiplayerXpShare.
+     * The one XP payout. `participants` is how many human teams the award is
+     * shared between — read only by BALANCE.multiplayerXpShare.
      */
     private async grantPartyExperience(
         defeated: { speciesName: string; level: number },
-        killerId: string | null,
         participants = 1,
     ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
@@ -8407,10 +8402,6 @@ export class TurnEngine implements TurnEngineContext {
         // levelling them would be a lie told with a real level-up jingle.
         if (this.isXpDisabled()) return;
 
-        const species = getPMDSpecies(defeated.speciesName);
-        const bst = species
-            ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
-            : 300;
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
@@ -8421,9 +8412,15 @@ export class TurnEngine implements TurnEngineContext {
             // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
-            // Scaled per recipient: each member's own level damps/boosts the yield.
-            const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
-            const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
+            // EoS's award, the whole of it to every member (doc 01 "EXP"),
+            // converted at the member's own REAL total (a capped body's
+            // banked one), so a kill moves each as far through its level as
+            // it would in EoS.
+            const total = xpYield(
+                defeated.speciesName,
+                this.experienceYieldLevel ?? defeated.level,
+                member.stats.xp ?? xpForLevel(member.stats.level),
+            );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
             // A bright café meal is the player's own (doc 75 §4.3): the
@@ -8431,12 +8428,12 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((shareXp(total, isKillersShare) * xpMult) / shares));
+            const gained = Math.max(1, Math.round((total * xpMult) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
-            // leader's — the 50% ally split was invisible before — with
+            // leader's — an ally's share was invisible before — with
             // what is left to the next REAL level (Discord request
             // 2026-12-05), the same reading as the HUD's EXP bar.
             const toNext = xpToNextLevel(member.stats.level, member.stats.xp);

@@ -20,6 +20,7 @@ import {
     getPMDAbilityDesc,
     hasIqSkill,
     stageToMultiplier,
+    unlockedIqSkills,
 } from '../../../../shared/lib/pokemon-data';
 
 /**
@@ -175,6 +176,20 @@ export interface StatusReport {
     /** Null when the subject carries no travel speed (a town leader). */
     speed: ActionSpeedRow | null;
     modifiers: StatusModifierRow[];
+    /**
+     * Every IQ skill this Pokémon has unlocked, read-only, in the IQ table's
+     * order; `null` when the subject has no IQ group to read them from.
+     * The modifiers above keep only the skills that move a number; this is
+     * the whole list (owner 2026-12-06: a Pokémon's skills were visible only
+     * at Chansey's desk, where they are changed).
+     */
+    iqSkills: StatusIqSkillRow[] | null;
+}
+
+/** One unlocked IQ skill: its registry name and its effect line, both data. */
+export interface StatusIqSkillRow {
+    name: string;
+    effect: string;
 }
 
 /** The stat fields a report reads. `EntityStats` satisfies it as-is. */
@@ -578,6 +593,19 @@ function iqRows(subject: StatusSubject): StatusModifierRow[] {
     return rows;
 }
 
+/**
+ * The whole unlocked list, for the sheet's IQ skills section. Names and
+ * effect lines are registry data (`IQ_SKILL_EFFECTS`), English by design
+ * for now (#5348), the same rule as an item or ability name here.
+ */
+function iqSkillRows(stats: StatusSubjectStats): StatusIqSkillRow[] | null {
+    if (!stats.iqGroup) return null;
+    return unlockedIqSkills(stats.iq ?? 0, stats.iqGroup).map(skill => ({
+        name: skill.name,
+        effect: skill.effect,
+    }));
+}
+
 // ─── vitamins ───
 
 /** A saved boost as a whole, positive number; anything else is no mark. */
@@ -628,6 +656,7 @@ export function describeStatus(
             ...abilityRows(subject),
             ...iqRows(subject),
         ],
+        iqSkills: iqSkillRows(stats),
     };
 }
 
