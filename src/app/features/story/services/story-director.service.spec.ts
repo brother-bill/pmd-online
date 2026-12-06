@@ -27,6 +27,7 @@ import { ACT4_CAMPAIGN } from '../lib/campaigns/act4.campaign';
 import { ACT4_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act4-epilogue.campaign';
 import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT, partyPostKeeper } from '../../../shared/lib/party-post-keeper/party-post-keeper';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /**
  * A profile good enough for the director: the story record plus the two
@@ -577,6 +578,117 @@ describe("Act 2 key scenes and Jirachi's Week (doc 68 §2.6, §3.7, §3.8)", () 
         expect(day2?.beat.id).toBe('act2.jirachi-day-2');
         await director.played(day2!);
         expect((read().story as { choices: Record<string, string> }).choices['spine.clock.act2.jirachi-day-2']).toBe('2026-11-04');
+    });
+
+    describe('a full clear brings the next day forward (owner 2026-12-06, #5705)', () => {
+        const choicesOf = (read: () => FakeProfile) => (read().story as { choices: Record<string, string> }).choices;
+        const clearStamp = (read: () => FakeProfile, day: number) => choicesOf(read)[`spine.clock-clear.act2.jirachi-day-${day}`];
+
+        async function throughDay1(director: StoryDirectorService) {
+            for (const id of ['act2.team-alakazam', 'act2.jirachi-day-1']) {
+                const due = (await director.moment(HUB)).due;
+                expect(due?.beat.id).toBe(id);
+                await director.played(due!);
+            }
+        }
+
+        it('a clear on the day a day played makes the next one due, and one clear moves the week one day', async () => {
+            const { director, read } = act2Only(afterAct1());
+            await throughDay1(director);
+            expect((await director.moment(HUB)).due).toBeNull();
+            expect(await director.jirachiWeek()).toMatchObject({ next: 2, waiting: 'tomorrow', clearBringsForward: true });
+
+            await director.recordFullClear();
+            expect(clearStamp(read, 1)).toBe('2026-11-03');
+            expect(await director.jirachiWeek()).toMatchObject({ next: 2, waiting: null, clearBringsForward: false });
+            const day2 = (await director.moment(HUB)).due;
+            expect(day2?.beat.id).toBe('act2.jirachi-day-2');
+            await director.played(day2!);
+
+            // The clear was spent on day 2: day 3 waits for tomorrow or another clear.
+            expect((await director.moment(HUB)).due).toBeNull();
+            expect(await director.jirachiWeek()).toMatchObject({ played: 2, next: 3, waiting: 'tomorrow', clearBringsForward: true });
+
+            await director.recordFullClear();
+            expect(clearStamp(read, 2)).toBe('2026-11-03');
+            const day3 = (await director.moment(HUB)).due;
+            expect(day3?.beat.id).toBe('act2.jirachi-day-3');
+            await director.played(day3!);
+
+            // Day 4, the Lantern Festival, keeps the game day: a clear records nothing for it.
+            await director.recordFullClear();
+            expect(clearStamp(read, 3)).toBeUndefined();
+            expect(await director.dueBeat('act2.jirachi-day-4')).toBeNull();
+            expect(await director.jirachiWeek()).toMatchObject({ next: 4, waiting: 'tomorrow', clearBringsForward: false });
+        });
+
+        it('a clear before a day played does not count for the day after it', async () => {
+            const { director, read, storyState } = act2Only(afterAct1());
+            // Before day 1: nothing a clear could bring forward has its anchor yet.
+            await director.recordFullClear();
+            expect(choicesOf(read)).toEqual({});
+            await throughDay1(director);
+            expect((await director.moment(HUB)).due).toBeNull();
+            expect(await storyState.hasBeat('act2.jirachi-day-2')).toBe(false);
+        });
+
+        it('the offline local clock stamps the clear, and the day after still comes due on its own', async () => {
+            const { director, read, clock } = act2Only(afterAct1());
+            await throughDay1(director);
+            clock.trusted = false;
+            clock.today = '2026-11-04';
+            // The next game day on the device's own clock is enough, clear or not.
+            const day2 = (await director.moment(HUB)).due;
+            expect(day2?.beat.id).toBe('act2.jirachi-day-2');
+            await director.played(day2!);
+            await director.recordFullClear();
+            expect(clearStamp(read, 2)).toBe('2026-11-04');
+            expect((await director.moment(HUB)).due?.beat.id).toBe('act2.jirachi-day-3');
+        });
+
+        it('the first clear wins: a second one changes nothing', async () => {
+            const { director, read, clock } = act2Only(afterAct1());
+            await throughDay1(director);
+            await director.recordFullClear();
+            const before = JSON.stringify(read());
+            clock.today = '2026-11-05';
+            await director.recordFullClear();
+            expect(JSON.stringify(read())).toBe(before);
+        });
+
+        it('writes nothing for a caller that no longer owns the save', async () => {
+            const { director, read } = act2Only(afterAct1());
+            await throughDay1(director);
+            const before = JSON.stringify(read());
+            await director.recordFullClear(() => false);
+            expect(JSON.stringify(read())).toBe(before);
+        });
+
+        it('never throws: a failed write is reported and the week waits for its day', async () => {
+            const { director, storyState } = act2Only(afterAct1());
+            await throughDay1(director);
+            const crashReports = TestBed.inject(CrashReportService);
+            const report = vi.fn();
+            vi.spyOn(crashReports, 'reportRejection').mockReturnValue(report);
+            vi.spyOn(storyState, 'markClearedAfter').mockRejectedValue(new Error('disk full'));
+            await expect(director.recordFullClear()).resolves.toBeUndefined();
+            expect(crashReports.reportRejection).toHaveBeenCalledWith('story-director/record-full-clear');
+            expect(report).toHaveBeenCalled();
+            expect((await director.moment(HUB)).due).toBeNull();
+        });
+
+        it("unplaying a day in the story browser forgets a clear after it, and a scoped reset drops them all", async () => {
+            const { director, read, storyState } = act2Only(afterAct1());
+            await throughDay1(director);
+            await director.recordFullClear();
+            await storyState.setClockDay('act2.jirachi-day-1', null);
+            expect(clearStamp(read, 1)).toBeUndefined();
+
+            await director.recordFullClear();
+            expect(clearStamp(read, 1)).toBe('2026-11-03');
+            await storyState.resetStory('act2');
+            expect(choicesOf(read)).toEqual({});
+        });
     });
 
     it('a replayed day keeps its first stamp, so the next day is not pushed back', async () => {
