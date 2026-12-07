@@ -123,8 +123,8 @@ import {
     iqBellyDrainScale,
     iqFastFriendBonus,
     iqMultitalentBonus,
-    iqMapSurveyor,
-    iqStairSensor,
+    iqTeamMapSurveyor,
+    iqTeamStairSensor,
     iqAcuteSniffer,
     iqBellyCapMultiplier,
     applyDeepBreatherOnEntry,
@@ -7780,7 +7780,8 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * A hidden staircase is invisible until the leader is standing next to
      * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
-     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     * it" range PMD uses. Stair Sensor (anyone on the team) short-circuits
+     * this at floor entry.
      */
     private revealAdjacentHiddenStairs(pos: GridPosition): void {
         for (const stair of this.dungeonState.getStairLocations()) {
@@ -8085,16 +8086,21 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Leader-scoped exploration IQ skills applied once when a floor starts
-     * (doc 16). All owner-local — minimap reveal + info messages, no RNG, no
-     * wire traffic. Map Surveyor subsumes Stair Sensor (the stairs are already
-     * revealed by the full-floor reveal).
+     * Exploration IQ skills applied once when a floor starts (doc 16). All
+     * owner-local — minimap reveal + info messages, no RNG, no wire traffic.
+     * Map Surveyor and Stair Sensor work from any living member of the local
+     * team (#5821), so switching the leader neither adds nor takes them away;
+     * Acute Sniffer is still the leader's. Map Surveyor subsumes Stair Sensor
+     * (the stairs are already revealed by the full-floor reveal).
      */
     private applyFloorEntryIqSkills(): void {
         this.revealedRooms.clear();
         this.syncMinimapPois();
         const leader = this.playerAdapter;
-        if (iqMapSurveyor(leader)) {
+        const team = [leader, ...this.entityGrid.getAllAllies()];
+        const surveyor = iqTeamMapSurveyor(team);
+        const sensor = iqTeamStairSensor(team);
+        if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
                 const tiles: { x: number; y: number }[] = [];
@@ -8105,7 +8111,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(tiles);
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
-        } else if (iqStairSensor(leader)) {
+        } else if (sensor) {
             const stairs = this.dungeonState.getStairLocations();
             if (stairs.length > 0) {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
@@ -8115,7 +8121,7 @@ export class TurnEngine implements TurnEngineContext {
         // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
         // Sensor by name, Map Surveyor because it subsumes it. Run outside
         // the if/else so the reveal doesn't depend on which one fired.
-        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+        if (surveyor || sensor) {
             this.revealAllHiddenStairs();
             this.syncMinimapPois();
         }
