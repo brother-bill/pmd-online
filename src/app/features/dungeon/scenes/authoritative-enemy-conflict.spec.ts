@@ -94,7 +94,7 @@ describe('host-ordered enemy movement versus an optimistic local player', () => 
         const player = entity('player', contested, true) as DungeonEntity & {
             warpTo: ReturnType<typeof vi.fn>;
         };
-        player.warpTo = vi.fn();
+        player.warpTo = vi.fn<(to: GridPosition) => void>();
         grid.add(player);
         grid.add(entity('enemy-1', committed));
 

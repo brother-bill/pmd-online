@@ -119,13 +119,20 @@ export class GuildHallScene extends DistrictScene {
                     guildInductionAnimations(script),
                 ),
             );
-            if (told !== true || !alive()) return false;
-            await this.storyDirector.played(due, alive);
-            if (!alive()) return false;
+            if (told !== true) return false;
+            // Played to its last line (`runStoryScene` resolves true only
+            // then), so the beat is the save's whether or not the hall is
+            // still up when the write lands. Tied to the visit, it was
+            // dropped when the player walked straight back out (the exit is
+            // a few steps from where the induction leaves them, and the
+            // write is several IndexedDB round trips), and the desk offered
+            // the tour again (#chat 2026-12-06). The director still drops it
+            // on a save swap.
+            await this.storyDirector.played(due);
             // The induction opens chat's Charter row, and chat has no station
             // to wait for the next entry: re-evaluate now so the widget is up.
             void this.featureGates.refresh().catch(() => undefined);
-            return true;
+            return alive();
         } catch (error) {
             this.crashReports.reportRejection('guild-hall/induction')(error);
             return false;

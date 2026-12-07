@@ -40,6 +40,7 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { isStackable } from '../../shared/lib/items/item-stacking';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -423,6 +424,20 @@ describe('player wiki derived tables', () => {
         }
     });
 
+    it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
+        const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
+        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        for (const [name, line] of rows) {
+            expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
+        }
+        // The Discord report (2026-12-06): Iron and Calcium cost a space each
+        const lineOf = (name: string) => rows.find(([n]) => n === name)![1];
+        expect(lineOf('Iron')).toContain('Does not stack.');
+        expect(lineOf('Calcium')).toContain('Does not stack.');
+        expect(lineOf('Apple')).not.toContain('Does not stack.');
+    });
+
     it('finds the Specs by the flags the engine gates on, not by id', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
@@ -461,9 +476,9 @@ describe('player wiki derived tables', () => {
 
     it('states both storage limits', () => {
         const text = section('items').topics.find(t => t.title === 'Storage limits')!.bullets!.join(' ');
-        const stacked = Object.values(ITEM_REGISTRY)
-            .filter(item => item.category === 'throwable' && item.stackable).map(item => item.name);
-        for (const name of stacked) expect(text).toContain(name);
+        expect(text).toContain(`${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces`);
+        expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
+        expect(text).toContain('an item that does not stack takes one per copy');
         expect(text).toMatch(/one per stack/);
         expect(BALANCE.homeStorageStacksByTier).toEqual([500, 500, 1000, 2000, 2000]);
         expect(text).toContain('500 at the Campsite, 500 at the Cabin, 1,000 at the House, 2,000 at the Extension, 2,000 at the Yard stacks');

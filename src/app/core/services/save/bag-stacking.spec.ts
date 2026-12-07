@@ -256,22 +256,22 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
             it('stops at the rank cap, says what did not fit, and never touches the locked bin', async () => {
                 const { save } = harness({
                     bag: [
-                        { itemId: 'oran_berry', qty: 12 },
+                        { itemId: 'tm_dig', qty: 12 },
                         { itemId: 'escape_orb', qty: 5 },
                     ],
                     storage: [{ itemId: 'reviver_seed', qty: 0, lockedQty: 7 }],
                 });
                 const { cap } = (await save.getStorageUsage()).kangaskhan;
-                // Fill the vault to three short of the cap
-                await save.storeGranted('max_elixir', cap - 3);
+                // Fill the vault to three short of the cap, one space per Iron
+                await save.storeGranted('iron', cap - 3);
                 const result = await save.depositBagToStorage();
-                expect(result.moves).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+                expect(result.moves).toEqual([{ itemId: 'tm_dig', qty: 3 }]);
                 expect(result.leftover).toEqual({ kangaskhan: 9 + 5, home: 0, materials: 0 });
                 const usage = (await save.getStorageUsage()).kangaskhan;
                 expect(usage.used).toBe(cap);
                 expect(usage.locked).toBe(7);
                 expect(await save.getBag()).toEqual([
-                    { itemId: 'oran_berry', qty: 9, stickyQty: 0 },
+                    { itemId: 'tm_dig', qty: 9, stickyQty: 0 },
                     { itemId: 'escape_orb', qty: 5, stickyQty: 0 },
                 ]);
             });

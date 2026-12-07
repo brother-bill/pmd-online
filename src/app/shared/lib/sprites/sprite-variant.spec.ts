@@ -45,6 +45,24 @@ const MEWTWO = [
     v('0002/0001', 'Mega_Y_Shiny', { is_shiny: true, is_mega: true }),
 ];
 
+/** Lucario (0448) as the live CDN serves it (2026-12-07): its plain Mega flagged shiny. */
+const LUCARIO = [
+    v('0000', '0000'),
+    v('0000/0001', 'Shiny', { is_shiny: true }),
+    v('0001', 'Mega', { is_shiny: true, is_mega: true }),
+    v('0001/0001', 'Mega_Shiny', { is_shiny: true, is_mega: true }),
+    v('0003', 'Alternate'),
+];
+
+/** Gyarados (0130) as the live CDN serves it (2026-12-07): no Mega art (SpriteCollab has none). */
+const GYARADOS = [
+    v('0000', '0000'),
+    v('0000/0000/0002', 'Female', { is_female: true }),
+    v('0000/0001', 'Shiny', { is_shiny: true }),
+    v('0002', 'Altcolor', { is_altcolor: true }),
+    v('0004', 'Cutscene'),
+];
+
 /** Pikachu (0025): gendered and costume variants that are never a coat. */
 const PIKACHU = [
     v('0000', '0000'),
@@ -106,9 +124,25 @@ describe('pickSpriteVariant', () => {
         expect(pick(CHARIZARD, { variantId: '0099', shiny: true })).toBe('0000/0001');
     });
 
-    it('a mega letter the CDN lacks takes the mega it has', () => {
-        expect(pick(CHARIZARD, { mega: 'Mega-Y' })).toBe('0001');
-        expect(pick(CHARIZARD, { shiny: true, mega: 'Mega-Y' })).toBe('0001/0001');
+    // Owner 2026-12-06 (dec7): Charizardite Y drew Mega X. The CDN has no
+    // Mega Y art for Charizard (nor Mega X for Mewtwo), and the other
+    // letter is another Pokémon, so it is never borrowed.
+    it('a mega letter the CDN lacks never draws the other letter', () => {
+        expect(pick(CHARIZARD, { mega: 'Mega-Y' })).toBeUndefined();
+        expect(pick(CHARIZARD, { shiny: true, mega: 'Mega-Y' })).toBe('0000/0001');
+        expect(pick(MEWTWO, { mega: 'Mega-X' })).toBeUndefined();
+    });
+
+    // The dec7 reports (owner 2026-12-06): Lucarionite and Gyaradosite.
+    it('Mega Lucario draws its Mega art; Mega Gyarados, with none, its base', () => {
+        expect(pick(LUCARIO, { mega: 'Mega' })).toBe('0001');
+        expect(pick(LUCARIO, { shiny: true, mega: 'Mega' })).toBe('0001/0001');
+        expect(pick(GYARADOS, { mega: 'Mega' })).toBeUndefined();
+        expect(pick(GYARADOS, { shiny: true, mega: 'Mega' })).toBe('0000/0001');
+    });
+
+    it('a plain mega is never a lettered one', () => {
+        expect(pick(CHARIZARD, { mega: 'Mega' })).toBeUndefined();
     });
 
     it('no mega art: shiny + mega is the shiny, a plain mega the base', () => {

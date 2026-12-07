@@ -47,6 +47,7 @@ import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import type { PeerItemFlight, ReplicatedHit } from '../../../multiplayer/lib/protocol';
+import { markSupport } from './replicated-hits';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
@@ -214,7 +215,7 @@ function hitFrom(body: DungeonEntity, before: BodyState, damage: number, fainted
     }
     hit.hpAfter = Math.max(0, body.stats.hp);
     if (fainted) hit.fainted = true;
-    return hit;
+    return markSupport(hit);
 }
 
 /** What the floor host's board made of one thrown item (`resolveHostThrow`). */
@@ -307,7 +308,7 @@ export class ItemUseHandler {
             const status = ROOM_STATUS[effect.effect as keyof typeof ROOM_STATUS];
             for (const enemy of this.getRoomEnemies(user, context)) {
                 if (!this.statusEngine?.apply(enemy, status, say)) continue;
-                result.hits.push({ targetEnemyId: enemy.id, damage: 0, status: [status], hpAfter: enemy.stats.hp });
+                result.hits.push(markSupport({ targetEnemyId: enemy.id, damage: 0, status: [status], hpAfter: enemy.stats.hp }));
             }
             if (result.hits.length === 0) say('story.dungeon.item.orb-no-effect');
         } else {
@@ -1053,9 +1054,12 @@ export class ItemUseHandler {
             // walk over every level crossed (`learnLevelUpMoves`). For our
             // own team only, as the XP path is: a teammate's body learns on
             // its own client, and an enemy's moveset is not ours to grow.
-            const before = target.stats.level;
+            // The REAL level on both sides (`bankedLevel`): under the
+            // first-clear cap a seed raises the banked level and leaves the
+            // body at the cap, and those levels teach their moves too.
+            const before = bankedLevel(target.stats);
             const used = this.executeSync(effect, def, user, target, context, chosenMove);
-            const after = target.stats.level;
+            const after = bankedLevel(target.stats);
             if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
                 await context.learnLevelUpMoves?.(target, before, after);
             }

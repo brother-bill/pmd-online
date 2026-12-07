@@ -158,6 +158,10 @@
             "count": 1,
             "reason": "data-known 1: species name (registry)"
         },
+        "src/app/features/dungeon/lib/carried-wallet.provider.ts": {
+            "count": 1,
+            "reason": "internal 1: crash-report degradation message (Sentry)"
+        },
         "src/app/features/dungeon/lib/cutscene/scene-covers.ts": {
             "count": 1,
             "reason": "internal 1: CSS selector"
@@ -635,7 +639,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 307,
+            "count": 312,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {

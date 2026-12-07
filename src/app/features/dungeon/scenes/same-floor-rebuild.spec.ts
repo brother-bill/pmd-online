@@ -86,6 +86,33 @@ describe("Kecleon's carpet across a leader switch", () => {
         expect(sorted(report().drawn)).toEqual(sorted(SHOP));
     });
 
+    it('makes every wash before any marker, so the carpet draws in two batches (#chat 2026-12-06)', () => {
+        // At one depth the draw order is the creation order, and a rectangle
+        // and a sprite batch apart: made in pairs, each tile cost two flushes a frame.
+        const made: string[] = [];
+        const chain = <T extends object>(obj: T) =>
+            Object.assign(obj, { setDepth: () => obj, setOrigin: () => obj, setAlpha: () => obj, destroy: () => undefined });
+        const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            add: {
+                rectangle: (x: number, y: number) => (made.push(`wash ${x},${y}`), chain({ x, y })),
+                sprite: (x: number, y: number) => (made.push(`marker ${x},${y}`), chain({ x, y })),
+            },
+            textures: { exists: () => true },
+            dungeonState: { getShopTiles: () => SHOP.map(tile => ({ ...tile })) },
+            shopCarpetSprites: [] as { at: { x: number; y: number }; wash: { x: number; y: number }; marker?: { x: number; y: number } }[],
+        });
+        method('drawShopCarpet').call(scene);
+        expect(made.map(entry => entry.split(' ')[0])).toEqual([
+            ...SHOP.map(() => 'wash'),
+            ...SHOP.map(() => 'marker'),
+        ]);
+        // Each tile still owns its own pair, on its own spot.
+        for (const { wash, marker } of scene.shopCarpetSprites) {
+            expect(marker).toBeDefined();
+            expect({ x: marker!.x, y: marker!.y }).toEqual({ x: wash.x, y: wash.y });
+        }
+    });
+
     it('survives the same-floor teardown a switch runs, and the mission staging with it', () => {
         const { scene, report, sorted, missionSprite, clearMissionClient } = carpetScene();
         method('drawShopCarpet').call(scene);

@@ -42,7 +42,6 @@ import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseu
 import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
-import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
@@ -274,7 +273,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Poison]: 'Poisons the stepper.',
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
-    [TrapType.Grimy]: `Turns food in the bag grimy. Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
+    [TrapType.Grimy]: `Turns up to ${BALANCE.grimyTrapMaxItems} food items in the bag grimy (never a seed, berry or drink). Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
     [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
@@ -701,7 +700,9 @@ function itemLine(item: ItemDef): string {
     const specs = specsLine(item);
     if (specs) parts.push(specs);
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
-    if (item.stackable === false) parts.push('Does not stack.');
+    // Absent is no, as `isStackable` reads it: Iron and Calcium
+    // say so too, not only the rows that spell out `false`.
+    if (item.stackable !== true) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
     if (isVaultEligible(item.id)) parts.push('Tradable at the Trade Post.');
     return parts.join(' ');
@@ -760,12 +761,6 @@ export const ITEM_COUNTS = {
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
-
-/** The throwables Kangaskhan counts one per stack. */
-const STACKED_THROWABLES = Object.values(ITEM_REGISTRY)
-    .filter(item => item.category === 'throwable' && countsByStack(item.id))
-    .map(item => item.name)
-    .sort((a, b) => a.localeCompare(b));
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
 /** Items called Gummi that are food, not IQ (the Rainbow Gummi): `heal-belly`, never `iq-gain`. */
@@ -1862,7 +1857,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} dungeon items, by team rank, one per copy. Stacking throwing items (${STACKED_THROWABLES.join(', ')}) count one per stack of up to ${BALANCE.itemStackCap}.`,
+                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. She counts the way the bag does: a stack of up to ${BALANCE.itemStackCap} takes one space, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
@@ -2095,7 +2090,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ] },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',
-                'Everyone near a fight gets the full reward for it.',
+                `Everyone near a fight gets the full reward for it: anyone within ${DANGER_RANGE_TILES} tiles of the foe while it stood, and anyone who helped from farther away by lowering its stats, giving it a status, or healing or boosting a teammate fighting it.`,
                 'Items are first come, first served. Losing a race costs nothing.',
                 'If the host leaves, another player takes over.',
             ] },

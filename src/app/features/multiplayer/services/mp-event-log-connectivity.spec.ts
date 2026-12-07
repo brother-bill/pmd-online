@@ -136,6 +136,11 @@ const TAG_VALUES: Record<string, RegExp> = {
     relay_candidates: /^\d+$/,
     transports_tried: /^(stun|stun,turn)$/,
     turn_in_room: /^(yes|no|unknown)$/,
+    // The four every party report shares (`turnReportTags`); a failed join made no link.
+    turn_offered: /^(yes|no|unknown)$/,
+    turn_used: /^none$/,
+    party_role: /^(host|guest)$/,
+    account: /^(signed-in|signed-out|unknown)$/,
 };
 
 /** Present only once the party has a report tag (a create mints one; a join hears it). */
@@ -236,6 +241,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
                 reason: 'pairing', peers: '0', transport: 'stun-only',
                 stage: 'pairing', local_candidates: 'host:2 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
+                turn_offered: 'unknown', turn_used: 'none', party_role: 'host', account: 'signed-out',
                 // A create mints the party's report tag (owner 2026-12-02).
                 party_tag: log.reportTag(),
             });
@@ -253,6 +259,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
                 reason: 'pairing', peers: '0', transport: 'turn',
                 stage: 'pairing', local_candidates: 'host:4 srflx:1 relay:4', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '4', transports_tried: 'stun,turn', turn_in_room: 'unknown',
+                turn_offered: 'unknown', turn_used: 'none', party_role: 'guest', account: 'signed-in',
             });
         });
 
@@ -266,6 +273,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
                 reason: 'pairing', peers: '0', transport: 'turn-not-gathered',
                 stage: 'pairing', local_candidates: 'host:1 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun,turn', turn_in_room: 'unknown',
+                turn_offered: 'unknown', turn_used: 'none', party_role: 'guest', account: 'signed-in',
             });
         });
 
@@ -280,6 +288,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
                 reason: 'join-error', peers: '0', transport: 'stun-only',
                 stage: 'signaling', local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
+                turn_offered: 'unknown', turn_used: 'none', party_role: 'guest', account: 'unknown',
             });
         });
 

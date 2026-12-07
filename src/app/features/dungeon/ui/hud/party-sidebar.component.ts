@@ -5,6 +5,7 @@ import {
     effect,
     inject,
     input,
+    output,
     signal,
     type OnDestroy,
 } from '@angular/core';
@@ -49,6 +50,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
+import { peerMemberId } from './party-member-id';
 import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
 
 /**
@@ -296,6 +298,9 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             folded, each face still carries its name and HP for a screen
             reader. Rendered at the top of both rails, so solo and party
             read the same.
+            Every card, folded or not, is also a button (its .member-hit,
+            owner 2026-12-06): it opens that member's page of the ground
+            menu, through openMember and the overlay.
         -->
         <ng-template #teamCards>
             @if (hasCards()) {
@@ -307,6 +312,15 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     @if (cardsCollapsed()) {
                     @for (ally of store.allyEntities(); track ally.id) {
                     <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="ghost"
+                            class="member-hit"
+                            [attr.data-member-id]="ally.id"
+                            [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="openMember.emit(ally.id)"></button>
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="ally.speciesName"
@@ -325,6 +339,15 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     </div>
                     } @for (peer of session.peers(); track peer.peerId) {
                     <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + peer.peerId">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="ghost"
+                            class="member-hit"
+                            [attr.data-member-id]="peerMenuId(peer.peerId)"
+                            [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="openMember.emit(peerMenuId(peer.peerId))"></button>
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="peer.species"
@@ -345,6 +368,18 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     } @else {
                     @for (ally of store.allyEntities(); track ally.id) {
                     <div class="ally card" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
+                        <!-- The card's own button, over all of it: this
+                             ally's page of the ground menu (Status,
+                             Tactics, Moves, the leader switch, Take) -->
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="ghost"
+                            class="member-hit"
+                            [attr.data-member-id]="ally.id"
+                            [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
+                            (mousedown)="$event.preventDefault()"
+                            (click)="openMember.emit(ally.id)"></button>
                         <app-dungeon-hud-portrait
                             class="portrait"
                             [species]="ally.speciesName"
@@ -389,6 +424,17 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 role="group"
                 [attr.aria-labelledby]="'dhud-card-' + peer.peerId"
                 [class.opponent]="isOpponent(peer.peerId)">
+                <!-- The card's own button, under its mute toggle: the
+                     teammate's page of the ground menu (Status) -->
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="ghost"
+                    class="member-hit"
+                    [attr.data-member-id]="peerMenuId(peer.peerId)"
+                    [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="openMember.emit(peerMenuId(peer.peerId))"></button>
                 <app-dungeon-hud-portrait
                     class="portrait"
                     [species]="peer.species"
@@ -788,6 +834,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
 
             .card,
             .peer {
+                position: relative;
                 display: flex;
                 align-items: flex-start;
                 gap: chrome.$member-gap;
@@ -798,6 +845,12 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: chrome.$line-height;
                 color: var(--dhud-text);
+            }
+
+            /* Each member's row is a button (owner 2026-12-06), lying over
+               the card; the row is its positioning box */
+            .member-hit {
+                @include chrome.member-hit;
             }
 
             .portrait {
@@ -858,6 +911,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             }
 
             .mini {
+                position: relative;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -957,6 +1011,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                selected state paints its fill and border. Tight padding, so
                the name row stays one line of text tall. */
             .mute-btn {
+                @include chrome.member-hit-above;
                 pointer-events: auto;
                 flex: none;
                 padding: 1px 4px;
@@ -1163,6 +1218,19 @@ export class PartySidebarComponent implements OnDestroy {
      * or `team`, the collapsible team section above the bottom bar.
      */
     readonly part = input<'rail' | 'team'>('rail');
+
+    /**
+     * A team card was pressed (owner 2026-12-06: a click, a tap, or Enter /
+     * Space / Ⓐ in HUD focus mode): the member's ground-menu id (an ally's
+     * entity id, or `peer:` + a teammate's peer id), for the overlay to open
+     * their page of the menu with.
+     */
+    readonly openMember = output<string>();
+
+    /** An online teammate's id in the ground menu's Party pages. */
+    protected peerMenuId(peerId: string): string {
+        return peerMemberId(peerId);
+    }
 
     /** The floor's weather, for the conditions row. */
     protected readonly weather = computed(() => this.store.currentWeather());
