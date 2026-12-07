@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PlotScene } from './plot.scene';
+import { PlotScene, padStandsUp } from './plot.scene';
 import { ROOM_ORIGIN } from './room-map';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
@@ -1494,5 +1494,29 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         Reflect.get(PlotScene.prototype, 'attachPlayerCollider').call(f.scene);
         expect(f.colliders[0].destroy).toHaveBeenCalledOnce();
         expect(f.physics.add.collider).toHaveBeenLastCalledWith(sprite, f.groups[0]);
+    });
+});
+
+describe('padStandsUp: what of a pad stands a seated leader up (Discord pass 2026-12-06)', () => {
+    /** A pad at rest, then whatever the case changes. */
+    function pad(change: { axes?: readonly number[]; pressed?: number } = {}): Gamepad {
+        const buttons = Array.from({ length: 17 }, (_, index) => ({ pressed: index === change.pressed, touched: false, value: index === change.pressed ? 1 : 0 }));
+        return { axes: change.axes ?? [0, 0, 0, 0], buttons, connected: true } as unknown as Gamepad;
+    }
+
+    it('no pad, or one at rest, leaves the leader seated', () => {
+        expect(padStandsUp(null)).toBe(false);
+        expect(padStandsUp(pad())).toBe(false);
+        // Drift inside the deadzone is no press.
+        expect(padStandsUp(pad({ axes: [0.1, -0.1, 0, 0] }))).toBe(false);
+    });
+
+    it('any button stands them up, as before', () => {
+        expect(padStandsUp(pad({ pressed: 0 }))).toBe(true);
+    });
+
+    it("the stick does too: the touch deck's only way to walk, which kept a phone player in the chair after 3D sat them down", () => {
+        expect(padStandsUp(pad({ axes: [0, 1, 0, 0] }))).toBe(true);
+        expect(padStandsUp(pad({ axes: [-0.8, 0, 0, 0] }))).toBe(true);
     });
 });

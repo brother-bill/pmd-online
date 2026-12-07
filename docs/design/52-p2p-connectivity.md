@@ -294,6 +294,30 @@ re-make). Evidence: `records/audit/2026-09-30-turn-allocations.json`.
   strand players on networks that block UDP. Neither is worth it at this
   size.
 
+**Re-measured 2026-12-07 under Trystero 0.26: the pool is gone.** 0.26
+builds an offer when a peer turns up (`@trystero-p2p/core`'s
+`OfferManager`), and it reads the room's live `turnConfig` each time. So a
+client holds allocations only on connections to actual teammates: one per
+TURN URL on each connection that gathered relay. Measured with the same
+probe and local coturn 4.6.1 (two URLs, UDP and TCP; 60 s hold;
+`probe-party-connect.mjs --allocations --coturn`):
+
+| Party | Allocations per client, peak (0.25.2, 2026-09-30) | Allocations per client, peak (0.26, 2026-12-07) | Open peer connections per client (0.26) |
+|---|---|---|---|
+| 1 (idle) | 40 | 0 | 0 |
+| 2 | 40, both clients | 0 and 2 | 1 |
+| 4 | 40, all four clients | 6, 6, 4 and 2 | 3 |
+
+So the worst case is 2 per teammate (3 with phase B's `turns:` URL): 6 in a
+four-player party, 9 with phase B, down from 40 and 60. The 2026-11-12
+relay sizing (INFRA-02: `total-quota` 750 as 12 to 18 clients) was made from
+the 0.25.2 figure. Re-size it from this one (the 2026-12-07 party failure
+record has the numbers). None of the three ways to cut further keeps
+pairing success. Fewer pooled offers is what 0.26 already did. One TURN URL
+per connection drops the TCP fallback that UDP-blocked players use. TURN
+added only after a direct attempt fails delays exactly the pairs that need
+the relay. The client therefore keeps 0.26's behavior.
+
 Denying private peers is what stops a relay from being used as a proxy INTO
 the cluster or the node's private network. It is the one setting whose
 absence is a security bug rather than a cost one. The phase A acceptance
@@ -331,7 +355,11 @@ another public address.
   to `turnCredentialsFetchTimeoutMs` (8 s), and a set that lands after the
   join gave up is applied to the room it missed, as a refresh is (below).
   A cold phone's slow first fetch therefore costs the room TURN for a few
-  seconds, not for its whole life.
+  seconds, not for its whole life. A fetch that times out or fails
+  outright is asked again while the room is open, after 5, 15 and 30 s and
+  then every minute (`turnCredentialsMissingRetryMs`), so TURN is always the
+  fallback a signed-in player's room ends up holding (2026-12-07). Signed
+  out or `turn_unconfigured`, it is not asked again.
 - **Passed as `turnConfig`, not `rtcConfig`.** `turnConfig` is appended to
   Trystero's default STUN servers, while `rtcConfig.iceServers` would REPLACE
   them. Never set `iceTransportPolicy: 'relay'`: ICE picks a direct route
@@ -376,6 +404,18 @@ players on STUN only, exactly as today. That follows the brief ("a small
 authenticated endpoint") and keeps the relay closed to anyone who has not
 signed in. Opening it to guests would take a `@Public()` route with a per-IP
 throttle. That is a route change later, and it is listed in §6, not built.
+
+_Since 2026-12-06 (owner decision): guests get TURN._ The route is
+`@Public()`. A token still gets the account's set. A caller with none gets a
+guest set (`TurnCredentialsService.mintGuest` in api-time): it lives 900 s
+(`TURN_GUEST_TTL_SECONDS`, or the configured TTL when shorter), and its
+username is `<expiry>:g-<HMAC-SHA256(secret, address), 16 chars>`. That is
+one name per client address per expiry bucket and never the address, so
+coturn's `user-quota` caps what one address holds however often it mints.
+The `turn-credentials` throttle counts a guest by address. The client asks
+for a guest set only in a join's own fetch, never in `prefetch`, and logs it
+`ok ttl=900 guest`. A 401 (an api-time from before guests) is `signed-out`
+and is not asked again.
 
 ### §2.5 Cost, abuse and monitoring
 
@@ -715,6 +755,7 @@ endpoint answers.
   owner's two iPhones may well have been signed out. If they were, TURN will
   not fix their case until they sign in. Opening the endpoint to guests is a
   `@Public()` route with a per-IP throttle, and is left for later.
+  _Built 2026-12-06 (§2.4)._
 - **A co-op run's quicksave is treated as a solo parked expedition** in the
   square. The bank-to-storage dialog in §3.3 costs a rejoining player their
   carried items today. That is a data-loss bug in its own right, not only a
@@ -905,6 +946,12 @@ connection go through the game's relay, and a Sign in button
 (`AuthFlowHostService.openSignIn`) beside Retry. Retry after signing in joins
 with the TURN set. The signed-in `no-route` text now covers one shared Wi-Fi
 too (one of the two can switch to mobile data).
+
+_Since guests get TURN (2026-12-06, §2.4)_, the third argument is "signed
+in, or the room holds TURN" (`PartySessionService.turnInRoom`). A guest
+with a relay set hears the plain `no-route`, because signing in would add
+nothing. `no-route-guest` and its Sign in button are left for a guest whose
+room holds none: an api-time from before the change, or a fetch that failed.
 
 **What the reports should settle.** The `turn-creds` entry and the attempt's
 `transport` (`stun-only` with `signed-out`, or `turn-not-gathered`), the

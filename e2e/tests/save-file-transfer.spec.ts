@@ -40,9 +40,14 @@ async function reloadsInto(page: Page, act: () => Promise<void>): Promise<void> 
     await atMainMenu(page);
 }
 
+/**
+ * Settings → Account, where the save slots are. Settings reopens on the tab
+ * it was left on this session, so the tab is picked every time.
+ */
 async function openSettings(page: Page) {
     await page.getByRole('option', { name: /^settings$/i }).click();
     const settings = page.locator('app-audio-settings-dialog');
+    await settings.getByRole('tab', { name: 'Account', exact: true }).click();
     await expect(settings.locator('app-save-slots-section')).toBeVisible();
     return settings;
 }

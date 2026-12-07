@@ -95,6 +95,16 @@ export class DecoyEntity implements DungeonEntity {
         driver.setIdle(this.direction);
     }
 
+    /** A warp or a placement: the doll lands on the tile with its grid position. */
+    warpTo(pos: GridPosition, direction?: Direction8): void {
+        this.position = { x: pos.x, y: pos.y };
+        if (direction) this.direction = direction;
+        const worldX = tileToWorld(pos.x);
+        const worldY = tileToWorld(pos.y);
+        this.sprite?.setPosition(worldX, worldY);
+        this.shadow?.setPosition(worldX, worldY);
+    }
+
     async waitForAction(): Promise<EntityAction> {
         return { type: 'wait' };
     }

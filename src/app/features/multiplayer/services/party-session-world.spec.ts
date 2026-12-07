@@ -16,6 +16,8 @@ import { PartyRejoinService } from './party-rejoin.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { rememberParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * `PartySessionService` holding a Zosma world room AND a party room at once
@@ -127,7 +129,7 @@ function harness() {
     };
 
     TestBed.configureTestingModule({
-        providers: [
+        providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, 
             {
                 provide: SaveService,
                 useValue: {

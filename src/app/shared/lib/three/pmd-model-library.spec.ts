@@ -93,13 +93,60 @@ describe('PmdModelLibrary', () => {
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('a network failure is a miss too', async () => {
-        const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
-        const { lib, misses, onTimeout } = library(fetch as unknown as ReturnType<typeof cdn>);
+    describe('a request that fails on the way (Discord pass 2026-12-06: chairs that stayed pictures until a reload)', () => {
+        it('is the placeholder for now, never remembered, and the next ask tries again', async () => {
+            const url = `${CDN}models/rock.glb`;
+            let down = true;
+            const fetch = vi.fn(() => (down ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(answer(200))));
+            const { lib, misses, onTimeout } = library(fetch as unknown as ReturnType<typeof cdn>);
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(misses.has(url)).toBe(false);
+            expect(onTimeout).not.toHaveBeenCalled();
+
+            // The link is back: the same view's next ask loads it…
+            down = false;
+            const model = await lib.load('rock', placeholder);
+            expect(model).not.toBe(placeholder);
+            expect(model.userData[MODEL_FILE]).toBe(url);
+            // …and so does a second view of the same session.
+            const again = library(fetch as unknown as ReturnType<typeof cdn>, { misses });
+            expect(await again.lib.load('rock', placeholder)).not.toBe(placeholder);
+        });
+
+        it.each([500, 503, 408, 429])('a %i is the server failing this time, never remembered', async status => {
+            const url = `${CDN}models/rock.glb`;
+            const fetch = cdn({ [url]: status });
+            const { lib, misses } = library(fetch);
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(misses.has(url)).toBe(false);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(fetch).toHaveBeenCalledTimes(2);
+        });
+
+        it('a 404 is an answer: remembered, and never asked again', async () => {
+            const url = `${CDN}models/rock.glb`;
+            const fetch = cdn({ [url]: 404 });
+            const { lib, misses } = library(fetch);
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(fetch).toHaveBeenCalledTimes(1);
+            expect(misses.has(url)).toBe(true);
+        });
+    });
+
+    it('a loader chunk that did not arrive is asked for again by the next model', async () => {
+        const fetch = cdn({ [`${CDN}models/rock.glb`]: 200 });
+        const { lib, createParser, parser, misses } = library(fetch);
+        createParser.mockRejectedValueOnce(new Error('chunk failed'));
         const placeholder = new THREE.Object3D();
         expect(await lib.load('rock', placeholder)).toBe(placeholder);
-        expect(misses.has(`${CDN}models/rock.glb`)).toBe(true);
-        expect(onTimeout).not.toHaveBeenCalled();
+        expect(misses.size).toBe(0);
+        expect(await lib.load('rock', placeholder)).not.toBe(placeholder);
+        expect(createParser).toHaveBeenCalledTimes(2);
+        expect(parser.parse).toHaveBeenCalledTimes(1);
     });
 
     it('a model the parser cannot read is a miss', async () => {

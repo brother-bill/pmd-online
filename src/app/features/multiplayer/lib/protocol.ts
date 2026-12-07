@@ -71,6 +71,7 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export interface GridPos {
@@ -908,7 +909,8 @@ export type FloorEventBody =
     /**
      * An enemy is dead, ordered (first claim wins). `participants` is the
      * host's frozen EXP roster for that enemy — every peer who was ever in
-     * combat range of it while it lived, plus the killer. Each client pays
+     * combat range of it while it lived or supported its fight from any
+     * range (`ReplicatedHit.support`), plus the killer. Each client pays
      * its OWN leader (and that leader's allies) when it finds itself in the
      * list; nobody else's XP crosses the wire. Optional only for a peer on
      * an older build, whose events read as "the killer, and whoever this
@@ -965,6 +967,12 @@ export type FloorEventBody =
     | { kind: 'escortHpSet'; escortId: string; hp: number }
     /** The escort was defeated; it will not be carried to another floor. */
     | { kind: 'escortDefeated'; escortId: string }
+    /**
+     * A Reviver Seed stood a defeated escort back up on the host's engine
+     * (the seed question comes after the KO is ordered): it is alive again,
+     * at `hp`, and is carried to the next floor like any living escort.
+     */
+    | { kind: 'escortRevived'; escortId: string; hp: number }
     /** Snapshot the living escorts that survive the upcoming floor rebuild. */
     | { kind: 'escortsCarried' }
     /** Ordered player-inflicted enemy status/stage effects — every client
@@ -1099,6 +1107,20 @@ export type FloorEventBody =
      */
     | { kind: 'windEjected' }
     /**
+     * The floor's weather, as the floor host has it now (`SharedFloorWeather`):
+     * the sky its arrival settled on (the seeded roll, overridden by the
+     * weather abilities of every team on the floor and the enemies), a
+     * weather move's, a Defog's clear, the end of a sky's turns. Host-only:
+     * every other screen takes the floor's sky from here instead of working
+     * it out, because the abilities that decide it belong to teams no one
+     * screen holds. `announce` asks the screens to say it in the log (an
+     * arrival, an ability); a move's sky is already said by its replay, and
+     * an ending is silent, as it is solo. The reducer keeps it as
+     * `FloorSimState.weather`, so a snapshot carries it to a cold joiner and
+     * a migrated host inherits it.
+     */
+    | ({ kind: 'weatherSet'; announce?: true } & SharedFloorWeather)
+    /**
      * A wall on this floor is open ground now (the `breakWall` intent).
      * `by` is the peer whose report the host ordered. The host does not know
      * terrain and does not pretend to: the breaker's client checked it. The
@@ -1221,6 +1243,20 @@ export type FloorEventBody =
      */
     | { kind: 'stateHash'; hash: number; round?: number };
 
+/** The skies a floor can hold (the store's `WeatherType`); clear is `null`. */
+export const FLOOR_WEATHERS: readonly DungeonWeather[] = ['sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog'];
+
+/**
+ * A floor's weather as its host set it (`weatherSet`). `type` null is a clear
+ * sky. `turns` is what the sky had left at `round` (the shared round when the
+ * host set it), so a client taking it later counts down the rounds since.
+ */
+export interface SharedFloorWeather {
+    type: DungeonWeather | null;
+    turns: number;
+    round: number;
+}
+
 export interface FloorEvent {
     seq: number;
     floor: number;
@@ -1328,6 +1364,17 @@ export interface ReplicatedHit {
      * an older client does with it anyway.
      */
     logTo?: number;
+    /**
+     * This hit HELPED the actor's side (owner 2026-12-06, the supporters'
+     * EXP share): it lowered an enemy's stats or gave it an affliction, or
+     * it healed, cured or buffed a player. Set by the resolver
+     * (`markSupport`, which knows which statuses are afflictions), read by
+     * the reducer on a `strikeResolved` / `itemUsed`: the actor joins that
+     * enemy's EXP roster, or the roster of every enemy the helped player is
+     * fighting, at any range. Only on an event that carries a `log`, like
+     * `logTo`; an older client ignores it.
+     */
+    support?: true;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

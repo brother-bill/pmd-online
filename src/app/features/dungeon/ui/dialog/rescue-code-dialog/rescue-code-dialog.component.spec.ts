@@ -525,4 +525,19 @@ describe('RescueCodeDialogComponent — codes to send back', () => {
             ['Sent', 'Mark the code for a team as sent'],
         ]);
     });
+
+    // #chat 2026-12-06: the all-clear code sat at the very bottom of the
+    // screen, under the pad and the mission share, and was not found.
+    it('comes first on the screen, above a handout, the entry and the mission share, each with its Copy', async () => {
+        localStorage.setItem(
+            'pmd.rescueCode.outbox',
+            JSON.stringify([{ code: 'AAAAAAAAAAAA', dungeonId: 'tiny-woods', floor: 3, rescued: 'Lucario' }]),
+        );
+        const { host } = await mount({ show: { code: SOS, title: 'Your SOS', body: 'Hand it out.' } });
+        const sections = [...host.querySelectorAll('section')].map(section => section.className);
+        expect(sections[0]).toBe('outbox');
+        expect(sections.indexOf('handout')).toBeGreaterThan(0);
+        expect(sections.indexOf('entry')).toBeGreaterThan(sections.indexOf('handout'));
+        expect(host.querySelector('.outbox .copy-outbox')?.textContent?.trim()).toBe(en('story.rescue_code.copy'));
+    });
 });
