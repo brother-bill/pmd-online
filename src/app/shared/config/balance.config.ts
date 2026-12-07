@@ -3966,6 +3966,23 @@ export const BALANCE = {
     trapSummonEnemiesSpring: false,
     trapPokemonEnemiesSpring: false,
     trapTriggerEnemiesSpring: false,
+    /**
+     * Does a WILD Pokémon's step spring any OTHER trap (every one but the
+     * three above, whose own flags decide)? `false` (Discord pass dec7,
+     * owner-approved 2026-12-06): Explorers of Sky's `TryTriggerTrap`
+     * (pmdsky-debug overlay29) does nothing when the stepper is on the
+     * trap's own team, and a floor's traps are the wild side's, so a wild
+     * Pokémon walks over every one of them. The Wonder Tile is not a trap
+     * and still works for whoever stands on it.
+     *
+     * Until then every other trap caught a wild Pokémon too (G1,
+     * 2026-09-14), and the Grudge Trap was the one that hurt: a wild
+     * Pokémon tripping it out of sight cursed every enemy on the floor, so
+     * the party's next knockouts emptied their moves' PP. `true` restores
+     * that rule (and `grudgeTrapRelativeToStepper` then decides who a wild
+     * stepper's Grudge curses).
+     */
+    trapEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
@@ -3984,6 +4001,9 @@ export const BALANCE = {
      *
      * `true` switches to the relative reading: the STEPPER's foes are cursed,
      * so an enemy springing it grudges your party instead.
+     *
+     * Only a wild stepper tells the two readings apart, and with
+     * `trapEnemiesSpring` off (shipped) no wild Pokémon springs it at all.
      */
     grudgeTrapRelativeToStepper: false,
     /**

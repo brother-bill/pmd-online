@@ -83,6 +83,8 @@ function configureSettings(
             { provide: BrobotTransferService, useValue: { startTwitchLink: vi.fn() } },
             { provide: LibGamepadService, useValue: {
                 registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
+                // The Controls tab prints pad glyphs; lib-game-glyph reads the pad family.
+                deviceFamily: signal('xbox'),
             } },
             { provide: AudioSettingsService, useValue: {
                 master: signal(0.5), music: signal(0.5), sfx: signal(0.5),

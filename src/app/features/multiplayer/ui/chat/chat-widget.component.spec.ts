@@ -1452,6 +1452,31 @@ describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
         expect(ui.root.querySelector('[role="log"]')).toBeNull();
     });
 
+    // Discord 2026-12-05 (#chat): "the chat box is stuck mid-screen and I
+    // cannot hide it", on a phone. Owner, dec7 review 2026-12-06: it can be
+    // fully hidden on a phone, upright or on its side, on a floor and off.
+    it.each([
+        ['upright', { touch: true, portrait: true }],
+        ['on its side', { touch: true, short: true }],
+    ] as const)('leaves nothing on a phone held %s, on a floor or in the square', async (_, phone) => {
+        for (const scene of [Scenes.Dungeon, Scenes.HubWorld]) {
+            const ui = await setup(scene, phone);
+            if (scene === Scenes.Dungeon) {
+                ui.store.startDungeon();
+                ui.store.addMessage('Pikachu used Thunder Shock!');
+            }
+            ui.detect();
+            expect(ui.panel() ?? ui.root.querySelector('.chat-icon'), `${scene}: shown first`).not.toBeNull();
+
+            hide(ui);
+            expect(ui.panel(), scene).toBeNull();
+            expect(ui.root.querySelector('.chat-icon'), scene).toBeNull();
+            expect(ui.root.querySelector('[role="log"]'), scene).toBeNull();
+            hide(ui, 'show');
+            TestBed.resetTestingModule();
+        }
+    });
+
     it('puts nothing in the HUD dock in the square', async () => {
         const ui = await setup(Scenes.HubWorld);
         expect(ui.root.querySelector('app-hud-dock .chat-panel')).not.toBeNull();
