@@ -566,7 +566,6 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Huge Power', first: 'Thick Fat', species: ['Azurill', 'Marill', 'Azumarill'] },
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
     { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
@@ -1816,7 +1815,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
-                'Huge Power and Pure Power double the Attack a physical hit is worked out from. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.',
+                `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
