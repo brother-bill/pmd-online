@@ -144,12 +144,24 @@ describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () =
         expect(JSON.stringify(config)).not.toContain('iceTransportPolicy');
     });
 
-    it('joins STUN-only when signed out, with no request made', async () => {
+    it('a signed-out join asks once and joins with the guest set (owner 2026-12-06)', async () => {
         signedIn = false;
+        turn = { body: { ...SAMPLE_TURN, ttlSeconds: 900 } };
+        const transport = fakeTransport();
+        expect(await served(newSession().joinParty('ABCDEF'))).toBe(true);
+        expect(asked).toBe(1);
+        expect(transport.configs[0].turnConfig).toEqual([
+            { urls: SAMPLE_TURN.urls, username: SAMPLE_TURN.username, credential: SAMPLE_TURN.credential },
+        ]);
+    });
+
+    it('joins STUN-only when signed out and api-time is from before guests (its 401)', async () => {
+        signedIn = false;
+        turn = { status: 401, body: {} };
         const transport = fakeTransport();
         expect(await served(newSession().joinParty('ABCDEF'))).toBe(true);
         expect('turnConfig' in transport.configs[0]).toBe(false);
-        expect(asked).toBe(0);
+        expect(asked).toBe(1);
     });
 
     it('joins STUN-only on the 503 of a deployment with no TURN server', async () => {

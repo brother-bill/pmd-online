@@ -205,8 +205,12 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  *
  * Shiny + mega prefers the shiny mega, then the mega, then the shiny, then
  * the base — the forme is the part a fight reads, the coat the part a
- * player recognises. A mega asks for its own letter first and takes any
- * mega after that (a Charizard with only Mega X art still towers). Gendered
+ * player recognizes. A mega takes its own letter's art and no other: a
+ * Charizard holding Charizardite Y drew Mega X, the wrong Pokémon, because
+ * the CDN has no Mega Y art (Discord pass dec7; owner 2026-12-06,
+ * "Charizardite Y draws Mega Y"). SpriteCollab has no Mega Charizard Y or
+ * Mega Mewtwo X sprite yet, so those two draw the base forme until it does,
+ * as every Mega without art does (Mega Gyarados, Mega Blastoise). Gendered
  * and other-form variants are never picked: a coat is not a form change.
  *
  * The one form that is picked is the one it ARRIVED as (`want.form`), by
@@ -232,8 +236,8 @@ export function pickSpriteVariant(
 
     if (want.mega) {
         const letter = want.mega.toLowerCase().replace(/^mega-?/, '');
-        const lettered = plain.filter(({ traits }) => traits.mega && traits.megaLetter === letter);
-        const megas = lettered.length > 0 ? lettered : plain.filter(({ traits }) => traits.mega);
+        // 'Mega-X' → 'x'; a plain 'Mega' → '', which only an unlettered mega has.
+        const megas = plain.filter(({ traits }) => traits.mega && traits.megaLetter === letter);
         const mega = (want.shiny ? find(true, true, megas) : undefined) ?? find(true, false, megas);
         if (mega) return mega;
     }

@@ -7,6 +7,8 @@ import { MpEventLogService } from './mp-event-log.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * One automatic retry of a join the player is watching (launch day
@@ -50,6 +52,7 @@ describe('party session — one automatic retry of a stuck join', () => {
         vi.useFakeTimers({ now: 5_000_000 });
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

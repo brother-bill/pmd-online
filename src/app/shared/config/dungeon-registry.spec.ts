@@ -100,7 +100,12 @@ describe('dungeon registry', () => {
         it("puts Frosty Forest on Drenched Bluff's Lv 3-5 and leaves Mt. Thunder on the ramp, Mt. Bristle's Lv 5-9", () => {
             expect(levels(2)).toEqual([3, 4, 4, 5]);
             expect(levels(3)).toEqual([5, 6, 7, 8, 9]);
-            expect(dungeonBossLevel(getDungeonByIndex(2)!)).toBe(bossLevel(dungeonLevel(2)));
+            expect(dungeonBossLevel(getDungeonByIndex(3)!)).toBe(bossLevel(dungeonLevel(3)));
+        });
+
+        it("stands Frosty Forest's Articuno at Lv 7, the level a Tiny Woods clear leaves the team at (owner 2026-12-07)", () => {
+            expect(bossLevel(dungeonLevel(2))).toBe(9);
+            expect(dungeonBossLevel(getDungeonByIndex(2)!)).toBe(7);
         });
 
         it('never steps a floor down, and every boss stands above its last floor', () => {

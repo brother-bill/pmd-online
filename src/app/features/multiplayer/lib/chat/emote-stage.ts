@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PORTRAIT_FALLBACK_EMOTION, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
-import { isLoopingAnimation } from '../../../../shared/lib/pokemon-sprite/looping-animation';
+import { PORTRAIT_FALLBACK_EMOTION, emoteLoops, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
+import type { EmoteHold } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 
 /**
  * Performing an emote in a Phaser scene (doc 23 §11.3).
@@ -20,8 +20,14 @@ import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
  * - `anim` — resolve the row's chain against the speaker's own manifest,
  *   fetch that animation if the body's narrowed load does not hold it yet,
  *   then play it HELD (`playEmote`, so a walker idling every frame cannot
- *   cut it off) and return to idle after `BALANCE.emoteAnimHoldMs`
- *   (`emoteAnimRestHoldMs` for a looping rest such as the nap's Sleep). A
+ *   cut it off). A gesture (a nod) returns to idle after
+ *   `BALANCE.emoteAnimHoldMs`; a row that loops (`EmoteDef.anim.loop`: a
+ *   nap, a dance) plays on repeat with no timer at all, until the speaker
+ *   moves or acts, which is the body's own walk or next play ending the
+ *   hold (owner 2026-12-06: "stay asleep until you move"). Under reduced
+ *   motion every row holds `BALANCE.emoteAnimReducedMs` and no longer: an
+ *   endless dance or spin is exactly the motion that setting opts out of,
+ *   on this screen, whoever performs it. A
  *   chain that only reaches Idle, a sheet that never landed, or a speaker
  *   with no driver (a peer whose ghost is not on this floor) gets a bubble
  *   instead: a body standing at rest shows nothing.
@@ -80,10 +86,12 @@ export interface EmoteDriverLike {
     readonly facing?: string;
     /**
      * `playNamed`, held against the body's own `setIdle` until `endEmote`
-     * (`PMDAnimationDriver.playEmote`). Without it the stage plays
-     * `playNamed`, which a body that re-idles every frame cuts off at once.
+     * (`PMDAnimationDriver.playEmote`), or, for `'until-moved'`, on repeat
+     * until the body walks or plays something else. Without it the stage
+     * plays `playNamed`, which a body that re-idles every frame cuts off at
+     * once.
      */
-    playEmote?(animName: string, direction: string, holdMs: number): void;
+    playEmote?(animName: string, direction: string, hold: EmoteHold): void;
     /** End the held emote and rest (`PMDAnimationDriver.endEmote`). */
     endEmote?(direction: string): void;
     /** Can the body play this animation NOW: its sheet loaded (`PMDAnimationDriver.hasAnimation`)? */
@@ -100,8 +108,9 @@ export class EmoteStage {
      */
     private readonly waiting = new Map<string, object>();
     /**
-     * Each speaker's animation emote on the body now, by a token of its own:
-     * an older emote's hold timer must not end a newer one early.
+     * Each speaker's timed animation emote on the body now, by a token of
+     * its own: an older emote's hold timer must not end a newer one early
+     * (a looping one included, which has no timer and so no entry).
      */
     private readonly holding = new Map<string, object>();
 
@@ -181,7 +190,10 @@ export class EmoteStage {
         this.playAnim(speakerId, def, animName, direction);
     }
 
-    /** Play the resolved animation, held, and end it after the hold. */
+    /**
+     * Play the resolved animation, held, and end it after the hold; a
+     * looping row is never ended here (see the file header).
+     */
     private playAnim(speakerId: string, def: EmoteDef, animName: string, direction: string): void {
         // Re-read: the speaker may have left while the sheet loaded.
         const driver = this.hooks.driver(speakerId);
@@ -192,13 +204,22 @@ export class EmoteStage {
             this.hooks.bubble(speakerId, def.glyph);
             return;
         }
-        const hold = this.hooks.reducedMotion
+        // A body with no `playEmote` cannot repeat or hold anything, so a
+        // looping row there is timed like a gesture rather than left to end
+        // on whatever frame its one play stops on.
+        const hold: EmoteHold = this.hooks.reducedMotion
             ? BALANCE.emoteAnimReducedMs
-            : isLoopingAnimation(animName)
-              ? BALANCE.emoteAnimRestHoldMs
+            : emoteLoops(def) && driver.playEmote
+              ? 'until-moved'
               : BALANCE.emoteAnimHoldMs;
         if (driver.playEmote) driver.playEmote(animName, direction, hold);
         else driver.playNamed(animName, direction);
+        if (hold === 'until-moved') {
+            // Nothing to end on a timer, and an older gesture's timer must
+            // not stand this one up.
+            this.holding.delete(speakerId);
+            return;
+        }
         const token = {};
         this.holding.set(speakerId, token);
         this.hooks.delay(hold, () => {

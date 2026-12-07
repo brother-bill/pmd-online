@@ -28,10 +28,14 @@ parts.
 From `apps/pmd-online/`:
 
 ```bash
-pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
+pnpm exec eslint <changed files>          # the files you changed; whole-app `pnpm run lint` only for lint config,
+                                          # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
-pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
-pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
+NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
+                                          # ONLY when you changed a template: AOT template check for that folder
+pnpm run test                             # full suite ONLY for src/testing, test configs, setup files, the lockfile
+                                          # or a cross-app shared API; the pointer-bump gate runs it before main
 pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
@@ -39,6 +43,26 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
 ```
 
+- **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
+  (2026-12-06, `turbo.json`, `scripts/turbo-run.mjs`). pmd-online is its own
+  turbo root, and an unchanged tree replays the last result from `.turbo/`, so
+  `pnpm run test` a second time takes seconds. The commands are root tasks
+  under their own names: `lint:code` + `lint:spelling` (never cached),
+  `typecheck:tsc`, `test:full` (still the full `ng test --watch=false`) and
+  `validate:content:offline` + `validate:content:cdn` (never cached: its input
+  is the live CDN). Run one of those directly to skip turbo's cache.
+  - The cached tasks share ONE explicit input list: `src/`, `e2e/`,
+    `scripts/`, `config/`, `public/`, `i18n/`, the nested libraries' sources,
+    the configs, `package.json` and the lockfile. docs/ prose is not in it,
+    but the docs data a spec reads is, and so are the six Markdown files a
+    spec reads, named one by one. A new spec that reads a file outside that
+    list must add it, or a cache hit replays a pass the file no longer earns;
+    `scripts/turbo-tasks.test.mjs` scans the specs for docs paths and fails
+    on one that is not an input.
+  - Strict env mode: a variable a task needs and turbo does not pass by
+    default goes in `globalPassThroughEnv` (`VITEST_*`, `NODE_OPTIONS`, `CI`,
+    `FLEET_*`, `PNPM_*` are there), or into a task's `env` when it changes the
+    result (`UPDATE_GOLDENS`).
 - **Lint and typecheck are cached** (2026-09-28), both under
   `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
   box: lint 71s cold → 2.5s warm. Typecheck, all five projects incremental
@@ -79,7 +103,12 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `pnpm exec turbo run build --filter=@singularity/pmd-capture` has run
     from the superproject root.
 
-- **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
+- **Scoped runs; the pointer-bump gate runs the full suite** (owner,
+  2026-12-06, epic #82; replaces "ONE full suite at the end", written
+  2026-10-12 when the suite had 866 spec files: 2,245 now, ~4.7 min and
+  ~7.8 GiB a run). Run `test:dir` on every folder you changed, the folder's
+  AOT run below when you changed a template, and the full suite only for the
+  cases in the checklist above. `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
   --include <dir>` is not a cheap scoped run, because the builder type-checks
   and AOT-compiles the WHOLE spec program before vitest sees a file. When a
@@ -125,7 +154,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     (the TestBed init and `vi.mock` guard the builder generates). A new setup
     file therefore goes in `angular.json` only. The config's header maps each
     part to the builder file it copies; re-check it on an Angular bump.
-  - **What it cannot tell you, and why the full suite stays the gate.**
+  - **What it cannot tell you, and why the full suite stays in the gate.**
     Components go through Angular's JIT compiler, not AOT. A template type
     error, or an unknown element/property, is a BUILD error in `ng test`
     and only surfaces at render here, if a spec renders it. (`pnpm run
@@ -346,6 +375,13 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       box) against 32 minutes for the whole suite the same way. A new
       smoke test replaces one, it is not added: the tier is the player's
       front door, not a second copy of the suite.
+    - **`@quarantine` takes a test out of the nightly's verdict** (2026-12-06,
+      epic #82): tag it `{ tag: '@quarantine', annotation: { type:
+      'quarantine', description: '<date> #<ticket>: <why>' } }`. The nightly
+      runs it in a separate pass and lists it, with its age, in the run's
+      summary; deploys still run it (a smoke deploy if it is also `@smoke`, a
+      full-suite deploy always). Never delete the test; the fix removes the
+      tag and annotation. Locally: `npx playwright test --grep @quarantine`.
     - Tagging a test in a `serial` file is safe on its own: `--grep` runs
       only the tagged test, with the file's `beforeAll` (Zosma's relay and
       two players) when it has one, so a smoke test must not lean on an

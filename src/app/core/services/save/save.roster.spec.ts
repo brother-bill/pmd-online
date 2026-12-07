@@ -385,6 +385,26 @@ describe('SaveService — adopting the register uuid (doc 28 §1)', () => {
         expect(await save.adoptRegisteredId('gone', 'uuid-x', '2026-09-10T12:00:00.000Z')).toBeNull();
     });
 
+    it('keeps both entries when the register id is already another entry (#5850 duplicate lead)', async () => {
+        const { save, collections } = setup(
+            [
+                entry({ id: 'uuid-hero', partySlot: 0, registered: true }),
+                entry({ id: 'retake-local', partySlot: 1 }),
+            ],
+            profile({ heroRosterId: 'uuid-hero' }),
+        );
+
+        expect(await save.adoptRegisteredId('retake-local', 'uuid-hero', '2026-12-07T00:00:00.000Z')).toBeNull();
+
+        // Before: the retake was removed and the insert of a second
+        // 'uuid-hero' failed, so the roster lost it.
+        expect(collections.pmdRoster.rows.map(r => [r.id, r.partySlot, r.registered])).toEqual([
+            ['uuid-hero', 0, true],
+            ['retake-local', 1, undefined],
+        ]);
+        expect((await save.getProfile()).heroRosterId).toBe('uuid-hero');
+    });
+
     it('just seals in place when the server echoes the same id', async () => {
         const { save, collections } = setup([entry({ id: 'same' })]);
         await save.adoptRegisteredId('same', 'same', '2026-09-10T12:00:00.000Z');

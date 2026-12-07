@@ -48,7 +48,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: {
-            endReason: () => endReason, inventory: () => [], floorNumber: () => 3,
+            endReason: () => endReason, endCause: () => null, inventory: () => [], floorNumber: () => 3,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [],
         },
         grants: { grant: vi.fn(async () => undefined) },

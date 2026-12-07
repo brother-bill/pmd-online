@@ -26,8 +26,21 @@ export interface RegistrationRequest {
      * locally to match a server mint response to the entry being rewritten.
      */
     localId: string;
-    /** Absent on legacy queues; never inferred from the current profile/week. */
+    /**
+     * The nature a quiz starter is filed under: the register's uniqueness key
+     * for it, one row per nature per slot. Its own nature when it has one;
+     * otherwise, and once the register has answered that nature with another
+     * Pokémon, the next nature that suits the species (`starterMintNatures`).
+     * Absent on legacy queues, which are filed under the same rule on replay.
+     */
     nature?: string;
+    /**
+     * Natures the register answered with ANOTHER Pokémon for this one (its
+     * row for the nature holds a different species, or a Pokémon already on
+     * the roster). Never asked again for this entry.
+     */
+    takenNatures?: string[];
+    /** The raid's week; never inferred from the current week. */
     weekKey?: string;
     species: string;
     dexNo: number;
