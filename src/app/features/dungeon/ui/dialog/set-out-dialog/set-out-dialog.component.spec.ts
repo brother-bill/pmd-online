@@ -43,11 +43,12 @@ import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/
  * test the stub.
  *
  * What each describe proves, by input:
- * - **pointer/touch**: a click selects AND chooses, focus stays put; Enter
- *   is a second press, and under-levelled it asks first.
+ * - **pointer/touch**: a click selects AND chooses, focus stays put; a
+ *   second click (a double-click) on the row enters nothing, only Enter!
+ *   does, and under-levelled it asks first.
  * - **keyboard**: arrows move the cursor and the detail follows without
  *   choosing; Escape steps back from a chosen place, then closes.
- * - **pad**: the A that chose cannot enter (`guardConfirm`); B steps back;
+ * - **pad**: A chooses, and no later A on the chosen row enters; B steps back;
  *   X is Play Together; the shoulders cycle the rail.
  * - **screen reader**: the rail is a tablist, the list and the detail are
  *   named, every footer card has its words, Enter names its place.
@@ -787,6 +788,22 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
         });
 
+        it('a double-click on a place chooses it and enters nothing: Enter! is the only way in', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
+            row(/tiny woods/i).click();
+            row(/tiny woods/i).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+            await settle();
+            // Still chosen, still in the gate, the detail still up to read.
+            expect(closed).not.toHaveBeenCalled();
+            expect(row(/tiny woods/i).classList).toContain('chosen');
+            expect(backButton()).not.toBeNull();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
         it('under the recommended level: Enter asks first, opening on the safe answer', async () => {
             partyLevel = 1;
             expect(dungeonLevel(TINY_WOODS.index) > 1).toBe(true);
@@ -819,7 +836,7 @@ describe('SetOutDialogComponent', () => {
     });
 
     describe('pad', () => {
-        it('A chooses, focus stays on the row; the A that chose cannot enter, a fresh A on it does', async () => {
+        it('A chooses, focus stays on the row; neither the A that chose nor a fresh A on it enters', async () => {
             const { closed } = await openFree();
             row(/tiny woods/i).focus();
             row(/tiny woods/i).click();
@@ -830,6 +847,14 @@ describe('SetOutDialogComponent', () => {
             expect(closed).not.toHaveBeenCalled();
 
             now += GRACE + 10;
+            pad(CONFIRM, 'up');
+            pad(CONFIRM, 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(row(/tiny woods/i).classList).toContain('chosen');
+
+            // Enter!, reached by the pad's walk, is what sets out.
+            enterButton().focus();
             pad(CONFIRM, 'up');
             pad(CONFIRM, 'down');
             await settle();
