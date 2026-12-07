@@ -12732,6 +12732,7 @@
         "touch_controls.start_friends.other": ["9e320ebdb56fc0a6","9e320ebdb56fc0a6"],
         "touch_controls.x": ["221cddc05591a0b1","221cddc05591a0b1"],
         "touch_controls.y": ["4a82389ea49505de","4a82389ea49505de"],
+        "touch_controls.y_hold_turn": ["bb5ac7b3d72d524e","bb5ac7b3d72d524e"],
         "transfer.action.bring": ["50adec3529d274c0","50adec3529d274c0"],
         "transfer.action.bringAria": ["4eb0183c6beb4b3f","4eb0183c6beb4b3f"],
         "transfer.action.sendBack": ["a7b87f6843ab4ba3","a7b87f6843ab4ba3"],
