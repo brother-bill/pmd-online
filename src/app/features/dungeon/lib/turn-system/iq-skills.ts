@@ -32,7 +32,8 @@ import { who } from './log-ref';
  * turn-loop (Extra/Quick Striker); confusion (Nontraitor — no friendly fire in
  * redirectIfConfused); resource/reward (PP Saver, Exp. Elite, Wise/Quick Healer,
  * Self-Curer, Coin Watcher, Energy Saver, Survivalist, Fast Friend, Multitalent);
- * status (Nonsleeper); exploration in turn-engine (Map Surveyor, Stair Sensor,
+ * status (Nonsleeper); exploration in turn-engine (Map Surveyor and Stair
+ * Sensor from any team member,
  * Acute Sniffer, Deep Breather — floor-entry PP top-up, Survivalist — belly cap
  * via store.setMaxBelly + grimy-food resist); hub shop (Haggler — Kecleon
  * buy/sell prices via hagglerActiveFor); tile-interaction (Trap Seer, Trap
@@ -426,14 +427,41 @@ export function iqTrapBuster(entity: DungeonEntity): boolean {
     return active(entity, 'Trap Buster');
 }
 
-/** Map Surveyor — the whole floor layout is known on entry. */
+/**
+ * Map Surveyor [Team] — the whole floor layout is known on entry. Any living
+ * member of the local team carries it for everyone (#5821: as a leader-only
+ * skill it did nothing a free leader switch could not undo). Floor entry asks
+ * through `iqTeamMapSurveyor`.
+ */
 export function iqMapSurveyor(entity: DungeonEntity): boolean {
     return active(entity, 'Map Surveyor');
 }
 
-/** Stair Sensor — the stairs' location is flagged on entry. */
+/**
+ * Stair Sensor [Team] — the stairs' location is flagged on entry, from any
+ * living member of the local team, like Map Surveyor (`iqTeamStairSensor`).
+ */
 export function iqStairSensor(entity: DungeonEntity): boolean {
     return active(entity, 'Stair Sensor');
+}
+
+/**
+ * The team a [Team] exploration skill is read from: living members only, and
+ * never a teammate's Pokémon (`isRemotePeer`), whose owner reads its skills
+ * on their own floor, the same line Nature Gifter draws.
+ */
+function teamHas(team: readonly DungeonEntity[], skill: (entity: DungeonEntity) => boolean): boolean {
+    return team.some(member => !member.isRemotePeer && member.stats.hp > 0 && skill(member));
+}
+
+/** Map Surveyor from anyone on the local team (leader included). */
+export function iqTeamMapSurveyor(team: readonly DungeonEntity[]): boolean {
+    return teamHas(team, iqMapSurveyor);
+}
+
+/** Stair Sensor from anyone on the local team (leader included). */
+export function iqTeamStairSensor(team: readonly DungeonEntity[]): boolean {
+    return teamHas(team, iqStairSensor);
 }
 
 /** Acute Sniffer — the number of items on the floor is known on entry. */
