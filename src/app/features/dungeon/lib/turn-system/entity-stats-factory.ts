@@ -101,8 +101,10 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
     }
 
     const base = species.baseStats;
-    const iv = 15; // PMD uses lower IVs than mainline
-    const ev = 0;
+    // PMD uses lower IVs than the main series; the damage calc gives a side
+    // with no body these same stats.
+    const iv = BALANCE.statIv;
+    const ev = BALANCE.statEv;
 
     const calcStat = (stat: StatID) => gen.stats.calc(stat, base[stat], iv, ev, level);
 
@@ -196,6 +198,18 @@ export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.
     stats.gender = entry.gender;
     applyPermanentBoosts(stats, entry.statBoosts);
     applyIqStatSkills(stats);
+    return stats;
+}
+
+/**
+ * A mission outlaw's body (doc 05 §1): its species at `level` with Attack and
+ * Defense ×`BALANCE.outlawStatScalar`, which the damage calc reads off the
+ * body, so it hits harder and takes less than a wild one of its level.
+ */
+export function createOutlawStats(species: string, level: number): EntityStats {
+    const stats = createEntityStats(species, level);
+    stats.atk = Math.round(stats.atk * BALANCE.outlawStatScalar);
+    stats.def = Math.round(stats.def * BALANCE.outlawStatScalar);
     return stats;
 }
 

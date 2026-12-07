@@ -110,6 +110,17 @@ export interface PMDStatStages {
     speed: number;
 }
 
+/**
+ * The four stats a hit reads, as a body has them (`EntityStats` carries
+ * these four under the same names, so a body's `stats` is one).
+ */
+export interface PMDBattleStats {
+    atk: number;
+    def: number;
+    spAtk: number;
+    spDef: number;
+}
+
 /** Context for a PMD damage calculation */
 export interface PMDDamageContext {
     /** Host rolls once per move use; every target reuses this level. */
@@ -226,10 +237,18 @@ export interface PMDDamageContext {
     hitsOverride?: number;
     attackerItem?: string;
     defenderItem?: string;
-    /** Flat raw-stat bonuses (vitamins/held bands) folded into the calc as
-     *  a ratio against its own species+level stats (0 → exactly ×1.0). */
-    attackerCombatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
-    defenderCombatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    /**
+     * Each body's four battle stats as it has them NOW (`EntityStats`):
+     * vitamins, a held item's bonus, Aggressor / Defender, an outlaw's ×1.1,
+     * a Mega forme, a level-capped build and the Colosseum's kit are all
+     * already in them (owner 2026-12-07: damage reads the actual stats).
+     * The calc rolls with these in place of the species' own. Absent, a
+     * side gets the stats the game builds for its species and level
+     * (`BALANCE.statIv`, no EVs), never the main series' IV 31. Stat stages
+     * are NOT in them: the calc applies those once, on EoS's table.
+     */
+    attackerStats?: PMDBattleStats;
+    defenderStats?: PMDBattleStats;
     attackerStatStages: PMDStatStages;
     defenderStatStages: PMDStatStages;
     iqSkills: string[];

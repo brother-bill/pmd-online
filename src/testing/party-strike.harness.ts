@@ -31,6 +31,13 @@ export const SHEET: CombatSheet = {
     level: 12,
     hp: 34,
     maxHp: 34,
+    // Pikachu's own four at level 12 (`createEntityStats`), as `combatSheetOf`
+    // always sends them: the damage calc reads these (owner 2026-12-07).
+    atk: 20,
+    def: 16,
+    spAtk: 18,
+    spDef: 18,
+    speed: 28,
     ability: 'Static',
     statuses: [],
     statStages: {},

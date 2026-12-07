@@ -372,17 +372,20 @@ describe('damage claims: the PMD multipliers after the type swap (pmd-damage.ts,
         expect(modifier(explain('Plusle', 'Rattata', 'Quick Attack', { pairSpecialScalar: scalar }), 'plus-minus')).toBeUndefined();
     });
 
-    it('held stat bonuses: × (Attack + bonus) ÷ Attack and × Defense ÷ (Defense + bonus)', () => {
-        const plain = explain('Rattata', 'Pikachu', 'Tackle');
+    it('held stat bonuses are in the stats the formula reads, not a multiplier after it', () => {
+        const rattata = createEntityStats('Rattata', LEVEL);
+        const pikachu = createEntityStats('Pikachu', LEVEL);
+        const plain = explain('Rattata', 'Pikachu', 'Tackle', { attackerStats: rattata, defenderStats: pikachu });
         const held = explain('Rattata', 'Pikachu', 'Tackle', {
-            attackerCombatBonuses: { atk: 10 },
-            defenderCombatBonuses: { def: 5 },
+            attackerStats: { ...rattata, atk: rattata.atk + 10 },
+            defenderStats: { ...pikachu, def: pikachu.def + 5 },
         });
-        const attack = modifier(held, 'attack-bonus')!;
-        const defense = modifier(held, 'defense-bonus')!;
-        expect(attack).toBeGreaterThan(1);
-        expect(defense).toBeLessThan(1);
-        expect(beforeSpread(held)).toBeCloseTo(beforeSpread(plain) * attack * defense, 10);
+        expect(plain.trace.attack).toBe(rattata.atk);
+        expect(plain.trace.defense).toBe(pikachu.def);
+        expect(held.trace.attack).toBe(rattata.atk + 10);
+        expect(held.trace.defense).toBe(pikachu.def + 5);
+        expect(held.trace.modifiers).toEqual(plain.trace.modifiers);
+        expect(beforeSpread(held)).toBeGreaterThan(beforeSpread(plain));
     });
 
     it('Helping Hand is a stage boost, not a multiplier: +1 Attack and Sp. Atk, read as the attack-stage factor', () => {

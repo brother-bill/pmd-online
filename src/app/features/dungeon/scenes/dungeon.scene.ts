@@ -108,6 +108,7 @@ import {
     createRosterStats,
     reformStats,
     createKecleonStats,
+    createOutlawStats,
     addCombatBonus,
     getDefaultMoveset,
     canEnterTile,
@@ -12498,9 +12499,7 @@ export class DungeonScene extends BaseScene {
         );
         if (!manager) return false;
 
-        const stats = createEntityStats(mission.target, level);
-        stats.atk = Math.round(stats.atk * 1.1);
-        stats.def = Math.round(stats.def * 1.1);
+        const stats = createOutlawStats(mission.target, level);
 
         const driver = new PMDAnimationDriver(this, manager);
         const outlaw = new EnemyEntity(

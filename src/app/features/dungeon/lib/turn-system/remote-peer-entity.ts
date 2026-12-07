@@ -2,6 +2,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { DungeonEntity, EntityAction, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats } from './entity-stats-factory';
+import { applyIqStatTrades } from './iq-skills';
 import { megaFormeByName } from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
@@ -223,9 +224,9 @@ export interface CombatSheetFold {
  * as `combat-resolver.ts` and `pmd-damage.ts` read it, so after this the
  * host resolves with that body and not with presence's partial copy:
  *
- * - `speciesName` + `level` are what the damage calc builds the attacker
- *   from (it reads species and level, never `stats.atk`), so those two are
- *   the numbers that matter most and the cap applies to them;
+ * - `level` and the four battle stats are what the damage calc rolls the
+ *   attacker with (`attackerStats`, owner 2026-12-07), so the cap applies
+ *   to them, and `speciesName` its types and abilities;
  * - `types` are rebuilt from the species, or its mega forme, since Curse and
  *   the type-keyed IQ checks read them and no sheet carries them;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
@@ -240,7 +241,8 @@ export interface CombatSheetFold {
  * `runCap` is the run's one first-clear cap (doc 55 §4.7). A sheet level
  * above it, or above the body's own `levelCap`, resolves AT the cap, and the
  * six stats and max HP are then rebuilt at that level (keeping the HP
- * fraction) rather than trusted, because they were the uncapped body's.
+ * fraction) rather than trusted, because they were the uncapped body's: the
+ * species at the cap, plus the body's flat bonuses and its stat trade.
  */
 export function applyCombatSheet(
     mirror: RemotePeerEntity,
@@ -269,6 +271,17 @@ export function applyCombatSheet(
     if (clamped) {
         const maxHp = sheet.maxHp ?? stats.maxHp;
         const fraction = maxHp > 0 ? (sheet.hp ?? stats.hp) / maxHp : 1;
+        // The damage calc reads these four (owner 2026-12-07), so the body
+        // at the cap keeps what it drank and holds (`combatBonuses`) and
+        // its Aggressor / Defender trade, as the owner's own capped build
+        // has them (to a point of rounding: that build trades before its
+        // held item, the record does not say which bonus was which).
+        const bonuses = sheet.combatBonuses ?? stats.combatBonuses ?? {};
+        for (const key of ['atk', 'def', 'spAtk', 'spDef'] as const) {
+            rebuilt[key] = Math.max(1, rebuilt[key] + (bonuses[key] ?? 0));
+        }
+        rebuilt.iqSkills = sheet.iqSkills ?? stats.iqSkills;
+        if (rebuilt.iqSkills) applyIqStatTrades(rebuilt);
         stats.maxHp = rebuilt.maxHp;
         stats.hp = Math.round(rebuilt.maxHp * Math.max(0, Math.min(1, fraction)));
         stats.atk = rebuilt.atk;

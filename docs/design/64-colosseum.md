@@ -470,8 +470,10 @@ start synchronously from a receipt. So an army fighter's moves are
   no copies to give a moveset; the generator's "later copies swap a move"
   rule stays on the opponent side.
 - **Stats** are `createEntityStats(species, armyLevel[bout])`, the same body
-  a wild spawn gets. The kit reaches them through `combatBonuses` (§4.2), so
-  nothing else changes in the sim.
+  a wild spawn gets. The kit raises those stats themselves (§4.2), as a
+  vitamin does, and the damage calc reads them (since 2026-12-07; before, the
+  kit went through `combatBonuses` as a ratio), so nothing else changes in
+  the sim.
 
 ---
 

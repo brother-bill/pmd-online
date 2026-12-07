@@ -60,8 +60,6 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
-    'attack-bonus': 'story.wiki.calculator.step.mod.attack-bonus',
-    'defense-bonus': 'story.wiki.calculator.step.mod.defense-bonus',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
 };
 

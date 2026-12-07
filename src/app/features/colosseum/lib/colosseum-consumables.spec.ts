@@ -395,7 +395,9 @@ describe('determinism', () => {
         // Fighting moves into a Ghost became EoS's half damage and fixed
         // damage stopped reading type (#5647), and at 8355b65e (2026-12-07),
         // when stat stages took EoS's offensive table and Huge Power its
-        // 33% roll (#5821): all combat changes, not token ones.
+        // 33% roll (#5821), and at 52ff64a9 (2026-12-07), when damage began
+        // reading each body's actual stats and a kit piece began raising
+        // them: all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -404,7 +406,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('23c50b7a');
+        expect(h.toString(16).padStart(8, '0')).toBe('e52755cf');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

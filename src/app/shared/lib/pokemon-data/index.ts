@@ -7,6 +7,7 @@ export type {
     PMDBeamShape,
     PMDVfxAnchor,
     PMDStatStages,
+    PMDBattleStats,
     PMDDamageContext,
     PMDDamageResult,
     PMDSpriteInfo,
