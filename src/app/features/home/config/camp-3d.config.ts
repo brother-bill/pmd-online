@@ -123,6 +123,30 @@ export const CAMP_3D = {
         turnSec: 0.45,
     },
     /**
+     * A story's framing on the camp (B3D-12; player report 2026-12-07, the
+     * welcome after the tutorial): while the director's camera has stopped
+     * following the walker (`camp3dCinematic`), the stage-set camera frames
+     * the cast from above rather than from the walker's low hero shot,
+     * whatever the player had turned or zoomed to.
+     *
+     * - `pitch`: radians from straight down, about 45 degrees over the
+     *   ground against the walk's 30 (`camera.pitch`), so the cast and the
+     *   ground between them read as in the 2D scene. A cinematic only ever
+     *   raises the camera (`StageSetCinematic.pitch`).
+     * - `dist`: a little out from the walk's start, so the speaker and
+     *   whoever the pan went to (the Partner at the east road) both stand in
+     *   the frame. Inside `camera`'s clamps.
+     * - `stop`: the front one, an index into `camera.stops` (its
+     *   `startAzimuth`, which `camp-3d-actors.spec.ts` holds it to).
+     *
+     * The keys are `StageSetCinematic`'s, so the block is handed over as it is.
+     */
+    cinematic: {
+        pitch: 0.8,
+        dist: 10,
+        stop: 1,
+    },
+    /**
      * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
      * distance while the editor's cursor is up (`camp3dEditorDistance`). It
      * is the nearest distance that holds the whole yard about its centre,
