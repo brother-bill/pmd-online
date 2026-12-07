@@ -25,6 +25,11 @@ import { normalizeMoveLinks } from './move-links';
  * roster (`persistLeader` is gated for the Pit and the dojo), so when the
  * run ends the roster's own links are simply there again, untouched (owner
  * 2026-12-04: restore, do not make the player re-link).
+ *
+ * The one thing that does reach the roster from a Pit copy is a TM's move,
+ * and only by the roster member's own keep-4 rule, asked before the disc
+ * is spent (`DungeonScene.stageRosterTeach`, player report 2026-12-05): the
+ * copy is never written over the member.
  */
 
 /** Two movesets are the same when they hold the same moves in the same slots. */
@@ -51,7 +56,7 @@ export function runCopyMoveLinks(
  * no XP, full PP and a fresh moveset for that level, with links per
  * `runCopyMoveLinks`. The held item rides along (items are real in the Pit).
  * The copy shares the roster id so faint-cascade bookkeeping works, but
- * nothing ever writes it back.
+ * nothing ever writes it back (a TM's move aside, above).
  *
  * A parked Pit run (`parked`, the quicksave's snapshot of this member)
  * resumes its copy where it left off: its level, XP, moves and the links

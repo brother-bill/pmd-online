@@ -29,7 +29,9 @@ import { SQUARE_V5_LIGHT_MAP_DEPTH } from './square-v5-layout';
  *
  * Built here: day 1 (A2-0c, "A star that yawned"), days 2, 3, 5 and 6.
  * Day 4 (the Lantern Festival, A2-4b) and day 7 (Wish Cave, A2-4c) are their
- * own tickets; the campaign declares them `planned`.
+ * own tickets; the campaign declares them `planned`. While day 4 is due the
+ * square pushes it with a short line from the stone (`playFestivalPush` in
+ * `festival-push-cutscene.ts`, decided by `festival-push.ts`).
  *
  * Every line is a key from `JIRACHI_WEEK_LINES`, which the story browser's
  * Script tab imports (`story-script-catalog.ts`) rather than copies.

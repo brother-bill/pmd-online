@@ -5,6 +5,7 @@ import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line'
 import { tmTargetFact, type TmLearnability } from '../../../../shared/lib/items/item-target';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { planGummiFeed } from '../../../dungeon/lib/gummi-feed';
+import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progression';
 
 /**
  * Using a bag or storage item on a Pokémon in town (owner-approved request
@@ -86,6 +87,12 @@ export interface TownUseRow {
      * already). Still listed.
      */
     refused: boolean;
+    /**
+     * An evolution item or the Luminous Ribbon only: what it does for this
+     * Pokémon's evolution at the Luminous Spring (`evolutionNotes`). Empty
+     * when it has nothing to say.
+     */
+    evolution: readonly LogLine[];
 }
 
 /**
@@ -114,12 +121,15 @@ export function townUseRows(
             level: entry.level,
             isLeader: entry.partySlot === 0,
             inParty: entry.partySlot >= 0,
+            evolution: [] as readonly LogLine[],
         };
         if (effect.kind === 'teach-move') {
             const { fact, disabled } = tmTargetFact(effect.move, entry.moves, learnable[entry.id]);
             return { ...base, fact, refused: disabled };
         }
-        if (townUseKind(def) === 'give') return { ...base, ...holdFact(def, entry) };
+        if (townUseKind(def) === 'give') {
+            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry) };
+        }
         const iq = entry.iq ?? 0;
         const gain = gainFor(entry);
         if (qty > 1) {
@@ -135,6 +145,38 @@ export function townUseRows(
 }
 
 /**
+ * What an evolution item or the Luminous Ribbon means for this Pokémon's
+ * evolution (player reports 2026-12-04: tapping the Ribbon did nothing for
+ * an Eevee or a Gligar, and nothing said why). Held, it counts at the
+ * Luminous Spring as a copy in the bag does (`spendableHeldItem`), so the
+ * row says which evolutions it opens now and which once the IQ is there
+ * (an Eevee given the Ribbon: Sylveon now, Espeon and Umbreon at IQ 100),
+ * or, when it opens none, the items this Pokémon does evolve with. Nothing
+ * for a Pokémon whose evolutions take no item at all, or for any other item.
+ */
+export function evolutionNotes(def: ItemDef, entry: PmdRosterEntry): LogLine[] {
+    if (!def.evolutionItem && def.id !== LUMINOUS_RIBBON_ID) return [];
+    const iq = entry.iq ?? 0;
+    const fit = evolutionFitFor(entry.species, def.id, entry.level, iq, entry.moves, entry.gender);
+    const notes: LogLine[] = [];
+    if (fit.ready.length > 0) notes.push(logLine('story.town_use.fact.evolves', { into: fit.ready.join(', ') }));
+    if (fit.iq.length > 0) {
+        notes.push(
+            logLine('story.town_use.fact.evolves_iq', {
+                into: fit.iq.map(evo => evo.toSpecies).join(', '),
+                need: Math.min(...fit.iq.map(evo => evo.iqReq)),
+                iq,
+            }),
+        );
+    }
+    if (notes.length === 0 && fit.otherItems.length > 0) {
+        const items = fit.otherItems.map(id => getItemDef(id)?.name ?? id).join(', ');
+        notes.push(logLine('story.town_use.fact.not_its_item', { items }));
+    }
+    return notes;
+}
+
+/**
  * What a held-item row says: what the Pokémon holds now, and whether it can
  * take this one. A stuck item (doc 30 §1.4) does not come off, and a
  * Pokémon already holding this item has nothing to swap.
@@ -147,19 +189,3 @@ function holdFact(def: ItemDef, entry: PmdRosterEntry): { fact: LogLine; refused
     return { fact: logLine('story.town_use.fact.holds', { item: held }), refused: false };
 }
 
-/**
- * The roster entry's PP after a TM, parallel to its new moves (`pp` absent
- * stays absent: fully rested). A replaced slot starts at the new move's
- * own PP, as the dungeon's `PPTracker.replaceMove` does; an appended slot is
- * left off the end, which every reader takes as full.
- */
-export function ppAfterTm(
-    pp: readonly number[] | undefined,
-    forgotIndex: number,
-    newMovePp: number,
-): number[] | undefined {
-    if (!pp) return undefined;
-    const next = [...pp];
-    if (forgotIndex >= 0 && forgotIndex < next.length) next[forgotIndex] = newMovePp;
-    return next;
-}

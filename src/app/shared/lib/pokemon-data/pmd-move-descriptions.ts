@@ -240,7 +240,8 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     iceshard: 'Hits a target as far as two tiles away.',
     iciclespear: 'Strikes the target two to five times in one turn.',
     icywind: "Hits a target from range. It also lowers the target's speed by one stage.",
-    imprison: 'Leaves the target Paused, unable to act for a while.',
+    imprison:
+        'Pauses the target for several turns: it cannot move, attack or use an item until it wears off. It seals none of its moves, unlike Imprison outside dungeons.',
     ingrain: 'The user puts down roots (Ingrain): it cannot walk, but it heals every few turns.',
     irondefense: "Raises the user's Defense by two stages.",
     ironhead: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
@@ -337,7 +338,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     payday: 'Hits the target. A foe that faints from it drops money.',
     peck: 'Hits the target.',
     perishsong:
-        'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it.',
+        'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it, and bosses resist it.',
     petaldance:
         'Hits the target two to five times in one turn, then leaves the user confused.',
     pinmissile: 'Fires at a target from range two to five times in one turn.',

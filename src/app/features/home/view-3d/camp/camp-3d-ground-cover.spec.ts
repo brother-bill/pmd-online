@@ -79,7 +79,21 @@ function plantsOf(of: CampGroundCoverScatter, n = of.count): Plant[] {
 }
 
 const plants = [...plantsOf(cover.low), ...plantsOf(cover.tall)];
-const mean = (xs: readonly number[]) => xs.reduce((s, v) => s + v, 0) / Math.max(1, xs.length);
+
+/**
+ * Where two scatter arrays first differ, or null when they hold the same
+ * values (`Object.is` per element, the rule `toEqual` applies to numbers).
+ * `toEqual` walks a typed array through its generic deep equality, which
+ * cost ~720 ms on one CPU for one cover's five arrays twice over, more than
+ * the two builds it was comparing (measured 2026-12-07). This is the same check
+ * in a few ms, and a failure still names the index and both values.
+ */
+function firstDifference(a: ArrayLike<number>, b: ArrayLike<number>): string | null {
+    if (a.length !== b.length) return `length ${a.length} vs ${b.length}`;
+    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return `[${i}]: ${a[i]} vs ${b[i]}`;
+    return null;
+}
+const mean =(xs: readonly number[]) => xs.reduce((s, v) => s + v, 0) / Math.max(1, xs.length);
 
 describe('the ground cover\'s cards', () => {
     it('is two draws of leaf cards: three cards of three rows (12 triangles), five of four (30)', () => {
@@ -292,12 +306,10 @@ describe('the Forest\'s ground cover, full size', () => {
         setGameplayRng(gameplay);
         again.applyGraphics(graphicsPreset('ultra'));
         expect(gameplay).not.toHaveBeenCalled();
-        for (const [a, b] of [[again.low, cover.low], [again.tall, cover.tall]] as const) {
-            expect(a.root).toEqual(b.root);
-            expect(a.shape).toEqual(b.shape);
-            expect(a.colour).toEqual(b.colour);
-            expect(a.ground).toEqual(b.ground);
-            expect(a.kind).toEqual(b.kind);
+        for (const [draw, a, b] of [['low', again.low, cover.low], ['tall', again.tall, cover.tall]] as const) {
+            for (const field of ['root', 'shape', 'colour', 'ground', 'kind'] as const) {
+                expect(firstDifference(a[field], b[field]), `${draw} ${field}`).toBeNull();
+            }
         }
         const other = build('cliff');
         other.applyGraphics(graphicsPreset('medium'));
@@ -307,8 +319,8 @@ describe('the Forest\'s ground cover, full size', () => {
         const alone = new CampBladeScatter(new CampBladeGround(camp.world, camp.keepOut), 'forest', 5000);
         shared.fillTo(5000);
         alone.fillTo(5000);
-        expect(shared.root).toEqual(alone.root);
-        expect(shared.kind).toEqual(alone.kind);
+        expect(firstDifference(shared.root, alone.root), 'blade root').toBeNull();
+        expect(firstDifference(shared.kind, alone.kind), 'blade kind').toBeNull();
         again.dispose();
         other.dispose();
     });
@@ -322,8 +334,8 @@ describe('the Forest\'s ground cover, full size', () => {
         fresh.applyGraphics(graphicsPreset('ultra'));
         expect(aRoot.version).toBeGreaterThan(version);
         expect(aRoot.updateRanges).toEqual([{ start: medium * 4, count: (fresh.low.count - medium) * 4 }]);
-        expect(fresh.low.root).toEqual(cover.low.root);
-        expect(fresh.tall.kind).toEqual(cover.tall.kind);
+        expect(firstDifference(fresh.low.root, cover.low.root), 'low root').toBeNull();
+        expect(firstDifference(fresh.tall.kind, cover.tall.kind), 'tall kind').toBeNull();
         fresh.dispose();
     });
 });

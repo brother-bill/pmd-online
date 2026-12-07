@@ -71,7 +71,8 @@ describe('DungeonHudOverlayComponent', () => {
             'app-hud-divider',
             'app-dungeon-status-panel',
         ]);
-        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-floor-pill']);
+        // HP and Belly left of the floor pill (owner, dec7 review 2026-12-06).
+        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-vitals', 'app-dungeon-floor-pill']);
         expect(piecesIn(host, '.banner-slot')).toEqual(['app-dungeon-floor-banner']);
         expect(piecesIn(host, '.map-slot')).toEqual(['app-dungeon-minimap']);
         expect(piecesIn(host, '.requests-slot')).toEqual(['app-dungeon-mission-tracker']);
@@ -555,6 +556,56 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(calls).toEqual([{ bagIndex: 2, returnFocus: undefined }]);
     });
 
+    /**
+     * A party-panel row (owner 2026-12-06): pressed in the mode, the ground
+     * menu opens that member's page, and backing out puts the mode back on
+     * THAT row's button; clicked from the floor, nothing is handed back.
+     */
+    function withMemberRows(view: ReturnType<typeof setup>) {
+        const group = view.host.querySelector<HTMLElement>('[data-hud-group="party"]')!;
+        const rows = ['player', 'ally-1'].map(id => {
+            const b = document.createElement('button');
+            b.className = 'member-hit';
+            b.dataset['memberId'] = id;
+            group.prepend(b);
+            return b;
+        });
+        const calls: { memberId: string; returnFocus?: () => void }[] = [];
+        const menu = {
+            openMemberFromHud: (memberId: string, opts: { returnFocus?: () => void } = {}) =>
+                calls.push({ memberId, returnFocus: opts.returnFocus }),
+        };
+        (view.overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        const press = (id: string) => (view.overlay as unknown as { onMemberRow(id: string): void }).onMemberRow(id);
+        return { rows, calls, press };
+    }
+
+    it('a member row pressed in the mode opens their page, and backing out hands focus back to that row', () => {
+        const view = setup();
+        const { store, game, overlay } = view;
+        const { rows, calls, press } = withMemberRows(view);
+        view.f6();
+        rows[1].focus();
+        expect(overlay.activeFocusGroup()).toBe('party');
+        press('player');
+        expect(store.hudFocusActive()).toBe(false);
+        expect(calls.map(call => call.memberId)).toEqual(['player']);
+        game.focus();
+        calls[0].returnFocus!();
+        expect(store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(rows.find(row => row.dataset['memberId'] === 'player'));
+        expect(overlay.activeFocusGroup()).toBe('party');
+        overlay.leaveFocusMode(true);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('a member row clicked from the floor hands nothing back', () => {
+        const view = setup();
+        const { calls, press } = withMemberRows(view);
+        press('ally-1');
+        expect(calls).toEqual([{ memberId: 'ally-1', returnFocus: undefined }]);
+    });
+
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {
         const { store, game, f6, fixture } = setup();
         f6();
@@ -644,6 +695,14 @@ function sheetsContaining(marker: string): string {
             .dhud-probe-chip {
                 @include chrome.condition-chip;
             }
+
+            .dhud-probe-member-hit {
+                @include chrome.member-hit;
+            }
+
+            .dhud-probe-member-above {
+                @include chrome.member-hit-above;
+            }
         `,
     ],
 })
@@ -702,6 +761,21 @@ describe('_dungeon-hud-chrome.scss', () => {
         expect(chip).toMatch(/border:\s*1px solid var\(--dhud-chip-edge\)/);
         expect(chip).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-chip-text\)/);
         expect(chip).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);
+    });
+
+    it('lays a member row’s button over the whole row, under a control of the row (owner 2026-12-06)', () => {
+        const rule = emitted();
+        const hit = rule('.dhud-probe-member-hit');
+        expect(hit).toMatch(/position:\s*absolute/);
+        expect(hit).toMatch(/inset:\s*0/);
+        // The HUD's hosts are pointer-events: none; the row's button is not
+        expect(hit).toMatch(/pointer-events:\s*auto/);
+        // Its hover tints the row with the chips' faint fill, a token
+        expect(hit).toMatch(/--lib-game-btn-bg-hover:\s*var\(--dhud-chip-bg\)/);
+        const z = (body: string) => Number(/z-index:\s*(\d+)/.exec(body)![1]);
+        const above = rule('.dhud-probe-member-above');
+        expect(above).toMatch(/position:\s*relative/);
+        expect(z(above)).toBeGreaterThan(z(hit));
     });
 
     it('paints no colour of its own: every fill and text colour is a token', () => {

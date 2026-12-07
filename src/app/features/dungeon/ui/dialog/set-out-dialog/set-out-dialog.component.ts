@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -28,7 +29,7 @@ import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.compone
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import { DUNGEON_REGISTRY, dungeonName } from '../../../../../shared/config/dungeon-registry';
-import { BOARD } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
@@ -115,9 +116,21 @@ import {
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
-import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
+import {
+    readGateNoticesOnly,
+    readMoneyWarnSnoozedUntil,
+    shouldWarnCarriedMoney,
+    snoozeMoneyWarn,
+    writeGateNoticesOnly,
+} from './gate-prefs';
+import {
+    CarriedMoneyDialogComponent,
+    type CarriedMoneyWarningAnswer,
+    type CarriedMoneyWarningData,
+} from '../carried-money-dialog/carried-money-dialog.component';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
+import { detailScrollStep } from './detail-scroll';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -145,6 +158,9 @@ export type SetOutView = 'list' | 'map';
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
 /** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
 const PAD_VISIT = 'pmdSetOutVisit';
+/** The right stick pushed up or down: scroll the detail (Discord dec7). */
+const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
+const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -167,9 +183,11 @@ const PAD_VISIT = 'pmdSetOutVisit';
  * ## Selecting, choosing, entering
  *
  * Moving the list's cursor (or the map's) SELECTS: the detail follows it,
- * and Enter enters the selected place. Activating a row (A, Enter, a
- * click) CHOOSES it: the row is marked, Back appears, and B/Escape step
- * back to it instead of closing; activating the chosen row again enters. Neither moves focus (owner 2026-11-03:
+ * and the footer's Enter! enters the selected place. Activating a row (A,
+ * Enter, a click) CHOOSES it: the row is marked, Back appears, and
+ * B/Escape step back to it instead of closing. Activating the chosen row
+ * again does nothing: Enter! is the only way in, so a double-click to read
+ * a place never sets out (owner 2026-12-06). Neither moves focus (owner 2026-11-03:
  * "Moving focus … to the Enter button is not good accessibility"): Enter is
  * reached by Tab or the pad's walk like any control. The only focus moves
  * left are the ones where the focused element disappears (a phone's detail
@@ -473,7 +491,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                          detail scrolls. A fade and a word, decorative (the
                          region is announced as scrollable by its directive). -->
                     @if (detailMore()) {
-                    <span class="more" aria-hidden="true">{{ t('set_out.detail.more') }} ▾</span>
+                    <span class="more" aria-hidden="true">{{ detailMoreText() }} ▾</span>
                     }
                 </app-pmd-scroll-shell>
             </div>
@@ -1538,6 +1556,15 @@ export class SetOutDialogComponent {
         return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
     });
 
+    /**
+     * The "More below" cue, and on a pad how to get there (Discord dec7:
+     * "nothing shows how"): the right stick (`bindDetailScrollPad`). Read at
+     * render so a language switch re-reads it.
+     */
+    protected detailMoreText(): string {
+        return this.t(this.inputDevice.device() === 'gamepad' ? 'set_out.detail.more_pad' : 'set_out.detail.more');
+    }
+
     protected readonly visitPadHint = computed(() =>
         this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
     );
@@ -1645,6 +1672,7 @@ export class SetOutDialogComponent {
 
         this.bindPlayTogetherPad();
         this.bindVisitPad();
+        this.bindDetailScrollPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
     }
@@ -1725,13 +1753,11 @@ export class SetOutDialogComponent {
         }
         if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
         if (row.kind === 'story-run' && row.blocked && !narrow) return;
-        // A second press on the chosen row enters: the pad's and the
-        // keyboard's two presses, with focus never leaving the row.
-        // (`guardConfirm` keeps the press that chose from also entering.)
-        if (this.armed() === item.id) {
-            void this.enter();
-            return;
-        }
+        // A second press on the chosen row does nothing: only Enter! sets
+        // out (owner 2026-12-06, the Discord pass: players double-clicked a
+        // place to read it and walked into the dungeon unprepared). The
+        // same for A, Enter and Space, so no input enters from the list.
+        if (this.armed() === item.id) return;
         this.arm(item.id);
     }
 
@@ -1837,7 +1863,35 @@ export class SetOutDialogComponent {
             });
             if (!go || this.info()?.result !== info.result) return;
         }
+        if (!(await this.carriedMoneyCleared(info.title))) return;
+        if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
+    }
+
+    /**
+     * The carried-Poké warning (owner 2026-12-06, split from #5850): above
+     * `BALANCE.dungeonMoneyWarnThreshold` the wallet goes in with the party
+     * and a collapse takes it, so Set Out says so, and that the dungeon's
+     * shops take it, unless "Don't show again for 24 hours" was ticked on
+     * this device. True to set out; a wallet that cannot be read is no
+     * reason to stop anyone.
+     */
+    private async carriedMoneyCleared(place: string): Promise<boolean> {
+        let money = 0;
+        try {
+            money = (await this.save.findProfile())?.money ?? 0;
+        } catch {
+            return true;
+        }
+        if (!shouldWarnCarriedMoney(money, Date.now(), readMoneyWarnSnoozedUntil())) return true;
+        const ref = this.dialogs.open<CarriedMoneyDialogComponent, CarriedMoneyWarningData, CarriedMoneyWarningAnswer>(
+            CarriedMoneyDialogComponent,
+            { data: { place, money }, role: 'alertdialog' },
+            { prompt: true },
+        );
+        const answer = await firstValueFrom(ref.closed);
+        if (answer?.snooze) snoozeMoneyWarn(Date.now());
+        return answer?.go === true;
     }
 
     /** Visit [region] (R2): only a region that has a map and is open gets here. */
@@ -1973,6 +2027,32 @@ export class SetOutDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             subscription.unsubscribe();
             pad.unregisterAction(PAD_VISIT);
+        });
+    }
+
+    /**
+     * The right stick scrolls the detail, up or down a line a step and
+     * repeating while held (`BALANCE.setOutDetailStickRepeat`), while this
+     * gate is what the pad drives (Discord dec7: a pad player could not read
+     * a quest's levels and drops below the fold). The cursor stays on the
+     * row being read; the triggers stay the list's page turn.
+     */
+    private bindDetailScrollPad(): void {
+        const pad = inject(LibGamepadService);
+        const repeat = BALANCE.setOutDetailStickRepeat;
+        pad.registerAction(PAD_DETAIL_UP, { gamepad: { stick: ['right-up'] }, repeat });
+        pad.registerAction(PAD_DETAIL_DOWN, { gamepad: { stick: ['right-down'] }, repeat });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            const direction = event.action === PAD_DETAIL_DOWN ? 1 : event.action === PAD_DETAIL_UP ? -1 : 0;
+            if (direction === 0 || !this.dialogs.drivesInput(this.host.nativeElement)) return;
+            const scroller = this.detailScroller()?.nativeElement;
+            if (scroller) detailScrollStep(scroller, direction);
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_DETAIL_UP);
+            pad.unregisterAction(PAD_DETAIL_DOWN);
         });
     }
 

@@ -122,6 +122,16 @@ describe('partner fight sim', () => {
         expect(guarded.turns).toBeLessThanOrEqual(baseline.turns * 1.05);
     });
 
+    it('keeps a partner that lost the leader on his route (the leash, Discord pass dec7)', async () => {
+        // Before the leash the partner walked into the spur and out again
+        // until the cap (200 of 200 seeds), and brawled beside the corridor
+        // mouth while the leader walked 12 tiles off.
+        const spur = (await runPartnerSeeds(scenario('corridor-spur'), 3)).summary;
+        expect(spur.outcomes.escaped).toBe(3);
+        const brawl = (await runPartnerSeeds(scenario('brawl-behind'), 6)).summary;
+        expect(brawl.maxDistance).toBeLessThanOrEqual(BALANCE.allyLeashTiles);
+    });
+
     it('honors the order it is given', async () => {
         const m = await runPartnerScenario(scenario('mixed-types'), { seed: 1, tactic: 'avoid-trouble' });
         expect(m.tactic).toBe('avoid-trouble');

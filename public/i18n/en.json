@@ -446,7 +446,8 @@
             },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
-            "more": "More below"
+            "more": "More below",
+            "more_pad": "More below: scroll with the right stick"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -589,6 +590,14 @@
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
             "floors": "Floors: {{floors}}",
             "solo": "A story run is your team alone: no party, and no rescue requests."
+        },
+        "carried_money": {
+            "title": "Take {{money}} Poké into {{place}}?",
+            "body": "You are carrying {{money}} Poké, and it comes into the dungeon with you. If your team is defeated, you lose all of it. Poké in the Persian Bank stays safe.",
+            "shops": "Kecleon shops and Secret Bazaar keepers inside dungeons take it as payment. Poké you pick up on the way is spent first.",
+            "snooze": "Don't show again for 24 hours",
+            "go": "Set out",
+            "back": "Not yet"
         }
     },
     "world_map": {
@@ -1571,8 +1580,8 @@
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
-            "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in again in a moment.",
-            "reclaimed": "Claimed again! The board confirms a rescue a minute after it is claimed, so turn this one in again in a moment.",
+            "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
+            "reclaimed": "Claimed again! The guild confirms a rescue a minute after it is claimed, and it will be turned in for you as soon as it is.",
             "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
             "reclaim-title": "Your rescue claim ran out",
             "reclaim-body": "Your claim ran out before the rescue was confirmed, but {{team}}'s SOS is still open. Claim it again to keep this rescue?",
@@ -2108,7 +2117,8 @@
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week. The legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "2": "This week {{boss}} holds the summit.",
+                    "banked": "Everything you carried on that climb is waiting in storage, and the Poké you found is in your purse."
                 },
                 "none": {
                     "1": "No raid is scheduled right now. Check back soon!"
@@ -2204,9 +2214,9 @@
                         "touch": "Hold the {{button}} button on screen to turn without taking a step: you'll face the nearest enemy, and sliding the stick points you anywhere. Turning doesn't use up a turn, so face a foe before you attack."
                     },
                     "wait": {
-                        "keyboard": "Need a breather? Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn: it stops when your HP is full or an enemy comes into view.",
-                        "gamepad": "Need a breather? Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn: it stops when your HP is full or an enemy comes into view.",
-                        "touch": "Need a breather? Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn: it stops when your HP is full or an enemy comes into view."
+                        "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
                     }
                 },
                 "room": {
@@ -2732,6 +2742,12 @@
                         "4": "Wake me if anything's scary. Or pretty. Zzz…"
                     },
                     "heal": "Fwah. There. Don't tell anyone I'm nice."
+                },
+                "festival_offer": {
+                    "title": "The Lantern Festival",
+                    "body": "Jirachi says the lanterns go up over the pond at the Landing tonight. Walk down there now?",
+                    "yes": "Go to the Landing",
+                    "no": "Not yet"
                 }
             },
             "sea": {
@@ -3533,6 +3549,24 @@
                         "rascal-chase": "Team Rascal's trail is still warm.",
                         "skyreach-bell": "Chime is still waiting under the bell.",
                         "where": "Start it from the Story tab at the Dungeon Gate."
+                    },
+                    "next": {
+                        "boss": "Next: {{dungeon}}. A scene waits on its deepest floor.",
+                        "boss-again": "Next: go back to {{dungeon}}. A scene waits on its deepest floor, even though you have cleared it before.",
+                        "floor": "Next: {{dungeon}}, floor {{floor}}. A scene waits there.",
+                        "square": "Next: a scene is waiting in Pokémon Square.",
+                        "landing": "Next: a scene is waiting down at the Landing.",
+                        "grounds": "Next: a scene is waiting on the Guild Grounds.",
+                        "town": "Next: a scene is waiting in town.",
+                        "festival": "Next: the Lantern Festival. Head to the pond down at the Landing.",
+                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond on the next game day. A new day starts at 2:00 AM New York time.",
+                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
+                        "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
+                        "dusk": "Next: the story picks up at dusk.",
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                    },
+                    "unlock": {
+                        "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
                     }
                 }
             },
@@ -4645,6 +4679,7 @@
                 "pending": "Guild Register: {{count}} still to file. Your Pokémon are playable either way. The next sync files them.",
                 "pending_retry": "Guild Register: {{count}} still to file, next try at {{time}}. Your Pokémon are playable either way.",
                 "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
+                "already_filed": "The Guild Register already holds another Pokémon in this one's place, so its pending registration has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },
@@ -4675,7 +4710,8 @@
             "hint": {
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
-                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box."
+                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box.",
+                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -4711,7 +4747,11 @@
                 "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
-                "free_refused_leader": "Make another Pokémon leader first"
+                "free_refused_leader": "Make another Pokémon leader first",
+                "favorite": "Favorite",
+                "favorite_hint": "Stars it and puts it first in the box",
+                "unfavorite": "Remove favorite",
+                "unfavorite_hint": "Takes the star off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4757,7 +4797,8 @@
                 "clear": "Clear filters",
                 "toggle": "Filters",
                 "toggle_active": "Filters ({{count}})",
-                "panel_label": "Roster filters"
+                "panel_label": "Roster filters",
+                "favorites": "Favorites"
             },
             "sort": {
                 "registered-first": "Registered first",
@@ -4819,7 +4860,8 @@
                 "unselected": "not selected",
                 "open_slot": "Open party slot ({{slot}})",
                 "join": ", ",
-                "homeless": "needs a home in {{camp}}"
+                "homeless": "needs a home in {{camp}}",
+                "favorite": "favorite"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -4860,7 +4902,9 @@
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back.",
                 "named": "{{species}} is now called {{name}}.",
-                "unnamed": "{{name}} is called {{species}} again."
+                "unnamed": "{{name}} is called {{species}} again.",
+                "favorite_on": "{{name}} is a favorite now.",
+                "favorite_off": "{{name}} is no longer a favorite."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4883,7 +4927,8 @@
                 "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
                 "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
                 "go": "Feed {{count}}"
-            }
+            },
+            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it."
         },
         "yard": {
             "dialog": {
@@ -7215,6 +7260,12 @@
                 "conditions-none": "No status conditions",
                 "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
                 "host-note": "👑 The host is the teammate whose game referees this floor. There is no host in town.",
+                "mesh": {
+                    "heading": "Not connected to this device",
+                    "line": "In the party through {{via}}, but not linked to you yet. Trying again…",
+                    "gave-up": "In the party through {{via}}, but this device cannot reach them. Send a report so we can see why.",
+                    "someone": "a teammate"
+                },
                 "report": {
                     "copy": "Copy connection report",
                     "preparing": "Preparing report…",
@@ -7738,6 +7789,10 @@
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms"
+            },
+            "tabs": {
+                "label": "Settings sections",
+                "help": "Help"
             }
         },
         "issueReport": {
@@ -8165,6 +8220,8 @@
         "storage": {
             "back": "Back",
             "slots": "{{count}} slots",
+            "stacks": "Stacks up to {{max}}",
+            "no-stack": "Does not stack",
             "locked": "Locked",
             "on-loan": "{{count}} on loan at {{team}}",
             "actions-label": "What to do with {{item}}",
@@ -8297,7 +8354,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "buyback_qty": "{{count}} to buy back"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -8452,12 +8510,14 @@
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
-                "emotes": "Emotes"
+                "emotes": "Emotes",
+                "buyback": "Buy back"
             },
             "list": {
                 "sell": "Items you can sell",
                 "shelf": "{{shelf}} shelf",
-                "stock": "{{shop}} stock"
+                "stock": "{{shop}} stock",
+                "buyback": "Items you sold here today"
             },
             "emotes": {
                 "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
@@ -8466,7 +8526,9 @@
             "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
-                "sell_aria": "Sell {{item}} for {{price}} Poké"
+                "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "buyback": "Buy back",
+                "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
             "sell_empty": {
                 "tms": "You have no TMs to sell.",
@@ -8476,7 +8538,11 @@
             "notice": {
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
-                "sold": "Sold {{item}} for {{price}} Poké."
+                "sold": "Sold {{item}} for {{price}} Poké.",
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
             }
         },
         "dungeon": {
@@ -9195,7 +9261,8 @@
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "forget": "It already knows four. What should it forget to make room for {{move}}?",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
@@ -9211,6 +9278,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
                 "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
@@ -9261,6 +9332,7 @@
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",
                 "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
                 "skip": "Don't learn {{move}}"
@@ -9339,9 +9411,9 @@
                 "level": "Speed level {{level}}",
                 "half": "Acts every other turn.",
                 "normal": "Acts once per turn.",
-                "double": "Acts twice per turn: the extra turn is movement only.",
-                "triple": "Acts three times per turn: the extra turns are movement only.",
-                "quad": "Acts four times per turn: the extra turns are movement only."
+                "double": "Acts twice per turn, and either action can be an attack, an item or a step.",
+                "triple": "Acts three times per turn, and any of them can be an attack, an item or a step.",
+                "quad": "Acts four times per turn, and any of them can be an attack, an item or a step."
             },
             "modifiers": {
                 "none": "Nothing is affecting this Pokémon right now."
@@ -9360,7 +9432,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Blocks {{status}}.",
                 "recruit": "Recruit chance +{{percent}}%.",
-                "xp": "+{{amount}} XP for every point of damage taken.",
+                "xp": "Each hit it takes earns EXP equal to the damage.",
+                "xp-times": "Each hit it takes earns {{amount}} EXP for every point of damage.",
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
@@ -17187,12 +17260,12 @@
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
             "need-special-item": "You need a special item for that evolution.",
-            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself. An item or Ribbon the Pokémon holds counts as one in your bag.",
             "need-item-line": "→ {{into}} needs:",
             "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
             "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
             "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
-            "have-none": "(none in your bag)",
+            "have-none": "(you have none)",
             "have-bag": "({{count}} in your bag)",
             "have-storage": "({{count}} in storage: take one out to your bag)",
             "where": "Where to find one:",
@@ -17205,7 +17278,10 @@
                 "counter": "The Kecleon Shop in town, on some days",
                 "import": "Kecleon Imports at the Post, on some days",
                 "none": "No dungeon, box or shop gives one yet."
-            }
+            },
+            "cost-held": "(the {{item}} it holds)",
+            "have-held": "(it holds one)",
+            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17264,7 +17340,10 @@
                 "holds": "holding the {{item}}",
                 "holds_nothing": "holding nothing",
                 "holds_same": "already holding the {{item}}",
-                "stuck": "its {{item}} is stuck fast"
+                "stuck": "its {{item}} is stuck fast",
+                "evolves": "with it, evolves into {{into}} at the Luminous Spring",
+                "evolves_iq": "with it, evolves into {{into}} at the Luminous Spring once its IQ reaches {{need}} (now {{iq}})",
+                "not_its_item": "does not evolve with it (its evolution takes: {{items}})"
             },
             "done": {
                 "learned": "{{name}} learned {{move}}!",
@@ -17356,6 +17435,7 @@
         "b": "B button: hold to run, or cancel",
         "x": "X button: interact or open menu",
         "y": "Y button: hold to aim without moving",
+        "y_hold_turn": "Hold: turn",
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
         "start": "Start button: toggle menu",
@@ -17613,6 +17693,7 @@
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
                 "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "escort-revived": "The escort is back on its feet. The mission goes on!",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
                 "complete": "Mission complete! Claim your reward at the bulletin board.",
@@ -17718,7 +17799,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into {{amount}} EXP!",
                 "unknown": "Nothing happens...",
                 "used": "{{name}} used the {{item}}!",
                 "ate": "{{name}} ate the {{item}}!",
@@ -17767,6 +17848,7 @@
                 "cannot-learn": "{{name}} can't learn {{move}}.",
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
                 "stuck-in-bag": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it.",
                 "not-held": "You don't have that item!",
                 "stuck-held": "The {{item}} is stuck to {{name}}! A Cleanse Orb or leaving the dungeon frees it.",
@@ -18233,12 +18315,12 @@
                 "unavailable": "The rescue could not be confirmed. Try again.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
-                "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in at the bulletin board.",
-                "reclaimed": "Claimed again! Turn this rescue in at the bulletin board to confirm it.",
+                "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
+                "reclaimed": "Claimed again! The rescue will be confirmed and turned in for you.",
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
                 "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
-                "aok-minted": "Send them the all-clear code. It is waiting on the bulletin board.",
+                "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",
                 "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue."
             },
@@ -18288,6 +18370,7 @@
             "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
             "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
             "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
+            "vitals_aria": "Your HP and Belly",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18383,12 +18466,7 @@
                 }
             },
             "leader": {
-                "aria": "{{name}}, you",
-                "exp": "EXP",
-                "exp_next": "Next",
-                "exp_max": "MAX",
-                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
-                "exp_top": "Experience: top level reached"
+                "aria": "{{name}}, you"
             },
             "moves": {
                 "aria": "Moves",
@@ -18495,7 +18573,8 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
-                "online": "Online"
+                "online": "Online",
+                "open_menu": "Open {{name}}'s menu"
             },
             "level_up": {
                 "title": "Level up!",

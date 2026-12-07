@@ -1,0 +1,143 @@
+import { TestBed } from '@angular/core/testing';
+import type { Mission } from '@singularity/pmd-contracts';
+import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
+import { rescueCodeMissionId, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import type { RescueCompletionResult, RescueJob } from '../../../dungeon/services/rescue.service';
+import { RewardSceneService } from '../../../story/services/reward-scene.service';
+import { MissionPayoutService } from './mission-payout.service';
+import { RescueTurnInService, isCompletedRescue } from './rescue-turn-in.service';
+
+const job = (id: number, extra: Partial<RescueJob> = {}): RescueJob => ({
+    id, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 2, seed: '123',
+    teamName: `Team ${id}`, leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '2026-12-06', ...extra,
+});
+const doc = (mission: Mission, status: PmdMissionDoc['status'] = 'completed') =>
+    ({ id: mission.id, status, missionJson: mission }) as unknown as PmdMissionDoc;
+const codeMission = (): Mission => ({
+    id: rescueCodeMissionId('H7K2MH7K2MH7K2MH7K2M'), kind: 'player-rescue', type: 'rescue', dungeonId: 'tiny-woods',
+    targetFloor: 2, client: 'Pikachu', target: 'Pikachu', difficulty: 1, reward: { money: 0, rp: 30, item: 'max_elixir' },
+});
+
+/**
+ * Finished rescues are turned in by themselves back in town (owner
+ * 2026-12-06): every one paid, the reward scenes back to back, nothing
+ * claimed at the board by hand.
+ */
+describe('RescueTurnInService', () => {
+    let missions: PmdMissionDoc[];
+    let order: string[];
+    const confirm = vi.fn<RescueConfirmService['confirm']>();
+    const pay = vi.fn<MissionPayoutService['pay']>();
+    const showRankUps = vi.fn<MissionPayoutService['showRankUps']>();
+    const drain = vi.fn();
+    const play = vi.fn();
+
+    function setup(): RescueTurnInService {
+        order = [];
+        confirm.mockReset();
+        pay.mockReset().mockImplementation(async (d, _m, extras) => {
+            order.push(`pay ${d.id} ${extras.bonusItem ?? '-'}`);
+            return { itemNames: [], crossed: [] };
+        });
+        showRankUps.mockReset().mockImplementation(async crossed => { order.push(`rank-ups ${crossed.length}`); });
+        drain.mockReset().mockImplementation(async () => { order.push('drain'); });
+        play.mockReset().mockImplementation(async (spec: { thankers: { species: string }[] }) => {
+            order.push(`scene ${spec.thankers.map(t => t.species).join(',')}`);
+            return { granted: true, accepted: [] };
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: SaveService, useValue: { getMissions: async () => missions } },
+                { provide: RescueConfirmService, useValue: { confirm } },
+                { provide: MissionPayoutService, useValue: { pay, showRankUps } },
+                { provide: ItemGrantService, useValue: { drain } },
+                { provide: RewardSceneService, useValue: { play } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            ],
+        });
+        return TestBed.inject(RescueTurnInService);
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('knows a finished rescue, board or code, from every other job', () => {
+        expect(isCompletedRescue(doc(rescueJobToMission(job(1))))).toBe(true);
+        expect(isCompletedRescue(doc(codeMission()))).toBe(true);
+        expect(isCompletedRescue(doc(rescueJobToMission(job(1)), 'accepted'))).toBe(false);
+        expect(isCompletedRescue(doc(rescueJobToMission(job(1)), 'claimed'))).toBe(false);
+        expect(isCompletedRescue({ id: 'daily-2026-12-06-3', status: 'completed' })).toBe(false);
+    });
+
+    it('pays every finished rescue, then plays their reward scenes back to back', async () => {
+        const turnIn = setup();
+        const board = rescueJobToMission(job(1, { leaderSpecies: 'Eevee' }));
+        const code = codeMission();
+        missions = [doc(board), doc(code), doc(rescueJobToMission(job(9)), 'accepted')];
+        confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }) });
+
+        const done = await turnIn.turnInCompleted(() => true);
+
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(1);
+        // The board rescue pays the offer the completion's own copy names.
+        expect(order).toEqual([
+            `pay ${board.id} oran_berry`,
+            `pay ${code.id} -`,
+            'drain',
+            'scene Eevee',
+            'scene Pikachu',
+            'rank-ups 0',
+        ]);
+        expect(done).toEqual([
+            { missionId: board.id, byCode: false },
+            { missionId: code.id, byCode: true },
+        ]);
+    });
+
+    it.each<[string, RescueCompletionResult]>([
+        ['too soon (the confirmer keeps asking)', { kind: 'refused', code: 'rescue-too-soon' }],
+        ['unreachable', { kind: 'unavailable' }],
+        ['withdrawn (the board words that one)', { kind: 'refused', code: 'rescue-withdrawn' }],
+    ])('leaves a board rescue the server has not confirmed, %s, completed and unpaid', async (_case, answer) => {
+        const turnIn = setup();
+        missions = [doc(rescueJobToMission(job(1)))];
+        confirm.mockResolvedValue(answer);
+        expect(await turnIn.turnInCompleted(() => true)).toEqual([]);
+        expect(pay).not.toHaveBeenCalled();
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('pays nothing and shows nothing for a job the ledger already took', async () => {
+        const turnIn = setup();
+        missions = [doc(codeMission())];
+        pay.mockResolvedValue(null);
+        expect(await turnIn.turnInCompleted(() => true)).toEqual([]);
+        expect(drain).not.toHaveBeenCalled();
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('stops showing once the visit is over; what was paid stays paid', async () => {
+        const turnIn = setup();
+        missions = [doc(codeMission())];
+        let alive = true;
+        pay.mockImplementation(async () => { alive = false; return { itemNames: [], crossed: [] }; });
+        await turnIn.turnInCompleted(() => alive);
+        expect(pay).toHaveBeenCalledTimes(1);
+        expect(play).not.toHaveBeenCalled();
+        expect(showRankUps).not.toHaveBeenCalled();
+    });
+
+    it('runs one pass at a time, so two callers never pay the same job twice', async () => {
+        const turnIn = setup();
+        missions = [doc(codeMission())];
+        pay.mockImplementation(async d => {
+            missions = missions.map(m => (m.id === d.id ? { ...m, status: 'claimed' } : m));
+            return { itemNames: [], crossed: [] };
+        });
+        await Promise.all([turnIn.turnInCompleted(() => true), turnIn.turnInCompleted(() => true)]);
+        expect(pay).toHaveBeenCalledTimes(1);
+    });
+});

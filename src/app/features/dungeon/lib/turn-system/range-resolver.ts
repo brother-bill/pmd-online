@@ -169,6 +169,21 @@ export class RangeResolver {
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
 
+        // The bodies an AREA catches inside walls it does not walk itself
+        // (`getInWallAreaTiles`): Explorers of Sky looks no further than the
+        // front tile for a wall, so a burst, a room and the floor take in a
+        // Ghost in the rock where a line and a swing do not.
+        const inWallTiles = this.getInWallAreaTiles(
+            attacker.position,
+            attacker.direction,
+            move.range,
+            reach,
+            pos => context.isWalkable(pos),
+            move.cutsCorners ?? false,
+            tiles,
+            context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
+        );
+
         // For 'floor' range there are no tiles; its bodies are read below.
         // For other ranges, check each tile for entities.
         //
@@ -180,12 +195,11 @@ export class RangeResolver {
         // so a room-wide move hit exactly ONE mon — whichever the flood-fill
         // happened to reach first.
         const piercing = move.range.includes('piercing');
-        // A target INSIDE a wall (Ghost phasing) is reached only by an
-        // attacker that could stand in that wall too: two Ghosts side by
-        // side in the rock hit each other, a grounded attacker at the wall's
-        // face does not. The tile walks already stop where `reach` does;
-        // this guards the room flood and the floor read below, which
-        // enumerate bodies past it.
+        // A target INSIDE a wall (Ghost phasing) is reached by a LINE or the
+        // front tile only when the attacker could stand in that wall too:
+        // two Ghosts side by side in the rock hit each other, a grounded
+        // attacker swinging at the wall's face does not. An area reaches it
+        // either way (`inWallTiles` above, the floor read below).
         const targets: DungeonEntity[] = [];
         // The `floor` range: the floor is not a tile list, so its bodies
         // come from the board. Two kinds of move use it this way: the team
@@ -194,11 +208,12 @@ export class RangeResolver {
         // Trick Room, target `all`) are resolved before anyone asks for
         // targets, so they get nothing here.
         //
-        // The same exclusions as the tiles below: a body inside a wall (a
-        // Ghost phasing) is out of reach unless the user could stand in that
-        // wall too, and a calm shopkeeper is out of reach for everyone,
-        // being no one's foe or teammate until the shop turns. Confusion is not
-        // read: it misaims a swing, and a floor move has no aim to miss.
+        // A body inside a wall (a Ghost phasing) is on the floor like any
+        // other: EoS's floor range takes every Pokémon on it, with no room
+        // or terrain test (dec7 pass). A calm shopkeeper is out of reach for
+        // everyone, being no one's foe or teammate until the shop turns.
+        // Confusion is not read: it misaims a swing, and a floor move has no
+        // aim to miss.
         if (move.range === 'floor' && FLOOR_BODY_TARGETS.has(move.target)) {
             for (const entity of context.getAllCombatants?.() ?? []) {
                 if (
@@ -206,7 +221,6 @@ export class RangeResolver {
                     entity.stats.hp > 0 &&
                     !isNeutralToAi(entity) &&
                     this.matchesTarget(attacker, entity, move.target) &&
-                    reach(entity.position) &&
                     !hiddenFromMove(entity, moveName)
                 ) {
                     targets.push(entity);
@@ -224,6 +238,17 @@ export class RangeResolver {
             ) {
                 targets.push(entity);
                 if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
+            }
+        }
+        for (const tile of inWallTiles) {
+            const entity = context.getEntityAt(tile);
+            if (
+                entity &&
+                entity.id !== attacker.id &&
+                this.matchesTarget(attacker, entity, move.target, confused) &&
+                !hiddenFromMove(entity, moveName)
+            ) {
+                targets.push(entity);
             }
         }
 
@@ -288,6 +313,8 @@ export class RangeResolver {
         rows: number,
         isWalkable: (pos: GridPosition) => boolean,
         cutsCorners = false,
+        /** What the corner check reads, when it is not the tile filter. */
+        cornerOpen: (pos: GridPosition) => boolean = isWalkable,
     ): GridPosition[] {
         const idx = DIR_ORDER.indexOf(direction);
         if (idx < 0) return [];
@@ -305,7 +332,7 @@ export class RangeResolver {
                 if (!cutsCorners && dist === 1 && offset.x !== 0 && offset.y !== 0) {
                     const c1 = { x: origin.x + offset.x, y: origin.y };
                     const c2 = { x: origin.x, y: origin.y + offset.y };
-                    if (!isWalkable(c1) || !isWalkable(c2)) continue;
+                    if (!cornerOpen(c1) || !cornerOpen(c2)) continue;
                 }
 
                 if (isWalkable(pos)) {
@@ -335,8 +362,104 @@ export class RangeResolver {
     }
 
     /**
-     * Reach of a room-wide move used in a hallway (canon: 2 tiles around
-     * the user — the "room" collapses to the corridor's little pocket).
+     * The WALL tiles an area move reaches, whose bodies it hits although
+     * the attacker could not stand there (dec7 pass, owner-approved
+     * 2026-12-06: "non-wall Pokémon usually cannot hit wall-dwellers, but
+     * it may depend on the move").
+     *
+     * It does depend on the move, in Explorers of Sky's
+     * `BuildMoveTargetList` (pmdsky-debug overlay29; decompiled in
+     * vinzmyko/pmd-eos-battle-visuals, `move_target_resolution.md`). Only
+     * the front range asks whether the attacker could attack into the tile
+     * (`CanAttackInDirection`), and straight throws stop at the first wall
+     * (`itemThrowPath`). Every area range picks its bodies with no terrain
+     * test at all: front-and-sides its three tiles, nearby its eight, room
+     * every Pokémon inside the room's bounds (or, from a corridor, within
+     * the 2-tile pocket), floor every Pokémon on it. So a Ghost in the
+     * rock beside you shrugs off Tackle and Psywave but not Thunderbolt,
+     * Discharge, Growl or Perish Song, which is how a grounded team gets at one.
+     *
+     *  - `around-N`: every wall tile within N.
+     *  - `front-1-wide`, `front-area`: the arc's wall tiles, behind the
+     *    same corner check the arc's open tiles have.
+     *  - `room`: every wall tile touching the room the flood found (the
+     *    bordering ring a room move covers). From a corridor or the rock,
+     *    the wall tiles touching the walked pocket and within
+     *    `HALLWAY_ROOM_REACH`, so a body deeper in the rock, behind the
+     *    corridor's face, stays out like the corridor beyond it (#2433).
+     *  - lines, the front tile and the user: none.
+     *
+     * `areaTiles` is what `getTargetTiles` returned for the same move, so a
+     * room's ring is drawn round the room the flood actually found. Tiles
+     * the attacker reaches anyway (a Ghost's own walls) come back here too;
+     * `findTargetsInRange` never visits them twice because the open walk
+     * already stopped short of them only when they were out of `reach`.
+     */
+    static getInWallAreaTiles(
+        origin: GridPosition,
+        direction: Direction8,
+        range: PMDMoveRange,
+        reach: (pos: GridPosition) => boolean,
+        isOpen: (pos: GridPosition) => boolean,
+        cutsCorners: boolean,
+        areaTiles: readonly GridPosition[],
+        getRoomIndex?: (pos: GridPosition) => number,
+    ): GridPosition[] {
+        // Out of the attacker's own reach: what the open walk left out.
+        const sealed = (pos: GridPosition) => !isOpen(pos) && !reach(pos);
+        switch (range) {
+            case 'around-1':
+                return this.getAroundTiles(origin, 1, sealed);
+            case 'around-2':
+                return this.getAroundTiles(origin, 2, sealed);
+            case 'front-1-wide':
+                return this.getFrontWideTiles(origin, direction, 1, sealed, cutsCorners, reach);
+            case 'front-area':
+                return this.getFrontWideTiles(origin, direction, 2, sealed, cutsCorners, reach);
+            case 'room':
+                return this.getRoomWallTiles(origin, sealed, areaTiles, getRoomIndex);
+            default:
+                return [];
+        }
+    }
+
+    /** `getInWallAreaTiles`'s room ring, or its corridor pocket. */
+    private static getRoomWallTiles(
+        origin: GridPosition,
+        sealed: (pos: GridPosition) => boolean,
+        areaTiles: readonly GridPosition[],
+        getRoomIndex?: (pos: GridPosition) => number,
+    ): GridPosition[] {
+        const HALLWAY = 0xff;
+        // The same test `getRoomTiles` makes: no room index means the whole
+        // flood is the room. From a hallway the ring is held to the pocket's
+        // own 2 tiles.
+        const inHallway = !!getRoomIndex && getRoomIndex(origin) === HALLWAY;
+        const inPocket = (pos: GridPosition) =>
+            !inHallway || chebyshev(pos, origin) <= RangeResolver.HALLWAY_ROOM_REACH;
+        const ring: GridPosition[] = [];
+        const seen = new Set<string>();
+        for (const tile of [origin, ...areaTiles]) {
+            for (const offset of ALL_OFFSETS) {
+                const next = { x: tile.x + offset.x, y: tile.y + offset.y };
+                const key = `${next.x},${next.y}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (sealed(next) && inPocket(next)) ring.push(next);
+            }
+        }
+        return ring;
+    }
+
+    /**
+     * Reach of a room-wide move used in a hallway. Explorers of Sky
+     * (`IsPositionActuallyInSight`, pmdsky-debug): from a hallway, a body is
+     * in sight when it is within the floor's visibility range of the user,
+     * 2 tiles on every floor this game has, whatever it stands on. So the
+     * pocket takes in the room tiles at a corridor's mouth too, not only
+     * the corridor. What it does not take is a body behind a wall (doc 83
+     * §5.2): the pocket is walked, 8-way, over ground the user could stand
+     * on, so a parallel corridor two tiles away through the rock is out.
      */
     private static readonly HALLWAY_ROOM_REACH = 2;
 
@@ -362,8 +485,8 @@ export class RangeResolver {
                 tiles.push(current);
             }
 
-            // In a hallway the "room" is just the user's immediate pocket —
-            // canonical reach is 2 tiles, not the whole corridor
+            // In a hallway the "room" is the user's immediate pocket: 2
+            // tiles, not the whole corridor.
             if (inHallway && depth >= RangeResolver.HALLWAY_ROOM_REACH) continue;
 
             for (const offset of ALL_OFFSETS) {
@@ -373,14 +496,12 @@ export class RangeResolver {
                 visited.add(key);
                 if (!isWalkable(next)) continue;
 
-                // Constrain flood-fill to the same room
-                if (getRoomIndex) {
-                    const nextRoom = getRoomIndex(next);
-                    // In a room: only include tiles with the same room index
-                    if (!inHallway && nextRoom !== originRoom) continue;
-                    // In a hallway: only include nearby hallway tiles
-                    if (inHallway && nextRoom !== HALLWAY) continue;
-                }
+                // In a room: only the tiles with the same room index, so a
+                // move from a room's edge does not run on into the corridor
+                // (EoS checks the room's bounds). In a hallway the depth
+                // bound above is the whole rule, and a room tile inside it
+                // is in reach (EoS: within 2 tiles, whatever the tile).
+                if (getRoomIndex && !inHallway && getRoomIndex(next) !== originRoom) continue;
 
                 queue.push({ pos: next, depth: depth + 1 });
             }

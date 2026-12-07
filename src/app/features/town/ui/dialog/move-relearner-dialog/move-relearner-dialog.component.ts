@@ -6,6 +6,7 @@ import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, t
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
@@ -15,13 +16,20 @@ import {
     rankForRp,
     relearnableMoves,
 } from '../../../../dungeon/lib/progression';
-import { describeMove } from '../../../../../shared/lib/pokemon-data';
+import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
 
 /** Which stock the counter is showing — the two prices are its two pages. */
 type Page = 'relearn' | 'egg';
 
 /** Where the cursor is. One flat union; the hint line reads it. */
-type Step = 'member' | 'page' | 'move' | 'forget';
+type Step = 'member' | 'page' | 'move' | 'confirm' | 'forget';
+
+/** The confirm page's two rows. */
+const TEACH = 'teach';
+const OTHER = 'other';
+
+/** Each open counter's details panel gets its own DOM id. */
+let nextDetailsId = 0;
 
 /**
  * Electivire's counter on the Guild Grounds — the move relearner and the
@@ -51,8 +59,14 @@ type Step = 'member' | 'page' | 'move' | 'forget';
  * ## Keyboard, pad and reader
  *
  * Every page is one `lib-game-menu`: roving tabindex (ONE Tab stop), arrows
- * + Home/End + typeahead from `@angular/aria`, the d-pad and A/B from
- * `LibGamepadService`, and Enter/Space through the focused row's own click.
+ * + Home/End + typeahead from `@angular/aria`, and Enter/Space through the
+ * focused row's own click. The list is the dialog's arrow owner
+ * (`data-pmd-arrow-owner`): `DialogService` forwards the d-pad to it as
+ * arrow keys and A clicks the focused row, so the menu's own pad actions
+ * are off (one press, one move). Before 2026-12-07 it was not, and the
+ * dialog's walk, which skips the menu's `tabindex="-1"` rows, took every
+ * Down from the first row straight to Back: no other row could be reached
+ * by the arrow keys. Left/Right hand focus back to that walk (`onListKey`).
  * A move the player cannot take (already known, or beyond the purse) is
  * `disabled` on the option rather than missing from it, and the reason rides
  * the row's own label — a price you cannot pay is information, and a row
@@ -61,22 +75,55 @@ type Step = 'member' | 'page' | 'move' | 'forget';
  * The keep-4 flow is the game's existing one, asked here instead of in a
  * dungeon: a full moveset means picking what to forget, and backing out of
  * that page charges nothing.
+ *
+ * ## What a move does, before it is paid for
+ *
+ * A player spent 2000 Poké on egg moves without knowing what they did
+ * (Discord pass dec7, owner-approved 2026-12-06). So every page that names a
+ * move draws `app-move-details` beside the list (type, category, power,
+ * accuracy, PP, range, targets and the effect): the row under the cursor on
+ * the stock and the keep-4 pages, the chosen move on the confirm page. It is
+ * a polite live region, the main menu's description strip's rule, so a
+ * screen reader hears the details as the cursor moves.
+ *
+ * Picking a move from the stock never pays. It opens the CONFIRM page (the
+ * move's details, then Teach it for the price, or Choose another), because a
+ * tap or a pad's A on a row is also how a touch player would first see
+ * that row: with the purchase on the pick, the only way to read a move was
+ * to buy it.
  */
 @Component({
     selector: 'app-move-relearner-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent, MoveDetailsComponent],
+    host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
             <p class="hint">{{ hint() }}</p>
 
-            <lib-game-menu
-                [options]="options()"
-                [ariaLabel]="hint()"
-                (selected)="onSelected($event)"
-                (back)="goBack()" />
+            <div class="counter" [class.with-details]="shownMove() !== null">
+                <!-- The list owns Up/Down (the dialog's walk stands down and
+                     forwards the d-pad to it as arrow keys); Left/Right hand
+                     focus back to the walk, so the pad reaches Back. -->
+                <div class="list" data-pmd-arrow-owner>
+                    <lib-game-menu
+                        [options]="options()"
+                        [ariaLabel]="hint()"
+                        [gamepadEnabled]="false"
+                        [crossAxisNav]="false"
+                        [(activeIndex)]="activeIndex"
+                        (selected)="onSelected($event)"
+                        (back)="goBack()" />
+                </div>
+
+                @if (shownMove() !== null) {
+                <div class="details" aria-live="polite" aria-atomic="true">
+                    <app-move-details [id]="detailsId" [move]="shownMove()" />
+                </div>
+                }
+            </div>
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -96,7 +143,10 @@ type Step = 'member' | 'page' | 'move' | 'forget';
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 520px;
+                /* Room for the list and the move's details side by side,
+                   bounded by the screen the pane has (a zoomed pane, so the
+                   viewport length is multiplied back down). */
+                width: min(720px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
                 max-height: calc(78dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
@@ -109,6 +159,28 @@ type Step = 'member' | 'page' | 'move' | 'forget';
                 margin: 0 0 10px;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
+            }
+
+            /* The list and the move's details side by side, the details held
+               in view while a long stock scrolls; they stack when the pane is
+               too narrow for both. */
+            .counter.with-details {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                gap: 12px;
+            }
+
+            .counter.with-details .list {
+                flex: 1 1 260px;
+                min-width: 0;
+            }
+
+            .details {
+                flex: 1 1 280px;
+                min-width: 0;
+                position: sticky;
+                top: 0;
             }
 
             .notice {
@@ -139,6 +211,7 @@ export class MoveRelearnerDialogComponent {
     protected readonly dialogRef = inject(DialogRef);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
 
     protected readonly step = signal<Step>('member');
     protected readonly notice = signal('');
@@ -151,8 +224,11 @@ export class MoveRelearnerDialogComponent {
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
     private readonly stock = signal<string[]>([]);
-    /** The move being bought, held while the keep-4 page asks what to forget. */
+    /** The move being bought, held through the confirm and keep-4 pages. */
     private readonly pending = signal('');
+    /** The menu's cursor, read for the details panel. */
+    protected readonly activeIndex = signal(0);
+    protected readonly detailsId = `relearner-move-details-${nextDetailsId++}`;
 
     protected readonly member = computed(
         () => this.party().find(entry => entry.id === this.memberId()) ?? null,
@@ -198,12 +274,37 @@ export class MoveRelearnerDialogComponent {
                 return this.pageOptions();
             case 'move':
                 return this.moveOptions();
+            case 'confirm':
+                return [
+                    {
+                        label: this.t('story.relearner.confirm.teach', { cost: this.cost() }),
+                        value: TEACH,
+                    },
+                    { label: this.t('story.relearner.confirm.other'), value: OTHER },
+                ];
             case 'forget':
                 return (this.member()?.moves ?? []).map(move => ({
                     label: move,
-                    description: describeMove(move),
                     value: move,
                 }));
+        }
+    });
+
+    /**
+     * The move the details panel shows, or null on a page that names none:
+     * the row under the cursor on the stock (a known or unaffordable move
+     * too, since reading it is free) and the keep-4 page, and the chosen
+     * move on the confirm page.
+     */
+    protected readonly shownMove = computed<string | null>(() => {
+        switch (this.step()) {
+            case 'move':
+            case 'forget':
+                return this.options()[this.activeIndex()]?.value || null;
+            case 'confirm':
+                return this.pending() || null;
+            default:
+                return null;
         }
     });
 
@@ -251,7 +352,6 @@ export class MoveRelearnerDialogComponent {
                 label: isKnown
                     ? this.t('story.relearner.move.known', { move })
                     : this.t('story.relearner.move.row', { move, cost }),
-                description: describeMove(move),
                 value: move,
                 disabled: isKnown || tooDear,
             };
@@ -277,6 +377,14 @@ export class MoveRelearnerDialogComponent {
                           base: eggMoveBaseSpecies(this.member()?.species ?? ''),
                       })
                     : this.t('story.relearner.hint.relearn');
+            case 'confirm': {
+                const member = this.member();
+                return this.t('story.relearner.hint.confirm', {
+                    name: member ? pokemonName(member) : '',
+                    move: this.pending(),
+                    cost: this.cost(),
+                });
+            }
             case 'forget':
                 return this.t('story.relearner.hint.forget', { move: this.pending() });
         }
@@ -296,7 +404,7 @@ export class MoveRelearnerDialogComponent {
             case 'member':
                 this.memberId.set(value);
                 this.notice.set('');
-                this.step.set('page');
+                this.showStep('page');
                 return;
             case 'page':
                 this.page.set(value as Page);
@@ -304,14 +412,24 @@ export class MoveRelearnerDialogComponent {
                 this.stockLoad = this.loadStock();
                 return;
             case 'move':
+                // A pick only reads the move (the class doc): the price is
+                // asked on the confirm page, under the move's details.
                 this.pending.set(value);
+                this.notice.set('');
+                this.showStep('confirm');
+                return;
+            case 'confirm':
+                if (value === OTHER) {
+                    this.backToStock();
+                    return;
+                }
                 // Keep-4 (doc 03 §5): a full moveset gives something up
                 // before it takes anything, and backing out here is free.
                 if ((this.member()?.moves.length ?? 0) >= 4) {
-                    this.step.set('forget');
+                    this.showStep('forget');
                     return;
                 }
-                void this.buy(value, null);
+                void this.buy(this.pending(), null);
                 return;
             case 'forget':
                 void this.buy(this.pending(), value);
@@ -332,7 +450,7 @@ export class MoveRelearnerDialogComponent {
         const entry = this.member();
         if (!entry) return;
         this.stock.set([]);
-        this.step.set('move');
+        this.showStep('move');
         const moves =
             this.page() === 'egg'
                 ? await eggMovesFor(entry.species)
@@ -347,15 +465,39 @@ export class MoveRelearnerDialogComponent {
                 this.dialogRef.close();
                 return;
             case 'page':
-                this.step.set('member');
+                this.showStep('member');
                 return;
             case 'move':
-                this.step.set('page');
+                this.showStep('page');
+                return;
+            case 'confirm':
+                this.backToStock();
                 return;
             case 'forget':
-                this.step.set('move');
+                this.showStep('confirm');
                 return;
         }
+    }
+
+    /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */
+    protected onListKey(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (!(event.target instanceof Element) || !event.target.closest('.list')) return;
+        event.preventDefault();
+        this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
+    }
+
+    /** A new page's menu opens on its first row. */
+    private showStep(step: Step): void {
+        this.activeIndex.set(0);
+        this.step.set(step);
+    }
+
+    /** Back to the stock, the cursor on the move that was being looked at. */
+    private backToStock(): void {
+        const index = this.stock().indexOf(this.pending());
+        this.activeIndex.set(Math.max(0, index));
+        this.step.set('move');
     }
 
     // ─── the purchase ───
@@ -379,6 +521,8 @@ export class MoveRelearnerDialogComponent {
         if (!(await this.save.spendMoney(cost))) {
             this.notice.set(this.t('story.relearner.refused.poor'));
             await this.reload();
+            // Back to the stock, where the price it cannot pay is greyed.
+            this.backToStock();
             return;
         }
 
@@ -391,7 +535,7 @@ export class MoveRelearnerDialogComponent {
                 await this.save.earnMoney(cost);
                 this.notice.set(this.t('story.relearner.refused.stale'));
                 await this.reload();
-                this.step.set('move');
+                this.backToStock();
                 return;
             }
             moves[index] = learn;
@@ -411,6 +555,6 @@ export class MoveRelearnerDialogComponent {
                 forgot: forget ?? '',
             }),
         );
-        this.step.set('move');
+        this.backToStock();
     }
 }

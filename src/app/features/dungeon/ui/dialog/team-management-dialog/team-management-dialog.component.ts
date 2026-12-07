@@ -114,8 +114,11 @@ interface MemberDetails {
     footer: string;
 }
 
-/** Registration subset of the storage shelf; the party stays visible. */
-type TeamTab = 'any' | 'registered' | 'unregistered';
+/**
+ * A subset of the storage shelf: the three registration filters, and the
+ * favorites (starred here, owner 2026-12-06). The party stays visible.
+ */
+type TeamTab = 'any' | 'registered' | 'unregistered' | 'favorites';
 
 /**
  * The strip's tabs: the three registration filters over the box, and the
@@ -167,8 +170,8 @@ interface FeedOption {
     gain: number;
 }
 
-/** The six actions a cell's menu offers, in the order the menu lists them. */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
+/** The seven actions a cell's menu offers, in the order the menu lists them. */
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'free';
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -364,10 +367,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                     <p class="hint">{{ tabHint() }}</p>
                     @if (travelOpen()) {
                     <!-- The pane says signed out and offline in its own words. -->
-                    } @else if (tab() !== 'any' && !online) {
+                    } @else if (sealTab() && !online) {
                     <!-- The community build registers nothing: no server. -->
                     <app-online-unavailable class="guest-note" [compact]="true" />
-                    } @else if (tab() !== 'any' && !signedIn()) {
+                    } @else if (sealTab() && !signedIn()) {
                     <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
@@ -696,6 +699,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
                                         [registered]="member.registered === true"
+                                        [favorite]="member.favorite === true"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
                                         [selected]="isSelected(member.id)"
                                         [anchored]="selectMode() && isAnchor(member.id)" />
@@ -733,7 +737,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                          the grid's flow, so it is neither a cell to arrow onto
                          nor a line the window has to be measured around. -->
                     @if (boxEmpty()) {
-                    <p class="box-empty">{{ t('story.register.empty') }}</p>
+                    <p class="box-empty">{{
+                        t(tab() === 'favorites' ? 'story.register.empty_favorites' : 'story.register.empty')
+                    }}</p>
                     }
                 </div>
 
@@ -1511,8 +1517,11 @@ export class TeamManagementDialogComponent {
     }
 
     protected readonly maxLevel = MAX_LEVEL;
-    /** Registration filters, also used to rebuild the grid on a change. */
-    protected readonly tabKeys = ['any', 'registered', 'unregistered'] as const;
+    /**
+     * The box's filters, also used to rebuild the grid on a change.
+     * Favorites last, so the three seal tabs keep the places players know.
+     */
+    protected readonly tabKeys = ['any', 'registered', 'unregistered', 'favorites'] as const;
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<BoardTab>[] = [
@@ -1611,7 +1620,15 @@ export class TeamManagementDialogComponent {
 
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
-    protected readonly tab = computed(() => this.store.filters().registered);
+    protected readonly tab = computed<TeamTab>(() => {
+        const filters = this.store.filters();
+        return filters.favorite === true ? 'favorites' : filters.registered;
+    });
+    /** A tab about the guild seal, which only the server can give. */
+    protected readonly sealTab = computed(() => {
+        const tab = this.tab();
+        return tab === 'registered' || tab === 'unregistered';
+    });
     protected readonly notice = signal('');
     /**
      * What the register is actually doing, in that order of usefulness.
@@ -1818,8 +1835,9 @@ export class TeamManagementDialogComponent {
     });
 
     /**
-     * The six actions: the five buttons the row used to carry, and Set
-     * free (owner 2026-12-06), which used to hide behind the footer's Select.
+     * The seven actions: the five buttons the row used to carry, the
+     * favorite star, and Set free (owner 2026-12-06), which used to hide
+     * behind the footer's Select.
      *
      * The leader's two impossible ones (it can neither promote nor rest
      * itself) are `disabled` rather than absent, the same call the ground
@@ -1898,6 +1916,21 @@ export class TeamManagementDialogComponent {
                 id: 'feed' satisfies RowAction,
                 label: this.t('story.register.menu.feed'),
                 hint: this.t('story.register.menu.feed_hint'),
+            },
+            {
+                // The star (owner 2026-12-06): favorites sort first in the
+                // box under every sort, and have a tab of their own.
+                id: 'favorite' satisfies RowAction,
+                label: this.t(
+                    member.favorite === true
+                        ? 'story.register.menu.unfavorite'
+                        : 'story.register.menu.favorite',
+                ),
+                hint: this.t(
+                    member.favorite === true
+                        ? 'story.register.menu.unfavorite_hint'
+                        : 'story.register.menu.favorite_hint',
+                ),
             },
             {
                 // Last, away from the everyday actions: the one that cannot
@@ -1998,12 +2031,14 @@ export class TeamManagementDialogComponent {
      * prefix in a template would be scanned as a key that cannot exist.
      */
     protected tabLabel(tab: TeamTab): string {
+        if (tab === 'favorites') return this.t('story.register.filter.favorites');
         return this.t(`story.register.filter.seal_${tab}`);
     }
 
     protected tabHint(): string {
         if (this.travelOpen()) return this.t('story.register.hint.travel');
         if (this.selectMode()) return this.t('story.register.free.select_hint');
+        if (this.tab() === 'favorites') return this.t('story.register.hint.favorites');
         return this.t(
             `story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`,
             PARTY_SIZE_PARAMS,
@@ -2136,9 +2171,14 @@ export class TeamManagementDialogComponent {
         }
         const leftTravel = this.travelOpen();
         this.travelOpen.set(false);
-        const registered = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
-        if (this.tab() !== registered) {
-            await this.store.patchFilters({ registered });
+        const next: TeamTab = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
+        if (this.tab() !== next) {
+            // Favorites is every seal, starred; a seal tab is every star.
+            await this.store.patchFilters(
+                next === 'favorites'
+                    ? { registered: 'any', favorite: true }
+                    : { registered: next, favorite: null },
+            );
             this.announceResults();
         }
         // A Pokémon may have been brought over or sent away meanwhile.
@@ -2686,6 +2726,7 @@ export class TeamManagementDialogComponent {
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
+        if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
         else if (member.partySlot > 0) parts.push(this.t('story.register.cell.party'));
         parts.push(
@@ -2780,7 +2821,7 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the six, on the cell the menu was opened from. The menu has
+     * One of the seven, on the cell the menu was opened from. The menu has
      * already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
@@ -2805,10 +2846,30 @@ export class TeamManagementDialogComponent {
             case 'feed':
                 this.openFeed(member);
                 break;
+            case 'favorite':
+                void this.toggleFavorite(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
         }
+    }
+
+    /**
+     * Star it, or take the star off. The box re-reads, so a new favorite
+     * moves to the front of storage (and one unstarred on the Favorites tab
+     * leaves it); the notice says which happened, in words.
+     */
+    protected async toggleFavorite(member: PmdRosterEntry): Promise<void> {
+        const favorite = member.favorite !== true;
+        if (!(await this.save.setFavorite(member.id, favorite))) return;
+        this.notice.set(
+            this.t(
+                favorite ? 'story.register.notice.favorite_on' : 'story.register.notice.favorite_off',
+                { name: this.nameOf(member) },
+            ),
+        );
+        await this.refresh();
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {

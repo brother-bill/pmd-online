@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH, type StageSetCameraConfig } from '../../config/stage-set-camera.config';
-import { StageSetCamera, type StageSetCameraOptions } from './stage-set-camera';
+import { STAGE_SET_MIN_CINEMATIC_PITCH, StageSetCamera, type StageSetCameraOptions } from './stage-set-camera';
 
 const C = STAGE_SET_CAMERA;
 const FRAME = 1 / 60;
@@ -299,6 +299,50 @@ describe('StageSetCamera — cinematic', () => {
         cam.release();
         expect(cam.isReleasing).toBe(false);
     });
+
+    describe('its pitch: a cutscene frames its cast from above (player report 2026-12-07)', () => {
+        it('eases up to the pitch it names, and the release eases back down to the player\'s', () => {
+            const cam = camera();
+            const high = C.pitch - 0.3;
+            cam.cinematic({ x: 2, z: 2, pitch: high });
+            const first = cam.step(FRAME, null);
+            // Eases, not a cut.
+            expect(first.polar).toBeLessThan(C.pitch);
+            expect(first.polar).toBeGreaterThan(high);
+            expect(run(cam, 4).polar).toBeCloseTo(high, 6);
+            // The player's own framing keeps its pitch.
+            expect(cam.goal.polar).toBe(C.pitch);
+            cam.release();
+            expect(cam.step(FRAME, null).polar).toBeLessThan(C.pitch);
+            expect(run(cam, 6).polar).toBeCloseTo(C.pitch, 9);
+        });
+
+        it('never frames lower than the player, nor past the steepest pitch a cinematic may take', () => {
+            const cam = camera();
+            cam.cinematic({ x: 0, z: 0, pitch: C.pitch + 0.5 });
+            expect(run(cam, 4).polar).toBe(C.pitch);
+            cam.cinematic({ x: 0, z: 0, pitch: 0 });
+            expect(run(cam, 4).polar).toBeCloseTo(STAGE_SET_MIN_CINEMATIC_PITCH, 6);
+            cam.cinematic({ x: 0, z: 0, pitch: Number.NaN });
+            expect(run(cam, 6).polar).toBeCloseTo(C.pitch, 9);
+        });
+
+        it('a cinematic that names no pitch keeps the player\'s', () => {
+            const cam = camera();
+            cam.cinematic({ x: 3, z: 3, dist: 10, stop: 2 });
+            expect(run(cam, 4).polar).toBe(C.pitch);
+        });
+
+        it('a settle mid-release leaves the pitch easing back to the player\'s', () => {
+            const cam = camera();
+            cam.cinematic({ x: 3, z: 3, pitch: 0.5 });
+            run(cam, 2);
+            cam.release();
+            cam.settleOn({ x: 0, z: 0 });
+            expect(cam.isReleasing).toBe(false);
+            expect(run(cam, 6, { x: 0, z: 0 }).polar).toBeCloseTo(C.pitch, 9);
+        });
+    });
 });
 
 describe('StageSetCamera — settleOn, the first frame on the leader (owner 2026-11-30)', () => {
@@ -350,10 +394,10 @@ describe('StageSetCamera — reduced motion snaps every ease', () => {
 
     it('snaps a cinematic and its release', () => {
         const cam = camera({ reducedMotion: true });
-        cam.cinematic({ x: 4, z: -4, dist: 9, stop: 2 });
+        cam.cinematic({ x: 4, z: -4, dist: 9, stop: 2, pitch: 0.6 });
         let pose = cam.step(FRAME, { x: 0, z: 0 });
         expect(cam.pivot).toEqual({ x: 4, z: -4 });
-        expect(pose).toEqual({ az: 0.4, polar: C.pitch, dist: 9 });
+        expect(pose).toEqual({ az: 0.4, polar: 0.6, dist: 9 });
         cam.release();
         pose = cam.step(FRAME, { x: 0, z: 0 });
         expect(cam.pivot).toEqual({ x: 0, z: 0 });
