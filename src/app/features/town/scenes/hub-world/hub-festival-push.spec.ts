@@ -18,7 +18,7 @@ import { FESTIVAL_PUSH_LINE, JIRACHI } from './jirachi-week-cutscene';
  * `hub-story-moments.spec.ts` does: a real HubWorldScene needs a Phaser game.
  */
 
-const DUE: JirachiWeekState = { played: 3, next: 4, waiting: null, finished: false, asleepOnStone: true, daysAway: 0 };
+const DUE: JirachiWeekState = { played: 3, next: 4, waiting: null, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
 const TOMORROW: JirachiWeekState = { ...DUE, waiting: 'tomorrow' };
 const PLAYED: JirachiWeekState = { ...DUE, played: 4, next: 5, waiting: 'tomorrow' };
 
