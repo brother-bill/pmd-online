@@ -1278,7 +1278,7 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
         { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
@@ -1918,7 +1918,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
+            `Every Pokémon on the team gets the experience of a knockout, whoever landed it (${percent(BALANCE.regularOnlyExpScale)} of it for a foe only regular attacks ever hurt), and a level-up can teach a move.`,
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1933,8 +1933,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
