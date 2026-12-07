@@ -413,55 +413,49 @@ export function dailyShopStock(
 }
 
 /**
- * What the green counter's food delivery after a dungeon clear draws from
- * (owner, 2026-12-04: "for Apple, Gummies and Berries"): every food and
- * berry row the daily roll may stock, in the same weights, so an Oran Berry
- * is the usual delivery and a Wonder Gummi a rare one. Grimy Food
- * stays out with its `shopWeight: 0`. Seeds, drinks and every other
- * category are the day roll's alone. The staples stay out too (2026-12-06):
- * an Apple is on the shelf every day, and a delivered row the shelf already
- * lists is never shown, so an Apple here would be a delivery wasted.
+ * One delivery after a dungeon clear (`shared/lib/records/food-restock.ts`):
+ * `BALANCE.shopFoodRestock.rows`, the same every time (owner, 2026-12-06:
+ * 2 Apples, 2 Oran Berries and 1 Elixir), each at the counter's price times
+ * `priceFactor` (`foodRestockPriceFactor`: dearer for each further delivery
+ * that day), rounded, never under the list price.
  */
-export function foodRestockCandidates(): [string, ShopPricing][] {
-    return rolledShopCandidates('items').filter(([key]) => {
-        const category = ITEM_REGISTRY[key]?.category;
-        return category === 'food' || category === 'berry';
+export function foodRestockStock(priceFactor = 1): ShopStockEntry[] {
+    const factor = Math.max(1, priceFactor);
+    return BALANCE.shopFoodRestock.rows.flatMap(({ itemKey, qty }) => {
+        const pricing = SHOP_PRICING[itemKey];
+        if (!pricing) return [];
+        return [{
+            itemKey,
+            name: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+            qty,
+            buyPrice: Math.round(pricing.buyPrice * factor),
+            sellPrice: pricing.sellPrice,
+        }];
     });
 }
 
 /**
- * One food delivery (`shared/lib/records/food-restock.ts`): a pure function
- * of the delivery's seed (`foodRestockSeed`), so reopening the counter shows
- * the same rows. Its size is one draw over `BALANCE.shopFoodRestock.sizes`,
- * where a 0 is a delivery that brought nothing. Distinct rows, weighted by
- * `shopWeight`, `BALANCE.shopFoodRestock.qty` copies each, at the counter's
- * prices.
+ * The green counter's shelf with the delivery on it: ONE cell per ware, so
+ * an Apple from the day's staples and an Apple from the delivery are one
+ * Apple cell. The day's copies sell first, at the day's price; once they are
+ * gone the cell sells the delivery's, at its price. A delivered ware the day
+ * does not list comes after the day's rows, in the delivery's order.
+ * `fromDelivery` says which source the cell's next copy comes from.
  */
-export function foodRestockStock(seed: number): ShopStockEntry[] {
-    const rng = mulberry32(seed);
-    const sizes = BALANCE.shopFoodRestock.sizes;
-    const size = sizes[Math.floor(rng() * sizes.length)];
-    const candidates = foodRestockCandidates();
-    const stock: ShopStockEntry[] = [];
-    const picked = new Set<string>();
-    while (stock.length < size && picked.size < candidates.length) {
-        const pool = candidates.filter(([key]) => !picked.has(key));
-        let roll = rng() * pool.reduce((sum, [, p]) => sum + p.shopWeight, 0);
-        for (const [key, pricing] of pool) {
-            roll -= pricing.shopWeight;
-            if (roll > 0) continue;
-            picked.add(key);
-            stock.push({
-                itemKey: key,
-                name: ITEM_CONFIGS[key]?.name ?? key,
-                qty: stockQty(key, BALANCE.shopFoodRestock.qty),
-                buyPrice: pricing.buyPrice,
-                sellPrice: pricing.sellPrice,
-            });
-            break;
-        }
-    }
-    return stock;
+export function shelfWithDelivery(
+    day: readonly ShopStockEntry[],
+    delivery: readonly ShopStockEntry[],
+): (ShopStockEntry & { fromDelivery: boolean })[] {
+    const delivered = new Map(delivery.map(row => [row.itemKey, row]));
+    const onShelf = new Set(day.map(row => row.itemKey));
+    const shelved = day.map(row => {
+        const extra = delivered.get(row.itemKey);
+        if (!extra || extra.qty <= 0) return { ...row, fromDelivery: false };
+        if (row.qty > 0) return { ...row, qty: row.qty + extra.qty, fromDelivery: false };
+        return { ...extra, fromDelivery: true };
+    });
+    const added = delivery.filter(row => !onShelf.has(row.itemKey)).map(row => ({ ...row, fromDelivery: true }));
+    return [...shelved, ...added];
 }
 
 /**

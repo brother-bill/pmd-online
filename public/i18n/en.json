@@ -8322,8 +8322,9 @@
                 "done": "{{keeper}}: “Fresh stock just arrived!”"
             },
             "food": {
-                "delivered": "{{keeper}}: “Fresh food came in after your last dungeon: {{items}}.”",
-                "empty": "{{keeper}}: “No fresh food came in after your last dungeon, friend. Better luck after the next one!”",
+                "delivered": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}.”",
+                "deliveredMarkup": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}. Another delivery today, so it costs {{percent}}% more. Prices go back down with tomorrow’s restock!”",
+                "markup": "{{percent}}% over the usual price until tomorrow’s restock",
                 "row": "Delivered after your last dungeon"
             },
             "wardrobe": {

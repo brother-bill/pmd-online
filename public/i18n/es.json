@@ -6584,8 +6584,9 @@
                 "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
             "food": {
-                "delivered": "{{keeper}}: «Llegó comida fresca después de tu última mazmorra: {{items}}.»",
-                "empty": "{{keeper}}: «No llegó comida fresca después de tu última mazmorra, amigo. ¡Más suerte la próxima!»",
+                "delivered": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}.»",
+                "deliveredMarkup": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}. Es otra entrega de hoy, así que cuesta un {{percent}} % más. ¡Los precios bajan con la reposición de mañana!»",
+                "markup": "Un {{percent}} % más caro hasta la reposición de mañana",
                 "row": "Llegó después de tu última mazmorra"
             },
             "wardrobe": {
