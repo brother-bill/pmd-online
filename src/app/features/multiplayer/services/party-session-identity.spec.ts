@@ -86,6 +86,10 @@ describe('party presence — a leader change re-announces the identity', () => {
     } | null;
     let rankPoints: number;
     let teamName: string;
+    /** The profile's settings bag, where the Town look's roster id lives. */
+    let settings: Record<string, string>;
+    /** The roster row that id names (Chansey's Town look, owner 2026-12-06). */
+    let townLook: { id: string; species: string; level: number; shiny?: boolean } | null;
     /** `SaveService.profileChanges`: the doc now, then after every write. */
     let profile$: BehaviorSubject<{ teamName: string; rankPoints: number; money?: number }>;
 
@@ -93,6 +97,8 @@ describe('party presence — a leader change re-announces the identity', () => {
         leader = { species: 'Pikachu', level: 12 };
         rankPoints = 0;
         teamName = 'Team';
+        settings = {};
+        townLook = null;
         profile$ = new BehaviorSubject({ teamName, rankPoints });
         TestBed.configureTestingModule({
             providers: [
@@ -100,9 +106,10 @@ describe('party presence — a leader change re-announces the identity', () => {
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => profile$,
-                        getProfile: async () => ({ teamName, rankPoints }),
+                        getProfile: async () => ({ teamName, rankPoints, settings }),
                         // Read live: the roster is what a leader switch moves.
                         getLeader: async () => leader,
+                        getTownLook: async () => ({ leader, look: townLook ?? leader }),
                     },
                 },
             ],
@@ -210,6 +217,39 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(seen()?.tm).toBe('');
+    });
+
+    it('draws the Town look in town and the leader in a dungeon; level and seal stay the leader\'s', async () => {
+        leader = { species: 'Charizard', level: 40, registered: true };
+        settings = { townLook: 'eevee' };
+        townLook = { id: 'eevee', species: 'Eevee', level: 3, shiny: true };
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        // In town: the look's body and coat, the leader's numbers.
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        expect(seen()).toMatchObject({ species: 'Eevee', shiny: 1, level: 40, vf: 1 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Eevee', shiny: 1 });
+
+        // Through the dungeon door: the leader that fights.
+        sender.updateLocalStatus({ location: 'dungeon', floor: 1 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Charizard', shiny: 0, level: 40 });
+        // A leader switch re-announced mid-run keeps the dungeon's body.
+        await sender.reannounceIdentity();
+        expect(sender.localPresence().species).toBe('Charizard');
+
+        // And back into town: the look again.
+        sender.updateLocalStatus({ location: 'hub', floor: 0 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Eevee', shiny: 1 });
+
+        // Ending the look (Chansey clears the setting) re-dresses us as the leader.
+        settings = {};
+        townLook = null;
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Charizard', shiny: 0 });
     });
 
     it('re-announces immediately rather than waiting out the heartbeat', async () => {

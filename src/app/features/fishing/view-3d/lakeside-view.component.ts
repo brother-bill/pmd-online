@@ -1446,7 +1446,8 @@ export class LakesideViewComponent {
     /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
     private async showLeader(): Promise<void> {
         try {
-            const leader = await this.save.getLeader();
+            // The pond is town: the Town look, the leader unless one is set.
+            const leader = (await this.save.getTownLook()).look;
             if (!leader) return;
             await this.scene?.showLeader({ dexId: String(leader.dexNo), shiny: leader.shiny });
         } catch (error) {
