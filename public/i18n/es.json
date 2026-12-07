@@ -6587,7 +6587,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "buyback_qty": "{{count}} para recomprar"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -6742,12 +6743,14 @@
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
-                "emotes": "Gestos"
+                "emotes": "Gestos",
+                "buyback": "Recomprar"
             },
             "list": {
                 "sell": "Objetos que puedes vender",
                 "shelf": "Estante: {{shelf}}",
-                "stock": "Existencias: {{shop}}"
+                "stock": "Existencias: {{shop}}",
+                "buyback": "Objetos que has vendido aquí hoy"
             },
             "emotes": {
                 "empty": "{{keeper}}: «¡Ya me has comprado todos los gestos que tengo! Busca el resto en el dojo, el estanque o tu jardín.»"
@@ -6756,7 +6759,9 @@
             "haggler": "{{keeper}}: «¡Vaya ojo para regatear! ¡Precios especiales, amigo!»",
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
-                "sell_aria": "Vender {{item}} por {{price}} Pokés"
+                "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "buyback": "Recomprar",
+                "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
             "sell_empty": {
                 "tms": "No tienes MT que vender.",
@@ -6766,7 +6771,11 @@
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
-                "sold": "Has vendido: {{item}} por {{price}} Pokés."
+                "sold": "Has vendido: {{item}} por {{price}} Pokés.",
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
             }
         },
         "dungeon": {
@@ -7546,6 +7555,7 @@
                 "label": "Aprender un movimiento nuevo",
                 "title": "¿Aprender {{move}}?",
                 "body": "{{species}} quiere aprender {{move}}, pero ya conoce 4 movimientos. ¿Cuál olvida?",
+                "body-home": "Fuera de la Sima, {{species}} ya conoce 4 movimientos. Para conservar {{move}} después de la Sima, ¿cuál olvida?",
                 "forget": "Olvidar {{move}}",
                 "forget-aria": "Olvidar {{move}} y aprender {{newMove}}",
                 "skip": "No aprender {{move}}"
@@ -17411,6 +17421,7 @@
                 "cannot-learn": "{{name}} no puede aprender {{move}}.",
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
+                "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
                 "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
                 "not-held": "¡No tienes ese objeto!",
                 "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
@@ -17931,6 +17942,7 @@
             "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
             "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
             "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
+            "vitals_aria": "Tus PS y tu barriga",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -18045,12 +18057,7 @@
                 "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
-                "aria": "{{name}}, tú",
-                "exp": "EXP",
-                "exp_next": "Sig.",
-                "exp_max": "MÁX",
-                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
-                "exp_top": "Experiencia: nivel máximo alcanzado"
+                "aria": "{{name}}, tú"
             },
             "level_up": {
                 "announce": "¡{{name}} subió al nivel {{level}}! {{stats}}",
@@ -18871,6 +18878,7 @@
             },
             "locked_line": "Bloqueado: {{reason}}",
             "more": "Más abajo",
+            "more_pad": "Más abajo: desplázate con el stick derecho",
             "pick": "Elige un lugar de la lista para ver qué te espera allí.",
             "subtitle": "{{region}} · {{band}}",
             "tile": {

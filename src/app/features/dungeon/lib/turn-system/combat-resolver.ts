@@ -84,6 +84,7 @@ import {
     abilityBlocksMoveFlag,
     abilityBlocksSecondaries,
     abilityCritBonus,
+    abilityCritsPoisoned,
     abilityExtraPpCost,
     abilityIgnoresRecoil,
     abilityMaxesOffenseOnCrit,
@@ -2488,7 +2489,9 @@ export class CombatResolver {
         // (Slash, Night Slash, Stone Edge …) starts at `BALANCE.highCritRate`,
         // a sure one (Wicked Blow, Surging Strikes) at 1, which the same one
         // draw always lands. The regular attack has the flat rate.
-        const critRate = critAssured(attacker)
+        // Merciless makes every hit on a poisoned target a sure one, the
+        // same way.
+        const critRate = critAssured(attacker) || (abilityCritsPoisoned(attacker) && isPoisoned(target))
             ? 1
             : (typeless ? BALANCE.critRate : moveBaseCritRate(moveName)) +
               iqCritBonus(attacker, effectType, target.stats.types) +

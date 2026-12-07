@@ -22,7 +22,7 @@ import { enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
-import { calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
+import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
 import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { SHARE_CODE_LENGTH, generateShareCode, normalizeShareCode } from '../../shared/lib/net/share-code';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
@@ -947,11 +947,17 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         for (const species of pmdGenerations.get(9).species) {
             if (species.forme || species.num <= 0) continue;
             const abilities = eosAbilities(species.name);
-            const first = calcAbilityOf(abilities);
-            for (const name of abilities) {
-                if (name === first || !isCalcAbility(name) || PMD_ABILITY_EFFECTS[name]?.mechanic.kind !== 'smogonDamage') continue;
-                const key = `${name} after ${first}`;
-                unread.set(key, [...(unread.get(key) ?? []), species.name]);
+            // One ability per side of a hit: a second one is unread only
+            // where it acts on the side the first was chosen for.
+            for (const side of ['attacker', 'defender'] as const) {
+                const first = calcAbilityOf(abilities, side);
+                for (const name of abilities) {
+                    if (name === first || !isCalcAbility(name) || !calcAbilityActsOn(name, side)) continue;
+                    if (PMD_ABILITY_EFFECTS[name]?.mechanic.kind !== 'smogonDamage') continue;
+                    const key = `${name} after ${first}`;
+                    const names = unread.get(key) ?? [];
+                    if (!names.includes(species.name)) unread.set(key, [...names, species.name]);
+                }
             }
         }
         const sorted = (rows: [string, readonly string[]][]) => Object.fromEntries(rows.map(([key, names]) => [key, [...names].sort()]));

@@ -1694,6 +1694,12 @@ export class ItemUseHandler {
                 context.addMessage('dungeon.log.move.kept', { name: who(target) });
                 return false; // TM not consumed
         }
+        // A run copy's roster member takes the move too (the Pit), or the
+        // player keeps that member's own set and nothing is spent.
+        if (context.stageRosterTeach && !(await context.stageRosterTeach(target, move))) {
+            context.addMessage('dungeon.log.move.kept', { name: who(target) });
+            return false;
+        }
         const forget = outcome.forgot;
         if (forget) {
             // Read off the live moveset, not the one asked about: the prompt

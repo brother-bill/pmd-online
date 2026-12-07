@@ -263,10 +263,16 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(strike(inputs, r, hp, aggressor)).toBe(plain);
     });
 
-    it('reads Huge Power in the second slot too: Azumarill\'s Thick Fat does not hide it', () => {
-        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Huge Power')).toBeUndefined();
+    it("reads Azumarill's Huge Power behind Thick Fat, so the page does not list it", () => {
+        // Both abilities count (player report 2026-12-05, "Azumarill lacks
+        // Huge Power"): Thick Fat guards, and Huge Power's roll is read off
+        // either slot.
+        expect(DAMAGE_ABILITY_UNREAD.some(row => row.species.includes('Azumarill'))).toBe(false);
         const both = strike(azumarill('Thick Fat'), landed, hp, body => { body.stats.secondAbility = 'Huge Power'; });
         expect(both).toBe(strike(azumarill('Huge Power'), landed, hp, alone));
-        expect(both).toBeGreaterThan(strike(azumarill('Thick Fat'), landed, hp, alone));
+        // Sap Sipper alone is an Azumarill without Huge Power: the roll's ×1.5.
+        const ratio = both / strike(azumarill('Sap Sipper'), landed, hp, alone);
+        expect(ratio).toBeGreaterThan(1.4);
+        expect(ratio).toBeLessThan(1.6);
     });
 });

@@ -182,6 +182,12 @@ export type PMDAbilityMechanic =
     | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName }
     /** Additive crit-rate bonus on the holder's own attacks (Super Luck). */
     | { kind: 'critBoost'; bonus: number }
+    /**
+     * The holder's hits on a poisoned (or badly poisoned) target are always
+     * critical hits (Merciless). The crit is still drawn, and the armors,
+     * Critical Dodger and Lucky Chant still turn it away.
+     */
+    | { kind: 'critOnPoisoned' }
     /** Being struck by a crit slams the holder's offenses to max stage (Anger Point). */
     | { kind: 'critMaxOffense' }
     /** The holder's own recoil moves cost it nothing (Rock Head). */
@@ -563,6 +569,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Marvel Scale',
         description: 'While it has a harmful status, physical hits deal it only two-thirds of their damage.',
         mechanic: { kind: 'smogonDamage' },
+    },
+    Merciless: {
+        name: 'Merciless',
+        description: 'Every hit it lands on a poisoned Pokémon is a critical hit, unless the target is guarded against critical hits.',
+        mechanic: { kind: 'critOnPoisoned' },
     },
     Minus: {
         name: 'Minus',
