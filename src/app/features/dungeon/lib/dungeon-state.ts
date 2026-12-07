@@ -197,17 +197,18 @@ export class DungeonStateManager {
                 const state: TileState = {};
 
                 // Skip walls (terrain_type 0): a wall's f_item is a BURIED
-                // item, rolled on its own stream by `buryItems`, never here.
-                // Skip the stairs too: the generator already keeps an item
-                // off them, and this covers a tile handed in from elsewhere.
-                if (
-                    tile.terrain_flags.terrain_type !== 0 &&
-                    !tile.spawn_or_visibility_flags.f_stairs
-                ) {
+                // item, rolled on its own stream by `buryItems`, never here
+                if (tile.terrain_flags.terrain_type !== 0) {
                     // Check for items — a share of item tiles spawn as
                     // Poké piles instead (one pile = the whole DL-scaled
-                    // amount, stored in count; pickup credits run money)
-                    if (tile.spawn_or_visibility_flags.f_item) {
+                    // amount, stored in count; pickup credits run money).
+                    // Never on the stairs (#5850): the generator already
+                    // keeps an item off them, and this covers a tile handed
+                    // in from anywhere else.
+                    if (
+                        tile.spawn_or_visibility_flags.f_item &&
+                        !tile.spawn_or_visibility_flags.f_stairs
+                    ) {
                         if (gameplayRng() < MONEY_PILE_CHANCE) {
                             state.hasItem = {
                                 itemKey: POKE_MONEY_ITEM_ID,
