@@ -33,11 +33,10 @@ import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
-import { openLastRunLog } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { openTeamNameDialog } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { openTownItemUse } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
-import { isTownUsable } from '../../services/item-use/town-item-use';
+import { isTownGiveable, isTownUsable } from '../../services/item-use/town-item-use';
 import { zosmaShown } from '../../../restaurant/ui/dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
@@ -50,6 +49,11 @@ import { describeItem } from '../../../../shared/config/item-registry';
 import { describeMove } from '../../../../shared/lib/pokemon-data';
 import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
+import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
+import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -75,10 +79,10 @@ interface MenuEntry {
 
 /**
  * Which page is up. `items` and `moves` are the windowed browse pages (one
- * cursor list); `main`, `team` and `online` are short fixed pages of buttons
- * driven by `selectedIndex`, which wrap.
+ * cursor list); `main`, `team`, `online` and `friends` are short fixed pages
+ * of buttons driven by `selectedIndex`, which wrap.
  */
-type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'online';
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'online' | 'friends';
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -87,6 +91,8 @@ const PAD_ACTIONS = {
     DOWN: 'hubMenuDown',
     CONFIRM: 'hubMenuConfirm',
     BACK: 'hubMenuBack',
+    /** The Bag page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
+    SORT: 'hubMenuSort',
 } as const;
 
 /**
@@ -94,15 +100,26 @@ const PAD_ACTIONS = {
  * be skipped, so the rows are indexed by key, never by a number that would
  * shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'team', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
- * The Team page's rows after the party, in order. Your card (#4561) opens
- * the player card other players see of you, with its Edit look; it is
- * disabled where the map registered no way to (`HubMenuService.canOpenOwnCard`).
+ * The Team page's rows after the party, in order (owner 2026-12-06): the
+ * leader's Moves (a browse page whose Back lands here), the Team Log (which
+ * opens the last expedition's log from its footer) and the rename.
  */
-const TEAM_ROWS = ['card', 'teamLog', 'lastLog', 'rename'] as const;
+const TEAM_ROWS = ['moves', 'teamLog', 'rename'] as const;
+type TeamRow = (typeof TEAM_ROWS)[number];
+
+/**
+ * The Friends page's rows, in order: Your card (#4561, the player card other
+ * players see of you, with its Edit look; owner 2026-12-06 moved it here from
+ * Team), then the friends list. Your card is there only where the map
+ * registered a way to open it (`HubMenuService.canOpenOwnCard`); without it
+ * the page would be one row, so the Friends row opens the list itself.
+ */
+const FRIENDS_ROWS = ['card', 'list'] as const;
+type FriendsRow = (typeof FRIENDS_ROWS)[number];
 
 /**
  * The Reports & Connection page's rows, in order (keyed `online` inside:
@@ -112,12 +129,16 @@ const TEAM_ROWS = ['card', 'teamLog', 'lastLog', 'rename'] as const;
 const ONLINE_ROWS = ['coop', 'zosma'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
 
-/** The main-page row each sub-page was opened from — where Back lands. */
+/**
+ * The main-page row each sub-page was opened from — where Back lands. Moves
+ * is not here: it opens from the Team page, and Back lands on its row there
+ * (`goBack`).
+ */
 const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     items: 'bag',
-    moves: 'moves',
     team: 'team',
     online: 'online',
+    friends: 'friends',
 };
 
 /**
@@ -126,15 +147,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs.
  *
- * ## Seven rows, and the Register is not one of them
+ * ## Six rows, and the Register is not one of them
  *
- * Bag, Moves, Team, Reports & Connection, Friends, Wiki, Settings (doc 59
- * §3.2, regrouped 2026-10-28; Friends added 2026-12-02), and every action
- * is at most two steps from the main page.
+ * Bag, Team, Reports & Connection, Friends, Wiki, Settings (doc 59 §3.2,
+ * regrouped 2026-10-28; Friends added 2026-12-02; Moves moved into Team
+ * 2026-12-06), and every action is at most two steps from the main page,
+ * a move in the square three (Team, Moves, the move).
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
- * shows, then Your card (the player card other players see of you, with
- * its Edit look, #4561), the team's two records (the Team Log and the last
+ * shows, then the leader's Moves, the Team Log (whose footer opens the last
  * expedition's combat log) and a last row that renames the team. It is a
  * READ page. Editing the party happens only at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
@@ -149,10 +170,13 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  *
  * ## Friends, and the red count
  *
- * Friends opens the friends list (`FRIENDS_DIALOG`: the road sign's Friends
- * tab on its own, the one implementation), with requests waiting on me
- * (Accept / Decline), friends (Visit / Remove) and requests I sent. It is
- * listed signed out too, where it says friends need an account and offers
+ * Friends is a page of Your card (the player card other players see of you,
+ * with its Edit look, #4561; on the Team page until 2026-12-06) and the
+ * friends list; on a map where no card can open it is one action, so the
+ * row opens the list itself, as Reports & Connection does without Zosma.
+ * The list is `FRIENDS_DIALOG` (the road sign's Friends tab on its own, the
+ * one implementation), with requests waiting on me (Accept / Decline),
+ * friends (Visit / Remove) and requests I sent. It is listed signed out too, where it says friends need an account and offers
  * Sign in, rather than hiding (owner 2026-12-02: "some players might not
  * see it").
  *
@@ -214,8 +238,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus four and Online is two, and all three are
- * left alone: there is nothing to window. Moves use the same cursor but show the
+ * Skip), Team is the party plus three and Online and Friends are two each,
+ * and all four are left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
  * **This overlay keeps its own keyboard and pad handling, and that is not a
@@ -233,8 +257,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Two consequences of the directive owning the cursor:
  * - **The browse pages CLAMP where the fixed pages wrap.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
- *   "Up goes to the bottom" true at once (doc 29 §3.2). The main, Team and
- *   Online pages have a handful of rows, no window, and no chevrons to
+ *   "Up goes to the bottom" true at once (doc 29 §3.2). The main, Team,
+ *   Online and Friends pages have a handful of rows, no window, and no chevrons to
  *   contradict, so they still wrap.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
@@ -278,6 +302,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdBandSheetDirective,
         CountBadgeComponent,
         HudDockItemDirective,
+        BagSortButtonComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -332,16 +357,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [disabled]="bag().length === 0">
                 {{ t('story.hub_menu.bag') }}
             </button>
-            <button type="button" libGameBtn variant="ghost"
-                class="menu-item"
-                [class.selected]="selectedIndex() === row('moves')"
-                (mouseenter)="selectIndex(row('moves'))"
-                (click)="openMoves()"
-                [disabled]="!canUseMoves()">
-                {{ t('story.hub_menu.moves') }}
-            </button>
-            <!-- The party, the team's records and the rename: a page of its
-                 own (see the class docblock). The Register is Chansey's. -->
+            <!-- The party, their moves, the team's records and the rename: a
+                 page of its own (see the class docblock). The Register is
+                 Chansey's. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('team')"
@@ -358,7 +376,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openOnline()">
                 {{ t('story.hub_menu.online') }}
             </button>
-            <!-- The friends list. Listed signed out too, where it says an
+            <!-- Your card and the friends list, or the list itself where no
+                 card can open. Listed signed out too, where it says an
                  account is needed; the count is requests waiting on me. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item item-entry"
@@ -366,7 +385,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [class.selected]="selectedIndex() === row('friends')"
                 [attr.aria-label]="friendsLabel()"
                 (mouseenter)="selectIndex(row('friends'))"
-                (click)="openFriends()">
+                (click)="openFriendsPage()">
                 <span class="item-name">{{ t('story.hub_menu.friends') }}</span>
                 @if (!signedIn()) {
                 <span class="item-count friends-account">{{ t('story.hub_menu.friends_account') }}</span>
@@ -427,17 +446,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
-            <!-- Under the party: your own player card (and its Edit look),
-                 the team's records, then the rename, on the page titled by
-                 what they belong to. -->
+            <!-- Under the party: the leader's moves, the Team Log (its footer
+                 opens the last expedition's log), then the rename, on the
+                 page titled by what they belong to. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
-                data-testid="hub-menu-own-card"
-                [class.selected]="selectedIndex() === teamRow('card')"
-                [disabled]="!hubMenu.canOpenOwnCard()"
-                (mouseenter)="selectIndex(teamRow('card'))"
-                (click)="openOwnCard()">
-                {{ t('story.hub_menu.card') }}
+                data-testid="hub-menu-moves"
+                [class.selected]="selectedIndex() === teamRow('moves')"
+                (mouseenter)="selectIndex(teamRow('moves'))"
+                (click)="openMoves()"
+                [disabled]="!canUseMoves()">
+                {{ t('story.hub_menu.moves') }}
             </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
@@ -445,16 +464,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(teamRow('teamLog'))"
                 (click)="openTeamLog()">
                 {{ t('story.hub_menu.team_log') }}
-            </button>
-            <!-- The previous run's combat log, read back in town. Always
-                 offered: with no run behind it the page says so, rather than
-                 being a row that silently does nothing. -->
-            <button type="button" libGameBtn variant="ghost"
-                class="menu-item"
-                [class.selected]="selectedIndex() === teamRow('lastLog')"
-                (mouseenter)="selectIndex(teamRow('lastLog'))"
-                (click)="openLastRunLog()">
-                {{ t('story.dungeon.lastLog.open') }}
             </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
@@ -488,14 +497,48 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.zosma.menu') }}
             </button>
             }
+            } @case ('friends') {
+            <div class="menu-title">{{ t('story.hub_menu.friends') }}</div>
+            <!-- Your own player card (and its Edit look) on top, the list
+                 under it. The page exists only while a card can open
+                 (openFriendsPage), so the card row is never a dead one. -->
+            @if (hubMenu.canOpenOwnCard()) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-own-card"
+                [class.selected]="selectedIndex() === friendsRow('card')"
+                (mouseenter)="selectIndex(friendsRow('card'))"
+                (click)="openOwnCard()">
+                {{ t('story.hub_menu.card') }}
+            </button>
+            }
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item item-entry"
+                data-testid="hub-menu-friends-list"
+                [class.selected]="selectedIndex() === friendsRow('list')"
+                [attr.aria-label]="friendsLabel()"
+                (mouseenter)="selectIndex(friendsRow('list'))"
+                (click)="openFriends()">
+                <span class="item-name">{{ t('story.hub_menu.friends') }}</span>
+                @if (!signedIn()) {
+                <span class="item-count friends-account">{{ t('story.hub_menu.friends_account') }}</span>
+                } @else {
+                <app-count-badge [count]="friendRequests()" />
+                }
+            </button>
             } @case ('items') {
             <div class="menu-title">
                 {{ t('story.hub_menu.bag') }}
-                <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
-                <span class="capacity">
-                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
-                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                <span class="title-tools">
+                    <!-- Slots, not rows: 120 Oran Berries are two (doc 57 §3) -->
+                    <span class="capacity">
+                        <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
+                        <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
+                    </span>
+                    <!-- Sort (doc 85 §9 Q1): the bound key or Y, this for a pointer -->
+                    <app-bag-sort-button (sort)="sortBag()" />
                 </span>
+                <span class="sr-only" role="status">{{ sortStatus() }}</span>
             </div>
             } @case ('moves') {
             <div class="menu-title">{{ t('story.hub_menu.moves') }}</div>
@@ -554,6 +597,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 justify-content: space-between;
                 align-items: baseline;
                 gap: 12px;
+            }
+
+            /* The Bag's title strip: the slot count and Sort together at the
+               right end. In the band sheet Sort takes the sheet's 44px. */
+            .title-tools {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .sheet app-bag-sort-button {
+                --bag-sort-min-h: 44px;
             }
 
             .rank-line {
@@ -789,18 +844,25 @@ export class HubMenuComponent {
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
         ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
     );
+    protected readonly friendsRows = computed<readonly FriendsRow[]>(() =>
+        FRIENDS_ROWS.filter(key => key !== 'card' || this.hubMenu.canOpenOwnCard()),
+    );
 
     protected row(key: MainRow): number {
         return this.mainRows().indexOf(key);
     }
 
     /** A Team page row's index: after the party, which comes first. */
-    protected teamRow(key: (typeof TEAM_ROWS)[number]): number {
+    protected teamRow(key: TeamRow): number {
         return this.party().length + TEAM_ROWS.indexOf(key);
     }
 
     protected onlineRow(key: OnlineRow): number {
         return this.onlineRows().indexOf(key);
+    }
+
+    protected friendsRow(key: FriendsRow): number {
+        return this.friendsRows().indexOf(key);
     }
 
     protected readonly menuState = signal<MenuState>('closed');
@@ -822,6 +884,22 @@ export class HubMenuComponent {
     protected readonly banked = signal(0);
     /** Saved rows, sticky counts kept: a stuck pile never shares a slot. */
     protected readonly bag = signal<SlotRow[]>([]);
+    /**
+     * Sort was pressed (doc 85 §9 Q1). The saved bag keeps no order of its
+     * own (`pmdBag` is keyed by item id, so a read comes back in id order),
+     * so Sort here is how the Bag page shows the bag from then on: every
+     * later snapshot (the next open, a dialog's change) is drawn in Sort
+     * order too. This component is mounted for the whole session, so it
+     * holds until a reload.
+     */
+    private readonly bagSorted = signal(false);
+    /** The bag as the Bag page lists it: the save's order, or Sort's. */
+    protected readonly shownBag = computed(() =>
+        this.bagSorted() ? sortBagRows(this.bag(), row => row.itemId) : this.bag(),
+    );
+    /** What the last Sort said, for the page's polite live region. */
+    protected readonly sortStatus = signal('');
+    private readonly bindings = inject(InputBindingsService);
     /** The rank's slot cap, read with the bag on open. */
     protected readonly bagCap = signal(0);
     /** The Bag title's counter params — slots used, not rows. */
@@ -867,7 +945,7 @@ export class HubMenuComponent {
     /** Bag or moves, in the one row shape the windowed list renders. */
     protected readonly entries = computed<MenuEntry[]>(() => {
         if (this.menuState() === 'items') {
-            return this.bag().map(item => ({
+            return this.shownBag().map(item => ({
                 key: item.itemId,
                 label: this.getItemName(item.itemId),
                 aside: `x${item.qty}`,
@@ -893,9 +971,9 @@ export class HubMenuComponent {
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (state === 'moves') return describeMove(entry.key);
         // A usable item says so FIRST, so the 4-line box never clips the cue.
-        return isTownUsable(entry.key)
-            ? `${this.t('story.town_use.menu_hint')} ${describeItem(entry.key)}`
-            : describeItem(entry.key);
+        if (!isTownUsable(entry.key)) return describeItem(entry.key);
+        const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
+        return `${this.t(cue)} ${describeItem(entry.key)}`;
     });
 
     constructor() {
@@ -970,6 +1048,9 @@ export class HubMenuComponent {
                     case PAD_ACTIONS.BACK:
                         this.goBack();
                         break;
+                    case PAD_ACTIONS.SORT:
+                        if (this.menuState() === 'items') this.sortBag();
+                        break;
                 }
             });
 
@@ -1000,6 +1081,31 @@ export class HubMenuComponent {
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
+        // Sort's buttons are the player's binding, so a remap re-registers it
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
+        });
+    }
+
+    /**
+     * The Bag page's Sort (doc 85 §9 Q1, owner 2026-12-06): category, then
+     * registry order (`sortBagRows`). Order only: the rows, their counts and
+     * their stuck counts are the save's. The cursor stays on the item it was
+     * on, wherever that lands; a bag already in order says so instead.
+     */
+    protected sortBag(): void {
+        if (this.menuState() !== 'items') return;
+        const already = isBagSorted(this.shownBag(), row => row.itemId);
+        const list = this.list();
+        const under = this.entries()[list?.cursor() ?? 0]?.key;
+        this.bagSorted.set(true);
+        if (!already && list && under !== undefined) {
+            const at = this.shownBag().findIndex(row => row.itemId === under);
+            if (at >= 0) list.moveTo(at);
+        }
+        this.playSound(already ? 'menuSelect' : 'menuConfirm');
+        this.sortStatus.set(this.t(already ? 'story.bag.sort.already' : 'story.bag.sort.done'));
     }
 
     onGlobalKeydown(event: KeyboardEvent): void {
@@ -1020,6 +1126,14 @@ export class HubMenuComponent {
             if (event.key !== 'Escape' || !this.escapeOpens(event)) return;
             event.preventDefault();
             this.toggleMenu();
+            return;
+        }
+        // Sort, on the Bag page (doc 85 §9 Q1), from the binding its button's
+        // glyph is drawn from
+        if (this.menuState() === 'items' && !event.repeat && !acceptsTypedText(event.target)
+            && this.bindings.actionFor(event, BAG_ACTIONS)) {
+            event.preventDefault();
+            this.sortBag();
             return;
         }
         switch (event.key) {
@@ -1156,6 +1270,7 @@ export class HubMenuComponent {
 
     protected openItems(): void {
         if (this.bag().length === 0) return;
+        this.sortStatus.set('');
         this.menuState.set('items');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -1168,7 +1283,7 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    /** The Team page: the party, Your card, the Team Log, the last expedition, Rename. */
+    /** The Team page: the party, Moves, the Team Log, Rename. */
     protected openTeamPage(): void {
         this.menuState.set('team');
         this.selectedIndex.set(0);
@@ -1183,6 +1298,17 @@ export class HubMenuComponent {
     protected openOnline(): void {
         if (this.onlineRows().length === 1) return this.openPartyStatus();
         this.menuState.set('online');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
+    /**
+     * The Friends page: Your card, then the friends list. Where no card can
+     * open it would be a page of one row, so the row opens the list itself.
+     */
+    protected openFriendsPage(): void {
+        if (this.friendsRows().length === 1) return this.openFriends();
+        this.menuState.set('friends');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
     }
@@ -1227,7 +1353,8 @@ export class HubMenuComponent {
 
     /**
      * Your own player card (#4561), the card other players see of you, over
-     * your walker, with Edit look. The menu closes first, so the card is
+     * your walker, with Edit look: the Friends page's first row. The menu
+     * closes first, so the card is
      * what has the keys; a map with no way to open it never enables the row.
      * The seam hears the close at once rather than at the next change
      * detection (the effect that mirrors `menuState`): the map may put the
@@ -1245,12 +1372,6 @@ export class HubMenuComponent {
     protected openTeamLog(): void {
         this.closeMenu();
         this.dialogService.open(TeamLogDialogComponent);
-    }
-
-    /** The previous run's combat log (`LastRunLogDialogComponent`). */
-    protected openLastRunLog(): void {
-        this.closeMenu();
-        openLastRunLog(this.dialogService);
     }
 
     /**
@@ -1338,11 +1459,12 @@ export class HubMenuComponent {
         this.playSound('menuSelect');
     }
 
-    /** How many rows the fixed page on screen has (main, Team, Online). */
+    /** How many rows the fixed page on screen has (main, Team, Online, Friends). */
     private pageRowCount(): number {
         switch (this.menuState()) {
             case 'team': return this.party().length + TEAM_ROWS.length;
             case 'online': return this.onlineRows().length;
+            case 'friends': return this.friendsRows().length;
             default: return this.mainRows().length;
         }
     }
@@ -1363,7 +1485,8 @@ export class HubMenuComponent {
 
     /**
      * A row press: moves are usable, and so are a Gummi and a TM, on any
-     * Pokémon on the roster (`TownItemUseDialogComponent`). Every other bag
+     * Pokémon on the roster, and a held item is given to one to hold
+     * (`TownItemUseDialogComponent`). Every other bag
      * entry stays view-only (doc 08): it is about a run, and the info line
      * already describes it.
      */
@@ -1388,10 +1511,9 @@ export class HubMenuComponent {
         if (this.menuState() === 'main') {
             switch (this.mainRows()[this.selectedIndex()]) {
                 case 'bag': return this.openItems();
-                case 'moves': return this.openMoves();
                 case 'team': return this.openTeamPage();
                 case 'online': return this.openOnline();
-                case 'friends': return this.openFriends();
+                case 'friends': return this.openFriendsPage();
                 case 'wiki': return this.openWiki();
                 case 'skip': return this.skipTutorial();
                 case 'settings': return this.openAudioSettings();
@@ -1403,10 +1525,16 @@ export class HubMenuComponent {
             const member = this.party()[this.selectedIndex()];
             if (member) return this.openMemberStatus(member);
             switch (TEAM_ROWS[this.selectedIndex() - this.party().length]) {
-                case 'card': return this.openOwnCard();
+                case 'moves': return this.openMoves();
                 case 'teamLog': return this.openTeamLog();
-                case 'lastLog': return this.openLastRunLog();
                 case 'rename': return this.openTeamName();
+            }
+            return;
+        }
+        if (this.menuState() === 'friends') {
+            switch (this.friendsRows()[this.selectedIndex()]) {
+                case 'card': return this.openOwnCard();
+                case 'list': return this.openFriends();
             }
             return;
         }
@@ -1426,6 +1554,12 @@ export class HubMenuComponent {
 
     /** Back from a sub-page lands on the row that opened it. */
     private goBack(): void {
+        if (this.menuState() === 'moves') {
+            this.menuState.set('team');
+            this.selectedIndex.set(this.teamRow('moves'));
+            this.playSound('menuCancel');
+            return;
+        }
         const origin = PAGE_ORIGIN[this.menuState()];
         if (origin) {
             this.menuState.set('main');

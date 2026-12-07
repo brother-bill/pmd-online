@@ -15,7 +15,8 @@ import { pages as dungeonPages } from '../dungeons/page.ts';
 import { pages as movePages } from '../moves/page.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
 import { evolutionLine, requirementText } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
-import { pages, portraitAlt } from './page.ts';
+import { EVOLUTION_PATH, pages, portraitAlt } from './page.ts';
+import { pages as sectionPages } from '../wiki-sections/page.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
@@ -161,4 +162,17 @@ test('a species page links every member of its line that has a page, and names t
     }
     assert.equal(section.querySelector('strong')?.textContent, 'Charmeleon', 'the page itself is not a link');
     releaseHtml(doc);
+});
+
+test('a species page with an evolution links the evolution page, which exists (Discord #chat, 2026-12-06)', () => {
+    const site = createSiteContext([...all(), ...sectionPages()], {});
+    assert.ok(site.has(EVOLUTION_PATH), 'the wiki builds /wiki/evolution/');
+    const linked = (name: string): boolean => {
+        const doc = parseHtml(renderPage(pokemon.find(p => p.h1 === name)!, site, { stylesheet: '/s.css' }));
+        const hrefs = [...doc.querySelectorAll('section[aria-labelledby="evolution"] a')].map(a => a.getAttribute('href'));
+        releaseHtml(doc);
+        return hrefs.includes(EVOLUTION_PATH);
+    };
+    assert.ok(linked('Charmeleon'));
+    assert.equal(linked('Farfetch’d'), false, 'no evolution, no link to the evolution page');
 });

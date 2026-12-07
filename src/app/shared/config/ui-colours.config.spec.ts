@@ -180,8 +180,12 @@ describe('game button text contrast', () => {
     /** The body of a top-level rule in styles.scss. */
     const globalRule = (selector: string) =>
         new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm').exec(withoutComments(STYLES))?.[1] ?? '';
-    /** The HUD panel's buttons' resting tokens, one copy for the camera strip and the pond (owner 2026-11-20). */
-    const HUD_BTN = globalRule('.pmd-hud-btn');
+    /**
+     * The HUD panel's buttons' resting fills, one copy for the camera strip
+     * and the pond (owner 2026-11-20), and for every button in the HUD dock
+     * (owner 2026-12-06: the Friends button had lost its contrast).
+     */
+    const HUD_BTN = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(withoutComments(STYLES))?.[1] ?? '';
     const stageFill = fillOf(HUD_BTN, 'bg');
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {

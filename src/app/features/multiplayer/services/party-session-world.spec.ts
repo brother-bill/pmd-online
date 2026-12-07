@@ -16,6 +16,8 @@ import { PartyRejoinService } from './party-rejoin.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { rememberParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * `PartySessionService` holding a Zosma world room AND a party room at once
@@ -127,7 +129,7 @@ function harness() {
     };
 
     TestBed.configureTestingModule({
-        providers: [
+        providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, 
             {
                 provide: SaveService,
                 useValue: {
@@ -424,10 +426,17 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceMinGapMs);
             const worldBefore = h.worldFrames().filter(f => f['t'] === 'state').length;
             const partyBefore = h.party.sent.filter(s => s.name === 'presence').length;
-            // The square pushes every 50 ms while walking.
+            // The square pushes every 50 ms while walking. Both pacers and
+            // the sends behind them are timers and plain calls, so the walk
+            // steps the fake clock synchronously (the same 52 world and 27
+            // party sends as awaited steps). An awaited step yields a REAL
+            // macrotask turn per step and per timer it fires, ~180 here,
+            // and anything else queued in the shared worker ran inside the
+            // test's 5 s in those turns: a loaded CI run timed it out
+            // (2026-12-06) on a fake 5 s that takes ~10 ms alone.
             for (let i = 0; i < 100; i++) {
                 h.session.updateLocalStatus({ location: 'hub', x: 100 + i, y: 50, hd: 90, mv: 1 });
-                await vi.advanceTimersByTimeAsync(50);
+                vi.advanceTimersByTime(50);
             }
             const world = h.worldFrames().filter(f => f['t'] === 'state').length - worldBefore;
             const party = h.party.sent.filter(s => s.name === 'presence').length - partyBefore;

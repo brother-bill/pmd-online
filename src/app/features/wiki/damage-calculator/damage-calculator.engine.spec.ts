@@ -7,9 +7,11 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
 import { addCombatBonus, createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { STAT_TRADE_DOWN, STAT_TRADE_UP } from '../../dungeon/lib/turn-system/iq-skills';
+import { DAMAGE_ABILITY_UNREAD } from '../wiki.content';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { getPMDMove, moveBaseCritRate } from '../../../shared/lib/pokemon-data';
 import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { pushLog } from '../../../../testing/log-text';
 import { calculateMatchup, defaultInputs, type CalcInputs } from './damage-calculator';
@@ -22,10 +24,12 @@ import { calculateMatchup, defaultInputs, type CalcInputs } from './damage-calcu
  * roll — whatever the formula, the layers or the checks become.
  *
  * Pinned at `r`, every draw is `r`: the strike hits when `r` is under the
- * move's accuracy, is critical when `r` is under the critical rate (0.12),
+ * move's accuracy, is critical when `r` is under the move's critical rate
+ * (`moveBaseCritRate`: 0.12, or 0.3 for a high ratio like Karate Chop's),
  * and takes roll `⌊r × 16⌋`. So the non-critical cases use r = 0.13, 0.3,
  * 0.5 and 0.9 (rolls 2, 4, 8 and 14; the last only for a move accurate
- * enough to land it) and the critical ones r = 0.01 and 0.07 (rolls 0 and 1).
+ * enough to land it, the first only for a move at the flat rate) and the
+ * critical ones r = 0.01 and 0.07 (rolls 0 and 1).
  */
 
 const NORMAL_DRAWS = [0.13, 0.3, 0.5, 0.9];
@@ -65,8 +69,12 @@ function body(
     };
 }
 
-/** One real strike with every draw pinned at `r`: the damage the target took. */
-function strike(inputs: CalcInputs, r: number, defenderHp: number): number {
+/**
+ * One real strike with every draw pinned at `r`: the damage the target took.
+ * `tweak` changes the attacker's body after it is built, the way the game
+ * does outside the calculator's inputs (a second ability, an IQ stat skill).
+ */
+function strike(inputs: CalcInputs, r: number, defenderHp: number, tweak?: (attacker: DungeonEntity) => void): number {
     const foeAttacks = inputs.side === 'foe';
     const attackStage = 10 + inputs.attacker.stage;
     const defenseStage = 10 + inputs.defender.stage;
@@ -84,6 +92,7 @@ function strike(inputs: CalcInputs, r: number, defenderHp: number): number {
     }, { def: defenseStage, spDef: defenseStage },
     inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] : []);
     defender.stats.maxHp = defender.stats.hp = defenderHp;
+    tweak?.(attacker);
     const entities = [attacker, defender];
     const context: TurnEngineContext = {
         getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
@@ -176,7 +185,8 @@ describe('the damage calculator agrees with the combat resolver', () => {
         it(name, () => {
             const result = calculateMatchup(inputs);
             const accuracy = getPMDMove(inputs.move).accuracy / 100;
-            const draws = (inputs.critical ? CRITICAL_DRAWS : NORMAL_DRAWS).filter(r => r < accuracy);
+            const critRate = moveBaseCritRate(inputs.move);
+            const draws = (inputs.critical ? CRITICAL_DRAWS : NORMAL_DRAWS.filter(r => r >= critRate)).filter(r => r < accuracy);
             expect(draws.length).toBeGreaterThanOrEqual(2);
             for (const r of draws) {
                 const roll = Math.floor(r * 16);
@@ -202,5 +212,48 @@ describe('the damage calculator agrees with the combat resolver', () => {
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'weather'))).toBe(true);
         expect(results.map(r => r.noDamage)).toEqual(expect.arrayContaining(['absorbed']));
         expect(results.some(r => r.strikes)).toBe(true);
+    });
+});
+
+/**
+ * The Abilities page's "When boosts stack" (Discord #chat, 2026-12-05:
+ * "Huge Power + Aggressor"), held to real strikes rather than to the
+ * calculator, since two of its claims are about what the calculator's
+ * inputs leave out.
+ */
+describe('the wiki’s ability stacking, struck for real', () => {
+    const r = 0.5;
+    const hp = 999;
+    const azumarill = (ability: string, item = '', stage = 0): CalcInputs => matchup(c => {
+        c.attacker = { species: 'Azumarill', level: 40, ability, item, stage };
+        c.defender = { species: 'Geodude', level: 40, ability: 'Rock Head', item: '', stage: 0 };
+        c.move = 'Aqua Tail';
+    });
+
+    it('multiplies Huge Power, an Attack stage and a Power Band together', () => {
+        const plain = strike(azumarill('Sap Sipper'), r, hp);
+        const huge = strike(azumarill('Huge Power'), r, hp);
+        expect(huge / plain).toBeGreaterThan(1.9);
+        const staged = strike(azumarill('Huge Power', '', 2), r, hp);
+        expect(staged).toBeGreaterThan(huge);
+        expect(strike(azumarill('Huge Power', 'power_band', 2), r, hp)).toBeGreaterThan(staged);
+    });
+
+    it('leaves Aggressor and Defender out of damage: the body’s stats change, the hit does not', () => {
+        const inputs = azumarill('Huge Power');
+        const plain = strike(inputs, r, hp);
+        const aggressor = (body: DungeonEntity) => {
+            body.stats.atk = Math.round(body.stats.atk * STAT_TRADE_UP);
+            body.stats.spAtk = Math.round(body.stats.spAtk * STAT_TRADE_UP);
+            body.stats.def = Math.round(body.stats.def * STAT_TRADE_DOWN);
+        };
+        expect(strike(inputs, r, hp, aggressor)).toBe(plain);
+    });
+
+    it('reads only the first of two damage abilities, as the page says for Azumarill', () => {
+        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Huge Power')?.species).toContain('Azumarill');
+        const both = strike(azumarill('Thick Fat'), r, hp, body => { body.stats.secondAbility = 'Huge Power'; });
+        expect(both).toBe(strike(azumarill('Thick Fat'), r, hp));
+        expect(both).toBeLessThan(strike(azumarill('Huge Power'), r, hp));
     });
 });

@@ -69,12 +69,12 @@ describe('partner fight sim', () => {
     });
 
     it('measures what each scenario is about', async () => {
-        // A partner no longer casts at a target its move cannot touch
-        // (ally-move-scoring.ts): against the Ghost it swings the typeless
-        // regular attack, which the sim plays as the engine does (no PP).
+        // Normal moves into a Ghost are halved, not blocked (#5647): nothing
+        // the partner does to the Gastly is wasted, whether it swings the
+        // typeless regular attack beside it or reaches with Quick Attack.
         const immune = (await runPartnerSeeds(scenario('immune-target'), 3)).summary;
         expect(immune.duds.immune).toBe(0);
-        expect(immune.actions.regular).toBeGreaterThan(0);
+        expect(immune.actions.regular + immune.actions.damage).toBeGreaterThan(0);
         expect(immune.partnerDamageDealt).toBeGreaterThan(0);
         // The partner declines Thunder Wave on the Ground foe (#5608), and
         // since Thunder Wave took its Explorers range (the foe in front, not
@@ -120,6 +120,16 @@ describe('partner fight sim', () => {
         expect(guarded.partnerDamageTaken).toBeLessThan(baseline.partnerDamageTaken);
         expect(guarded.partnerFaintRate).toBeLessThan(baseline.partnerFaintRate);
         expect(guarded.turns).toBeLessThanOrEqual(baseline.turns * 1.05);
+    });
+
+    it('keeps a partner that lost the leader on his route (the leash, Discord pass dec7)', async () => {
+        // Before the leash the partner walked into the spur and out again
+        // until the cap (200 of 200 seeds), and brawled beside the corridor
+        // mouth while the leader walked 12 tiles off.
+        const spur = (await runPartnerSeeds(scenario('corridor-spur'), 3)).summary;
+        expect(spur.outcomes.escaped).toBe(3);
+        const brawl = (await runPartnerSeeds(scenario('brawl-behind'), 6)).summary;
+        expect(brawl.maxDistance).toBeLessThanOrEqual(BALANCE.allyLeashTiles);
     });
 
     it('honors the order it is given', async () => {

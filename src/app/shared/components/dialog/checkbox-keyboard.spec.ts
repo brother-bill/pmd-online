@@ -23,6 +23,8 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
 import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { SettingsTabMemory } from '../../../features/settings/services/settings-tab-memory';
+import type { SettingsTab } from '../../../features/settings/lib/settings-tabs';
 import { SaveSlotsService } from '../../../features/settings/services/save-slots.service';
 import { saveFileStub, saveSlotsStub } from '../../../features/settings/services/save-slots.testing';
 import { SaveFileService } from '../../../features/settings/services/save-file.service';
@@ -177,6 +179,8 @@ describe('checkbox keyboard operability', () => {
     });
 
     describe('Settings — Team Talk opt-in, Reduce motion and Always daytime', () => {
+        /** Settings opens on the tab last left this session; each test picks its rows' tab. */
+        const settingsTab = (tab: SettingsTab): void => TestBed.inject(SettingsTabMemory).last.set(tab);
         const optIn = signal(false);
         const reduceMotion = signal(false);
         const alwaysDaytime = signal(false);
@@ -228,6 +232,8 @@ describe('checkbox keyboard operability', () => {
                             setReadLogAloud: () => undefined,
                             quickSlotsInstant: quickSlotsInstant.asReadonly(),
                             setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
+                            chatUi: signal('show').asReadonly(),
+                            setChatUi: () => undefined,
                         },
                     },
                     {
@@ -245,6 +251,7 @@ describe('checkbox keyboard operability', () => {
         });
 
         it('toggles the opt-in on SPACE', async () => {
+            settingsTab('interface');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const [box] = boxes('#team-talk-toggle');
@@ -254,6 +261,7 @@ describe('checkbox keyboard operability', () => {
         });
 
         it('toggles Reduce motion on SPACE', async () => {
+            settingsTab('interface');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const [box] = boxes('#reduce-motion-toggle');
@@ -263,6 +271,7 @@ describe('checkbox keyboard operability', () => {
         });
 
         it('toggles Always daytime on SPACE through Phaser capture', async () => {
+            settingsTab('interface');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const [box] = boxes('#always-daytime-toggle');
@@ -272,6 +281,7 @@ describe('checkbox keyboard operability', () => {
         });
 
         it('toggles Quick slots use instantly on SPACE', async () => {
+            settingsTab('controls');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const [box] = boxes('#quick-slots-instant-toggle');
@@ -280,6 +290,8 @@ describe('checkbox keyboard operability', () => {
         });
 
         it('exposes checkbox role, checked state and a name', async () => {
+            // Interface holds three, Controls the fourth (Settings' tabs).
+            settingsTab('interface');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
@@ -287,21 +299,30 @@ describe('checkbox keyboard operability', () => {
                 'reduce-motion-toggle',
                 'always-daytime-toggle',
                 'team-talk-toggle',
-                'quick-slots-instant-toggle',
             ]);
             expect(found.every(box => !box.checked)).toBe(true);
             for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
             reduceMotion.set(true);
             alwaysDaytime.set(true);
-            quickSlotsInstant.set(true);
             tick();
             expect(found.every(box => box.checked)).toBe(true);
+
+            document.querySelector<HTMLButtonElement>('cdk-dialog-container [role="tab"][id$="-tab-controls"]')!.click();
+            await settle();
+            const [quick] = boxes();
+            expect(quick.id).toBe('quick-slots-instant-toggle');
+            expect(quick.checked).toBe(false);
+            expectCheckboxSemantics(quick);
+            quickSlotsInstant.set(true);
+            tick();
+            expect(quick.checked).toBe(true);
         });
 
         it('leaves the volume sliders their own arrow keys', async () => {
             // Same window-level capture, other end of it: the arrows are the
             // walker's too, and a focused range has to keep them.
+            settingsTab('audio');
             openIn(AudioSettingsDialogComponent);
             await settle();
             const slider = document.querySelector<HTMLInputElement>(

@@ -19,9 +19,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * Cancelling is one input on every device: the chip itself is a button (a
  * tap, a click, Enter on it), and Esc / pad B with the ground menu closed
  * cancel it too (`DungeonGroundMenuComponent`, which owns those bindings).
- * A cancel spends nothing and writes nothing to the combat log. It races
- * the prompt safely: whichever reaches the slot first wins (see the
- * service), so the action either runs or is cancelled, never both.
+ * Since 2026-12-06 any other input cancels it as well, a walk key or the
+ * Wait chord included (`BufferedActionCancel`). A cancel spends nothing,
+ * and the combat log says it ("… was canceled."). It races the prompt
+ * safely: whichever reaches the slot first wins (see the service), so the
+ * action either runs or is canceled, never both.
  *
  * Screen readers hear it through a polite live region that is always in the
  * DOM (a region inserted with its text is not announced): "queued" when a

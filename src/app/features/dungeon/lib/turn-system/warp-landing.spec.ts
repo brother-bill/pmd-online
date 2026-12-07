@@ -14,6 +14,7 @@ import { DungeonStateManager } from '../dungeon-state';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { TurnEngine } from './turn-engine';
+import { CombatResolver } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
 
 /**
@@ -152,6 +153,25 @@ describe('a warp never lands in a sealed region', () => {
 
         const { engine, player } = makeEngine(tiles, spawn, 'Pikachu');
         for (const at of landings(engine, player, 300)) {
+            expect(walkable.has(at.x, at.y), `${at.x},${at.y}`).toBe(true);
+        }
+    });
+
+    it('the Teleport move lands by the same rule (DL 8 seed 2, a Water-type caster)', () => {
+        // Discord #chat 2026-12-05: Teleport put the player on special
+        // tiles. The move goes through the engine's own `warpEntity`.
+        const { tiles, spawn, stairs } = realFloor(8, 2);
+        const { engine, player } = makeEngine(tiles, spawn, 'Squirtle');
+        const walkable = groundRegion(tiles.length, (x, y) => isGround(tiles, x, y), [stairs]);
+        for (let i = 0; i < 100; i++) {
+            const [result] = CombatResolver.resolve(
+                player,
+                { type: 'attack', moveName: 'Teleport', direction: player.direction },
+                engine,
+            );
+            expect(result.targetId).toBe(player.id);
+            const at = player.position;
+            expect(isWater(tiles, at), `${at.x},${at.y}`).toBe(false);
             expect(walkable.has(at.x, at.y), `${at.x},${at.y}`).toBe(true);
         }
     });

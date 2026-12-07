@@ -152,6 +152,7 @@ describe('ControlsDialogComponent', () => {
             'Home editor',
             'Home plot',
             'Menus and dialogs',
+            'The bag',
             'Home in 3D',
             'Camp in 3D',
             'Fishing',

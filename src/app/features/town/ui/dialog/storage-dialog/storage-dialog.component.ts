@@ -24,16 +24,13 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdHoverDetailDirective } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
-import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
-import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
-import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../../shared/config/item-registry';
-import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
+import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
@@ -73,14 +70,14 @@ import { injectDialogData, provideDialog } from '../../../../../core/services/di
 import type { Provider } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { openTownItemUse } from '../town-item-use-dialog/town-item-use-dialog.component';
-import { isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
+import { isTownGiveable, isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
 
 /**
- * The dialog's tabs: the two lists it moves items between, and the
- * travelling Pokémon — brobot's (doc 46 §3) and Minecraft's in one list —
- * which are not items and get their own pane.
+ * The dialog's tabs: the two lists it moves items between. The travelling
+ * Pokémon (doc 46) were a third tab here until 2026-12-06; they are
+ * Pokémon, not items, and moved to Chansey's Team Register (owner).
  */
-type StorageSide = 'bag' | 'vault' | 'travel';
+type StorageSide = 'bag' | 'vault';
 
 
 /**
@@ -177,17 +174,10 @@ function cellKey(cell: StorageCell): string {
  * half of "storage" is the register's own grid (doc 29 §6b) and the
  * residents dialog's (§6c); what is stored HERE is items.
  *
- * The one exception is the third tab, **Travelling Pokémon** (doc 46): the
- * player's Pokémon from brobot, the Twitch bot, and whether each is here or
- * there. It is not roster management — a Pokémon that is here is managed at
- * the team desk like any other — it is the counter where they check in and
- * out, which the brobot plan put at Kangaskhan's. It is its own component
- * (`TravellingPokemonPaneComponent`), rendered in place of the item grid.
- * The same tab is the counter for the Minecraft server too: one list, each
- * row badged brobot or Minecraft, with a filter between them (owner,
- * 2026-10-20 — it was a fourth tab until then). Minecraft's rows exist only
- * once api-time has said Minecraft travel is available: the dialog asks as
- * it opens and hands the pane the answer, which it then starts from.
+ * The travelling Pokémon (doc 46, brobot's and Minecraft's) were this
+ * dialog's third tab until 2026-12-06, when the owner moved them to Chansey's
+ * Team Register, where every other Pokémon is managed
+ * (`TravellingPokemonPaneComponent` is that dialog's now).
  *
  * Bag and storage take turns filling the body through Angular Aria tabs.
  * Only the active panel instantiates its grid and pager. The locked bin
@@ -257,8 +247,7 @@ function cellKey(cell: StorageCell): string {
  * The same dialog, opened with `{ scope: 'home' }` from a chest at home. It
  * is a second door onto the same `pmdStorage` rows, not a container of its
  * own: All home, Materials, Crafting and Furniture & garden subsets, the
- * home limit's and the materials shelf's counters only, no
- * travelling-Pokémon tab, and a bag side that lists and deposits only what
+ * home limit's and the materials shelf's counters only, and a bag side that lists and deposits only what
  * is kept at home (`HOME_CHEST_POOLS`). Whatever else the bag holds gets one
  * line saying it goes to Kangaskhan.
  */
@@ -297,7 +286,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
         PmdPagerDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
-        TravellingPokemonPaneComponent,
         ItemIconComponent,
         PmdItemTileComponent,
         PmdItemTileFitDirective,
@@ -367,9 +355,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 role="tabpanel"
                 [id]="strip.panelId(tab)"
                 [attr.aria-labelledby]="strip.tabId(tab)">
-                @if (tab === 'travel') {
-                <app-travelling-pokemon-pane [minecraft]="minecraftShown()" />
-                } @else {
                 <!-- The limits this side is held to (doc 57). Each counter
                      shows its numbers and is READ as a sentence: the short
                      form is aria-hidden and the long one is screen-reader
@@ -581,23 +566,23 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     </button>
                     }
                     <!-- A Gummi or a TM is used on a Pokémon from here too,
-                         either side (TownItemUseDialogComponent). After the
-                         moves, which stay the pane's first button and the
-                         F / Y shortcut. -->
+                         and a held item given to one, either side
+                         (TownItemUseDialogComponent). After the moves,
+                         which stay the pane's first button and the F / Y
+                         shortcut. -->
                     @if (usable(cell)) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action use"
                         [disabled]="movableOf(cell) <= 0"
-                        [attr.aria-label]="t('story.town_use.use-aria', { item: cell.name })"
+                        [attr.aria-label]="t(giveable(cell) ? 'story.town_use.give-aria' : 'story.town_use.use-aria', { item: cell.name })"
                         (click)="useOn(cell)">
-                        {{ t('story.town_use.use') }}
+                        {{ t(giveable(cell) ? 'story.town_use.give' : 'story.town_use.use') }}
                     </button>
                     }
                     }
                 </div>
                 </app-pmd-item-shelf>
-                }
             </div>
             } }
 
@@ -986,7 +971,6 @@ export class StorageDialogComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
-    private readonly minecraft = inject(MinecraftTransferService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly loans = inject(PlotLoansService);
@@ -1015,24 +999,8 @@ export class StorageDialogComponent {
     private readonly depositPools: readonly StoragePool[] | undefined =
         this.scope === 'home' ? HOME_CHEST_POOLS : undefined;
 
-    /**
-     * The first answer about Minecraft travel, asked as Kangaskhan's counter
-     * opens. The Travelling tab lists Minecraft's Pokémon (and offers the
-     * brobot · Minecraft filter) only while it says travel is available —
-     * linked or not — so a server without it, a signed-out player and a
-     * failed read all get brobot's list alone, never a Minecraft line that
-     * can only say "unavailable".
-     */
-    private readonly minecraftState = signal<MinecraftListState | null>(null);
-    protected readonly minecraftShown = computed(() => {
-        const state = this.minecraftState();
-        return state?.kind === 'linked' || state?.kind === 'unlinked' ? state : null;
-    });
-
-    protected readonly sides: readonly StorageSide[] =
-        this.scope === 'home' ? ['bag', 'vault'] : ['bag', 'vault', 'travel'];
+    protected readonly sides: readonly StorageSide[] = ['bag', 'vault'];
     protected readonly side = signal<StorageSide>('bag');
-    protected readonly pokemonSide = computed(() => this.side() === 'travel');
 
     /**
      * What a stored thing IS, which is not the same question as what
@@ -1047,7 +1015,7 @@ export class StorageDialogComponent {
             : ['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture'];
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
     /** The kind filter: an item tab with more than one kind to pick. */
-    protected readonly filterShown = computed(() => !this.pokemonSide() && this.kinds.length > 1);
+    protected readonly filterShown = computed(() => this.kinds.length > 1);
     /**
      * A short screen, a phone held sideways (`UI_SHORT_SCREEN_QUERY`; ticket
      * 5245, an iPhone 13 Pro at 844x390, about 844x300 with Safari's tab
@@ -1117,12 +1085,10 @@ export class StorageDialogComponent {
     }
 
     /** Labels resolved once: the strip prints strings, not keys. */
-    private readonly allTabs: readonly PmdTab<StorageSide>[] = [
+    protected readonly tabs: readonly PmdTab<StorageSide>[] = [
         { key: 'bag', label: this.t('story.storage.bag') },
         { key: 'vault', label: this.t('story.storage.vault') },
-        { key: 'travel', label: this.t('transfer.pane.tab') },
     ];
-    protected readonly tabs = this.allTabs.filter(tab => this.sides.includes(tab.key));
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);
@@ -1263,7 +1229,6 @@ export class StorageDialogComponent {
 
     /** What the active tab's grid renders, after the kind filter. */
     protected readonly cells = computed<StorageCell[]>(() => {
-        if (this.pokemonSide()) return [];
         const all =
             this.side() === 'bag'
                 ? this.bag().map(row => ({ ...row, locked: false }))
@@ -1367,9 +1332,6 @@ export class StorageDialogComponent {
 
     constructor() {
         void this.refresh();
-        if (this.scope === 'kangaskhan') {
-            void this.minecraft.list().then(state => this.minecraftState.set(state));
-        }
     }
 
     protected emptyMessage(): string {
@@ -1401,9 +1363,23 @@ export class StorageDialogComponent {
         return describeItem(itemId);
     }
 
-    /** Everything the icon cannot show, for the label and the panel. */
+    /**
+     * Everything the icon cannot show, for the label and the panel. It ends
+     * on whether the item stacks, because the bag and every storage limit
+     * count a stack of up to 99 as one and each copy of anything else as one
+     * (doc 57 §1), and nothing else on screen says which is which: Iron
+     * and Calcium looked like Apples until they cost a space apiece
+     * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
+     */
     protected cellDetail(cell: StorageCell): string {
-        return [`×${cell.qty}`, ...this.cellNotes(cell)].join(' · ');
+        return [`×${cell.qty}`, ...this.cellNotes(cell), this.stackNote(cell.itemId)].join(' · ');
+    }
+
+    /** "Stacks up to 99" or "Does not stack", in the player's language. */
+    private stackNote(itemId: string): string {
+        return isStackable(itemId)
+            ? this.t('story.storage.stacks', { max: BALANCE.itemStackCap })
+            : this.t('story.storage.no-stack');
     }
 
     /**
@@ -1567,9 +1543,14 @@ export class StorageDialogComponent {
               };
     }
 
-    /** Is this pile a Gummi or a TM, which can be used on a Pokémon here? */
+    /** Is this pile a Gummi, a TM or a held item, which can be used on (or given to) a Pokémon here? */
     protected usable(cell: StorageCell): boolean {
         return isTownUsable(cell.itemId);
+    }
+
+    /** A held item: the pane's button says Give rather than Use. */
+    protected giveable(cell: StorageCell): boolean {
+        return isTownGiveable(cell.itemId);
     }
 
     /**

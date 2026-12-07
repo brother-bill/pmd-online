@@ -1,6 +1,17 @@
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { SettingsTabMemory } from '../../../services/settings-tab-memory';
+import {
+    SETTINGS_TABS,
+    SETTINGS_TAB_LABEL_KEYS,
+    settingsLayoutFor,
+    type SettingsLayout,
+    type SettingsTab,
+} from '../../../lib/settings-tabs';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { DiscordLinkRowComponent } from './discord-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
@@ -11,7 +22,7 @@ import { DeviceClockNoticeComponent } from '../../../../../shared/components/dev
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -55,9 +66,22 @@ import { injectDialogRef, provideDialog } from '../../../../../core/services/dia
 import type { Provider } from '@angular/core';
 
 /**
- * Main menu → Settings. It opens on the account (`AccountSettingsSectionComponent`:
- * the player card, signed in or not, with Sign in / Sign out; the main menu
- * has had no Account row of its own since 2026-11-28). Every control applies live (music reacts while you
+ * Main menu → Settings. Its rows are in tabs (owner 2026-12-06: "easier to
+ * navigate than scrolling one long list"), `SETTINGS_TABS`: Account, Video,
+ * Audio, Interface (size, motion, language, full screen, read aloud, chat),
+ * Controls and Help (Unstuck, Report an issue, Credits, the build). The tabs
+ * are the shared `PmdTabStripComponent`: a rail beside the panel where the
+ * dialog has the room, a sideways-scrolling strip over it on a phone
+ * (`settingsLayoutFor`), LB/RB and Q/E from anywhere in the dialog. Only the
+ * selected tab's panel is built, and Settings opens on the tab the player
+ * last left it on this session (`SettingsTabMemory`), the first time on the
+ * account (`AccountSettingsSectionComponent`: the player card, signed in or
+ * not, with Sign in / Sign out; the main menu has had no Account row of its
+ * own since 2026-11-28). A row hidden when it does not apply (full screen,
+ * Team Talk, Unstuck, the online rows) keeps its rule inside its tab; no tab
+ * is ever left empty by one, since each has rows that always show.
+ *
+ * Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
  * UiSettingsService, Video via GraphicsSettingsService
@@ -82,6 +106,9 @@ import type { Provider } from '@angular/core';
         LibGameCheckboxDirective,
         LibGameRadioDirective,
         PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
+        PmdTabStripComponent,
         MinecraftLinkRowComponent,
         DiscordLinkRowComponent,
         SaveSlotsSectionComponent,
@@ -93,443 +120,515 @@ import type { Provider } from '@angular/core';
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
-             now interface size too — "Audio settings" named one section. -->
-        <app-pmd-dialog-frame [title]="t('common_settings')">
-            <!-- Account first (owner, 2026-11-10): signed in or not, at a
-                 glance, and first in focus order. -->
-            <app-account-settings-section />
-            <!-- Only while the server says this device's clock is off (doc 52 §8). -->
+             now interface size too — "Audio settings" named one section.
+             scroll="child": the tabs stay put and only the panel scrolls. -->
+        <app-pmd-dialog-frame [title]="t('common_settings')" scroll="child">
+            <!-- Only while the server says this device's clock is off (doc 52
+                 §8). Over the tabs rather than in one of them: it is about
+                 every tab's daily things, and it must not hide behind one. -->
             <app-device-clock-notice />
 
-            <h2 class="title controls-title">{{ t('story.settings.audio.title') }}</h2>
+            <!-- Tabs (owner 2026-12-06): a rail beside the panel where the
+                 dialog has the room, a sideways-scrolling strip over it on a
+                 phone. LB/RB and Q/E cycle them from anywhere in the dialog
+                 (PmdTabStripComponent). -->
+            <div class="settings-layout" [class.wide]="layout() === 'wide'" [attr.data-layout]="layout()">
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="settings-tabs"
+                    [tabs]="tabs()"
+                    [selected]="tab()"
+                    [orientation]="layout() === 'wide' ? 'vertical' : 'horizontal'"
+                    [overflow]="layout() === 'wide' ? 'wrap' : 'scroll'"
+                    [ariaLabel]="t('story.settings.tabs.label')"
+                    (selectedChange)="selectTab($event)" />
 
-            <div class="row">
-                <label for="vol-master">{{ t('story.settings.audio.master') }}</label>
-                <input
-                    id="vol-master"
-                    type="range"
-                    libGameRange
-                    min="0"
-                    max="100"
-                    step="5"
-                    [value]="pct(settings.master())"
-                    (input)="onMaster($event)" />
-                <span class="pct" aria-hidden="true">{{ pct(settings.master()) }}%</span>
-            </div>
-
-            <div class="row">
-                <label for="vol-music">{{ t('story.settings.audio.music') }}</label>
-                <input
-                    id="vol-music"
-                    type="range"
-                    libGameRange
-                    min="0"
-                    max="100"
-                    step="5"
-                    [value]="pct(settings.music())"
-                    (input)="onMusic($event)" />
-                <span class="pct" aria-hidden="true">{{ pct(settings.music()) }}%</span>
-            </div>
-
-            <div class="row">
-                <label for="vol-sfx">{{ t('story.settings.audio.sfx') }}</label>
-                <input
-                    id="vol-sfx"
-                    type="range"
-                    libGameRange
-                    min="0"
-                    max="100"
-                    step="5"
-                    [value]="pct(settings.sfx())"
-                    (input)="onSfx($event)" />
-                <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
-            </div>
-
-            <!-- The Stadium's audio delay (doc 72 §4), per device: a headset
-                 or a TV that plays the music late makes every arrow look
-                 early, and this holds the arrows back to match. -->
-            <div class="row">
-                <label for="rhythm-timing">{{ t('story.settings.audio.rhythmTiming') }}</label>
-                <input
-                    id="rhythm-timing"
-                    type="range"
-                    libGameRange
-                    [min]="rhythmTimingMin"
-                    [max]="rhythmTimingMax"
-                    [step]="rhythmTimingStep"
-                    [value]="rhythmCalibration.offsetMs()"
-                    [attr.aria-valuetext]="rhythmTimingText()"
-                    aria-describedby="rhythm-timing-hint"
-                    (input)="onRhythmTiming($event)" />
-                <span class="pct" aria-hidden="true">{{ rhythmTimingText() }}</span>
-            </div>
-            <p id="rhythm-timing-hint" class="chat-hint">{{ t('story.settings.audio.rhythmTimingHint') }}</p>
-
-            <h2 class="title controls-title">{{ t('story.settings.interface.title') }}</h2>
-
-            <div class="row">
-                <label for="ui-scale">{{ t('story.settings.interface.scaleLabel') }}</label>
-                <input
-                    id="ui-scale"
-                    type="range"
-                    libGameRange
-                    [min]="scaleMinPct"
-                    [max]="scaleMaxPct"
-                    [step]="scaleStepPct"
-                    [value]="scalePct()"
-                    [attr.aria-valuetext]="scaleValueText()"
-                    aria-describedby="ui-scale-hint"
-                    (input)="onUiScale($event)" />
-                <span class="pct" aria-hidden="true">{{ scalePct() }}%</span>
-            </div>
-            <p id="ui-scale-hint" class="chat-hint scale-hint">
-                {{ t('story.settings.interface.scaleHint') }}
-            </p>
-            <div class="scale-actions">
-                <button
-                    type="button"
-                    libGameBtn variant="secondary"
-                    [disabled]="scaleIsDefault()"
-                    (click)="onResetScale()">
-                    {{ t('story.settings.interface.scaleReset') }}
-                </button>
-            </div>
-            <!-- The slider announces itself natively on arrow keys; this is
-                 for the changes that are NOT a keypress on the input — the
-                 d-pad nudge DialogService dispatches, and a touch drag. -->
-            <p class="sr-only" role="status" aria-live="polite">{{ scaleAnnouncement() }}</p>
-
-            <!-- A toggle is one ngx-ui choice row: the whole row (box, words,
-                 state) is the tap target, at least 44px tall, and wears the
-                 focus ring while its box has focus. -->
-            <label libGameChoice class="toggle-row">
-                <input
-                    id="reduce-motion-toggle"
-                    type="checkbox"
-                    libGameCheckbox
-                    aria-describedby="reduce-motion-hint"
-                    [checked]="uiSettings.reduceMotion()"
-                    (change)="onReduceMotionToggle($event)" />
-                <span class="toggle-label">{{ t('story.settings.interface.motionLabel') }}</span>
-                <span class="pct" aria-hidden="true">
-                    {{
-                        uiSettings.reduceMotion()
-                            ? t('story.settings.interface.motionOn')
-                            : t('story.settings.interface.motionOff')
-                    }}
-                </span>
-            </label>
-            <p id="reduce-motion-hint" class="chat-hint">
-                {{ t('story.settings.interface.motionHint') }}
-            </p>
-
-            <label libGameChoice class="toggle-row">
-                <input
-                    id="always-daytime-toggle"
-                    type="checkbox"
-                    libGameCheckbox
-                    aria-describedby="always-daytime-hint"
-                    [checked]="uiSettings.alwaysDaytime()"
-                    (change)="onAlwaysDaytimeToggle($event)" />
-                <span class="toggle-label">{{ t('story.settings.interface.daytimeLabel') }}</span>
-                <span class="pct" aria-hidden="true">
-                    {{
-                        uiSettings.alwaysDaytime()
-                            ? t('story.settings.interface.daytimeOn')
-                            : t('story.settings.interface.daytimeOff')
-                    }}
-                </span>
-            </label>
-            <p id="always-daytime-hint" class="chat-hint">
-                {{ t('story.settings.interface.daytimeHint') }}
-            </p>
-
-            <!-- Native radios in ngx-ui choice rows, one name, one row: Tab
-                 (and Up/Down, from the rows around it) lands on the checked
-                 one, Left/Right (keys or d-pad) move the choice, Up/Down leave
-                 the row (DialogService). The label sits above an even grid,
-                 so the options line up at every width. Each name is in its
-                 own language and says so (SC 3.1.2). -->
-            <div class="choice-group">
-                <span id="language-label" class="group-label">{{ t('story.settings.language.label') }}</span>
-                <div
-                    class="choice-grid language-options"
-                    role="radiogroup"
-                    aria-labelledby="language-label"
-                    aria-describedby="language-hint">
-                    @for (language of languages; track language.code) {
-                        <label libGameChoice class="language-option" [attr.lang]="language.code">
-                            <input
-                                type="radio"
-                                libGameRadio
-                                name="pmd-language"
-                                [value]="language.code"
-                                [checked]="language.code === selectedLanguage()"
-                                (change)="onLanguage(language.code)" />
-                            <span class="language-name">{{ language.name }}</span>
-                        </label>
-                    }
-                </div>
-            </div>
-            <p id="language-hint" class="chat-hint">
-                {{ t('story.settings.language.hint') }}
-            </p>
-            <!-- Always in the DOM (and never display:none), so the sentence
-                 is announced when a pick makes a restart necessary. -->
-            <p class="language-pending" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
-            @if (languagePending()) {
-                <div class="scale-actions">
-                    <button type="button" libGameBtn variant="secondary" class="language-restart" (click)="restart()">
-                        {{ t('story.settings.language.restart') }}
-                    </button>
-                </div>
-            }
-
-            <!-- Full screen (FullscreenService), touch screens only: a desktop
-                 has its own (F11). Not in an install Android opened full
-                 screen, which this row could not leave. iPhone Safari cannot
-                 do it for a page, so there the row says to add the game to the
-                 Home Screen instead, unless it already is there. -->
-            @if (fullScreenRow() === 'toggle') {
-                <label libGameChoice class="toggle-row">
-                    <input
-                        id="full-screen-toggle"
-                        type="checkbox"
-                        libGameCheckbox
-                        aria-describedby="full-screen-hint"
-                        [checked]="fullscreen.active()"
-                        (change)="onFullScreenToggle($event)" />
-                    <span class="toggle-label">{{ t('story.settings.interface.fullScreenLabel') }}</span>
-                    <span class="pct" aria-hidden="true">
-                        {{
-                            fullscreen.active()
-                                ? t('story.settings.interface.fullScreenOn')
-                                : t('story.settings.interface.fullScreenOff')
-                        }}
-                    </span>
-                </label>
-                <p id="full-screen-hint" class="chat-hint">
-                    {{ t('story.settings.interface.fullScreenHint') }}
-                </p>
-                <!-- Always in the DOM, so the sentence is announced when the
-                     browser refuses (a controller's press is not a gesture
-                     it accepts: FullscreenService.toggle). -->
-                <p class="full-screen-refused" role="status" aria-live="polite">{{ fullScreenRefused() ? t('story.settings.interface.fullScreenRefused') : '' }}</p>
-            } @else if (fullScreenRow() === 'unsupported') {
-                <p id="full-screen-hint" class="chat-hint">
-                    {{ t('story.settings.interface.fullScreenUnsupported') }}
-                </p>
-            }
-
-            <!-- Read battle log aloud (doc 69 §6.1): native radios like the
-                 language row above, so Tab lands on the checked one and
-                 Left/Right (keys or d-pad) move the choice. -->
-            <div class="choice-group read-aloud-row">
-                <span id="read-aloud-label" class="group-label">{{ t('story.settings.interface.readAloud.label') }}</span>
-                <div
-                    class="choice-grid read-aloud-options"
-                    role="radiogroup"
-                    aria-labelledby="read-aloud-label"
-                    aria-describedby="read-aloud-hint">
-                    @for (choice of readAloudChoices; track choice.value) {
-                        <label libGameChoice>
-                            <input
-                                type="radio"
-                                libGameRadio
-                                name="pmd-read-aloud"
-                                [value]="choice.value"
-                                [checked]="choice.value === uiSettings.readLogAloud()"
-                                (change)="uiSettings.setReadLogAloud(choice.value)" />
-                            {{ t(choice.key) }}
-                        </label>
-                    }
-                </div>
-            </div>
-            <p id="read-aloud-hint" class="chat-hint">
-                {{ t('story.settings.interface.readAloud.hint') }}
-            </p>
-
-            <!-- Unstuck (moved here from the dungeon menu, owner 2026-11-03):
-                 renders only while a floor is live. -->
-            <app-unstuck-row />
-            <!-- Video (#3531): the 3D views' quality, per device. -->
-            <app-video-settings-section />
-
-            <!-- No developer rows here (owner 2026-11-14): every developer
-                 tool is in the Dev tools hub (F3, the main menu's corner, the
-                 Tab menu's Dev tools row). -->
-
-            @if (chat.chatEnabled()) {
-                <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
-                <label libGameChoice class="toggle-row">
-                    <input
-                        id="team-talk-toggle"
-                        type="checkbox"
-                        libGameCheckbox
-                        [checked]="chat.teamTalkOn()"
-                        (change)="onTeamTalkToggle($event)" />
-                    <span class="toggle-label">{{ t('story.chat.teamtalk.label') }}</span>
-                    <span class="pct" aria-hidden="true">
-                        {{ chat.teamTalkOn() ? t('story.chat.on') : t('story.chat.off') }}
-                    </span>
-                </label>
-                <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
-            }
-
-            <!-- Sign-in methods, Twitch and Minecraft all need the server: the
-                 community build (no server) has none of them, and the
-                 account section above already says why. Discord follows
-                 Minecraft: Bill's server is this server's community, so a
-                 community build does not link it either. -->
-            @if (online) {
-            <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
-            @if (auth.isSignedIn()) {
-                @if (auth.identities(); as identities) {
-                    <ul class="identity-list" aria-labelledby="signin-methods-title">
-                        @for (identity of identities; track identity.provider) {
-                            <li class="account-row">
-                                <span class="account-status">
-                                    <strong>{{ providerName(identity.provider) }}</strong>
-                                    <span class="identity-detail">{{ identity.displayName }}</span>
-                                    <span class="identity-detail">{{ identity.email }}</span>
-                                </span>
-                                <button type="button" libGameBtn variant="secondary"
-                                    [disabled]="identities.length <= 1"
-                                    [attr.aria-disabled]="accountBusy() ? 'true' : null"
-                                    [attr.aria-describedby]="identities.length <= 1 ? 'last-identity-reason' : null"
-                                    (click)="unlink(identity.provider, $event)">{{ providerText('accountMethods.unlink', identity.provider) }}</button>
-                            </li>
-                        }
-                    </ul>
-                    @if (identities.length <= 1) {
-                        <p id="last-identity-reason" class="chat-hint account-hint">{{ t('accountMethods.lastIdentity') }}</p>
-                    }
-                    @if (auth.googleLinkAvailable() && !hasProvider('google')) {
-                        <div class="account-row">
-                            <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="accountBusy() ? 'true' : null"
-                                (click)="linkGoogle()">{{ t('accountMethods.linkGoogle') }}</button>
-                        </div>
-                    }
-                } @else {
-                    <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
-                }
-            } @else {
-                <p class="chat-hint account-hint">{{ t('accountMethods.signedOut') }}</p>
-            }
-            <!-- Existing transfer linking is independent of sign-in readiness/profile loading. -->
-            <h2 class="title controls-title">{{ t('transfer.settings.title') }}</h2>
-            <div class="account-row">
-                <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
-                @if (auth.isSignedIn()) {
-                    <button type="button" libGameBtn variant="secondary" aria-describedby="twitch-status"
-                        [attr.aria-label]="t('accountMethods.linkTwitch')"
-                        [attr.aria-disabled]="accountBusy() ? 'true' : null" (click)="linkTwitch()">
-                        {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
-                    </button>
-                }
-            </div>
-            <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
-            <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
-            <app-minecraft-link-row />
-            <app-discord-link-row />
-            }
-
-            <app-save-slots-section />
-
-            <h2 class="title controls-title">{{ t('story.settings.controls.title') }}</h2>
-            <!-- When the touch deck shows (UiSettingsService.onScreenControls):
-                 native radios like Read battle log aloud. Only a touch screen
-                 has a deck, so only a touch screen is offered the row. -->
-            @if (touchDevice.isTouchDevice()) {
-                <div class="choice-group on-screen-controls-row">
-                    <span id="on-screen-controls-label" class="group-label">{{ t('story.settings.controls.onScreen.label') }}</span>
+                <app-pmd-scroll-shell class="settings-panel-shell">
                     <div
-                        class="choice-grid"
-                        role="radiogroup"
-                        aria-labelledby="on-screen-controls-label"
-                        aria-describedby="on-screen-controls-hint">
-                        @for (choice of onScreenControlsChoices; track choice.value) {
-                            <label libGameChoice>
+                        #panel
+                        class="settings-panel"
+                        appPmdDialogScroll
+                        role="tabpanel"
+                        [id]="strip.panelId(tab())"
+                        [attr.aria-labelledby]="strip.tabId(tab())"
+                        [attr.data-settings-tab]="tab()">
+                        @switch (tab()) {
+                        @case ('account') {
+                        <!-- Account first (owner, 2026-11-10): signed in or
+                             not, at a glance, and first in focus order. -->
+                        <app-account-settings-section />
+
+                        <!-- Sign-in methods, Twitch and Minecraft all need the server: the
+                             community build (no server) has none of them, and the
+                             account section at the top of this tab already says why. Discord follows
+                             Minecraft: Bill's server is this server's community, so a
+                             community build does not link it either. -->
+                        @if (online) {
+                        <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
+                        @if (auth.isSignedIn()) {
+                            @if (auth.identities(); as identities) {
+                                <ul class="identity-list" aria-labelledby="signin-methods-title">
+                                    @for (identity of identities; track identity.provider) {
+                                        <li class="account-row">
+                                            <span class="account-status">
+                                                <strong>{{ providerName(identity.provider) }}</strong>
+                                                <span class="identity-detail">{{ identity.displayName }}</span>
+                                                <span class="identity-detail">{{ identity.email }}</span>
+                                            </span>
+                                            <button type="button" libGameBtn variant="secondary"
+                                                [disabled]="identities.length <= 1"
+                                                [attr.aria-disabled]="accountBusy() ? 'true' : null"
+                                                [attr.aria-describedby]="identities.length <= 1 ? 'last-identity-reason' : null"
+                                                (click)="unlink(identity.provider, $event)">{{ providerText('accountMethods.unlink', identity.provider) }}</button>
+                                        </li>
+                                    }
+                                </ul>
+                                @if (identities.length <= 1) {
+                                    <p id="last-identity-reason" class="chat-hint account-hint">{{ t('accountMethods.lastIdentity') }}</p>
+                                }
+                                @if (auth.googleLinkAvailable() && !hasProvider('google')) {
+                                    <div class="account-row">
+                                        <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="accountBusy() ? 'true' : null"
+                                            (click)="linkGoogle()">{{ t('accountMethods.linkGoogle') }}</button>
+                                    </div>
+                                }
+                            } @else {
+                                <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
+                            }
+                        } @else {
+                            <p class="chat-hint account-hint">{{ t('accountMethods.signedOut') }}</p>
+                        }
+                        <!-- Existing transfer linking is independent of sign-in readiness/profile loading. -->
+                        <h2 class="title controls-title">{{ t('transfer.settings.title') }}</h2>
+                        <div class="account-row">
+                            <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
+                            @if (auth.isSignedIn()) {
+                                <button type="button" libGameBtn variant="secondary" aria-describedby="twitch-status"
+                                    [attr.aria-label]="t('accountMethods.linkTwitch')"
+                                    [attr.aria-disabled]="accountBusy() ? 'true' : null" (click)="linkTwitch()">
+                                    {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
+                                </button>
+                            }
+                        </div>
+                        <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
+                        <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
+                        <app-minecraft-link-row />
+                        <app-discord-link-row />
+                        }
+
+                        <app-save-slots-section />
+                        }
+                        @case ('video') {
+                        <!-- Video (#3531): the 3D views' quality, per device. -->
+                        <!-- Video (#3531): the 3D views' quality, per device. -->
+                        <app-video-settings-section />
+                        }
+                        @case ('audio') {
+                        <h2 class="title controls-title">{{ t('story.settings.audio.title') }}</h2>
+
+                        <div class="row">
+                            <label for="vol-master">{{ t('story.settings.audio.master') }}</label>
+                            <input
+                                id="vol-master"
+                                type="range"
+                                libGameRange
+                                min="0"
+                                max="100"
+                                step="5"
+                                [value]="pct(settings.master())"
+                                (input)="onMaster($event)" />
+                            <span class="pct" aria-hidden="true">{{ pct(settings.master()) }}%</span>
+                        </div>
+
+                        <div class="row">
+                            <label for="vol-music">{{ t('story.settings.audio.music') }}</label>
+                            <input
+                                id="vol-music"
+                                type="range"
+                                libGameRange
+                                min="0"
+                                max="100"
+                                step="5"
+                                [value]="pct(settings.music())"
+                                (input)="onMusic($event)" />
+                            <span class="pct" aria-hidden="true">{{ pct(settings.music()) }}%</span>
+                        </div>
+
+                        <div class="row">
+                            <label for="vol-sfx">{{ t('story.settings.audio.sfx') }}</label>
+                            <input
+                                id="vol-sfx"
+                                type="range"
+                                libGameRange
+                                min="0"
+                                max="100"
+                                step="5"
+                                [value]="pct(settings.sfx())"
+                                (input)="onSfx($event)" />
+                            <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
+                        </div>
+
+                        <!-- The Stadium's audio delay (doc 72 §4), per device: a headset
+                             or a TV that plays the music late makes every arrow look
+                             early, and this holds the arrows back to match. -->
+                        <div class="row">
+                            <label for="rhythm-timing">{{ t('story.settings.audio.rhythmTiming') }}</label>
+                            <input
+                                id="rhythm-timing"
+                                type="range"
+                                libGameRange
+                                [min]="rhythmTimingMin"
+                                [max]="rhythmTimingMax"
+                                [step]="rhythmTimingStep"
+                                [value]="rhythmCalibration.offsetMs()"
+                                [attr.aria-valuetext]="rhythmTimingText()"
+                                aria-describedby="rhythm-timing-hint"
+                                (input)="onRhythmTiming($event)" />
+                            <span class="pct" aria-hidden="true">{{ rhythmTimingText() }}</span>
+                        </div>
+                        <p id="rhythm-timing-hint" class="chat-hint">{{ t('story.settings.audio.rhythmTimingHint') }}</p>
+                        }
+                        @case ('interface') {
+                        <h2 class="title controls-title">{{ t('story.settings.interface.title') }}</h2>
+
+                        <div class="row">
+                            <label for="ui-scale">{{ t('story.settings.interface.scaleLabel') }}</label>
+                            <input
+                                id="ui-scale"
+                                type="range"
+                                libGameRange
+                                [min]="scaleMinPct"
+                                [max]="scaleMaxPct"
+                                [step]="scaleStepPct"
+                                [value]="scalePct()"
+                                [attr.aria-valuetext]="scaleValueText()"
+                                aria-describedby="ui-scale-hint"
+                                (input)="onUiScale($event)" />
+                            <span class="pct" aria-hidden="true">{{ scalePct() }}%</span>
+                        </div>
+                        <p id="ui-scale-hint" class="chat-hint scale-hint">
+                            {{ t('story.settings.interface.scaleHint') }}
+                        </p>
+                        <div class="scale-actions">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                [disabled]="scaleIsDefault()"
+                                (click)="onResetScale()">
+                                {{ t('story.settings.interface.scaleReset') }}
+                            </button>
+                        </div>
+                        <!-- The slider announces itself natively on arrow keys; this is
+                             for the changes that are NOT a keypress on the input — the
+                             d-pad nudge DialogService dispatches, and a touch drag. -->
+                        <p class="sr-only" role="status" aria-live="polite">{{ scaleAnnouncement() }}</p>
+
+                        <!-- A toggle is one ngx-ui choice row: the whole row (box, words,
+                             state) is the tap target, at least 44px tall, and wears the
+                             focus ring while its box has focus. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="reduce-motion-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="reduce-motion-hint"
+                                [checked]="uiSettings.reduceMotion()"
+                                (change)="onReduceMotionToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.interface.motionLabel') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.reduceMotion()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="reduce-motion-hint" class="chat-hint">
+                            {{ t('story.settings.interface.motionHint') }}
+                        </p>
+
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="always-daytime-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="always-daytime-hint"
+                                [checked]="uiSettings.alwaysDaytime()"
+                                (change)="onAlwaysDaytimeToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.interface.daytimeLabel') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.alwaysDaytime()
+                                        ? t('story.settings.interface.daytimeOn')
+                                        : t('story.settings.interface.daytimeOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="always-daytime-hint" class="chat-hint">
+                            {{ t('story.settings.interface.daytimeHint') }}
+                        </p>
+
+                        <!-- Native radios in ngx-ui choice rows, one name, one row: Tab
+                             (and Up/Down, from the rows around it) lands on the checked
+                             one, Left/Right (keys or d-pad) move the choice, Up/Down leave
+                             the row (DialogService). The label sits above an even grid,
+                             so the options line up at every width. Each name is in its
+                             own language and says so (SC 3.1.2). -->
+                        <div class="choice-group">
+                            <span id="language-label" class="group-label">{{ t('story.settings.language.label') }}</span>
+                            <div
+                                class="choice-grid language-options"
+                                role="radiogroup"
+                                aria-labelledby="language-label"
+                                aria-describedby="language-hint">
+                                @for (language of languages; track language.code) {
+                                    <label libGameChoice class="language-option" [attr.lang]="language.code">
+                                        <input
+                                            type="radio"
+                                            libGameRadio
+                                            name="pmd-language"
+                                            [value]="language.code"
+                                            [checked]="language.code === selectedLanguage()"
+                                            (change)="onLanguage(language.code)" />
+                                        <span class="language-name">{{ language.name }}</span>
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                        <p id="language-hint" class="chat-hint">
+                            {{ t('story.settings.language.hint') }}
+                        </p>
+                        <!-- Always in the DOM (and never display:none), so the sentence
+                             is announced when a pick makes a restart necessary. -->
+                        <p class="language-pending" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
+                        @if (languagePending()) {
+                            <div class="scale-actions">
+                                <button type="button" libGameBtn variant="secondary" class="language-restart" (click)="restart()">
+                                    {{ t('story.settings.language.restart') }}
+                                </button>
+                            </div>
+                        }
+
+                        <!-- Full screen (FullscreenService), touch screens only: a desktop
+                             has its own (F11). Not in an install Android opened full
+                             screen, which this row could not leave. iPhone Safari cannot
+                             do it for a page, so there the row says to add the game to the
+                             Home Screen instead, unless it already is there. -->
+                        @if (fullScreenRow() === 'toggle') {
+                            <label libGameChoice class="toggle-row">
                                 <input
-                                    type="radio"
-                                    libGameRadio
-                                    name="pmd-on-screen-controls"
-                                    [value]="choice.value"
-                                    [checked]="choice.value === uiSettings.onScreenControls()"
-                                    (change)="onOnScreenControls(choice.value)" />
-                                {{ t(choice.key) }}
+                                    id="full-screen-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    aria-describedby="full-screen-hint"
+                                    [checked]="fullscreen.active()"
+                                    (change)="onFullScreenToggle($event)" />
+                                <span class="toggle-label">{{ t('story.settings.interface.fullScreenLabel') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{
+                                        fullscreen.active()
+                                            ? t('story.settings.interface.fullScreenOn')
+                                            : t('story.settings.interface.fullScreenOff')
+                                    }}
+                                </span>
                             </label>
+                            <p id="full-screen-hint" class="chat-hint">
+                                {{ t('story.settings.interface.fullScreenHint') }}
+                            </p>
+                            <!-- Always in the DOM, so the sentence is announced when the
+                                 browser refuses (a controller's press is not a gesture
+                                 it accepts: FullscreenService.toggle). -->
+                            <p class="full-screen-refused" role="status" aria-live="polite">{{ fullScreenRefused() ? t('story.settings.interface.fullScreenRefused') : '' }}</p>
+                        } @else if (fullScreenRow() === 'unsupported') {
+                            <p id="full-screen-hint" class="chat-hint">
+                                {{ t('story.settings.interface.fullScreenUnsupported') }}
+                            </p>
+                        }
+
+                        <!-- Read battle log aloud (doc 69 §6.1): native radios like the
+                             language row above, so Tab lands on the checked one and
+                             Left/Right (keys or d-pad) move the choice. -->
+                        <div class="choice-group read-aloud-row">
+                            <span id="read-aloud-label" class="group-label">{{ t('story.settings.interface.readAloud.label') }}</span>
+                            <div
+                                class="choice-grid read-aloud-options"
+                                role="radiogroup"
+                                aria-labelledby="read-aloud-label"
+                                aria-describedby="read-aloud-hint">
+                                @for (choice of readAloudChoices; track choice.value) {
+                                    <label libGameChoice>
+                                        <input
+                                            type="radio"
+                                            libGameRadio
+                                            name="pmd-read-aloud"
+                                            [value]="choice.value"
+                                            [checked]="choice.value === uiSettings.readLogAloud()"
+                                            (change)="uiSettings.setReadLogAloud(choice.value)" />
+                                        {{ t(choice.key) }}
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                        <p id="read-aloud-hint" class="chat-hint">
+                            {{ t('story.settings.interface.readAloud.hint') }}
+                        </p>
+
+                        <!-- Chat: Show or Hide (owner 2026-12-06), for every player, chat
+                             unlocked or not: Hide takes the dungeon's battle log too
+                             (the log is the chat widget), and that log shows from the
+                             first floor. Native radios like Read aloud above. -->
+                        <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
+                        <div class="choice-group chat-ui-row">
+                            <span id="chat-ui-label" class="group-label">{{ t('story.chat.ui.label') }}</span>
+                            <div
+                                class="choice-grid chat-ui-options"
+                                role="radiogroup"
+                                aria-labelledby="chat-ui-label"
+                                aria-describedby="chat-ui-hint">
+                                @for (choice of chatUiChoices; track choice.value) {
+                                    <label libGameChoice>
+                                        <input
+                                            type="radio"
+                                            libGameRadio
+                                            name="pmd-chat-ui"
+                                            [value]="choice.value"
+                                            [checked]="choice.value === uiSettings.chatUi()"
+                                            (change)="uiSettings.setChatUi(choice.value)" />
+                                        {{ t(choice.key) }}
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                        <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
+
+                        <!-- Team Talk only while there is a chat to talk in: unlocked,
+                             and shown. -->
+                        @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
+                            <label libGameChoice class="toggle-row">
+                                <input
+                                    id="team-talk-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    [checked]="chat.teamTalkOn()"
+                                    (change)="onTeamTalkToggle($event)" />
+                                <span class="toggle-label">{{ t('story.chat.teamtalk.label') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{ chat.teamTalkOn() ? t('story.chat.on') : t('story.chat.off') }}
+                                </span>
+                            </label>
+                            <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                        }
+                        }
+                        @case ('controls') {
+                        <h2 class="title controls-title">{{ t('story.settings.controls.title') }}</h2>
+                        <!-- When the touch deck shows (UiSettingsService.onScreenControls):
+                             native radios like Read battle log aloud. Only a touch screen
+                             has a deck, so only a touch screen is offered the row. -->
+                        @if (touchDevice.isTouchDevice()) {
+                            <div class="choice-group on-screen-controls-row">
+                                <span id="on-screen-controls-label" class="group-label">{{ t('story.settings.controls.onScreen.label') }}</span>
+                                <div
+                                    class="choice-grid"
+                                    role="radiogroup"
+                                    aria-labelledby="on-screen-controls-label"
+                                    aria-describedby="on-screen-controls-hint">
+                                    @for (choice of onScreenControlsChoices; track choice.value) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-on-screen-controls"
+                                                [value]="choice.value"
+                                                [checked]="choice.value === uiSettings.onScreenControls()"
+                                                (change)="onOnScreenControls(choice.value)" />
+                                            {{ t(choice.key) }}
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="on-screen-controls-hint" class="chat-hint">
+                                {{ t('story.settings.controls.onScreen.hint') }}
+                            </p>
+                        }
+                        <!-- A dungeon HUD quick slot opens the stack's action list by
+                             default; on, it uses the stack in one press (owner report
+                             2026-12-04). Any device: Shift+1-8, a click and a tap all
+                             reach the slots. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="quick-slots-instant-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="quick-slots-instant-hint"
+                                [checked]="uiSettings.quickSlotsInstant()"
+                                (change)="onQuickSlotsInstantToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.quickSlotsInstant.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.quickSlotsInstant()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="quick-slots-instant-hint" class="chat-hint">
+                            {{ t('story.settings.controls.quickSlotsInstant.hint') }}
+                        </p>
+                        <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
+                            @for (row of controlReference; track row.label) {
+                                <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
+                            }
+                        </ul>
+                        <!-- The remap screen, opened over this dialog like the issue
+                             report (Help), so closing it comes back here. -->
+                        <div class="report-row">
+                            <button type="button" libGameBtn variant="secondary" class="change-controls" (click)="openControls()">
+                                {{ t('story.settings.controls.change') }}
+                            </button>
+                        </div>
+                        }
+                        @case ('help') {
+                        <!-- No developer rows anywhere in Settings (owner
+                             2026-11-14): every developer tool is in the Dev
+                             tools hub (F3, the main menu's corner, the Tab
+                             menu's Dev tools row). -->
+                        <!-- Unstuck (moved here from the dungeon menu, owner 2026-11-03):
+                             renders only while a floor is live. -->
+                        <app-unstuck-row />
+
+                        <!-- Doc 51 §6: the player's issue report, opened over this
+                             dialog so closing it still leads back to where they were. -->
+                        <div class="report-row">
+                            <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
+                                {{ t('story.issueReport.open') }}
+                            </button>
+                        </div>
+
+                        <!-- Who made the game and everything it is built from, stacked
+                             over this dialog like the issue report. Its table
+                             is loaded on the press (openCredits). -->
+                        <div class="report-row">
+                            <button type="button" libGameBtn variant="secondary" class="credits-open" (click)="openCredits()">
+                                {{ t('story.settings.credits.open') }}
+                            </button>
+                        </div>
+
+                        <!-- The build, exactly enough for a bug report: the same string
+                             as the main menu's corner, plus the two commits it was cut
+                             from (only a deployed build records them). -->
+                        <p class="version-line" data-testid="settings-build-version">
+                            <span class="ctrl">{{ t('story.settings.version.label') }}</span>
+                            <span class="desc">
+                                {{ buildVersion.label() }}
+                                @if (revisionText(); as revision) {
+                                    <span class="version-revision">({{ revision }})</span>
+                                }
+                            </span>
+                        </p>
+                        }
                         }
                     </div>
-                </div>
-                <p id="on-screen-controls-hint" class="chat-hint">
-                    {{ t('story.settings.controls.onScreen.hint') }}
-                </p>
-            }
-            <!-- A dungeon HUD quick slot opens the stack's action list by
-                 default; on, it uses the stack in one press (owner report
-                 2026-12-04). Any device: Shift+1-8, a click and a tap all
-                 reach the slots. -->
-            <label libGameChoice class="toggle-row">
-                <input
-                    id="quick-slots-instant-toggle"
-                    type="checkbox"
-                    libGameCheckbox
-                    aria-describedby="quick-slots-instant-hint"
-                    [checked]="uiSettings.quickSlotsInstant()"
-                    (change)="onQuickSlotsInstantToggle($event)" />
-                <span class="toggle-label">{{ t('story.settings.controls.quickSlotsInstant.label') }}</span>
-                <span class="pct" aria-hidden="true">
-                    {{
-                        uiSettings.quickSlotsInstant()
-                            ? t('story.settings.interface.motionOn')
-                            : t('story.settings.interface.motionOff')
-                    }}
-                </span>
-            </label>
-            <p id="quick-slots-instant-hint" class="chat-hint">
-                {{ t('story.settings.controls.quickSlotsInstant.hint') }}
-            </p>
-            <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
-                @for (row of controlReference; track row.label) {
-                    <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
-                }
-            </ul>
-            <!-- The remap screen, opened over this dialog like the issue
-                 report below, so closing it comes back here. -->
-            <div class="report-row">
-                <button type="button" libGameBtn variant="secondary" class="change-controls" (click)="openControls()">
-                    {{ t('story.settings.controls.change') }}
-                </button>
-            </div>
-
-            <!-- The build, exactly enough for a bug report: the same string
-                 as the main menu's corner, plus the two commits it was cut
-                 from (only a deployed build records them). -->
-            <p class="version-line" data-testid="settings-build-version">
-                <span class="ctrl">{{ t('story.settings.version.label') }}</span>
-                <span class="desc">
-                    {{ buildVersion.label() }}
-                    @if (revisionText(); as revision) {
-                        <span class="version-revision">({{ revision }})</span>
-                    }
-                </span>
-            </p>
-
-            <!-- Doc 51 §6: the player's issue report, opened over this
-                 dialog so closing it still leads back to where they were. -->
-            <div class="report-row">
-                <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
-                    {{ t('story.issueReport.open') }}
-                </button>
-            </div>
-
-            <!-- Who made the game and everything it is built from, stacked
-                 over this dialog like the two above. -->
-            <div class="report-row">
-                <button type="button" libGameBtn variant="secondary" class="credits-open" (click)="openCredits()">
-                    {{ t('story.settings.credits.open') }}
-                </button>
+                </app-pmd-scroll-shell>
             </div>
 
             <!-- How the rows move (DialogService): Up/Down walk them, Left/Right
@@ -541,8 +640,56 @@ import type { Provider } from '@angular/core';
     `,
     styles: [
         `
+            /* 420px of rows beside a rail of tabs; a phone's cap narrows it,
+               and settingsLayoutFor then puts the tabs over the rows. */
             app-pmd-dialog-frame {
-                width: 420px;
+                width: 560px;
+            }
+
+            /* The body's one flex child under scroll="child": the tabs and
+               the scrolling panel, a column on a phone, a row with room. */
+            .settings-layout {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-4);
+            }
+
+            .settings-layout.wide {
+                flex-direction: row;
+                align-items: stretch;
+                gap: var(--ui-space-5);
+            }
+
+            .settings-tabs {
+                flex: none;
+            }
+
+            /* The rail is as wide as its longest name, and no wider than a
+               third of the dialog (a long translation wraps inside it). */
+            .settings-layout.wide .settings-tabs {
+                align-self: flex-start;
+                max-width: 34%;
+            }
+
+            .settings-panel-shell {
+                flex: 1 1 auto;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            /* The one scroller (scroll="child", dialog-scroll-ownership.spec.ts). */
+            .settings-panel {
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+
+            /* A tab's first heading opens the panel: no rule over it. */
+            .settings-panel > .controls-title:first-child {
+                margin-top: 0;
+                border-top: 0;
             }
 
             .title {
@@ -685,7 +832,8 @@ import type { Provider } from '@angular/core';
             }
 
             /* Longer words: as many equal columns as fit, at least two. */
-            .read-aloud-options {
+            .read-aloud-options,
+            .chat-ui-options {
                 grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
             }
 
@@ -788,6 +936,67 @@ export class AudioSettingsDialogComponent {
 
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly dialogRef = injectDialogRef(AUDIO_SETTINGS_DIALOG);
+    private readonly tabMemory = inject(SettingsTabMemory);
+
+    /**
+     * The strip's tabs. Every tab has rows that always show (the account
+     * card, the quality picker, the volumes, the UI size, the control
+     * reference, Report an issue), so none is ever empty and none is
+     * dropped; a tab that could be emptied by the rules of the rows hidden
+     * in it would be filtered out here. Labels are read once: the language
+     * is fixed for the dialog's life (a pick applies on the next boot).
+     */
+    protected readonly tabs = computed<readonly PmdTab<SettingsTab>[]>(() =>
+        SETTINGS_TABS.map(key => ({ key, label: this.t(SETTINGS_TAB_LABEL_KEYS[key]) })),
+    );
+
+    /** The tab on show: the one left this session (`SettingsTabMemory`), else the first. */
+    protected readonly tab = computed<SettingsTab>(() => {
+        const tabs = this.tabs();
+        const last = this.tabMemory.last();
+        return tabs.find(tab => tab.key === last)?.key ?? tabs[0].key;
+    });
+
+    /** Rail or strip, from the frame's width and the window's height (`settingsLayoutFor`). */
+    protected readonly layout = signal<SettingsLayout>('wide');
+
+    private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
+    /** The strip's `selectedChange`: remembered for the session, and the new panel starts at its top. */
+    protected selectTab(tab: SettingsTab): void {
+        this.tabMemory.last.set(tab);
+        const panel = this.panel()?.nativeElement;
+        if (panel) panel.scrollTop = 0;
+    }
+
+    /**
+     * The layout follows the frame's own width (a phone held upright caps
+     * it) and the window's height (a phone held sideways has no room for a
+     * rail of six). The frame's width does not depend on the layout, so the
+     * observer cannot flip it back and forth. A ResizeObserver callback, not
+     * a render hook, for set-out-dialog's reason: a signal written from a
+     * render hook the render depends on is a change-detection loop.
+     */
+    private observeLayout(): void {
+        const host = this.element.nativeElement;
+        const view = host.ownerDocument.defaultView;
+        const Observer = view?.ResizeObserver;
+        const frame = host.querySelector<HTMLElement>('app-pmd-dialog-frame');
+        if (!view || !Observer || !frame) return;
+        const measure = (): void => {
+            const width = frame.clientWidth;
+            if (width <= 0) return;
+            const next = settingsLayoutFor(width, view.innerHeight);
+            if (next !== this.layout()) this.layout.set(next);
+        };
+        const observer = new Observer(measure);
+        observer.observe(frame);
+        view.addEventListener('resize', measure);
+        this.destroyRef.onDestroy(() => {
+            observer.disconnect();
+            view.removeEventListener('resize', measure);
+        });
+    }
     protected readonly settings = inject(AudioSettingsService);
     protected readonly rhythmCalibration = inject(RhythmCalibrationService);
     protected readonly rhythmTimingMin = BALANCE.stadiumClock.calibrationMinMs;
@@ -840,6 +1049,7 @@ export class AudioSettingsDialogComponent {
     constructor() {
         if (this.online) void this.auth.loadAuthProviders();
         this.fullscreen.start();
+        afterNextRender(() => this.observeLayout());
     }
 
     protected providerName(provider: AuthProviderName): string {
@@ -961,6 +1171,11 @@ export class AudioSettingsDialogComponent {
         { value: 'auto', key: 'story.settings.controls.onScreen.auto' },
         { value: 'always', key: 'story.settings.controls.onScreen.always' },
     ];
+    protected readonly chatUiChoices: readonly { value: ChatUi; key: string }[] = [
+        { value: 'show', key: 'story.chat.ui.show' },
+        { value: 'hide', key: 'story.chat.ui.hide' },
+    ];
+
     protected readonly readAloudChoices: readonly { value: ReadLogAloud; key: string }[] = [
         { value: 'off', key: 'story.settings.interface.readAloud.off' },
         { value: 'important', key: 'story.settings.interface.readAloud.important' },
@@ -1003,7 +1218,7 @@ export class AudioSettingsDialogComponent {
     }
 
     /**
-     * The slider works in whole percent, like the volume rows above it — so
+     * The slider works in whole percent, like the Audio tab's volume rows — so
      * the step grid is expressed there too and DialogService's d-pad nudge
      * (which reads min/max/step off the element) lands on exact steps.
      */

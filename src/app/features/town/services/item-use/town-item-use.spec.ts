@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getItemDef, tmItemId, type ItemDef } from '../../../../shared/config/item-registry';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
-import { isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
+import { evolutionNotes, isTownGiveable, isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
 
 const entry = (id: string, species: string, partySlot: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id,
@@ -30,6 +30,20 @@ describe('town item use — which items', () => {
         expect(townUseKind(def(tmItemId('Energy Ball')))).toBe('tm');
         expect(isTownUsable('nectar')).toBe(true);
         expect(isTownUsable(tmItemId('Protect'))).toBe(true);
+    });
+
+    it('a held item is given to hold (owner, 2026-12-06), and money is not one', () => {
+        expect(townUseKind(def('power_band'))).toBe('give');
+        expect(isTownUsable('special_band')).toBe(true);
+        expect(isTownGiveable('special_band')).toBe(true);
+        expect(isTownGiveable('grass_gummi')).toBe(false);
+        // Poké carries a 'held' effect kind but is not a held item.
+        expect(isTownUsable('poke_money')).toBe(false);
+    });
+
+    it('a Gummi row with a count says where that many takes the IQ', () => {
+        const rows = townUseRows(def('grass_gummi'), [entry('p', 'Bulbasaur', 0, { iq: 990 })], () => 5, {}, 10);
+        expect(rows[0].fact).toEqual(logLine('story.town_use.fact.iq_many', { iq: 990, gain: 5, count: 2, after: 999 }));
     });
 
     it('everything a run is about stays a dungeon item', () => {
@@ -98,5 +112,46 @@ describe('town item use — PP after a TM', () => {
         expect(ppAfterTm([3, 0, 7, 1], 1, 10)).toEqual([3, 10, 7, 1]);
         expect(ppAfterTm([3, 0, 7], -1, 10)).toEqual([3, 0, 7]);
         expect(ppAfterTm(undefined, 2, 10)).toBeUndefined();
+    });
+});
+
+describe('town item use — an evolution item says what it does (player reports 2026-12-04)', () => {
+    const gligar = entry('g', 'Gligar', 0);
+    const eevee = entry('e', 'Eevee', 1, { iq: 40 });
+    const pikachu = entry('k', 'Pikachu', -1);
+
+    it('a Razor Fang row tells a Gligar it evolves with it', () => {
+        expect(evolutionNotes(def('razor_fang'), gligar)).toEqual([
+            logLine('story.town_use.fact.evolves', { into: 'Gliscor' }),
+        ]);
+    });
+
+    it('a Ribbon row tells a Gligar it takes a Razor Fang instead', () => {
+        expect(evolutionNotes(def('luminous_ribbon'), gligar)).toEqual([
+            logLine('story.town_use.fact.not_its_item', { items: 'Razor Fang' }),
+        ]);
+    });
+
+    it('a Ribbon row tells an Eevee what it opens now and the IQ the rest want', () => {
+        expect(evolutionNotes(def('luminous_ribbon'), eevee)).toEqual([
+            logLine('story.town_use.fact.evolves', { into: 'Sylveon' }),
+            logLine('story.town_use.fact.evolves_iq', { into: 'Espeon, Umbreon', need: 100, iq: 40 }),
+        ]);
+    });
+
+    it('says nothing for a plain held item, or a Pokémon the item has nothing to do with', () => {
+        expect(evolutionNotes(def('power_band'), gligar)).toEqual([]);
+        // Pikachu evolves with a Thunderstone: a Razor Fang is "not its item".
+        expect(evolutionNotes(def('razor_fang'), pikachu)).toEqual([
+            logLine('story.town_use.fact.not_its_item', { items: 'Thunderstone' }),
+        ]);
+        expect(evolutionNotes(def('razor_fang'), entry('c', 'Charizard', -1))).toEqual([]);
+    });
+
+    it('the Give rows carry the notes beside what each one holds', () => {
+        const rows = townUseRows(def('razor_fang'), [gligar, pikachu], () => 0);
+        expect(rows[0].fact).toEqual(logLine('story.town_use.fact.holds_nothing'));
+        expect(rows[0].evolution).toEqual([logLine('story.town_use.fact.evolves', { into: 'Gliscor' })]);
+        expect(townUseRows(def('grass_gummi'), [gligar], () => 5)[0].evolution).toEqual([]);
     });
 });

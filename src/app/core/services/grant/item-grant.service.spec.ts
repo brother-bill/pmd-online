@@ -513,9 +513,9 @@ describe('ItemGrantService — a reset mid-delivery', () => {
 
 describe('ItemGrantService — drain', () => {
     it('rebalances storage first: an old save gets its room back before anything owed lands', async () => {
-        // Before doc 57 the chairs filled Kangaskhan's limit and the berries
-        // waited in the locked bin. Hub entry drains, so this is the
-        // migration: the chairs count at home now, the berries move up into
+        // Before doc 57 the chairs filled Kangaskhan's limit and the Power
+        // Bands waited in the locked bin. Hub entry drains, so this is the
+        // migration: the chairs count at home now, the Power Bands move up into
         // the room they leave, and only then is the owed seed placed — into
         // a Kangaskhan that is full again, so it stays owed.
         const chair = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
@@ -524,7 +524,7 @@ describe('ItemGrantService — drain', () => {
             storage: [
                 { itemId: chair, qty: TIER1.storageCap - 4 },
                 { itemId: 'rubble', qty: 4 },
-                { itemId: 'oran_berry', qty: 0, lockedQty: TIER1.storageCap - 4 },
+                { itemId: 'power_band', qty: 0, lockedQty: TIER1.storageCap - 4 },
             ],
             pendingGrants: [
                 { id: 'a', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
@@ -534,7 +534,7 @@ describe('ItemGrantService — drain', () => {
         expect(await h.grants.drain()).toEqual([]);
 
         expect(await h.save.getStorage()).toContainEqual({
-            itemId: 'oran_berry',
+            itemId: 'power_band',
             qty: TIER1.storageCap - 4,
             lockedQty: 0,
         });
@@ -610,7 +610,8 @@ describe('ItemGrantService — drain', () => {
 describe('SaveService.returnLootToBag — a haul coming home', () => {
     it('bag first, then storage, and the rest is OWED rather than binned', async () => {
         // One free bag slot, four free units of storage, three items to
-        // place: one fits the bag, one fits storage, the third has nowhere.
+        // place: one fits the bag, four TMs (one space each) fit storage,
+        // the third has nowhere.
         const h = setup({
             bag: fill(TIER1.bagSlots - 1, 'filler'),
             storage: [{ itemId: 'rubble', qty: TIER1.storageCap - 4 }],
@@ -619,14 +620,14 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
         const split = await h.save.returnLootToBag(
             [
                 { itemId: 'oran_berry', qty: 1 },
-                { itemId: 'reviver_seed', qty: 4 },
+                { itemId: 'tm_dig', qty: 4 },
                 { itemId: 'joy_ribbon', qty: 1 },
             ],
             'tiny_woods:99',
         );
 
         expect(split.toBag).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
-        expect(split.toStorage).toEqual([{ itemId: 'reviver_seed', qty: 4 }]);
+        expect(split.toStorage).toEqual([{ itemId: 'tm_dig', qty: 4 }]);
         expect(split.owed).toEqual([{ itemId: 'joy_ribbon', qty: 1 }]);
         // The whole point of the change: the surplus is NOT cap-exempt in
         // the withdraw-only locked bin, which is what let players stockpile

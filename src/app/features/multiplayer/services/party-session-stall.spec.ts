@@ -5,6 +5,8 @@ import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * A send to a peer whose data channel never drains (PMD-ONLINE-1K, launch
@@ -109,7 +111,7 @@ describe('PartySessionService — a peer whose sends never drain (PMD-ONLINE-1K)
     beforeEach(() => {
         vi.useFakeTimers({ now: 1_000_000 });
         TestBed.configureTestingModule({
-            providers: [{ provide: JOIN_ROOM, useValue: joinNextRoom }, {
+            providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, { provide: JOIN_ROOM, useValue: joinNextRoom }, {
                 provide: SaveService,
                 useValue: {
                     profileChanges: () => NEVER,

@@ -291,7 +291,9 @@ real `CombatResolver` on a pinned stream.
 - **Hit count:** 1.
 - **Range:** canon.
 - **Calc:** `resolveMovePower` returns `fixedDamage` / `scalar` /
-  `fixedImmunityOnly`. The resolver passes `attackerHp`, `defenderHp`,
+  `fixedIgnoresType`: the number reads no type at all, so Seismic Toss and
+  Sonic Boom hit a Ghost in full and Night Shade a Normal type, as in
+  Explorers of Sky (owner 2026-12-06, #5647). The resolver passes `attackerHp`, `defenderHp`,
   `attackerLevel`, `attackerIq`, `movePpFraction`, `magnitudeLevel`,
   `stockpileCount`, `presentPower` and `psywavePercent`. Every draw
   (Magnitude, Present, Psywave) happens once per use on the floor host,
@@ -310,7 +312,8 @@ real `CombatResolver` on a pinned stream.
 - **Accuracy:** the dex's 30. §4.5 adds a level rule and a boss rule.
 - **Hit count:** 1.
 - **Range:** canon (`front-1`).
-- **Calc:** as §3.2.
+- **Calc:** as §3.2, except that a main-series 0× match-up still stops it
+  (`fixedImmunityOnly`: Fissure on a Flying type, Horn Drill on a Ghost).
 - **Replaces:** the `'ohko'` case in `resolveMovePower` stays. The
   `enemy-ai.ts` ~444 `Infinity` score reads the rule's expected damage
   (accuracy times HP), so the AI stops valuing a 30% move above everything.
@@ -635,9 +638,11 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   and sound status moves (`classifyMove` ~60 to ~75).
 - **Range:** canon, otherwise §4.3's mapping.
 - **Rule:** §5.2. Nothing reaches a body through a wall: `room` is the
-  user's room (or the corridor tiles in sight when the user is in a
-  corridor), and `floor` is the floor state (§3.12) plus, for a move that
-  touches bodies, the user's room only.
+  user's room (or, when the user is in a corridor, the tiles within 2
+  steps of it over open ground, room tiles at the corridor's mouth
+  included: EoS's in-sight rule, doc 07 §3.5), and `floor` is the floor
+  state (§3.12) plus, for a move that touches bodies, the user's room
+  only. As built, Perish Song keeps EoS's whole floor (§5.2, #2229).
 - **Replaces:** `classifyMove`'s field-wide guesses and `RangeResolver`'s
   `'floor'` case (`range-resolver.ts` ~100), which returns "all entities".
   Perish Song's `getAllCombatants()` (`combat-resolver.ts` ~1330) takes the

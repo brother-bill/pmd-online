@@ -17,6 +17,7 @@ export { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from './pmd-types';
 export {
     toPMDEffectiveness,
     calcPMDTypeEffectiveness,
+    isLittleEffect,
     PMD_SUPER_EFFECTIVE,
     PMD_NOT_EFFECTIVE,
     PMD_IMMUNE,
@@ -36,6 +37,9 @@ export {
 } from './pmd-move-adapter';
 // The dex behind `pmdGenerations` is a chunk the front door awaits (PMD-04).
 export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
+// A move's own critical-hit ratio (high or sure), the crit roll's base
+export type { MoveCritRule } from './pmd-move-crit';
+export { moveBaseCritRate, moveCritRule } from './pmd-move-crit';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 

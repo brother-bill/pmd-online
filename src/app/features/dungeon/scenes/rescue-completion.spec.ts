@@ -6,6 +6,7 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueService } from '../services/rescue.service';
+import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { rescueJobToMission } from '../services/rescue.service';
 import type { RescueCompletionResult } from '../services/rescue.service';
 
@@ -38,7 +39,9 @@ describe('real rescue marker acknowledgment boundary', () => {
             missionClientTiles: new Map([[mission.id, { x: 2, y: 3 }]]), missionClientSprites: new Map(),
             dungeonState: { clearMissionClient }, dungeonTurnStore: store,
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null },
-            rescue: { complete, lapsedClaimState, claimOutcome }, saveService: { completeMission, abandonMission },
+            // The marker asks through the confirmer (`RescueConfirmService`),
+            // which retries a too-soon in the background; its own spec covers that.
+            rescue: { lapsedClaimState, claimOutcome }, rescueConfirm: { confirm: complete }, saveService: { completeMission, abandonMission },
             dialogService: { confirm }, trans: { instant: (key: string) => key },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         }) as DungeonScene;
@@ -74,9 +77,9 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(h.store.missionObjectives()).toEqual([]);
     });
     // api-time #552: `rescue-too-soon` keeps the claim server-side. The team
-    // WAS reached, so the mission completes here and the board's turn-in,
-    // which asks the server again, is what pays.
-    it('completes a too-soon rescue locally and says the board will confirm it', async () => {
+    // WAS reached, so the mission completes here; the confirmer asks the
+    // server again in the background, and the turn-in back in town pays.
+    it('completes a too-soon rescue locally and says it will be confirmed', async () => {
         const h = setup();
         const log = vi.spyOn(h.store, 'addMessage');
         invoke(h.scene, 'settleMissionCompletion', mission.id);
@@ -248,6 +251,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         Object.assign(h.scene, {
             rescue: TestBed.inject(RescueService),
+            rescueConfirm: TestBed.inject(RescueConfirmService),
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
                 dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],

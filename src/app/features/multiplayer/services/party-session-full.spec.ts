@@ -6,6 +6,8 @@ import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ChatPayload } from '../lib/chat/chat-protocol';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /** The party cap, self included (8 today). */
 const CAP = BALANCE.partyMaxPlayers;
@@ -102,6 +104,7 @@ describe('party cap (MAX_PEERS)', () => {
         vi.setSystemTime(1_000_000);
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

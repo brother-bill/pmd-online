@@ -50,9 +50,11 @@ import { provideControlsDialog } from './features/settings/ui/dialog/controls-di
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
+import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
+import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
@@ -166,6 +168,7 @@ export const appConfig: ApplicationConfig = {
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),
+        provideLastRunLogDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
@@ -176,6 +179,8 @@ export const appConfig: ApplicationConfig = {
         provideArrivalMoves(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
+        // The wallet a dungeon run can spend from (owner 2026-12-06).
+        provideCarriedWallet(),
         provideRunRest(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
         provideAllyOrdersSave(),

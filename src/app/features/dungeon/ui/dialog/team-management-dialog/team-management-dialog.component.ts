@@ -19,7 +19,6 @@ import { DOCUMENT } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -86,6 +85,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog.component';
+import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
+import { HeldItemService, type HeldItemOutcome } from '../../../services/held-item/held-item.service';
+import { GummiFeedService, describeGummiFeed } from '../../../services/gummi-feed/gummi-feed.service';
+import { GummiQtyComponent } from '../../gummi-qty/gummi-qty.component';
+import { planGummiFeed } from '../../../lib/gummi-feed';
+import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
+import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 
 interface MemberMoveDetail {
     name: string;
@@ -106,8 +112,17 @@ interface MemberDetails {
     footer: string;
 }
 
-/** Registration subset of the storage shelf; the party stays visible. */
-type TeamTab = 'any' | 'registered' | 'unregistered';
+/**
+ * A subset of the storage shelf: the three registration filters, and the
+ * favorites (starred here, owner 2026-12-06). The party stays visible.
+ */
+type TeamTab = 'any' | 'registered' | 'unregistered' | 'favorites';
+
+/**
+ * The strip's tabs: the three registration filters over the box, and the
+ * travelling Pokémon, a page of its own (doc 46, owner 2026-12-06).
+ */
+type BoardTab = TeamTab | 'travel';
 
 /**
  * One cell of the box: a party slot (filled or open) or a resting Pokémon.
@@ -136,14 +151,25 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
 
 /**
- * Which of the body's three faces is showing. Info and Give are sub-panels
- * that REPLACE the box: a page of prose cannot live in a 48px cell, and a
- * cell whose size depends on its state cannot be measured (doc 29 §6.1).
+ * Which of the body's four faces is showing. Info, Give and Feed are
+ * sub-panels that REPLACE the box: a page of prose cannot live in a 48px
+ * cell, and a cell whose size depends on its state cannot be measured
+ * (doc 29 §6.1).
  */
-type BoardPanel = 'list' | 'details' | 'give';
+type BoardPanel = 'list' | 'details' | 'give' | 'feed';
 
-/** The six actions a cell's menu offers, in the order the menu lists them. */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
+/** A Gummi in the bag, as the Feed panel offers it to the panel's Pokémon. */
+interface FeedOption {
+    itemId: string;
+    name: string;
+    /** Loose copies in the bag (stuck ones cannot be eaten, doc 30 §1.4). */
+    qty: number;
+    /** IQ one of them gives this Pokémon. */
+    gain: number;
+}
+
+/** The seven actions a cell's menu offers, in the order the menu lists them. */
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'free';
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -216,6 +242,17 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
  * is unreachable chrome. `size="full"`, as every icon grid is (doc 29 §6c):
  * the grid is a workspace and every pixel the frame keeps is a row of box.
  *
+ * ## Traveling Pokémon (doc 46; moved here, owner 2026-12-06)
+ *
+ * The fourth tab is not a filter over the box: it replaces the box with
+ * `TravellingPokemonPaneComponent`, the counter where Pokémon from brobot
+ * and the Minecraft server check in and out. It was Kangaskhan Storage's
+ * third tab until the owner moved it here, beside the box a Pokémon brought
+ * over lands in. Minecraft travel is asked about once, when the tab first
+ * opens (the pane starts from that answer), so opening the register costs
+ * no request; and leaving the tab reads the roster again, because a
+ * Pokémon may have come or gone while it was up.
+ *
  * ## Set free (reworked, owner 2026-12-06)
  *
  * Two ways in, one confirmation (doc 28 §6), and the confirmation names
@@ -258,6 +295,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
         SpeciesArtNoteComponent,
         StatusSheetComponent,
         MoveReorderListComponent,
+        TravellingPokemonPaneComponent,
+        GummiQtyComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -266,7 +305,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
         <app-pmd-dialog-frame
             [label]="t('story.register.title')"
             size="full"
-            [scroll]="panel() === 'list' ? 'none' : 'body'">
+            [scroll]="panel() === 'list' || travelOpen() ? 'none' : 'body'">
             <!-- TWO lines of chrome, and that is the whole budget: every line
                  up here is a row of box on a landscape phone. -->
             <div class="board-head" pmdDialogHeader>
@@ -276,7 +315,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                         #strip="pmdTabStrip"
                         class="tabs"
                         [tabs]="tabs"
-                        [selected]="tab()"
+                        [selected]="stripTab()"
                         (selectedChange)="selectTab($event)"
                         [ariaLabel]="t('story.register.tabs_label')" />
                 </div>
@@ -312,7 +351,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                          player can be looking at a filtered box without
                          seeing why. Gone while a sub-panel is open, because
                          the panel it discloses is not rendered then. -->
-                    @if (panel() === 'list') {
+                    @if (panel() === 'list' && !travelOpen()) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action filter-toggle"
@@ -324,10 +363,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                     </button>
                     }
                     <p class="hint">{{ tabHint() }}</p>
-                    @if (tab() !== 'any' && !online) {
+                    @if (travelOpen()) {
+                    <!-- The pane says signed out and offline in its own words. -->
+                    } @else if (sealTab() && !online) {
                     <!-- The community build registers nothing: no server. -->
                     <app-online-unavailable class="guest-note" [compact]="true" />
-                    } @else if (tab() !== 'any' && !signedIn()) {
+                    } @else if (sealTab() && !signedIn()) {
                     <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
@@ -342,8 +383,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
             <div
                 class="tab-panel"
                 role="tabpanel"
-                [id]="strip.panelId(tab())"
-                [attr.aria-labelledby]="strip.tabId(tab())">
+                [id]="strip.panelId(stripTab())"
+                [attr.aria-labelledby]="strip.tabId(stripTab())">
+            @if (travelOpen()) {
+            <app-travelling-pokemon-pane [minecraft]="minecraftShown()" />
+            } @else {
             @switch (panel()) { @case ('details') {
             <!-- Info, as a SUB-PANEL over the box rather than a card inside
                  a cell: the details are a page of prose, and a cell is a
@@ -440,6 +484,43 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                     <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
                     }
                 </div>
+                <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
+                    {{ t('story.register.panel.back') }}
+                </button>
+            </div>
+            } @case ('feed') {
+            <!-- Which Gummi, and how many (owner, 2026-12-06): one press
+                 feeds the lot, and one line in the footer says what it did. -->
+            <div class="panel">
+                <h3 class="panel-title">{{ panelTitle() }}</h3>
+                @if (panelMember(); as pm) {
+                <p class="detail-line">{{ t('story.register.feed.iq', { iq: pm.iq ?? 0 }) }}</p>
+                }
+                <div class="give-picker" role="group" [attr.aria-label]="t('story.register.feed.pick_label')">
+                    @for (option of feedOptions(); track option.itemId) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action gummi"
+                        [attr.aria-pressed]="feedPicked()?.itemId === option.itemId"
+                        (click)="pickGummi(option.itemId)">
+                        {{ t('story.register.feed.option', { item: option.name, qty: option.qty, gain: option.gain }) }}
+                    </button>
+                    } @empty {
+                    <span class="empty-hint">{{ t('story.register.notice.no-gummis') }}</span>
+                    }
+                </div>
+                @if (feedPicked(); as picked) {
+                @if (picked.qty > 1) {
+                <app-gummi-qty class="feed-qty" [max]="picked.qty" [(value)]="feedQty" />
+                }
+                <p class="detail-line feed-preview">{{ feedPreview() }}</p>
+                <button
+                    type="button"
+                    libGameBtn class="action feed-go"
+                    (click)="feedPanel()">
+                    {{ t('story.register.feed.go', { count: feedCount(), item: picked.name }) }}
+                </button>
+                }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
@@ -616,6 +697,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
                                         [registered]="member.registered === true"
+                                        [favorite]="member.favorite === true"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
                                         [selected]="isSelected(member.id)"
                                         [anchored]="selectMode() && isAnchor(member.id)" />
@@ -653,7 +735,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                          the grid's flow, so it is neither a cell to arrow onto
                          nor a line the window has to be measured around. -->
                     @if (boxEmpty()) {
-                    <p class="box-empty">{{ t('story.register.empty') }}</p>
+                    <p class="box-empty">{{
+                        t(tab() === 'favorites' ? 'story.register.empty_favorites' : 'story.register.empty')
+                    }}</p>
                     }
                 </div>
 
@@ -742,6 +826,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
             </div>
             } }
             }}
+            }
             </div>
 
             <!-- The cell's five actions, anchored to the cell that opened
@@ -766,11 +851,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
                  box grid is the pane's page owner, so LT/RT and PgUp/PgDn
                  need nothing on the rail. -->
             <div class="footer" pmdDialogFooter>
-                @if (panel() === 'list') {
+                @if (panel() === 'list' && !travelOpen()) {
                 <app-pmd-cursor-rail [list]="rail" />
                 }
                 <div class="pager">
-                    @if (panel() === 'list') {
+                    @if (panel() === 'list' && !travelOpen()) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action select-toggle"
@@ -1393,7 +1478,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'free';
 
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
-    private readonly grants = inject(ItemGrantService);
+    private readonly heldItems = inject(HeldItemService);
+    private readonly gummis = inject(GummiFeedService);
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
@@ -1408,6 +1494,7 @@ export class TeamManagementDialogComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly crashReports = inject(CrashReportService);
+    private readonly minecraft = inject(MinecraftTransferService);
 
     /** Absent while a sub-panel is showing — the box is not rendered then. */
     private readonly boxGrid = viewChild<PmdIconGridDirective<BoxCell>>('grid');
@@ -1428,14 +1515,37 @@ export class TeamManagementDialogComponent {
     }
 
     protected readonly maxLevel = MAX_LEVEL;
-    /** Registration filters, also used to rebuild the grid on a change. */
-    protected readonly tabKeys = ['any', 'registered', 'unregistered'] as const;
+    /**
+     * The box's filters, also used to rebuild the grid on a change.
+     * Favorites last, so the three seal tabs keep the places players know.
+     */
+    protected readonly tabKeys = ['any', 'registered', 'unregistered', 'favorites'] as const;
 
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<TeamTab>[] = this.tabKeys.map(key => ({
-        key,
-        label: this.tabLabel(key),
-    }));
+    protected readonly tabs: readonly PmdTab<BoardTab>[] = [
+        ...this.tabKeys.map(key => ({ key, label: this.tabLabel(key) })),
+        { key: 'travel', label: this.t('transfer.pane.tab') },
+    ];
+
+    /** The Traveling Pokémon tab is up in place of the box. */
+    protected readonly travelOpen = signal(false);
+    /** The strip's selected tab: the travel page, or the box's filter. */
+    protected readonly stripTab = computed<BoardTab>(() => (this.travelOpen() ? 'travel' : this.tab()));
+
+    /**
+     * The first answer about Minecraft travel, asked when the travel tab
+     * first opens. The pane lists Minecraft's Pokémon (and offers the
+     * brobot · Minecraft filter) only while it says travel is available,
+     * linked or not, so a server without it, a signed-out player and a
+     * failed read all get brobot's list alone, never a Minecraft line that
+     * can only say "unavailable".
+     */
+    private readonly minecraftState = signal<MinecraftListState | null>(null);
+    private minecraftAsked = false;
+    protected readonly minecraftShown = computed(() => {
+        const state = this.minecraftState();
+        return state?.kind === 'linked' || state?.kind === 'unlinked' ? state : null;
+    });
     protected readonly types = filterableTypes();
     protected readonly origins = [
         'quiz',
@@ -1508,7 +1618,15 @@ export class TeamManagementDialogComponent {
 
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
-    protected readonly tab = computed(() => this.store.filters().registered);
+    protected readonly tab = computed<TeamTab>(() => {
+        const filters = this.store.filters();
+        return filters.favorite === true ? 'favorites' : filters.registered;
+    });
+    /** A tab about the guild seal, which only the server can give. */
+    protected readonly sealTab = computed(() => {
+        const tab = this.tab();
+        return tab === 'registered' || tab === 'unregistered';
+    });
     protected readonly notice = signal('');
     /**
      * What the register is actually doing, in that order of usefulness.
@@ -1543,6 +1661,46 @@ export class TeamManagementDialogComponent {
         return rankBadgeView(tier);
     }
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    /** The bag's Gummis, loose copies only, for the Feed panel. */
+    private readonly bagGummis = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    /** The Gummi the Feed panel has picked; null picks the best for this Pokémon. */
+    private readonly feedPick = signal<string | null>(null);
+    /** How many the Feed panel feeds (the stepper's). */
+    protected readonly feedQty = signal(1);
+
+    /** The bag's Gummis with what each gives the panel's Pokémon, best first. */
+    protected readonly feedOptions = computed<FeedOption[]>(() => {
+        const member = this.panelMember();
+        if (!member) return [];
+        return this.bagGummis()
+            .map(g => ({ ...g, gain: this.gummis.gainFor(member, g.itemId) }))
+            .filter(g => g.gain > 0)
+            .sort((a, b) => b.gain - a.gain || a.name.localeCompare(b.name));
+    });
+
+    /** The picked Gummi, or the best one while none is picked (or the pick ran out). */
+    protected readonly feedPicked = computed<FeedOption | null>(() => {
+        const options = this.feedOptions();
+        return options.find(o => o.itemId === this.feedPick()) ?? options[0] ?? null;
+    });
+
+    /** What a press feeds: the stepper's count, held to the copies left. */
+    protected readonly feedCount = computed(() =>
+        Math.max(1, Math.min(this.feedQty(), this.feedPicked()?.qty ?? 1)),
+    );
+
+    /** Where that many takes the IQ, before it is fed (it stops at the cap). */
+    protected readonly feedPreview = computed(() => {
+        const member = this.panelMember();
+        const picked = this.feedPicked();
+        if (!member || !picked) return '';
+        const plan = planGummiFeed(member.iq ?? 0, picked.gain, this.feedCount());
+        return this.t('story.register.feed.preview', {
+            iq: plan.iqBefore,
+            after: plan.iqAfter,
+            count: plan.eaten,
+        });
+    });
     /**
      * Marked to be set free, by id. The entry rides along so the confirm can
      * count the SEALED ones among a selection made across several pages —
@@ -1675,8 +1833,9 @@ export class TeamManagementDialogComponent {
     });
 
     /**
-     * The six actions: the five buttons the row used to carry, and Set
-     * free (owner 2026-12-06), which used to hide behind the footer's Select.
+     * The seven actions: the five buttons the row used to carry, the
+     * favorite star, and Set free (owner 2026-12-06), which used to hide
+     * behind the footer's Select.
      *
      * The leader's two impossible ones (it can neither promote nor rest
      * itself) are `disabled` rather than absent, the same call the ground
@@ -1755,6 +1914,21 @@ export class TeamManagementDialogComponent {
                 id: 'feed' satisfies RowAction,
                 label: this.t('story.register.menu.feed'),
                 hint: this.t('story.register.menu.feed_hint'),
+            },
+            {
+                // The star (owner 2026-12-06): favorites sort first in the
+                // box under every sort, and have a tab of their own.
+                id: 'favorite' satisfies RowAction,
+                label: this.t(
+                    member.favorite === true
+                        ? 'story.register.menu.unfavorite'
+                        : 'story.register.menu.favorite',
+                ),
+                hint: this.t(
+                    member.favorite === true
+                        ? 'story.register.menu.unfavorite_hint'
+                        : 'story.register.menu.favorite_hint',
+                ),
             },
             {
                 // Last, away from the everyday actions: the one that cannot
@@ -1855,11 +2029,14 @@ export class TeamManagementDialogComponent {
      * prefix in a template would be scanned as a key that cannot exist.
      */
     protected tabLabel(tab: TeamTab): string {
+        if (tab === 'favorites') return this.t('story.register.filter.favorites');
         return this.t(`story.register.filter.seal_${tab}`);
     }
 
     protected tabHint(): string {
+        if (this.travelOpen()) return this.t('story.register.hint.travel');
         if (this.selectMode()) return this.t('story.register.free.select_hint');
+        if (this.tab() === 'favorites') return this.t('story.register.hint.favorites');
         return this.t(
             `story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`,
             PARTY_SIZE_PARAMS,
@@ -1985,11 +2162,47 @@ export class TeamManagementDialogComponent {
     // ─── tabs ───
 
     /** Legacy desk callers map to the same visible filter without changing sort. */
-    protected async selectTab(tab: TeamTab | 'team' | 'register'): Promise<void> {
-        const registered = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
-        if (this.tab() === registered) return;
-        await this.store.patchFilters({ registered });
-        this.announceResults();
+    protected async selectTab(tab: BoardTab | 'team' | 'register'): Promise<void> {
+        if (tab === 'travel') {
+            this.openTravel();
+            return;
+        }
+        const leftTravel = this.travelOpen();
+        this.travelOpen.set(false);
+        const next: TeamTab = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
+        if (this.tab() !== next) {
+            // Favorites is every seal, starred; a seal tab is every star.
+            await this.store.patchFilters(
+                next === 'favorites'
+                    ? { registered: 'any', favorite: true }
+                    : { registered: next, favorite: null },
+            );
+            this.announceResults();
+        }
+        // A Pokémon may have been brought over or sent away meanwhile.
+        if (leftTravel) await this.refresh();
+    }
+
+    /**
+     * The Traveling Pokémon page, in place of the box: any sub-panel and
+     * select mode end first (their controls are not on this page), and the
+     * Minecraft question is asked the first time only.
+     */
+    private openTravel(): void {
+        if (this.travelOpen()) return;
+        if (this.reordering()) {
+            this.reordering.set(null);
+            void this.reorderWrites.then(() => this.refresh());
+        }
+        this.panel.set('list');
+        this.panelMemberId.set(null);
+        this.panelDetails.set(null);
+        if (this.selectMode()) this.toggleSelectMode();
+        this.travelOpen.set(true);
+        if (!this.minecraftAsked) {
+            this.minecraftAsked = true;
+            void this.minecraft.list().then(state => this.minecraftState.set(state));
+        }
     }
 
     // ─── selection + Set free (doc 28 §4) ───
@@ -2216,6 +2429,26 @@ export class TeamManagementDialogComponent {
         this.openPanel('give', member);
     }
 
+    /**
+     * The Feed panel: which Gummi and how many. With no Gummi in the bag
+     * the notice says so and the box stays, as it always did.
+     */
+    protected openFeed(member: PmdRosterEntry): void {
+        if (!this.bagGummis().some(g => this.gummis.gainFor(member, g.itemId) > 0)) {
+            this.notice.set(this.t('story.register.notice.no-gummis'));
+            return;
+        }
+        this.panelDetails.set(null);
+        this.feedPick.set(null);
+        this.feedQty.set(1);
+        this.openPanel('feed', member);
+    }
+
+    protected pickGummi(itemId: string): void {
+        this.feedPick.set(itemId);
+        this.feedQty.set(1);
+    }
+
     private openPanel(panel: BoardPanel, member: PmdRosterEntry): void {
         this.panelMemberId.set(member.id);
         this.panel.set(panel);
@@ -2320,7 +2553,9 @@ export class TeamManagementDialogComponent {
         return this.t(
             this.panel() === 'give'
                 ? 'story.register.give.title'
-                : 'story.register.details.title',
+                : this.panel() === 'feed'
+                  ? 'story.register.feed.title'
+                  : 'story.register.details.title',
             { species },
         );
     }
@@ -2489,6 +2724,7 @@ export class TeamManagementDialogComponent {
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
+        if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
         else if (member.partySlot > 0) parts.push(this.t('story.register.cell.party'));
         parts.push(
@@ -2583,7 +2819,7 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the six, on the cell the menu was opened from. The menu has
+     * One of the seven, on the cell the menu was opened from. The menu has
      * already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
@@ -2606,12 +2842,32 @@ export class TeamManagementDialogComponent {
                 else this.openGive(member);
                 break;
             case 'feed':
-                void this.feed(member);
+                this.openFeed(member);
+                break;
+            case 'favorite':
+                void this.toggleFavorite(member);
                 break;
             case 'free':
                 void this.releaseOne(member);
                 break;
         }
+    }
+
+    /**
+     * Star it, or take the star off. The box re-reads, so a new favorite
+     * moves to the front of storage (and one unstarred on the Favorites tab
+     * leaves it); the notice says which happened, in words.
+     */
+    protected async toggleFavorite(member: PmdRosterEntry): Promise<void> {
+        const favorite = member.favorite !== true;
+        if (!(await this.save.setFavorite(member.id, favorite))) return;
+        this.notice.set(
+            this.t(
+                favorite ? 'story.register.notice.favorite_on' : 'story.register.notice.favorite_off',
+                { name: this.nameOf(member) },
+            ),
+        );
+        await this.refresh();
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {
@@ -2628,16 +2884,6 @@ export class TeamManagementDialogComponent {
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
-    }
-
-    /**
-     * A stone given to or taken from the leader changes the forme teammates
-     * see it in town (`PeerPresence.tm`, owner 2026-12-04), so presence is
-     * re-derived from the save like a leader change. Nobody else's held item
-     * is on presence.
-     */
-    private async reannounceIfLeader(member: PmdRosterEntry): Promise<void> {
-        if (member.partySlot === 0) await this.session.reannounceIdentity();
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
@@ -2672,113 +2918,71 @@ export class TeamManagementDialogComponent {
      * the bag's own sticky rules would no longer apply to it.
      */
     protected isHeldStuck(member: PmdRosterEntry): boolean {
-        return member.heldItemSticky === true && !!member.heldItem;
+        return this.heldItems.isStuck(member);
     }
 
-    /** Why a held item refused to come off, by name. One key, three sites. */
-    private stuckHeldRefusal(member: PmdRosterEntry): string {
-        return this.t('story.bag.sticky.heldBlocked', {
-            item: this.itemName(member.heldItem ?? ''),
-            pokemon: this.nameOf(member),
-        });
-    }
-
-    /** Give a held item from the bag (swapping any current one back in). */
+    /**
+     * Give a held item from the bag, swapping any current one back in
+     * (`HeldItemService`, the swap the town Bag's Give uses too: the cap,
+     * the make-room offer, stuck items and the leader's presence).
+     */
     protected async give(itemId: string): Promise<void> {
         const member = this.panelMember();
         if (!member) return;
-        // Refused BEFORE the bag is touched: a swap is a removal of what is
-        // already held, and a stuck item does not come off (doc 30 §1.4).
-        if (this.isHeldStuck(member)) {
-            this.notice.set(this.stuckHeldRefusal(member));
-            this.closePanel();
-            return;
-        }
-        const taken = await this.save.removeFromBag(itemId, 1);
-        if (!taken) {
-            this.notice.set(this.t('story.register.notice.item-gone'));
-            this.closePanel();
-            await this.refresh();
-            return;
-        }
-        if (member.heldItem) {
-            // The swapped-out item obeys the rank's stack cap (2026-09-12).
-            // It used to bypass it, which quietly grew the bag past its rank
-            // — and the alternative, dropping it, is not a trade the player
-            // agreed to. So the swap is undone instead: the stack we just
-            // decremented is either still there or has left a free slot, so
-            // putting it back always succeeds.
-            if (!(await this.swapBack(member.heldItem))) {
-                await this.save.addToBag(itemId, 1);
-                this.notice.set(
-                    this.t('story.register.notice.swap-no-room', { item: this.itemName(member.heldItem) }),
-                );
-                this.closePanel();
-                await this.refresh();
-                return;
-            }
-        }
-        await this.save.updateRosterEntry(member.id, { heldItem: itemId });
-        await this.reannounceIfLeader(member);
-        this.notice.set(
-            this.t('story.register.notice.holding', { name: this.nameOf(member), item: this.itemName(itemId) }),
-        );
+        const outcome = await this.heldItems.give(member.id, itemId, 'bag');
+        this.notice.set(this.heldLine(outcome, member, 'give'));
         this.closePanel();
         await this.refresh();
     }
 
-    /** Feed the highest-IQ Gummi in the bag to this member (doc 16). */
-    protected async feed(member: PmdRosterEntry): Promise<void> {
-        const options = await this.save.feedableGummis(member.id);
-        if (options.length === 0) {
-            this.notice.set(this.t('story.register.notice.no-gummis'));
-            return;
-        }
-        const best = options[0];
-        const gain = await this.save.feedGummi(member.id, best.itemId);
-        this.notice.set(
-            gain > 0
-                ? this.t('story.register.notice.fed', { name: this.nameOf(member), item: best.name, amount: gain })
-                : this.t('story.register.notice.feed-failed', { item: best.name }),
-        );
-        await this.refresh();
-    }
-
     /**
-     * Put a held item back in the bag, cap-checked, offering the make-room
-     * panel once if there is no slot (owner, 2026-09-12). Not a ledger
-     * grant: unequipping repeats, so it has no once-ever id to settle
-     * against and a tombstone would block the second unequip.
+     * Feed the Feed panel's Gummi, as many as its stepper says, in one go:
+     * one write and one line (IQ gained, any IQ skill learned), never one
+     * per Gummi (`GummiFeedService`, the town Bag's feed too). The panel
+     * stays up, re-read, so another Gummi can follow.
      */
-    private async swapBack(itemId: string): Promise<boolean> {
-        if (await this.save.addToBag(itemId, 1, { enforceCap: true })) return true;
-        if (!(await this.grants.offerRoomFor(itemId, 1, 'held'))) return false;
-        return this.save.addToBag(itemId, 1, { enforceCap: true });
+    protected async feedPanel(): Promise<void> {
+        const member = this.panelMember();
+        const picked = this.feedPicked();
+        if (!member || !picked) return;
+        const outcome = await this.gummis.feed(member.id, picked.itemId, 'bag', this.feedCount());
+        this.notice.set(describeGummiFeed(outcome, picked.name, (key, params) => this.t(key, params)));
+        await this.refresh();
+        if (this.feedQty() > (this.feedPicked()?.qty ?? 1)) this.feedQty.set(Math.max(1, this.feedPicked()?.qty ?? 1));
     }
 
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
-        // Stuck items don't come off (doc 30 §1.4). Refused by NAME rather
-        // than by a dead button, so the answer to "why can't I take this?"
-        // is on screen instead of being something the player has to infer.
-        if (this.isHeldStuck(member)) {
-            this.notice.set(this.stuckHeldRefusal(member));
-            return;
+        const outcome = await this.heldItems.take(member.id);
+        this.notice.set(this.heldLine(outcome, member, 'take'));
+        if (outcome.kind === 'took') await this.refresh();
+    }
+
+    /** A give's or a take's one line, refusals by name ("why can't I?" on screen). */
+    private heldLine(outcome: HeldItemOutcome, member: PmdRosterEntry, action: 'give' | 'take'): string {
+        switch (outcome.kind) {
+            case 'given':
+                return this.t('story.register.notice.holding', {
+                    name: outcome.name,
+                    item: this.itemName(outcome.itemId),
+                });
+            case 'took':
+                return this.t('story.register.notice.took', { item: this.itemName(outcome.itemId) });
         }
-        // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
-        // honest and recoverable — the item stays held — where silently
-        // overfilling the bag was neither. Not a ledger grant: unequipping
-        // repeats, so it has no once-ever id to settle against.
-        if (!(await this.swapBack(member.heldItem))) {
-            this.notice.set(
-                this.t('story.register.notice.take-no-room', { item: this.itemName(member.heldItem) }),
-            );
-            return;
+        const held = this.itemName(outcome.held ?? member.heldItem ?? '');
+        switch (outcome.reason) {
+            case 'stuck':
+                return this.t('story.bag.sticky.heldBlocked', { item: held, pokemon: this.nameOf(member) });
+            case 'no-room':
+                return this.t(
+                    action === 'give'
+                        ? 'story.register.notice.swap-no-room'
+                        : 'story.register.notice.take-no-room',
+                    { item: held },
+                );
+            default:
+                return this.t('story.register.notice.item-gone');
         }
-        await this.save.updateRosterEntry(member.id, { heldItem: null });
-        await this.reannounceIfLeader(member);
-        this.notice.set(this.t('story.register.notice.took', { item: this.itemName(member.heldItem) }));
-        await this.refresh();
     }
 
     private async refresh(): Promise<void> {
@@ -2827,6 +3031,11 @@ export class TeamManagementDialogComponent {
             bag
                 .filter(e => e.qty > 0 && getItemDef(e.itemId)?.category === 'held')
                 .map(e => ({ itemId: e.itemId, name: this.itemName(e.itemId), qty: e.qty })),
+        );
+        this.bagGummis.set(
+            bag
+                .map(e => ({ itemId: e.itemId, name: this.itemName(e.itemId), qty: e.qty - (e.stickyQty ?? 0) }))
+                .filter(e => e.qty > 0 && getItemDef(e.itemId)?.effect.kind === 'iq-gain'),
         );
     }
 }

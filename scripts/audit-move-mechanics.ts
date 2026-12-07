@@ -74,6 +74,7 @@ import { QUIZ_STARTER_SPECIES } from '../src/app/features/story/scenes/personali
 import { calculatePMDDamage } from '../src/app/shared/lib/pokemon-data/pmd-damage';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations';
 import { getPMDMove } from '../src/app/shared/lib/pokemon-data/pmd-move-adapter';
+import { moveBaseCritRate, moveCritRule } from '../src/app/shared/lib/pokemon-data/pmd-move-crit';
 import { PMD_MOVE_DATA } from '../src/app/shared/lib/pokemon-data/pmd-move-data.generated';
 import { getMoveMechanics, type MechanicField, type MoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics';
 import { DEFAULT_PMD_STAT_STAGES, type PMDMoveTarget } from '../src/app/shared/lib/pokemon-data/pmd-types';
@@ -697,7 +698,9 @@ export function ruleGaps(name: string, mechanics: MoveMechanics, eos: boolean): 
             source: `${BULBAPEDIA}${moveSlug(name)}`,
         });
     }
-    if (dex && (dex.willCrit || (dex.critRatio ?? 1) > 1)) {
+    // The crit roll reads the move's ratio through `moveBaseCritRate`; a
+    // dex high or sure ratio it answers with the flat rate is a gap.
+    if (dex && (dex.willCrit || (dex.critRatio ?? 1) > 1) && moveBaseCritRate(name) <= BALANCE.critRate) {
         gaps.push({
             gap: dex.willCrit
                 ? 'always a critical hit in the dex; crits at the flat rate here'
@@ -738,12 +741,17 @@ function handledNames(): string {
     return text;
 }
 
+/** The dex's short line for a high or sure critical-hit ratio. */
+const CRIT_SENTENCE = /^(High critical hit ratio\.|Always results in a critical hit\.)/;
+
 /** Why an unchecked damaging move is a candidate, or null when it is not one. */
 export function uncheckedReason(name: string, mechanics: MoveMechanics, handled: string): string | null {
     if (mechanics.categories.length > 0) return null;
     const dex = pmdGenerations.get(9).moves.get(name);
     if (!dex || dex.category === 'Status') return null;
-    const desc = dex.shortDesc;
+    // The crit roll reads a high or sure ratio off the dex (`moveCritRule`),
+    // so that sentence is handled; anything after it still wants a check.
+    const desc = moveCritRule(name) === 'normal' ? dex.shortDesc : dex.shortDesc?.replace(CRIT_SENTENCE, '').trim();
     if (!desc || desc === 'No additional effect.') return null;
     if (handled.includes(`'${name}'`) || handled.includes(`"${name}"`) || handled.includes(`${mechanics.id}:`)) return null;
     return desc;
@@ -857,7 +865,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('');
     lines.push('## Differences');
     lines.push('');
-    lines.push('Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is proposed as a ticket of its own, except the critical-hit rows, which share one: the fix is one change to the crit roll.');
+    lines.push('Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is proposed as a ticket of its own.');
     const owners = [...new Set(differing.flatMap(row => row.gaps.map(gap => gap.owner)))].sort((a, b) =>
         a === 'none' ? -1 : b === 'none' ? 1 : OWNER_LABEL[a].localeCompare(OWNER_LABEL[b], 'en'),
     );

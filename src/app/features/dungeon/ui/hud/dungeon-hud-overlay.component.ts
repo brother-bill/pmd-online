@@ -26,7 +26,12 @@ import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
-import { HUD_BAR_INLINE_START_VAR, hudBarInlineStart } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import {
+    HUD_BAR_INLINE_START_VAR,
+    HUD_PARTY_BLOCK_END_VAR,
+    hudBarInlineStart,
+    hudPartyBlockEnd,
+} from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
@@ -170,10 +175,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [attr.aria-label]="t('dungeon.hud.side.aria')">
                         <app-party-sidebar part="rail" />
                         <app-hud-divider />
-                        <app-dungeon-status-panel [compact]="sideCompact()" />
+                        <app-dungeon-status-panel [compact]="sideCompact()" (openMember)="onMemberRow($event)" />
                         @if (hasTeam()) {
                         <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" />
+                        <app-party-sidebar class="team-slot" part="team" (openMember)="onMemberRow($event)" />
                         }
                     </section>
                     <button
@@ -697,10 +702,28 @@ export class DungeonHudOverlayComponent {
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
     }
 
+    /**
+     * Where the party column would end unclipped (HUD_PARTY_BLOCK_END_VAR),
+     * for the floor's log under it: it grows up to there and no further.
+     * Removed while the HUD is not on a floor, and on a phone, whose log is
+     * not under the column.
+     */
+    private publishPartyEnd(): void {
+        const box = this.host.closest<HTMLElement>('#game-container');
+        if (!box) return;
+        const panel = this.store.dungeonActive() && !this.layout.phone()
+            ? this.host.querySelector<HTMLElement>('.side-panel')
+            : null;
+        const end = panel ? hudPartyBlockEnd(panel.getBoundingClientRect(), panel, box.getBoundingClientRect()) : null;
+        if (end === null) box.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
+        else box.style.setProperty(HUD_PARTY_BLOCK_END_VAR, `${end}px`);
+    }
+
     private measureBarCover(): void {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
         const publish = () => {
+            this.publishPartyEnd();
             const bar = this.host.querySelector<HTMLElement>('.bar-slot');
             const cover =
                 !bar || this.barFolded() || !this.store.dungeonActive()
@@ -721,15 +744,29 @@ export class DungeonHudOverlayComponent {
             // render that follows dungeonActive turning on, so an effect
             // queried for it a beat early, found none and observed nothing,
             // and the cover (and the bar start) stayed 0 on every floor.
+            // The party panel's own box stops growing once the column is
+            // capped, so its sections are observed too: a teammate joining
+            // or a status chip wrapping grows THEM, and so the column's foot.
+            let partyParts: Element[] = [];
             const track = afterRenderEffect(() => {
                 this.store.dungeonActive();
                 this.barFolded();
+                this.hasTeam();
+                this.sideCompact();
+                this.layout.phone();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
                     if (bar && bar !== observed) {
                         if (observed) observer.unobserve(observed);
                         observer.observe(bar);
                         observed = bar;
+                    }
+                    const side = this.host.querySelector('.side-panel');
+                    const parts = side ? [side, ...Array.from(side.children)] : [];
+                    if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
+                        for (const part of partyParts) observer.unobserve(part);
+                        for (const part of parts) observer.observe(part);
+                        partyParts = parts;
                     }
                     publish();
                 });
@@ -739,6 +776,7 @@ export class DungeonHudOverlayComponent {
                 track.destroy();
                 this.store.setHudBarCover(0);
                 this.publishBarStart(null);
+                this.host.closest<HTMLElement>('#game-container')?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
             });
         });
     }
@@ -909,16 +947,38 @@ export class DungeonHudOverlayComponent {
 
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
     private slotReturn(slot: number): () => void {
+        return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
+    }
+
+    /**
+     * A row of the party panel was pressed (owner 2026-12-06): the leader's,
+     * an ally's card or an online teammate's. The ground menu opens that
+     * member's page, and as with a quick slot, backing out of it hands
+     * focus back to the row when the row held it in HUD focus mode.
+     */
+    protected onMemberRow(memberId: string): void {
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturn('party', button => button.matches('.member-hit') && button.dataset['memberId'] === memberId)
+            : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.openMemberFromHud(memberId, { returnFocus });
+    }
+
+    /**
+     * Focus back on the button of `group` that `match` picks, with focus
+     * mode on again as it was, when the floor is still up and the button is
+     * still shown. Looked up when it runs: the row may have been redrawn.
+     */
+    private focusReturn(group: HudFocusGroup, match: (button: HTMLElement) => boolean): () => void {
         const before = this.returnFocus;
         return () => {
             if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
-            const target = this.host.querySelector<HTMLElement>(
-                `[data-hud-group="items"] button[data-quick-slot="${slot + 1}"]`,
-            );
+            const buttons = this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`);
+            const target = Array.from(buttons).find(match);
             if (!target || target.closest('.folded')) return;
             this.returnFocus = before;
             this.store.setHudFocusActive(true);
-            this.focusGroup = 'items';
+            this.focusGroup = group;
             target.focus();
         };
     }

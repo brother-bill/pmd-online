@@ -173,7 +173,11 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   leader fainting is **team collapse**: run ends, PMD penalty (lose money +
   half items… tunable in `balance.config.ts`), and the player may post an
   SOS, a **rescue job** on the board when signed in or a shareable code
-  otherwise, so another player can rescue the collapsed team (doc 05 §4). In
+  otherwise, so another player can rescue the collapsed team (doc 05 §4).
+  A board post hands out the code too (2026-12-06, #5694 item 5), so the
+  player can give it to a friend directly; whichever rescue lands first
+  wins, and a friend's all-clear takes the board job down before the run
+  thaws (an offered thank-you goes back to storage). In
   a party with teammates still standing the leader goes down as a spectator
   instead, and a teammate can revive them. Reviver Seed check happens before
   any faint (doc 06). Until 2026-07-28 control passed to the next member,

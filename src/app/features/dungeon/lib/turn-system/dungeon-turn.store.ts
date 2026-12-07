@@ -12,8 +12,11 @@ import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-typ
 import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
+import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { splitCarriedSpend } from '../carried-money';
+import { CARRIED_WALLET } from '../carried-wallet';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -88,6 +91,14 @@ export type WeatherType =
     | 'fog';
 
 export type DungeonEndReason = 'defeat' | 'clear' | 'escape';
+
+/**
+ * What ended a run when its reason alone does not say. `'wind'` is the floor
+ * clock's eject (doc 30 §1.3): a `'defeat'` the team was KICKED into, not a
+ * faint. Everywhere but a raid it settles as the collapse it always was; a
+ * raid kicked by it never pays the faint penalty (owner, dec7 2026-12-06).
+ */
+export type DungeonEndCause = 'wind';
 
 export interface WeatherState {
     type: WeatherType;
@@ -165,6 +176,8 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     floorConditions: FloorConditionState[];
     endReason: DungeonEndReason | null;
+    /** Set with `endReason` (see `DungeonEndCause`); null for every other end. */
+    endCause: DungeonEndCause | null;
     fatalDamage: FatalDamage | null;
     defeatMessages: TurnMessage[];
     exploredTiles: string[];
@@ -304,6 +317,15 @@ export interface DungeonTurnState {
      * lost with the collapse.
      */
     runMoney: number;
+    /**
+     * The home wallet (`profile.money`) as this floor last read it, less
+     * what the run has spent from it since (owner 2026-12-06: Poké CAN be
+     * carried into a dungeon). A collapse already takes it, so a Kecleon
+     * shop or a bazaar keeper takes it too, run money first
+     * (`spendCarriedMoney`). The scene reads it on each floor and writes
+     * every debit back to the save; 0 wherever nothing bound it.
+     */
+    walletMoney: number;
     /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
     unpaidItems: UnpaidItem[];
     /** The shop brothers have turned on the party (theft, this floor). */
@@ -351,6 +373,7 @@ const initialState: DungeonTurnState = {
     weather: null,
     floorConditions: [],
     endReason: null,
+    endCause: null,
     fatalDamage: null,
     defeatMessages: [],
     exploredTiles: [],
@@ -378,6 +401,7 @@ const initialState: DungeonTurnState = {
     cutsceneActive: false,
     missionObjectives: [],
     runMoney: 0,
+    walletMoney: 0,
     unpaidItems: [],
     shopHostile: false,
     onShopCarpet: false,
@@ -398,6 +422,8 @@ export const DungeonTurnStore = signalStore(
     withState(initialState),
 
     withComputed(store => ({
+        /** Everything spendable down here: run money plus the wallet brought in. */
+        carriedMoney: computed(() => store.runMoney() + store.walletMoney()),
         playerEntity: computed(() => store.entities().find(e => e.isPlayer)),
         allyEntities: computed(() => store.entities().filter(e => e.isAlly && !e.isPlayer)),
         enemyCount: computed(() => store.entities().filter(isEnemy).length),
@@ -442,6 +468,58 @@ export const DungeonTurnStore = signalStore(
         }),
     })),
 
+    // The wallet brought in (owner 2026-12-06): read through the
+    // CARRIED_WALLET seam when a run starts, spent after run money, and
+    // every debit handed back to it. Before the run's own methods, so
+    // `startDungeon` can ask for the read.
+    withMethods((store, wallet = inject(CARRIED_WALLET)) => {
+        let walletDebit: ((amount: number) => void) | null = null;
+        const bindWallet = (walletMoney: number, debit: ((amount: number) => void) | null) => {
+            walletDebit = debit;
+            patchState(store, { walletMoney: debit ? Math.max(0, Math.floor(walletMoney)) : 0 });
+        };
+        return {
+            /**
+             * The wallet as the save holds it now, and where a debit from it
+             * goes; with no debit the wallet is never spent, whatever it
+             * says. `refreshWallet` is the live caller; a spec may bind one.
+             */
+            bindWallet,
+            /**
+             * Read the wallet for the run that is starting (a dojo bout
+             * reads 0: `CarriedWallet.read`). A read that answers after
+             * another run has started, or this one has closed, binds nothing.
+             */
+            refreshWallet(): Promise<void> {
+                bindWallet(0, null);
+                const run = store.runStarts();
+                return wallet.read().then(
+                    money => {
+                        if (store.runStarts() !== run || !store.dungeonActive()) return;
+                        bindWallet(money, amount => wallet.debit(amount));
+                    },
+                    () => undefined,
+                );
+            },
+            /**
+             * Pay `amount` out of what the party carries, run money first and
+             * then the wallet (`splitCarriedSpend`). False, and nothing
+             * changed, when the two together fall short.
+             */
+            spendCarriedMoney(amount: number): boolean {
+                const spend = splitCarriedSpend(store.runMoney(), store.walletMoney(), amount);
+                if (!spend) return false;
+                if (spend.fromWallet > 0 && !walletDebit) return false;
+                patchState(store, s => ({
+                    runMoney: s.runMoney - spend.fromRun,
+                    walletMoney: s.walletMoney - spend.fromWallet,
+                }));
+                if (spend.fromWallet > 0) walletDebit?.(spend.fromWallet);
+                return true;
+            },
+        };
+    }),
+
     withMethods((store, runs = inject(DungeonRunService)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
@@ -463,6 +541,7 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 floorConditions: [],
                 endReason: null,
+                endCause: null,
                 fatalDamage: null,
                 defeatMessages: [],
                 exploredTiles: [],
@@ -476,6 +555,7 @@ export const DungeonTurnStore = signalStore(
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
+                walletMoney: 0,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -490,6 +570,8 @@ export const DungeonTurnStore = signalStore(
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
             });
+            // The wallet the party brings in, read once the run is live.
+            void store.refreshWallet();
         },
         /** This ally's standing order, or the default when none was given. */
         allyTacticFor(allyId: string): AllyTactic {
@@ -799,6 +881,26 @@ export const DungeonTurnStore = signalStore(
             return { ...slot, count: take };
         },
         /**
+         * The bag's Sort command (doc 85 §9 Q1, owner 2026-12-06): reorder
+         * the stacks by category, then registry order (`sortBagRows`), in
+         * ONE write. Order only — the same stack objects, so counts, sticky
+         * flags and the slots used are untouched, and nothing merges.
+         *
+         * Free, local and never on the wire: no party message names a bag
+         * INDEX (every item action and floor message carries an `itemKey`),
+         * so a peer's bag order is nobody else's business, and the quick
+         * slots are rebuilt from the bag by item (`quickItemSlots`). The
+         * order reaches the save with the bag at the next quicksave
+         * (`RunResume.inventory` keeps stack order). Returns false when the
+         * bag was already in order.
+         */
+        sortInventory(): boolean {
+            const inventory = store.inventory();
+            if (isBagSorted(inventory, stack => stack.itemKey)) return false;
+            patchState(store, { inventory: sortBagRows(inventory, stack => stack.itemKey) });
+            return true;
+        },
+        /**
          * The bag slots a Sticky Trap is allowed to glue down, by INDEX:
          * clean and non-empty, so a second trap can't "miss" by re-sticking
          * what is already stuck.
@@ -997,12 +1099,21 @@ export const DungeonTurnStore = signalStore(
          * stickiness means you can't get the item OUT of the bag, and
          * nothing leaves here. Letting Grimy skip stuck piles would make a
          * Sticky Trap into armour against the next trap.
+         *
+         * `canConvert` narrows the pool: the Grimy Trap spoils only food
+         * (EoS: "No seed, berry, or drink may be affected by Grimy Trap"),
+         * so the predicate is the trap's rule and the store stays generic.
          */
-        convertRandomItem(toItemKey: string): string | null {
+        convertRandomItem(
+            toItemKey: string,
+            canConvert: (itemKey: string) => boolean = () => true,
+        ): string | null {
             const candidates = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => e.slot.itemKey !== toItemKey && e.slot.count > 0);
+                .filter(
+                    e => e.slot.itemKey !== toItemKey && e.slot.count > 0 && canConvert(e.slot.itemKey),
+                );
             if (candidates.length === 0) return null;
             const victim = candidates[randInt(candidates.length)];
             patchState(store, s => {
@@ -1110,11 +1221,20 @@ export const DungeonTurnStore = signalStore(
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });
         },
-        tickWeather(): WeatherType | null {
+        /**
+         * One turn off the sky; at none left it clears and the type of the
+         * sky that turn still had is returned. `expire: false` is a party
+         * guest's tick (the floor host's `weatherSet` ends a sky there): the
+         * count still runs down, so a guest promoted to host goes on from
+         * the right number, but it never ends the sky on its own.
+         */
+        tickWeather(options: { expire?: boolean } = {}): WeatherType | null {
             const weather = store.weather();
             if (!weather) return null;
             const remaining = weather.remainingTurns - 1;
-            if (remaining <= 0) {
+            if (remaining <= 0 && options.expire === false) {
+                patchState(store, { weather: { ...weather, remainingTurns: 1 } });
+            } else if (remaining <= 0) {
                 patchState(store, { weather: null });
             } else {
                 patchState(store, { weather: { ...weather, remainingTurns: remaining } });
@@ -1160,12 +1280,12 @@ export const DungeonTurnStore = signalStore(
             if (ended.length > 0 || next.length > 0) patchState(store, { floorConditions: next });
             return ended;
         },
-        setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null) {
-            patchState(store, { endReason: reason, fatalDamage });
+        setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null, cause: DungeonEndCause | null = null) {
+            patchState(store, { endReason: reason, fatalDamage, endCause: cause });
         },
         /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
         resumeDungeon() {
-            patchState(store, { dungeonActive: true, endReason: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
+            patchState(store, { dungeonActive: true, endReason: null, endCause: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {

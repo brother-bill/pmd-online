@@ -15,8 +15,9 @@
  * `TrapEffectHandler`. The context is a real `TurnEngineContext`: the
  * leader is `getEntitiesById('player')`, the partner's order comes from
  * `getAllyTactic`, PP and switched-off moves from `canEntityUseMove` /
- * `isMoveSwitchedOff`, the leader's last step from `leaderVacatedTile`, and
- * traps from `hasTrapAt` / `hasRevealedTrapAt`.
+ * `isMoveSwitchedOff`, the leader's last step from `leaderVacatedTile`, his
+ * route from `leaderRoute` (kept by the engine's own `extendLeaderRoute`),
+ * and traps from `hasTrapAt` / `hasRevealedTrapAt`.
  *
  * What it models on top, and how:
  *
@@ -64,6 +65,7 @@ import { movementCornersClear } from '../../app/features/dungeon/lib/turn-system
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
 import { StatusEngine } from '../../app/features/dungeon/lib/turn-system/status-engine';
 import { isAirborne } from '../../app/features/dungeon/lib/turn-system/terrain-traversal';
+import { extendLeaderRoute } from '../../app/features/dungeon/lib/turn-system/leader-route';
 import { TrapEffectHandler } from '../../app/features/dungeon/lib/turn-system/trap-effect-handler';
 import type { DungeonTurnStore } from '../../app/features/dungeon/lib/turn-system/dungeon-turn.store';
 import { chebyshev, deltaToDir, DIRECTION_OFFSETS, PMD_DIRECTIONS } from '../../app/shared/lib/grid/grid-util';
@@ -235,9 +237,10 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         turnCap: 50,
     },
     {
-        // A Normal-only kit against a Ghost: every swing is wasted.
+        // A Normal-only kit against a Ghost: every Normal move is halved
+        // (×0.5, Explorers of Sky, #5647). The id predates that.
         id: 'immune-target',
-        title: 'immune target: Normal-only partner kit vs Gastly',
+        title: 'halved target: Normal-only partner kit vs Gastly',
         board: [
             '##########',
             '#........#',
@@ -415,6 +418,50 @@ export const PARTNER_SCENARIOS: readonly PartnerScenario[] = [
         foes: [{ species: 'Caterpie', level: 4 }],
         policy: 'walk-away',
         trapType: TrapType.Mud,
+        turnCap: 60,
+    },
+    {
+        // The partner starts four tiles behind in a room and follows the
+        // leader down a corridor that turns back on itself. A dead-end spur
+        // off the first leg points at the last one: a step that only closes
+        // the distance walks into it (the leash, Discord pass dec7).
+        id: 'corridor-spur',
+        title: 'corridor spur: partner 4 tiles behind, a dead end on the way points at the leader',
+        board: [
+            '#################',
+            '#.....###########',
+            '#.P...@.........#',
+            '#.....#######.#.#',
+            '#.....#######.#.#',
+            '#.....#########.#',
+            '#######>........#',
+            '#################',
+        ],
+        leader: { species: 'Charmander', level: 8 },
+        partner: { species: 'Bulbasaur', level: 8 },
+        foes: [],
+        policy: 'walk-away',
+        turnCap: 60,
+    },
+    {
+        // A foe stands beside the partner at a corridor mouth as the leader
+        // walks off down the corridor: under "Let's go together" the foe is
+        // in the partner's engagement set. Does it stay and brawl while the
+        // leader walks out of sight (the leash, Discord pass dec7)?
+        id: 'brawl-behind',
+        title: 'brawl behind: a foe beside the partner at a corridor mouth, leader walks off',
+        board: [
+            '####################',
+            '#.....##############',
+            '#.1P@..........#####',
+            '#.....########.#####',
+            '#############..>####',
+            '####################',
+        ],
+        leader: { species: 'Charmander', level: 8 },
+        partner: { species: 'Bulbasaur', level: 8 },
+        foes: [{ species: 'Geodude', level: 9 }],
+        policy: 'walk-away',
         turnCap: 60,
     },
 ];
@@ -613,6 +660,8 @@ export class PartnerFightSim {
     private route: GridPosition[] = [];
     private turn = 0;
     private vacated: GridPosition | null = null;
+    /** The tiles the leader walked off, as the engine keeps them (`leaderRoute`). */
+    private readonly leaderTrail: GridPosition[] = [];
     /** Log keys raised during the action being resolved. */
     private logKeys: string[] = [];
     private readonly m: PartnerSimMetrics;
@@ -913,7 +962,10 @@ export class PartnerFightSim {
                 return;
             }
             if (action.direction) entity.direction = action.direction;
-            if (entity === this.leader) this.vacated = from;
+            if (entity === this.leader) {
+                this.vacated = from;
+                extendLeaderRoute(this.leaderTrail, from);
+            }
             if (isPartner) this.m.actions.move++;
             this.options.trace?.(`t${this.turn} ${name} ${key(from)} → ${key(to)}`);
             if (entity.isPlayer || entity.isAlly) this.stepOnTrap(entity, to);
@@ -1024,6 +1076,7 @@ export class PartnerFightSim {
             isMoveSwitchedOff: (id, move) => id === this.partner.id && this.switchedOff.has(move),
             getAllyTactic: id => (id === this.partner.id ? this.tactic : undefined),
             leaderVacatedTile: () => this.vacated,
+            leaderRoute: () => this.leaderTrail,
             getEntitiesById: id => byId(id),
             getRoomIndex: pos => this.board.roomIndex(pos),
             getDungeonLevel: () => 1,

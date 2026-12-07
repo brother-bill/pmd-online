@@ -66,13 +66,24 @@ describe('the fixed, one-hit-KO and variable families', () => {
         },
     );
 
-    it('fixed damage carries no variance and no multiplier, only the 0x immunity', () => {
+    it('fixed damage carries no variance and no multiplier, and reads no type at all (EoS, #5647)', () => {
         const toss = calculatePMDDamage('Machop', 'Geodude', 'Seismic Toss', real);
         expect(toss.damageRolls.every(roll => roll === 20)).toBe(true);
         expect(toss.typeEffectiveness).toBe(1);
+        // A main-series immunity does not stop it: Seismic Toss and Sonic
+        // Boom hit a Ghost in full, Night Shade a Normal type.
         const ghost = calculatePMDDamage('Machop', 'Gastly', 'Seismic Toss', real);
-        expect(ghost.damage).toEqual([0, 0]);
-        expect(ghost.typeEffectiveness).toBe(0);
+        expect(ghost.damage).toEqual([20, 20]);
+        expect(ghost.typeEffectiveness).toBe(1);
+        expect(calculatePMDDamage('Voltorb', 'Gastly', 'Sonic Boom', real).damage).toEqual([20, 20]);
+        expect(calculatePMDDamage('Gastly', 'Rattata', 'Night Shade', real).damage).toEqual([20, 20]);
+        expect(calculatePMDDamage('Eevee', 'Gastly', 'Return', { ...real, attackerIq: 0 }).typeEffectiveness).toBe(1);
+    });
+
+    it('a one-hit KO still stops at a main-series immunity', () => {
+        const drill = calculatePMDDamage('Rhyhorn', 'Gastly', 'Horn Drill', { ...real, defenderHp: 30 });
+        expect(drill.damage).toEqual([0, 0]);
+        expect(drill.typeEffectiveness).toBe(0);
     });
 
     it('refuses to guess the real HP', () => {

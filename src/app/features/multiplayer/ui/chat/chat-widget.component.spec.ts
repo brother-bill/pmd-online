@@ -10,11 +10,13 @@ import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     MIN_UI_MAGNIFICATION,
@@ -1407,6 +1409,95 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
 });
 
 /**
+ * Settings → Chat, Hide (owner 2026-12-06: "Some users just don't want it
+ * at all"). The owner's correction the same day: Hide takes the WHOLE
+ * widget, the dungeon's combat and event log included, because the player
+ * opted into that. Show brings it all back, the lines said meanwhile too.
+ */
+describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
+    function hide(ui: Awaited<ReturnType<typeof setup>>, value: 'show' | 'hide' = 'hide') {
+        TestBed.inject(UiSettingsService).setChatUi(value);
+        ui.detect();
+    }
+
+    it('renders no dungeon log on a floor while hidden, and the log returns with Show', async () => {
+        const ui = await onAFloor();
+        expect(ui.root.querySelector('[role="log"]')).not.toBeNull();
+
+        hide(ui);
+        expect(ui.panel()).toBeNull();
+        expect(ui.root.querySelector('[role="log"]'), 'no combat or event log').toBeNull();
+        expect(ui.root.querySelector('.message'), 'no log line anywhere').toBeNull();
+        // A line the floor writes while hidden draws nothing either.
+        ui.store.addMessage('Pikachu used Quick Attack!');
+        ui.detect();
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+
+        hide(ui, 'show');
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]');
+        expect(log).not.toBeNull();
+        const lines = Array.from(log!.querySelectorAll('.message')).map(m => m.getAttribute('aria-label') ?? '');
+        expect(lines.some(line => line.includes('Pikachu used Quick Attack!')), 'lines written while hidden are there').toBe(true);
+    });
+
+    it('hides the floor log before chat unlocks too', async () => {
+        const ui = await setup(Scenes.Dungeon, { chatRemembered: false });
+        ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        expect(ui.panel()?.classList.contains('log-only')).toBe(true);
+
+        hide(ui);
+        expect(ui.panel()).toBeNull();
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+    });
+
+    it('puts nothing in the HUD dock in the square', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        expect(ui.root.querySelector('app-hud-dock .chat-panel')).not.toBeNull();
+        hide(ui);
+        expect(ui.root.querySelector('.chat-panel')).toBeNull();
+        expect(ui.root.querySelector('.chat-icon')).toBeNull();
+    });
+
+    it('takes no T, Enter, SELECT or RB while hidden: those stay the game\'s', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        hide(ui);
+        for (const key of ['t', 'Enter', 'y', '/']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(event);
+            ui.detect();
+            expect(event.defaultPrevented, key).toBe(false);
+            expect(ui.chat.panelOpen(), key).toBe(false);
+        }
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.SELECT);
+        pad.release(LibGamepadButton.SELECT);
+        pad.press(LibGamepadButton.RB);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        // SELECT is not chat's to claim, so the issue report keeps it.
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
+    it('closes an open composer and lets go of the keys when hidden under it', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        hide(ui);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.inputCaptured()).toBe(false);
+        expect(ui.input()).toBeNull();
+
+        hide(ui, 'show');
+        expect(ui.panel()).not.toBeNull();
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+});
+
+/**
  * The 2026-09-20 follow-up, in the owner's words: "The chat feels a little
  * too large. But the text feels like there is too much padding between
  * rows/spacing between text. need to compact space more".
@@ -1851,12 +1942,15 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
-    it('leaves Enter to the Stadium, which uses what is in front of you with it', async () => {
+    it('leaves Enter to the Stadium at a walk-up, which uses what is in front of you with it', async () => {
         // The collision the owner's "when no menu is open" is doing
-        // load-bearing work around, decided once in scene-registry.ts. On a
-        // claiming scene chat must not even preventDefault, or the club
-        // never hears the press.
+        // load-bearing work around, decided once in scene-registry.ts. While
+        // the club holds its claim (a walk-up in range) chat must not even
+        // preventDefault, or the club never hears the press.
         const ui = await setup(Scenes.Club);
+        const claimant = {};
+        TestBed.inject(EnterClaimService).set(claimant, true);
+        ui.detect();
         const reachedPhaser = vi.fn();
         window.addEventListener('keydown', reachedPhaser);
         try {
@@ -1872,9 +1966,61 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             expect(reachedPhaser).toHaveBeenCalledTimes(1);
         } finally {
             window.removeEventListener('keydown', reachedPhaser);
+            TestBed.inject(EnterClaimService).set(claimant, false);
         }
-        // ...and it does not advertise a key it does not take.
+    });
+
+    it('advertises Enter in the Stadium only while it opens chat there', async () => {
+        const ui = await setup(Scenes.Club);
+        const claim = TestBed.inject(EnterClaimService);
+        const claimant = {};
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+        claim.set(claimant, true);
+        ui.detect();
+        // ...it does not advertise a key it does not take.
         expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T');
+        claim.set(claimant, false);
+        ui.detect();
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+    });
+
+    it('opens the composer on Enter in the Stadium away from a walk-up (player report 2026-12-06)', async () => {
+        // "In the stadium Enter does not open chat, only T." With no walk-up
+        // in range the club holds no claim, so Enter is chat's as in the
+        // square: TAKEN, so the club's own Enter handler never hears it.
+        const ui = await setup(Scenes.Club);
+        ui.canvas.tabIndex = -1;
+        ui.canvas.focus();
+        const reachedPhaser = vi.fn();
+        window.addEventListener('keydown', reachedPhaser);
+        try {
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            ui.canvas.dispatchEvent(enter);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            expect(enter.defaultPrevented).toBe(true);
+            expect(reachedPhaser).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('keydown', reachedPhaser);
+        }
+    });
+
+    it('ignores a claim held by a scene that does not claim Enter', async () => {
+        // A claim the club failed to let go of (or one taken by the incoming
+        // scene a frame early) must not take Enter away from the square.
+        const ui = await setup(Scenes.HubWorld);
+        const claimant = {};
+        TestBed.inject(EnterClaimService).set(claimant, true);
+        try {
+            ui.detect();
+            expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+        } finally {
+            TestBed.inject(EnterClaimService).set(claimant, false);
+        }
     });
 
     it('advertises Enter exactly where it works', async () => {
@@ -2699,10 +2845,40 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
         expect(height).toBeGreaterThan(156);
         expect(height).toBeLessThanOrEqual(300);
         const panel = rule('.chat-panel.dock-start');
-        expect(panel).toMatch(/height:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/);
-        expect(rule('.chat-panel.dock-start:not(.resting)')).toMatch(
-            /min-height:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/,
+        // The old set height is the floor now (owner 2026-12-06, below):
+        // the panel stands at least that tall, resting or composing, and
+        // grows with its history up to --chat-dock-h at rest.
+        expect(panel).toMatch(/--chat-dock-floor:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/);
+        expect(panel).toMatch(/--chat-dock-h:\s*max\(\s*var\(--chat-dock-floor\),/);
+        expect(panel).toMatch(/height:\s*auto;\s*min-height:\s*var\(--chat-dock-floor\);/);
+        expect(rule('.chat-panel.dock-start.resting')).toMatch(/max-height:\s*var\(--chat-dock-h\);/);
+        // Folded or faded, the floor lets go (the newest two lines, the footer).
+        expect(source).toMatch(
+            /\.chat-panel\.dock-start\.log-folded,\s*\.chat-panel\.dock-start\.resting\.idle \{\s*min-height:\s*0;/,
         );
+    });
+
+    it('grows with the canvas box on a desktop, up to the party column’s natural foot (owner 2026-12-06)', () => {
+        // A share of the box, never more than the 40% that capped it before.
+        const share = Number(/\$log-share:\s*([\d.]+);/.exec(source)?.[1]);
+        expect(share).toBeGreaterThan(0.22); // 240 of 1080: the old height
+        expect(share).toBeLessThanOrEqual(0.4);
+        const panel = rule('.chat-panel.dock-start');
+        // The box in screen px is the design box times the scale, both on :root.
+        expect(panel).toMatch(/--chat-box-h:\s*calc\(var\(--ui-box-h, 1080px\) \* var\(--ui-scale, 1\)\);/);
+        expect(panel).toMatch(/calc\(var\(--chat-box-h\) \* #\{\$log-share\}\)/);
+        // Held short of the party column (its drop and gap: 32 design px),
+        // which the dungeon HUD publishes (HUD_PARTY_BLOCK_END_VAR).
+        expect(panel).toMatch(
+            /calc\(var\(--chat-box-h\) - var\(--hud-party-block-end, 0px\) - #\{design-em\(32px\)\}\)/,
+        );
+    });
+
+    it('lets the transcript take the deck’s whole room on a touch screen on its side', () => {
+        const landscape = '@media (hover: none) and (pointer: coarse) and (orientation: landscape) {';
+        const at = source.indexOf(`${landscape}\n                .chat-panel.in-dock .chat-log {`);
+        expect(at).toBeGreaterThan(-1);
+        expect(source.slice(at, at + 200)).toMatch(/\.chat-panel\.in-dock \.chat-log \{\s*max-height:\s*none;/);
     });
 
     it('raises the transcript caps off the desktop dock too', () => {
@@ -3207,5 +3383,161 @@ describe('ChatWidgetComponent — the corner arrow, the click away and the help 
         expect(ui.chat.panelOpen()).toBe(false);
         // Back in the panel, ready for the next time.
         expect(ui.panel()!.contains(help())).toBe(true);
+    });
+});
+
+/**
+ * Owner 2026-12-06, a floor on local1: a click on the chat log put focus on
+ * it, a click anywhere else left it there, and the leader could not move
+ * until Escape. The log is click-focusable, its `focusin` raises chat's
+ * input gate (`inputCaptured`, which every scene's movement reads), and the
+ * panel's keydown handler keeps keys off the window, where Phaser listens.
+ * A click on the game never moved focus: Phaser cancels the canvas's
+ * mousedown. jsdom moves no focus on a dispatched press either, so a press
+ * here is exactly what the browser did there.
+ */
+describe('ChatWidgetComponent — the log never keeps the keys after a click away (owner 2026-12-06)', () => {
+    const pointerDown = (target: EventTarget) =>
+        target.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    const turn = () => new Promise(resolve => setTimeout(resolve));
+    const log = (ui: Awaited<ReturnType<typeof setup>>) => ui.panel()!.querySelector<HTMLElement>('.chat-log')!;
+
+    /** A click on the resting log: the press, then the browser's own focus move. */
+    function clickLog(ui: Awaited<ReturnType<typeof setup>>): void {
+        pointerDown(log(ui));
+        log(ui).focus();
+        ui.detect();
+        expect(document.activeElement).toBe(log(ui));
+        expect(ui.chat.inputCaptured()).toBe(true);
+    }
+
+    /** An arrow key pressed at whatever has focus: did it reach the window, where Phaser's keyboard listens? */
+    function arrowReachesGame(ui: Awaited<ReturnType<typeof setup>>): boolean {
+        let reached = false;
+        const listener = (event: KeyboardEvent) => {
+            if (event.key === 'ArrowRight') reached = true;
+        };
+        window.addEventListener('keydown', listener);
+        try {
+            ui.press('ArrowRight');
+        } finally {
+            window.removeEventListener('keydown', listener);
+        }
+        return reached && !ui.chat.inputCaptured();
+    }
+
+    it('click log, click canvas, arrow key moves: on a floor', async () => {
+        const ui = await onAFloor();
+        expect(ui.chat.panelOpen()).toBe(false);
+        clickLog(ui);
+        // The bug: focus stays on the log, and the arrow stops at the panel.
+        expect(arrowReachesGame(ui)).toBe(false);
+
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(document.activeElement).toBe(ui.canvas);
+        // At once: no key is in flight on a pointer press, so no grace.
+        expect(ui.chat.inputCaptured()).toBe(false);
+        expect(arrowReachesGame(ui)).toBe(true);
+        // Still resting: a click away never opens or closes anything.
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('does the same in the square, and on a floor before chat unlocks (the log alone)', async () => {
+        const town = await setup();
+        town.chat.sendTeamTalk('hello square');
+        town.detect();
+        clickLog(town);
+        pointerDown(town.canvas);
+        town.detect();
+        expect(document.activeElement).toBe(town.canvas);
+        expect(arrowReachesGame(town)).toBe(true);
+        TestBed.resetTestingModule();
+
+        const locked = await setup(Scenes.Dungeon, { chatRemembered: false });
+        locked.store.startDungeon();
+        locked.store.addMessage('Pikachu used Thunder Shock!');
+        locked.detect();
+        clickLog(locked);
+        pointerDown(locked.canvas);
+        locked.detect();
+        expect(document.activeElement).toBe(locked.canvas);
+        expect(arrowReachesGame(locked)).toBe(true);
+    });
+
+    it('lets a press on another control keep the focus it takes', async () => {
+        const ui = await onAFloor();
+        clickLog(ui);
+        const elsewhere = document.createElement('button');
+        ui.root.append(elsewhere);
+        pointerDown(elsewhere);
+        elsewhere.focus(); // the browser's own focus move on that press
+        ui.detect();
+        expect(document.activeElement).toBe(elsewhere);
+        expect(ui.chat.inputCaptured()).toBe(false);
+    });
+
+    it('keeps the focus a press inside the panel leaves, and leaves focus elsewhere alone', async () => {
+        const ui = await onAFloor();
+        clickLog(ui);
+        pointerDown(ui.panel()!);
+        ui.detect();
+        expect(document.activeElement).toBe(log(ui));
+        expect(ui.chat.inputCaptured()).toBe(true);
+
+        // Focus that was never the chat's is not the chat's to move.
+        const elsewhere = document.createElement('button');
+        ui.root.append(elsewhere);
+        elsewhere.focus();
+        ui.detect();
+        pointerDown(ui.canvas);
+        expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('lets Escape, Tab and the pad’s B leave the log too', async () => {
+        const ui = await onAFloor();
+        clickLog(ui);
+        ui.press('Escape');
+        await turn();
+        ui.detect();
+        expect(document.activeElement).toBe(ui.canvas);
+        expect(ui.chat.panelOpen()).toBe(false);
+
+        clickLog(ui);
+        // Tab: the browser moves focus out, and focusout drops the gate.
+        const next = document.createElement('button');
+        ui.root.append(next);
+        next.focus();
+        ui.detect();
+        expect(document.activeElement).toBe(next);
+        // Down once the 200ms grace after a key release has run (it is there
+        // for Escape, which a later listener sees on the same event).
+        const now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 250);
+        expect(ui.chat.inputCaptured()).toBe(false);
+        clock.mockRestore();
+
+        clickLog(ui);
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.B);
+        pad.release(LibGamepadButton.B);
+        ui.detect();
+        expect(document.activeElement).toBe(ui.canvas);
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('keeps the log a focus stop with its ring for keyboard players (HUD focus mode)', async () => {
+        const ui = await onAFloor();
+        ui.store.setHudFocusActive(true);
+        ui.detect();
+        expect(log(ui).getAttribute('tabindex')).toBe('0');
+        // The ring is the app's one ring, drawn on any [data-lib-cursor] with focus.
+        expect(log(ui).hasAttribute('data-lib-cursor')).toBe(true);
+        // A click on the game from there hands focus to the canvas, which
+        // is what ends the HUD's focus mode (its own document focusin).
+        log(ui).focus();
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(document.activeElement).toBe(ui.canvas);
     });
 });

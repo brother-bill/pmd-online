@@ -99,25 +99,13 @@ describe('menu actions across an MP world tick', () => {
         expect(resolved).toBe(false);
     });
 
-    it('a speed sub-round (movement only) leaves a parked ATTACK for the full prompt', async () => {
-        const { adapter, actions$, ctx } = makeAdapter();
-        const consumed = adapter.waitForAction(ctx);
-        adapter.tickIdleWait();
-        await consumed;
-
-        actions$.next({ type: 'attack', moveName: 'Thunderbolt' });
-
-        // Movement-only prompt must not swallow (and drop) the attack
-        let movementResolved = false;
-        void adapter.waitForAction(ctx, true).then(() => (movementResolved = true));
-        await Promise.resolve();
-        expect(movementResolved).toBe(false);
-
-        // The next full prompt gets it
-        await expect(adapter.waitForAction(ctx)).resolves.toMatchObject({
-            type: 'attack',
-            moveName: 'Thunderbolt',
-        });
+    it('the attack KEY resolves the prompt (a sped-up leader\'s too, #5790)', async () => {
+        // Discord "Agility breaks basic attacks": a speed sub-round's prompt
+        // threw this decision away while the swing still played.
+        const { adapter, player, ctx } = makeAdapter();
+        const pending = adapter.waitForAction(ctx);
+        player.onTurnActionDecided?.({ type: 'attack', direction: 'down' });
+        await expect(pending).resolves.toMatchObject({ type: 'attack', direction: 'down' });
     });
 
     it('a parked pick does not survive an input lock (floor change / run end)', async () => {
@@ -161,7 +149,7 @@ describe('the buffered action: cancel, drop, and the locks around it', () => {
         return done;
     }
 
-    it('a cancel BEFORE the prompt opens wins: the prompt opens empty and nothing is logged', async () => {
+    it('a cancel BEFORE the prompt opens wins: the prompt opens empty and logs nothing itself', async () => {
         const { adapter, actionService, ctx, player } = await parked({ type: 'attack', moveName: 'Tackle' });
         expect(actionService.cancelBuffered()).toEqual({ type: 'attack', moveName: 'Tackle' });
         const prompt = adapter.waitForAction(ctx);

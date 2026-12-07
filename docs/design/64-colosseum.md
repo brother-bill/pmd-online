@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` since the EoS charge, recharge and Set Damage rules on top of them, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` since Normal and Fighting moves into a Ghost are halved and fixed damage reads no type, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,31 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `bf060ee5` today. The charge, recharge and Set Damage rules held to
+- It is `f69027f0` today. Explorers of Sky's type immunities (2026-12-06,
+  #5647, owner's Option A) moved it from `ecd95fd8`: a Normal or Fighting
+  move into a Ghost is half damage ("It had little effect") where it did
+  nothing, every other main-series immunity but Ghost on Normal and
+  Electric on Ground is real half damage where it did 1, and the fixed
+  family (Seismic Toss, Night Shade, Sonic Boom …) reads no type at all.
+  The probe's Karate Chop into its Gastly reads it. The
+  bank was regenerated with `pnpm sim:colosseum bank --shards 3`
+  ("simVersion f69027f0: 114 rows, 85024 sims, 318 candidates"; exhibition
+  cards 99.3% repeat-free, army cards 100%), and `bank.vecd95fd8.json` is
+  gone. Its cards are cleaner: 99.0% of 2000 runs repeat no species
+  (`CARD_CLEAN_SHARE` back to 0.97). §9.5's curve was not re-measured on it.
+- It was `ecd95fd8` before that. A move's own critical-hit ratio counting in the
+  crit roll (2026-12-06, doc 83's critical-hit rows) moved it from
+  `bf060ee5`: a move whose dex `critRatio` is above 1 (Slash, Karate Chop,
+  Night Slash, Razor Leaf, Stone Edge …) crits at `BALANCE.highCritRate`
+  (30%, Explorers' number) instead of 12%, and Wicked Blow and Surging
+  Strikes always crit; still one draw a strike. The probe's Karate Chop and
+  Mega Charizard X's Slash read it. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion ecd95fd8: 109 rows, 81824 sims, 341 candidates"; exhibition cards 95.9% repeat-free, army cards 100%), and
+  `bank.vbf060ee5.json` is gone. Its cards repeat a little more: 95.6% of
+  2000 runs repeat no species (`CARD_CLEAN_SHARE` 0.95). §9.5's curve was not re-measured on it.
+  (This branch had first regenerated it as `5782f71e` over `e88997e1`,
+  before the range, trapping, ability and charge tickets landed beside it.)
+- It was `bf060ee5` before that. The charge, recharge and Set Damage rules held to
   Explorers of Sky (2026-12-06, #5461, doc 83 §3.8 and §3.17) moved it from
   `25b14937`: a body on the charge turn of Fly, Dig, Dive, Bounce or Shadow
   Force is out of reach of every move but the ones that name its place (and

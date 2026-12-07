@@ -301,6 +301,46 @@ describe('Quick slots use instantly persistence', () => {
     });
 });
 
+describe('Chat Show / Hide persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows chat until the player hides it, and writes nothing on Show', () => {
+        expect(freshService().chatUi()).toBe('show');
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('chatUi');
+    });
+
+    it('survives a reload on Hide, and back to Show', () => {
+        freshService().setChatUi('hide');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ chatUi: 'hide' });
+        expect(freshService().chatUi()).toBe('hide');
+        freshService().setChatUi('show');
+        expect(freshService().chatUi()).toBe('show');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('chatUi');
+    });
+
+    it('reads only a known choice, so a hand-edited blob keeps chat shown', () => {
+        for (const chatUi of ['hidden', true, 1, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, chatUi }));
+            expect(freshService().chatUi(), JSON.stringify(chatUi)).toBe('show');
+        }
+    });
+
+    it('ignores a value that is not a choice', () => {
+        const service = freshService();
+        service.setChatUi('hide');
+        service.setChatUi('gone' as never);
+        expect(service.chatUi()).toBe('hide');
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setChatUi('hide');
+        expect(service.chatUi()).toBe('hide');
+    });
+});
+
 describe('touchDeckShown', () => {
     it('shows the deck on Auto only while touch was the last input', () => {
         expect(touchDeckShown('auto', true)).toBe(true);

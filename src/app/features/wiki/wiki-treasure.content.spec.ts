@@ -13,6 +13,7 @@ import { WIKI_SECTIONS } from './wiki.content';
 import type { WikiTable, WikiTopic } from './wiki.models';
 import {
     BOX_GALLERY, BOX_TABLE, CHAMBER_BOX_TABLE, EEVEE_CHART, EVOLUTION_CHAMBER_TABLE, EVOLUTION_ITEM_TABLE,
+    TRADE_FRIENDSHIP_EVOLUTIONS, TRADE_FRIENDSHIP_EXAMPLES, TRADE_FRIENDSHIP_TABLE,
     EVOLUTION_KIND_EXAMPLES, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, EVOLUTION_STALL_TABLE, KEY_IMPORT_ODDS,
     LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_SECTION,
     TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
@@ -140,6 +141,34 @@ describe('wiki: evolution (player report 2026-12-03)', () => {
         const { boardTreasureChance, boardTreasureMinDifficulty } = BALANCE.evolutionItems;
         expect(topicText(topic('Where evolution items come from')))
             .toContain(`A daily notice of ${boardTreasureMinDifficulty} stars or more pays a Beauty Scarf, Lunar Ribbon or Sun Ribbon on top of its reward ${Math.round(boardTreasureChance * 1000) / 10}% of the time.`);
+    });
+});
+
+describe('wiki: trade and friendship evolutions (Discord #chat, 2026-12-04 to 12-06)', () => {
+    const row = ([from, to]: readonly [string, string]) => TRADE_FRIENDSHIP_EVOLUTIONS.find(r => r.from === from && r.to === to);
+
+    it('holds each example to the kind it stands for', () => {
+        expect(row(TRADE_FRIENDSHIP_EXAMPLES.linkCable)).toEqual(expect.objectContaining({ mainSeries: 'Trade', here: 'with a Link Cable' }));
+        expect(row(TRADE_FRIENDSHIP_EXAMPLES.heldItem)).toEqual(expect.objectContaining({
+            mainSeries: 'Trade, holding a Metal Coat', here: 'with a Metal Coat',
+        }));
+        expect(row(TRADE_FRIENDSHIP_EXAMPLES.friendship)?.mainSeries).toBe('High friendship');
+        expect(row(TRADE_FRIENDSHIP_EXAMPLES.friendship)?.here).toMatch(/^at IQ \d+$/);
+        expect(row(TRADE_FRIENDSHIP_EXAMPLES.ribbon)?.here).toBe('with a Luminous Ribbon');
+    });
+
+    it('lists every trade and friendship evolution the Spring has, once, and what each takes', () => {
+        const expected = [...dex().species].filter(s => s.num > 0).flatMap(s => evolutionTargets(s.name)
+            .filter(t => ['trade', 'levelFriendship'].includes(dex().species.get(t.toSpecies)?.evoType ?? ''))
+            .map(t => `${s.name}>${t.toSpecies}`));
+        expect(TRADE_FRIENDSHIP_EVOLUTIONS.map(r => `${r.from}>${r.to}`).sort()).toEqual(expected.sort());
+        expect(TRADE_FRIENDSHIP_TABLE.rows).toHaveLength(expected.length);
+        for (const r of TRADE_FRIENDSHIP_EVOLUTIONS) expect(r.here, `${r.from}>${r.to}`).toMatch(/^(with|at) /);
+    });
+
+    it('no longer says every trade and friendship evolution takes a Luminous Ribbon', () => {
+        const prose = WIKI_SECTIONS.flatMap(section => section.topics.flatMap(topic => [topic.difference ?? '', ...(topic.paragraphs ?? [])]));
+        expect(prose.join(' ')).not.toMatch(/Trade and friendship evolutions(,| use) [^.]*Luminous Ribbon/);
     });
 });
 
