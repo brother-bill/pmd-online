@@ -972,6 +972,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'strike': {
             const moveName = optional(raw['moveName'], v => id(v));
+            const struggle = optional(raw['struggle'], v => (v === true ? true : null));
             const direction = oneOf(raw['direction'], DIR_ORDER);
             const spd = optional(raw['spd'], num);
             const sheet = parseCombatSheet(raw['sheet']);
@@ -980,9 +981,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (!direction || !sheet || bad(moveName) || bad(spd) || bad(hitDelayMs) || bad(animMs)) {
                 return null;
             }
+            // Struggle is sent as the regular attack, so never beside a move.
+            if (bad(struggle) || (struggle && moveName !== undefined)) return null;
             return {
                 kind: 'strike',
                 moveName: moveName ?? undefined,
+                ...(struggle ? { struggle } : {}),
                 direction,
                 spd: spd ?? undefined,
                 sheet,
@@ -1410,12 +1414,15 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const participants = optional(raw['participants'], v =>
                 list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)),
             );
-            if (!enemyId || !byPeerId || bad(participants)) return null;
+            // The host's regular-only EXP verdict; absent pays in full.
+            const regularOnly = optional(raw['regularOnly'], flag);
+            if (!enemyId || !byPeerId || bad(participants) || bad(regularOnly)) return null;
             return {
                 kind: 'enemyDefeated',
                 enemyId,
                 byPeerId,
                 participants: participants ?? undefined,
+                ...(regularOnly !== undefined ? { regularOnly } : {}),
             };
         }
         case 'enemyReinforced': {
@@ -1606,14 +1613,16 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
             const animMs = optional(raw['animMs'], strikeMs);
             const followUp = optional(raw['followUp'], v => (v === true ? true : null));
+            const regular = optional(raw['regular'], v => (v === true ? true : null));
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
-            if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp)) return null;
+            if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp) || bad(regular)) return null;
             groupHitLogs(strikes.flatMap(strike => strike.hits), log.length);
             return {
                 kind: 'strikeResolved',
                 peerId,
                 seq,
                 moveName,
+                ...(regular ? { regular } : {}),
                 direction,
                 at,
                 spd: spd ?? undefined,
@@ -2044,6 +2053,14 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             list(entry, MAX_PEERS_IN_SNAPSHOT, peer => id(peer)),
         ),
     );
+    // The regular-only EXP ledger (2026-12-07): a migrated host carries on
+    // from it, and a client that missed an `enemyDefeated` reads the frozen
+    // verdict here. An HP, or 'mixed'.
+    const enemyRegularOnly = optional(raw['enemyRegularOnly'], v =>
+        map(v, MAX_ENEMY_IDS, entry =>
+            entry === 'mixed' ? ('mixed' as const) : int(entry, 0, Number.MAX_SAFE_INTEGER),
+        ),
+    );
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
     const match = optional(raw['match'], matchState);
     // Who resolves strikes (doc 55 §4.11). Absent is the legacy floor.
@@ -2067,6 +2084,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene) || bad(brokenWalls)) return null;
     if (
         bad(enemyParticipants) ||
+        bad(enemyRegularOnly) ||
         bad(traps) ||
         bad(trapReports) ||
         bad(shopHostile) ||
@@ -2104,6 +2122,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (escorts !== undefined) state.escorts = escorts;
     if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
+    if (enemyRegularOnly !== undefined) state.enemyRegularOnly = enemyRegularOnly;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
     if (shopHostile !== undefined) state.shopHostile = shopHostile;

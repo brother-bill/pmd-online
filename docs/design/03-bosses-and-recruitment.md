@@ -200,6 +200,22 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   Elite, never both (Exp. Go-Getter is an AI targeting skill, no XP).
   In multiplayer the *fight* is shared too: every human who was in combat
   range of that enemy is paid on their own client (doc 10 §2.2).
+- **Regular attacks alone pay half** (owner 2026-12-07,
+  `BALANCE.regularOnlyExpScale`, 0.5). A foe whose every point of damage
+  came from the regular attack (the leader's, a partner's, an Extra or
+  Quick Striker repeat of one) pays half the award, applied once in the
+  one payout (`TurnEngine.grantPartyExperience`) with its minimum of 1.
+  Anything else that hurt it pays the whole award, alone or mixed with
+  regular hits and whoever finished it: a move that landed (a status move
+  that took, too), Struggle, a thrown item, a trap, a status tick. A miss,
+  a guard or a no-effect hit changes nothing. The ledger
+  (`shared/lib/xp-engine/regular-only-exp.ts`) keeps the HP the last
+  regular hit left each foe on; a hit that finds the foe lower than that
+  allows means something else hurt it, and a kill by anything but a
+  regular hit leaves the mark above 0, so damage the ledger is never told
+  of still counts. Solo, the engine keeps it; in a party, the floor host
+  (doc 10 §2.2). EoS's own rule halves for a foe no move hit; the
+  owner's is narrower. A dojo bout still pays nothing.
 - **Onto our curve.** The award is in EoS's units, and EoS's curve is not
   ours (cheaper to Lv 8, about 4.5× steeper from Lv 15). `eosExpToGame`
   moves the receiver as far through its level as the award moves a Pokémon

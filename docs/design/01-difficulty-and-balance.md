@@ -185,6 +185,12 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
 - **Opening boss walls.** Frosty Forest's and Mt. Thunder's bosses face a
   leader and partner at 2.25×, not 4.5× (`openingBossHpScale` 0.5; EoS's
   Drowzee is 1.67×, which the owner found too soft for a legendary).
+- **Half EXP for regular attacks alone** (owner 2026-12-07,
+  `BALANCE.regularOnlyExpScale`). A foe whose every point of damage came
+  from regular attacks pays half the award. A move that landed on it at
+  any point (a status move too), Struggle, a thrown item, a trap or a
+  status tick keeps the award whole, even with a regular attack as the
+  last blow. Doc 03 §5 has the ledger, doc 10 §2.2 the party's half.
 
 ### Departures kept, and why
 
@@ -213,8 +219,9 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   species pay more than Beach Cave's four (about 38 base on average against
   12). That is why the opening is faster than EoS's before the ×0.4.
 - **EoS halves the award for a foe defeated without a move**, and ×1.5 for
-  a few flagged foes. The award path does not yet know how the last blow
-  landed, so every kill pays the full award.
+  a few flagged foes. Ours halves only for a foe regular attacks alone
+  hurt (above): the owner keeps a thrown item, a trap or a tick at the
+  whole award. The ×1.5 foes are not carried over.
 - **Legendary bosses in the second and third dungeons** come from doc 02's
   dex-order boss map, the owner's design. Their wall is cut to EoS's
   opening size, but a Lv 9 Articuno still beats most solo teams in the sim

@@ -150,6 +150,7 @@ describe('EXP participation ledger (doc 10 §2, owner 2026-09-21)', () => {
             enemyId: 'enemy-9',
             byPeerId: PEER,
             participants: [HOST, PEER],
+            regularOnly: false,
         });
         expect(defeatRoster(state, 'enemy-9', PEER)).toEqual([HOST, PEER]);
     });
@@ -190,6 +191,7 @@ describe('EXP participation ledger (doc 10 §2, owner 2026-09-21)', () => {
             enemyId: 'enemy-9',
             byPeerId: HOST,
             participants: [],
+            regularOnly: false,
         });
         state = applyEvent(state, event);
         expect(participantsFor(state, 'enemy-9')).toEqual([]);

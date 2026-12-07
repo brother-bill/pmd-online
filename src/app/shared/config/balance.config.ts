@@ -1110,6 +1110,16 @@ export const BALANCE = {
      * a Lv 5 in Beach Cave takes eight.
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS
+     * ALONE (owner 2026-12-07): every point of damage it took came from the
+     * regular attack (the leader's, a partner's, an Extra or Quick Striker
+     * repeat of one). Anything else that hurt it (a move, Struggle, a thrown
+     * item, a trap, a status tick) pays the whole award, and so does a
+     * landed status move. Applied once, in `TurnEngine.grantPartyExperience`,
+     * with its minimum of 1. The ledger is `regular-only-exp.ts`.
+     */
+    regularOnlyExpScale: 0.5,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /**
