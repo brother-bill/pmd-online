@@ -45,6 +45,14 @@ export const BALANCE = {
     modelHeadTimeoutMs: 8_000,
     modelFileTimeoutMs: 30_000,
     /**
+     * A shipped model's request that failed on the way rather than being
+     * answered (a dropped connection, a 5xx, a 408 or a 429: the Discord
+     * pass of 2026-12-06, chairs that stayed pictures until a reload) is
+     * asked again after each of these waits, then given up on for this
+     * view only. Only a definite answer (a 404) is remembered for the session.
+     */
+    modelRetryDelaysMs: [1_000, 4_000] as readonly number[],
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after
