@@ -476,7 +476,7 @@ import { PhoneLayoutService } from '../services/phone-layout/phone-layout.servic
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
-import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
+import { DungeonPointerWalk, pickupTally, pinchingOnCanvas, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
 
 /**
@@ -1686,9 +1686,9 @@ export class DungeonScene extends BaseScene {
         });
 
         // Pinch zoom — the touch counterpart of the wheel (same bounds, but
-        // continuous). Reads the two touch pointers each frame; the DOM
-        // touch controls sit above the canvas and swallow their own touches,
-        // so only fingers on open canvas ever reach these pointers.
+        // continuous). Reads the two touch pointers each frame, and counts
+        // them only when both came down on the canvas: Phaser also makes
+        // pointers of fingers on DOM controls over the game.
         //
         // The locked branch does two things the wheel's early return cannot.
         // It answers a pinch out loud (a two-finger gesture that silently
@@ -1707,7 +1707,9 @@ export class DungeonScene extends BaseScene {
             const cam = this.cameras.main;
             const p1 = this.input.pointer1;
             const p2 = this.input.pointer2;
-            const pinching = !!p1?.isDown && !!p2?.isDown;
+            // Two fingers on the FIELD: a thumb on a HUD control is not a
+            // pinch (pinchingOnCanvas says why).
+            const pinching = pinchingOnCanvas(this.input, this.game.canvas);
 
             if (!this.zoomUnlocked()) {
                 pinchPrevDist = 0;
