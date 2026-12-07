@@ -245,15 +245,12 @@ import {
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import {
-    FESTIVAL_PUSH_ANIMATIONS,
-    FESTIVAL_PUSH_DEX_NOS,
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
     isBuiltJirachiDay,
     jirachiSleeperLineKey,
     jirachiWeekAnimations,
     jirachiWeekDexNos,
-    playFestivalPush,
     playJirachiDay,
 } from './jirachi-week-cutscene';
 import { FESTIVAL_PUSH_CHOICE_ID, shouldPushFestival } from './festival-push';
@@ -3272,6 +3269,10 @@ export class HubWorldScene extends DistrictScene {
             const script = (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
             if (!alive()) return 'stayed';
             if (script) {
+                // Its own chunk, fetched only on an entry that pushes: none of
+                // the pop-up is on the boot path (`scripts/boot-js.mjs`).
+                const { FESTIVAL_PUSH_ANIMATIONS, FESTIVAL_PUSH_DEX_NOS, playFestivalPush } = await import('./festival-push-cutscene');
+                if (!alive()) return 'stayed';
                 await this.runStoryScene(
                     script,
                     [...FESTIVAL_PUSH_DEX_NOS],

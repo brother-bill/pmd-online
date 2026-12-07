@@ -6,7 +6,8 @@ import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import type { JirachiWeekState } from '../../../story/lib/jirachi-week';
 import { FESTIVAL_PUSH_CHOICE_ID } from './festival-push';
-import { FESTIVAL_PUSH_LINE, JIRACHI } from './jirachi-week-cutscene';
+import { JIRACHI } from './jirachi-week-cutscene';
+import { FESTIVAL_PUSH_LINE } from './festival-push-cutscene';
 
 /**
  * The square's Lantern Festival push (#5705), on the scene: while Jirachi's

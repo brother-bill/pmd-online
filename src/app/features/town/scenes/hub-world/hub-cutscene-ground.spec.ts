@@ -21,8 +21,10 @@ import type { RewardSceneContext } from '../../../story/lib/reward-scene';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { playCharterScene } from './charter-cutscene';
 import type { CharterContext } from './charter-cutscene';
-import { playFestivalPush, playJirachiDay } from './jirachi-week-cutscene';
-import type { FestivalPushContext, JirachiWeekContext } from './jirachi-week-cutscene';
+import { playJirachiDay } from './jirachi-week-cutscene';
+import type { JirachiWeekContext } from './jirachi-week-cutscene';
+import { playFestivalPush } from './festival-push-cutscene';
+import type { FestivalPushContext } from './festival-push-cutscene';
 import { playVignetteBell } from './vignette-bell-cutscene';
 import type { VignetteBellContext } from './vignette-bell-cutscene';
 import { gateTriggerHolds } from './square-layout';
@@ -273,6 +275,7 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/act3-square-cutscenes.ts',
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
+        'features/town/scenes/hub-world/festival-push-cutscene.ts',
         'features/town/scenes/hub-world/vignette-bell-cutscene.ts',
         'features/story/lib/reward-scene.ts',
         // On every plot map.
