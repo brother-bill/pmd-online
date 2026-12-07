@@ -26,3 +26,30 @@ export function applyResumedVitals(
     stats.hp = Math.max(1, Math.min(stats.maxHp, saved.hp));
     return saved.pp;
 }
+
+/**
+ * Whether a parked run is one an ALL-CLEAR code thawed (doc 16 tier 3):
+ * `RescueCodeService.redeemAokCode` turns the frozen run back to `active`
+ * and leaves its `rescueCode` in place, while every quicksave writes the run
+ * fresh without one. So an active run that still carries its SOS code was
+ * rescued and not yet walked back into.
+ *
+ * Before this was read, the hub resumed such a run as a plain parked one,
+ * and the team stood up from the collapse snapshot: 1 HP, dry moves, the
+ * floor clock that had run out (player reports, 2026-12-06: "both rescued
+ * players died on their first step").
+ */
+export function thawedByAllClear(state: { status: string; rescueCode?: string | null }): boolean {
+    return state.status === 'active' && !!state.rescueCode;
+}
+
+/**
+ * The floor clock a resumed run picks back up (doc 30 §1.3), or undefined
+ * for a fresh one. A parked run keeps its turns, so Rest is no way out of
+ * the wind. A rescued run starts the floor's clock again: the wind is one
+ * of the ways a run collapses into an SOS, and carrying its spent clock
+ * back blew the rescued team out on its first turn, whatever its HP.
+ */
+export function resumedFloorClock(turnsOnFloor: number | undefined, rescued: boolean): number | undefined {
+    return rescued ? undefined : turnsOnFloor;
+}

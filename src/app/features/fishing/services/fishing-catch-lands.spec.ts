@@ -123,14 +123,15 @@ const piece: FishingCatch = { kind: 'junk', junk: PIECE, berryItemId: null };
 
 /**
  * Bag and the storage limits a catch can reach at their cap (doc 57):
- * Kangaskhan's with berries, home storage's — where a furniture piece goes —
- * with 500 Hammers, a tool being one stack a piece. (Wood would not do it:
- * materials have their own shelf, §7.)
+ * Kangaskhan's with Power Bands, each a space since they do not stack (a
+ * pile of berries is one stack, 2026-12-06), home storage's — where a
+ * furniture piece goes — with 500 Hammers, a tool being one stack a piece.
+ * (Wood would not do it: materials have their own shelf, §7.)
  */
 const FULL: Seed = {
     bag: fill(TIER1.bagSlots, 'filler'),
     storage: [
-        { itemId: 'oran_berry', qty: TIER1.storageCap },
+        { itemId: 'power_band', qty: TIER1.storageCap },
         { itemId: 'hammer', qty: BALANCE.homeStorageStacksByTier[0] },
     ],
 };

@@ -89,7 +89,10 @@ export function fieldReach(move: Move): MoveReach | undefined {
             return ROOM_FOES_REACH;
         case 'allySide':
         case 'allyTeam':
-            // Aurora Veil, Gear Up: the teammates in the user's room.
+        case 'allies':
+            // Aurora Veil, Gear Up, Life Dew: the user's side in its room.
+            // Missing `allies` let Life Dew fall to the single-target rule,
+            // the foe in front, which it then healed (#chat 2026-12-05).
             return ROOM_PARTY_REACH;
         case 'allAdjacent':
         case 'allAdjacentFoes':

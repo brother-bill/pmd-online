@@ -1579,8 +1579,8 @@
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
-            "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in again in a moment.",
-            "reclaimed": "Claimed again! The board confirms a rescue a minute after it is claimed, so turn this one in again in a moment.",
+            "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
+            "reclaimed": "Claimed again! The guild confirms a rescue a minute after it is claimed, and it will be turned in for you as soon as it is.",
             "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
             "reclaim-title": "Your rescue claim ran out",
             "reclaim-body": "Your claim ran out before the rescue was confirmed, but {{team}}'s SOS is still open. Claim it again to keep this rescue?",
@@ -3537,6 +3537,24 @@
                         "rascal-chase": "Team Rascal's trail is still warm.",
                         "skyreach-bell": "Chime is still waiting under the bell.",
                         "where": "Start it from the Story tab at the Dungeon Gate."
+                    },
+                    "next": {
+                        "boss": "Next: {{dungeon}}. A scene waits on its deepest floor.",
+                        "boss-again": "Next: go back to {{dungeon}}. A scene waits on its deepest floor, even though you have cleared it before.",
+                        "floor": "Next: {{dungeon}}, floor {{floor}}. A scene waits there.",
+                        "square": "Next: a scene is waiting in Pokémon Square.",
+                        "landing": "Next: a scene is waiting down at the Landing.",
+                        "grounds": "Next: a scene is waiting on the Guild Grounds.",
+                        "town": "Next: a scene is waiting in town.",
+                        "festival": "Next: the Lantern Festival. Head to the pond down at the Landing.",
+                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond on the next game day. A new day starts at 2:00 AM New York time.",
+                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
+                        "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
+                        "dusk": "Next: the story picks up at dusk.",
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                    },
+                    "unlock": {
+                        "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
                     }
                 }
             },
@@ -4679,7 +4697,8 @@
             "hint": {
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
-                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box."
+                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box.",
+                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -4715,7 +4734,11 @@
                 "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
-                "free_refused_leader": "Make another Pokémon leader first"
+                "free_refused_leader": "Make another Pokémon leader first",
+                "favorite": "Favorite",
+                "favorite_hint": "Stars it and puts it first in the box",
+                "unfavorite": "Remove favorite",
+                "unfavorite_hint": "Takes the star off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4761,7 +4784,8 @@
                 "clear": "Clear filters",
                 "toggle": "Filters",
                 "toggle_active": "Filters ({{count}})",
-                "panel_label": "Roster filters"
+                "panel_label": "Roster filters",
+                "favorites": "Favorites"
             },
             "sort": {
                 "registered-first": "Registered first",
@@ -4823,7 +4847,8 @@
                 "unselected": "not selected",
                 "open_slot": "Open party slot ({{slot}})",
                 "join": ", ",
-                "homeless": "needs a home in {{camp}}"
+                "homeless": "needs a home in {{camp}}",
+                "favorite": "favorite"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -4864,7 +4889,9 @@
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back.",
                 "named": "{{species}} is now called {{name}}.",
-                "unnamed": "{{name}} is called {{species}} again."
+                "unnamed": "{{name}} is called {{species}} again.",
+                "favorite_on": "{{name}} is a favorite now.",
+                "favorite_off": "{{name}} is no longer a favorite."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4887,7 +4914,8 @@
                 "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
                 "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
                 "go": "Feed {{count}}"
-            }
+            },
+            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it."
         },
         "yard": {
             "dialog": {
@@ -8170,6 +8198,8 @@
         "storage": {
             "back": "Back",
             "slots": "{{count}} slots",
+            "stacks": "Stacks up to {{max}}",
+            "no-stack": "Does not stack",
             "locked": "Locked",
             "on-loan": "{{count}} on loan at {{team}}",
             "actions-label": "What to do with {{item}}",
@@ -9200,7 +9230,8 @@
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "forget": "It already knows four. What should it forget to make room for {{move}}?",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
@@ -9216,6 +9247,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
                 "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
@@ -9365,7 +9400,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Blocks {{status}}.",
                 "recruit": "Recruit chance +{{percent}}%.",
-                "xp": "+{{amount}} XP for every point of damage taken.",
+                "xp": "Each hit it takes earns EXP equal to the damage.",
+                "xp-times": "Each hit it takes earns {{amount}} EXP for every point of damage.",
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
@@ -17192,12 +17228,12 @@
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
             "need-special-item": "You need a special item for that evolution.",
-            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself. An item or Ribbon the Pokémon holds counts as one in your bag.",
             "need-item-line": "→ {{into}} needs:",
             "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
             "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
             "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
-            "have-none": "(none in your bag)",
+            "have-none": "(you have none)",
             "have-bag": "({{count}} in your bag)",
             "have-storage": "({{count}} in storage: take one out to your bag)",
             "where": "Where to find one:",
@@ -17210,7 +17246,10 @@
                 "counter": "The Kecleon Shop in town, on some days",
                 "import": "Kecleon Imports at the Post, on some days",
                 "none": "No dungeon, box or shop gives one yet."
-            }
+            },
+            "cost-held": "(the {{item}} it holds)",
+            "have-held": "(it holds one)",
+            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17269,7 +17308,10 @@
                 "holds": "holding the {{item}}",
                 "holds_nothing": "holding nothing",
                 "holds_same": "already holding the {{item}}",
-                "stuck": "its {{item}} is stuck fast"
+                "stuck": "its {{item}} is stuck fast",
+                "evolves": "with it, evolves into {{into}} at the Luminous Spring",
+                "evolves_iq": "with it, evolves into {{into}} at the Luminous Spring once its IQ reaches {{need}} (now {{iq}})",
+                "not_its_item": "does not evolve with it (its evolution takes: {{items}})"
             },
             "done": {
                 "learned": "{{name}} learned {{move}}!",
@@ -17615,6 +17657,7 @@
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
                 "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "escort-revived": "The escort is back on its feet. The mission goes on!",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
                 "complete": "Mission complete! Claim your reward at the bulletin board.",
@@ -17720,7 +17763,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into {{amount}} EXP!",
                 "unknown": "Nothing happens...",
                 "used": "{{name}} used the {{item}}!",
                 "ate": "{{name}} ate the {{item}}!",
@@ -18234,12 +18277,12 @@
                 "unavailable": "The rescue could not be confirmed. Try again.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
-                "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in at the bulletin board.",
-                "reclaimed": "Claimed again! Turn this rescue in at the bulletin board to confirm it.",
+                "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
+                "reclaimed": "Claimed again! The rescue will be confirmed and turned in for you.",
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
                 "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
-                "aok-minted": "Send them the all-clear code. It is waiting on the bulletin board.",
+                "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",
                 "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue."
             },

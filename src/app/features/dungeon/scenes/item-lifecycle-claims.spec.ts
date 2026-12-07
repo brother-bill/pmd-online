@@ -299,10 +299,8 @@ describe('rank caps and the storage limits', () => {
         expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 56]);
     });
 
-    it('doc 57 §2 (STALE TEXT, fixed): Kangaskhan runs 80 at Normal to 999 at Guildmaster, not "512 at Master"', () => {
-        expect(RANK_TIERS[0].storageCap).toBe(80);
-        expect(RANK_TIERS.find(tier => tier.name === 'Master')?.storageCap).toBe(512);
-        expect(RANK_TIERS[RANK_TIERS.length - 1]).toMatchObject({ name: 'Guildmaster', storageCap: 999 });
+    it('doc 57 §2: Kangaskhan runs 48 spaces at Normal to 256 at Guildmaster, counted as the bag counts (2026-12-06)', () => {
+        expect(RANK_TIERS.map(tier => tier.storageCap)).toEqual([48, 60, 72, 96, 120, 144, 168, 192, 224, 256]);
     });
 
     it('doc 57 §2: home storage is [500, 500, 1000, 2000, 2000] stacks, and no home reads the campsite', () => {
@@ -311,10 +309,11 @@ describe('rank caps and the storage limits', () => {
         expect(homeStorageCap(-1)).toBe(500);
     });
 
-    it('doc 57 §1: stackable throwables cost stacks (22 Gravelerocks are 1, 100 are 2), anything else Kangaskhan keeps costs its qty', () => {
+    it('doc 57 §1: every limit costs a stack of up to 99 as one and each copy of an item that does not stack as one', () => {
         expect(storageCost('gravelerock', 22)).toBe(1);
         expect(storageCost('gravelerock', 100)).toBe(2);
-        expect(storageCost('oran_berry', 22)).toBe(22);
+        expect(storageCost('oran_berry', 22)).toBe(1);
+        expect(storageCost('iron', 3)).toBe(3);
         expect(storageCost('wood', 100)).toBe(2);
     });
 
@@ -333,8 +332,8 @@ describe('rank caps and the storage limits', () => {
 
     it('doc 57 §5 / storage-pools.ts balanceStorage: every row keeps qty + lockedQty, and a second run changes nothing', () => {
         const rows = [
-            { itemId: 'oran_berry', qty: 70, lockedQty: 0 },
-            { itemId: 'reviver_seed', qty: 10, lockedQty: 5 },
+            { itemId: 'power_band', qty: 70, lockedQty: 0 },
+            { itemId: 'tm_dig', qty: 10, lockedQty: 5 },
         ];
         const once = balanceStorage(rows, { kangaskhan: 64, home: 500, materials: 500 });
         expect(once.map(r => r.qty + r.lockedQty)).toEqual([70, 15]);

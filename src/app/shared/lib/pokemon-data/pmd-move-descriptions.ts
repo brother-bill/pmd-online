@@ -240,7 +240,8 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     iceshard: 'Hits a target as far as two tiles away.',
     iciclespear: 'Strikes the target two to five times in one turn.',
     icywind: "Hits a target from range. It also lowers the target's speed by one stage.",
-    imprison: 'Leaves the target Paused, unable to act for a while.',
+    imprison:
+        'Pauses the target for several turns: it cannot move, attack or use an item until it wears off. It seals none of its moves, unlike Imprison outside dungeons.',
     ingrain: 'The user puts down roots (Ingrain): it cannot walk, but it heals every few turns.',
     irondefense: "Raises the user's Defense by two stages.",
     ironhead: 'Hits the target. Sometimes makes it cringe, wasting its next action.',

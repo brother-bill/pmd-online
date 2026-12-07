@@ -21,7 +21,8 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';
-import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
+import type { StoryJournalLine, StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
+import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
@@ -293,6 +294,15 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                             }
                             @if (row.blurbKey) {
                             <span class="feature-line">{{ t(row.blurbKey) }}</span>
+                            }
+                            <!-- What comes next, or what opens a locked act
+                                 (Discord pass dec7): an act waits for its
+                                 scenes, not only its dungeons. -->
+                            @if (row.next; as next) {
+                            <span class="feature-keeper" data-team-log-next>{{ line(next) }}</span>
+                            }
+                            @if (row.unlock; as unlock) {
+                            <span class="feature-keeper" data-team-log-unlock>{{ line(unlock) }}</span>
                             }
                         </button>
                     </li>
@@ -680,6 +690,18 @@ export class TeamLogDialogComponent {
     protected progress(row: StoryJournalRow): string {
         const value = this.trans.instant('story.square.log.story.progress', { done: row.done, total: row.total });
         return typeof value === 'string' ? value : `${row.done} / ${row.total}`;
+    }
+
+    /**
+     * A Story page line (`StoryJournalLine`): its dungeon and campaign names
+     * resolved here, in the player's language, then the line around them.
+     */
+    protected line(line: StoryJournalLine): string {
+        const params: Record<string, string | number> = { ...line.params };
+        if (line.dungeonId) params['dungeon'] = dungeonNameById(key => this.t(key), line.dungeonId) ?? line.dungeonId;
+        if (line.campaignNameKey) params['name'] = this.t(line.campaignNameKey);
+        const value = this.trans.instant(line.key, params);
+        return typeof value === 'string' ? plainStoryText(value) : line.key;
     }
 
     /** One seed bag's row: its species and the colour its seed blooms. */
