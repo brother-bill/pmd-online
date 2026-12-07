@@ -325,6 +325,7 @@ import type {
 import { isPresenceSlug } from '../../multiplayer/lib/parse';
 import {
     shouldFollowEscape,
+    partyFooting,
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
@@ -9480,7 +9481,11 @@ export class DungeonScene extends BaseScene {
         // party we are about to spectate needs the floor unblocked either way.
         this.floorSync.reportSelfFainted();
         if (this.floorSync.isSparringFloor()) return true;
-        const down = teammateStillStanding(this.session.peers());
+        // Host-ordered downs count before presence HP (#5850): a teammate
+        // who fell a heartbeat before us still reads as standing in their
+        // last sample, and spectating on that left the party lying down
+        // together with nobody to revive anyone.
+        const down = teammateStillStanding(this.session.peers(), id => this.floorSync.isDownedShared(id));
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
@@ -9554,14 +9559,17 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Down, and nobody is left standing in the dungeon to come back for us
-     * (an escaper on an older build, a last teammate who collapsed, quit or
-     * dropped): after the grace, the normal defeat and its rescue offer.
+     * Down, and nobody is left standing in the dungeon to come back for us:
+     * the normal defeat and its rescue offer, on a host and a non-host
+     * alike. At once when the host has ordered the whole party down (a
+     * party that fell together, #5850), after the grace when only presence
+     * says so (an escaper on an older build, a last teammate who collapsed,
+     * quit or dropped).
      */
     private checkStrandedDown(): void {
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const standing = downed && teammateStillStanding(this.session.peers());
-        if (!this.strandedWatch.observe(Date.now(), downed, standing)) return;
+        const footing = downed ? partyFooting(this.session.peers(), id => this.floorSync.isDownedShared(id)) : 'standing';
+        if (!this.strandedWatch.observe(Date.now(), downed, footing)) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
