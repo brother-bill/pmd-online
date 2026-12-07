@@ -210,3 +210,35 @@ describe('turn pacing: the tile the leader left', () => {
         expect(engine.leaderVacatedTile()).toBeNull();
     });
 });
+
+/**
+ * The leader's route (`leaderRoute`), the partner leash's path back
+ * (`EnemyAI.leashStep`, owner 2026-12-06): every tile he walked off this
+ * floor, kept across rounds.
+ */
+describe('turn pacing: the route the leader walked', () => {
+    interface Internals {
+        commitPlayerMove(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
+        beginPlayerPhase(): void;
+    }
+
+    it('keeps every tile he stepped off, across rounds, and on a co-op floor', () => {
+        const engine = makeEngine();
+        const internals = engine as never as Internals;
+        expect(engine.leaderRoute()).toEqual([]);
+        void internals.commitPlayerMove({ x: 1, y: 1 }, { x: 2, y: 1 });
+        internals.beginPlayerPhase();
+        void internals.commitPlayerMove({ x: 2, y: 1 }, { x: 3, y: 2 });
+        internals.beginPlayerPhase();
+        engine.mpRoundMode = () => true;
+        expect(engine.leaderRoute()).toEqual([{ x: 1, y: 1 }, { x: 2, y: 1 }]);
+    });
+
+    it('starts over when he steps off a tile his route does not lead to', () => {
+        const engine = makeEngine();
+        const internals = engine as never as Internals;
+        void internals.commitPlayerMove({ x: 1, y: 1 }, { x: 2, y: 1 });
+        void internals.commitPlayerMove({ x: 8, y: 8 }, { x: 9, y: 8 });
+        expect(engine.leaderRoute()).toEqual([{ x: 8, y: 8 }]);
+    });
+});

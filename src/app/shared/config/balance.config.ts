@@ -4384,6 +4384,21 @@ export const BALANCE = {
      */
     allyCrowdFoes: 2,
     /**
+     * The leash (owner 2026-12-06, dec7 review). A partner more than
+     * `allyLeashTiles` tiles (Chebyshev) from the leader, or out of its own
+     * sight of him (`corridorSight` / `roomSight` and a clear line), walks
+     * back along the route he took before it does anything else
+     * (`EnemyAI.leashStep`). Before, it fought whatever stood beside it
+     * while he walked on, and a greedy step toward him led it into dead
+     * ends in a winding corridor.
+     *  - `allyLeashTiles`: the distance it may stray with him still in view.
+     *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
+     *    kept as that route (`TurnEngine.leaderRoute`). A partner further
+     *    back than that, or off the route, finds its way by A*.
+     */
+    allyLeashTiles: 4,
+    allyLeaderRouteTiles: 32,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
