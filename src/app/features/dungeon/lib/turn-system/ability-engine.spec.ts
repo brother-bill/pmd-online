@@ -8,6 +8,8 @@ import {
     abilitySurvivesOHKO,
     abilityAccuracyStageBonus,
     resolveFloorWeatherSetter,
+    resolveWeatherVerdicts,
+    weatherSetterVerdicts,
     abilityAnchorsItem,
     abilityBlocksMoveFlag,
     abilityBlocksSecondaries,
@@ -429,16 +431,38 @@ describe('ability-engine: the batch that was described and inert (doc 16)', () =
 });
 
 describe('ability-engine: floor weather-setters (Batch C)', () => {
-    it('returns the first weather-setter in priority order', () => {
+    it('resolves the sky the floor\'s weather abilities bring', () => {
         expect(resolveFloorWeatherSetter([ent('lead', 'Drizzle'), ent('e', 'Blaze')])).toBe('rain');
         expect(resolveFloorWeatherSetter([ent('lead', 'Blaze'), ent('e', 'Drought')])).toBe('sun');
         expect(resolveFloorWeatherSetter([ent('lead', 'Sand Stream')])).toBe('sandstorm');
         // Air Lock / Cloud Nine suppress
         expect(resolveFloorWeatherSetter([ent('lead', 'Air Lock')])).toBe('clear');
-        // Leader wins over a later ally setter
-        expect(resolveFloorWeatherSetter([ent('lead', 'Drought'), ent('a', 'Drizzle')])).toBe('sun');
         // None present
         expect(resolveFloorWeatherSetter([ent('a', 'Blaze'), undefined])).toBeUndefined();
+    });
+
+    it('breaks a tie between two skies in Explorers of Sky\'s weather order, whoever is listed first', () => {
+        // weather_id: Sunny 1 < Sandstorm 2 < Rain 4 < Hail 5 (pmdsky-debug)
+        expect(resolveFloorWeatherSetter([ent('lead', 'Drought'), ent('a', 'Drizzle')])).toBe('sun');
+        expect(resolveFloorWeatherSetter([ent('lead', 'Drizzle'), ent('e', 'Drought')])).toBe('sun');
+        expect(resolveFloorWeatherSetter([ent('lead', 'Snow Warning'), ent('e', 'Sand Stream')])).toBe('sandstorm');
+        expect(resolveFloorWeatherSetter([ent('lead', 'Snow Warning'), ent('e', 'Drizzle')])).toBe('rain');
+        // The answer is a function of the set: the same floor seen from any peer
+        const floor = [ent('lead', 'Drizzle'), ent('a', 'Snow Warning'), ent('e', 'Sand Stream')];
+        expect(resolveFloorWeatherSetter([...floor].reverse())).toBe(resolveFloorWeatherSetter(floor));
+    });
+
+    it('lets Cloud Nine or Air Lock anywhere on the floor cancel every sky', () => {
+        expect(resolveFloorWeatherSetter([ent('lead', 'Drought'), ent('e', 'Cloud Nine')])).toBe('clear');
+        expect(resolveWeatherVerdicts(['rain', 'clear', 'sun'])).toBe('clear');
+        expect(resolveWeatherVerdicts([])).toBeUndefined();
+    });
+
+    it('takes no sky from a fainted body', () => {
+        const fainted = ent('e', 'Drought');
+        fainted.stats.hp = 0;
+        expect(resolveFloorWeatherSetter([fainted, ent('lead', 'Drizzle')])).toBe('rain');
+        expect(weatherSetterVerdicts([fainted])).toEqual([]);
     });
 });
 

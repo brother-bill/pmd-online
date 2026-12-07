@@ -9,7 +9,7 @@ import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-
 import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { PartyCarry } from '../lib/turn-system/leader-switch';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { megaFormeByName } from '../../../shared/lib/pokemon-data';
+import { getPMDSpecies, megaFormeByName, unlockedIqSkills } from '../../../shared/lib/pokemon-data';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 
@@ -200,6 +200,66 @@ describe('the leader: the stone coming off ends the Mega form at once', () => {
         await Promise.resolve();
 
         expect(h.swapVisual).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The Discord pass dec7 reports (owner, 2026-12-06: fix the bugs only):
+ * "Mega Evolving sets IQ to 0 and removes IQ passives for the floor",
+ * "Charizardite Y draws Mega X", the stats of a Mega Blastoise, "Lucarionite
+ * doesnt work" and "tried to mega evolve Gyarados ... stats don't grow". Each
+ * species through the real `megaEvolveLeader`, from a body that earned IQ,
+ * vitamins and XP.
+ */
+describe('the leader Mega Evolves into its own forme, keeping its IQ (dec7 reports)', () => {
+    const CASES = [
+        { species: 'Lucario', dexNo: 448, stone: 'lucarionite', mega: 'Lucario-Mega', forme: 'Mega' },
+        { species: 'Gyarados', dexNo: 130, stone: 'gyaradosite', mega: 'Gyarados-Mega', forme: 'Mega' },
+        { species: 'Blastoise', dexNo: 9, stone: 'blastoisinite', mega: 'Blastoise-Mega', forme: 'Mega' },
+        { species: 'Charizard', dexNo: 6, stone: 'charizardite_y', mega: 'Charizard-Mega-Y', forme: 'Mega-Y' },
+    ] as const;
+    const STATS = [
+        ['atk', 'atk'],
+        ['def', 'def'],
+        ['spAtk', 'spa'],
+        ['spDef', 'spd'],
+        ['speed', 'spe'],
+    ] as const;
+
+    it.each(CASES)('$species holding $stone', async ({ species, dexNo, stone, mega, forme }) => {
+        const h = leaderScene(entry({ species, dexNo, heldItem: stone, iq: 300, moves: ['Tackle'] }));
+        const before = structuredClone(h.adapter.stats);
+        const skills = unlockedIqSkills(before.iq!, before.iqGroup!).map(skill => skill.name);
+        expect(skills.length).toBeGreaterThan(0);
+
+        await method('megaEvolveLeader').call(h.scene);
+
+        expect(h.adapter.megaForme).toBe(forme);
+        expect(h.state.leaderMega?.megaSpecies).toBe(mega);
+        // The Mega's own base stats: each stat moves by the dex's share.
+        const dexBase = getPMDSpecies(species)!.baseStats;
+        const dexMega = getPMDSpecies(mega)!.baseStats;
+        for (const [key, dexKey] of STATS) {
+            const share = createEntityStats(mega, 30)[key] - createEntityStats(species, 30)[key];
+            expect(h.adapter.stats[key] - before[key], key).toBe(share);
+            if (dexMega[dexKey] > dexBase[dexKey]) expect(h.adapter.stats[key], key).toBeGreaterThan(before[key]);
+        }
+        expect(h.adapter.stats.types).toEqual(getPMDSpecies(mega)!.types);
+        // IQ, its group and every passive it unlocks come through the change.
+        expect(h.adapter.stats.iq).toBe(300);
+        expect(h.adapter.stats.iqGroup).toBe(before.iqGroup);
+        expect(unlockedIqSkills(h.adapter.stats.iq!, h.adapter.stats.iqGroup!).map(skill => skill.name)).toEqual(skills);
+        // The sprite is asked for in this forme, never another letter's.
+        expect(h.loadPokemon).toHaveBeenCalledWith(
+            h.scene,
+            String(dexNo).padStart(4, '0'),
+            species,
+            expect.objectContaining({ mega: forme }),
+        );
+        expect(h.addMessage).toHaveBeenLastCalledWith('dungeon.log.combat.mega-evolved', {
+            name: species,
+            forme: megaFormeByName(species, forme)!.displayName,
+        });
     });
 });
 

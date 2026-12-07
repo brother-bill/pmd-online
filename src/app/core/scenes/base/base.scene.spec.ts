@@ -674,13 +674,145 @@ describe('BaseScene handing off: its pointer input stops (R73)', () => {
         expect(input.enabled).toBe(true);
     });
 
-    it('turns it off at Phaser\'s transition out as well', () => {
+    it('turns it off at Phaser\'s transition out as well', async () => {
         const scene = createScene();
         const { events, input } = withInput(scene);
         scene.init();
+        await readyVisit(scene);
         expect(input.enabled).toBe(true);
         events.emit('transitionout');
         expect(input.enabled).toBe(false);
+    });
+});
+
+/** Run this visit's create to its end (`onCreate` settled). */
+async function readyVisit(scene: TestScene): Promise<void> {
+    Object.assign(scene, { sceneLoading: null });
+    scene.create();
+    await (scene as unknown as { debugCreation: Promise<void> }).debugCreation;
+}
+
+describe('BaseScene ignores input until the visit is ready (owner 2026-12-06, dec7)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    function loading(scene: TestScene) {
+        const input = { enabled: true };
+        Object.assign(scene, {
+            events: new Phaser.Events.EventEmitter(),
+            input,
+            load: { state: 0 },
+            scene: { key: 'test' },
+            sys: { settings: { isTransition: false }, isTransitioning: () => false, isActive: () => true },
+        });
+        return { input };
+    }
+
+    it('holds the pointer and acceptsInput from init until onCreate settles', async () => {
+        // The town froze for players who walked before it had loaded: the
+        // walker moved through a map still staging its colliders and exits.
+        const scene = createScene();
+        const { input } = loading(scene);
+        let finish!: () => void;
+        Object.assign(scene, { onCreate: () => new Promise<void>(resolve => { finish = resolve; }) });
+        scene.init();
+        expect(scene.acceptsInput).toBe(false);
+        expect(input.enabled).toBe(false);
+        Object.assign(scene, { sceneLoading: null });
+        scene.create();
+        await Promise.resolve();
+        expect(scene.acceptsInput).toBe(false);
+        finish();
+        await (scene as unknown as { debugCreation: Promise<void> }).debugCreation;
+        expect(scene.acceptsInput).toBe(true);
+        expect(input.enabled).toBe(true);
+    });
+
+    it('is ready when it lifts its own curtain, before onCreate settles (the Colosseum)', () => {
+        const scene = createScene();
+        const { input } = loading(scene);
+        scene.init();
+        void (scene as unknown as { liftCurtain(): Promise<boolean> }).liftCurtain();
+        expect(scene.acceptsInput).toBe(true);
+        expect(input.enabled).toBe(true);
+    });
+
+    it('takes none while it hands off, and a scene never started (a spec double) takes it', () => {
+        const scene = createScene();
+        expect(scene.acceptsInput).toBe(true);
+        loading(scene);
+        scene.init();
+        void (scene as unknown as { liftCurtain(): Promise<boolean> }).liftCurtain();
+        Object.assign(scene, { sys: { settings: { isTransition: false }, isTransitioning: () => true, isActive: () => true } });
+        expect(scene.acceptsInput).toBe(false);
+    });
+});
+
+describe('BaseScene hands off by stopping itself before the target starts (owner 2026-12-06, dec7)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    /**
+     * A scene on a manager that records what the handoff queued, in order:
+     * Phaser's `ScenePlugin.start` queues this scene's stop, then the target's start.
+     */
+    function onManager(scene: TestScene, target: { active?: boolean; incoming?: boolean } | null) {
+        const queued: string[] = [];
+        const events = new Phaser.Events.EventEmitter();
+        const heard: string[] = [];
+        events.on('transitionout', () => heard.push('transitionout'));
+        const live = target && {
+            sys: { isActive: () => !!target.active, isTransitioning: () => !!target.incoming, settings: {} },
+        };
+        Object.assign(scene, {
+            events,
+            input: { enabled: true },
+            sys: { settings: { isTransition: false }, isTransitioning: () => false, isActive: () => true },
+            scene: {
+                key: 'from',
+                manager: {
+                    getScene: () => live,
+                    moveAbove: (a: string, b: string) => queued.push(`moveAbove ${a} ${b}`),
+                },
+                start: (key: string, data: object) => queued.push(`stop from, start ${key} ${JSON.stringify(data)}`),
+            },
+        });
+        const go = (key: string, data?: object) =>
+            (scene as unknown as { transitionToKey(key: string, data?: object): void }).transitionToKey(key, data);
+        return { queued, heard, go };
+    }
+
+    it('queues this scene\'s stop and then the target\'s start, drawn above, and says it is leaving', () => {
+        const scene = createScene();
+        const { queued, heard, go } = onManager(scene, {});
+        go('target', { from: 'plot' });
+        expect(queued).toEqual(['moveAbove from target', 'stop from, start target {"from":"plot"}']);
+        expect(heard).toEqual(['transitionout']);
+        expect(scene.leaving).toBe(true);
+        expect(scene.acceptsInput).toBe(false);
+    });
+
+    it('refuses, queuing nothing, a target running or on its way in, a missing one, or a second handoff', () => {
+        for (const target of [{ active: true }, { incoming: true }, null]) {
+            const scene = createScene();
+            const { queued, go } = onManager(scene, target);
+            go('target');
+            expect(queued).toEqual([]);
+            expect(scene.leaving).toBe(false);
+        }
+        const scene = createScene();
+        const { queued, go } = onManager(scene, {});
+        go('target');
+        go('elsewhere');
+        expect(queued).toHaveLength(2);
+    });
+
+    it('a new visit of this scene is not leaving any more', () => {
+        const scene = createScene();
+        const { go } = onManager(scene, {});
+        go('target');
+        expect(scene.leaving).toBe(true);
+        Object.assign(scene, { load: { state: 0 } });
+        scene.init();
+        expect(scene.leaving).toBe(false);
     });
 });
 

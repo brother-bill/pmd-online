@@ -13,11 +13,20 @@ import { InteractableRegistry } from '../app/core/scenes/district-kit/district-i
 function transitionOwner(registered = false) {
     const callbacks: (() => void)[] = [];
     const remove = vi.fn();
+    // The handoff stops this scene and then starts the target
+    // (`ScenePlugin.start`, BaseScene.transitionToKey); the target is
+    // registered and idle, so a handoff that gets that far is made.
     const transition = vi.fn();
+    const idle = { sys: { isActive: () => false, isTransitioning: () => false, settings: {} } };
     const scene = Object.assign(Object.create(BaseScene.prototype), {
         events: new Phaser.Events.EventEmitter(),
         load: { state: 0 },
-        scene: { get: () => registered ? {} : undefined, add: vi.fn(), transition },
+        scene: {
+            get: () => registered ? {} : undefined,
+            add: vi.fn(),
+            start: transition,
+            manager: { getScene: () => idle, moveAbove: () => {} },
+        },
         injectableService: { createInjectableClass: () => ({}) },
         sceneCatalog: { resolve: () => BaseScene },
         time: { delayedCall: (_delay: number, run: () => void) => {
@@ -46,9 +55,7 @@ describe('scene transition visit ownership', () => {
         const later = owner.scene.transitionTo(Scenes.DistrictSouth, { from: 'square' });
         owner.callbacks[1]();
         await later;
-        expect(owner.transition).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            target: Scenes.DistrictSouth, data: { from: 'square' },
-        }));
+        expect(owner.transition).toHaveBeenCalledExactlyOnceWith(Scenes.DistrictSouth, { from: 'square' });
     });
 
     it('settles creation awaiting registration when its timer is removed', async () => {

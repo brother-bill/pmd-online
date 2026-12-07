@@ -196,16 +196,19 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
 
     const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-    it('names the Moon Stone a Skitty needs, says the bag has none, and where to find one', async () => {
+    it('names the Moon Stone a Skitty needs, says the player has none, and where to find one', async () => {
         const el = await open([member('skitty', 'Skitty', 300, { gender: 'F' })]);
         const need = el.querySelector('.need');
-        expect(text(need?.querySelector('.need-line'))).toBe('→ Delcatty needs: Moon Stone (none in your bag)');
+        expect(text(need?.querySelector('.need-line'))).toBe('→ Delcatty needs: Moon Stone (you have none)');
         expect(need?.querySelector('.item app-item-icon')).not.toBeNull();
         const sources = [...(need?.querySelectorAll('.sources li') ?? [])].map(text);
         expect(sources[0]).toBe(
             'Kecleon evolution shops, on some floors of Crystal Crossing, Mystifying Forest, and Moonlit Courtyard',
         );
-        expect(sources).toContain('Pretty Box, past a sealed staircase in a dungeon (Xatu opens it in town)');
+        // The Pretty Box lies on floors too since #5821.
+        expect(sources).toContain(
+            'Pretty Box, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)',
+        );
         // Nothing to press: the Skitty cannot evolve yet.
         expect(el.querySelector('button.action')).toBeNull();
         // The Ribbon's rule is on the page.
@@ -235,9 +238,56 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         const lines = [...el.querySelectorAll('.need-line')].map(text);
         expect(lines).toEqual([
             '→ Lopunny needs IQ 200 (now 120). Feed it Gummis to raise its IQ.',
-            '→ Swoobat needs: Luminous Ribbon (none in your bag)',
+            '→ Swoobat needs: Luminous Ribbon (you have none)',
         ]);
         const ribbonSources = [...el.querySelectorAll('.need')[1].querySelectorAll('.sources li')].map(text);
         expect(ribbonSources).toContain('The Kecleon Shop in town, on some days');
+    });
+
+    // Player reports 2026-12-04 (dec7): a Gligar given its Razor Fang to
+    // hold, as the main series has it, was told it had none.
+    it('counts the Razor Fang a Gligar holds, and spends that copy', async () => {
+        const el = await open([member('gligar', 'Gligar', 207, { heldItem: 'razor_fang' })], [{ itemId: 'razor_fang', qty: 1 }]);
+        const button = el.querySelector<HTMLButtonElement>('button[aria-label="Evolve Gligar into Gliscor"]');
+        expect(text(button)).toContain('(the Razor Fang it holds)');
+        expect(el.querySelector('.need')).toBeNull();
+        button!.click();
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        const save = TestBed.inject(SaveService);
+        expect(await save.getRoster()).toEqual([
+            expect.objectContaining({ id: 'gligar', species: 'Gliscor', heldItem: null }),
+        ]);
+        // The bag's copy is still there: the held one was spent.
+        expect((await save.getBag()).find(entry => entry.itemId === 'razor_fang')?.qty).toBe(1);
+    });
+
+    it('never counts a held copy that is stuck fast', async () => {
+        const el = await open([member('gligar', 'Gligar', 207, { heldItem: 'razor_fang', heldItemSticky: true })]);
+        expect(el.querySelector('button.action')).toBeNull();
+        expect(text(el.querySelector('.need-line'))).toBe('→ Gliscor needs: Razor Fang (you have none)');
+    });
+
+    it('names a teammate holding the item another member needs', async () => {
+        const el = await open([
+            member('gligar', 'Gligar', 207),
+            member('pikachu', 'Pikachu', 25, { heldItem: 'razor_fang', nickname: 'Sparky' }),
+        ]);
+        const need = [...el.querySelectorAll('.need')].find(li => text(li).includes('Gliscor'));
+        expect(text(need?.querySelector('.need-line'))).toBe(
+            '→ Gliscor needs: Razor Fang (Sparky holds one: give it to this Pokémon or put it back in your bag)',
+        );
+        expect(need?.querySelector('.sources')).toBeNull();
+    });
+
+    it('takes the Ribbon an Eevee holds, and says the IQ Espeon and Umbreon still want', async () => {
+        const el = await open([member('eevee', 'Eevee', 133, { iq: 40, heldItem: 'luminous_ribbon' })]);
+        const button = el.querySelector<HTMLButtonElement>('button[aria-label="Evolve Eevee into Sylveon"]');
+        expect(text(button)).toContain('(the Luminous Ribbon it holds)');
+        const lines = [...el.querySelectorAll('.need-line')].map(text);
+        expect(lines).toContain('→ Espeon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
+        expect(lines).toContain('→ Umbreon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
     });
 });

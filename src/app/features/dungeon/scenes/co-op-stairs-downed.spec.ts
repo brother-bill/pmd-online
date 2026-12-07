@@ -44,6 +44,7 @@ function harness(options: { selfHp: number; teammates: { peerId: string; hp: num
         floorSync: {
             reportSelfFainted: vi.fn(),
             isSparringFloor: () => false,
+            isDownedShared: () => false,
         },
         dungeonTurnStore: { floorNumber: () => FLOOR, addMessage: vi.fn() },
         playerAdapter: { stats: { hp: options.selfHp } },

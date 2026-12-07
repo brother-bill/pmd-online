@@ -284,6 +284,79 @@ describe('local boss cutscenes', () => {
         }
     });
 
+    // Player reports 2026-12-06/07: the question froze until a reload, and a
+    // friend stayed in the cutscene so nobody could move. The floor host
+    // never opened the vote here (it never got the scene), and one guest
+    // never answers: the guests settle it by timeout and both leave the scene.
+    it('releases every guest from the scene when the host never opens the vote and one voter never answers', async () => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({});
+        const clients = [harness(), harness(), harness()];
+        const injectors: EnvironmentInjector[] = [];
+        const sessions = clients.map((h, index) => Object.assign(h.scene.session, {
+            selfId: `peer-${index}`,
+            isActive: () => true,
+            onVoteMessage: undefined as ((message: PartyVoteMessage, from: string) => void) | undefined,
+            onVotePeerLeave: undefined as ((peerId: string) => void) | undefined,
+            sendVote: vi.fn((message: PartyVoteMessage) => {
+                for (const other of sessions) {
+                    if (other.selfId !== `peer-${index}`) other.onVoteMessage?.(message, `peer-${index}`);
+                }
+            }),
+        }));
+        const intro = vi.spyOn(bossEncounter('tiny-woods').first, 'intro');
+        try {
+            for (const [index, h] of clients.entries()) {
+                const injector = createEnvironmentInjector([
+                    { provide: PartySessionService, useValue: sessions[index] },
+                ], TestBed.inject(EnvironmentInjector));
+                injectors.push(injector);
+                Object.assign(h.scene, {
+                    partyVote: runInInjectionContext(injector, () => new PartyVoteService()),
+                    floorSync: sceneFloorSync({
+                        floorHostCandidates: vi.fn(() => ['peer-0', 'peer-1', 'peer-2']),
+                        currentHostId: () => 'peer-0',
+                    }),
+                    buildDungeonStoryScript: async () => h.ctx.script,
+                    storySay: { say: vi.fn(async (lines: StoryLine[]) => {
+                        const party = lines[0].choice!.party!;
+                        // peer-2 is AFK: it never picks.
+                        if (index === 1) party.choose('fight');
+                        await party.result;
+                        return {};
+                    }) },
+                });
+            }
+            intro.mockImplementation(async ctx => {
+                const h = clients.find(client => client.ctx === ctx)!;
+                await invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', {
+                    step: 'greeting', promptKey: 'story.test.prompt', optionKeys: ['fight', 'pass'], tieBreak: 'pass',
+                });
+            });
+            const guests = clients.slice(1);
+            let finished = 0;
+            const runs = guests.map(h => invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []).then(() => finished++));
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            // The host's verdict gets its grace first: nobody settles at the deadline itself.
+            expect(finished).toBe(0);
+            expect(guests.every(h => h.status.inCutscene === 1)).toBe(true);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteHostGraceMs);
+            await Promise.all(runs);
+            for (const h of guests) {
+                const boss = h.boss as typeof h.boss & { bossEncounterState: { openChoice: boolean; outcome: string } };
+                expect(boss.bossEncounterState).toMatchObject({ openChoice: false, outcome: 'fight' });
+                expect(h.status.inCutscene).toBe(0);
+                expect((h.scene as unknown as { _cutsceneActive: boolean })._cutsceneActive).toBe(false);
+                expect(h.boss.spawnBosses).toHaveBeenCalledTimes(1);
+            }
+        } finally {
+            intro.mockRestore();
+            for (const injector of injectors) injector.destroy();
+            TestBed.resetTestingModule();
+            vi.useRealTimers();
+        }
+    });
+
     it('does not publish scripted movement, auto-pass, reconcile, roll back or swap a reader', () => {
         const scene = { _cutsceneActive: true, selfDriftStrikes: 14 };
         Object.setPrototypeOf(scene, DungeonScene.prototype);

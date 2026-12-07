@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadService } from '@singularity/ngx-ui';
+import type { LibAnalogState } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { driveInputDevice } from '../../../../../testing/input-device-drive';
+import { setVirtualPadEnabled, setVirtualStick } from '../../../../shared/lib/input/virtual-pad';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 
 /**
@@ -51,5 +53,55 @@ describe('ChatKeyboardComponent hint', () => {
         drive.touch();
         view.fixture.detectChanges();
         expect(view.hint()).toBe('story.chat.keyboard.hintTouch');
+    });
+});
+
+/**
+ * The on-screen stick (player reports 2026-12-05, #5850): the touch deck
+ * already taps the d-pad once per push, so the stick's analog is not a
+ * second step here. A real pad's stick still steps.
+ */
+describe('ChatKeyboardComponent on-screen stick', () => {
+    afterEach(() => {
+        setVirtualPadEnabled(false);
+        TestBed.resetTestingModule();
+    });
+
+    it('steps once per real stick push, and never on the on-screen stick', () => {
+        const analog = new Subject<LibAnalogState>();
+        TestBed.configureTestingModule({
+            imports: [ChatKeyboardComponent],
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        registerAction: vi.fn(),
+                        unregisterAction: vi.fn(),
+                        buttonEvents: () => new Subject(),
+                        analog: () => analog,
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(ChatKeyboardComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const steps: string[] = [];
+        host.addEventListener('keydown', event => steps.push(event.key), true);
+        const push = (x: number, y: number) =>
+            analog.next({ leftStick: { x, y }, rightStick: { x: 0, y: 0 }, triggers: { left: 0, right: 0 } });
+
+        setVirtualPadEnabled(true);
+        setVirtualStick(1, 0);
+        push(1, 0);
+        setVirtualStick(0, 0);
+        push(0, 0);
+        expect(steps).toEqual([]);
+
+        setVirtualPadEnabled(false);
+        push(1, 0);
+        expect(steps).toEqual(['ArrowRight']);
+        fixture.destroy();
     });
 });

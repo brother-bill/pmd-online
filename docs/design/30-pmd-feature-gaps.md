@@ -319,15 +319,27 @@ nothing, which is what his EoS counter does.
 held items, a category this game does not have. Rather than invent one, a box
 holds one of the things you otherwise cannot find on a floor at all:
 `VAULT_KEY_ITEM_IDS` minus its floor-loot rows for tier 1 (Max Reviver Seed,
-the four vitamins, the ribbons, the bow, the band), evolution items for tier
+the ribbons, the bow, the band; the four vitamins left it when they became
+floor loot on 2026-12-07), evolution items for tier
 2, mega stones for tier 3. Derived from the registry's own flags, so a stone
 added later joins the top pool by existing.
 
 **Rarity was measured, not guessed.** All eight boxes in `FLOOR_LOOT_POOL`
 would be 3.4% of every item tile — a box every second floor — so only the
-three TIER-1 boxes are floor loot. Tiers 2 and 3 come out of sealed chambers
-and nowhere else (`chamberTreasure`, weighted 2/3/2 toward them), which is
-what a Key buys. Depth is deliberately not a term in that TIER weighting:
+three TIER-1 boxes and the Pretty Box are floor loot (`onFloors`). The other
+four come out of sealed chambers and nowhere else (`chamberTreasure`,
+weighted 2/3/2 toward tiers 2 and 3), which is what a Key buys.
+
+**Stones and vitamins against Golden Seeds** (Discord pass 2026-12-06, #5821:
+"100+ boxes for a few stones", vitamins "far rarer than Golden Seeds"). Until
+then every box a floor held was tier 1, which holds no evolution item, and a
+vitamin was a third of a Golden Seed's odds per item tile and needed a walk
+to Xatu. Now the four vitamins are floor rows at a Golden Seed's weight
+(`BALANCE.vitaminSupply`, about 0.32% of item tiles each), and the Pretty
+Box lies on floors at weight 1, so a common evolution item turns up per item
+tile as often as a Golden Seed (each of the nine common items 1/9 of that).
+The special and treasure bands stay behind a Key. The floor pool went
+477 → 487 entries, which is `GENERATOR_VERSION` 13. Depth is deliberately not a term in that TIER weighting:
 making the tier depend on WHERE the Key was spent would push players to carry
 keys down instead of using them.
 

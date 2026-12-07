@@ -161,7 +161,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         }
         case 'weatherDoubleStrike':
-            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /no extra PP/);
+            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /costs its PP again/);
             break;
         case 'weatherCure':
         case 'weatherRegen':

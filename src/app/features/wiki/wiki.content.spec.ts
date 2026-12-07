@@ -14,13 +14,21 @@ import {
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     XRAY_ITEMS, ZOOM_ITEMS, oneIn,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    REGIONAL_EVOLVING, REGIONAL_FORM_TABLE, REGIONAL_STUCK, REGISTER_SECTION_ID, SEAL_TABLE,
 } from './wiki.content';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
-import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
+import { calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
+import { MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { SHARE_CODE_LENGTH, generateShareCode, normalizeShareCode } from '../../shared/lib/net/share-code';
+import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
+import { wildRecruitChance } from '../dungeon/lib/progression/recruitment';
+import { evolutionTargets } from '../dungeon/lib/progression/evolution';
+import { regionalForm, regionalFormNames } from './lib/regional-forms';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
@@ -32,6 +40,7 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { isStackable } from '../../shared/lib/items/item-stacking';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -370,8 +379,8 @@ describe('player wiki derived tables', () => {
     it('names only real IQ skills on the curated lists, each on one list', () => {
         expect(IQ_TABLE.rows).toHaveLength(IQ_SKILLS.length);
         const known = new Set(IQ_SKILLS.map(skill => skill.name));
-        const lists = [WIKI_CURATED.iqSkillsInert, WIKI_CURATED.iqSkillsAlreadyCovered, WIKI_CURATED.iqSkillsAdapted]
-            .map(list => Object.keys(list));
+        const lists = [WIKI_CURATED.iqSkillsInert, WIKI_CURATED.iqSkillsAlreadyCovered, WIKI_CURATED.iqSkillsAdapted,
+            WIKI_CURATED.iqSkillsStatOnly].map(list => Object.keys(list));
         const all = lists.flat();
         for (const name of all) expect(known.has(name), name).toBe(true);
         expect(new Set(all).size).toBe(all.length);
@@ -418,6 +427,20 @@ describe('player wiki derived tables', () => {
         }
     });
 
+    it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
+        const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
+        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        for (const [name, line] of rows) {
+            expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
+        }
+        // The Discord report (2026-12-06): Iron and Calcium cost a space each
+        const lineOf = (name: string) => rows.find(([n]) => n === name)![1];
+        expect(lineOf('Iron')).toContain('Does not stack.');
+        expect(lineOf('Calcium')).toContain('Does not stack.');
+        expect(lineOf('Apple')).not.toContain('Does not stack.');
+    });
+
     it('finds the Specs by the flags the engine gates on, not by id', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
@@ -456,9 +479,9 @@ describe('player wiki derived tables', () => {
 
     it('states both storage limits', () => {
         const text = section('items').topics.find(t => t.title === 'Storage limits')!.bullets!.join(' ');
-        const stacked = Object.values(ITEM_REGISTRY)
-            .filter(item => item.category === 'throwable' && item.stackable).map(item => item.name);
-        for (const name of stacked) expect(text).toContain(name);
+        expect(text).toContain(`${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces`);
+        expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
+        expect(text).toContain('an item that does not stack takes one per copy');
         expect(text).toMatch(/one per stack/);
         expect(BALANCE.homeStorageStacksByTier).toEqual([500, 500, 1000, 2000, 2000]);
         expect(text).toContain('500 at the Campsite, 500 at the Cabin, 1,000 at the House, 2,000 at the Extension, 2,000 at the Yard stacks');
@@ -913,5 +936,80 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         }
         const sceptilite = stoneRows.find(([name]) => name === 'Sceptilite');
         expect(sceptilite?.[1]).toContain('Sceptile’s Mega Stone');
+    });
+});
+
+describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () => {
+    it('recomputes the Pokémon whose second damage ability the formula never reads', () => {
+        const unread = new Map<string, string[]>();
+        for (const species of pmdGenerations.get(9).species) {
+            if (species.forme || species.num <= 0) continue;
+            const abilities = eosAbilities(species.name);
+            const first = calcAbilityOf(abilities);
+            for (const name of abilities) {
+                if (name === first || !isCalcAbility(name) || PMD_ABILITY_EFFECTS[name]?.mechanic.kind !== 'smogonDamage') continue;
+                const key = `${name} after ${first}`;
+                unread.set(key, [...(unread.get(key) ?? []), species.name]);
+            }
+        }
+        const sorted = (rows: [string, readonly string[]][]) => Object.fromEntries(rows.map(([key, names]) => [key, [...names].sort()]));
+        expect(sorted(DAMAGE_ABILITY_UNREAD.map(row => [`${row.ability} after ${row.first}`, row.species])))
+            .toEqual(sorted([...unread]));
+        expect(prose('abilities')).toContain('Aggressor is an IQ skill, not an ability');
+        expect(IQ_TABLE.rows.find(row => row[0] === 'Aggressor')?.[3]).toBe('Shown, not in damage yet');
+    });
+
+    it('adds exactly the recruit bonuses the table lists, and nothing for IQ', () => {
+        const data = { ...PMD_RECRUIT_DATA['zubat'] };
+        const base = wildRecruitChance('zubat', 245, 1, PMD_RECRUIT_DATA, {}, {});
+        expect(base).toBeCloseTo(Math.max(0, data.baseRate));
+        const bow = getItemDef('friend_bow')!.held!.recruitBonus!;
+        const all = wildRecruitChance('zubat', 245, 100, PMD_RECRUIT_DATA, {}, {
+            rankBonus: RANK_TIERS.at(-1)!.recruitBonus, itemBonus: bow, iqBonus: FAST_FRIEND_RECRUIT_BONUS,
+        });
+        expect(all).toBeCloseTo(data.baseRate + recruitLevelBand(100) + RANK_TIERS.at(-1)!.recruitBonus + bow + FAST_FRIEND_RECRUIT_BONUS);
+        // The Friend Bow is the one held item with a recruit bonus.
+        expect(Object.values(ITEM_REGISTRY).filter(item => item.held?.recruitBonus).map(item => item.id)).toEqual(['friend_bow']);
+        expect(RECRUIT_FACTOR_TABLE.rows.find(row => row[0] === 'Fast Friend')?.[2]).toContain('IQ groups B and H, from IQ 550');
+        expect(RECRUIT_ALWAYS.length).toBeGreaterThan(0);
+        expect(RECRUIT_FLAT.every(row => row.rate === 0.5)).toBe(true);
+        expect(prose('recruitment')).toContain('IQ alone does not help');
+    });
+
+    it('states the Trade Post price band as the Import stall’s own prices', () => {
+        expect(MARKET_CONFIG.minPriceFactor).toBe(MARKET_CONFIG.importBuyback);
+        expect(POST_TABLE.rows.find(row => row[0] === 'Item prices')?.[1]).toContain('From what the Import stall pays for it up to 2 times what the stall asks');
+        expect(prose('trading-rescues')).not.toMatch(/starters, partners, raid prizes/);
+        expect(prose('trading-rescues')).toContain('Persian’s bank');
+    });
+
+    it('says what a party code is, and what needs an account', () => {
+        expect(SHARE_CODE_LENGTH).toBe(6);
+        for (const ch of ['0', 'O', '1', 'I']) expect(normalizeShareCode(`ABCDE${ch}`)).toBeNull();
+        expect(normalizeShareCode('ab-cd ef')).toBe('ABCDEF');
+        let r = 0;
+        expect(generateShareCode(() => (r = (r + 0.37) % 1))).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+        expect(ACCOUNT_TABLE.rows.find(row => row[0] === 'Zosma, the public town')?.[1]).toBe('No');
+        expect(section('multiplayer').topics.map(t => t.title)).toContain('Do I need an account?');
+    });
+
+    it('lists every regional form, and never says the Spring evolves into one', () => {
+        expect(REGIONAL_FORM_TABLE.rows).toHaveLength(regionalFormNames().length);
+        expect(regionalForm('Linoone-Galar')?.label).toBe('Galarian Linoone');
+        expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[3]).toBe('Into Obstagoon at level 35');
+        expect(REGIONAL_EVOLVING).toContain('Linoone-Galar into Obstagoon at level 35');
+        expect(REGIONAL_STUCK).toContain('Vulpix-Alola');
+        // The note's example: a Cubone becomes the usual Marowak.
+        expect(evolutionTargets('Cubone').map(t => t.toSpecies)).toEqual(['Marowak']);
+        for (const species of pmdGenerations.get(9).species) {
+            for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();
+        }
+    });
+
+    it('gives the Guild Register its own section, linked from the contents', () => {
+        expect(section(REGISTER_SECTION_ID).title).toBe('The Guild Register');
+        expect(SEAL_TABLE.rows.find(row => row[0] === 'Traveling to the Minecraft server')?.slice(1)).toEqual(['Yes', 'No']);
+        const links = section('features').topics.flatMap(topic => topic.links ?? []).map(link => link.href);
+        expect(links).toContain(`/wiki#${REGISTER_SECTION_ID}`);
     });
 });

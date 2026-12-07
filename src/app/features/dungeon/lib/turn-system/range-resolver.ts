@@ -335,8 +335,14 @@ export class RangeResolver {
     }
 
     /**
-     * Reach of a room-wide move used in a hallway (canon: 2 tiles around
-     * the user — the "room" collapses to the corridor's little pocket).
+     * Reach of a room-wide move used in a hallway. Explorers of Sky
+     * (`IsPositionActuallyInSight`, pmdsky-debug): from a hallway, a body is
+     * in sight when it is within the floor's visibility range of the user,
+     * 2 tiles on every floor this game has, whatever it stands on. So the
+     * pocket takes in the room tiles at a corridor's mouth too, not only
+     * the corridor. What it does not take is a body behind a wall (doc 83
+     * §5.2): the pocket is walked, 8-way, over ground the user could stand
+     * on, so a parallel corridor two tiles away through the rock is out.
      */
     private static readonly HALLWAY_ROOM_REACH = 2;
 
@@ -362,8 +368,8 @@ export class RangeResolver {
                 tiles.push(current);
             }
 
-            // In a hallway the "room" is just the user's immediate pocket —
-            // canonical reach is 2 tiles, not the whole corridor
+            // In a hallway the "room" is the user's immediate pocket: 2
+            // tiles, not the whole corridor.
             if (inHallway && depth >= RangeResolver.HALLWAY_ROOM_REACH) continue;
 
             for (const offset of ALL_OFFSETS) {
@@ -373,14 +379,12 @@ export class RangeResolver {
                 visited.add(key);
                 if (!isWalkable(next)) continue;
 
-                // Constrain flood-fill to the same room
-                if (getRoomIndex) {
-                    const nextRoom = getRoomIndex(next);
-                    // In a room: only include tiles with the same room index
-                    if (!inHallway && nextRoom !== originRoom) continue;
-                    // In a hallway: only include nearby hallway tiles
-                    if (inHallway && nextRoom !== HALLWAY) continue;
-                }
+                // In a room: only the tiles with the same room index, so a
+                // move from a room's edge does not run on into the corridor
+                // (EoS checks the room's bounds). In a hallway the depth
+                // bound above is the whole rule, and a room tile inside it
+                // is in reach (EoS: within 2 tiles, whatever the tile).
+                if (getRoomIndex && !inHallway && getRoomIndex(next) !== originRoom) continue;
 
                 queue.push({ pos: next, depth: depth + 1 });
             }

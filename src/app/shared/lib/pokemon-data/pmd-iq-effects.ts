@@ -63,14 +63,16 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'All-Terrain Hiker': 'It can cross water and lava.',
     'Trap Buster': 'A third of the time, it smashes a trap it sets off before the trap can work.',
     'Critical Dodger': 'Critical hits never land on it.',
-    'Stair Sensor': 'On arriving on a floor, it knows where the stairs are.',
+    'Stair Sensor':
+        'On arriving on a floor, the team knows where the stairs are, whether or not it leads.',
     'Sure-Hit Attacker': 'Its regular attacks never miss.',
     'Extra Striker': 'A third of the time, it gets a second regular attack in the same turn.',
     'Quick Dodger': 'Attacks aimed at it miss a little more often.',
     'Fast Friend': 'When it leads, foes are a little more willing to join the team.',
     Intimidator: "A third of the time, it stops a foe's close-range attack cold.",
     'No-Charger': 'Moves that need a turn to charge go off at once, for 1 extra PP.',
-    'Map Surveyor': 'On arriving on a floor, it knows the whole layout.',
+    'Map Surveyor':
+        'On arriving on a floor, the team knows the whole layout, whether or not it leads.',
     'Trap Seer': 'A hidden trap it steps on is revealed instead of going off.',
     'Quick Striker': 'It always gets two regular attacks in one turn.',
     'House Avoider': 'As an ally, it keeps out of a Monster House that has not sprung yet.',

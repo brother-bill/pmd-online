@@ -36,7 +36,6 @@ import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
-import { TradePostDialogComponent } from '../../ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { ACT2_LANDING_DEX_NOS, playSaltlight, playSeaSound } from './act2-landing-cutscenes';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import {
@@ -789,8 +788,16 @@ export class LandingScene extends DistrictScene {
      * the walker held, the camera at the counter and home again before the
      * dialog opens). After that the counter opens straight away with a
      * standing line.
+     *
+     * The counter itself is lazily imported: its five counters are ~135 KB
+     * the title screen never needs (boot JS, scripts/boot-js.mjs). The fetch
+     * starts at the walk-up and runs while Pelipper speaks; a failed one is
+     * thrown from the await below, never left unhandled here.
      */
     private async openTradePost(): Promise<void> {
+        const counter = import('../../ui/dialog/trade-post-dialog/trade-post-dialog.component');
+        void counter.catch(() => undefined);
+        let dialog: Parameters<typeof this.dialogService.open>[0];
         const pelipper = {
             species: POST_INTRO_CAST.pelipper.species,
             dexNo: POST_INTRO_CAST.pelipper.dexNo,
@@ -806,11 +813,12 @@ export class LandingScene extends DistrictScene {
             } else if (await this.playPostIntro()) {
                 await this.storyState.markBeat('square.post-intro');
             }
+            dialog = (await counter).TradePostDialogComponent;
         } finally {
             this.dialogBusy = false;
         }
         if (!this.scene.isActive()) return;
-        this.openSimpleDialog(TradePostDialogComponent);
+        this.openSimpleDialog(dialog);
     }
 
     /**

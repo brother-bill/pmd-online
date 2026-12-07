@@ -19,7 +19,9 @@
  *    `TurnEngine.tryWildRecruit` calls it;
  *  - evolution from `evolutionLine` (the Luminous Spring's edges);
  *  - the other ways in from the boss rows, the weekly raid schedule, the Pit's
- *    trial floors, the fishing pools and the partner list.
+ *    trial floors, the fishing pools and the partner list;
+ *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: no table
+ *    spawns one, so another game is the only way in.
  */
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../../shared/config/dungeon-registry';
@@ -37,14 +39,15 @@ import { FAST_FRIEND_RECRUIT_BONUS } from '../../dungeon/lib/turn-system/iq-skil
 import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { evolutionLine } from './evolution-line';
+import { REGION_JA, evolvesElsewhere, regionalForm, regionalFormNames } from './regional-forms';
 import { percentText } from './spawn-words';
 import type {
     DungeonSpawnRow, DungeonSpawns, FloorBand, OtherSource, RecruitInfo, SpawnIndex, SpawnIndexSources, SpeciesSpawns,
 } from './spawn-types';
 
 export type {
-    DungeonSpawnRow, DungeonSpawns, FloorBand, OtherSource, RecruitInfo, SpawnIndex, SpawnIndexSources, SpawnTables,
-    SpeciesNameTables, SpeciesSpawns,
+    DungeonSpawnRow, DungeonSpawns, FloorBand, FormRegion, OtherSource, RecruitInfo, RegionalForm, SpawnIndex,
+    SpawnIndexSources, SpawnTables, SpeciesNameTables, SpeciesSpawns,
 } from './spawn-types';
 
 // ─── Words ───
@@ -234,15 +237,17 @@ function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
         }
     }
     for (const species of PARTNER_CANDIDATES) add(species, { kind: 'partner' });
+    for (const species of regionalFormNames()) add(species, { kind: 'travel' });
     return out;
 }
 
-/** Every species worth a row: the dex's base formes, and any forme a source names. */
+/** Every species worth a row: the dex's base formes, the regional forms, and any forme a source names. */
 function speciesNames(named: Iterable<string>): string[] {
     const names = new Set<string>();
     for (const species of pmdGenerations.get(9).species) {
         if (!species.forme && species.num > 0) names.add(species.name);
     }
+    for (const name of regionalFormNames()) names.add(name);
     for (const name of named) if (getPMDSpecies(name)) names.add(name);
     return [...names];
 }
@@ -262,15 +267,22 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
         const info = getPMDSpecies(name);
         const dexNo = info?.num ?? 0;
         const recruit = recruitInfo(name);
+        const regional = regionalForm(name);
+        const family = evolutionLine(name);
+        const es = sources.names.es[dexNo] ?? null;
+        const ja = sources.names.ja[dexNo] ?? null;
         return {
             name,
             dexNo,
             types: info ? [...info.types] : [],
-            es: sources.names.es[dexNo] ?? null,
-            ja: sources.names.ja[dexNo] ?? null,
+            // A regional form is named as each language names it: Linoone de Galar, マッスグマ（ガラルのすがた）.
+            es: regional ? `${es ?? regional.base} de ${regional.region}` : es,
+            ja: regional && ja ? `${ja}（${REGION_JA[regional.region]}のすがた）` : ja,
             foundIn: foundIn.get(name) ?? [],
             recruit,
-            family: evolutionLine(name),
+            family,
+            regional,
+            evolvesElsewhere: evolvesElsewhere(name, family),
             other: other.get(name) ?? [],
             recruitLine: recruitText(recruit),
             otherLines: (other.get(name) ?? []).map(otherSourceText),
@@ -308,6 +320,7 @@ export function otherSourceText(source: OtherSource): string {
             ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
         case 'partner': return 'Offered as a partner after the personality quiz.';
+        case 'travel': return 'No dungeon has one. It comes only from the Minecraft server: one caught there in this form keeps it when it travels here.';
     }
 }
 
@@ -321,5 +334,6 @@ export function otherSourceShort(source: OtherSource): string {
         case 'pit': return `${PIT_NAME}, floor ${source.floor}`;
         case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
         case 'partner': return 'Partner choice';
+        case 'travel': return 'Travels here from Minecraft';
     }
 }
