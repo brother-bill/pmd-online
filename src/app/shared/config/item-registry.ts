@@ -13,8 +13,10 @@ import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-
  * item-use-handler executor; textures are CDN-verified (audit-item-assets).
  *
  * TEXTURE NOTE: textures follow PMDODump's own item→sprite assignments
- * (RawAsset/Item, 287 sprites, mirrored to the CDN item/ prefix); berries
- * without a PMDO sprite are color-matched to the closest palette berry.
+ * (RawAsset/Item, 287 sprites, mirrored to the CDN item/ prefix). The five
+ * berries PMDO draws no sprite for (Pecha, Cheri, Chesto, Rawst, Aspear) wear
+ * their own PixelLab icons, styled after Berry_Oran (2026-12-07; they wore
+ * another berry's picture before, berry-seed-icons.spec.ts).
  * scripts/audit-item-assets.ts verifies every referenced texture exists.
  */
 
@@ -879,11 +881,11 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'oran_berry', name: 'Oran Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 15, effect: { kind: 'heal-hp', amount: 100 }, throwable: { applyEffectOnHit: true }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'sitrus_berry', name: 'Sitrus Berry', category: 'berry', texture: 'Berry_Sitrus.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'heal-hp', amount: 200 }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'lum_berry', name: 'Lum Berry', category: 'berry', texture: 'Berry_Lum.None', buyPrice: 250, sellPrice: 70, effect: { kind: 'cure-status', statuses: 'all' }, throwable: { applyEffectOnHit: true }, shopWeight: 3, floorLoot: true, stackable: true }),
-        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Payapa.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Chople.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Ganlon.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rindo.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Charti.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Pecha.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Cheri.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Chesto.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rawst.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Aspear.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         // Leppa Berry: the Elixir's cheap, throwable cousin. PMD's own PP
         // berry, and the only way to top a teammate's PP up from across a
         // room — a thrown Elixir does nothing, because a drink is not
