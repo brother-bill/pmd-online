@@ -1099,12 +1099,21 @@ export const DungeonTurnStore = signalStore(
          * stickiness means you can't get the item OUT of the bag, and
          * nothing leaves here. Letting Grimy skip stuck piles would make a
          * Sticky Trap into armour against the next trap.
+         *
+         * `canConvert` narrows the pool: the Grimy Trap spoils only food
+         * (EoS: "No seed, berry, or drink may be affected by Grimy Trap"),
+         * so the predicate is the trap's rule and the store stays generic.
          */
-        convertRandomItem(toItemKey: string): string | null {
+        convertRandomItem(
+            toItemKey: string,
+            canConvert: (itemKey: string) => boolean = () => true,
+        ): string | null {
             const candidates = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => e.slot.itemKey !== toItemKey && e.slot.count > 0);
+                .filter(
+                    e => e.slot.itemKey !== toItemKey && e.slot.count > 0 && canConvert(e.slot.itemKey),
+                );
             if (candidates.length === 0) return null;
             const victim = candidates[randInt(candidates.length)];
             patchState(store, s => {

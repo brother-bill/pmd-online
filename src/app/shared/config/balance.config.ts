@@ -4031,6 +4031,11 @@ export const BALANCE = {
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons, sleeps or muzzles the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
+    /**
+     * Most food items one Grimy Trap spoils; it rolls 1 to this many (EoS:
+     * "a few at most", owner 2026-12-06). Only `food` is eligible.
+     */
+    grimyTrapMaxItems: 3,
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
