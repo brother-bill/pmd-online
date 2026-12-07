@@ -17210,12 +17210,12 @@
             "need-ribbon": "You need a Luminous Ribbon for that evolution.",
             "need-item": "You need a {{item}} for that evolution.",
             "need-special-item": "You need a special item for that evolution.",
-            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself.",
+            "ribbon-covers": "A Luminous Ribbon evolves a Pokémon whose evolution needs no item of its own, like a trade or friendship evolution. It never replaces a stone or another evolution item: those evolutions take the item itself. An item or Ribbon the Pokémon holds counts as one in your bag.",
             "need-item-line": "→ {{into}} needs:",
             "need-iq-line": "→ {{into}} needs IQ {{need}} (now {{iq}}). Feed it Gummis to raise its IQ.",
             "need-iq-ribbon-line": "→ {{into}} needs IQ {{need}} (now {{iq}}) and:",
             "need-move-line": "→ {{into}} needs to know {{move}}, at Lv. {{level}} or above.",
-            "have-none": "(none in your bag)",
+            "have-none": "(you have none)",
             "have-bag": "({{count}} in your bag)",
             "have-storage": "({{count}} in storage: take one out to your bag)",
             "where": "Where to find one:",
@@ -17228,7 +17228,10 @@
                 "counter": "The Kecleon Shop in town, on some days",
                 "import": "Kecleon Imports at the Post, on some days",
                 "none": "No dungeon, box or shop gives one yet."
-            }
+            },
+            "cost-held": "(the {{item}} it holds)",
+            "have-held": "(it holds one)",
+            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17287,7 +17290,10 @@
                 "holds": "holding the {{item}}",
                 "holds_nothing": "holding nothing",
                 "holds_same": "already holding the {{item}}",
-                "stuck": "its {{item}} is stuck fast"
+                "stuck": "its {{item}} is stuck fast",
+                "evolves": "with it, evolves into {{into}} at the Luminous Spring",
+                "evolves_iq": "with it, evolves into {{into}} at the Luminous Spring once its IQ reaches {{need}} (now {{iq}})",
+                "not_its_item": "does not evolve with it (its evolution takes: {{items}})"
             },
             "done": {
                 "learned": "{{name}} learned {{move}}!",

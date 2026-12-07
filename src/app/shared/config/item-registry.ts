@@ -1529,10 +1529,10 @@ function megaStoneText(species: string): string {
  * evolution that needs no item of its own, never for a stone.
  */
 const LUMINOUS_RIBBON_TEXT =
-    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. The Spring lists what each Pokémon needs.';
+    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. It works from the bag or held by the Pokémon. The Spring lists what each Pokémon needs.';
 
 const EVOLUTION_ITEM_TEXT =
-    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it. The Spring lists which Pokémon need which item.';
+    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it, from the bag or held by that Pokémon. The Spring lists which Pokémon need which item.';
 
 export function describeItem(itemId: string): string {
     const def = getItemDef(itemId);

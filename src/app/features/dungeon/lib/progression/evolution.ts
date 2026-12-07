@@ -262,3 +262,57 @@ export function evolutionTargets(species: string): { toSpecies: string; toDexNo:
         toDexNo: evolved.num,
     }));
 }
+
+/**
+ * The evolution item (or Luminous Ribbon) a roster member holds that the
+ * Spring may spend, or undefined. A held copy counts as one in the bag
+ * (player reports 2026-12-04: a Gligar given its Razor Fang to hold, as the
+ * main series has it, was told it had none). A stuck item (doc 30 §1.4)
+ * never comes off, so it never counts.
+ */
+export function spendableHeldItem(member: { heldItem?: string | null; heldItemSticky?: boolean }): string | undefined {
+    if (!member.heldItem || member.heldItemSticky === true) return undefined;
+    return member.heldItem;
+}
+
+/** What one evolution item (or the Luminous Ribbon) would do for a member's evolutions. */
+export interface ItemEvolutionFit {
+    /** Evolutions it opens at the Spring now. */
+    ready: string[];
+    /** Ribbon only: IQ evolutions it opens once the IQ is reached (Eevee → Espeon / Umbreon). */
+    iq: { toSpecies: string; iqReq: number }[];
+    /** The evolution items this member's other evolutions take instead. */
+    otherItems: string[];
+}
+
+/**
+ * `itemId` as if the member had it in hand, over the same edges and rules
+ * as `evolutionOptionsFor` and `evolutionNeedsFor`: which evolutions it
+ * opens, which it opens once the IQ is there, and, when it opens none, the
+ * items this member does evolve with (the bag's Give list, so tapping the
+ * Ribbon for a Gligar says Gliscor takes a Razor Fang).
+ */
+export function evolutionFitFor(
+    species: string,
+    itemId: string,
+    level: number,
+    iq = 0,
+    moves: readonly string[] = [],
+    gender?: 'M' | 'F',
+): ItemEvolutionFit {
+    const ribbon = itemId === LUMINOUS_RIBBON_ID;
+    const args = [species, level, ribbon ? 1 : 0, iq, ribbon ? [] : [itemId], moves, gender] as const;
+    const ready = evolutionOptionsFor(...args)
+        .filter(option => (ribbon ? option.condition === 'ribbon' : option.condition === 'item' && option.evoItem === itemId))
+        .map(option => option.toSpecies);
+    const needs = evolutionNeedsFor(...args);
+    const iqNeeds = ribbon
+        ? needs.flatMap(need =>
+              need.need === 'iq' && need.needsRibbon ? [{ toSpecies: need.toSpecies, iqReq: need.iqReq ?? 0 }] : [],
+          )
+        : [];
+    const otherItems = [
+        ...new Set(needs.flatMap(need => (need.need === 'item' && need.item && need.item !== itemId ? [need.item] : []))),
+    ];
+    return { ready, iq: iqNeeds, otherItems };
+}
