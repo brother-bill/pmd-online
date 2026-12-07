@@ -36,7 +36,7 @@ import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dia
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { openTeamNameDialog } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { openTownItemUse } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
-import { isTownUsable } from '../../services/item-use/town-item-use';
+import { isTownGiveable, isTownUsable } from '../../services/item-use/town-item-use';
 import { zosmaShown } from '../../../restaurant/ui/dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
@@ -971,9 +971,9 @@ export class HubMenuComponent {
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (state === 'moves') return describeMove(entry.key);
         // A usable item says so FIRST, so the 4-line box never clips the cue.
-        return isTownUsable(entry.key)
-            ? `${this.t('story.town_use.menu_hint')} ${describeItem(entry.key)}`
-            : describeItem(entry.key);
+        if (!isTownUsable(entry.key)) return describeItem(entry.key);
+        const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
+        return `${this.t(cue)} ${describeItem(entry.key)}`;
     });
 
     constructor() {
@@ -1485,7 +1485,8 @@ export class HubMenuComponent {
 
     /**
      * A row press: moves are usable, and so are a Gummi and a TM, on any
-     * Pokémon on the roster (`TownItemUseDialogComponent`). Every other bag
+     * Pokémon on the roster, and a held item is given to one to hold
+     * (`TownItemUseDialogComponent`). Every other bag
      * entry stays view-only (doc 08): it is about a run, and the info line
      * already describes it.
      */

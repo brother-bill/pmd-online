@@ -16090,7 +16090,6 @@
                 "iq": "IQ {{iq}}、+{{gain}}"
             },
             "done": {
-                "iq": "{{name}}は {{item}}を たべた！ IQ +{{gain}}(いま {{iq}})。",
                 "learned": "{{name}}は{{move}}をおぼえた！",
                 "replaced": "{{name}}は{{forgot}}を忘れて、{{move}}をおぼえた！"
             },

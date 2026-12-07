@@ -16090,7 +16090,6 @@
                 "iq": "CI {{iq}}, +{{gain}}"
             },
             "done": {
-                "iq": "{{name}} se comió {{item}}. CI +{{gain}} (ahora {{iq}}).",
                 "learned": "¡{{name}} aprendió {{move}}!",
                 "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!"
             },

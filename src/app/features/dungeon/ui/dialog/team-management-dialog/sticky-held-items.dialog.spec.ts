@@ -135,6 +135,8 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
                         queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                             Promise.resolve(applyRosterQuery(entries, query)),
                         getBag: () => Promise.resolve([]),
+                        // Give and Take read the member fresh (HeldItemService).
+                        getRoster: () => Promise.resolve(entries),
                         addToBag: (itemId: string) => {
                             bagAdds.push(itemId);
                             return Promise.resolve(true);

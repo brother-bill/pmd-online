@@ -4669,7 +4669,8 @@
             },
             "hint": {
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
-                "register": "Registered Pokémon carry the guild seal. Only they can battle other players."
+                "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
+                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -4869,6 +4870,14 @@
                 "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
                 "yes": "Set free",
                 "no": "Keep"
+            },
+            "feed": {
+                "title": "Feed {{species}} a Gummi",
+                "iq": "IQ now: {{iq}}",
+                "pick_label": "Which Gummi",
+                "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
+                "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
+                "go": "Feed {{count}}"
             }
         },
         "yard": {
@@ -17238,15 +17247,22 @@
             },
             "hint": {
                 "gummi": "Who eats it? A Gummi raises IQ here too. Only on an adventure does it fill the belly.",
-                "tm": "Who learns {{move}}? A Pokémon that knows four moves forgets one of them."
+                "tm": "Who learns {{move}}? A Pokémon that knows four moves forgets one of them.",
+                "give": "Who holds it? Whatever it holds now goes back into the bag."
             },
             "fact": {
-                "iq": "IQ {{iq}}, +{{gain}}"
+                "iq": "IQ {{iq}}, +{{gain}}",
+                "iq_many": "IQ {{iq}}, +{{gain}} each: {{after}} after {{count}}",
+                "holds": "holding the {{item}}",
+                "holds_nothing": "holding nothing",
+                "holds_same": "already holding the {{item}}",
+                "stuck": "its {{item}} is stuck fast"
             },
             "done": {
-                "iq": "{{name}} ate the {{item}}. IQ +{{gain}} (now {{iq}}).",
                 "learned": "{{name}} learned {{move}}!",
-                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!"
+                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+                "given": "{{name}} is now holding the {{item}}.",
+                "swapped": "{{name}} is now holding the {{item}}. The {{old}} went back into the bag."
             },
             "none-left": "That was the last {{item}}.",
             "refused": {
@@ -17256,11 +17272,37 @@
                 "stale": "Its moves changed meanwhile. The {{item}} wasn't used. Try again.",
                 "no-member": "That Pokémon isn't on your team anymore.",
                 "missing": "There's no {{item}} left there to use.",
-                "unusable": "The {{item}} can't be used here."
-            }
+                "unusable": "The {{item}} can't be used here.",
+                "same": "{{name}} is already holding the {{item}}."
+            },
+            "give": "Give…",
+            "give-aria": "Give the {{item}} to a Pokémon to hold",
+            "give_title": "Give the {{item}} to…",
+            "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold."
         },
         "boss-reward": {
             "given": "Its gift went to your first clear. Nothing glints here this time."
+        },
+        "gummi_feed": {
+            "done_one": "{{name}} ate the {{item}}. IQ +{{gain}} (now {{iq}}).",
+            "done_many": "{{name}} ate {{count}} × {{item}}. IQ +{{gain}} (now {{iq}}).",
+            "skill_one": "New IQ skill: {{skills}}.",
+            "skill_many": "New IQ skills: {{skills}}.",
+            "stopped": "It stopped after {{count}}: its IQ can't go any higher.",
+            "at_cap": "Its IQ is as high as it goes.",
+            "refused": {
+                "unusable": "The {{item}} does nothing for this Pokémon.",
+                "no-member": "That Pokémon isn't on your team anymore.",
+                "missing": "There aren't that many of the {{item}} left."
+            },
+            "qty_group": "How many to feed",
+            "all": "All",
+            "all_aria": "All {{count}}",
+            "correct": {
+                "invalid": "Not a number. Kept {{value}}.",
+                "below": "The fewest is {{min}}. Set to {{value}}.",
+                "above": "There are only {{max}}. Set to {{value}}."
+            }
         }
     },
     "species": {
@@ -18722,7 +18764,7 @@
                 "unavailable": "Twitch linking isn't available right now. Try again later."
             },
             "result": {
-                "linked": "Twitch account linked! Your brobot Pokémon are waiting at Kangaskhan Storage.",
+                "linked": "Twitch account linked! Your brobot Pokémon are waiting at Chansey's desk, on the Traveling Pokémon tab.",
                 "denied": "Twitch linking was canceled. Nothing changed.",
                 "alreadyLinked": "That Twitch account is already linked to a different player.",
                 "linkExists": "Your account already has a different Twitch account linked.",
