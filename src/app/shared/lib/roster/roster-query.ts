@@ -51,6 +51,8 @@ export interface RosterFilters {
     levelMax: number | null;
     /** true = shiny only, false = non-shiny only, null = both. */
     shiny: boolean | null;
+    /** Starred at Chansey: true = favorites only, false = the rest, null = both. */
+    favorite: boolean | null;
     shelf: RosterShelf;
 }
 
@@ -92,6 +94,7 @@ export function defaultRosterFilters(): RosterFilters {
         levelMin: null,
         levelMax: null,
         shiny: null,
+        favorite: null,
         shelf: 'all',
     };
 }
@@ -157,6 +160,7 @@ export function matchesRosterFilters(
     if (filters.levelMin !== null && entry.level < filters.levelMin) return false;
     if (filters.levelMax !== null && entry.level > filters.levelMax) return false;
     if (filters.shiny !== null && (entry.shiny === true) !== filters.shiny) return false;
+    if (filters.favorite !== null && (entry.favorite === true) !== filters.favorite) return false;
     return true;
 }
 
@@ -164,8 +168,21 @@ export function matchesRosterFilters(
  * Total order for a sort. Ties break on id so paging is STABLE: an unstable
  * comparator can show the same Pokémon on two pages and hide another
  * entirely, which on a set-free screen is not a cosmetic bug.
+ *
+ * Favorites come first under EVERY sort (owner 2026-12-06, dec7 review):
+ * the star is the player saying "these first", whatever order they then
+ * read the rest in. The chosen sort orders each of the two groups.
  */
 export function rosterComparator(
+    sort: RosterSort,
+): (a: PmdRosterEntry, b: PmdRosterEntry) => number {
+    const within = sortWithinGroup(sort);
+    const star = (e: PmdRosterEntry) => (e.favorite === true ? 1 : 0);
+    return (a, b) => star(b) - star(a) || within(a, b);
+}
+
+/** The chosen sort, inside the favorites and inside everyone else. */
+function sortWithinGroup(
     sort: RosterSort,
 ): (a: PmdRosterEntry, b: PmdRosterEntry) => number {
     const byId = (a: PmdRosterEntry, b: PmdRosterEntry) => a.id.localeCompare(b.id);
@@ -192,8 +209,16 @@ export function rosterComparator(
     }
 }
 
-/** The RxDB sort clause for an order — same order as `rosterComparator`. */
+/**
+ * The RxDB sort clause for an order — same order as `rosterComparator`.
+ * `favorite` leads every clause: it is stored as `true` or not at all, and
+ * an absent field sorts below `true`, which is favorites first.
+ */
 export function rosterMangoSort(sort: RosterSort): Record<string, 'asc' | 'desc'>[] {
+    return [{ favorite: 'desc' }, ...mangoSortWithinGroup(sort)];
+}
+
+function mangoSortWithinGroup(sort: RosterSort): Record<string, 'asc' | 'desc'>[] {
     switch (sort) {
         // `registered` is optional, and an absent field sorts below `true` —
         // which is exactly the wanted order: sealed, then everyone else.
@@ -247,6 +272,9 @@ export function buildRosterSelector(
     }
     if (filters.shiny !== null) {
         selector['shiny'] = filters.shiny ? true : { $ne: true };
+    }
+    if (filters.favorite !== null) {
+        selector['favorite'] = filters.favorite ? true : { $ne: true };
     }
     return selector;
 }

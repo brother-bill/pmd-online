@@ -865,6 +865,17 @@ export const BALANCE = {
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
     /**
+     * A watched party room holding NO usable set (its join's fetch timed out
+     * or failed, or the old set expired while every refresh failed) asks
+     * again after each of these in turn, then every `turnCredentialsRetryMs`
+     * for as long as it stays open: TURN is the fallback a pair with no
+     * direct route needs, so a room is never left STUN-only for its whole
+     * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
+     * out or `turn_unconfigured`, nothing is retried: another answer would
+     * be the same one.
+     */
+    turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -1086,8 +1097,11 @@ export const BALANCE = {
      * final blow was paid at all).
      *
      * Who is paid is NOT a knob: every peer who was in combat range of that
-     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
-     * who never came near it. This is only the AMOUNT each of them gets:
+     * enemy while it lived (`FloorSimState.enemyParticipants`), every peer
+     * who supported its fight from any range (lowered its stats or
+     * afflicted it, or healed, cured or buffed a teammate standing in range
+     * of it: `ReplicatedHit.support`, owner 2026-12-06), and nobody else.
+     * This is only the AMOUNT each of them gets:
      *
      * - 'full'  — PMD canon, and the default: every participant's team is
      *   paid the whole award, exactly as if they had landed the kill
@@ -1182,6 +1196,19 @@ export const BALANCE = {
      * server's expiry is what settles the run (`resolveRescueStatus`).
      */
     rescueJobLifetimeMs: 48 * 60 * 60 * 1000,
+    /**
+     * Confirming a rescue the board refused as too soon (`rescue-too-soon`:
+     * api-time confirms a rescue at least a minute after its claim, and
+     * keeps the claim meanwhile). `RescueConfirmService` asks again every
+     * `retryMs`, up to `attempts` times, in the background, so the rescued
+     * team is home without the rescuer doing anything (owner 2026-12-06).
+     * Twelve tries twenty seconds apart outlast the minute with room for a
+     * dropped request or two; after that the next return to town asks again.
+     */
+    rescueConfirm: {
+        retryMs: 20_000,
+        attempts: 12,
+    },
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
@@ -1221,10 +1248,20 @@ export const BALANCE = {
      * the ramp's DL + 5 = Lv 8; EoS's first boss, Team Skull at Beach Cave
      * Pit, is a Lv 6 Koffing and a Lv 3 Zubat (Mystery Dungeon Franchise
      * Wiki, "Explorers of Sky: Bosses and Special Enemies"), so the pair
-     * stands at Koffing's Lv 6. Every other boss keeps `bossLevel`.
+     * stands at Koffing's Lv 6.
+     *
+     * Frosty Forest's Articuno stood at the ramp's Lv 9, two over the Lv 7 a
+     * Tiny Woods clear leaves the team at: EoS's gap (Mt. Bristle's Drowzee),
+     * on a legendary's stats instead of Drowzee's. The opening sim (doc 01,
+     * "Recheck after the deploy", 2026-12-07) had a team from Lv 7 beat it
+     * 5% of the time solo and 36% as a party of two. The owner (2026-12-07)
+     * put it at the team's own Lv 7 and kept its 2.25× HP wall
+     * (`openingBossHpScale`): 38% solo, 83% as a party.
+     * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
         'tiny-woods': 2,
+        'frosty-forest': 2,
     } as Readonly<Record<string, number>>,
     /**
      * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
@@ -2294,6 +2331,22 @@ export const BALANCE = {
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
+    /**
+     * Set Out warns when the wallet carried in is above this many Poké
+     * (owner 2026-12-06, split from #5850): the wallet pays at an in-dungeon
+     * shop now, and a collapse takes all of it (`collapseMoneyLossPct`).
+     *
+     * Sized at about half an hour of mid-game earnings, read off the money
+     * curve below: a DL 12 dungeon of eight floors pays ~0.66 Poké piles a
+     * floor at ~72 Poké each (density 3, `moneyPileChance` 0.22,
+     * `moneyPilePerDL` 6) plus 300 for the clear (`clearMoneyPerDL`), ~680
+     * a run of 20 minutes, so ~1,000 a half hour before mission rewards and
+     * sales. Early dungeons earn a fifth of that and the last ones three
+     * times it; one figure for all of them errs toward warning a new player.
+     */
+    dungeonMoneyWarnThreshold: 1000,
+    /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
+    dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
     /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
@@ -3991,6 +4044,11 @@ export const BALANCE = {
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons, sleeps or muzzles the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
+    /**
+     * Most food items one Grimy Trap spoils; it rolls 1 to this many (EoS:
+     * "a few at most", owner 2026-12-06). Only `food` is eligible.
+     */
+    grimyTrapMaxItems: 3,
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
@@ -4338,6 +4396,21 @@ export const BALANCE = {
      * two is the pocket a corridor mouth exists to avoid.
      */
     allyCrowdFoes: 2,
+    /**
+     * The leash (owner 2026-12-06, dec7 review). A partner more than
+     * `allyLeashTiles` tiles (Chebyshev) from the leader, or out of its own
+     * sight of him (`corridorSight` / `roomSight` and a clear line), walks
+     * back along the route he took before it does anything else
+     * (`EnemyAI.leashStep`). Before, it fought whatever stood beside it
+     * while he walked on, and a greedy step toward him led it into dead
+     * ends in a winding corridor.
+     *  - `allyLeashTiles`: the distance it may stray with him still in view.
+     *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
+     *    kept as that route (`TurnEngine.leaderRoute`). A partner further
+     *    back than that, or off the route, finds its way by A*.
+     */
+    allyLeashTiles: 4,
+    allyLeaderRouteTiles: 32,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -6362,19 +6435,16 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long an `anim` emote holds before the sprite returns to idle.
-     * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this
-     * one sits beside; an emote gets a beat longer because it is meant to
-     * be SEEN, where a flourish only has to land before the next turn.
+     * How long a gesture `anim` emote (a nod, a flinch) holds before the
+     * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
+     * and is the gesture this one sits beside; an emote gets a beat longer
+     * because it is meant to be SEEN, where a flourish only has to land
+     * before the next turn. A row that loops (`EmoteDef.anim.loop`: a nap,
+     * a dance) has no hold at all: it goes on until the player moves or
+     * acts (owner 2026-12-06; a nap that stood back up after 3 s still read
+     * as ending by itself).
      */
     emoteAnimHoldMs: 1200,
-    /**
-     * ...and for an emote that RESTS rather than gestures, an animation that
-     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
-     * Pokemon is about a second, and a nap that stood back up after 1.2 s
-     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
-     */
-    emoteAnimRestHoldMs: 3000,
     /**
      * How long past its hold a held emote pose outlives an `endEmote` that
      * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost

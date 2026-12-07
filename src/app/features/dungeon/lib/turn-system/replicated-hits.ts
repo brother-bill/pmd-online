@@ -2,6 +2,7 @@ import type { ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { CombatResult } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { STATUS_META } from './status-engine';
 
 /**
  * Where each target's log lines end (doc 55 §4.2, `ReplicatedHit.logTo`):
@@ -28,7 +29,9 @@ export interface ReplicatedHitLookup {
  *
  * `withOutcome` adds each hit's `hpAfter` and `fainted` (doc 55 §4.2): a
  * host-resolved strike carries the target's HP once it landed, read when
- * this is called, so call it right after the swing it describes.
+ * this is called, so call it right after the swing it describes. It also
+ * marks the hits that helped (`markSupport`), which only an actor's own
+ * action carries.
  *
  * `logEnds` adds each hit's `logTo`, from where its target's lines ended
  * (`HitLogEnds`): observers print each hit's own lines when that hit lands.
@@ -78,12 +81,52 @@ export function replicatedHitsFromResults(
         if (withOutcome) {
             if (target) hit.hpAfter = Math.max(0, target.stats.hp);
             if (result.targetDefeated) hit.fainted = true;
+            markSupport(hit);
         }
         const logTo = logEnds?.get(result);
         if (logTo !== undefined) hit.logTo = logTo;
         if (hit.targetPeerId || hit.targetEnemyId || hit.targetEscortId) hits.push(hit);
     }
     return hits;
+}
+
+/** A status that is done TO its holder; an unknown name is neither. */
+function isAffliction(status: string): boolean {
+    const meta = Object.hasOwn(STATUS_META, status) ? STATUS_META[status as keyof typeof STATUS_META] : undefined;
+    return meta !== undefined && meta.beneficial !== true;
+}
+
+/**
+ * Did this hit HELP its actor's side (`ReplicatedHit.support`, the
+ * supporters' EXP share, owner 2026-12-06)?
+ * - On an enemy: it lowered a stat or laid an affliction, whatever damage
+ *   came with it (a debuff).
+ * - On a player: it healed, cured, raised a stat or laid a beneficial
+ *   state (Reflect, Wish), and did no harm on the way (a buff). Friendly
+ *   fire, or a Swagger that raises Attack and confuses, is not support.
+ * A miss helped nobody, and an escort is nobody's fight.
+ */
+export function isSupportHit(hit: ReplicatedHit): boolean {
+    if (hit.miss) return false;
+    const statuses = hit.status ?? [];
+    const stages = Object.values(hit.boosts ?? {});
+    const afflicts = statuses.some(isAffliction);
+    const lowers = stages.some(delta => delta < 0);
+    if (hit.targetEnemyId !== undefined) return afflicts || lowers;
+    if (hit.targetPeerId === undefined) return false;
+    if (hit.damage > 0 || afflicts || lowers) return false;
+    return (
+        (hit.heal ?? 0) > 0 ||
+        (hit.cured?.length ?? 0) > 0 ||
+        stages.some(delta => delta > 0) ||
+        statuses.length > 0
+    );
+}
+
+/** Sets `support` on a hit that helped (`isSupportHit`); returns the hit. */
+export function markSupport<T extends ReplicatedHit>(hit: T): T {
+    if (isSupportHit(hit)) hit.support = true;
+    return hit;
 }
 
 /** An event's `log`, split by its hits' `logTo` (`hitLogGroups`). */

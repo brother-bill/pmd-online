@@ -21,7 +21,7 @@ import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import type { DungeonStateManager } from '../dungeon-state';
-import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
+import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -123,8 +123,8 @@ import {
     iqBellyDrainScale,
     iqFastFriendBonus,
     iqMultitalentBonus,
-    iqMapSurveyor,
-    iqStairSensor,
+    iqTeamMapSurveyor,
+    iqTeamStairSensor,
     iqAcuteSniffer,
     iqBellyCapMultiplier,
     applyDeepBreatherOnEntry,
@@ -140,6 +140,7 @@ import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
+import { extendLeaderRoute } from './leader-route';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
@@ -197,6 +198,14 @@ import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-rou
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/**
+ * `ENTITY_DEFEATED.defeatedBy` for an enemy no blow felled: the floor's own
+ * clock (`faintOnFloorClock`) or an Aftermath blast's splash
+ * (`applyAftermath`). Not an entity id, so the scene's `wasPlayerKill`
+ * reads it as nobody's kill, the way it reads `'trap'`.
+ */
+export const UNCREDITED_DEFEAT = { status: 'status', weather: 'weather', aftermath: 'aftermath' } as const;
 
 /**
  * `debugDefeatAllEnemies`' options. `next`: asked after each round of
@@ -476,6 +485,13 @@ export class TurnEngine implements TurnEngineContext {
     /** Ask the player before spending a Reviver Seed on a fainted ALLY
      *  (doc 06 §3.4 amendment): resolves true to revive. Unset = never. */
     onConfirmAllyRevive?: (ally: DungeonEntity) => Promise<boolean>;
+    /**
+     * A Reviver Seed (the bag's, or the ally's own held one) stood a fainted
+     * ALLY back up. The faint was already announced (`ENTITY_DEFEATED` goes
+     * out as the hit lands, before the seed question), so whatever acted on
+     * it takes it back here: a mission escort is alive again (doc 05 §1).
+     */
+    onAllyRevived?: (ally: DungeonEntity) => void;
 
     onWildRecruit?: (recruit: {
         species: string;
@@ -747,6 +763,21 @@ export class TurnEngine implements TurnEngineContext {
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
+    }
+
+    /**
+     * MP: this screen takes the floor's weather from the floor host
+     * (`weatherSet`) rather than changing it itself. Read live, like
+     * `puppetEnemyPhase`, so a promoted guest starts setting the sky on its
+     * next move. While true a weather move still SAYS what it did here, but
+     * the sky changes when the host's word arrives, and a sky's turns run
+     * down without ever ending it (the host's event does). Unset: solo, and
+     * every headless spec.
+     */
+    weatherFromHost?: () => boolean;
+
+    private followsHostWeather(): boolean {
+        return this.weatherFromHost?.() === true;
     }
 
     /** FLOOR HOST: what came off each enemy since the last round end (`onEnemyStatusesEnded`). */
@@ -1768,33 +1799,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.attackMirror = { action: playerAction, sent: false };
                 await this.tracked('player-strike', this.executeLinkedChain(playerAction));
 
-                // Extra/Quick Striker IQ: a bonus regular attack this turn. The
-                // roll is gated behind the skill (chance 0 → no RNG drawn), so a
-                // holder-less party keeps the seeded stream stable. The extra
-                // strike costs no PP and mirrors no second intent — its enemy
-                // damage reconciles through the normal ENTITY_DAMAGED report.
-                if (this.isDamagingAttack(playerAction)) {
-                    const strikeChance = iqExtraStrikeChance(this.playerAdapter);
-                    if (strikeChance > 0 && chance(strikeChance)) {
-                        this.addMessage('dungeon.log.iq.extra-strike', {
-                            name: who(this.playerAdapter),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
-                        // Chlorophyll / Swift Swim: a second strike at no
-                        // extra PP, as their lines in pmd-ability-effects.ts
-                        // say — the same free repeat Extra Striker already models,
-                        // so it rides the same call. Deterministic (weather,
-                        // not a roll) and checked only when the IQ roll did
-                        // not already fire, so the two never stack into three
-                        // swings in one turn.
-                        this.addMessage('dungeon.log.ability.strike-again', {
-                            name: who(this.playerAdapter),
-                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    }
-                }
+                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction));
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -2260,7 +2265,11 @@ export class TurnEngine implements TurnEngineContext {
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
+        // A step of our own goes to the floor host as an intent, so from
+        // here its strikes are aimed at where we really are.
+        this.leaderWarped = false;
         this.leaderVacated = { ...oldPos };
+        extendLeaderRoute(this.leaderRouteTiles, oldPos);
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
@@ -2869,10 +2878,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage(FAINTED, { name: who(enemy) });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine(FAINTED, { name: who(enemy) }),
+                            UNCREDITED_DEFEAT.status,
+                        );
                     }
                 }
             }
@@ -2885,7 +2895,9 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(ended) });
         }
 
-        const weatherTick = this.store.tickWeather();
+        const weatherTick = this.followsHostWeather()
+            ? this.store.tickWeather({ expire: false })
+            : this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0 &&
@@ -2902,13 +2914,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage('dungeon.log.weather.fainted', {
-                            name: who(enemy),
-                            weather: weatherTick ?? '',
-                        });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine('dungeon.log.weather.fainted', { name: who(enemy), weather: weatherTick ?? '' }),
+                            UNCREDITED_DEFEAT.weather,
+                        );
                     }
                 }
             }
@@ -2961,6 +2971,38 @@ export class TurnEngine implements TurnEngineContext {
 
         if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
         return true;
+    }
+
+    /**
+     * An enemy the floor's clock felled on the floor's authority (a status's
+     * bleed, Perish Song's zero, the weather's chip): its line, the defeat
+     * REPORT, the faint, the removal — a trap kill's order
+     * (`applyTrapDamage`).
+     *
+     * The report is what reaches a party. A guest never ticks an enemy's
+     * statuses or chip, and the host's round-end HP diff walks only the
+     * enemies still standing, so without `ENTITY_DEFEATED` the scene never
+     * asked for the ordered `enemyDefeated` and the enemy stood on every
+     * other screen with the HP it had before (two-client report
+     * 2026-12-07: Perish Song felled it on the host, the guest kept it at
+     * 18 HP still singing).
+     *
+     * It pays nobody, solo or party: `defeatedBy` is no entity of the
+     * team's, so the scene reports it as `byPlayer: false` (an empty EXP
+     * roster), and no `defeatEntity` runs here, so there is no local EXP,
+     * recruit roll or Collector drop either. The removal still runs the
+     * annihilation check.
+     */
+    private async faintOnFloorClock(
+        enemy: DungeonEntity,
+        line: LogLine,
+        cause: typeof UNCREDITED_DEFEAT.status | typeof UNCREDITED_DEFEAT.weather,
+    ): Promise<void> {
+        enemy.stats.hp = 0;
+        this.addMessage(line);
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: cause });
+        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
+        this.removeEntity(enemy);
     }
 
     /**
@@ -3458,6 +3500,9 @@ export class TurnEngine implements TurnEngineContext {
             vfx,
             deferred,
         });
+        // Paid after the sheet left, so its PP is what the cast left: the
+        // host repeats the move only when that was more than nothing.
+        if (ticket) this.payWeatherRepeatPp(action);
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -3500,15 +3545,38 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The PP of a weather double-strike's second cast on a host-combat floor
+     * (#5821), spent here at decision time like the cast's own. The floor
+     * host repeats a move under Chlorophyll / Swift Swim only when the sheet
+     * it was sent still had PP for it (`party-strike-resolver.ts`,
+     * `extraSwing`), which is exactly when this pays.
+     */
+    private payWeatherRepeatPp(action: EntityAction): void {
+        const adapter = this.playerAdapter;
+        const moveName = action.moveName;
+        if (!moveName || !strikesOnCast(moveName)) return;
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (!this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(adapter.id, moveName);
+        }
+    }
+
+    /**
      * Resolve one player attack strike (animation → hit-frame → damage/effects).
-     * Factored out of the player-attack branch so Extra/Quick Striker can replay
-     * it for a bonus hit. `deductPp` is false on the bonus strike (it's free);
-     * the caller mirrors the intent to peers only once (the extra hit's enemy
-     * damage reconciles through the ENTITY_DAMAGED → reportEnemyDamage path).
+     * Factored out of the player-attack branch so `executeExtraSwing` can
+     * replay it for a bonus hit. `deductPp` is false on Extra/Quick Striker's
+     * repeat of the regular attack (which costs nothing anyway). `repeat`
+     * marks a weather double-strike's second cast, which pays its PP even
+     * when the first was a charged release: only the charge turn paid for the
+     * first. The caller mirrors the intent to peers only once (the extra
+     * hit's enemy damage reconciles through the ENTITY_DAMAGED →
+     * reportEnemyDamage path).
      */
     private async executeAttackStrike(
         playerAction: EntityAction,
         deductPp: boolean,
+        repeat = false,
     ): Promise<void> {
         // Start attack animation (don't await — resolve combat at hitFrame)
         const animDone = this.playerAdapter.executeAction(playerAction, this);
@@ -3569,12 +3637,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
-                // drawn when the skill is active (owner-local). Skipped entirely
-                // on a bonus strike, which never costs PP. A charged release
-                // paid its PP on the charge turn.
+                // drawn when the skill is active (owner-local). A charged
+                // release paid its PP on the charge turn; a weather
+                // double-strike's repeat of it is a second cast and pays.
                 if (
                     deductPp &&
-                    !playerAction.chargedRelease &&
+                    (repeat || !playerAction.chargedRelease) &&
                     (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
@@ -3599,6 +3667,47 @@ export class TurnEngine implements TurnEngineContext {
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
+    }
+
+    /**
+     * The leader's second swing in one turn (#5821), as Explorers of Sky has it.
+     *
+     * Extra Striker (a third of the time) and Quick Striker (always) repeat
+     * the REGULAR attack only: "two regular attacks in one turn". A move gets
+     * no IQ repeat. The roll is gated behind the skill and the regular attack
+     * (chance 0 → no RNG drawn), so a holder-less party keeps the seeded
+     * stream stable.
+     *
+     * Chlorophyll / Swift Swim stand for EoS's doubled speed in their
+     * weather, which is two actions, each paid for. So their repeat of a move
+     * costs that move's PP like a second cast (PP Saver included), and a move
+     * with no PP left is not repeated at all: Double Hit lands four hits in
+     * the sun for 2 PP, not 1. Their repeat of the regular attack is free, as
+     * the regular attack always is. They are checked only when the IQ roll
+     * did not fire, so the two never stack into three swings in one turn.
+     *
+     * The repeat mirrors no second intent: its enemy damage reconciles
+     * through the normal ENTITY_DAMAGED report.
+     */
+    private async executeExtraSwing(playerAction: EntityAction): Promise<void> {
+        const adapter = this.playerAdapter;
+        if (adapter.stats.hp <= 0 || !this.isDamagingAttack(playerAction)) return;
+        const moveName = playerAction.moveName;
+        if (!moveName) {
+            const strikeChance = iqExtraStrikeChance(adapter);
+            if (strikeChance > 0 && chance(strikeChance)) {
+                this.addMessage('dungeon.log.iq.extra-strike', { name: who(adapter) });
+                await this.executeAttackStrike(playerAction, false);
+                return;
+            }
+        }
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (moveName && !this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        this.addMessage('dungeon.log.ability.strike-again', {
+            name: who(adapter),
+            ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+        });
+        await this.executeAttackStrike(playerAction, true, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -3803,10 +3912,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Where a warp may land (player report 2026-12-04: a Water-type leader
      * stepped on a Warp Trap and came down inside a room walled by water,
-     * with no way out on foot). A warp lands only on plain ground a walker
-     * can reach the stairs from: the flood from the stairs over floor tiles
-     * (`groundRegion`, the check that keeps the stairs reachable from the
-     * spawn). It never reads the warped Pokémon's traversal, for the same
+     * with no way out on foot). A warp (a trap, a seed, an orb, the Teleport
+     * move) lands only on plain ground a walker can reach the stairs from:
+     * the flood from the stairs over floor tiles (`stairsGroundRegion`, the
+     * same flood the generator's spawn-to-stairs check runs, and the one a
+     * floor's mission staging draws from). It never reads the warped Pokémon's traversal, for the same
      * reasons the generator's check does not: the leader can change on the
      * floor, and every peer has to agree on the same set (a switch to a
      * walker must not leave anyone stranded where the swimmer landed). So a
@@ -3821,16 +3931,11 @@ export class TurnEngine implements TurnEngineContext {
      * Pokémon can stand on.
      */
     private warpLandingRegion(width: number): GroundRegion | null {
-        const stairs = this.dungeonState.getStairLocations();
-        const open = stairs.filter(s => !s.hidden && !s.sealed);
-        const starts = open.length > 0 ? open : stairs;
-        if (starts.length === 0) return null;
-        const region = groundRegion(
+        return stairsGroundRegion(
             width,
             (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
-            starts,
+            this.dungeonState.getStairLocations(),
         );
-        return region.size > 0 ? region : null;
     }
 
     /**
@@ -3843,8 +3948,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async performEntityAttack(
         entity: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
     ): Promise<void> {
+        const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
         const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
@@ -3855,6 +3961,31 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+    }
+
+    /**
+     * A partner's move costs PP, as in EoS (#5821): one per cast, with its
+     * own PP Saver chance, exactly as the leader's local branch pays. The
+     * AI already leaves a dry move alone (`canEntityUseMove`) and swings a
+     * regular attack instead, which costs nothing; this is the payment the
+     * ally path never made, so a partner used Drain Punch forever.
+     *
+     * Free, as for everyone: the regular attack (no move name) and a
+     * two-turn release, paid on its charge turn. A move that ran dry between
+     * the decision and the swing (a teammate's Grudge trap drains the whole
+     * team's PP) becomes the regular attack the AI would have picked, rather
+     * than a free cast or a lost turn.
+     */
+    private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
+        const moveName = action.moveName;
+        if (action.type !== 'attack' || !moveName || action.chargedRelease) return action;
+        if (!this.ppTracker.canUseMove(entity.id, moveName)) {
+            return { ...action, moveName: undefined };
+        }
+        if (!iqPpSaver(entity) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(entity.id, moveName);
+        }
+        return action;
     }
 
     /**
@@ -4071,6 +4202,7 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(REVIVED, { item: def.name, name: who(ally) });
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
         this.store.syncEntities(this.snapshotEntities());
+        this.onAllyRevived?.(ally);
         return true;
     }
 
@@ -5904,6 +6036,14 @@ export class TurnEngine implements TurnEngineContext {
                 damage: dmg,
                 remainingHp: e.stats.hp,
             });
+            // An enemy the blast felled waits at 0 HP for the enemy phase's
+            // dead-sweep, which reports nothing: the defeat goes out here, so
+            // a party removes it through the ordered `enemyDefeated`. Nobody's
+            // kill, whoever held the ability: the sweep pays a solo player
+            // nothing for it, so the party's roster stays empty too.
+            if (e.stats.hp <= 0 && isEnemy(e) && !e.isDecoy) {
+                EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: e.id, defeatedBy: UNCREDITED_DEFEAT.aftermath });
+            }
         }
         if (hit) {
             say('dungeon.log.ability.aftermath', { name: who(defeated) });
@@ -6219,6 +6359,17 @@ export class TurnEngine implements TurnEngineContext {
             // The player's sprite/camera must snap with the grid position
             this.playerAdapter.warpTo(pos);
             this.markTilesAroundPlayer(pos);
+            // A floor host may still strike the tile we left (`leaderWarped`).
+            this.leaderWarped = true;
+        } else if (entity.warpTo) {
+            // Every other body's sprite lands with it too. Setting only
+            // `position` left a warped foe's sprite on the tile it left while
+            // the grid had it somewhere else: an enemy you could not see
+            // hitting you, and one you could see that was not there (player
+            // reports 2026-12-05 and 2026-12-06). On a floor host a thrown
+            // seed's displacement is drawn again at the landing
+            // (`drawDisplacement`), which finds the sprite already there.
+            entity.warpTo(pos);
         } else {
             entity.position = pos;
         }
@@ -6476,6 +6627,29 @@ export class TurnEngine implements TurnEngineContext {
     private replicatedEnemyAttackQueue: Promise<void> = Promise.resolve();
 
     /**
+     * Our leader was warped (or placed) and has not stepped since. On a
+     * shared floor our own warp's tile is picked on OUR board: a Warp Seed or
+     * a Teleport the host resolved comes back as `self.warp`
+     * (`applyOwnStrikeSelf`), and the host learns where we landed only from
+     * our next presence. Until then it can resolve a foe's strike against
+     * its copy of us on the tile we left (player report 2026-12-06: the
+     * enemy's move still hit after a Warp Seed). `replayEnemyAttack` reads
+     * this to re-check such a hit against where we stand.
+     */
+    private leaderWarped = false;
+
+    /**
+     * A host-resolved foe's hit on our own leader, aimed at a tile we have
+     * warped off: by our board the move cannot reach where we stand now.
+     * Only asked after a warp, so an ordinary hit is never second-guessed
+     * over a lagging copy of the board.
+     */
+    private aimedAtTileWeLeft(enemy: DungeonEntity, moveName: string): boolean {
+        if (!this.leaderWarped) return false;
+        return !RangeResolver.findTargetsInRange(enemy, moveName, this).includes(this.playerAdapter);
+    }
+
+    /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy attack by
      * applying the HOST-resolved hits verbatim — no local targeting,
      * accuracy, damage, or crit rolls. Real damage/status/boosts land only
@@ -6527,9 +6701,13 @@ export class TurnEngine implements TurnEngineContext {
             // The host resolved an area move's targets in this order, so they
             // land one at a time here as on its screen (doc 55 §4.5): the
             // state now, what each later hit shows at its stagger.
+            // Facing is the host's order; the re-check reads it, and a strike
+            // with no move named is the regular attack, not the first move.
+            enemy.direction = direction;
+            const missesUs = this.aimedAtTileWeLeft(enemy, moveName ?? REGULAR_ATTACK_MOVE);
             this.areaHits.beginStrike();
             try {
-                results = this.applyReplicatedHits(enemy, resolvedMove, hits);
+                results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;
@@ -6563,15 +6741,22 @@ export class TurnEngine implements TurnEngineContext {
         enemy: DungeonEntity,
         moveName: string,
         hits: ReplicatedHit[],
+        /** The strike was aimed at a tile our leader warped off (`aimedAtTileWeLeft`). */
+        missesUs = false,
     ): CombatResult[] {
         const selfPeerId = this.localPeerId?.();
         const results: CombatResult[] = [];
-        for (const [hitIndex, hit] of hits.entries()) {
+        for (const [hitIndex, wireHit] of hits.entries()) {
+            let hit = wireHit;
             let target: DungeonEntity | undefined;
             let real = false;
             if (hit.targetPeerId && hit.targetPeerId === selfPeerId) {
                 target = this.playerAdapter;
                 real = true;
+                // Our body is ours to apply (doc 10 §2 owner authority): a
+                // hit on a tile we are no longer on lands as a miss, and our
+                // next presence puts the host's copy of us right.
+                if (missesUs) hit = { ...hit, miss: true, damage: 0 };
             } else if (hit.targetPeerId) {
                 target = this.entityGrid
                     .getAllAllies()
@@ -7483,6 +7668,21 @@ export class TurnEngine implements TurnEngineContext {
         return this.leaderVacated;
     }
 
+    /** The leader's walked route on this floor (`leaderRoute`), oldest first. */
+    private readonly leaderRouteTiles: GridPosition[] = [];
+
+    /**
+     * The tiles the leader walked off on this floor, oldest first, for the
+     * partner that lost him (`EnemyAI.leashStep`). Unlike
+     * `leaderVacatedTile` it is kept on a co-op floor too: it is a route to
+     * walk, not a tile this round's step frees, and where he stood some
+     * rounds ago still leads to him. An engine is built per floor, so a new
+     * floor starts with none.
+     */
+    leaderRoute(): readonly GridPosition[] {
+        return this.leaderRouteTiles;
+    }
+
     leaderStep(): LeaderStep | null {
         if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.playerAdapter.currentStep?.() ?? null;
@@ -7644,7 +7844,8 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * A hidden staircase is invisible until the leader is standing next to
      * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
-     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     * it" range PMD uses. Stair Sensor (anyone on the team) short-circuits
+     * this at floor entry.
      */
     private revealAdjacentHiddenStairs(pos: GridPosition): void {
         for (const stair of this.dungeonState.getStairLocations()) {
@@ -7949,16 +8150,21 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Leader-scoped exploration IQ skills applied once when a floor starts
-     * (doc 16). All owner-local — minimap reveal + info messages, no RNG, no
-     * wire traffic. Map Surveyor subsumes Stair Sensor (the stairs are already
-     * revealed by the full-floor reveal).
+     * Exploration IQ skills applied once when a floor starts (doc 16). All
+     * owner-local — minimap reveal + info messages, no RNG, no wire traffic.
+     * Map Surveyor and Stair Sensor work from any living member of the local
+     * team (#5821), so switching the leader neither adds nor takes them away;
+     * Acute Sniffer is still the leader's. Map Surveyor subsumes Stair Sensor
+     * (the stairs are already revealed by the full-floor reveal).
      */
     private applyFloorEntryIqSkills(): void {
         this.revealedRooms.clear();
         this.syncMinimapPois();
         const leader = this.playerAdapter;
-        if (iqMapSurveyor(leader)) {
+        const team = [leader, ...this.entityGrid.getAllAllies()];
+        const surveyor = iqTeamMapSurveyor(team);
+        const sensor = iqTeamStairSensor(team);
+        if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
                 const tiles: { x: number; y: number }[] = [];
@@ -7969,7 +8175,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(tiles);
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
-        } else if (iqStairSensor(leader)) {
+        } else if (sensor) {
             const stairs = this.dungeonState.getStairLocations();
             if (stairs.length > 0) {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
@@ -7979,7 +8185,7 @@ export class TurnEngine implements TurnEngineContext {
         // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
         // Sensor by name, Map Surveyor because it subsumes it. Run outside
         // the if/else so the reveal doesn't depend on which one fired.
-        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+        if (surveyor || sensor) {
             this.revealAllHiddenStairs();
             this.syncMinimapPois();
         }
@@ -8003,14 +8209,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private checkWeatherMove(moveName: string): void {
+        // A party guest says it here and takes the sky from the host's
+        // `weatherSet`, which follows the same cast (`weatherFromHost`).
+        const ownsSky = !this.followsHostWeather();
         const weatherType = WEATHER_SETTING_MOVES[moveName];
         if (weatherType) {
-            this.store.setWeather(weatherType, 10);
+            if (ownsSky) this.store.setWeather(weatherType, 10);
             this.addMessage('dungeon.log.weather.changed', { weather: weatherType });
         }
         // Defog (EoS) blows a Fog off the floor, cast at anybody or nobody.
         if (moveName === DEFOG_MOVE && this.getWeather() === 'fog') {
-            this.store.clearWeather();
+            if (ownsSky) this.store.clearWeather();
             this.addMessage('dungeon.log.weather.fog-cleared');
         }
         this.checkFloorConditionMove(moveName);
@@ -8119,6 +8328,7 @@ export class TurnEngine implements TurnEngineContext {
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
         return {
             leaderVacatedTile: () => this.leaderVacatedTile(),
+            leaderRoute: () => this.leaderRoute(),
             getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;
@@ -8287,6 +8497,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.applyRevive(defeated, seed.full);
                 this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());
+                this.onAllyRevived?.(defeated);
                 return;
             }
         }
@@ -8549,8 +8760,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still
-            // says when the real level rises, since that is news the player
-            // would otherwise only find in town.
+            // says when the real level rises, and the moves of every real
+            // level crossed are offered now, keep-4 prompt and all: the
+            // moveset is the player's own under the cap, and a level whose
+            // moves waited for town was a level whose moves were skipped
+            // (Discord pass dec7, owner 2026-12-06).
             if (isLevelCapped(member.stats)) {
                 const levelAfter = bankedLevel(member.stats);
                 if (levelAfter > levelBefore) {
@@ -8558,6 +8772,7 @@ export class TurnEngine implements TurnEngineContext {
                         name: who(member),
                         level: levelAfter,
                     });
+                    await this.learnLevelUpMoves(member, levelBefore, levelAfter);
                 }
                 continue;
             }

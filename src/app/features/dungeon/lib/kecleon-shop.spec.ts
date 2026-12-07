@@ -21,6 +21,7 @@ import {
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { DungeonStateManager } from './dungeon-state';
+import { splitCarriedSpend } from './carried-money';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -87,6 +88,9 @@ function makeState(shop = CARPET): DungeonStateManager {
 function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean }[] = []) {
     let unpaid: UnpaidItem[] = [];
     let money = 0;
+    let wallet = 0;
+    /** What reached the save: every wallet debit, in order. */
+    const walletDebits: number[] = [];
     let hostile = false;
     let theftValue = 0;
     let onCarpet = false;
@@ -133,6 +137,21 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
         },
         setRunMoney(amount: number) {
             money = amount;
+        },
+        walletMoney: () => wallet,
+        walletDebits,
+        setWallet(amount: number) {
+            wallet = amount;
+        },
+        carriedMoney: () => money + wallet,
+        /** The real store's split, run money first (`splitCarriedSpend`). */
+        spendCarriedMoney(amount: number) {
+            const spend = splitCarriedSpend(money, wallet, amount);
+            if (!spend) return false;
+            money -= spend.fromRun;
+            wallet -= spend.fromWallet;
+            if (spend.fromWallet > 0) walletDebits.push(spend.fromWallet);
+            return true;
         },
         unpaidItems: () => unpaid,
         holdForPurchase(entry: UnpaidItem) {
@@ -347,6 +366,62 @@ describe('kecleon shop — paying, putting back, and not', () => {
         expect(store.unpaidItems()).toHaveLength(1);
     });
 
+    /**
+     * Owner 2026-12-06 (split from #5850): Poké carried into the dungeon
+     * pays. A player with 3,000 in the wallet and nothing picked up yet was
+     * told they had nothing.
+     */
+    describe('the wallet brought in pays too', () => {
+        it('the sheet counts it, and paying with ONLY wallet money works', () => {
+            const { store } = held();
+            store.setWallet(3000);
+
+            const sheet = checkoutSheet(store as unknown as DungeonTurnStore);
+            expect(sheet).toMatchObject({ total: 120, money: 3000, canPay: true });
+
+            expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(true);
+            expect(store.walletMoney()).toBe(2880);
+            expect(store.walletDebits).toEqual([120]);
+            expect(store.unpaidItems()).toHaveLength(0);
+            expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+        });
+
+        it('run money goes first, and only the rest leaves the wallet', () => {
+            const { store } = held();
+            store.setRunMoney(50);
+            store.setWallet(100);
+
+            expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(true);
+            expect(store.runMoney()).toBe(0);
+            expect(store.walletMoney()).toBe(30);
+            expect(store.walletDebits).toEqual([70]);
+        });
+
+        it('run money that covers it all leaves the wallet untouched', () => {
+            const { store } = held();
+            store.setRunMoney(200);
+            store.setWallet(500);
+
+            expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(true);
+            expect(store.runMoney()).toBe(80);
+            expect(store.walletMoney()).toBe(500);
+            expect(store.walletDebits).toEqual([]);
+        });
+
+        it('short across both purses changes neither', () => {
+            const { store } = held();
+            store.setRunMoney(60);
+            store.setWallet(59);
+
+            expect(checkoutSheet(store as unknown as DungeonTurnStore).canPay).toBe(false);
+            expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(false);
+            expect(store.runMoney()).toBe(60);
+            expect(store.walletMoney()).toBe(59);
+            expect(store.walletDebits).toEqual([]);
+            expect(store.unpaidItems()).toHaveLength(1);
+        });
+    });
+
     it('putting back returns the ware to its own tile, priced again', () => {
         const { store, state } = held();
 
@@ -490,6 +565,26 @@ describe('kecleon shop — thievery', () => {
         store.holdForPurchase({ itemKey: APPLE, count: 1, price: 40, from: { x: 3, y: 2 } });
         expect(commit()).toBe(false);
         expect(messages.filter(m => /Thief/.test(m))).toHaveLength(1);
+        // ...but the second ware is still booked.
+        expect(store.shopTheftValue()).toBe(80);
+    });
+
+    it('wares taken before the shopkeeper was struck are still stolen at the exit (#chat 2026-12-06)', () => {
+        const store = fakeStore();
+        const messages: string[] = [];
+        const emit = vi.spyOn(EventBus, 'emit');
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        // The assault: the scene turns the shop hostile, booking nothing itself.
+        store.setShopHostile(true);
+
+        expect(commitShopTheft(store as unknown as DungeonTurnStore, pushLog(messages))).toBe(false);
+
+        expect(store.shopTheftValue()).toBe(120);
+        expect(store.unpaidItems()).toHaveLength(0);
+        // Quietly: the shout and the posse already happened at the assault.
+        expect(messages).toHaveLength(0);
+        expect(emit).not.toHaveBeenCalledWith(AppEvents.KECLEON_THEFT, expect.anything());
+        emit.mockRestore();
     });
 
     it('taking the stairs with unpaid wares is the theft, before the floor turns', () => {

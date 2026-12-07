@@ -45,6 +45,23 @@ async function type(fixture: ComponentFixture<WikiSpawnFinderComponent>, text: s
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 describe('WikiSpawnFinderComponent', () => {
+    it('finds Galarian Linoone, names its form and says where it comes from', async () => {
+        const { fixture, root } = await render();
+        await loaded(fixture);
+        await type(fixture, 'Galarian Linoone');
+        const card = root.querySelector('article')!;
+        expect(root.querySelectorAll('article')).toHaveLength(1);
+        expect(text(card.querySelector('.card-title'))).toContain('Linoone-Galar');
+        expect(text(card.querySelector('.card-title'))).toContain('Galarian Linoone');
+        expect(text(card)).toContain('Not found in dungeons.');
+        expect(text(card)).toContain('comes only from the Minecraft server');
+        expect(text(card)).toContain('Evolution: Linoone-Galar → Obstagoon at level 35');
+
+        await type(fixture, 'Galarian Zigzagoon');
+        expect(text(root.querySelector('article'))).toContain(
+            'Zigzagoon-Galar does not evolve into Linoone-Galar here yet: the Luminous Spring has no such evolution.');
+    });
+
     it('fetches nothing until it is near the screen or touched, then once', async () => {
         const { fixture, root, loader } = await render();
         // jsdom has no IntersectionObserver: only a touch fetches.
@@ -183,6 +200,15 @@ describe('WikiSpawnFinderComponent', () => {
         const mewtwoRow = rows().find(row => text(row.querySelector('th button')) === 'Mewtwo')!;
         expect(text(mewtwoRow.children[2])).toContain('Boss of');
         expect(text(mewtwoRow.children[3])).toBe('Not wild');
+        // Every row says how it evolves (Discord #chat, 2026-12-04 to 12-06).
+        expect(text(root.querySelectorAll('thead th')[4])).toBe('Evolution');
+        const haunterRow = rows().find(row => text(row.querySelector('th button')) === 'Haunter')!;
+        expect([...haunterRow.children[4].querySelectorAll('li')].map(text)).toEqual(['From Gastly at level 25', 'Into Gengar with a Link Cable']);
+        expect(text(mewtwoRow.children[4])).toBe('Does not evolve');
+        // A regional form has its own row, next to the usual one.
+        const vulpixRow = rows().find(row => text(row.querySelector('th button')) === 'Vulpix-Alola')!;
+        expect(text(vulpixRow.children[2])).toBe('Travels here from Minecraft');
+        expect(text(vulpixRow.children[4])).toBe('Into Ninetales-Alola: not here yet');
 
         // Another generation, then a type filter on it.
         const select = root.querySelector<HTMLSelectElement>('.filters select')!;

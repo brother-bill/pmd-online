@@ -1,6 +1,6 @@
 import { EVOLUTION_EDGES, REGISTER_SPECIES_DEX, registerEvolution } from '@singularity/pmd-contracts';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
-import { evolutionNeedsFor, evolutionOptionsFor, evolutionTargets } from './evolution';
+import { evolutionFitFor, evolutionNeedsFor, evolutionOptionsFor, evolutionTargets, spendableHeldItem } from './evolution';
 
 describe('evolution engine (doc 12)', () => {
     it('level evolutions gate on the dex evoLevel', () => {
@@ -229,5 +229,48 @@ describe('evolution edges shared with the Guild Register', () => {
                 }
             }
         });
+    });
+
+    // Player reports 2026-12-04 (dec7): the Ribbon "did nothing" for an Eevee
+    // or a Gligar, and a Gligar with a Razor Fang "cannot evo". Neither was a
+    // broken evolution: EoS's rules hold (no time of day), and these pin
+    // what the bag's Give list says from them.
+    describe('evolutionFitFor: one item, as if the member had it in hand', () => {
+        it('a Razor Fang opens Gliscor for a Gligar, with no time of day or IQ', () => {
+            expect(evolutionFitFor('Gligar', 'razor_fang', 5)).toEqual({ ready: ['Gliscor'], iq: [], otherItems: [] });
+        });
+
+        it('the Ribbon opens nothing for a Gligar, and says its evolution takes a Razor Fang', () => {
+            expect(evolutionFitFor('Gligar', 'luminous_ribbon', 50, 999)).toEqual({
+                ready: [],
+                iq: [],
+                otherItems: ['razor_fang'],
+            });
+        });
+
+        it("the Ribbon opens Sylveon for an Eevee now, and Espeon and Umbreon at IQ 100", () => {
+            const low = evolutionFitFor('Eevee', 'luminous_ribbon', 20, 40);
+            expect(low.ready).toEqual(['Sylveon']);
+            expect(low.iq).toEqual([
+                { toSpecies: 'Espeon', iqReq: 100 },
+                { toSpecies: 'Umbreon', iqReq: 100 },
+            ]);
+            const high = evolutionFitFor('Eevee', 'luminous_ribbon', 20, 100);
+            expect(high.ready).toEqual(expect.arrayContaining(['Espeon', 'Umbreon', 'Sylveon']));
+            expect(high.iq).toEqual([]);
+        });
+
+        it('a stone opens its own branch and lists the others', () => {
+            const fit = evolutionFitFor('Eevee', 'water_stone', 20);
+            expect(fit.ready).toEqual(['Vaporeon']);
+            expect(fit.otherItems).toEqual(['thunderstone', 'fire_stone', 'mossy_rock', 'frozen_rock']);
+        });
+    });
+
+    it('spendableHeldItem: a held copy counts unless it is stuck fast', () => {
+        expect(spendableHeldItem({ heldItem: 'razor_fang' })).toBe('razor_fang');
+        expect(spendableHeldItem({ heldItem: 'razor_fang', heldItemSticky: true })).toBeUndefined();
+        expect(spendableHeldItem({ heldItem: null })).toBeUndefined();
+        expect(spendableHeldItem({})).toBeUndefined();
     });
 });

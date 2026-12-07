@@ -37,8 +37,12 @@ import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engi
  *   XP in `stats.xp`, and `stats.levelCap` marks it. XP it earns is added
  *   there, so it accrues to the real Pokémon as it always has. The body
  *   itself does not level while capped (`bankedLevel` is the real level; the
- *   log says when that rises), and nothing is learned mid-run for those
- *   banked levels — the move relearner in town has them.
+ *   log says when that rises). The moves of those banked levels ARE learned
+ *   as the real level crosses them, by XP or by a seed (`learnLevelUpMoves`,
+ *   keep-4 prompt and all), because the moveset is the player's own under
+ *   the cap. Until 2026-12-07 they waited for the move relearner in town,
+ *   which charged for every move a multi-level jump had skipped (Discord
+ *   pass dec7).
  * - The yield is converted at the REAL total it lands in (`xpYield`'s
  *   receiver XP), as the uncapped Pokémon would earn it: EoS's award has no
  *   receiver term (doc 01 "EXP"), and the XP is the real Pokémon's.
