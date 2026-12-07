@@ -3818,8 +3818,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async performEntityAttack(
         entity: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
     ): Promise<void> {
+        const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
         const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
@@ -3830,6 +3831,31 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+    }
+
+    /**
+     * A partner's move costs PP, as in EoS (#5821): one per cast, with its
+     * own PP Saver chance, exactly as the leader's local branch pays. The
+     * AI already leaves a dry move alone (`canEntityUseMove`) and swings a
+     * regular attack instead, which costs nothing; this is the payment the
+     * ally path never made, so a partner used Drain Punch forever.
+     *
+     * Free, as for everyone: the regular attack (no move name) and a
+     * two-turn release, paid on its charge turn. A move that ran dry between
+     * the decision and the swing (a teammate's Grudge trap drains the whole
+     * team's PP) becomes the regular attack the AI would have picked, rather
+     * than a free cast or a lost turn.
+     */
+    private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
+        const moveName = action.moveName;
+        if (action.type !== 'attack' || !moveName || action.chargedRelease) return action;
+        if (!this.ppTracker.canUseMove(entity.id, moveName)) {
+            return { ...action, moveName: undefined };
+        }
+        if (!iqPpSaver(entity) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(entity.id, moveName);
+        }
+        return action;
     }
 
     /**
