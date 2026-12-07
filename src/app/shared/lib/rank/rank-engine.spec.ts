@@ -53,9 +53,11 @@ describe('rank engine (doc 04)', () => {
     it('bag/storage caps grow with tier', () => {
         expect(rankForRp(0).bagSlots).toBe(16);
         expect(rankForRp(35000).bagSlots).toBe(56);
-        expect(rankForRp(35000).storageCap).toBe(999);
+        expect(rankForRp(0).storageCap).toBe(48);
+        expect(rankForRp(35000).storageCap).toBe(256);
         for (let i = 1; i < RANK_TIERS.length; i++) {
             expect(RANK_TIERS[i].bagSlots).toBeGreaterThan(RANK_TIERS[i - 1].bagSlots);
+            expect(RANK_TIERS[i].storageCap).toBeGreaterThan(RANK_TIERS[i - 1].storageCap);
             expect(RANK_TIERS[i].rpNeeded).toBeGreaterThan(RANK_TIERS[i - 1].rpNeeded);
         }
     });

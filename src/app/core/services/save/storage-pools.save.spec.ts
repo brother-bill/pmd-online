@@ -17,7 +17,7 @@ import { rankForRp } from '../../../features/dungeon/lib/progression';
  * `qty + lockedQty` is the same after every step, which `totals` checks.
  */
 describe('storage limits in the save (doc 57)', () => {
-    /** Rank 1: Kangaskhan's limit is 80. */
+    /** Rank 1: Kangaskhan's limit, in stacks (48 since 2026-12-06). */
     const KANGASKHAN = rankForRp(0).storageCap;
     const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
     /** The materials shelf: one flat number of stacks (doc 57 §7). */
@@ -58,9 +58,10 @@ describe('storage limits in the save (doc 57)', () => {
         const { save } = harness({
             bag: [
                 { itemId: 'gravelerock', qty: 22 + 77 },
-                { itemId: 'oran_berry', qty: 1 },
+                { itemId: 'power_band', qty: 1 },
             ],
-            storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 1 }],
+            // Each TM is a space of its own: TMs do not stack
+            storage: [{ itemId: 'tm_dig', qty: KANGASKHAN - 1 }],
         });
 
         expect(await save.depositToStorage('gravelerock', 22)).toBe(true);
@@ -69,15 +70,27 @@ describe('storage limits in the save (doc 57)', () => {
         // At the limit, the pile's partial stack still has room for 77 more…
         expect(await save.depositToStorage('gravelerock', 77)).toBe(true);
         expect((await save.getStorageUsage()).kangaskhan.used).toBe(KANGASKHAN);
-        // …and a berry, which counts per copy, has none.
-        expect(await save.depositToStorage('oran_berry', 1)).toBe(false);
-        expect(await save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 1, stickyQty: 0 }]);
+        // …and a Power Band, which does not stack, has none.
+        expect(await save.depositToStorage('power_band', 1)).toBe(false);
+        expect(await save.getBag()).toEqual([{ itemId: 'power_band', qty: 1, stickyQty: 0 }]);
+    });
+
+    it("charges 18 Apples as ONE, as the bag does, and each Iron as one (owner 2026-12-06)", async () => {
+        const { save } = harness({
+            bag: [
+                { itemId: 'apple_red', qty: 18 },
+                { itemId: 'iron', qty: 3 },
+            ],
+        });
+        expect(await save.depositToStorage('apple_red', 18)).toBe(true);
+        expect(await save.depositToStorage('iron', 3)).toBe(true);
+        expect((await save.getStorageUsage()).kangaskhan).toEqual({ used: 1 + 3, cap: KANGASKHAN, locked: 0 });
     });
 
     it("moves furniture and materials off Kangaskhan's limit, each counted in stacks on its own", async () => {
         const { save } = harness({
             storage: [
-                { itemId: 'oran_berry', qty: KANGASKHAN },
+                { itemId: 'power_band', qty: KANGASKHAN },
                 { itemId: 'wood', qty: STACK + 51 },
                 { itemId: CHAIR, qty: 3 },
             ],
@@ -89,8 +102,8 @@ describe('storage limits in the save (doc 57)', () => {
             home: { used: 3, cap: HOME_BY_TIER[0], locked: 0 },
             materials: { used: 2, cap: SHELF, locked: 0 },
         });
-        // A full Kangaskhan turns a berry away and takes a whole stack of wood.
-        expect(await save.storeGranted('oran_berry', 1)).toBe(false);
+        // A full Kangaskhan turns a Power Band away and takes a whole stack of wood.
+        expect(await save.storeGranted('power_band', 1)).toBe(false);
         expect(await save.storeGranted('wood', STACK)).toBe(true);
         expect(await save.storeGranted(CHAIR, 1)).toBe(true);
         const usage = await save.getStorageUsage();
@@ -152,7 +165,8 @@ describe('storage limits in the save (doc 57)', () => {
             const { save } = harness({
                 storage: [
                     { itemId: 'oran_berry', qty: 66 },
-                    { itemId: 'reviver_seed', qty: 30, lockedQty: 2 },
+                    { itemId: 'power_band', qty: KANGASKHAN - 8 },
+                    { itemId: 'tm_dig', qty: 10, lockedQty: 2 },
                     { itemId: 'gravelerock', qty: 120 },
                     { itemId: CHAIR, qty: HOME_BY_TIER[0] + 5 },
                 ],
@@ -166,11 +180,12 @@ describe('storage limits in the save (doc 57)', () => {
             expect(usage.kangaskhan.used).toBe(KANGASKHAN);
             expect(usage.home.used).toBe(HOME_BY_TIER[0]);
             const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
-            // 2 + 66 + 30 = 98 against 80: the 18 come off in itemId order —
-            // the Gravelerocks' two stacks, then 16 berries.
+            // 2 + 1 + (K - 8) + 10 = K + 5: the 5 come off in itemId order —
+            // the Gravelerocks' two stacks, the berries' one, then 2 Power Bands.
             expect(rows['gravelerock']).toEqual({ itemId: 'gravelerock', qty: 0, lockedQty: 120 });
-            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 50, lockedQty: 16 });
-            expect(rows['reviver_seed']).toEqual({ itemId: 'reviver_seed', qty: 30, lockedQty: 2 });
+            expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 0, lockedQty: 66 });
+            expect(rows['power_band']).toEqual({ itemId: 'power_band', qty: KANGASKHAN - 10, lockedQty: 2 });
+            expect(rows['tm_dig']).toEqual({ itemId: 'tm_dig', qty: 10, lockedQty: 2 });
             // The chairs are home storage's, and only home storage's overflow.
             expect(rows[CHAIR]).toEqual({ itemId: CHAIR, qty: HOME_BY_TIER[0], lockedQty: 5 });
         });
@@ -187,8 +202,9 @@ describe('storage limits in the save (doc 57)', () => {
 
         it('moves locked copies back up once the new rule frees the room', async () => {
             // Before doc 57 the chairs and the Gravelerocks took 60 of
-            // Kangaskhan's room and the berries waited over the limit. Now the chairs count
-            // at home and the stones are one stack, so the berries come up.
+            // Kangaskhan's room and the berries waited over the limit. Now the
+            // chairs count at home, and the stones and the berries are one
+            // stack each (2026-12-06), so the berries come up.
             const { save } = harness({
                 storage: [
                     { itemId: CHAIR, qty: 30 },
@@ -204,7 +220,7 @@ describe('storage limits in the save (doc 57)', () => {
             const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
             expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 40, lockedQty: 0 });
             expect(await save.getStorageUsage()).toEqual({
-                kangaskhan: { used: 1 + 40, cap: KANGASKHAN, locked: 0 },
+                kangaskhan: { used: 1 + 1, cap: KANGASKHAN, locked: 0 },
                 home: { used: 30, cap: HOME_BY_TIER[0], locked: 0 },
                 materials: { used: 0, cap: SHELF, locked: 0 },
             });
@@ -234,14 +250,14 @@ describe('storage limits in the save (doc 57)', () => {
         it('promotes only as far as the limit, and a second run changes nothing', async () => {
             const { save } = harness({
                 storage: [
-                    { itemId: 'oran_berry', qty: KANGASKHAN - 10, lockedQty: 25 },
+                    { itemId: 'power_band', qty: KANGASKHAN - 10, lockedQty: 25 },
                     { itemId: 'wood', qty: 0, lockedQty: 7 },
                 ],
             });
             await save.normalizeStorageOverflow();
             const once = await save.getStorage();
-            expect(once.find(r => r.itemId === 'oran_berry')).toEqual({
-                itemId: 'oran_berry',
+            expect(once.find(r => r.itemId === 'power_band')).toEqual({
+                itemId: 'power_band',
                 qty: KANGASKHAN,
                 lockedQty: 15,
             });
@@ -257,23 +273,23 @@ describe('storage limits in the save (doc 57)', () => {
         it('fills each limit on its own: a full Kangaskhan still takes the wood home', async () => {
             const { save } = harness({
                 bag: [
-                    { itemId: 'oran_berry', qty: 5 },
+                    { itemId: 'power_band', qty: 5 },
                     { itemId: 'wood', qty: 40 },
                     { itemId: 'gravelerock', qty: 22 },
                 ],
-                storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 1 }],
+                storage: [{ itemId: 'tm_dig', qty: KANGASKHAN - 1 }],
             });
             const result = await save.depositBagToStorage();
             expect(result).toEqual({
                 moves: [
-                    { itemId: 'oran_berry', qty: 1 },
+                    { itemId: 'power_band', qty: 1 },
                     { itemId: 'wood', qty: 40 },
                 ],
                 leftover: { kangaskhan: 4 + 22, home: 0, materials: 0 },
                 sticky: 0,
             });
             expect(await save.getBag()).toEqual([
-                { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+                { itemId: 'power_band', qty: 4, stickyQty: 0 },
                 { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
             ]);
         });
@@ -304,11 +320,11 @@ describe('storage limits in the save (doc 57)', () => {
     });
 
     it('banks run loot against its own limit, the rest in the locked bin', async () => {
-        const { save } = harness({ storage: [{ itemId: 'reviver_seed', qty: KANGASKHAN - 2 }] });
-        await save.bankToStorage('oran_berry', 5);
+        const { save } = harness({ storage: [{ itemId: 'tm_dig', qty: KANGASKHAN - 2 }] });
+        await save.bankToStorage('power_band', 5);
         await save.bankToStorage('wood', 300);
         const rows = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r]));
-        expect(rows['oran_berry']).toEqual({ itemId: 'oran_berry', qty: 2, lockedQty: 3 });
+        expect(rows['power_band']).toEqual({ itemId: 'power_band', qty: 2, lockedQty: 3 });
         expect(rows['wood']).toEqual({ itemId: 'wood', qty: 300, lockedQty: 0 });
     });
 
@@ -336,9 +352,9 @@ describe('storage limits in the save (doc 57)', () => {
 
         it('rebalances a restored snapshot that is over a limit', async () => {
             const { save } = harness();
-            await save.importBlob(blob([{ itemId: 'oran_berry', qty: KANGASKHAN + 16 }]));
+            await save.importBlob(blob([{ itemId: 'power_band', qty: KANGASKHAN + 16 }]));
             expect(await save.getStorage()).toEqual([
-                { itemId: 'oran_berry', qty: KANGASKHAN, lockedQty: 16 },
+                { itemId: 'power_band', qty: KANGASKHAN, lockedQty: 16 },
             ]);
         });
 

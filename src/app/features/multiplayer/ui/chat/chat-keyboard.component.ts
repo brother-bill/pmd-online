@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 
 const PAD = {
@@ -121,13 +122,15 @@ export class ChatKeyboardComponent {
         });
         // One step per deliberate stick deflection; d-pad holds use the
         // gamepad service's own repeat. No second poller or repeat timer.
+        // Not the on-screen stick: the touch deck already makes its push a
+        // d-pad step, and one flick was two keys (#5850).
         this.pad.analog().pipe(takeUntilDestroyed()).subscribe(({ leftStick: { x, y } }) => {
             const direction = Math.max(Math.abs(x), Math.abs(y)) < BALANCE.chatKeyboardStickThreshold
                 ? ''
                 : Math.abs(x) > Math.abs(y)
                   ? x > 0 ? 'ArrowRight' : 'ArrowLeft'
                   : y > 0 ? 'ArrowDown' : 'ArrowUp';
-            if (direction && direction !== this.stickDirection && !this.disabled() && this.padNav()) {
+            if (direction && direction !== this.stickDirection && !this.disabled() && this.padNav() && !virtualStickDeflected()) {
                 this.navigate(direction);
             }
             this.stickDirection = direction;

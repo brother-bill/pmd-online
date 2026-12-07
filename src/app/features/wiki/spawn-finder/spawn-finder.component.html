@@ -58,6 +58,7 @@
                     <article class="card" [attr.aria-labelledby]="cardId(species)">
                         <p class="card-title" [id]="cardId(species)">
                             <strong>{{ species.name }}</strong>
+                            @if (species.regional) { <span class="alt">{{ species.regional.label }}</span> }
                             @if (species.ja) { <span class="alt" lang="ja">{{ species.ja }}</span> }
                             @if (species.es) { <span class="alt" lang="es">{{ species.es }}</span> }
                         </p>
@@ -94,6 +95,9 @@
                                 @for (line of species.otherLines; track $index) { <li>{{ line }}</li> }
                             </ul>
                         }
+                        @if (species.evolvesElsewhere.length > 0) {
+                            <p class="family">{{ elsewhereLine(species) }}</p>
+                        }
                         @if (species.family; as family) {
                             <p class="family">Evolution: {{ familyLine(species) }}. A recruit evolves at the Luminous Spring.</p>
                             <ul class="relatives">
@@ -117,6 +121,7 @@
                                 <th scope="col">Pokémon</th>
                                 <th scope="col">Where it lives</th>
                                 <th scope="col">Wild recruit</th>
+                                <th scope="col">Evolution</th>
                             </tr></thead>
                             <tbody>
                                 @for (item of dexRows(); track item.species.name) {
@@ -136,6 +141,17 @@
                                             }
                                         </td>
                                         <td>{{ item.species.foundIn.length > 0 ? recruitShort(item.species) : 'Not wild' }}</td>
+                                        <td>
+                                            @if (item.evolution.length === 0) {
+                                                Does not evolve
+                                            } @else if (item.evolution.length === 1) {
+                                                {{ item.evolution[0] }}
+                                            } @else {
+                                                <ul class="places">
+                                                    @for (step of item.evolution; track $index) { <li>{{ step }}</li> }
+                                                </ul>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>

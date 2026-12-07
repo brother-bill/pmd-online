@@ -102,6 +102,26 @@ describe('canon PMD move ranges', () => {
             expect(getCanonMoveRange(name), name).toBeDefined();
         });
 
+        /**
+         * Discord pass dec7 (owner 2026-12-06: "check Baby-Doll Eyes vs Growl
+         * against the EoS range table"). Growl is Explorers of Sky's "all
+         * enemies in the room". Baby-Doll Eyes came in generation 6, so EoS
+         * has no row for it, and it is the classifier's tile in front (a
+         * status move's +1 priority is not a dash, `range-rules.spec.ts`).
+         * The two differing is not a transcription slip, and the move
+         * tutor's details panel says each one's range before it is paid for.
+         */
+        it('Growl hits the room (its EoS row); Baby-Doll Eyes, which EoS never had, the tile in front', () => {
+            expect(getCanonMoveRange('Growl')).toEqual({ range: 'room', target: 'enemy', cutsCorners: true });
+            const growl = getPMDMove('Growl');
+            expect({ range: growl.range, target: growl.target }).toEqual({ range: 'room', target: 'enemy' });
+
+            expect(PMD_MOVE_DATA).not.toHaveProperty('babydolleyes');
+            expect(getCanonMoveRange('Baby-Doll Eyes')).toBeUndefined();
+            const eyes = getPMDMove('Baby-Doll Eyes');
+            expect({ range: eyes.range, target: eyes.target }).toEqual({ range: 'front-1', target: 'enemy' });
+        });
+
         it('keeps Perish Song on the floor, aimed at the foes (EoS; the Perish Song ticket, #2229)', () => {
             const song = getPMDMove('Perish Song');
             expect(song.range).toBe('floor');

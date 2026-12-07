@@ -112,14 +112,14 @@ import {
     getDefaultMoveset,
     canEnterTile,
     traversalOf,
-    resolveFloorWeatherSetter,
-    isDamagingWeather,
+    resolveWeatherVerdicts,
+    weatherSetterVerdicts,
     hasStatus,
     bellyWarningLevel,
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
-import { applyResumedVitals } from '../lib/run-resume/resumed-vitals';
+import { applyResumedVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
 import type {
     EntityStats,
     GridPosition,
@@ -276,7 +276,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
@@ -325,6 +325,7 @@ import type {
 import { isPresenceSlug } from '../../multiplayer/lib/parse';
 import {
     shouldFollowEscape,
+    partyFooting,
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
@@ -435,6 +436,7 @@ import {
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
+import { pickMissionTile } from '../lib/missions/mission-tile';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -451,6 +453,7 @@ import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -477,6 +480,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
+import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
@@ -532,20 +536,6 @@ type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
 /** What a roster write from the floor may change (`SaveService.updateRosterEntry`). */
 type RosterPatch = Parameters<SaveService['updateRosterEntry']>[1];
-
-/**
- * The floor's weather, in the log. Keyed off the weather id so a pool entry
- * added without its line fails `validate:story-keys` rather than shipping
- * the generic fallback to a player.
- */
-const WEATHER_FLAVOR_KEYS = new Set([
-    'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
-]);
-function weatherFlavorKey(type: string): string {
-    return WEATHER_FLAVOR_KEYS.has(type)
-        ? `dungeon.log.weather.flavor.${type}`
-        : 'dungeon.log.weather.changed';
-}
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -699,6 +689,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
@@ -1058,6 +1049,26 @@ export class DungeonScene extends BaseScene {
      */
     private get floorEncounter(): FloorEncounter {
         return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
+    }
+
+    /** Built on first use — see `floorWeather`. */
+    private floorWeatherController?: FloorWeather;
+
+    /**
+     * The floor's weather on arrival, and in a party on every screen
+     * (`floor-weather.ts`): lazy for the same reason as `bossFloor`.
+     */
+    private get floorWeather(): FloorWeather {
+        return (this.floorWeatherController ??= new FloorWeather(DungeonScene.floorWeatherHost(this)));
+    }
+
+    /** What the floor's weather borrows: live reads, as `bossFloorHost`. */
+    private static floorWeatherHost(scene: DungeonScene): FloorWeatherHost {
+        return {
+            store: scene.dungeonTurnStore,
+            party: () => (scene.session.isActive() ? scene.floorSync : null),
+            boardVerdicts: () => scene.floorWeatherBoardVerdicts(),
+        };
     }
 
     /** Built on first use — see `partyPresence`. */
@@ -1865,6 +1876,8 @@ export class DungeonScene extends BaseScene {
             ensureTexture: spec => ensureWeatherTexture(this, spec, { sheets: this.sheetLoader }),
         });
         this.onFrame('update', (_time: number, delta: number) => {
+            // A party floor's sky travels from its host, the frame it changes.
+            this.floorWeather.tick();
             const overlay = this.weatherOverlay;
             if (!overlay) return;
             const weather = this.dungeonTurnStore.currentWeather();
@@ -2306,13 +2319,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.submitIntent({ kind: 'peerCue', cue: 'levelUp', level: adapter.stats.level });
             }
             this.lastCueLevel = adapter.stats.level;
-            this.session.updateLocalStatus(
-                dungeonPresenceStatus(adapter, {
+            this.session.updateLocalStatus({
+                ...dungeonPresenceStatus(adapter, {
                     dungeonId: this.partyDungeonId(),
                     floor: this.dungeonTurnStore.floorNumber(),
                     midStep: !!this.player?.isMidStep,
                 }),
-            );
+                // Our team's weather abilities: the floor host settles the
+                // sky from every team's (floor-weather.ts).
+                wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
+            });
             this.checkStrandedDown();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
@@ -2999,6 +3015,10 @@ export class DungeonScene extends BaseScene {
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
         // The party's story scene, as the floor host orders it (scene-sync.ts).
         this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
+        // The floor's sky is the host's (floor-weather.ts): ours goes out if
+        // we host, and theirs is taken if we do not.
+        this.floorSync.onWeatherSynced = (weather, announce) => this.floorWeather.adopt(weather, announce);
+        this.floorWeather.goLive();
         for (const missionId of this.pendingEscortCompletions.splice(0)) {
             this.floorSync.reportMissionCompleted(missionId);
         }
@@ -3242,8 +3262,11 @@ export class DungeonScene extends BaseScene {
                 // it back up where the park left it (doc 30 §1.3) — resting
                 // at turn 990 and coming back to a fresh 1000 would make the
                 // expedition board the way out of the wind.
-                this.turnsOnFloorCarry = resume.turnsOnFloor;
+                // …unless another team rescued it: then the clock starts
+                // again, or a team the wind felled is blown out on its
+                // first turn back (`resumedFloorClock`).
                 const rescued = resume.rescued === true;
+                this.turnsOnFloorCarry = resumedFloorClock(resume.turnsOnFloor, rescued);
                 this.pendingVitalsRestore = resume.party ? { party: resume.party, rescued } : null;
                 this.fillRescuedBelly = rescued;
                 // The rebuilt floor rolled its items from the seed again —
@@ -3759,6 +3782,7 @@ export class DungeonScene extends BaseScene {
                 allyRevivePrompt(entityName(ally), (key, params) => this.promptText(key, params)),
                 STORY_DIALOG_BACKDROP,
             );
+        this.turnEngine.onAllyRevived = ally => this.escortRevived(ally);
 
         // Pit and dojo: recruitment off — a recruit would write the REAL
         // roster from inside a mode that must never touch progression. In
@@ -4275,6 +4299,9 @@ export class DungeonScene extends BaseScene {
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            // …and the sky is the host's too (floor-weather.ts): a guest's
+            // weather move says what it did, and the host's word changes it.
+            this.turnEngine.weatherFromHost = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
@@ -4329,6 +4356,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEscortDefeated = escortId => {
                 this.turnEngine?.defeatReplicatedEscort(escortId);
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+            };
+            // The host's seed stood it back up: stand our copy up from the
+            // shared state the event just wrote.
+            this.floorSync.onEscortRevived = () => {
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-revived');
+                void this.reconcileReplicatedEscorts();
             };
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
@@ -4486,6 +4519,7 @@ export class DungeonScene extends BaseScene {
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
+        const bossArrival = bossFloor && !this.bossIntroDone;
         if (bossFloor && !this.bossIntroDone) {
             if (cinematicBoss) {
                 // Not awaited: the director's read must not hold the curtain.
@@ -4509,6 +4543,11 @@ export class DungeonScene extends BaseScene {
         // branch checked what it came back to (the plain intro did not)
         if (superseded()) return;
         if (this.bossFloor.bossPassedWithoutFight) return;
+        // The boss floor's sky (doc 02 §2): no roll from the dungeon's pool,
+        // but the weather abilities work here as on any floor, once the boss
+        // and the team stand on it: the cinematic's swarm spawns at the end
+        // of the intro. Only on the arrival, never a mid-fight rebuild.
+        if (bossArrival && !this.run.isTutorial?.()) this.floorWeather.arrive(null);
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
@@ -4692,46 +4731,47 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Floor weather (doc 02 §2): seeded roll from the dungeon's weather pool.
+     * Floor weather (doc 02 §2): seeded roll from the dungeon's weather pool,
+     * which the floor's weather abilities override (`floor-weather.ts`).
      * Uses gameplayRng so seeded runs replay the same skies on every peer.
+     *
+     * Solo, a weather ability on the floor settles the sky before any draw,
+     * as it always has. In a party EVERY screen draws the roll, whatever the
+     * abilities: they belong to every team on the floor, which only the floor
+     * host hears, so a screen that skipped the draw on its own team's ability
+     * would put the shared stream out of step. The host then settles the sky
+     * from the roll and every team's abilities, and sends it.
      */
     private rollFloorWeather(): void {
         const dungeon = this.run.dungeon();
         if (!dungeon) return;
-
-        // A weather-setting ability present on the floor overrides the seeded
-        // roll (Drizzle/Drought/Sand Stream impose weather; Air Lock/Cloud Nine
-        // suppress it). Order = priority: leader, allies, enemies.
-        //
-        // NETCODE: floor weather isn't host-streamed — every peer rolls it
-        // locally off the shared seed, which stays in lockstep ONLY because the
-        // roll is identical everywhere. This override reads `this.playerAdapter`
-        // (the LOCAL leader), which differs per peer, so applying it in a
-        // session would desync the skies. Restrict it to solo; MP keeps the
-        // peer-consistent seeded roll until weather becomes host-authoritative.
-        if (!this.session.isActive()) {
-            const forced = resolveFloorWeatherSetter([
-                this.playerAdapter,
-                ...(this.turnEngine?.getAllAllies() ?? []),
-                ...(this.turnEngine?.getAllEnemies() ?? []),
-            ]);
-            if (forced === 'clear') return; // Air Lock / Cloud Nine: no weather this floor
-            if (forced) {
-                const wt: WeatherType = forced === 'sun' ? 'sunny' : forced;
-                const damaging = isDamagingWeather(wt);
-                this.dungeonTurnStore.setWeather(wt, damaging ? BALANCE.damagingWeatherTurns : 999);
-                this.dungeonTurnStore.addMessage(weatherFlavorKey(wt), { weather: wt });
-                return;
-            }
+        if (!this.session.isActive() && resolveWeatherVerdicts(this.floorWeatherBoardVerdicts()) !== undefined) {
+            this.floorWeather.arrive(null);
+            return;
         }
-
         const pool = weatherPoolFor(dungeon);
-        if (pool.length === 0 || gameplayRng() >= BALANCE.floorWeatherChance) return;
+        let roll: WeatherType | null = null;
+        if (pool.length > 0 && gameplayRng() < BALANCE.floorWeatherChance) {
+            roll = pool[Math.floor(gameplayRng() * pool.length)];
+        }
+        this.floorWeather.arrive(roll);
+    }
 
-        const type = pool[Math.floor(gameplayRng() * pool.length)];
-        const damaging = isDamagingWeather(type);
-        this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
-        this.dungeonTurnStore.addMessage(weatherFlavorKey(type), { weather: type });
+    /** This board's own team and the enemies, as the floor's weather reads them. */
+    private floorWeatherBoardVerdicts() {
+        return weatherSetterVerdicts([...this.ownTeamBodies(), ...(this.turnEngine?.getAllEnemies() ?? [])]);
+    }
+
+    /**
+     * The leader and this screen's own allies (a party's escorts and story
+     * guests too), never a teammate's mirror: what this screen's presence
+     * tells the party about its team (`wab`).
+     */
+    private ownTeamBodies(): (DungeonEntity | undefined)[] {
+        return [
+            this.playerAdapter,
+            ...(this.turnEngine?.getAllAllies() ?? []).filter(ally => !ally.isRemotePeer),
+        ];
     }
 
 
@@ -5567,24 +5607,32 @@ export class DungeonScene extends BaseScene {
         });
 
         // A take empties the held slot (ticket #3111), and so does an Item
-        // Master ally eating what it held (IQ), persisted at once like the
-        // equip above. Load-bearing: the item is in the bag or eaten now, and
-        // a roster entry still naming it would hand it out again on every
-        // floor rebuild and collapse. Nothing goes on the wire here (see
-        // `mirrorActionToParty`).
+        // Master ally eating what it held (IQ) and a Trip Trap shaking an
+        // ally's item onto the floor (#5850), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag, eaten or on the
+        // floor now, and a roster entry still naming it would hand it out
+        // again on every floor rebuild and collapse. Nothing goes on the wire
+        // here (see `mirrorActionToParty`).
+        //
+        // Not written in a dojo bout (doc 25 §5), for the reason the sticky
+        // flag below is not: the entrants are copies, the bag is never
+        // written back, and the arena lays its own Trip Traps, so a write
+        // here would take a real item off the roster for a bout that
+        // promised to cost nothing. The copy's own slot still empties.
         this.onBus(AppEvents.ITEM_TAKEN, data => {
             const emptied = { heldItem: null, heldItemSticky: false };
+            const persist = !this.run.isDojo();
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
                     this.leaderEntry = { ...this.leaderEntry, ...emptied };
-                    void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
+                    if (persist) void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                void this.saveService.updateRosterEntry(data.targetId, emptied);
+                if (persist) void this.saveService.updateRosterEntry(data.targetId, emptied);
                 this.endMegaIfStoneGone(data.targetId);
             }
         });
@@ -8420,21 +8468,24 @@ export class DungeonScene extends BaseScene {
     private drawShopCarpet(): void {
         const size = DungeonConfig.TILE.TILE_SIZE;
         const hasMarker = this.textures.exists(SHOP_CARPET_TEXTURE);
-        for (const tile of this.dungeonState.getShopTiles()) {
-            const x = (tile.x + 0.5) * size;
-            const y = (tile.y + 0.5) * size;
-            const wash = this.add
-                .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
-                .setDepth(0);
+        const tiles = this.dungeonState.getShopTiles();
+        const middle = (tile: { x: number; y: number }) => ({ x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size });
+        // Every wash first, then every marker. At one depth the draw order is
+        // the creation order, and Phaser 4 draws a rectangle and a sprite
+        // through different batch handlers, flushing at each switch: made
+        // in pairs, a shop of N tiles cost about 2N draw calls every frame
+        // (phones slowed on shop floors, #chat 2026-12-06). Grouped, it is two.
+        const washes = tiles.map(tile => {
+            const at = middle(tile);
+            return this.add.rectangle(at.x, at.y, size, size, SHOP_CARPET_TINT, 0.22).setDepth(0);
+        });
+        tiles.forEach((tile, index) => {
+            const at = middle(tile);
             const marker = hasMarker
-                ? this.add
-                      .sprite(x, y, SHOP_CARPET_TEXTURE)
-                      .setOrigin(0.5)
-                      .setAlpha(0.85)
-                      .setDepth(0)
+                ? this.add.sprite(at.x, at.y, SHOP_CARPET_TEXTURE).setOrigin(0.5).setAlpha(0.85).setDepth(0)
                 : undefined;
-            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash, marker });
-        }
+            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash: washes[index], marker });
+        });
     }
 
     private clearShopCarpet(): void {
@@ -9433,7 +9484,8 @@ export class DungeonScene extends BaseScene {
      * The same question `defeatEntity` asks before it pays a local award
      * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
      * the party's fan-out can ask it too. Everything else — a trap, a
-     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * Destiny Bond, an enemy's Explosion catching its neighbour, a status,
+     * the weather or an Aftermath splash (`UNCREDITED_DEFEAT`) — earns the
      * team nothing here exactly as it earns a solo player nothing.
      */
     private wasPlayerKill(defeatedBy: string): boolean {
@@ -9461,7 +9513,11 @@ export class DungeonScene extends BaseScene {
         // party we are about to spectate needs the floor unblocked either way.
         this.floorSync.reportSelfFainted();
         if (this.floorSync.isSparringFloor()) return true;
-        const down = teammateStillStanding(this.session.peers());
+        // Host-ordered downs count before presence HP (#5850): a teammate
+        // who fell a heartbeat before us still reads as standing in their
+        // last sample, and spectating on that left the party lying down
+        // together with nobody to revive anyone.
+        const down = teammateStillStanding(this.session.peers(), id => this.floorSync.isDownedShared(id));
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
@@ -9535,14 +9591,17 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Down, and nobody is left standing in the dungeon to come back for us
-     * (an escaper on an older build, a last teammate who collapsed, quit or
-     * dropped): after the grace, the normal defeat and its rescue offer.
+     * Down, and nobody is left standing in the dungeon to come back for us:
+     * the normal defeat and its rescue offer, on a host and a non-host
+     * alike. At once when the host has ordered the whole party down (a
+     * party that fell together, #5850), after the grace when only presence
+     * says so (an escaper on an older build, a last teammate who collapsed,
+     * quit or dropped).
      */
     private checkStrandedDown(): void {
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const standing = downed && teammateStillStanding(this.session.peers());
-        if (!this.strandedWatch.observe(Date.now(), downed, standing)) return;
+        const footing = downed ? partyFooting(this.session.peers(), id => this.floorSync.isDownedShared(id)) : 'standing';
+        if (!this.strandedWatch.observe(Date.now(), downed, footing)) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
@@ -10307,11 +10366,12 @@ export class DungeonScene extends BaseScene {
     /**
      * A host-resolved item moved an enemy (a thrown Warp Seed): its body is
      * drawn on the new tile at the landing, between the warp's two columns
-     * where it was one. The floor host's own copy moved — and its columns
-     * played — when it resolved; this lands its sprite with the throw.
+     * where it was one. The floor host's own copy moved, sprite and columns
+     * with it, when it resolved (`TurnEngine.relocateEntity`), so there this
+     * finds the sprite already on the tile.
      */
     private drawDisplacement(enemyId: string, displaced: PeerDisplacement, columns: boolean): void {
-        const enemy = this.turnEngine?.findEnemyBody(enemyId) as (DungeonEntity & { warpTo?(pos: GridPosition): void }) | undefined;
+        const enemy = this.turnEngine?.findEnemyBody(enemyId);
         if (!enemy || enemy.position.x !== displaced.to.x || enemy.position.y !== displaced.to.y) return;
         if (columns) {
             emitColumn('warp-departure', { at: displaced.from });
@@ -10331,7 +10391,9 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants);
-        this.removeReplicatedEnemy(enemyId, byPeerId);
+        // An empty roster is the host saying nobody earned it (a trap, a
+        // status or the weather, an Aftermath splash): it just fainted.
+        this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
     }
 
     /**
@@ -10369,7 +10431,11 @@ export class DungeonScene extends BaseScene {
      * felled it reaches its hit on this screen, then faints the way our own
      * kills do (doc 51 §2). It used to vanish on arrival, before the swing.
      */
-    private removeReplicatedEnemy(enemyId: string, byPeerId?: string): void {
+    private removeReplicatedEnemy(
+        enemyId: string,
+        byPeerId?: string,
+        opts: { teamKill?: boolean } = {},
+    ): void {
         const engine = this.turnEngine;
         // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
         // the host's own strikes and on a teammate's alike (doc 55 §1.3)
@@ -10388,7 +10454,9 @@ export class DungeonScene extends BaseScene {
         // A host-resolved strike's own log already said it fainted.
         const announced = this.strikeFaints.delete(enemyId);
         const faint = () => {
-            if (!announced) {
+            if (!announced && opts.teamKill === false) {
+                this.dungeonTurnStore.addMessage('dungeon.log.combat.fainted', { name: who(enemy) });
+            } else if (!announced) {
                 this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
                     name: enemy.speciesName,
                 });
@@ -12068,19 +12136,23 @@ export class DungeonScene extends BaseScene {
         const seed = this.run.runSeed();
         const live = () => this.rescueVisit === visit && this.run.runSeed() === seed &&
             !!entry && this.activeMissions.includes(entry) && this.ownsMission(missionId);
-        const result = await this.rescue.complete(jobId);
+        // Through the confirmer, which keeps asking in the background when
+        // the board says it is too soon, so the rescued team is home about a
+        // minute after the claim whatever this rescuer does next.
+        const result = await this.rescueConfirm.confirm(jobId);
         if (!live() || !entry) return;
         if (result.kind === 'unavailable') {
             this.dungeonTurnStore.addMessage('dungeon.log.rescue.unavailable');
             return;
         }
         // The line said after "Rescue complete!" when the server has not
-        // confirmed it yet: the board's turn-in asks it again.
+        // confirmed it yet: the confirmer keeps asking, and the job is
+        // turned in for the rescuer back in town.
         let pendingNote: string | null = null;
         if (result.kind === 'refused') {
             // Under a minute after the claim (`rescue-too-soon`): the server
-            // keeps the claim, so the team is reached and the board's turn-in
-            // confirms it, a minute or more from now.
+            // keeps the claim, so the team is reached, and the confirmer's
+            // background retry confirms it a minute or so from now.
             if (result.code === 'rescue-too-soon') {
                 pendingNote = 'dungeon.log.rescue.too-soon';
             } else {
@@ -12105,6 +12177,10 @@ export class DungeonScene extends BaseScene {
                 }
                 if (outcome === 'reclaimed') {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
+                    // A fresh claim is too new to confirm: this starts the
+                    // confirmer's background retry for it.
+                    void this.rescueConfirm.confirm(jobId)
+                        .catch(this.crashReports.reportRejection('dungeon/rescue-reconfirm'));
                 } else {
                     this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'
                         ? 'dungeon.log.rescue.rescue-withdrawn'
@@ -12521,6 +12597,26 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A Reviver Seed stood a fainted escort back up (`TurnEngine.onAllyRevived`;
+     * owner 2026-12-06: a revived client counts as alive and comes along).
+     * The faint was already said ("the mission failed for this run") and, in
+     * a party, already ordered as `escortDefeated` before the seed question
+     * was answered, so both are taken back here. Solo needs nothing more: a
+     * living escort is in the next floor's `allyCarry`. A party carries
+     * through the shared ledger, so the host orders the revive for it and
+     * for every teammate's copy. Only the host's engine simulates the escort
+     * (a puppet's copy is replayed), so a puppet never gets here for one.
+     */
+    private escortRevived(ally: DungeonEntity): void {
+        if (!ally.id.startsWith('escort-')) return;
+        // The same channel as the faint's line, so it can never print first.
+        this.turnEngine?.addLocalMessage('dungeon.log.mission.escort-revived');
+        if (this.session.isActive() && this.floorSync.isHosting()) {
+            this.floorSync.hostReviveEscort(ally.id, ally.stats.hp);
+        }
+    }
+
+    /**
      * A story guest (`story-guests.ts`): Chime on Northern Range while
      * Latios is due. The escort path without a mission: fresh on floor 1
      * with its join lines, then carried by the solo ally carry; one that
@@ -12785,24 +12881,15 @@ export class DungeonScene extends BaseScene {
      * client picks the IDENTICAL tile for each objective (doc 10 §2) —
      * Math.random here was why teammates never saw each other's outlaws.
      */
+    /** `pickMissionTile` on this floor: ground the team can walk to from the stairs. */
     private findFreeMissionTile(reserved?: ReadonlySet<string>): GridPosition | null {
-        const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
-            .list_tiles;
-        const anchor = this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 };
-        for (let attempt = 0; attempt < 200; attempt++) {
-            const x = randInt(tiles.length);
-            const y = randInt(tiles[0].length);
-            const tile = tiles[x]?.[y];
-            if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-            if (manhattan({ x, y }, anchor) < 8) continue;
-            if (reserved?.has(`${x},${y}`)) continue;
-            const state = this.dungeonState.getTileStateAt(x, y);
-            if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
-                continue;
-            }
-            return { x, y };
-        }
-        return null;
+        return pickMissionTile({
+            tiles: this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles,
+            anchor: this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 },
+            stairs: this.dungeonState.getStairLocations(),
+            tileState: (x, y) => this.dungeonState.getTileStateAt(x, y),
+            reserved,
+        });
     }
 
     /**
@@ -13124,6 +13211,8 @@ export class DungeonScene extends BaseScene {
     }
 
     private beginFloorEntry(floor: number): void {
+        // The last floor's sky stays behind with it.
+        this.floorWeather.reset();
         if (this.run.isDojo() || this.run.isTutorial?.()) return;
         // A guest's story credit is its share of the run's floors (doc 68 §3.8).
         this.run.notePresentOnFloor?.(floor);

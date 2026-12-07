@@ -14,7 +14,9 @@ with its own locked note, and the run results name the limit overspill went
 to. Line numbers were read at `4719f192` and drift. **§7 (2026-12-04)**
 split crafting materials off home storage onto a shelf of their own, with
 one flat, high limit (owner: "it should have a cap, but a high cap"); the
-sections above it say where that changed them._
+sections above it say where that changed them. **2026-12-06** (owner, dec7
+review): Kangaskhan counts the way the bag does, a stack of up to 99 as one
+space, and her rank ladder came down with the unit (§2)._
 
 ---
 
@@ -30,7 +32,7 @@ migration.
 |---|---|---|---|
 | `home` | category `furniture` or `tool` | `slotsForQty`: a stack of up to 99 is 1, a non-stackable piece is 1 | `BALANCE.homeStorageStacksByTier[clampHomeTier(tier)]` |
 | `materials` | category `material` (§7) | `slotsForQty`, as home | `BALANCE.materialShelfStacks` (999), flat |
-| `kangaskhan` | everything else, deposit boxes and evolution items included | stackable throwables (`throwable` and `stackable`: Gravelerock, Geo Pebble, Iron Thorn, Silver Spike, Golden Thorn) cost `slotsForQty`, so 22 Gravelerocks are 1 and 100 are 2; anything else costs its `qty` | `rankForRp(rp).storageCap`, unchanged |
+| `kangaskhan` | everything else, deposit boxes and evolution items included | `slotsForQty`, as the bag: 18 Apples are 1, 100 Gravelerocks are 2, three Irons are 3 (Iron does not stack) | `rankForRp(rp).storageCap` (§2) |
 
 - **Only `qty` counts.** Locked copies (`lockedQty`) are by definition the
   ones over a limit, so they count toward neither, as they do today.
@@ -48,9 +50,32 @@ house, extension, yard. `materialShelfStacks: 999`, the same for every save
 (§7). `balance.config.spec.ts` holds it, like every
 `*ByTier` table, to `HOME_TIER_COUNT` rows.
 
-The Kangaskhan limit is the rank table's `storageCap` (80 at Normal, 512
-at Master and 999 at Guildmaster, `rank.config.ts`). Only its counting changes: a pile of
-throwables stops costing one unit per stone.
+The Kangaskhan limit is the rank table's `storageCap` (`rank.config.ts`),
+in spaces counted as the bag counts slots:
+
+| Rank | Normal | Bronze | Silver | Gold | Diamond | Super | Ultra | Hyper | Master | Guildmaster |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bag slots | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
+| Kangaskhan, since 2026-12-06 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
+| Kangaskhan, per copy, before | 80 | 96 | 128 | 192 | 256 | 320 | 384 | 448 | 512 | 999 |
+
+Until 2026-12-06 Kangaskhan counted every copy except the stackable
+throwables, so 18 Apples were one bag slot and eighteen of her spaces
+(Discord, 2026-12-06). The owner chose the bag's rule over a hint alone, and
+asked for the caps to be checked so a stack counting as one does not make
+storage endless. The old ladder was sized in copies: at 999 a player would
+need 999 piles, where she takes about 220 kinds of item (69 that stack and
+some 150 that do not, counted 2026-12-07). The new one starts at three
+Normal bags and ends a little above one pile of every kind, so a hoarder of
+held items and TMs still chooses. A save over its new limit keeps every
+copy: the balancer (§5) moves the overflow into `lockedQty`, where it waits
+for room.
+
+Which items stack is said where the player looks: the storage dialog ends
+each pile's label and its detail pane on "Stacks up to 99" or "Does not
+stack" (`story.storage.stacks`, `story.storage.no-stack`; not on the tile,
+where it would repeat on every one), and the wiki's item tables mark each
+item that does not stack.
 
 ## §3 The bag is unchanged
 
@@ -75,7 +100,8 @@ rules:
   tools: `HOME_CHEST_POOLS`, the home limit and the shelf). The storage dialog no longer keeps its own copy: its
   views come from `matchesStorageKind` and `storagePoolsForKind` here, so the
   tab and the pool cannot disagree.
-- `countsByStack(itemId)` (every home item, and the stackable throwables) and
+- `countsByStack(itemId)` (every home item, and the stackable throwables;
+  gone since 2026-12-06, when every limit came to count by the stack) and
   `storageCost(itemId, qty)`.
 - `poolUsage(rows, pool)`, where rows are `StorageRow` (`{itemId, qty, lockedQty?}`).
 - `homeStorageCap(tier | undefined)` and `materialShelfCap()`.

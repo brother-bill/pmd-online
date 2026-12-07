@@ -34,6 +34,17 @@ export function setVirtualStick(x: number, y: number): void {
     state.stickY = y;
 }
 
+/**
+ * True while the on-screen stick is pushed off center. The touch deck turns
+ * that push into d-pad steps of its own for menus (one step a push, its own
+ * slower repeat), so a menu that ALSO steps on the left stick's analog
+ * (the ground menu, the chat keyboard) skips the analog while this holds:
+ * otherwise one flick was two steps (player reports 2026-12-05, #5850).
+ */
+export function virtualStickDeflected(): boolean {
+    return state.enabled && (state.stickX !== 0 || state.stickY !== 0);
+}
+
 /** Button index follows the W3C standard mapping (LibGamepadButton). */
 export function setVirtualButton(index: number, pressed: boolean): void {
     if (pressed) state.buttons.add(index);
