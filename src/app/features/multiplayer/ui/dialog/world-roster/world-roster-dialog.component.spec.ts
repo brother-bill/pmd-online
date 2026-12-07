@@ -139,6 +139,14 @@ describe('WorldRosterDialogComponent', () => {
         expect(rowOf('Calm Squirtle').querySelector('.tag')).toBeNull();
     });
 
+    it('says "Helper" in words on the row of a player wearing the opt-in badge (#5812)', async () => {
+        const { fixture, session, rowOf } = await setup();
+        session.worldRoster.set(session.worldRoster().map(e => (e.id === 'x' ? { ...e, helper: 1 as const } : e)));
+        fixture.detectChanges();
+        expect(rowOf('Bold Mudkip').querySelector('.helper')?.textContent?.trim()).toBe('story.zosma.roster.helper');
+        expect(rowOf('Calm Squirtle').querySelector('.helper')).toBeNull();
+    });
+
     it('marks ourselves and our party, and offers neither a Mute & hide', async () => {
         const { rowOf } = await setup();
         expect(rowOf('Quiet Eevee').textContent).toContain('story.zosma.roster.you');

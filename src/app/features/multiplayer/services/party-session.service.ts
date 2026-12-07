@@ -263,6 +263,7 @@ import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
 import { PresencePacer, peersWithRoom } from '../lib/presence-pacer';
+import { HelperBadgeService } from './helper-badge.service';
 import { mplog, sid } from '../lib/mp-debug';
 import { sendBacklogBytes } from '../lib/observed-peer-connection';
 
@@ -486,6 +487,13 @@ export interface PeerPresence {
      * three hex digits, cosmetic; never read for membership.
      */
     pt?: string;
+    /**
+     * 1 while the peer wears the opt-in Helper badge (#5812,
+     * `HelperBadgeService`); 0 or absent otherwise, and on older peers. A
+     * `WORLD_PRESENCE_KEYS` entry, so strangers in Zosma see it. Self-declared:
+     * it is shown, never trusted for anything.
+     */
+    helper?: number;
     lastSeen: number;
 }
 
@@ -571,6 +579,8 @@ interface PresencePayload {
     wid: string;
     /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
     cs: string;
+    /** 1 = we wear the opt-in Helper badge — see PeerPresence.helper. */
+    helper: number;
 }
 
 /**
@@ -785,6 +795,7 @@ export interface TestIceServers {
 @Injectable({ providedIn: 'root' })
 export class PartySessionService {
     private readonly save = inject(SaveService);
+    private readonly helperBadge = inject(HelperBadgeService);
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
     private diagnosticRoomId: string | null = null;
@@ -895,6 +906,7 @@ export class PartySessionService {
         fs: 0,
         wid: '',
         cs: '',
+        helper: this.helperBadge.on() ? 1 : 0,
     };
 
     constructor() {
@@ -925,6 +937,18 @@ export class PartySessionService {
         // evolution is deliberately quiet: presence describes only slot 0.
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
+        });
+        // The Helper badge (#5812) is identity too, chosen in Settings →
+        // Account: a change is announced at once rather than on the next
+        // heartbeat, to the party and the world alike.
+        effect(() => {
+            const helper = this.helperBadge.on() ? 1 : 0;
+            untracked(() => {
+                if (this.localStatus.helper === helper) return;
+                this.localStatus = { ...this.localStatus, helper };
+                this.localPresenceRevision.update(value => value + 1);
+                this.broadcastPresence();
+            });
         });
         // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
         // hears every time a party with peers appears or empties; the run

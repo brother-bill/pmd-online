@@ -309,8 +309,8 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   - **The presence projection (#1114).** The world carries a *town*
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
     species, badge, rankTier, accessories, location, x, y, z, dir, hd, mv,
-    inCutscene, fs, vf, shiny, pt` (`z` and `hd` since doc 73 phase P,
-    §13). The client sends only these to the world, and
+    inCutscene, fs, vf, shiny, tm, pt, helper` (`z` and `hd` since doc 73
+    phase P, §13; `helper`, the opt-in Helper badge's 0/1, since #5812). The client sends only these to the world, and
     the server drops any other key in a `state` frame. That keeps the
     party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
     `homeOwner`, `homeRoom`) away from strangers. `shiny` (0/1, the
@@ -1115,7 +1115,7 @@ room, refuse reason or bye reason needs no bump at all.
 | S→C | `peers` | `room, join: [{id, d}], leave: [id]` (a full snapshot on each room change) |
 | S→C | `tick` | `s: { [peerId]: partial record }` |
 | S→C | `msg` | `a, d, from` |
-| S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string }], drop: [id]` (#1114). World-wide, not per room. A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
+| S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string, helper?: 1 }], drop: [id]` (#1114). World-wide, not per room. `helper: 1` is the peer's opt-in Helper badge, copied from presence `helper` like `pt` (#5812). A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
 | S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` (`idle` never for an away peer, §5.1) |
 | C→S | `card` | `peer: peerId` (#4541, §8): ask for a card token opening that peer's player card. Never relayed |
 | S→C | `card` | `peer, token: string \| null` (#4541): to the asker alone. `token` is opaque, at most `WORLD_CARD_TOKEN_MAX_CHARS` (2048), live at most 60 s; `null` when the peer is not in the asker's world and room. Past the relay's `card` bucket (2/s, burst 10) a request is dropped unanswered and without a strike, so the client gives up after `BALANCE.playerCard.tokenTimeoutMs` |

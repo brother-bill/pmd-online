@@ -22,6 +22,12 @@ export interface PlayerCardPresence {
     rankTier: number | null;
     /** Leader level, or null when their build does not send one. */
     level: number | null;
+    /**
+     * They wear the opt-in Helper badge (presence `helper`, #5812): they
+     * offered to help newer players. Self-declared, so the card says it and
+     * nothing acts on it.
+     */
+    helper: boolean;
 }
 
 export interface PlayerCardTarget {
@@ -75,6 +81,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
             badge: peer.badge,
             rankTier: wholeOrNull(peer.rankTier),
             level: wholeOrNull(peer.level),
+            helper: peer.helper === 1,
         },
         figure: null,
     };
@@ -103,6 +110,7 @@ export function ownCardTargetOf(
             badge: self.badge,
             rankTier: wholeOrNull(self.rankTier),
             level: wholeOrNull(self.level),
+            helper: self.helper === 1,
         },
         figure: null,
         own: { rosterId: leader.rosterId },
