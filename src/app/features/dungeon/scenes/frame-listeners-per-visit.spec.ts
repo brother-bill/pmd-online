@@ -68,6 +68,8 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
+        // The weather's frame asks whether this is a party floor (floor-weather.ts).
+        session: { isActive: () => false },
         // The walk-up prompt's frame keeps the ground menu's Stairs row in step;
         // the buffered-action cancel (owner 2026-12-06) reads the slot.
         dungeonActionService: {

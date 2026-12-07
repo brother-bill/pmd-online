@@ -5,6 +5,7 @@ import {
     getDefaultMoveset,
     reformStats,
 } from './entity-stats-factory';
+import { getPMDSpecies, megaFormes, unlockedIqSkills } from '../../../../shared/lib/pokemon-data';
 
 describe('getDefaultMoveset', () => {
     it('only rolls level-up moves learnable at or below the level', async () => {
@@ -123,5 +124,53 @@ describe('reformStats', () => {
         const mega = reformStats(base, 'Ampharos', 'Ampharos-Mega');
         expect(mega.types).toEqual(['Electric', 'Dragon']);
         expect(mega.traversal).toMatchObject({ water: true, lava: true, walls: false });
+    });
+});
+
+/**
+ * Every Mega in the dex, Mega Evolved from a body that earned something
+ * (Discord pass dec7, 2026-12-05: "Mega Evolving sets IQ to 0 and removes
+ * IQ passives for the floor", "Mega lowers stats"). Both were the fresh
+ * build of the Mega species that #2269 replaced with `reformStats`; this
+ * holds every forme to it, not only Charizard's.
+ */
+describe('reformStats into each Mega forme', () => {
+    const STATS = [
+        ['maxHp', 'hp'],
+        ['atk', 'atk'],
+        ['def', 'def'],
+        ['spAtk', 'spa'],
+        ['spDef', 'spd'],
+        ['speed', 'spe'],
+    ] as const;
+
+    it.each(megaFormes().map(forme => [forme.megaSpecies, forme] as const))('%s', (_name, forme) => {
+        const species = getPMDSpecies(forme.baseSpecies)!;
+        const mega = getPMDSpecies(forme.megaSpecies)!;
+        const body = createRosterStats({
+            species: forme.baseSpecies,
+            dexNo: species.num,
+            level: 40,
+            xp: 900,
+            iq: 300,
+            statBoosts: { atk: 4, def: 4, spAtk: 4, spDef: 4, speed: 2, maxHp: 6 },
+        });
+        const skills = unlockedIqSkills(body.iq!, body.iqGroup!).map(skill => skill.name);
+        expect(skills.length).toBeGreaterThan(0);
+
+        const evolved = reformStats(body, forme.baseSpecies, forme.megaSpecies);
+
+        // IQ, its group, and so every passive it unlocks, are the body's own.
+        expect(evolved.iq).toBe(300);
+        expect(evolved.iqGroup).toBe(body.iqGroup);
+        expect(unlockedIqSkills(evolved.iq!, evolved.iqGroup!).map(skill => skill.name)).toEqual(skills);
+        // No stat falls unless the dex's Mega has the lower base stat there
+        // (Mega Camerupt's Speed, Mega Abomasnow's): vitamins stay on top.
+        for (const [key, dexKey] of STATS) {
+            if (mega.baseStats[dexKey] >= species.baseStats[dexKey]) {
+                expect(evolved[key], key).toBeGreaterThanOrEqual(body[key]);
+            }
+        }
+        expect(evolved.types).toEqual(mega.types);
     });
 });

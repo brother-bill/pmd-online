@@ -186,7 +186,8 @@ export class TownItemUseDialogComponent {
                 row.inParty && !row.isLeader ? this.t('story.town_use.in-party') : '',
             ].filter(Boolean);
             const label = [`${row.name}  ${this.t('story.bag.target.level', { level: row.level })}`, ...marks].join(' ');
-            const fact = translateLine(row.fact, translate);
+            // An evolution item's row also says what it does for this Pokémon's evolution.
+            const fact = [row.fact, ...row.evolution].map(line => translateLine(line, translate)).join('; ');
             return {
                 label,
                 description: fact,

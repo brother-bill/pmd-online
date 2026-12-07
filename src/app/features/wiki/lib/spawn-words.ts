@@ -49,13 +49,23 @@ export function searchKey(text: string): string {
         .replace(/[\s'’.:\-_♀♂]+/g, '');
 }
 
+/**
+ * Every name a species is searched by: the dex's (`Linoone-Galar`), the
+ * Spanish and Japanese, and for a regional form the way players say it
+ * (`Galarian Linoone`, `Galar Linoone`).
+ */
+export function speciesSearchNames(species: SpeciesSpawns): string[] {
+    const regional = species.regional ? [species.regional.label, `${species.regional.region} ${species.regional.base}`] : [];
+    return [species.name, ...regional, species.es, species.ja].filter((n): n is string => !!n);
+}
+
 /** The species whose English, Spanish or Japanese name contains `query`: name starts first, then dex order. */
 export function searchSpecies(index: SpawnIndex, query: string): SpeciesSpawns[] {
     const key = searchKey(query);
     if (!key) return [];
     const scored: { species: SpeciesSpawns; score: number }[] = [];
     for (const species of index.species) {
-        const keys = [species.name, species.es, species.ja].filter((n): n is string => !!n).map(searchKey);
+        const keys = speciesSearchNames(species).map(searchKey);
         if (keys.some(k => k === key)) scored.push({ species, score: 0 });
         else if (keys.some(k => k.startsWith(key))) scored.push({ species, score: 1 });
         else if (keys.some(k => k.includes(key))) scored.push({ species, score: 2 });
@@ -97,6 +107,22 @@ export function generationLabel(generation: DexGeneration): string {
 /** The species of one generation, in dex order. */
 export function speciesOfGeneration(index: SpawnIndex, generation: DexGeneration): SpeciesSpawns[] {
     return index.species.filter(species => species.dexNo >= generation.from && species.dexNo <= generation.to);
+}
+
+/**
+ * How a species evolves, in the few words a Pokédex row has room for, read
+ * off its family (`evolutionLine`, the Luminous Spring's own edges): `From
+ * Haunter with a Link Cable`, `Into Gengar with a Link Cable`, and for an
+ * evolution the main series has and the Spring does not, `Into
+ * Ninetales-Alola: not here yet`.
+ */
+export function evolutionShort(species: Pick<SpeciesSpawns, 'name' | 'family' | 'evolvesElsewhere'>): string[] {
+    const steps = species.family?.steps ?? [];
+    return [
+        ...steps.filter(step => step.to === species.name).map(step => `From ${step.from} ${step.condition}`),
+        ...steps.filter(step => step.from === species.name).map(step => `Into ${step.to} ${step.condition}`),
+        ...species.evolvesElsewhere.map(name => `Into ${name}: not here yet`),
+    ];
 }
 
 /** `Tiny Woods (common, 7.7%, every floor)`: one place a species lives, in a line. */

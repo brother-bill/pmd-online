@@ -708,3 +708,58 @@ describe('the status panel’s conditions (doc 30 §3.1, moved 2026-11-03)', () 
         expect(list.querySelector('.weather-chip')!.textContent!.trim()).toBe(enText('dungeon.hud.weather.sandstorm'));
     });
 });
+
+/**
+ * Each teammate's card is a button (owner 2026-12-06): pressing it asks the
+ * overlay for that member's page of the ground menu, by the id the menu's
+ * Party pages use (an ally's entity id, `peer:` + a teammate's peer id).
+ * Folded or not; a peer's mute toggle stays its own control.
+ */
+describe('a team card opens that member’s menu (owner 2026-12-06)', () => {
+    afterEach(() => {
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
+    const ALLY = { id: 'ally-1', speciesName: 'Bulbasaur', statuses: [], stats: { hp: 13, maxHp: 22, level: 7 } };
+
+    function team(chat?: object) {
+        const view = render(new FakeSession(), LEADER, chat, [ALLY], 'team');
+        const opened: string[] = [];
+        view.fixture.componentInstance.openMember.subscribe(id => opened.push(id));
+        const hits = () => [...view.root.querySelectorAll<HTMLButtonElement>('button.member-hit')];
+        return { ...view, opened, hits };
+    }
+
+    it('gives every card one named button that emits its menu id', () => {
+        const view = team();
+        const hits = view.hits();
+        expect(hits.map(hit => hit.dataset['memberId'])).toEqual(['ally-1', 'peer:bo']);
+        expect(hits.map(hit => hit.getAttribute('aria-label'))).toEqual(["Open Bulbasaur's menu", "Open Bo's menu"]);
+        for (const hit of hits) {
+            expect(hit.classList).toContain('lib-game-btn');
+            // Inside its card, so the card's group still names whose it is
+            expect(hit.closest('.card')).not.toBeNull();
+        }
+        hits[0].click();
+        hits[1].click();
+        expect(view.opened).toEqual(['ally-1', 'peer:bo']);
+    });
+
+    it('folded, each face is still the member’s button', () => {
+        const view = team();
+        TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+        view.fixture.detectChanges();
+        const hits = view.hits();
+        expect(hits.map(hit => hit.closest('.mini') !== null)).toEqual([true, true]);
+        hits[1].click();
+        expect(view.opened).toEqual(['peer:bo']);
+    });
+
+    it('a peer’s mute toggle is its own press, not the card’s', () => {
+        const chat = chatStub();
+        const view = team(chat);
+        view.root.querySelector<HTMLButtonElement>('.peer.card .mute-btn')!.click();
+        expect(chat.toggleMute).toHaveBeenCalledWith('Bo');
+        expect(view.opened).toEqual([]);
+    });
+});

@@ -32,7 +32,7 @@ function reachOf(id: string) {
 }
 
 describe('range rules: each answers only for a move with no EoS row', () => {
-    it.each(['jetpunch', 'thunderclap', 'accelerock', 'snowscape', 'teatime', 'stickyweb', 'auroraveil', 'corrosivegas', 'nobleroar'])(
+    it.each(['jetpunch', 'thunderclap', 'accelerock', 'snowscape', 'teatime', 'stickyweb', 'auroraveil', 'corrosivegas', 'nobleroar', 'lifedew'])(
         '%s has no canon row, so a rule decides it',
         id => {
             expect(getCanonMoveRange(id)).toBeUndefined();
@@ -116,7 +116,7 @@ describe('§4.3: field-wide to the room or the floor', () => {
     });
 
     it("a team move reaches the user's teammates in the room", () => {
-        for (const id of ['auroraveil', 'gearup', 'happyhour']) {
+        for (const id of ['auroraveil', 'gearup', 'happyhour', 'lifedew']) {
             expect(reachOf(id), id).toEqual({ range: 'room', target: 'party', cutsCorners: true });
         }
     });

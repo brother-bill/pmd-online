@@ -767,8 +767,14 @@ still, and that put Idle back the frame after the emote started. The driver
 now leaves a held emote alone until `endEmote`, a walk, another play, or a
 one-shot's own end, and `EmoteStage` fetches the animation's sheet before
 playing it (a walker's narrowed load holds none of them, so the first use
-used to play the Idle stand-in). A looping rest (the nap's Sleep) holds
-`BALANCE.emoteAnimRestHoldMs`, a gesture `emoteAnimHoldMs`. A chain that
+used to play the Idle stand-in). A gesture (a nod, a flinch) holds
+`BALANCE.emoteAnimHoldMs` and rests. A row that animates the body
+(`EmoteDef.anim.loop`: nap, bounce, spin, sit, stargaze, snack, dance)
+plays on repeat with no timer, until the player moves or acts: a walk or
+any other play (a swing, a move, a Hurt, the next emote) ends the hold
+(owner 2026-12-06, "stay asleep until you move"). Play dead stays a
+gesture, since Faint on repeat is a body falling over and over. Under
+reduced motion every row holds `emoteAnimReducedMs` and rests. A chain that
 reaches only Idle for a species (Azumarill has no Nod, Sit, Laying, LookUp,
 Eat or DeepBreath) bubbles the glyph instead, since a body at rest shows
 nothing. **Known gap, stated rather than hidden:**

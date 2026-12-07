@@ -148,6 +148,7 @@ test('the community build plays a new game to the first floor with no request le
         // Discord row (Bill's server is the hosted game's community).
         await page.getByRole('option', { name: /^settings$/i }).click();
         const settings = page.locator('app-audio-settings-dialog');
+        await settings.getByRole('tab', { name: 'Account', exact: true }).click();
         await expect(settings.locator('app-account-settings-section app-online-unavailable')).toContainText(
             /not available in this build/i,
         );
