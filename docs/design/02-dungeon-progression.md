@@ -100,8 +100,10 @@ DL 4, dungeon 27 (Dialga) → DL 28, dungeon 54 (Kyurem) → DL 53, dungeon 80
 **The first two dungeons are on Explorers of Sky's levels** (owner
 2026-12-06, doc 01 "Explorers of Sky parity"): Tiny Woods spawns at
 1 / 2 / 2 with its Bidoof pair at Lv 6 (Beach Cave and Team Skull), and
-Frosty Forest at 3 / 4 / 4 / 5 (Drenched Bluff). The ramp above gave
-3 / 5 / 7 (boss 8) and 4 / 5 / 6 / 8; `BALANCE.openingFloorLevelEase` and
+Frosty Forest at 3 / 4 / 4 / 5 (Drenched Bluff) with Articuno at Lv 7, the
+level a Tiny Woods clear leaves the team at (owner 2026-12-07, doc 01
+"Recheck after the deploy"). The ramp above gave 3 / 5 / 7 (boss 8) and
+4 / 5 / 6 / 8 (boss 9); `BALANCE.openingFloorLevelEase` and
 `openingBossLevelEase` take the difference off, read through
 `dungeonEnemyLevel` / `dungeonBossLevel` by the run and the gate alike.
 Mt. Thunder's ramp, 5-9, is already Mt. Bristle's band.
