@@ -186,7 +186,7 @@ describe('a Golden Seed through the real engine', () => {
             expect.objectContaining({ forgot: 'Supersonic', move: 'Wrap' }),
         );
         // The new slot arrived unlinked, as an XP level's does.
-        expect(engine.playerMoveLinks).toEqual([false, false, false]);
+        expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 
     it('ends with the moves the same levels earned by experience would have taught', async () => {
@@ -215,7 +215,7 @@ describe('a Golden Seed through the real engine', () => {
 
         expect(body.stats.level).toBe(12);
         expect(body.moves).toEqual([...START_MOVES, 'Acid']);
-        expect(engine.playerMoveLinks).toEqual([false, false, false]);
+        expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 });
 

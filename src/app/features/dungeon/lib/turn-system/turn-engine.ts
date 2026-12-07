@@ -3213,69 +3213,113 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Link flags for the LEADER's moveset (doc 30 §1.6) — `[i] === true`
-     * means move slot i chains into slot i+1. Set by the scene from the
-     * roster entry on floor entry, edited from the ground menu, and read
-     * back out through `getMoveLinks()` when the run persists.
+     * Link flags per party member (doc 30 §1.6), keyed by entity id —
+     * `[i] === true` means that member's move slot i chains into slot i+1.
      *
-     * Public and plain, like `recruitRankBonus` above it: the engine owns the
-     * live copy for the length of a floor and nothing else does. Allies and
-     * enemies have none — linking is something a player arranges in a menu,
-     * and neither of them has one.
+     * A link belongs to the Pokémon's OWN moveset (owner, 2026-12-06), not
+     * to whoever leads: the leader and every party ally hold their own, so
+     * a leader/partner swap moves nothing and a partner's chain is its own
+     * to fire. The scene seeds each member on floor entry (the floor carry,
+     * else the roster entry, `setMoveLinks`), the ground menu edits them
+     * (`toggleMoveLink`, `moveMoveSlot`), and the scene reads them back out
+     * (`getMoveLinks`) when the run persists.
+     *
+     * Kept raw and normalized on every read against the member's live
+     * moveset, so a move appended since (a level-up, a TM) arrives unlinked
+     * and a shrunk moveset never indexes into nothing. Foes, escorts and a
+     * teammate's mirror hold none (`holdsMoveLinks`): linking is something a
+     * player arranges in a menu, and none of them has one.
      */
-    playerMoveLinks: boolean[] = [];
+    private readonly moveLinksById = new Map<string, boolean[]>();
 
-    /** The leader's live link flags, normalised against the current moveset. */
-    getMoveLinks(): boolean[] {
-        return normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
+    /**
+     * Can this body hold links? The leader, and the player's own AI party
+     * allies (the bodies `takesMoveSwitches` accepts: never an escort, a
+     * decoy or a co-op teammate's mirror).
+     */
+    private holdsMoveLinks(entity: DungeonEntity | undefined): entity is DungeonEntity {
+        if (!entity) return false;
+        return entity === this.playerAdapter || takesMoveSwitches(entity);
+    }
+
+    /** The member links are read against, or undefined for a body that holds none. */
+    private linkHolder(entityId: string): DungeonEntity | undefined {
+        if (entityId === this.playerAdapter.id) return this.playerAdapter;
+        const entity = this.getEntitiesById(entityId);
+        return this.holdsMoveLinks(entity) ? entity : undefined;
     }
 
     /**
-     * Flip the link between move slot `index` and the one after it, and push
-     * the new state to the HUD. Returns the flags actually stored — an
-     * illegal link (past the end, or over `BALANCE.maxLinkedMoves`) is
-     * refused by `toggleMoveLink` and comes back unchanged.
+     * Seed a member's link flags (the scene, on floor entry). Stored as
+     * given and normalized on read, so a body that has not reached the grid
+     * yet can be seeded too.
+     */
+    setMoveLinks(entityId: string, links: readonly boolean[] | undefined): void {
+        this.moveLinksById.set(entityId, [...(links ?? [])]);
+    }
+
+    /**
+     * A member's live link flags, normalized against its current moveset;
+     * the leader's when no id is given. A body that holds no links reads
+     * as an all-unlinked list.
+     */
+    getMoveLinks(entityId: string = this.playerAdapter.id): boolean[] {
+        const holder = this.linkHolder(entityId);
+        return normalizeMoveLinks(holder?.moves ?? [], holder ? this.moveLinksById.get(entityId) : undefined);
+    }
+
+    /**
+     * Flip the link between move slot `index` and the one after it on a
+     * member's moveset (the leader's by default), and push the new state to
+     * the HUD. Returns the flags actually stored — an illegal link (past
+     * the end, or over `BALANCE.maxLinkedMoves`) is refused by
+     * `toggleMoveLink` and comes back unchanged, and so does any ask about
+     * a body that holds no links.
      *
      * ## The Link Box (owner, 2026-09-22)
      *
      * A link made in a dungeon costs one Link Box per LINK OPERATION — the
      * gap is what the player toggles, so a three-move chain is two gaps and
-     * two boxes. The box leaves the bag HERE and only here, for the same
-     * reason the Key does in `offerSealedStairs`: the menu can only grey a row
-     * out from the bag as it was when the page opened, and a Sticky trap or a
-     * full-bag swap can have spent the last one since. Charging on the ASK
-     * would also charge for a link the cap refuses, which is why the pure
-     * toggle runs first and the spend is decided by what it actually changed.
+     * two boxes, whichever member's moves they are. The box leaves the bag
+     * HERE and only here, for the same reason the Key does in
+     * `offerSealedStairs`: the menu can only grey a row out from the bag as
+     * it was when the page opened, and a Sticky trap or a full-bag swap can
+     * have spent the last one since. Charging on the ASK would also charge
+     * for a link the cap refuses, which is why the pure toggle runs first
+     * and the spend is decided by what it actually changed.
      *
      * Breaking a link never costs anything, and a refused spend leaves the
      * flags exactly as they were.
      */
-    toggleMoveLink(index: number): boolean[] {
-        const before = normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
-        const after = toggleMoveLink(this.playerAdapter.moves, before, index);
+    toggleMoveLink(index: number, entityId: string = this.playerAdapter.id): boolean[] {
+        const holder = this.linkHolder(entityId);
+        const before = this.getMoveLinks(entityId);
+        if (!holder) return before;
+        const after = toggleMoveLink(holder.moves, before, index);
         const linking = after[index] === true && before[index] !== true;
         if (linking && linkBoxRequiredAt('dungeon')) {
             const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
                 this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
-                this.playerMoveLinks = before;
+                this.moveLinksById.set(entityId, before);
                 return before;
             }
             this.addMessage('dungeon.log.move.link-box-spent', {
                 item,
-                first: this.playerAdapter.moves[index],
-                second: this.playerAdapter.moves[index + 1],
+                first: holder.moves[index],
+                second: holder.moves[index + 1],
             });
         }
-        this.playerMoveLinks = after;
+        this.moveLinksById.set(entityId, after);
         this.store.syncEntities(this.snapshotEntities());
-        return this.playerMoveLinks;
+        return [...after];
     }
 
     /**
-     * Step the leader's move in slot `index` one place up (-1) or down (+1)
-     * (owner, 2026-12-04: links only join neighboring moves, so a player who
-     * wants slots 1 and 4 linked has to bring them together first).
+     * Step a member's move in slot `index` (the leader's by default) one
+     * place up (-1) or down (+1) (owner, 2026-12-04: links only join
+     * neighboring moves, so a player who wants slots 1 and 4 linked has to
+     * bring them together first).
      *
      * `moveSlot` decides the new order: the slot's whole linked chain moves
      * as one block, and a move stepping past a chain jumps all of it, so a
@@ -3284,39 +3328,43 @@ export class TurnEngine implements TurnEngineContext {
      * hears it in the same sync, so the move cards and their 1-4 keys follow
      * at once. Free, and no turn: like arranging links, it is menu work.
      *
-     * The switched-off ally moves need nothing: they are kept by move NAME
-     * (`ally-move-switch.ts`) and belong to partners, never the leader.
+     * A partner's switched-off moves need nothing: they are kept by move
+     * NAME (`ally-move-switch.ts`), so they follow their move.
      * Returns where the moved slot landed, or null for a refused step (the
-     * end of the list), which changes nothing.
+     * end of the list, or a body that holds no links), which changes
+     * nothing.
      */
-    moveMoveSlot(index: number, step: -1 | 1): number | null {
-        const adapter = this.playerAdapter;
-        const moved = moveSlot(adapter.moves, this.playerMoveLinks, undefined, index, step);
+    moveMoveSlot(index: number, step: -1 | 1, entityId: string = this.playerAdapter.id): number | null {
+        const holder = this.linkHolder(entityId);
+        if (!holder) return null;
+        const moved = moveSlot(holder.moves, this.getMoveLinks(entityId), undefined, index, step);
         if (!moved) return null;
-        adapter.moves = moved.moves;
-        this.ppTracker.reorder(adapter.id, moved.order);
-        this.playerMoveLinks = moved.links;
+        holder.moves = moved.moves;
+        this.ppTracker.reorder(holder.id, moved.order);
+        this.moveLinksById.set(entityId, moved.links);
         this.store.syncEntities(this.snapshotEntities());
         return moved.to;
     }
 
     /**
-     * The chain a player cast fires, as move names — the picked move alone
-     * unless linking is on AND the slot it came from chains forward.
+     * The chain a cast fires, as move names — the picked move alone unless
+     * linking is on AND the slot it came from chains forward. The leader's
+     * by default; a partner's turn asks for its own
+     * (`performLinkedEntityAttack`).
      *
      * Derived HERE rather than carried on the action on purpose: every route
      * into a cast (the ground menu, the move wheel, a menu action parked
      * through an MP world tick) has to fire the same chain, and the only
      * thing all of them agree on is the move's name.
      */
-    private linkedChainFor(action: EntityAction): string[] {
+    private linkedChainFor(action: EntityAction, attacker: DungeonEntity = this.playerAdapter): string[] {
         // A charged release is the second half of a turn that was already
         // spent, and the regular attack is not a move — neither chains.
         if (!action.moveName || action.chargedRelease) {
             return action.moveName ? [action.moveName] : [];
         }
-        if (!BALANCE.linkedMovesEnabled) return [action.moveName];
-        return chainForMove(this.playerAdapter.moves, this.playerMoveLinks, action.moveName);
+        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker)) return [action.moveName];
+        return chainForMove(attacker.moves, this.getMoveLinks(attacker.id), action.moveName);
     }
 
     /**
@@ -3809,6 +3857,42 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * A party partner's attack as ONE action (owner, 2026-12-06): the move
+     * its AI chose, or, when that move's slot chains forward, the whole
+     * linked chain from it (doc 30 §1.6), on this one turn. The same rule
+     * the leader's cast follows (`linkedChainFor`, `executeLinkedChain`):
+     * every cast in the chain takes the link's accuracy tax, the log says
+     * the chain once, and it stops early only when the partner goes down
+     * or the engine is torn down under it — never on a miss or a faint.
+     *
+     * A link after the first that the partner may not use right now is
+     * skipped, not cast: one the player switched off for it, a sealed or
+     * Taunted one (`canEntityUseMove`, the gate its AI chose the first move
+     * through). A foe, an escort or a body with no links attacks as before,
+     * so a party with no links draws exactly what it always drew.
+     */
+    private async performLinkedEntityAttack(
+        entity: DungeonEntity,
+        action: EntityAction,
+    ): Promise<void> {
+        const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
+        const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
+        if (chain.length <= 1) {
+            await this.performEntityAttack(entity, action);
+            return;
+        }
+        const scale = linkAccuracyScale(chain.length);
+        this.addMessage('dungeon.log.move.linked-chain', {
+            name: who(entity),
+            chain: chain.join(' → '),
+        });
+        for (const moveName of chain) {
+            if (!this.running || entity.stats.hp <= 0) break;
+            await this.performEntityAttack(entity, { ...action, moveName, accuracyScale: scale });
+        }
+    }
+
+    /**
      * Attack execution shared by the inline and deferred (ally batch) paths.
      *
      * Fully sequential by design: the caller runs these one at a time so an
@@ -3983,10 +4067,10 @@ export class TurnEngine implements TurnEngineContext {
             // between its decision and the queued execution
             opts.deferAttack(async () => {
                 if (entity.stats.hp <= 0) return;
-                await this.performEntityAttack(entity, action);
+                await this.performLinkedEntityAttack(entity, action);
             });
         } else if (action.type === 'attack') {
-            await this.performEntityAttack(entity, action);
+            await this.performLinkedEntityAttack(entity, action);
         } else if (action.type === 'breakWall' && action.targetPosition) {
             // An ally opening the wall a foe stands in, so its next swing
             // reaches (owner 2026-12-06). Its turn; the foe stays put.
@@ -4171,7 +4255,7 @@ export class TurnEngine implements TurnEngineContext {
                 direction: ally.direction,
                 stats: { ...ally.stats, hp: shown.hp },
                 moves: [...ally.moves],
-                moveSlots: this.ppTracker.getMoveSlotsForEntity(ally.id),
+                moveSlots: this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id),
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
@@ -6594,6 +6678,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * A member's move slots with `linkedToNext` set on each slot that
+     * chains into the next (doc 30 §1.6): the leader's and a partner's
+     * alike, since the ground menu draws and edits either one's chain.
+     */
+    private withLinkFlags(slots: MoveSlotSnapshot[] | undefined, entityId: string): MoveSlotSnapshot[] | undefined {
+        if (!slots) return slots;
+        const links = this.getMoveLinks(entityId);
+        return slots.map((slot, index) => (links[index] ? { ...slot, linkedToNext: true } : slot));
+    }
+
+    /**
      * Tag the leader's move slots with their friendly-fire risk so the move
      * wheel and ground menu can warn before a Surf lands on the partner.
      * `hitsAllies` is pure move data; `alliesInBlast` is the live answer for
@@ -6608,9 +6703,7 @@ export class TurnEngine implements TurnEngineContext {
         // Link flags ride the same annotation pass (doc 30 §1.6): the slots
         // are the only thing the HUD is handed, so the chain has to be on
         // them or no chooser can draw it.
-        const links = this.getMoveLinks();
-        return slots?.map((slot, index) => {
-            if (links[index]) slot = { ...slot, linkedToNext: true };
+        return this.withLinkFlags(slots, this.playerAdapter.id)?.map(slot => {
             if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             const lockedBy = this.moveLockReason(this.playerAdapter, slot.name);
             if (lockedBy) slot = { ...slot, lockedBy };
@@ -8567,8 +8660,9 @@ export class TurnEngine implements TurnEngineContext {
             // that happened to end above it would link two moves the player
             // never chose to link.
             onMoveAppended: learner => {
-                if (learner.isPlayer) {
-                    this.playerMoveLinks = linksAfterAppend(learner.moves, this.playerMoveLinks);
+                const links = this.moveLinksById.get(learner.id);
+                if (links && this.holdsMoveLinks(learner)) {
+                    this.moveLinksById.set(learner.id, linksAfterAppend(learner.moves, links));
                 }
             },
         });
