@@ -1,4 +1,4 @@
-import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
+import { RAID_SCHEDULE, catalogueToCobblemon } from '@singularity/pmd-contracts';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { FISHING_POOLS } from '../../fishing/config/fishing-pools.generated';
 import { wildlifeTiers } from '../../dungeon/lib/wildlife/wildlife-tiers';
@@ -12,8 +12,12 @@ import { liveSpawnIndex } from '../spawn-finder/spawn-finder-data';
 import { SPECIES_NAMES_ES, SPECIES_NAMES_JA } from './species-names.generated';
 import { REGION_NAMES, gateClause, otherSourceShort, reachText, recruitText } from './spawn-index';
 import {
-    DEX_GENERATIONS, TIER_WORDS, floorsText, generationLabel, percentText, placeText, searchKey, searchSpecies, speciesOfGeneration,
+    DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchKey, searchSpecies,
+    speciesOfGeneration,
 } from './spawn-words';
+import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
+import { regionalForm, regionalFormNames } from './regional-forms';
 
 const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
 
@@ -205,5 +209,72 @@ describe('how to reach a dungeon', () => {
             { kind: 'rank', tier: 2 },
         ] })).toBe('(clearing Tiny Woods and clearing Mt. Steel) or reaching Bronze rank');
         expect(gateClause({ kind: 'all', of: [{ kind: 'beat', beat: 'a' }, { kind: 'beat', beat: 'b' }] })).toBe('a story event');
+    });
+});
+
+describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found nothing)', () => {
+    const names = regionalFormNames();
+
+    it('takes every Alola, Galar, Hisui and Paldea forme, never a Totem or a battle state', () => {
+        expect(names).toContain('Linoone-Galar');
+        expect(names).toContain('Tauros-Paldea-Combat');
+        expect(names).not.toContain('Raticate-Alola-Totem');
+        expect(names).not.toContain('Darmanitan-Galar-Zen');
+        expect(regionalForm('Tauros-Paldea-Combat')?.label).toBe('Paldean Tauros (Combat Breed)');
+        expect(regionalForm('Linoone')).toBeNull();
+    });
+
+    it('travels from Minecraft as itself, every one of them', () => {
+        for (const name of names) {
+            const id = pmdGenerations.get(9).species.get(name)!.id;
+            expect(catalogueToCobblemon(id)?.match, name).toBe('exact');
+        }
+    });
+
+    it('has no other way in: no spawn table, boss, raid, Pit, fishing pool or partner list names one', () => {
+        const named = new Set([
+            ...Object.values(DUNGEON_SPAWN_TABLES).flatMap(table => table.map(entry => entry.species)),
+            ...DUNGEON_REGISTRY.map(def => def.boss.species),
+            ...RAID_SCHEDULE.map(week => week.boss),
+            ...Object.values(FISHING_POOLS).flatMap(pool => pool.map(entry => entry.species)),
+            ...PARTNER_CANDIDATES,
+        ]);
+        for (const name of names) {
+            expect(named.has(name), name).toBe(false);
+            const row = index.speciesByName.get(name)!;
+            expect(row.regional?.label, name).toBe(regionalForm(name)!.label);
+            expect(row.other, name).toEqual([{ kind: 'travel' }]);
+            expect(row.otherShort).toEqual(['Travels here from Minecraft']);
+        }
+    });
+
+    it('is never what the Luminous Spring evolves a Pokémon into, and says so on the row', () => {
+        for (const species of pmdGenerations.get(9).species) {
+            for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();
+        }
+        expect(index.speciesByName.get('Vulpix-Alola')!.evolvesElsewhere).toEqual(['Ninetales-Alola']);
+        expect(index.speciesByName.get('Cubone')!.evolvesElsewhere).toEqual(['Marowak-Alola']);
+        // A forme the Spring offers as its base Pokémon is not a missing evolution.
+        expect(index.speciesByName.get('Espurr')!.evolvesElsewhere).toEqual([]);
+        expect(evolutionShort(index.speciesByName.get('Zigzagoon-Galar')!)).toEqual(['Into Linoone-Galar: not here yet']);
+        expect(evolutionShort(index.speciesByName.get('Linoone-Galar')!)).toEqual(['Into Obstagoon at level 35']);
+    });
+
+    it('is found the way players say it, and the way each language names it', () => {
+        for (const query of ['Galarian Linoone', 'galar linoone', 'Linoone-Galar', 'Linoone de Galar', 'マッスグマ（ガラル']) {
+            expect(searchSpecies(index, query)[0]?.name, query).toBe('Linoone-Galar');
+        }
+        expect(searchSpecies(index, 'Linoone').map(s => s.name)).toEqual(['Linoone', 'Linoone-Galar']);
+        const hoenn = speciesOfGeneration(index, DEX_GENERATIONS[2]).map(s => s.name);
+        expect(hoenn.indexOf('Linoone-Galar')).toBe(hoenn.indexOf('Linoone') + 1);
+    });
+});
+
+describe('how each Pokémon evolves, on its Pokédex row', () => {
+    it('says what it evolves from and into, and what each step takes', () => {
+        expect(evolutionShort(index.speciesByName.get('Haunter')!)).toEqual(['From Gastly at level 25', 'Into Gengar with a Link Cable']);
+        expect(evolutionShort(index.speciesByName.get('Golbat')!)).toContain('Into Crobat at IQ 200');
+        expect(evolutionShort(index.speciesByName.get('Eevee')!)).toContain('Into Sylveon with a Luminous Ribbon');
+        expect(evolutionShort(index.speciesByName.get('Farfetch’d')!)).toEqual([]);
     });
 });

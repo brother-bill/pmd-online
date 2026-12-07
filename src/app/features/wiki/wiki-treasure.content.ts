@@ -394,6 +394,70 @@ export const TRADE_VS_POST_TOPICS: readonly WikiTopic[] = [
     ] } },
 ];
 
+// ─── Trade and friendship evolutions ───
+
+/**
+ * How the main series evolves `to`, when that is a trade or friendship
+ * (@pkmn's `evoType`), in words; null for any other way.
+ */
+function tradeOrFriendship(to: string): string | null {
+    const evolved = dex().species.get(to);
+    if (evolved?.evoType === 'trade') {
+        if (evolved.evoItem) return `Trade, holding ${withArticle(evolved.evoItem)}`;
+        return evolved.evoCondition ? `Trade ${evolved.evoCondition}` : 'Trade';
+    }
+    if (evolved?.evoType === 'levelFriendship') {
+        return evolved.evoCondition ? `High friendship, ${evolved.evoCondition}` : 'High friendship';
+    }
+    return null;
+}
+
+/**
+ * Every evolution the main series does by trading or friendship, and what the
+ * Luminous Spring takes instead (Discord #chat, 2026-12-04 to 12-06: wrong
+ * answers for Haunter and the friendship evolutions spread there). Walked
+ * over every species' Spring edges (`evolutionTargets`), so a row is an
+ * evolution the game really has.
+ */
+export interface TradeFriendshipEvolution {
+    from: string;
+    to: string;
+    /** `Trade, holding a Metal Coat`, `High friendship, at night`. */
+    mainSeries: string;
+    /** `with a Link Cable`, `at IQ 200`: the Spring's condition. */
+    here: string;
+}
+
+export const TRADE_FRIENDSHIP_EVOLUTIONS: readonly TradeFriendshipEvolution[] = [...dex().species]
+    .filter(species => species.num > 0)
+    .flatMap(species => evolutionTargets(species.name).flatMap(({ toSpecies }): TradeFriendshipEvolution[] => {
+        const mainSeries = tradeOrFriendship(toSpecies);
+        return mainSeries
+            ? [{ from: species.name, to: toSpecies, mainSeries, here: stepCondition(species.name, toSpecies) ?? '' }]
+            : [];
+    }))
+    .sort((a, b) => (dex().species.get(a.from)?.num ?? 0) - (dex().species.get(b.from)?.num ?? 0) || a.to.localeCompare(b.to));
+
+export const TRADE_FRIENDSHIP_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'Trade and friendship evolutions, and what they take here',
+    headings: ['Pokémon', 'Evolves into', 'In the main series', 'At the Luminous Spring'],
+    rows: TRADE_FRIENDSHIP_EVOLUTIONS.map(row => [row.from, row.to, row.mainSeries, sentenceCase(row.here)]),
+    rowArt: TRADE_FRIENDSHIP_EVOLUTIONS.map(row => [species(row.from)]),
+};
+
+/**
+ * One example of each way a trade or friendship evolution is met here, named
+ * because a registry cannot pick a good one; `wiki-treasure.content.spec.ts`
+ * holds each to the kind it stands for.
+ */
+export const TRADE_FRIENDSHIP_EXAMPLES = {
+    linkCable: ['Haunter', 'Gengar'],
+    heldItem: ['Onix', 'Steelix'],
+    friendship: ['Golbat', 'Crobat'],
+    ribbon: ['Woobat', 'Swoobat'],
+} as const;
+
 // ─── The sections ───
 
 export const EVOLUTION_SECTION: WikiSection = {
@@ -417,13 +481,21 @@ export const EVOLUTION_SECTION: WikiSection = {
     topics: [
         { title: 'The Luminous Spring', paragraphs: [
             'Pokémon evolve at the Luminous Spring in town, never in a dungeon. It lists every evolution your Pokémon can take now, and what the others still need.',
+            'Every Pokémon’s own evolution is in the Pokédex under Where Pokémon live: on its row, and on its card when you search for it.',
             'An item the evolution needs must be in your bag, not in Kangaskhan’s storage. The Spring uses it up.',
             'Evolving keeps your moves, experience and party slot, and a shiny stays shiny.',
         ], table: EVOLUTION_KIND_TABLE,
         more: { paragraphs: [
             `Only ${MOVE_EVOLUTIONS.length} evolutions need a move: ${listAnd(MOVE_EVOLUTIONS.map(evo => `${evo.from} (${evo.move}${evo.level ? `, from level ${evo.level}` : ''})`))}. No other evolution looks at moves.`,
         ] },
-        difference: 'Trade and friendship evolutions, and every evolution Explorers of Sky did not have that is not by level, take a Luminous Ribbon. Time of day, affection and trading never matter.' },
+        difference: 'Trading, friendship and the time of day never matter. A trade or friendship evolution takes something else instead: see the next topic. Any other evolution Explorers of Sky did not have that is not by level takes a Luminous Ribbon.',
+        links: [wikiSection('where-pokemon-live', 'Every Pokémon’s evolution: search it, or browse the Pokédex')] },
+        { title: 'Trade and friendship evolutions', paragraphs: [
+            `Nothing here needs a trade or friendship. ${sentenceCase(example(TRADE_FRIENDSHIP_EXAMPLES.linkCable))}: the Link Cable stands in for the trade.`,
+            `A trade that needed a held item takes that item: ${example(TRADE_FRIENDSHIP_EXAMPLES.heldItem)}.`,
+            `Friendship becomes IQ: ${example(TRADE_FRIENDSHIP_EXAMPLES.friendship)}. Feed it Gummis to raise its IQ.`,
+            `A later Pokémon’s trade or friendship evolution takes a Luminous Ribbon: ${example(TRADE_FRIENDSHIP_EXAMPLES.ribbon)}. So do a few older ones. The table lists every one.`,
+        ], table: TRADE_FRIENDSHIP_TABLE },
         { title: 'Eevee’s evolutions', paragraphs: [
             ...(SYLVEON ? [`Sylveon is the ${listAnd([...SYLVEON.types])} type, and it takes ${takes(SYLVEON.condition)}. Its moves play no part here, unlike the main series, where it needs a Fairy-type move.`] : []),
             ...(IQ_RIBBON_EEVEE.length > 0 ? [`${listAnd(IQ_RIBBON_EEVEE.map(evo => evo.species))} each evolve ${IQ_RIBBON_EEVEE[0].condition}, at any time of day. When more than one is open, you choose at the Spring.`] : []),
