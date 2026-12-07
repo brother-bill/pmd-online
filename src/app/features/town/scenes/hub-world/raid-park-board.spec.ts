@@ -181,3 +181,62 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         expect(hub['changeScene']).toHaveBeenCalledOnce();
     });
 });
+
+/**
+ * The other half of the dec7 report: home from Save & leave, a 500 Poké
+ * rescue thank-you notice came up where the resume prompt should have been.
+ * The board had deleted the raid's park, so the first thing left to own the
+ * screen was the thank-you. The square's entry runs the board FIRST, and a
+ * notice only ever follows it: after Later, or never when Resume leaves.
+ */
+describe('home with a parked raid: the board comes before any rescue thank-you', () => {
+    /** The square's real entry flow over `boardHub`, with the board answered by `answer`. */
+    function enteringHub(answer: (raid: PmdRunState) => unknown) {
+        const raid = parkedRaid();
+        const { hub } = boardHub([raid]);
+        const order: string[] = [];
+        let active = true;
+        let running = false;
+        Object.assign(hub, {
+            scene: { isActive: () => active },
+            run: { isActive: () => running },
+            mapPreview: { active: () => false },
+            homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => 'none' },
+            crashReports: { reportRejection: () => () => undefined },
+            dialogService: {
+                open: (_component: unknown, config: { data: { rows: ExpeditionRow[] } }) => {
+                    order.push(`board:${config.data.rows.map(row => row.name ?? row.state.dungeonId).join(',')}`);
+                    return { closed: of(answer(raid)) };
+                },
+            },
+            launchFrozenRaid: vi.fn(async () => {
+                order.push('resume');
+                running = true;
+            }),
+            rescueThanks: {
+                recoverSends: async () => {},
+                receivePending: async () => [{ fromName: 'Ash', teamName: 'Team Go', gift: { kind: 'poke', amount: 500 } }],
+                announce: async () => {
+                    order.push('thanks');
+                    // Nothing after the thank-you is this spec's business.
+                    active = false;
+                },
+            },
+        });
+        (hub['save'] as unknown as Record<string, unknown>)['ensureCampLedger'] = async () => {};
+        const enter = () => (HubWorldScene.prototype['performHubEntryFlow'] as (this: unknown) => Promise<void>).call(hub);
+        return { order, enter };
+    }
+
+    it('Later: the raid row is on the board, and the thank-you follows it', async () => {
+        const { order, enter } = enteringHub(() => undefined);
+        await enter();
+        expect(order).toEqual(['board:Kyogre Raid', 'thanks']);
+    });
+
+    it('Resume: the raid is resumed and no thank-you is shown on the way out', async () => {
+        const { order, enter } = enteringHub(raid => ({ action: 'resume', state: raid }));
+        await enter();
+        expect(order).toEqual(['board:Kyogre Raid', 'resume']);
+    });
+});
