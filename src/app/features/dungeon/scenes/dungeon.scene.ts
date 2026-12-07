@@ -202,6 +202,8 @@ import {
     initialExpeditionResults,
     missionCredits,
     shopTheftRpPenalty,
+    isRaidKick,
+    RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
 import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -6211,7 +6213,15 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/persist-leader'),
         );
         const def = this.run.dungeon();
-        const endReason = this.dungeonTurnStore.endReason();
+        // A raid the wind kicked the team out of settles as a walk-out, never
+        // with the faint penalty (`isRaidKick`, owner dec7 2026-12-06). A
+        // Rest (Save & leave) never reaches here: it parks the run whole.
+        const raidKick = isRaidKick(
+            this.dungeonTurnStore.endReason(),
+            this.dungeonTurnStore.endCause(),
+            () => this.run.isRaid(),
+        );
+        const endReason = raidKick ? 'escape' : this.dungeonTurnStore.endReason();
         // Settle held wares before an SOS can snapshot the run. A rescued
         // team still carries the theft into its eventual live exit; an
         // abandoned collapse remains exempt from the rank penalty below.
@@ -6227,6 +6237,7 @@ export class DungeonScene extends BaseScene {
         // BEFORE the hub transition so it never races the hub's own
         // dialog queue (expedition board, story cutscenes)
         const results = initialExpeditionResults(def, this.run.isPit(), this.nameText);
+        if (raidKick) results.headingKey = RAID_KICK_HEADING_KEY;
         // "How the dungeon was cleared": party end-state, captured
         // BEFORE cleanupTurnSystem tears the entities down
         results.party = this.collectPartySummary();

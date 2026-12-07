@@ -537,8 +537,10 @@ Built the same day (`set-out-dialog/**`, `overlays/world-map/gate-map.component.
 5. **Emblem**: a 16×16 pixel signpost (inline SVG, crispEdges, drawn at 32px)
    replaces the compass, centered in the header.
 6. **No focus hijack**: choosing a place marks it (gold edge, Back appears)
-   and leaves focus on the row; activating the chosen row again (A, Enter,
-   a click) enters, guarded by `guardConfirm`. Under the recommended level,
+   and leaves focus on the row. Activating the chosen row again (A, Enter,
+   a click) does nothing: the footer's Enter! is the only way in (owner
+   2026-12-06, after players double-clicked a place to read it and set out
+   unprepared). Under the recommended level,
    Enter asks in `DialogService.confirm({ defaultTo: 'cancel' })`, the old
    focus-on-Back rule kept only inside that question. The only focus moves
    left are where the focused element disappears (a phone's detail page, a

@@ -13,6 +13,9 @@ import {
 } from '../../../../shared/lib/input/virtual-pad';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
 import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
@@ -24,9 +27,10 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
  *  - virtual-pad.ts → polled by Phaser gameplay via activeGamepad()
  *  - LibGamepadService.setVirtual* → event stream for menus/dialogs/HUD
  *
- * The stick additionally synthesizes d-pad presses (with hysteresis) into
+ * The stick additionally synthesizes d-pad steps (with hysteresis) into
  * the UI world only, so flicking it scrolls menus — hardware sticks don't
- * do that, but on touch there's no separate d-pad to fall back to.
+ * do that, but on touch there's no separate d-pad to fall back to. They are
+ * taps on a touch pace of their own, not a held d-pad (`syncMenuDpad`).
  *
  * Layout is pure CSS: portrait = an opaque deck in normal flow below the
  * canvas (phaser-game.component.scss gives it the remaining height);
@@ -161,12 +165,20 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                         [style.grid-area]="btn.key"
                         [attr.aria-label]="btn.aria"
                         [class.pressed]="held().has(btn.index)"
+                        [class.captioned]="btn.key === 'y' && yHoldsToTurn()"
                         (pointerdown)="press($event, btn.index)"
                         (pointerup)="release($event, btn.index)"
                         (pointercancel)="release($event, btn.index)"
                         (lostpointercapture)="release($event, btn.index)"
                     >
                         {{ btn.label }}
+                        <!-- On a floor, Y says what it does: HOLD it to turn
+                             in place (a tap only turns to the next foe, and
+                             with none in sight seemed to do nothing). Its
+                             name already says so; this is the sighted half. -->
+                        @if (btn.key === 'y' && yHoldsToTurn()) {
+                            <span class="face-caption" aria-hidden="true">{{ yCaption() }}</span>
+                        }
                     </button>
                 }
             </div>
@@ -230,6 +242,25 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                 width: var(--face-size, 60px);
                 height: var(--face-size, 60px);
                 font-size: max(16px, calc(16px * var(--ui-magnification, 3)));
+            }
+
+            /* The caption stacks under the letter. Both are held to the
+               button's own size, which is a thumb's and does not magnify,
+               so the pair still fits at the 2x text size. */
+            .face.captioned {
+                flex-direction: column;
+                gap: 0.1em;
+                font-size: min(max(16px, calc(16px * var(--ui-magnification, 3))), calc(var(--face-size, 60px) * 0.4));
+                line-height: 1;
+            }
+
+            .face-caption {
+                max-width: 86%;
+                font-size: min(max(8px, calc(8px * var(--ui-magnification, 3))), calc(var(--face-size, 60px) * 0.17));
+                font-weight: 600;
+                line-height: 1.05;
+                text-align: center;
+                overflow-wrap: anywhere;
             }
 
             .face-a { border-color: rgba(110, 220, 130, 0.6); }
@@ -517,6 +548,30 @@ export class TouchControlsComponent {
         { index: LibGamepadButton.A, key: 'a', label: 'A', aria: this.trans.instant('touch_controls.a') },
     ] as const;
 
+    private readonly dungeon = inject(DungeonTurnStore);
+    private readonly dialogs = inject(DialogService);
+    /**
+     * Y is face in place (`FACE_IN_PLACE_BUTTON`) while the player walks a
+     * floor: hold it and the stick turns the leader without a step. A tap
+     * turns to the next foe in sight and lets go, so with none in sight it
+     * seemed to do nothing ("Y in a dungeon only looks around", player
+     * report 2026-12-05, #5850). The button says HOLD while that is what it
+     * does, and nowhere else: off a floor, and in the ground menu, the move
+     * wheel, HUD focus, a cutscene or a dialog, Y means something else.
+     */
+    protected readonly yHoldsToTurn = computed(
+        () =>
+            this.dungeon.dungeonActive() &&
+            !this.dungeon.groundMenuOpen() &&
+            !this.dungeon.moveWheelOpen() &&
+            !this.dungeon.hudFocusActive() &&
+            !this.dungeon.cutsceneActive() &&
+            !this.dialogs.hasOpenDialogs(),
+    );
+    protected yCaption(): string {
+        return this.trans.instant('touch_controls.y_hold_turn');
+    }
+
     /** Knob offset in px from the base center. */
     protected readonly knob = signal({ x: 0, y: 0 });
     protected readonly stickEngaged = signal(false);
@@ -545,6 +600,8 @@ export class TouchControlsComponent {
     /** Touch identifiers that began on the canvas inside the zone (see onTouch). */
     private readonly stickTouches = new Set<number>();
     private menuDpad: number | null = null;
+    /** The menu d-pad's pending first repeat, then the repeat itself (see syncMenuDpad). */
+    private menuRepeat: ReturnType<typeof setTimeout> | null = null;
     private readonly heldButtons = new Set<number>();
     /**
      * The buttons held down, for the pressed look. It follows what the
@@ -573,7 +630,7 @@ export class TouchControlsComponent {
             for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
             for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
             for (const button of [...this.heldButtons]) this.setButton(button, false);
-            this.updateStick(0, 0);
+            this.updateStick(0, 0); // also ends a running menu repeat
             setVirtualPadEnabled(false);
         });
     }
@@ -774,6 +831,14 @@ export class TouchControlsComponent {
      * release at 0.35 so the boundary doesn't chatter). UI world only —
      * gameplay already reads the analog axes, feeding it d-pad presses too
      * would be redundant.
+     *
+     * Each step is a TAP of the virtual d-pad (press and release at once),
+     * never a held button: a held one ran ngx-ui's hold repeat (250ms, then
+     * every 250ms, the right pace for a real pad's d-pad), and a thumb
+     * resting on a stick with no edge to feel ran whole lists past the row
+     * it wanted (player reports 2026-12-05, #5850). So a push is one step,
+     * and only a push HELD past `BALANCE.touchMenuRepeat.delayMs` steps
+     * again, every `intervalMs`, until the thumb eases back or turns.
      */
     private syncMenuDpad(x: number, y: number): void {
         const PRESS = 0.5;
@@ -795,9 +860,28 @@ export class TouchControlsComponent {
         }
 
         if (next === this.menuDpad) return;
-        if (this.menuDpad !== null) this.gamepad.setVirtualButton(this.menuDpad, false);
-        if (next !== null) this.gamepad.setVirtualButton(next, true);
+        this.stopMenuRepeat();
         this.menuDpad = next;
+        if (next === null) return;
+        this.tapMenuDpad(next);
+        const { delayMs, intervalMs } = BALANCE.touchMenuRepeat;
+        this.menuRepeat = setTimeout(() => {
+            this.tapMenuDpad(next);
+            this.menuRepeat = setInterval(() => this.tapMenuDpad(next), intervalMs);
+        }, delayMs);
+    }
+
+    private tapMenuDpad(button: number): void {
+        this.gamepad.setVirtualButton(button, true);
+        this.gamepad.setVirtualButton(button, false);
+    }
+
+    private stopMenuRepeat(): void {
+        if (this.menuRepeat === null) return;
+        // One handle: clearTimeout and clearInterval share the id space.
+        clearTimeout(this.menuRepeat);
+        clearInterval(this.menuRepeat);
+        this.menuRepeat = null;
     }
 }
 
