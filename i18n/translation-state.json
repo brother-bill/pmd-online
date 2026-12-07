@@ -11039,6 +11039,8 @@
         "story.settings.language.pending": ["c3732b8fcc5e506e","c3732b8fcc5e506e"],
         "story.settings.language.restart": ["09af1002abafb2da","09af1002abafb2da"],
         "story.settings.navHint": ["560a5e4da7b66725","560a5e4da7b66725"],
+        "story.settings.tabs.help": ["b79cac926e0b2e34","b79cac926e0b2e34"],
+        "story.settings.tabs.label": ["e26d51d36781ba17","e26d51d36781ba17"],
         "story.settings.version.label": ["dd167905de0defca","dd167905de0defca"],
         "story.settings.version.revision": ["3b07cc9ffc13183e","3b07cc9ffc13183e"],
         "story.settings.version.revisionSingularity": ["9ae49acca67f827a","9ae49acca67f827a"],

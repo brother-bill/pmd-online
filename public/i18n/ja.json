@@ -5992,6 +5992,10 @@
                     "value": "{{px}}ピクセル"
                 },
                 "title": "ビデオ"
+            },
+            "tabs": {
+                "label": "設定のこうもく",
+                "help": "ヘルプ"
             }
         },
         "issueReport": {

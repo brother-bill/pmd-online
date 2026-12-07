@@ -7730,6 +7730,10 @@
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms"
+            },
+            "tabs": {
+                "label": "Settings sections",
+                "help": "Help"
             }
         },
         "issueReport": {
