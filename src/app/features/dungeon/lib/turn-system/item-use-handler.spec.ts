@@ -563,7 +563,9 @@ describe('room-targeted orbs', () => {
             const first = hallway ? enemy('first', 12, 3) : enemy('first', 1, 1);
             const second = hallway ? enemy('second', 11, 3) : enemy('second', 4, 3);
             const outside = hallway ? enemy('outside', 13, 3) : enemy('outside', 7, 3);
-            const boundary = hallway ? enemy('boundary', 9, 3) : enemy('boundary', 6, 3);
+            // From the hallway, a room tile 3 steps away (EoS reaches room
+            // tiles inside the 2-tile pocket: the next test).
+            const boundary = hallway ? enemy('boundary', 7, 3) : enemy('boundary', 6, 3);
             const { handler, context, store } = makeHandler([item], user);
             context.isWalkable = ({ x, y }) =>
                 (x >= 1 && x <= 18 && y === 3) ||
@@ -597,6 +599,20 @@ describe('room-targeted orbs', () => {
             }
         });
     }
+
+    it('from a hallway, reaches a foe just inside the room at its mouth (EoS: within 2 tiles)', async () => {
+        const user = makeEntity();
+        user.position = { x: 10, y: 3 };
+        const mouth = enemy('mouth', 9, 3); // room 1, one step from the corridor
+        const { handler, context } = makeHandler(['totter_orb'], user);
+        context.isWalkable = ({ x, y }) => (x >= 1 && x <= 18 && y === 3) || (y >= 1 && y <= 5 && x >= 7 && x <= 9);
+        context.getRoomIndex = ({ x }) => (x >= 7 && x <= 9 ? 1 : 0xff);
+        context.getAllEnemies = () => [mouth];
+        context.reportEnemyItemEffect = vi.fn();
+
+        expect(await handler.useItem('totter_orb', user, context)).toBe(true);
+        expect(hasStatus(mouth, 'confusion')).toBe(true);
+    });
 
     it('spends a Totter Orb with no local foes and reports no effect', async () => {
         const user = makeEntity();
