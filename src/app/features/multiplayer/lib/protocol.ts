@@ -71,6 +71,7 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export interface GridPos {
@@ -1097,6 +1098,20 @@ export type FloorEventBody =
      */
     | { kind: 'windEjected' }
     /**
+     * The floor's weather, as the floor host has it now (`SharedFloorWeather`):
+     * the sky its arrival settled on (the seeded roll, overridden by the
+     * weather abilities of every team on the floor and the enemies), a
+     * weather move's, a Defog's clear, the end of a sky's turns. Host-only:
+     * every other screen takes the floor's sky from here instead of working
+     * it out, because the abilities that decide it belong to teams no one
+     * screen holds. `announce` asks the screens to say it in the log (an
+     * arrival, an ability); a move's sky is already said by its replay, and
+     * an ending is silent, as it is solo. The reducer keeps it as
+     * `FloorSimState.weather`, so a snapshot carries it to a cold joiner and
+     * a migrated host inherits it.
+     */
+    | ({ kind: 'weatherSet'; announce?: true } & SharedFloorWeather)
+    /**
      * A wall on this floor is open ground now (the `breakWall` intent).
      * `by` is the peer whose report the host ordered. The host does not know
      * terrain and does not pretend to: the breaker's client checked it. The
@@ -1218,6 +1233,20 @@ export type FloorEventBody =
      * leave it out and older guests ignore it.
      */
     | { kind: 'stateHash'; hash: number; round?: number };
+
+/** The skies a floor can hold (the store's `WeatherType`); clear is `null`. */
+export const FLOOR_WEATHERS: readonly DungeonWeather[] = ['sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog'];
+
+/**
+ * A floor's weather as its host set it (`weatherSet`). `type` null is a clear
+ * sky. `turns` is what the sky had left at `round` (the shared round when the
+ * host set it), so a client taking it later counts down the rounds since.
+ */
+export interface SharedFloorWeather {
+    type: DungeonWeather | null;
+    turns: number;
+    round: number;
+}
 
 export interface FloorEvent {
     seq: number;

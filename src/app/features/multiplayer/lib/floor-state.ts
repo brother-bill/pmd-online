@@ -1,4 +1,4 @@
-import type { FloorEvent, GridPos, ReplicatedHit } from './protocol';
+import type { FloorEvent, GridPos, ReplicatedHit, SharedFloorWeather } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
@@ -365,6 +365,16 @@ export interface FloorSimState {
      * inherit it.
      */
     brokenWalls?: string[];
+    /**
+     * The floor's weather as the floor host last set it (`weatherSet`). The
+     * host is the one screen that can resolve it: the weather abilities that
+     * decide an arrival's sky belong to every team on the floor, and only the
+     * host hears them all. ABSENT until the host has settled this floor's sky
+     * (and on an older host's floor), so `floorStateHash` mixes it only when
+     * present. Snapshots carry it, so a cold joiner and a resync take the sky
+     * with the floor, and a migrated host goes on from it.
+     */
+    weather?: SharedFloorWeather;
 }
 
 export function initialFloorState(
@@ -1484,6 +1494,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'weatherSet':
+            return {
+                ...next,
+                weather: { type: body.type, turns: body.turns, round: body.round },
+            };
+
         case 'wallBroken': {
             // Naturally idempotent: a wall already open stays open, and the
             // repeat still consumes its seq (applied above) so the stream
@@ -1864,6 +1880,16 @@ export function floorStateHash(
     if (state.brokenWalls !== undefined && state.brokenWalls.length > 0) {
         mix(0x77616c6c ^ state.brokenWalls.length);
         for (const key of [...state.brokenWalls].sort()) mixText(key);
+    }
+    // The sky has to agree: rain on one screen and sun on the other is a
+    // floor whose every Fire and Water hit lands differently. Mixed only once
+    // the host has set it (the `scene` rule), so an older host's floor hashes
+    // the bytes it always did. A tag first, as above.
+    if (state.weather !== undefined) {
+        mix(0x77747872);
+        mixText(state.weather.type ?? 'clear');
+        mix(state.weather.turns);
+        mix(state.weather.round);
     }
     for (const peerId of Object.keys(state.intentSeen ?? {}).sort()) {
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
