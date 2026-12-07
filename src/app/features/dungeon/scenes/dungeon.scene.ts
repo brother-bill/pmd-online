@@ -1348,10 +1348,7 @@ export class DungeonScene extends BaseScene {
      * Player stats/moves carried across floor rebuilds (stages reset per
      * floor; a leader switch's `board` keeps them, `statsAfterRebuild`).
      */
-    private carryOver?: PartyCarry & {
-        /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
-        moveLinks?: boolean[];
-    };
+    private carryOver?: PartyCarry;
     /**
      * Turns already spent on THIS floor, waiting for the engine being built
      * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
@@ -3527,19 +3524,33 @@ export class DungeonScene extends BaseScene {
         // roster entry. Normalised on the way in, so a save whose moveset has
         // since shrunk (or a `maxLinkedMoves` the owner has turned down)
         // arrives as a legal chain rather than an index into nothing.
-        // In the Pit the leader fights with a COPY's moves, and a leader
-        // switch hands back the REAL roster entry (`promoteInRoster`) with a
-        // carry that holds no links: its roster links reach the copy only
-        // when the copy's moves are the roster's own (`runCopyMoveLinks`).
+        // In the Pit the leader fights with a COPY's moves: its roster
+        // links reach the copy only when the copy's moves are the roster's
+        // own (`runCopyMoveLinks`).
+        // Every party member holds its OWN links (owner, 2026-12-06), so a
+        // leader switch moves nothing: each member's carry holds the links
+        // it stood with (`captureCarryOver`), and `repointPartyCarry` trades
+        // the carries, links and all, between the two roles.
         const entryLinks = this.leaderEntry && this.run.isPit()
             ? runCopyMoveLinks(this.leaderEntry, adapter.moves)
             : this.leaderEntry?.moveLinks;
-        this.turnEngine.playerMoveLinks = normalizeMoveLinks(
-            adapter.moves,
-            carriedMoveLinks ?? entryLinks,
+        this.turnEngine.setMoveLinks(
+            adapter.id,
+            normalizeMoveLinks(adapter.moves, carriedMoveLinks ?? entryLinks),
         );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
+        }
+        // A partner's links: its carry's across a rebuild, else its roster
+        // entry's, which for a Pit or dojo body is the copy's own
+        // (`pitCopyOf` already cleared them when the moveset was rebuilt).
+        for (const ally of this.entityGrid.getAllAllies()) {
+            const entry = this.allyRoster.get(ally.id);
+            if (!entry) continue;
+            this.turnEngine.setMoveLinks(
+                ally.id,
+                normalizeMoveLinks(ally.moves, this.allyCarry.get(ally.id)?.moveLinks ?? entry.moveLinks),
+            );
         }
         // Belly is per client and no wire carries it: in a party run the
         // rested bonus is this player's own (doc 58 §4.2)
@@ -5884,15 +5895,18 @@ export class DungeonScene extends BaseScene {
         // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
         // the flags and re-validates the ask. Arranging a chain costs no
         // turn, so nothing is submitted to the action service here.
-        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index }) => {
-            this.turnEngine?.toggleMoveLink(index);
+        // A partner's links are arranged the same way (owner 2026-12-06):
+        // the ask names it, and no name means the leader.
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) => {
+            this.turnEngine?.toggleMoveLink(index, memberId ?? this.playerAdapter?.id);
         });
 
         // Reordering (owner 2026-12-04): the same split, and free the same
         // way. The quick-attack binding follows slot 1, as on floor entry.
-        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step }) => {
-            const landed = this.turnEngine?.moveMoveSlot(index, step) ?? null;
-            if (landed === null) return;
+        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) => {
+            const leaderId = this.playerAdapter?.id;
+            const landed = this.turnEngine?.moveMoveSlot(index, step, memberId ?? leaderId) ?? null;
+            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
             if (this.playerAdapter && this.player) {
                 this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             }
@@ -7175,7 +7189,8 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) throw new Error('Tutorial ally has no owned roster entry');
             members.push({ id: ally.id, level: bankedLevel(ally.stats), xp: ally.stats.xp ?? 0,
-                moves: [...ally.moves], pp: this.turnEngine.getPpSnapshot(ally.id) });
+                moves: [...ally.moves], pp: this.turnEngine.getPpSnapshot(ally.id),
+                moveLinks: this.turnEngine.getMoveLinks(ally.id) });
         }
         return { id: crypto.randomUUID(), runInstanceId: this.run.runInstanceId(),
             money: this.dungeonTurnStore.runMoney(), members,
@@ -8790,6 +8805,9 @@ export class DungeonScene extends BaseScene {
                     stats: { ...ally.stats },
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
+                    // Its own links (doc 30 §1.6): a partner's chain, and the
+                    // old leader's after a switch, survive the rebuild.
+                    moveLinks: this.turnEngine?.getMoveLinks(ally.id),
                 });
             }
         }
@@ -11418,6 +11436,8 @@ export class DungeonScene extends BaseScene {
                 level: ally.stats.level,
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
+                // A partner's copy keeps the links made on it this run too
+                ...(this.turnEngine ? { moveLinks: this.turnEngine.getMoveLinks(ally.id) } : {}),
                 heldItem: ally.heldItem ?? null,
             });
         }
@@ -13040,11 +13060,14 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
+            // A partner's links are its own and edited the same way
+            const moveLinks = this.turnEngine?.getMoveLinks(ally.id);
             writes.push([ally.id, {
                 level: bankedLevel(ally.stats),
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
                 ...(pp ? { pp } : {}),
+                ...(moveLinks ? { moveLinks } : {}),
             }]);
         }
         for (const [id, patch] of writes) {
@@ -13078,12 +13101,15 @@ export class DungeonScene extends BaseScene {
         if (!rosterId) return;
         const moves = [...entity.moves];
         const pp = this.turnEngine?.getPpSnapshot(entity.id);
-        // The leader's links are the engine's (they can be edited mid-run);
-        // an ally's are its roster row's, kept on their gaps by the in-place
-        // replace and trimmed by `normalizeMoveLinks`, as the relearner does.
-        const links = entity.id === this.playerAdapter?.id
-            ? this.turnEngine?.getMoveLinks()
-            : this.allyRoster.get(entity.id)?.moveLinks;
+        // Every member's links are the engine's (they can be edited
+        // mid-run), kept on their gaps by the in-place replace and trimmed
+        // by `normalizeMoveLinks`, as the relearner does. The roster row's
+        // stand in only when the floor has no engine.
+        const links = this.turnEngine
+            ? this.turnEngine.getMoveLinks(entity.id)
+            : entity.id === this.playerAdapter?.id
+              ? this.leaderEntry?.moveLinks
+              : this.allyRoster.get(entity.id)?.moveLinks;
         await this.saveService.updateRosterEntry(rosterId, {
             moves,
             moveLinks: normalizeMoveLinks(moves, links),
