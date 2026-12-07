@@ -90,6 +90,14 @@ export type WeatherType =
 
 export type DungeonEndReason = 'defeat' | 'clear' | 'escape';
 
+/**
+ * What ended a run when its reason alone does not say. `'wind'` is the floor
+ * clock's eject (doc 30 §1.3): a `'defeat'` the team was KICKED into, not a
+ * faint. Everywhere but a raid it settles as the collapse it always was; a
+ * raid kicked by it never pays the faint penalty (owner, dec7 2026-12-06).
+ */
+export type DungeonEndCause = 'wind';
+
 export interface WeatherState {
     type: WeatherType;
     remainingTurns: number;
@@ -166,6 +174,8 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     floorConditions: FloorConditionState[];
     endReason: DungeonEndReason | null;
+    /** Set with `endReason` (see `DungeonEndCause`); null for every other end. */
+    endCause: DungeonEndCause | null;
     fatalDamage: FatalDamage | null;
     defeatMessages: TurnMessage[];
     exploredTiles: string[];
@@ -352,6 +362,7 @@ const initialState: DungeonTurnState = {
     weather: null,
     floorConditions: [],
     endReason: null,
+    endCause: null,
     fatalDamage: null,
     defeatMessages: [],
     exploredTiles: [],
@@ -464,6 +475,7 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 floorConditions: [],
                 endReason: null,
+                endCause: null,
                 fatalDamage: null,
                 defeatMessages: [],
                 exploredTiles: [],
@@ -1181,12 +1193,12 @@ export const DungeonTurnStore = signalStore(
             if (ended.length > 0 || next.length > 0) patchState(store, { floorConditions: next });
             return ended;
         },
-        setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null) {
-            patchState(store, { endReason: reason, fatalDamage });
+        setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null, cause: DungeonEndCause | null = null) {
+            patchState(store, { endReason: reason, fatalDamage, endCause: cause });
         },
         /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
         resumeDungeon() {
-            patchState(store, { dungeonActive: true, endReason: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
+            patchState(store, { dungeonActive: true, endReason: null, endCause: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {

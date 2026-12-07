@@ -2108,7 +2108,8 @@
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week. The legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "2": "This week {{boss}} holds the summit.",
+                    "banked": "Everything you carried on that climb is waiting in storage, and the Poké you found is in your purse."
                 },
                 "none": {
                     "1": "No raid is scheduled right now. Check back soon!"
@@ -7730,6 +7731,10 @@
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms"
+            },
+            "tabs": {
+                "label": "Settings sections",
+                "help": "Help"
             }
         },
         "issueReport": {
@@ -9331,9 +9336,9 @@
                 "level": "Speed level {{level}}",
                 "half": "Acts every other turn.",
                 "normal": "Acts once per turn.",
-                "double": "Acts twice per turn: the extra turn is movement only.",
-                "triple": "Acts three times per turn: the extra turns are movement only.",
-                "quad": "Acts four times per turn: the extra turns are movement only."
+                "double": "Acts twice per turn, and either action can be an attack, an item or a step.",
+                "triple": "Acts three times per turn, and any of them can be an attack, an item or a step.",
+                "quad": "Acts four times per turn, and any of them can be an attack, an item or a step."
             },
             "modifiers": {
                 "none": "Nothing is affecting this Pokémon right now."
@@ -17344,6 +17349,7 @@
         "b": "B button: hold to run, or cancel",
         "x": "X button: interact or open menu",
         "y": "Y button: hold to aim without moving",
+        "y_hold_turn": "Hold: turn",
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
         "start": "Start button: toggle menu",
@@ -18482,7 +18488,8 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
-                "online": "Online"
+                "online": "Online",
+                "open_menu": "Open {{name}}'s menu"
             },
             "level_up": {
                 "title": "Level up!",
