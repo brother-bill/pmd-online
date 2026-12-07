@@ -1556,6 +1556,15 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 
 - All story/dialog text is i18n-keyed (`story.*` in `public/i18n/*.json`,
   en/es/ja) — never inline English in story flows.
+- **Every English string a player can read is translated or KNOWN** (owner,
+  2026-12-03). Two checks in `pnpm run lint` hold it: the ESLint rule
+  `pmd/no-hardcoded-text` for templates, and `scripts/english-literals.mjs`
+  for TypeScript literals, against `i18n/english-literals.json` (each file
+  allowed to hold English, with a count and the reason: internal, dev-only,
+  data-known, stays-english). New player text gets a key in all three packs;
+  text that never reaches a player gets its file's count raised with
+  `node scripts/english-literals.mjs --write` and a reason. Move names stay
+  English (owner); item, species, ability and IQ skill names are #5348.
 - The dungeon combat log is keyed too, under its own `dungeon.log.*`
   namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
   resolves it at RENDER time, which is what makes a language switch
