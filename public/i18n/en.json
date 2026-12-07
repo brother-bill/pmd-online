@@ -17601,6 +17601,7 @@
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
                 "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "escort-revived": "The escort is back on its feet. The mission goes on!",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
                 "complete": "Mission complete! Claim your reward at the bulletin board.",

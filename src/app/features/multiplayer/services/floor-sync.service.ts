@@ -384,6 +384,8 @@ export class FloorSyncService {
     onEscortMoved?: (escortId: string, to: GridPos, direction: string) => void;
     onEscortHpSet?: (escortId: string, hp: number) => void;
     onEscortDefeated?: (escortId: string) => void;
+    /** A Reviver Seed stood a defeated escort back up on the host (puppets only). */
+    onEscortRevived?: (escortId: string, hp: number) => void;
     /** Host only: apply a peer's reported damage to its local escort entity. */
     onEscortDamageIntent?: (escortId: string, damage: number, fromPeerId: string) => void;
 
@@ -1942,6 +1944,7 @@ export class FloorSyncService {
         this.onEscortMoved = undefined;
         this.onEscortHpSet = undefined;
         this.onEscortDefeated = undefined;
+        this.onEscortRevived = undefined;
         this.onEscortDamageIntent = undefined;
         this.state = null;
         this.host = null;
@@ -2869,6 +2872,20 @@ export class FloorSyncService {
         this.broadcastAndApply([this.host.defeatEscort(escortId)]);
     }
 
+    /**
+     * A Reviver Seed stood our engine's escort back up after its KO was
+     * already ordered (`hostDefeatEscort` runs as the hit resolves, the seed
+     * question after it): it is alive again for every peer and for the carry.
+     */
+    hostReviveEscort(escortId: string, hp: number): void {
+        if (!this.host || !this.state) return;
+        const escort = this.state.escorts?.[escortId];
+        if (!escort || hp <= 0) return;
+        // No KO ordered yet: the revive is just its new HP.
+        if (!escort.defeated) return this.hostSetEscortHp(escortId, hp);
+        this.broadcastAndApply([this.host.reviveEscort(escortId, Math.min(escort.maxHp, hp))]);
+    }
+
     /** Host snapshots the survivors before the current floor is rebuilt. */
     hostCarryEscorts(): void {
         if (!this.host || !this.state) return;
@@ -3670,6 +3687,9 @@ export class FloorSyncService {
         }
         if (event.body.kind === 'escortDefeated' && !this.host) {
             this.onEscortDefeated?.(event.body.escortId);
+        }
+        if (event.body.kind === 'escortRevived' && !this.host) {
+            this.onEscortRevived?.(event.body.escortId, event.body.hp);
         }
         // Everyone EXCEPT the reporter applies (the reporter's own combat
         // resolution already did — this includes the HOST when a puppet

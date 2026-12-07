@@ -17200,6 +17200,7 @@
                 "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
                 "deliver-left-in-bag": "{{name}} espera un {{item}}, pero tu bolsa iba demasiado llena para llevar el tuyo y se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
                 "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
+                "escort-revived": "¡La persona escoltada vuelve a estar en pie! La misión sigue adelante.",
                 "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
                 "outlaw-here": "Una presencia amenazante acecha en este piso... (SE BUSCA: {{target}})",
                 "complete": "¡Misión cumplida! Recoge tu recompensa en el tablón de anuncios.",

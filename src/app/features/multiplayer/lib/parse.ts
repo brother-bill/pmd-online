@@ -1482,6 +1482,12 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const escortId = id(raw['escortId']);
             return escortId?.startsWith('escort-') ? { kind: 'escortDefeated', escortId } : null;
         }
+        case 'escortRevived': {
+            const escortId = id(raw['escortId']);
+            const hp = int(raw['hp'], 1, Number.MAX_SAFE_INTEGER);
+            if (!escortId?.startsWith('escort-') || hp === null) return null;
+            return { kind: 'escortRevived', escortId, hp };
+        }
         case 'escortsCarried':
             return { kind: 'escortsCarried' };
         case 'enemyEffectSet': {

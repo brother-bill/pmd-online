@@ -847,6 +847,7 @@
         "dungeon.log.mission.escort-complete": ["fc1fe065c90d252b","fc1fe065c90d252b"],
         "dungeon.log.mission.escort-fallen": ["2b64432dab602826","2b64432dab602826"],
         "dungeon.log.mission.escort-offline-only": ["9314ef3de3ac6057","9314ef3de3ac6057"],
+        "dungeon.log.mission.escort-revived": ["2bcf5b5a89a1c455","2bcf5b5a89a1c455"],
         "dungeon.log.mission.escort-start": ["95b0de009f38bf22","95b0de009f38bf22"],
         "dungeon.log.mission.item-found": ["e5176cbf34459145","e5176cbf34459145"],
         "dungeon.log.mission.outlaw-defeated": ["1585ed629471b1fd","1585ed629471b1fd"],

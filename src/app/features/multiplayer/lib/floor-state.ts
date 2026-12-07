@@ -1062,6 +1062,12 @@ function applyHitsHp(state: FloorSimState, hits: readonly ReplicatedHit[]): Floo
     return next;
 }
 
+/** The escort's live state with the `defeated` mark dropped (absent, not false: the hash and snapshot see one shape). */
+function withoutDefeated(escort: EscortLiveState): EscortLiveState {
+    const { defeated: _defeated, ...alive } = escort;
+    return alive;
+}
+
 function withoutEscort(
     escorts: Record<string, EscortLiveState> | undefined,
     escortId: string,
@@ -1562,6 +1568,23 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     [body.escortId]: { ...escort, hp: 0, defeated: true },
                 },
                 carriedEscorts: withoutEscort(next.carriedEscorts, body.escortId),
+            };
+        }
+
+        case 'escortRevived': {
+            // Only a defeated escort comes back; the carry is taken at the
+            // stairs (`escortsCarried`), so a revived one is in it from then on.
+            const escort = next.escorts?.[body.escortId];
+            if (!escort?.defeated) return next;
+            return {
+                ...next,
+                escorts: {
+                    ...next.escorts,
+                    [body.escortId]: {
+                        ...withoutDefeated(escort),
+                        hp: Math.max(1, Math.min(escort.maxHp, body.hp)),
+                    },
+                },
             };
         }
 

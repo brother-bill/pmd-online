@@ -476,6 +476,13 @@ export class TurnEngine implements TurnEngineContext {
     /** Ask the player before spending a Reviver Seed on a fainted ALLY
      *  (doc 06 §3.4 amendment): resolves true to revive. Unset = never. */
     onConfirmAllyRevive?: (ally: DungeonEntity) => Promise<boolean>;
+    /**
+     * A Reviver Seed (the bag's, or the ally's own held one) stood a fainted
+     * ALLY back up. The faint was already announced (`ENTITY_DEFEATED` goes
+     * out as the hit lands, before the seed question), so whatever acted on
+     * it takes it back here: a mission escort is alive again (doc 05 §1).
+     */
+    onAllyRevived?: (ally: DungeonEntity) => void;
 
     onWildRecruit?: (recruit: {
         species: string;
@@ -4046,6 +4053,7 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(REVIVED, { item: def.name, name: who(ally) });
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
         this.store.syncEntities(this.snapshotEntities());
+        this.onAllyRevived?.(ally);
         return true;
     }
 
@@ -8250,6 +8258,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.applyRevive(defeated, seed.full);
                 this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());
+                this.onAllyRevived?.(defeated);
                 return;
             }
         }
