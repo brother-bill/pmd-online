@@ -2930,6 +2930,7 @@
                 "pending": "Registro del Gremio: quedan {{count}} por tramitar. Puedes seguir jugando con tus Pokémon igualmente. La próxima sincronización los tramitará.",
                 "pending_retry": "Registro del Gremio: quedan {{count}} por tramitar; próximo intento a las {{time}}. Puedes seguir jugando con tus Pokémon.",
                 "rate_limited": "El Registro del Gremio nos ha pedido que vayamos más despacio. Los sellos y las liberaciones pendientes esperarán su turno; puedes seguir jugando con tus Pokémon.",
+                "already_filed": "El Registro del Gremio ya tiene a otro Pokémon en el lugar de este, así que su registro pendiente se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },

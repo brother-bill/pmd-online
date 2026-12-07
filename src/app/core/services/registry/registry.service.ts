@@ -47,12 +47,14 @@ import {
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
 import { verifyAttestation } from '../../../shared/lib/registry/attestation';
+import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
 import type {
     PendingPrize,
     QueuedAcquisition,
     QueuedRegistration,
     QueuedRelease,
     RegistrationReceipt,
+    RegistrationRequest,
     SealMaterial,
     SealRefusal,
     SignedAttestation,
@@ -205,6 +207,45 @@ export interface RegistrationContext {
 }
 
 /**
+ * Story flag: this save's quiz starters and Partner that were never filed (or
+ * whose filing was given up on) have been queued with the register once
+ * (`fileOwedMints`). A story flag so a cloud restore does not sweep again.
+ */
+export const REGISTER_OWED_MINTS_FLAG = 'register.owed-mints-filed';
+
+/**
+ * The queue entry that files `entry` with the register, or null when the
+ * route can mint nothing on its line. A quiz starter and the Partner are
+ * filed as their line's quiz starter or partner candidate (`mintSpecies`):
+ * the roster id survives evolution, so one filed after the fact may have
+ * evolved since.
+ */
+function registrationFor(
+    entry: PmdRosterEntry,
+    origin: RosterOrigin,
+    context: RegistrationContext,
+): QueuedRegistration | null {
+    const route = origin === 'quiz' ? 'starter' : origin === 'partner' ? 'partner' : null;
+    const minted = route ? mintSpecies(entry.species, route) : null;
+    if (route && !minted) return null;
+    return {
+        idempotencyKey: newIdempotencyKey(),
+        queuedAt: new Date().toISOString(),
+        body: {
+            localId: entry.id,
+            species: minted?.species ?? entry.species,
+            dexNo: minted?.dexNo ?? entry.dexNo,
+            level: entry.level,
+            shiny: entry.shiny === true,
+            origin,
+            recruitedAt: entry.recruitedAt,
+            ...(context.nature ? { nature: context.nature } : {}),
+            ...(context.weekKey ? { weekKey: context.weekKey } : {}),
+        },
+    };
+}
+
+/**
  * Guild Register client (doc 28 — T7b).
  *
  * Three rules shape every method here, and they are why none of them
@@ -219,7 +260,11 @@ export interface RegistrationContext {
  *    every solo mode; it just cannot enter a battle against another player.
  * 3. ACQUISITION CONTEXT IS PERSISTED, NOT GUESSED ON REPLAY. The backend
  *    deduplicates mints by account + origin + nature/week (one partner),
- *    and releases by row id. Queue keys identify local writes.
+ *    and releases by row id. Queue keys identify local writes. A quiz
+ *    starter's nature is the one exception that is CHOSEN: a starter with
+ *    none of its own, or whose nature's row is another Pokémon, is filed
+ *    under the next nature that suits it, and the choice is persisted with
+ *    the queue entry before it is replayed (#5850, `starterMintNatures`).
  *
  * The sparring lobby that CONSUMES `attestation()`/`verifyPeerAttestation`
  * is T5b and is deliberately not built here.
@@ -531,45 +576,85 @@ export class RegistryService {
         // The backend only mints these origins. Local recruits remain playable
         // without a seal; do not invent a generic mint or queue a known 404.
         if (!this.isMintable(origin)) return entry;
-        const queued: QueuedRegistration = {
-            idempotencyKey: newIdempotencyKey(),
-            queuedAt: new Date().toISOString(),
-            body: {
-                localId: entry.id,
-                species: entry.species,
-                dexNo: entry.dexNo,
-                level: entry.level,
-                shiny: entry.shiny === true,
-                origin,
-                recruitedAt: entry.recruitedAt,
-                ...context,
-            },
-        };
+        const queued = registrationFor(entry, origin, context);
+        // Nothing on its line is a species the route can mint (Klefki).
+        if (!queued) return entry;
         // A direct write that the server permanently refused is queued all the
         // same: the roster entry is in hand, the register may simply be
         // mid-deploy, and the queue is what the offline promise is made of.
         // The DRAIN is where "forever" lives, so that is where a second
         // refusal retires it — see `drain()`.
-        const { receipt } = await this.postRegistration(queued);
+        const { receipt, body } = await this.postRegistration(queued);
         if (!receipt) {
-            await this.queueRegistration(queued);
+            await this.queueRegistration({ ...queued, body });
             return entry;
         }
         return (await this.applyReceipt(receipt, { origin, weekKey: context.weekKey })) ?? entry;
     }
 
+    /**
+     * Ask the register to mint one queued registration. `body` is the request
+     * as it stands after the ask, which the caller persists: a quiz starter
+     * may have been given its nature here, or moved on to the next one.
+     *
+     * A quiz starter is asked under its own nature first. When the register
+     * answers that nature with ANOTHER Pokémon (`'taken'`: its row for the
+     * nature is a different species, or a Pokémon already on the roster), the
+     * nature is recorded as taken and the next one that suits the species is
+     * asked (`starterMintNatures`), so a starter is never refused forever for
+     * a row it can never have. With none left, or for a Partner whose one row
+     * is another Pokémon, the write is retired.
+     */
     private async postRegistration(
         queued: QueuedRegistration,
-    ): Promise<{ verdict: WriteVerdict; receipt?: RegistrationReceipt }> {
-        const { origin, species, nature, weekKey } = queued.body;
-        const contextKey = `registration:${queued.body.localId}`;
-        if ((origin === 'quiz' && !nature) || (origin === 'raid' && !weekKey)) {
-            // Older queue entries did not store these facts. The current
-            // profile/week cannot reconstruct the acquisition that made them.
-            // No request is made, so this costs no drain budget either.
+    ): Promise<{ verdict: WriteVerdict; receipt?: RegistrationReceipt; body: RegistrationRequest }> {
+        let body = queued.body;
+        const contextKey = `registration:${body.localId}`;
+        if (body.origin === 'raid' && !body.weekKey) {
+            // Older queue entries did not store the week, and the current
+            // week cannot reconstruct the acquisition that made them. No
+            // request is made, so this costs no drain budget either.
             this.setFailure(contextKey, { key: 'story.register.sync.missing_context' });
-            return { verdict: 'skip' };
+            return { verdict: 'skip', body };
         }
+        for (;;) {
+            if (body.origin === 'quiz') {
+                const nature = await this.starterNature(body);
+                if (!nature) {
+                    this.setFailure(contextKey, { key: 'story.register.sync.already_filed' });
+                    return { verdict: 'drop', body };
+                }
+                if (body.nature !== nature) body = { ...body, nature };
+            }
+            const answer = await this.mint(body);
+            if (answer.verdict !== 'taken') {
+                if (answer.verdict === 'ok') this.setFailure(contextKey, null);
+                return { verdict: answer.verdict, receipt: answer.receipt, body };
+            }
+            if (body.origin !== 'quiz' || !body.nature) {
+                this.setFailure(contextKey, { key: 'story.register.sync.already_filed' });
+                return { verdict: 'drop', body };
+            }
+            body = { ...body, takenNatures: [...(body.takenNatures ?? []), body.nature] };
+            delete body.nature;
+        }
+    }
+
+    /**
+     * The nature a quiz starter is asked under next: its own (the queue's),
+     * then the profile's (a legacy queue entry from before the nature was
+     * stored is most likely the hero's), then any other that suits it.
+     */
+    private async starterNature(body: RegistrationRequest): Promise<string | null> {
+        const profileNature = body.nature ? null : (await this.save.getProfile()).quizNature;
+        return starterMintNatures(body.species, [body.nature, profileNature], body.takenNatures)[0] ?? null;
+    }
+
+    /** One mint request, and what its answer means for this registration. */
+    private async mint(
+        body: RegistrationRequest,
+    ): Promise<{ verdict: WriteVerdict | 'taken'; receipt?: RegistrationReceipt }> {
+        const { origin, species, nature, weekKey } = body;
         const path =
             origin === 'quiz'
                 ? '/pmd/registry/starter'
@@ -610,36 +695,34 @@ export class RegistryService {
         const pokemon = parsed.data.pokemon;
         // A replay may return a previous pick or a released/transferred row.
         // Never seal a different local Pokémon or resurrect a surrendered seal.
-        if (
-            !pokemon.id ||
-            pokemon.status !== 'active' ||
-            !['roster', 'vault'].includes(pokemon.holder) ||
-            pokemon.origin !== (origin === 'quiz' ? 'starter' : origin) ||
-            pokemon.species !== species ||
-            pokemon.dexNo !== queued.body.dexNo ||
-            pokemon.shiny !== queued.body.shiny
-        ) {
-            this.setFailure(path, { key: 'story.register.sync.invalid_response' });
-            return { verdict: 'retry' };
-        }
+        const answersThisOne =
+            !!pokemon.id &&
+            pokemon.status === 'active' &&
+            ['roster', 'vault'].includes(pokemon.holder) &&
+            pokemon.origin === (origin === 'quiz' ? 'starter' : origin) &&
+            pokemon.species === species &&
+            pokemon.dexNo === body.dexNo &&
+            pokemon.shiny === body.shiny;
+        // The row is already on the roster as ANOTHER Pokémon (a retake that
+        // scored the hero's nature again): adopting it would put two entries
+        // on one id (`adoptRegisteredId` refuses), and it is not this one's.
         const roster = await this.save.getRoster();
-        if (
-            pokemon.id !== queued.body.localId &&
+        const heldByAnother =
+            pokemon.id !== body.localId &&
             roster.some(row => row.id === pokemon.id) &&
-            roster.some(row => row.id === queued.body.localId)
-        ) {
-            this.setFailure(path, { key: 'story.register.sync.invalid_response' });
-            return { verdict: 'retry' };
+            roster.some(row => row.id === body.localId);
+        if (answersThisOne && !heldByAnother) {
+            return {
+                verdict: 'ok',
+                receipt: { localId: body.localId, id: pokemon.id, registeredAt: pokemon.createdAt },
+            };
         }
-        this.setFailure(contextKey, null);
-        return {
-            verdict: 'ok',
-            receipt: {
-                localId: queued.body.localId,
-                id: pokemon.id,
-                registeredAt: pokemon.createdAt,
-            },
-        };
+        // The register already holds a row for this acquisition (the nature,
+        // the slot's Partner, the week) and it is some other Pokémon. Asking
+        // again gets the same row every time.
+        if (parsed.data.alreadyMinted) return { verdict: 'taken' };
+        this.setFailure(path, { key: 'story.register.sync.invalid_response' });
+        return { verdict: 'retry' };
     }
 
     private isMintable(origin: RosterOrigin): boolean {
@@ -1101,6 +1184,7 @@ export class RegistryService {
      */
     private async drain(): Promise<void> {
         if (!this.auth.isSignedIn()) return;
+        await this.fileOwedMints();
         const records = await this.save.getTownRecords();
         this._pending.set(pendingCount(records));
 
@@ -1118,6 +1202,8 @@ export class RegistryService {
 
         /** Registrations this pass finished with — confirmed OR retired. */
         const settledMints: string[] = [];
+        /** Registrations kept, whose request changed (a starter's nature). */
+        const revisedMints = new Map<string, RegistrationRequest>();
         /** Redemptions this pass finished with — sealed, refused OR retired. */
         const settledAcquisitions: string[] = [];
         /** Releases this pass finished with — confirmed OR retired. */
@@ -1133,7 +1219,8 @@ export class RegistryService {
                 // `continue`, not `break`: the retirements above are still
                 // worth collecting from the rest of the queue.
                 if (pacing.halted) continue;
-                const { verdict, receipt } = await this.postRegistration(queued);
+                const { verdict, receipt, body } = await this.postRegistration(queued);
+                if (body !== queued.body) revisedMints.set(queued.idempotencyKey, body);
                 if (verdict === 'ok' && receipt) {
                     await this.applyReceipt(receipt, {
                         origin: queued.body.origin,
@@ -1184,7 +1271,10 @@ export class RegistryService {
                 const pendingRegistrations = dequeueAll(
                     current.pendingRegistrations,
                     settledMints,
-                );
+                ).map(queued => {
+                    const body = revisedMints.get(queued.idempotencyKey);
+                    return body ? { ...queued, body } : queued;
+                });
                 const pendingAcquisitions = dequeueAll(
                     current.pendingAcquisitions ?? [],
                     settledAcquisitions,
@@ -1192,6 +1282,7 @@ export class RegistryService {
                 const pendingReleases = dequeueAll(current.pendingReleases, settledReleases);
                 const changed =
                     settledMints.length > 0 ||
+                    revisedMints.size > 0 ||
                     settledAcquisitions.length > 0 ||
                     settledReleases.length > 0 ||
                     queuesDiffer(current.pendingRunReports, nextReports);
@@ -1213,6 +1304,55 @@ export class RegistryService {
                 };
             }),
         );
+    }
+
+    /**
+     * Once per save: queue every quiz starter and Partner on the roster that
+     * carries no seal and is not already queued (#5850, 2026-12-07). Until
+     * then a starter picked outside its verdict's pair was never filed, and
+     * one whose nature the register held for another Pokémon was given up
+     * on, while the Partner beside it was sealed. The flag goes on after the
+     * queue write, so a pass cut short sweeps again rather than never.
+     *
+     * Nothing is sent from here: the drain that follows files them, under the
+     * same budget as every other queued write.
+     */
+    private async fileOwedMints(): Promise<void> {
+        const profile = await this.save.getProfile();
+        if (profile.storyFlags[REGISTER_OWED_MINTS_FLAG] === true) return;
+        const [roster, records] = await Promise.all([this.save.getRoster(), this.save.getTownRecords()]);
+        const queuedIds = new Set(records.pendingRegistrations.map(queued => queued.body.localId));
+        const owed: QueuedRegistration[] = [];
+        for (const entry of roster) {
+            if (entry.registered || queuedIds.has(entry.id)) continue;
+            // A save from before origins were recorded knows its cast by id.
+            const origin: RosterOrigin | null =
+                entry.origin === 'quiz' || entry.id === profile.heroRosterId
+                    ? 'quiz'
+                    : entry.origin === 'partner' || entry.id === profile.partnerRosterId
+                    ? 'partner'
+                    : null;
+            if (!origin) continue;
+            const nature = origin === 'quiz' ? (await this.save.natureOf(entry)) ?? undefined : undefined;
+            const queued = registrationFor(entry, origin, { nature });
+            if (queued) owed.push(queued);
+        }
+        if (owed.length > 0) {
+            await this.save.mutateTownRecords(current => ({
+                patch: {
+                    pendingRegistrations: owed.reduce(
+                        (queue, queued) =>
+                            queue.some(q => q.body.localId === queued.body.localId) ? queue : enqueue(queue, queued),
+                        current.pendingRegistrations,
+                    ),
+                },
+                result: null,
+            }));
+        }
+        await this.save.mutateProfile(current => ({
+            patch: { storyFlags: { ...current.storyFlags, [REGISTER_OWED_MINTS_FLAG]: true } },
+            result: null,
+        }));
     }
 
     // ─── unclaimed raid prizes (doc 28 §4) ───

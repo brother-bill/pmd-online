@@ -87,6 +87,7 @@ import { keepTweensOffClockSteps } from '../../shared/lib/time/tween-clock';
 import { guardBackgroundSfx } from '../../shared/lib/audio/background-sfx';
 import { installDevicePixelCanvas } from '../../shared/lib/canvas-text/device-pixel-canvas';
 import { installCanvasTint } from '../../shared/lib/rendering/canvas-tint';
+import { installOrphanedFrameGuard, orphanedFrameReport } from '../../shared/lib/rendering/orphaned-frames';
 import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
@@ -443,6 +444,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
     private releaseCanvasTint?: () => void;
+    private releaseOrphanGuard?: () => void;
+    /** Orphaned-frame reports already sent this page, by scene and object type. */
+    private readonly orphansReported = new Set<string>();
     private releaseSfxGuard?: () => void;
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
@@ -478,6 +482,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.restoreTweenClock,
             this.releaseDevicePixels,
             this.releaseCanvasTint,
+            this.releaseOrphanGuard,
             this.releaseSfxGuard,
         ]) {
             release?.();
@@ -487,6 +492,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.restoreTweenClock = undefined;
         this.releaseDevicePixels = undefined;
         this.releaseCanvasTint = undefined;
+        this.releaseOrphanGuard = undefined;
         this.releaseSfxGuard = undefined;
     }
 
@@ -679,6 +685,18 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // frame: the black shadows and silhouettes, hit flashes, the stairs'
         // and the sides' colors (canvas-tint.ts; a no-op on WebGL)
         this.releaseCanvasTint = installCanvasTint(this.game);
+        // …and a texture removed while something still shows one of its
+        // frames leaves that object blank, never holding a dead frame that
+        // throws inside Phaser's step and stops the game for good (Sentry
+        // PMD-ONLINE-M, -N, -31; "frozen in town", dec7). A running scene's
+        // loss is still a fault in whatever freed the art: reported once per
+        // scene and object type a page (orphaned-frames.ts).
+        this.releaseOrphanGuard = installOrphanedFrameGuard(this.game, orphan => {
+            const report = orphanedFrameReport(orphan);
+            if (this.orphansReported.has(report.message)) return;
+            this.orphansReported.add(report.message);
+            this.crashReports.captureDegradation(report.where, report.message, report.tags);
+        });
         // …and a sprite whose art cannot be drawn falls back (base coat →
         // Substitute → placeholder) through the asset base every other load
         // uses, leaving one warning per distinct failure rather than a throw

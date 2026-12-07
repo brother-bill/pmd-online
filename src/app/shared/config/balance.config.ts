@@ -1190,6 +1190,20 @@ export const BALANCE = {
         rescueStandInItem: 'max_elixir',
     },
     /**
+     * The four vitamins (Protein, Iron, Calcium, Zinc) as floor loot
+     * (Discord pass 2026-12-06, #5821: "far rarer than Golden Seeds").
+     * Before, they came only out of a tier-1 deposit box: 4 of its 9 prizes,
+     * so one vitamin was a third of a Golden Seed's odds per item tile and
+     * needed a walk to Xatu. At weight 1 each is as common on a floor as a
+     * Golden Seed or a Life Seed (the other permanent-stat rows), and the
+     * four together four times as common. Floor loot leaves the tier-1 box
+     * pool by that pool's own rule (`depositBoxPrizes`). Changing it remaps
+     * every floor draw: bump `GENERATOR_VERSION` with it.
+     */
+    vitaminSupply: {
+        floorLootWeight: 1,
+    },
+    /**
      * How long an SOS stays on the board before api-time expires it
      * (`RESCUE_JOB_LIFETIME_MS`, 48 hours). The server does not send the
      * deadline yet, so this mirror is for SHOWING time left only: the
@@ -3938,6 +3952,23 @@ export const BALANCE = {
     trapSummonEnemiesSpring: false,
     trapPokemonEnemiesSpring: false,
     trapTriggerEnemiesSpring: false,
+    /**
+     * Does a WILD Pokémon's step spring any OTHER trap (every one but the
+     * three above, whose own flags decide)? `false` (Discord pass dec7,
+     * owner-approved 2026-12-06): Explorers of Sky's `TryTriggerTrap`
+     * (pmdsky-debug overlay29) does nothing when the stepper is on the
+     * trap's own team, and a floor's traps are the wild side's, so a wild
+     * Pokémon walks over every one of them. The Wonder Tile is not a trap
+     * and still works for whoever stands on it.
+     *
+     * Until then every other trap caught a wild Pokémon too (G1,
+     * 2026-09-14), and the Grudge Trap was the one that hurt: a wild
+     * Pokémon tripping it out of sight cursed every enemy on the floor, so
+     * the party's next knockouts emptied their moves' PP. `true` restores
+     * that rule (and `grudgeTrapRelativeToStepper` then decides who a wild
+     * stepper's Grudge curses).
+     */
+    trapEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
@@ -3956,6 +3987,9 @@ export const BALANCE = {
      *
      * `true` switches to the relative reading: the STEPPER's foes are cursed,
      * so an enemy springing it grudges your party instead.
+     *
+     * Only a wild stepper tells the two readings apart, and with
+     * `trapEnemiesSpring` off (shipped) no wild Pokémon springs it at all.
      */
     grudgeTrapRelativeToStepper: false,
     /**
