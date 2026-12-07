@@ -44,6 +44,12 @@ export interface CoopClient {
     rejoinOffered: () => boolean;
     /** This client's copy of the FIGHT enemy, when the client was built with one. */
     enemy: DungeonEntity | undefined;
+    /** Its copies of `opts.others`, in order. */
+    others: DungeonEntity[];
+    /** Every ordered `enemyDefeated` FloorSync handed this client to settle, as it was handed over. */
+    defeats: { enemyId: string; byPeerId: string; participants: readonly string[] }[];
+    /** The engine's store stand-in, for a spec that sets the weather. */
+    store: { tickWeather: ReturnType<typeof vi.fn>; turnNumber: () => number };
     /** The combat log, as the engine wrote it. */
     log: ReturnType<typeof vi.fn>;
     stop: () => Promise<void>;
@@ -76,13 +82,13 @@ export function coopClient(
     partner: string,
     policy: Policy,
     floor: { spawns: typeof SPAWNS; fight: typeof FIGHT } = { spawns: SPAWNS, fight: FIGHT },
-    opts: { enemy?: boolean } = {},
+    opts: { enemy?: boolean; others?: (typeof FIGHT)[] } = {},
 ): CoopClient {
     const { session, sync } = net.client(id);
     session.presence = [dungeonPresence(partner, 1)];
     sync.startFloor(1);
     sync.seedExpectedPeers(floor.spawns);
-    sync.seedFloorEnemies([floor.fight]);
+    sync.seedFloorEnemies([floor.fight, ...(opts.others ?? [])]);
 
     let active = true;
     let turns = 0;
@@ -134,9 +140,10 @@ export function coopClient(
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     const enemy = opts.enemy ? enemyCopy(floor.fight) : undefined;
+    const others = opts.enemy ? (opts.others ?? []).map(enemyCopy) : [];
     if (enemy) {
-        grid.add(enemy);
-        engine.setEnemies([enemy]);
+        for (const body of [enemy, ...others]) grid.add(body);
+        engine.setEnemies([enemy, ...others]);
     }
 
     // ── DungeonScene's wiring (dungeon.scene.ts, the `session.isActive()` block) ──
@@ -167,6 +174,16 @@ export function coopClient(
         if (e.ended) engine.endReplicatedEnemyStatuses(e.enemyId, e.ended);
     };
     engine.onEnemyStatusesEnded = (enemyId, statuses) => sync.hostEndEnemyStatuses(enemyId, statuses);
+    // `DungeonScene.takeTeammateKill` → `removeReplicatedEnemy`, without the
+    // EXP (`defeats` keeps the roster it would have paid) or the delayed faint.
+    const defeats: CoopClient['defeats'] = [];
+    sync.onEnemyDefeated = (enemyId, byPeerId, participants) => {
+        defeats.push({ enemyId, byPeerId, participants: [...participants] });
+        const body = engine.findEnemyBody(enemyId);
+        if (!body) return;
+        body.stats.hp = 0;
+        engine.removeEntity(body);
+    };
     sync.engineDiagnostics = () => engine.roundDiagnostics();
     // `DungeonScene.recoverFromDesync`: the prompt closes, the first desync
     // on a floor resyncs, anything after that offers the rejoin.
@@ -189,7 +206,8 @@ export function coopClient(
 
     const run = engine.run();
     return {
-        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs, enemy,
+        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs, enemy, others, defeats,
+        store,
         log: store.addMessage,
         rejoinOffered: () => rejoinOffered,
         ticks: () => turns,

@@ -62,7 +62,21 @@ export type OtherSource =
     | { readonly kind: 'raid' }
     | { readonly kind: 'pit'; readonly floor: number }
     | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
-    | { readonly kind: 'partner' };
+    | { readonly kind: 'partner' }
+    /** A regional form: it comes only from another game, keeping its form (`catalogueToCobblemon` is exact). */
+    | { readonly kind: 'travel' };
+
+/** The four regions with forms of their own, as the dex spells the forme. */
+export type FormRegion = 'Alola' | 'Galar' | 'Hisui' | 'Paldea';
+
+/** A regional form (`Linoone-Galar`): the region, its base species and its names in words. */
+export interface RegionalForm {
+    readonly region: FormRegion;
+    /** The base species, `Linoone`. */
+    readonly base: string;
+    /** As players say it: `Galarian Linoone`, `Paldean Tauros (Combat Breed)`. */
+    readonly label: string;
+}
 
 export interface SpeciesSpawns {
     /** As the dex spells it (`Mr. Mime`). */
@@ -78,6 +92,13 @@ export interface SpeciesSpawns {
     readonly recruit: RecruitInfo;
     /** Its family, when it evolves to or from anything. */
     readonly family: EvolutionLine | null;
+    /** Set for a regional form (`Linoone-Galar`), null for every other Pokémon. */
+    readonly regional: RegionalForm | null;
+    /**
+     * The regional forms the main series evolves it into and the Luminous
+     * Spring does not (Vulpix-Alola into Ninetales-Alola), by name.
+     */
+    readonly evolvesElsewhere: readonly string[];
     readonly other: readonly OtherSource[];
     /** `recruitText(recruit)`, said once here so the finder needs no recruit data. */
     readonly recruitLine: string;

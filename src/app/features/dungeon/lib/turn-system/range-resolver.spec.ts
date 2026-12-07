@@ -110,6 +110,44 @@ describe('RangeResolver targeting', () => {
         expect(targets.map(t => t.id)).toEqual(['near']);
     });
 
+    describe('room moves at a corridor mouth (EoS: within 2 tiles from a hallway, the room\'s bounds from a room)', () => {
+        // Columns 0..5 are a corridor (row 5), the room starts at column 6.
+        const HALLWAY = 0xff;
+        const roomIndex = (pos: { x: number; y: number }) => (pos.x >= 6 ? 1 : HALLWAY);
+
+        it('from the corridor, reaches a body standing just inside the room', () => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const mouth = makeEntity('mouth', 6, 5, 'enemy'); // 1 tile, a room tile
+            const inside = makeEntity('inside', 7, 6, 'enemy'); // 2 tiles, a room tile
+            const deep = makeEntity('deep', 8, 5, 'enemy'); // 3 tiles: out of the pocket
+            const context = makeContext([user, mouth, inside, deep], { roomIndex });
+
+            // Growl: room / enemy
+            const targets = RangeResolver.findTargetsInRange(user, 'Growl', context);
+            expect(targets.map(t => t.id).sort()).toEqual(['inside', 'mouth']);
+        });
+
+        it('from the corridor, never reaches a body 2 tiles away through the rock (doc 83 §5.2)', () => {
+            // A second corridor on row 3, row 4 solid rock between them.
+            const walls = [...Array(12).keys()].map(x => ({ x, y: 4 }));
+            const user = makeEntity('user', 3, 5, 'player');
+            const beyond = makeEntity('beyond', 3, 3, 'enemy');
+            const context = makeContext([user, beyond], { roomIndex: () => HALLWAY, walls });
+
+            expect(RangeResolver.findTargetsInRange(user, 'Growl', context)).toEqual([]);
+        });
+
+        it("from the room's edge, does not run on into the corridor", () => {
+            const user = makeEntity('user', 6, 5, 'player');
+            const corridor = makeEntity('corridor', 5, 5, 'enemy');
+            const room = makeEntity('room', 8, 5, 'enemy');
+            const context = makeContext([user, corridor, room], { roomIndex });
+
+            const targets = RangeResolver.findTargetsInRange(user, 'Growl', context);
+            expect(targets.map(t => t.id)).toEqual(['room']);
+        });
+    });
+
     it('corner cutting gates diagonal front attacks', () => {
         const user = makeEntity('user', 5, 5, 'player');
         user.direction = 'down-right';

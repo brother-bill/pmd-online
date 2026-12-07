@@ -119,8 +119,8 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
         why: 'Developer map browser re-rendering the map it is on.' },
     { file: 'features/town/services/story-stage/story-stage.service.ts', method: 'restart', count: 1,
         why: 'The story stage (the story browser, a scene ledger replay) re-running the scene it is on.' },
-    { file: 'core/scenes/base/base.scene.ts', method: 'transition', count: 1,
-        why: 'transitionToKey itself, after beginCurtain.' },
+    { file: 'core/scenes/base/base.scene.ts', method: 'start', count: 1,
+        why: 'transitionToKey itself (stop this scene, then start the target), after beginCurtain.' },
     { file: 'core/scenes/base/base.scene.ts', method: 'restart', count: 3,
         why: 'restartVisit (after beginCurtain), the curtain\'s Retry, and the test API rebuild.' },
     // three.js scenes, not Phaser handoffs: their hosts show their own loading state.
@@ -222,7 +222,10 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         vi.unstubAllGlobals();
     });
 
-    /** The doors these tests open: a fresh catalog a test fills with its own chunk. */
+    /** A registered scene that is neither running nor on its way in. */
+const idle = { sys: { isActive: () => false, isTransitioning: () => false, settings: {} } };
+
+/** The doors these tests open: a fresh catalog a test fills with its own chunk. */
     let catalog: SceneCatalog;
 
     function scene<T extends Room>(Kind: new (key: string) => T, key: string): T {
@@ -250,9 +253,10 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
             game: { scene: { getScene: (k: string) => ({ scene: { restart: (data?: object) => restarts.push({ key: k, data }) } }) } },
             scene: {
                 key,
-                transition: vi.fn(),
+                start: vi.fn(),
                 restart: vi.fn(),
-                manager: { getScene: () => ({}) },
+                // A target that is registered and not running: the handoff is made.
+                manager: { getScene: () => idle, moveAbove: () => {} },
             },
         });
         return made;
@@ -275,9 +279,9 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         // the square's plea opened the beach as the map browser's preview.
         const hub = scene(Room, Scenes.HubWorld);
         hub.go(Scenes.BeachIntro);
-        const transition = (hub as unknown as { scene: { transition: { mock: { calls: [{ data: unknown }][] } } } })
-            .scene.transition;
-        expect(transition.mock.calls[0][0].data).toEqual({});
+        const start = (hub as unknown as { scene: { start: { mock: { calls: [string, unknown][] } } } })
+            .scene.start;
+        expect(start.mock.calls[0]).toEqual([Scenes.BeachIntro, {}]);
         loading.retry();
         expect(restarts).toEqual([{ key: Scenes.BeachIntro, data: {} }]);
     });
@@ -321,7 +325,7 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
 
     it('Square → Dungeon: the curtain is down before the chunk is fetched, then the dungeon lifts it per floor', async () => {
         const hub = scene(Room, Scenes.HubWorld);
-        const transition = (hub as unknown as { scene: { transition: ReturnType<typeof vi.fn> } }).scene.transition;
+        const transition = (hub as unknown as { scene: { start: ReturnType<typeof vi.fn> } }).scene.start;
         // Phaser's registration is not this test's subject: the class lands
         // on a manager that already holds the key.
         Object.assign(hub.scene, { get: () => ({}) });
@@ -365,10 +369,12 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
     it('a handoff Phaser refuses takes its curtain back up, unless the target is still building', () => {
         const hub = scene(Room, Scenes.HubWorld);
         const plot = scene(Room, Scenes.Plot);
-        const refuse = (from: Room, live: Room) => Object.assign(from.scene, {
-            transition: () => false,
-            manager: { getScene: () => live },
-        });
+        // Refused the way Phaser's transition was: the target reads as on
+        // its way in already.
+        const refuse = (from: Room, live: Room) => {
+            Object.assign(live, { sys: { isActive: () => false, isTransitioning: () => true, settings: {} } });
+            Object.assign(from.scene, { manager: { getScene: () => live, moveAbove: () => {} } });
+        };
         refuse(hub, plot);
         hub.go(Scenes.Plot);
         expect(loading.curtain()).toBeNull();

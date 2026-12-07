@@ -13,7 +13,7 @@ describe('itemSources', () => {
         expect(sources.stallDungeons).toEqual(evolutionStallDungeons('common'));
         expect(sources.stallDungeons).toContain('crystal-crossing');
         expect(sources.boxes.map(box => box.boxId)).toEqual(['box_pretty']);
-        expect(sources.boxes[0]).toEqual({ boxId: 'box_pretty', tier: 2, onFloors: false, inChambers: true });
+        expect(sources.boxes[0]).toEqual({ boxId: 'box_pretty', tier: 2, onFloors: true, inChambers: true });
         expect(sources.floor).toBe(false);
         expect(sources.greenCounter).toBe(false);
     });

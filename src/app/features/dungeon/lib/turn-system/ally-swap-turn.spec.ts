@@ -19,7 +19,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
  * partner then took its own turn as well that round, although it had
  * already moved a tile. PMD's rule is that the swap is one action spending
  * the leader's turn AND the ally's: the swapped ally does not move, strike,
- * use an item or take a speed sub-round step until the next round. The
+ * use an item or take a speed sub-round action until its next one. The
  * real run loop drives every case here; only input and animation are fake.
  */
 
@@ -175,18 +175,33 @@ describe('TurnEngine: a swap with an ally spends both turns', () => {
         expect(recruit('second').asked).toEqual(['0:main']);
     });
 
-    it('a swap in a speed sub-round costs a fast ally its sub-round step AND its main turn', async () => {
+    it('a swap in a speed sub-round costs a fast ally that sub-round\'s action, and no more (EoS, #5790)', async () => {
         const { engine, recruit } = fixture({
             rounds: 2,
             leaderSpeed: 2,
-            // Speed prompt: the swap. Main prompt: a wait.
+            // Turn 0's sub-round: the swap. Everything after: waits.
             leader: [stepTo(2, 1)],
             allies: [{ id: 'partner', at: { x: 2, y: 1 }, speed: 2 }],
         });
 
         await engine.run();
 
-        expect(recruit('partner').asked).toEqual(['1:speed', '1:main']);
+        // Turn 0: the sub-round went on the swap, the normal round is its
+        // own. Turn 1: both of its actions.
+        expect(recruit('partner').asked).toEqual(['0:main', '1:main', '1:main']);
+    });
+
+    it('a normal-speed ally swapped in the leader\'s sub-round loses its normal turn instead', async () => {
+        const { engine, recruit } = fixture({
+            rounds: 2,
+            leaderSpeed: 2,
+            leader: [stepTo(2, 1)],
+            allies: [{ id: 'partner', at: { x: 2, y: 1 } }],
+        });
+
+        await engine.run();
+
+        expect(recruit('partner').asked).toEqual(['1:main']);
     });
 
     it('a round with no swap gives every ally its turn (the set does not leak)', async () => {

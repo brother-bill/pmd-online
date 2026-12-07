@@ -136,7 +136,7 @@ function fixture(opts: FixtureOptions = {}) {
 
     const from = { x: target.x - 1, y: target.y };
     const step: EntityAction = { type: 'move', direction: 'right', targetPosition: { ...target } };
-    let stepped = false;
+    let prompts = 0;
     const leader = {
         id: 'player',
         speciesName: 'Piplup',
@@ -149,15 +149,12 @@ function fixture(opts: FixtureOptions = {}) {
         isAlly: false,
         statuses: [] as { type: string; turnsLeft: number }[],
         setConfusionRedirect: vi.fn(),
-        waitForAction: (_engine: unknown, movementOnly = false) => {
-            // The step is taken once, at the site under test; every other
-            // prompt waits.
-            const here = opts.speed ? movementOnly : !movementOnly;
-            if (here && !stepped) {
-                stepped = true;
-                return Promise.resolve<EntityAction>(step);
-            }
-            return Promise.resolve<EntityAction>({ type: 'wait' });
+        waitForAction: () => {
+            // The step is the turn's first action, every later one a wait.
+            // At travel speed 2 that first prompt IS the speed sub-round
+            // (#5790: a full action there, down the same player phase).
+            prompts++;
+            return Promise.resolve<EntityAction>(prompts === 1 ? step : { type: 'wait' });
         },
         executeAction: () => Promise.resolve(),
         tickIdleWait: () => false,
@@ -213,7 +210,10 @@ function fixture(opts: FixtureOptions = {}) {
         return engine.onConfirmStairs;
     }
 
-    return { engine, state, store, leader, order, committed, run, answerStairs, turns: () => turns, bag: () => bag };
+    return {
+        engine, state, store, leader, order, committed, run, answerStairs,
+        turns: () => turns, bag: () => bag, prompts: () => prompts,
+    };
 }
 
 const SITES = [
@@ -272,6 +272,8 @@ for (const site of SITES) {
             expect(f.order).toContain('log:dungeon.log.stairs.stayed');
             expect(f.order).not.toContain('log:dungeon.log.tile.stairs-found');
             expect(f.turns(), 'the step spent the turn and the round ran out').toBe(1);
+            // At double speed the step was the sub-round's: the normal round still asked.
+            expect(f.prompts()).toBe(site.speed ? 2 : 1);
             expect(f.leader.position).toEqual(REAL_STAIRS);
         });
 

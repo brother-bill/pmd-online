@@ -243,6 +243,31 @@ describe('CombatResolver enemy damage tuning', () => {
     });
 });
 
+describe('CombatResolver Joy Ribbon (doc 06 §2)', () => {
+    beforeEach(() => {
+        setGameplayRng(() => PINNED_RANDOM);
+    });
+
+    it('turns the damage into that much EXP and says how much (#chat 2026-12-04)', () => {
+        const enemy = makeEntity({ id: 'enemy-1', speciesName: 'Rattata', position: { x: 1, y: 1 } });
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 2, y: 1 },
+            isPlayer: true,
+            heldItem: 'joy_ribbon',
+        });
+        player.stats.xp = 200;
+        const { context, messages } = makeContext([enemy, player]);
+
+        const [result] = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+
+        expect(result.damage).toBeGreaterThan(0);
+        expect(player.stats.xp).toBe(200 + result.damage);
+        expect(messages).toContain(`Pikachu's Joy Ribbon turned the pain into ${result.damage} EXP!`);
+    });
+});
+
 describe('CombatResolver mercy rule (BALANCE.minPlayerHpAfterFullHit)', () => {
     const tunable = BALANCE as { minPlayerHpAfterFullHit: number };
     // The shipped value, put back after every case — not a literal, which

@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -115,7 +116,18 @@ import {
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
-import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
+import {
+    readGateNoticesOnly,
+    readMoneyWarnSnoozedUntil,
+    shouldWarnCarriedMoney,
+    snoozeMoneyWarn,
+    writeGateNoticesOnly,
+} from './gate-prefs';
+import {
+    CarriedMoneyDialogComponent,
+    type CarriedMoneyWarningAnswer,
+    type CarriedMoneyWarningData,
+} from '../carried-money-dialog/carried-money-dialog.component';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
@@ -167,9 +179,11 @@ const PAD_VISIT = 'pmdSetOutVisit';
  * ## Selecting, choosing, entering
  *
  * Moving the list's cursor (or the map's) SELECTS: the detail follows it,
- * and Enter enters the selected place. Activating a row (A, Enter, a
- * click) CHOOSES it: the row is marked, Back appears, and B/Escape step
- * back to it instead of closing; activating the chosen row again enters. Neither moves focus (owner 2026-11-03:
+ * and the footer's Enter! enters the selected place. Activating a row (A,
+ * Enter, a click) CHOOSES it: the row is marked, Back appears, and
+ * B/Escape step back to it instead of closing. Activating the chosen row
+ * again does nothing: Enter! is the only way in, so a double-click to read
+ * a place never sets out (owner 2026-12-06). Neither moves focus (owner 2026-11-03:
  * "Moving focus … to the Enter button is not good accessibility"): Enter is
  * reached by Tab or the pad's walk like any control. The only focus moves
  * left are the ones where the focused element disappears (a phone's detail
@@ -1725,13 +1739,11 @@ export class SetOutDialogComponent {
         }
         if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
         if (row.kind === 'story-run' && row.blocked && !narrow) return;
-        // A second press on the chosen row enters: the pad's and the
-        // keyboard's two presses, with focus never leaving the row.
-        // (`guardConfirm` keeps the press that chose from also entering.)
-        if (this.armed() === item.id) {
-            void this.enter();
-            return;
-        }
+        // A second press on the chosen row does nothing: only Enter! sets
+        // out (owner 2026-12-06, the Discord pass: players double-clicked a
+        // place to read it and walked into the dungeon unprepared). The
+        // same for A, Enter and Space, so no input enters from the list.
+        if (this.armed() === item.id) return;
         this.arm(item.id);
     }
 
@@ -1837,7 +1849,35 @@ export class SetOutDialogComponent {
             });
             if (!go || this.info()?.result !== info.result) return;
         }
+        if (!(await this.carriedMoneyCleared(info.title))) return;
+        if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
+    }
+
+    /**
+     * The carried-Poké warning (owner 2026-12-06, split from #5850): above
+     * `BALANCE.dungeonMoneyWarnThreshold` the wallet goes in with the party
+     * and a collapse takes it, so Set Out says so, and that the dungeon's
+     * shops take it, unless "Don't show again for 24 hours" was ticked on
+     * this device. True to set out; a wallet that cannot be read is no
+     * reason to stop anyone.
+     */
+    private async carriedMoneyCleared(place: string): Promise<boolean> {
+        let money = 0;
+        try {
+            money = (await this.save.findProfile())?.money ?? 0;
+        } catch {
+            return true;
+        }
+        if (!shouldWarnCarriedMoney(money, Date.now(), readMoneyWarnSnoozedUntil())) return true;
+        const ref = this.dialogs.open<CarriedMoneyDialogComponent, CarriedMoneyWarningData, CarriedMoneyWarningAnswer>(
+            CarriedMoneyDialogComponent,
+            { data: { place, money }, role: 'alertdialog' },
+            { prompt: true },
+        );
+        const answer = await firstValueFrom(ref.closed);
+        if (answer?.snooze) snoozeMoneyWarn(Date.now());
+        return answer?.go === true;
     }
 
     /** Visit [region] (R2): only a region that has a map and is open gets here. */

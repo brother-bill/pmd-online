@@ -234,14 +234,15 @@ export interface EventMap {
     /**
      * A held item left its holder's hand in-dungeon: taken back into the bag
      * (ticket #3111, the mirror of `ITEM_GIVEN`), or used up by an Item
-     * Master ally (IQ). The scene persists the empty slot to the holder's
-     * roster entry. Without that the item would still be on the roster, and
+     * Master ally (IQ), or shaken loose onto the floor by a Trip Trap (an
+     * ally's hand; #5850). The scene persists the empty slot to the holder's
+     * roster entry (never in a dojo bout, whose entrants are copies). Without that the item would still be on the roster, and
      * every floor rebuild would hand it out again.
      */
     [AppEvents.ITEM_TAKEN]: {
         /** 'player' for the leader, otherwise the ally's roster id. */
         targetId: string;
-        /** The item that left the hand: into the bag, or eaten. */
+        /** The item that left the hand: into the bag, eaten, or dropped. */
         itemKey: string;
     };
     /**
