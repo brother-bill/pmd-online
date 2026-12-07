@@ -152,7 +152,7 @@ describe('party mesh — a member a teammate reaches and this device does not', 
         expect(meshLog()).toEqual([
             'open via=1 shared-relays=1',
             ...Array.from({ length: BALANCE.partyMeshRetryLimit }, (_, i) => `wait ${i + 1} via=1`),
-            expect.stringMatching(/^gave-up after \d+s$/),
+            expect.stringMatching(/^gave-up open=\d+s$/),
         ]);
         expect(session.meshGapGaveUp('peer-c')).toBe(true);
         // …and C is still listed: given up is not dropped.
@@ -162,7 +162,7 @@ describe('party mesh — a member a teammate reaches and this device does not', 
         net.link('peer-c');
         await play(BALANCE.partyPingProbeMs, true);
         expect(session.meshGaps()).toEqual([]);
-        expect(meshLog().at(-1)).toMatch(/^healed after \d+s attempts=3$/);
+        expect(meshLog().at(-1)).toMatch(/^healed open=\d+s attempts=3$/);
         expect(session.peers().map(peer => peer.peerId).sort()).toEqual(['peer-a', 'peer-c']);
     });
 

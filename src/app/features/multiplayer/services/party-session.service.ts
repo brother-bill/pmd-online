@@ -3575,12 +3575,12 @@ export class PartySessionService {
             }
             case 'gave-up':
                 this.eventLog.system('party', 'mesh-gap', {
-                    peer: step.peerId, detail: `gave-up after ${Math.round(step.openMs / 1000)}s`,
+                    peer: step.peerId, detail: `gave-up open=${Math.round(step.openMs / 1000)}s`,
                 });
                 return;
             case 'healed':
                 this.eventLog.system('party', 'mesh-gap', {
-                    peer: step.peerId, detail: `healed after ${Math.round(step.openMs / 1000)}s attempts=${step.attempts}`,
+                    peer: step.peerId, detail: `healed open=${Math.round(step.openMs / 1000)}s attempts=${step.attempts}`,
                 });
                 return;
         }
