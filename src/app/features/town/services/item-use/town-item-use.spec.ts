@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getItemDef, tmItemId, type ItemDef } from '../../../../shared/config/item-registry';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
-import { isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
+import { isTownGiveable, isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
 
 const entry = (id: string, species: string, partySlot: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id,
@@ -30,6 +30,20 @@ describe('town item use — which items', () => {
         expect(townUseKind(def(tmItemId('Energy Ball')))).toBe('tm');
         expect(isTownUsable('nectar')).toBe(true);
         expect(isTownUsable(tmItemId('Protect'))).toBe(true);
+    });
+
+    it('a held item is given to hold (owner, 2026-12-06), and money is not one', () => {
+        expect(townUseKind(def('power_band'))).toBe('give');
+        expect(isTownUsable('special_band')).toBe(true);
+        expect(isTownGiveable('special_band')).toBe(true);
+        expect(isTownGiveable('grass_gummi')).toBe(false);
+        // Poké carries a 'held' effect kind but is not a held item.
+        expect(isTownUsable('poke_money')).toBe(false);
+    });
+
+    it('a Gummi row with a count says where that many takes the IQ', () => {
+        const rows = townUseRows(def('grass_gummi'), [entry('p', 'Bulbasaur', 0, { iq: 990 })], () => 5, {}, 10);
+        expect(rows[0].fact).toEqual(logLine('story.town_use.fact.iq_many', { iq: 990, gain: 5, count: 2, after: 999 }));
     });
 
     it('everything a run is about stays a dungeon item', () => {
