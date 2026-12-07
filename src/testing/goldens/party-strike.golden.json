@@ -625,11 +625,11 @@
           "hits": [
             {
               "miss": false,
-              "damage": 3,
+              "damage": 4,
               "crit": false,
               "eff": 0.7,
               "targetEnemyId": "enemy-2",
-              "hpAfter": 26
+              "hpAfter": 25
             }
           ]
         }
@@ -662,8 +662,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Geodude",
-            "damage": 3,
-            "hp": 26,
+            "damage": 4,
+            "hp": 25,
             "maxHp": 29
           }
         }
@@ -683,7 +683,7 @@
       },
       {
         "id": "enemy-2",
-        "hp": 26
+        "hp": 25
       }
     ]
   },
@@ -772,7 +772,7 @@
       },
       {
         "id": "enemy-2",
-        "hp": 26
+        "hp": 25
       }
     ]
   }

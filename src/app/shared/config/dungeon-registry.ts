@@ -86,6 +86,16 @@ export interface BossDef {
      * `bossUsesLevelKit`, which says where it holds.
      */
     kit?: 'level';
+    /**
+     * Perish Song reaches this guardian. Bosses resist the song by default
+     * (owner 2026-12-07: "bosses resisting Perish Song is the norm"), so
+     * this is the per-boss opt-out, set on no boss yet: the owner picks
+     * them. A guardian that hears it counts down from the full
+     * `BALANCE.perishSongTurns`, never the boss-halved count. It holds for
+     * the guardian itself (and each of its `phases` formes), never for a
+     * story crew standing in its arena.
+     */
+    hearsPerishSong?: true;
 }
 
 /**
@@ -102,6 +112,18 @@ export function bossUsesLevelKit(
 ): boolean {
     if ((boss.count ?? 1) > 1) return true;
     return boss.kit === 'level' && !where.crew && !where.raid && !where.pit;
+}
+
+/**
+ * Whether Perish Song reaches a boss floor's body (`BossDef.hearsPerishSong`,
+ * read only here). A story crew standing in the arena is not the guardian,
+ * so it keeps the boss default, which is to resist the song.
+ */
+export function bossHearsPerishSong(
+    boss: Pick<BossDef, 'hearsPerishSong'> | undefined,
+    where: { crew: boolean },
+): boolean {
+    return boss?.hearsPerishSong === true && !where.crew;
 }
 
 /** Deoxys's three fighting formes, in the order they stand up (owner R82: "defense, attack, speed"). */

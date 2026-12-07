@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "El reloj de tu dispositivo va {{minutes}} min atrasado.",
         "fast": "El reloj de tu dispositivo va {{minutes}} min adelantado.",
-        "fix": "Los equipos pueden no conectarse mientras la hora esté mal. Activa la hora automática en los ajustes de fecha y hora de tu dispositivo (en Windows: Configuración › Hora e idioma › Fecha y hora, y luego Sincronizar ahora)."
+        "conflict": "Las horas de arriba van según el reloj del juego, así que pueden no coincidir con la hora que muestra tu dispositivo.",
+        "fix": "Para corregir el reloj, activa la hora automática en los ajustes de fecha y hora de tu dispositivo (en Windows: Configuración › Hora e idioma › Fecha y hora, y luego Sincronizar ahora)."
     },
     "connection_health": {
         "slow_title": "La conexión con los servidores del juego va lenta, reintentando",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
+        "host_failed": "Sigue cargando: no hay respuesta de {{host}}, el servidor del que vienen los archivos del juego",
+        "host_hint": "Puede que tu conexión funcione bien: algo puede estar bloqueando ese servidor, como un filtro de red o un cortafuegos, o el servidor puede estar caído. Con otra red quizá funcione.",
         "progress": "{{step}} {{percent}} %",
         "stuck": "Esto está tardando mucho más de lo normal.",
         "retry": "Reintentar",
@@ -1049,6 +1052,11 @@
                         "keyboard": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con una tecla de dirección te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
                         "gamepad": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con el stick o la cruceta te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
                         "touch": "Mantén pulsado el botón {{button}} de la pantalla para girar sin dar un paso: mirarás al enemigo más cercano, y deslizando el stick te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar."
+                    },
+                    "wait": {
+                        "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
                     }
                 },
                 "room": {
@@ -5050,7 +5058,9 @@
                     "hit": "Acierto.",
                     "miss": "Fallo."
                 },
-                "hooked": "¡Enganchado! Mantenlo dentro de la franja verde hasta llenar el medidor."
+                "hooked": "¡Enganchado! Mantenlo dentro de la franja verde hasta llenar el medidor.",
+                "ticketCapReached": "Esta vez no hay boleto: Whiscash da {{cap}} al día por capturas, y ya tienes todos los de hoy. Mañana habrá más.",
+                "ticketCapHit": "Es el último boleto de hoy: Whiscash da {{cap}} al día por capturas. Mañana habrá más."
             },
             "junk": {
                 "pearl": "¡Una perla! Whiscash te la cambia por {{n}} Poké en el acto.",
@@ -5147,7 +5157,6 @@
                 "rods": "Cañas",
                 "rodsHelp": "Una caña mejor llega a zonas más profundas. Pescas con la mejor que hayas desbloqueado. La línea junto a cada caña bloqueada indica cómo conseguirla.",
                 "poolsHelp": "Al principio solo pican Pokémon sin evolucionar. Uno evolucionado pica cuando tu equipo ha superado una mazmorra tan profunda como la primera en la que vive. Los legendarios nunca pican.",
-                "prizesHelp": "Se compran con boletos del estanque: uno por cada captura que consigas.",
                 "lake": {
                     "loading": "Preparando el lago…",
                     "loadFailed": "No se pudo cargar el lago 3D. Cierra el estanque e inténtalo de nuevo.",
@@ -5202,7 +5211,8 @@
                     "log": "Registro",
                     "rods": "Cañas y premios"
                 },
-                "panelClose": "Cerrar"
+                "panelClose": "Cerrar",
+                "ticketsToday": "({{n}}/{{cap}} hoy)"
             }
         },
         "quickchat": {
@@ -5359,7 +5369,8 @@
                 "show": "Mostrar",
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
-            }
+            },
+            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -5499,6 +5510,12 @@
                 "conditions-none": "Sin problemas de estado",
                 "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
                 "host-note": "👑 El anfitrión es el compañero cuyo juego arbitra este piso. En el pueblo no hay anfitrión.",
+                "mesh": {
+                    "heading": "Sin conexión con este dispositivo",
+                    "line": "Está en el equipo a través de {{via}}, pero aún no conecta contigo. Reintentando…",
+                    "gave-up": "Está en el equipo a través de {{via}}, pero este dispositivo no logra alcanzarlo. Envía un informe para que veamos por qué.",
+                    "someone": "un compañero"
+                },
                 "report": {
                     "copy": "Copiar informe de conexión",
                     "preparing": "Preparando informe…",
@@ -5888,6 +5905,12 @@
                         "keyboard": "Mayús / B",
                         "label": "Correr",
                         "touch": "B"
+                    },
+                    "mute": {
+                        "label": "Silenciar",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
+                        "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
+                        "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -5936,7 +5959,14 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
-                "title": "Audio"
+                "title": "Audio",
+                "mute": {
+                    "indicator": "Silenciado",
+                    "unmute": "Silenciado: volver a activar el sonido",
+                    "unmuteKey": "Silenciado: volver a activar el sonido ({{key}})",
+                    "off": "Sonido silenciado",
+                    "on": "Sonido activado"
+                }
             },
             "navHint": "↑↓ elige un ajuste · ←→ cámbialo",
             "video": {
@@ -6587,7 +6617,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "buyback_qty": "{{count}} para recomprar"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -6742,12 +6773,14 @@
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
-                "emotes": "Gestos"
+                "emotes": "Gestos",
+                "buyback": "Recomprar"
             },
             "list": {
                 "sell": "Objetos que puedes vender",
                 "shelf": "Estante: {{shelf}}",
-                "stock": "Existencias: {{shop}}"
+                "stock": "Existencias: {{shop}}",
+                "buyback": "Objetos que has vendido aquí hoy"
             },
             "emotes": {
                 "empty": "{{keeper}}: «¡Ya me has comprado todos los gestos que tengo! Busca el resto en el dojo, el estanque o tu jardín.»"
@@ -6756,7 +6789,9 @@
             "haggler": "{{keeper}}: «¡Vaya ojo para regatear! ¡Precios especiales, amigo!»",
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
-                "sell_aria": "Vender {{item}} por {{price}} Pokés"
+                "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "buyback": "Recomprar",
+                "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
             "sell_empty": {
                 "tms": "No tienes MT que vender.",
@@ -6766,7 +6801,11 @@
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
-                "sold": "Has vendido: {{item}} por {{price}} Pokés."
+                "sold": "Has vendido: {{item}} por {{price}} Pokés.",
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
             }
         },
         "dungeon": {
@@ -7027,8 +7066,8 @@
                 },
                 "ampharos": {
                     "greeting": {
-                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. El tablón de la pared izquierda guarda vuestro Diario del equipo. Leedlo, y luego id a mantener las cosas encendidas.",
-                        "2": "Un farol por cada nombre. Los que están escritos en ese tablón son los nombres que más os necesitan. Id a echar un vistazo.",
+                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. De los dos tablones de la pared del fondo, el de la IZQUIERDA guarda vuestro Diario del equipo. Acercaos a leerlo, y luego id a mantener las cosas encendidas.",
+                        "2": "Un farol por cada nombre. Cuando queráis volver a salir, bajad en línea recta por la parte delantera de la sala, pasado el empedrado, y estaréis otra vez en el Recinto del Gremio.",
                         "3": "Sentret dice que no debo gritar a los miembros bajo techo. No estoy gritando. Esta es mi VOZ DE INTERIOR."
                     }
                 }
@@ -7546,6 +7585,7 @@
                 "label": "Aprender un movimiento nuevo",
                 "title": "¿Aprender {{move}}?",
                 "body": "{{species}} quiere aprender {{move}}, pero ya conoce 4 movimientos. ¿Cuál olvida?",
+                "body-home": "Fuera de la Sima, {{species}} ya conoce 4 movimientos. Para conservar {{move}} después de la Sima, ¿cuál olvida?",
                 "forget": "Olvidar {{move}}",
                 "forget-aria": "Olvidar {{move}} y aprender {{newMove}}",
                 "skip": "No aprender {{move}}"
@@ -7930,6 +7970,7 @@
                         "typeless-stab": "Un movimiento sin tipo no recibe la bonificación por mismo tipo: ×{{factor}} = {{value}}.",
                         "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
                         "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
+                        "huge-power": "Potencia o Energía Pura se activa en este golpe: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
                         "iron-fist": "Puño Férreo con un puñetazo: ×{{factor}} = {{value}}.",
                         "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
@@ -9219,7 +9260,8 @@
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
-                "bagSort": "Ordenar la bolsa"
+                "bagSort": "Ordenar la bolsa",
+                "audioMute": "Silenciar o activar todo el sonido"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -11433,6 +11475,12 @@
                     "festival": "Fwaah… el estanque, esta noche. Farolillos. Id a verlos. Yo estaré allí. Seguramente. Casi seguro.",
                     "grumble": "Hmpf. Fwah. No estoy durmiendo. Estoy esperando. Alguien tiene que subir primero a la torre alta. Yo no. Hmpf.",
                     "home": "Fwaaah… ya es la hora. ¿Me acompañáis a casa? Está en la Cueva Deseo. Al fondo del todo. Todo está al fondo."
+                },
+                "festival_offer": {
+                    "title": "El Festival de los Farolillos",
+                    "body": "Jirachi dice que esta noche se encienden los farolillos sobre el estanque del Embarcadero. ¿Bajas ahora?",
+                    "yes": "Ir al Embarcadero",
+                    "no": "Todavía no"
                 }
             },
             "saltlight": {
@@ -16177,6 +16225,10 @@
                 "no-member": "Ese Pokémon ya no está en tu equipo.",
                 "missing": "Ya no queda {{item}} ahí.",
                 "unusable": "{{item}} no se puede usar aquí."
+            },
+            "mega": {
+                "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
+                "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
             }
         },
         "boss-reward": {
@@ -17234,8 +17286,8 @@
                 "nothing-to-spoil": "¡No hay nada en la bolsa que se pueda estropear!",
                 "nothing-to-stick": "¡No hay nada en la bolsa que se pueda pegar!",
                 "grimy": "¡{{item}} se convirtió en Comida Mugrienta!",
-                "sticky-bag": "¡{{item}} quedó pegajoso!",
-                "sticky-held": "¡{{item}} se quedó pegado a {{name}}!",
+                "sticky-bag": "¡{{item}} quedó pegajoso! Un objeto pegajoso no se puede usar, dar ni soltar hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
+                "sticky-held": "¡{{item}} se quedó pegado a {{name}}! No se despegará hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
                 "nothing-to-seal": "¡A {{name}} no le queda nada que sellar!",
                 "sealed": "¡{{move}} de {{name}} quedó sellado!",
                 "no-pp-to-lose": "¡{{name}} no tenía PP que perder!",
@@ -17411,6 +17463,7 @@
                 "level-down": "{{name}} se comió {{item}}... ¡Bajó al nivel {{level}}!",
                 "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",
                 "level-down-banked": "{{name}} se comió {{item}}... Su nivel real bajó a {{level}}.",
+                "level-max": "{{name}} se comió {{item}}... Pero no puede subir más allá del nivel {{level}}.",
                 "revive-passive": "No puedes usar {{item}} directamente. Se activa sola cuando un miembro del equipo se debilita.",
                 "escape": "¡{{name}} usó {{item}}! Escapando de la mazmorra...",
                 "gummi": "¡{{name}} se comió {{item}}! Su barriga se llenó un poco.",
@@ -17431,9 +17484,10 @@
                 "cannot-learn": "{{name}} no puede aprender {{move}}.",
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
-                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
+                "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
+                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega.",
                 "not-held": "¡No tienes ese objeto!",
-                "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
+                "stuck-held": "¡{{item}} está pegado a {{name}}! Un Orbe Limpieza o salir de la mazmorra lo despega.",
                 "traded-held": "¡{{name}} cambió {{returned}} por {{item}}!",
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
@@ -17443,7 +17497,8 @@
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
                 "tunnel-one": "¡Se abrió un túnel a través de 1 muro!",
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
-                "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar."
+                "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
+                "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}."
             },
             "status": {
                 "poison": {
@@ -17725,7 +17780,7 @@
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
-                "sticky": "¡{{item}} está pegado a tu bolsa!"
+                "sticky": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega."
             },
             "belly": {
                 "very-hungry": "Tienes muchísima hambre...",
@@ -17951,6 +18006,7 @@
             "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
             "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
             "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
+            "vitals_aria": "Tus PS y tu barriga",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -18065,12 +18121,7 @@
                 "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
-                "aria": "{{name}}, tú",
-                "exp": "EXP",
-                "exp_next": "Sig.",
-                "exp_max": "MÁX",
-                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
-                "exp_top": "Experiencia: nivel máximo alcanzado"
+                "aria": "{{name}}, tú"
             },
             "level_up": {
                 "announce": "¡{{name}} subió al nivel {{level}}! {{stats}}",
@@ -18891,6 +18942,7 @@
             },
             "locked_line": "Bloqueado: {{reason}}",
             "more": "Más abajo",
+            "more_pad": "Más abajo: desplázate con el stick derecho",
             "pick": "Elige un lugar de la lista para ver qué te espera allí.",
             "subtitle": "{{region}} · {{band}}",
             "tile": {
@@ -18936,15 +18988,16 @@
         "event": {
             "jirachi-week": {
                 "blurb": "Día {{day}} de {{total}}",
+                "blurb_festival": "Día {{day}} de {{total}} · Festival de los Farolillos listo en el Embarcadero",
                 "title": "La Semana de Jirachi"
             }
         },
         "event_panel": {
             "jirachi": {
-                "end": "La semana termina cuando acabas el último día: Jirachi vuelve a dormirse y la historia avanza. No te puedes perder nada. Los días nunca se saltan, así que, si estás fuera, el siguiente te espera.",
+                "end": "La semana termina cuando acabas el último día: Jirachi vuelve a dormirse y la historia avanza. No te puedes perder nada. Los días nunca se saltan y cada mazmorra completada solo adelanta el día siguiente, así que, si estás fuera, el siguiente te espera.",
                 "heading": "Sobre la Semana de Jirachi",
-                "last_day": "Día {{day}}, como pronto, en",
                 "next_day": "El día {{day}} empieza en",
+                "next_day_clear": "O antes, en cuanto completes una mazmorra hasta el final.",
                 "place_cave": "acompaña a Jirachi a casa por la Cueva Deseo",
                 "place_landing": "ve al estanque del Embarcadero",
                 "place_square": "visita la Plaza Pokémon",
@@ -18953,7 +19006,7 @@
                 "sky_tower": "El día {{day}} también espera a que hayas subido la Torre Celeste.",
                 "status": "Día {{day}} de {{total}} jugado · faltan {{left}}",
                 "what": "Jirachi es un Pokémon diminuto que concede deseos y duerme mil años seguidos. La canción del mar lo despertó antes de tiempo, y ha elegido la Piedra del cruce de la Plaza Pokémon para echarse la siesta.",
-                "why": "Jirachi solo permanece despierto {{total}} días, así que la semana son {{total}} escenas cortas, una por día de juego. Cada día nuevo empieza a las 2:00 de la madrugada, hora de Nueva York, cuando también cambia el tablón diario."
+                "why": "Jirachi solo permanece despierto {{total}} días, así que la semana son {{total}} escenas cortas. Cada día nuevo llega el siguiente día de juego, o antes, en cuanto completes una mazmorra hasta el final. El día {{festival}}, el Festival de los Farolillos, siempre espera al siguiente día de juego. Cada día de juego empieza a las 2:00 de la madrugada, hora de Nueva York, cuando también cambia el tablón diario."
             },
             "raid": {
                 "claimed": "Ya has reclamado el {{boss}} de esta semana. Aún puedes entrar para ayudar a un amigo a reclamar el suyo.",
@@ -18977,6 +19030,7 @@
             "wiki": "Más información en el manual",
             "wiki_aria": "{{name}}: más información en el manual"
         },
+        "festival_due": "Jirachi: día {{day}} de {{total}} · Festival de los Farolillos en el Embarcadero",
         "events": {
             "all": "Todo",
             "kind": {

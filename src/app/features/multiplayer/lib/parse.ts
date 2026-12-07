@@ -1,5 +1,6 @@
 import type { ZonePresenceFields } from './protocol';
 import { MAX_VOTE_OPTIONS } from './party-vote';
+import type { MeshMember } from './party-mesh';
 import type { PartyVoteMessage } from './party-vote';
 import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
@@ -980,6 +981,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'strike': {
             const moveName = optional(raw['moveName'], v => id(v));
+            const struggle = optional(raw['struggle'], v => (v === true ? true : null));
             const direction = oneOf(raw['direction'], DIR_ORDER);
             const spd = optional(raw['spd'], num);
             const sheet = parseCombatSheet(raw['sheet']);
@@ -988,9 +990,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (!direction || !sheet || bad(moveName) || bad(spd) || bad(hitDelayMs) || bad(animMs)) {
                 return null;
             }
+            // Struggle is sent as the regular attack, so never beside a move.
+            if (bad(struggle) || (struggle && moveName !== undefined)) return null;
             return {
                 kind: 'strike',
                 moveName: moveName ?? undefined,
+                ...(struggle ? { struggle } : {}),
                 direction,
                 spd: spd ?? undefined,
                 sheet,
@@ -1423,12 +1428,15 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const participants = optional(raw['participants'], v =>
                 list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)),
             );
-            if (!enemyId || !byPeerId || bad(participants)) return null;
+            // The host's regular-only EXP verdict; absent pays in full.
+            const regularOnly = optional(raw['regularOnly'], flag);
+            if (!enemyId || !byPeerId || bad(participants) || bad(regularOnly)) return null;
             return {
                 kind: 'enemyDefeated',
                 enemyId,
                 byPeerId,
                 participants: participants ?? undefined,
+                ...(regularOnly !== undefined ? { regularOnly } : {}),
             };
         }
         case 'enemyReinforced': {
@@ -1631,14 +1639,16 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
             const animMs = optional(raw['animMs'], strikeMs);
             const followUp = optional(raw['followUp'], v => (v === true ? true : null));
+            const regular = optional(raw['regular'], v => (v === true ? true : null));
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
-            if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp)) return null;
+            if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp) || bad(regular)) return null;
             groupHitLogs(strikes.flatMap(strike => strike.hits), log.length);
             return {
                 kind: 'strikeResolved',
                 peerId,
                 seq,
                 moveName,
+                ...(regular ? { regular } : {}),
                 direction,
                 at,
                 spd: spd ?? undefined,
@@ -2084,6 +2094,14 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             list(entry, MAX_PEERS_IN_SNAPSHOT, peer => id(peer)),
         ),
     );
+    // The regular-only EXP ledger (2026-12-07): a migrated host carries on
+    // from it, and a client that missed an `enemyDefeated` reads the frozen
+    // verdict here. An HP, or 'mixed'.
+    const enemyRegularOnly = optional(raw['enemyRegularOnly'], v =>
+        map(v, MAX_ENEMY_IDS, entry =>
+            entry === 'mixed' ? ('mixed' as const) : int(entry, 0, Number.MAX_SAFE_INTEGER),
+        ),
+    );
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
     const match = optional(raw['match'], matchState);
     // Who resolves strikes (doc 55 §4.11). Absent is the legacy floor.
@@ -2110,6 +2128,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(weather)) return null;
     if (
         bad(enemyParticipants) ||
+        bad(enemyRegularOnly) ||
         bad(traps) ||
         bad(trapReports) ||
         bad(shopHostile) ||
@@ -2147,6 +2166,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (escorts !== undefined) state.escorts = escorts;
     if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
+    if (enemyRegularOnly !== undefined) state.enemyRegularOnly = enemyRegularOnly;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
     if (shopHostile !== undefined) state.shopHostile = shopHostile;
@@ -2216,6 +2236,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  *
  * `hostFirstClear` must be a real boolean when present; a payload without
  * it (a host on an older build) parses exactly as it always did.
+ * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
+ * anything else refuses the run start, because a follower that rolled
+ * other contents than the party's would play a different floor.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;
@@ -2224,6 +2247,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const runId = optional(raw['runId'], v => id(v));
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
+    const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2231,12 +2255,13 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const storyBeat = optional(raw['storyBeat'], v => text(v));
     const storyFloors = optional(raw['storyFloors'], v => list(v, MAX_STORY_FLOORS, entry => id(entry)));
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
+    if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
@@ -3124,4 +3149,35 @@ export function parseSparSeals(raw: unknown): Record<string, string> | null {
 export function parseDiagTag(raw: unknown): string | null {
     if (!isRecord(raw)) return null;
     return parseReportTag(raw['t']);
+}
+
+/** A relay mask (`MeshLinksPayload.r`): a bit per signaling relay, far more bits than relays. */
+const MAX_RELAY_MASK = 0xffff;
+
+/**
+ * The `meshLinks` payload (`party-mesh.ts`): the members the sender is
+ * linked to, at most a full party of them, and its own relay mask. A member
+ * row that is malformed costs the whole message (a sender that sends one
+ * bad row is not one to build a gap list from); a duplicate id keeps the
+ * first. Names go through `presenceName`, as presence's do.
+ */
+export function parseMeshLinks(raw: unknown): { members: MeshMember[]; relays: number } | null {
+    if (!isRecord(raw) || raw['v'] !== 1 || !Array.isArray(raw['m'])) return null;
+    const list = raw['m'] as unknown[];
+    const relays = int(raw['r'], 0, MAX_RELAY_MASK);
+    if (relays === null || list.length > BALANCE.partyMaxPlayers) return null;
+    const members: MeshMember[] = [];
+    const seen = new Set<string>();
+    for (const row of list) {
+        if (!isRecord(row)) return null;
+        const memberId = id(row['id']);
+        const name = text(row['name'], MAX_PRESENCE_TEXT);
+        const species = id(row['species']);
+        const memberRelays = int(row['r'], 0, MAX_RELAY_MASK);
+        if (memberId === null || name === null || species === null || memberRelays === null) return null;
+        if (seen.has(memberId)) continue;
+        seen.add(memberId);
+        members.push({ id: memberId, name: presenceName(name), species, r: memberRelays });
+    }
+    return { members, relays };
 }

@@ -358,9 +358,12 @@ describe('UI magnification — the player preference', () => {
                     //    upstream of the split, so it cannot separate them.
                     expect(hudMagnification(vars)).toBeCloseTo(dialogMagnification(vars), 10);
 
-                    // 2. The smallest setting never breaches the floor.
+                    // 2. No setting breaches the floor, which a reduction
+                    //    takes down with it (owner, dec7 review 2026-12-06):
+                    //    the bare floor at 1x and above, the floor times
+                    //    the preference below.
                     expect(dialogMagnification(vars)).toBeGreaterThanOrEqual(
-                        uiMagnificationFloor(w) - 1e-9,
+                        uiMagnificationFloor(w) * Math.min(1, preference) - 1e-9,
                     );
 
                     // 3. The largest setting cannot push a dialog off-screen:
@@ -433,9 +436,28 @@ describe('UI magnification — the player preference', () => {
         expect(at1x).toBeCloseTo(floor, 10);
         const at2x = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MAX));
         expect(at2x).toBeCloseTo(floor * UI_SCALE_PREF_MAX, 10);
-        // ...and the floor still catches the reduction that would breach it.
-        const atMin = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MIN));
-        expect(atMin).toBeCloseTo(floor, 10);
+        // ...and so does a reduction (Discord 2026-12-05, owner dec7 review
+        // 2026-12-06): it used to be floored straight back to 1x, so every
+        // step under 100% did nothing on a phone. The floor goes down with it.
+        for (const preference of UI_SCALE_PREF_STEPS.filter(step => step < 1)) {
+            const reduced = dialogMagnification(computeUiScaleVars(390, 844, preference));
+            expect(reduced, `${preference}x`).toBeCloseTo(floor * preference, 10);
+            expect(reduced, `${preference}x`).toBeLessThan(at1x);
+        }
+    });
+
+    it('takes a reduction on every phone, portrait or landscape', () => {
+        for (const [w, h] of [
+            [320, 568],
+            [360, 640],
+            [390, 844],
+            [844, 390],
+            [932, 430],
+        ]) {
+            const at1x = dialogMagnification(computeUiScaleVars(w, h));
+            const atMin = dialogMagnification(computeUiScaleVars(w, h, UI_SCALE_PREF_MIN));
+            expect(atMin, `${w}x${h}`).toBeCloseTo(at1x * UI_SCALE_PREF_MIN, 10);
+        }
     });
 });
 

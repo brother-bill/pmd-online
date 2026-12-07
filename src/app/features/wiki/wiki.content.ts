@@ -44,7 +44,7 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
-import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
@@ -85,12 +85,17 @@ export const TYPE_CHART: WikiTable = {
     ]),
 };
 
+/** A stage multiplier as the table prints it: two decimals at most. */
+const stageFactor = (factor: number): string => `×${Math.round(factor * 100) / 100}`;
+
 export const STAT_STAGES: WikiTable = {
     caption: 'Stat stages',
-    headings: ['Stage', 'Multiplier'],
+    headings: ['Stage', 'Attack, Sp. Atk', 'Defense, Sp. Def', 'Accuracy, evasion'],
     rows: Array.from({ length: 21 }, (_, stage) => [
         stage > 10 ? `+${stage - 10}` : String(stage - 10),
-        `×${stageToMultiplier(stage)}`,
+        stageFactor(offenseStageMultiplier(stage)),
+        stageFactor(defenseStageMultiplier(stage)),
+        stageFactor(stageToMultiplier(stage)),
     ]),
 };
 
@@ -111,14 +116,14 @@ export const DAMAGE_EXAMPLE = {
     /** `calculatePMDDamage(...).damage`. */
     range: [9, 12],
     critRange: [14, 18],
-    /** Special Attack at PMD stage 12 (+2): ×1.25 on the stage table, applied after the type swap. */
+    /** Special Attack at PMD stage 12 (+2): ×1.3 on the offensive stage table, applied after the type swap. */
     boostedStage: 12,
-    boostedRange: [12, 15],
+    boostedRange: [12, 16],
 } as const;
 
 const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) / 2;
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
-export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * stageToMultiplier(DAMAGE_EXAMPLE.boostedStage);
+export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
 
 // ─── Moves ───
@@ -216,7 +221,9 @@ export const STATUS_TABLE: WikiTable = {
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
         meta.immuneTypes.length > 0 ? `${meta.immuneTypes.join(', ')} types` : 'None',
         meta.bossBlocked
-            ? 'Never lands'
+            ? meta.bossFullDuration
+                ? 'Resisted as a rule, full length if it lands'
+                : 'Never lands'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
@@ -243,16 +250,27 @@ const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
     def => def.kind === 'trap' && !enemySpringsTrap(def.type),
 ).map(def => def.type);
 
-/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+/** Every trap (not the Wonder Tile), the set `PLAYER_ONLY_TRAPS` is read against. */
+const ALL_TRAPS = TRAP_DEFS.filter(def => def.kind === 'trap');
+
+/** Wild Pokémon spring no trap at all (shipped, `BALANCE.trapEnemiesSpring`). */
+const NO_WILD_TRAPS = PLAYER_ONLY_TRAPS.length === ALL_TRAPS.length;
+
+/**
+ * " Wild Pokémon do not set it off." for a trap only the player's side
+ * springs, when that is the exception. When no trap catches a wild Pokémon
+ * the general rule says so once and no row repeats it.
+ */
 function wildNote(type: TrapType): string {
-    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+    return !NO_WILD_TRAPS && PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
 }
 
 /** "Enemies spring traps too, except …" as the trap rules have it today. */
-const ENEMY_TRAP_RULE =
-    PLAYER_ONLY_TRAPS.length === 0
-        ? 'Enemies spring traps too.'
-        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+const ENEMY_TRAP_RULE = NO_WILD_TRAPS
+    ? 'Wild Pokémon walk over traps without setting them off. Only your team springs a trap.'
+    : PLAYER_ONLY_TRAPS.length === 0
+      ? 'Enemies spring traps too.'
+      : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
 
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
@@ -555,13 +573,14 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
 
 /**
  * Pokémon whose second damage ability the damage formula never reads: the
- * formula holds one main-series ability per Pokémon (`calcAbilityOf`), and
- * these hold two, so the first one wins. Named here because the page must not
- * load the damage code; `wiki.content.spec.ts` recomputes it from
+ * formula holds one main-series ability for the attacker and one for the
+ * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
+ * the SAME side, so the first one wins there. Azumarill's Thick Fat and Huge
+ * Power act on different sides and both count. Named here because the page
+ * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Huge Power', first: 'Thick Fat', species: ['Azurill', 'Marill', 'Azumarill'] },
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
     { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
@@ -1259,7 +1278,7 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
         { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
@@ -1364,9 +1383,9 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -1681,7 +1700,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
                 `The rolls run from ${round2(EXAMPLE_ADJUSTED)} × 0.875 = ${round2(EXAMPLE_ADJUSTED * 0.875)} to ${round2(EXAMPLE_ADJUSTED)} × 1.125 = ${round2(EXAMPLE_ADJUSTED * 1.125)}. Rounded down, the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}.`,
-                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${stageToMultiplier(DAMAGE_EXAMPLE.boostedStage)} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
+                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${round2(offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage))} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
             ] } },
             { title: 'The type chart', paragraphs: [
                 'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
@@ -1696,11 +1715,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
             ] },
             { title: 'Stat stages', paragraphs: [
-                'Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Every stage up adds an eighth (+2 is ×1.25, +10 is ×2.25); drops bite harder (−4 is ×0.5, −10 is ×0.25).',
+                `Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Attack and Sp. Atk use Explorers of Sky’s own table: +2 is ${stageFactor(offenseStageMultiplier(12))}, +10 is ${stageFactor(offenseStageMultiplier(20))}, and −10 is ${stageFactor(offenseStageMultiplier(0))}. Defense and Sp. Def use the same table read from the other end, so a −10 Defense lets a hit through at ${stageFactor(1 / defenseStageMultiplier(0))} and +10 Defense halves it.`,
             ], more: { paragraphs: [
-                'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
+                `Damage is multiplied by the attacker’s stage and divided by the defender’s, so the most stages can do to one hit is ${stageFactor(offenseStageMultiplier(20) / defenseStageMultiplier(0))}: a +10 attacker into a −10 defender. A critical hit ignores the attacker’s drops and the defender’s raises.`,
             ] }, table: STAT_STAGES,
-            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ${stageFactor(offenseStageMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0)))}, not ×2, and the most Attack can rise is ${stageFactor(offenseStageMultiplier(20))}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1774,7 +1793,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Sleep, the poisons, burn, paralysis, freeze and petrification are major: only one at a time. Everything else stacks.',
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
-                'Bosses take halved durations, and petrification and holds never land on them.',
+                'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
                 `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
@@ -1785,7 +1804,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
-                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
+                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. Bosses resist it as a rule, and a boss that does hear it counts down the same ${BALANCE.perishSongTurns} turns as any other foe, never a shorter count. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
             ] },
             { title: 'Not in this game', paragraphs: [
                 `${listAnd(UNMODELLED_STATUSES)} from Explorers of Sky are not here. Moves that cause them are withheld.`,
@@ -1811,11 +1830,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
-                'Huge Power and Pure Power double the Attack a physical hit is worked out from. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.',
+                `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
-                `The damage formula reads one ability from the main series per Pokémon. A few have two, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
+                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
             ], note: `Not yet: Aggressor and Defender in damage, and ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
@@ -1899,7 +1918,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
+            `Every Pokémon on the team gets the experience of a knockout, whoever landed it (${percent(BALANCE.regularOnlyExpScale)} of it for a foe only regular attacks ever hurt), and a level-up can teach a move.`,
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1914,8 +1933,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -1942,9 +1962,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss.`,
+                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
             { title: 'What raises the recruit chance', paragraphs: [
@@ -2014,11 +2034,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
-                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
-                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
+                'Beat a shiny boss on a later visit to its dungeon: it always asks to join, unless you already have that boss, and it stays shiny.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -2027,7 +2048,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Keeping a shiny', bullets: [
                 'A recruited shiny stays shiny for good.',
                 'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
-                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+                'A boss beaten on its first clear never joins, so a shiny one there cannot be kept. Colosseum fighters never join either.',
             ], links: [
                 section('where-pokemon-live', 'Where each Pokémon lives'),
                 section('events', 'The weekly raid'),
@@ -2488,7 +2509,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 ...(IQ_COUNTS.statOnly > 0 ? [`${listAnd(Object.keys(IQ_SKILLS_STAT_ONLY))} change what the Status panel shows, but not damage.`] : []),
                 ...DAMAGE_ABILITY_UNREAD.length > 0
-                    ? [`A few Pokémon hold two abilities that change damage, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
+                    ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',

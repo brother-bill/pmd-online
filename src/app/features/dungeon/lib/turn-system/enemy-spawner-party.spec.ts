@@ -15,6 +15,8 @@ import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/mp-spawn';
 import { EntityGrid } from './entity-grid';
 import { EnemySpawner } from './enemy-spawner';
+import type { SpawnOptions } from './enemy-spawner';
+import { contentsShinyRoll } from '../floor-contents';
 import type { DungeonEntity } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 
@@ -103,6 +105,7 @@ async function rosterOn(
     selfId: string,
     at: GridPosition,
     reservedTiles?: ReadonlySet<string>,
+    options: SpawnOptions = OPTIONS,
 ): Promise<Record<string, RosterEntry>> {
     seedGameplayRng(SEED);
     const tiles = partyFloor();
@@ -114,7 +117,7 @@ async function rosterOn(
         grid,
         loader,
         POOL,
-        OPTIONS,
+        options,
         reservedTiles,
     );
     return Object.fromEntries(
@@ -187,5 +190,31 @@ describe('EnemySpawner — solo keeps the occupancy filter', () => {
             { x: 2, y: 8 },
             { x: 5, y: 4 },
         ]);
+    });
+});
+
+describe('EnemySpawner — a rescue visit rerolls the coats, never the Pokémon', () => {
+    // Owner 2026-12-06 (PR #2485): a rescued floor deals the seed's wild
+    // Pokémon (species, tiles, levels) and rolls only their shiny coats
+    // again, off the visit's own stream (`floor-contents.ts`).
+    const seedRoster = () => rosterOn('solo', SPAWN);
+    const salted = (shinyRoll: () => boolean) => rosterOn('solo', SPAWN, undefined, { ...OPTIONS, shinyRoll });
+    const withoutCoats = (roster: Record<string, RosterEntry>) =>
+        Object.fromEntries(Object.entries(roster).map(([id, { shiny: _shiny, ...rest }]) => [id, rest]));
+
+    it('deals the same roster whatever the coats come out as', async () => {
+        const original = await seedRoster();
+        const allShiny = await salted(() => true);
+        expect(withoutCoats(allShiny)).toEqual(withoutCoats(original));
+        expect(Object.values(allShiny).every(e => e.shiny)).toBe(true);
+        expect(withoutCoats(await salted(() => false))).toEqual(withoutCoats(original));
+    });
+
+    it('rolls the same coats on every client from the same contents seed', async () => {
+        const odds = 0.5;
+        const first = await salted(contentsShinyRoll(0xc0a7, odds));
+        const second = await salted(contentsShinyRoll(0xc0a7, odds));
+        expect(second).toEqual(first);
+        expect(withoutCoats(first)).toEqual(withoutCoats(await seedRoster()));
     });
 });

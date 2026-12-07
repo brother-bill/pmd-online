@@ -163,6 +163,13 @@
         [blocked]="false"
         [padClaimed]="reportPadClaimed()"></app-issue-report-shortcut>
 }
+<!-- The quick mute (Ctrl/Cmd+M by default, remappable in Controls): every
+     sound off or back on, from anywhere. Its status line is visually
+     hidden, and while muted it puts a speaker button in the HUD dock. Behind
+     the overlay gate for the dock and the translations. -->
+@if (uiOverlayReady()) {
+    <app-mute-shortcut></app-mute-shortcut>
+}
 <!-- This browser cannot draw the game with WebGL (webgl-support.ts): the
      page instead of the game, with what to try, Try again and the game on
      the Canvas renderer. Over every sibling above; with no game nothing

@@ -141,7 +141,9 @@ export function hudBarInlineStart(
  * and, in 2D, its "3D view (preview)" (`Camp3dWalkHostComponent`); a room
  * and its camp are never up at once — 11 the camp's "[F6] On-screen
  * buttons", the way to its 3D row off touch (the same host), 20 the
- * house's Decorate, 21 its Residents.
+ * house's Decorate, 21 its Residents, 30 the square's Friends
+ * (`HubMenuComponent`), 40 the quick mute's speaker, while muted
+ * (`MuteShortcutComponent`).
  */
 @Injectable({ providedIn: 'root' })
 export class HudDockService {

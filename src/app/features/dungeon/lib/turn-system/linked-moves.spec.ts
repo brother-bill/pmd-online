@@ -125,7 +125,7 @@ function harness(moves: string[], links: boolean[], linkBoxes = 0): Harness {
         adapter as never,
         {} as never,
     );
-    engine.playerMoveLinks = [...links];
+    engine.setMoveLinks(adapter.id, links);
 
     const internals = engine as never as {
         ppTracker: PPTracker;

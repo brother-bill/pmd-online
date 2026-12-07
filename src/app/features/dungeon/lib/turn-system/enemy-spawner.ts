@@ -48,6 +48,25 @@ export interface SpawnOptions {
      * spawn is on plain ground, exactly as before.
      */
     secondaryTerrain?: SecondaryTerrainKind;
+    /**
+     * A rescue visit's or a resume's shiny roll (`contentsShinyRoll`,
+     * `floor-contents.ts`). Present → each spawn's coat comes from it, while
+     * the gameplay stream's shiny draw is still taken, so the species and
+     * levels after it are the seed's. Absent → the gameplay draw decides,
+     * exactly as before.
+     */
+    shinyRoll?: () => boolean;
+}
+
+/**
+ * One wild Pokémon's shiny coat. The gameplay draw is ALWAYS taken: it is
+ * part of the stream every later species and level is rolled on, so a
+ * floor whose coats reroll (`SpawnOptions.shinyRoll`) still deals the
+ * seed's roster.
+ */
+function rollShiny(options?: SpawnOptions): boolean {
+    const seeded = chance(BALANCE.shinySpawnChance);
+    return options?.shinyRoll ? options.shinyRoll() : seeded;
 }
 
 /** A candidate spawn tile and whether it is secondary terrain. */
@@ -272,7 +291,9 @@ export class EnemySpawner {
      * was also an enemy location held ONE client's own player — that client
      * alone skipped the slot, every later `enemy-N` and draw shifted, and it
      * saw a roster nobody else did. Absent (solo) → today's occupancy filter,
-     * byte for byte, which seeded solo runs and rescue replays depend on.
+     * byte for byte, which seeded solo runs and rescue replays depend on: a
+     * rescue run or a resume deals the seed's roster and rerolls only its
+     * shiny coats (`SpawnOptions.shinyRoll`, `floor-contents.ts`).
      */
     static async spawnEnemies(
         scene: Scene,
@@ -316,7 +337,7 @@ export class EnemySpawner {
                 // level, fitted to this dungeon's curve;
                 // otherwise roll the per-floor formula range.
                 const level = spawnLevelFor(species, options);
-                const shiny = chance(BALANCE.shinySpawnChance);
+                const shiny = rollShiny(options);
                 return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -481,7 +502,7 @@ export class EnemySpawner {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
                 const level = spawnLevelFor(species, options);
-                const shiny = chance(BALANCE.shinySpawnChance);
+                const shiny = rollShiny(options);
                 return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -649,7 +670,7 @@ export class EnemySpawner {
         try {
             // Host-only path in MP (spawns are announced) — the shiny flag
             // rides the enemyReinforced event to the party
-            const shiny = chance(BALANCE.shinySpawnChance);
+            const shiny = rollShiny(options);
             // Both seeded draws (shiny, then level) are taken here, BEFORE
             // the sprite load, so the stream advances by the same amount
             // whether or not the CDN hands back a manager — the level is

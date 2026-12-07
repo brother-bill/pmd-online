@@ -165,6 +165,22 @@ describe('repointPartyCarry — progress follows the Pokemon, not the role', () 
         expect(allyCarry.get('roster-hero')?.pp).toEqual([11]);
     });
 
+    it('keeps each member own links on a swap (owner 2026-12-06)', () => {
+        // Discord 12-04: a swap removed the leader's link. A link is the
+        // Pokémon's, so each chain stays with the moves it was made on.
+        const allyCarry = new Map<string, PartyCarry>([
+            [ALLY.id, { ...carry(21, ['Vine Whip', 'Growl']), moveLinks: [true] }],
+        ]);
+        const promoted = repointPartyCarry(
+            { ...carry(9, ['Tackle', 'Ember', 'Leer']), moveLinks: [false, true] },
+            allyCarry,
+            ALLY.id,
+            'roster-hero',
+        );
+        expect(promoted?.moveLinks).toEqual([true]);
+        expect(allyCarry.get('roster-hero')?.moveLinks).toEqual([false, true]);
+    });
+
     it('returns null for a member with no carry (a fainted ally)', () => {
         const allyCarry = new Map<string, PartyCarry>();
         expect(repointPartyCarry(carry(9, ['Tackle']), allyCarry, ALLY.id, 'roster-hero')).toBeNull();

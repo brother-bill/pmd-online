@@ -15,7 +15,7 @@
  *
  * What it does: imports every `pages/<name>/page.ts` (found by reading the
  * folder, so a page ticket edits nothing here), renders each page through
- * `layout.ts`, writes the hashed stylesheet and `sitemap.xml` (each URL's
+ * `layout.ts`, writes the hashed stylesheet, any page's hashed module script and `sitemap.xml` (each URL's
  * `lastmod` from `lastmod.ts`'s record, which `--record-dates` updates), then runs
  * `check.ts` over what it wrote (and over the links the app's index.html and
  * llms.txt make into it) and exits 1 on any problem. It never writes
@@ -23,7 +23,8 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 
 import { checkSite, pathProblem, type CheckedPage } from './check.ts';
@@ -63,6 +64,26 @@ export interface EmittedPage {
 export function stylesheetPath(css: string): string {
     const hash = createHash('sha256').update(css).digest('hex').slice(0, 12);
     return `/${STYLESHEET_DIR}/site.${hash}.css`;
+}
+
+/** A page script's output path, `/static/<name>.<hash>.js`: hashed like the stylesheet, since every .js is served immutable. */
+export function pageScriptPath(source: string, js: string): string {
+    const hash = createHash('sha256').update(js).digest('hex').slice(0, 12);
+    const name = basename(source, extname(source)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    return `/${STYLESHEET_DIR}/${name}.${hash}.js`;
+}
+
+/**
+ * A page script as the browser gets it: a `.ts` source with its types
+ * stripped (the text keeps its lines and comments), a `.js` one as is. It
+ * is loaded alone, so a source that imports anything is refused.
+ */
+export function compilePageScript(source: string): string {
+    const text = readFileSync(source, 'utf8');
+    if (/^\s*import\b|^\s*export\s[^;]*\bfrom\s*['"]/m.test(text)) {
+        throw new Error(`${relative(APP_ROOT, source)}: a page script is loaded alone and may import nothing`);
+    }
+    return extname(source) === '.ts' ? stripTypeScriptTypes(text, { mode: 'strip' }) : text;
 }
 
 /** Every page every module emits, in folder order. A folder without a page.ts, or a module without `pages()`, throws. */
@@ -148,6 +169,24 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     }
     write(outDir, stylesheet, css, written);
 
+    // Each page script once, however many pages load it; an older build of
+    // the same script (same name, another hash) is removed like the stylesheet.
+    const scripts = new Map<string, string>();
+    for (const { page } of emitted) {
+        if (!page.script || scripts.has(page.script)) continue;
+        const js = compilePageScript(page.script);
+        const path = pageScriptPath(page.script, js);
+        // `/static/<name>.<hash>.js`: the name has no dots, so it is everything before the first.
+        const name = path.slice(STYLESHEET_DIR.length + 2).split('.')[0];
+        if (existsSync(cssDir)) {
+            for (const file of readdirSync(cssDir)) {
+                if (new RegExp(`^${name}\\.[0-9a-f]+\\.js$`).test(file) && `/${STYLESHEET_DIR}/${file}` !== path) rmSync(join(cssDir, file));
+            }
+        }
+        write(outDir, path, js, written);
+        scripts.set(page.script, path);
+    }
+
     // A path the check refuses (`/`, `/x`, `/../`) is never written: `/`
     // would land on the app's own index.html. The check still reports it.
     const rendered = new Set<string>();
@@ -156,7 +195,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     for (const { page } of emitted) {
         if (rendered.has(page.path) || pathProblem(page.path)) continue;
         rendered.add(page.path);
-        const text = renderPage(page, site, { stylesheet });
+        const text = renderPage(page, site, { stylesheet, script: page.script && scripts.get(page.script) });
         hashes[page.path] = pageHash(text);
         if (page.image) images.set(origin + page.path, [page.image.url]);
         write(outDir, `${page.path}index.html`, text, written);

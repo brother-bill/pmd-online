@@ -82,6 +82,7 @@ import { View3dHandoverComponent } from '../../features/home/ui/view-3d-hint/vie
 import { ScreenNoticeComponent } from '../../shared/components/overlays/screen-notice/screen-notice.component';
 import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
+import { releaseGameLostTouches } from '../../shared/lib/input/release-lost-touches';
 import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../shared/lib/time/tween-clock';
 import { guardBackgroundSfx } from '../../shared/lib/audio/background-sfx';
@@ -94,6 +95,7 @@ import { TitleVideoService } from '../../core/services/title-video/title-video.s
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { SPRITE_FALLBACK_WHERE, provideSpriteFallback, spriteFallbackMessage } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
+import { MuteShortcutComponent } from '../../features/settings/ui/mute-shortcut/mute-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -151,6 +153,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
+        MuteShortcutComponent,
         IntroSkipComponent,
         RenderFailurePageComponent,
     ],
@@ -440,6 +443,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     };
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
+    private releaseLostTouches?: () => void;
     private restoreGameClock?: () => void;
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
@@ -478,6 +482,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseGameHooks(): void {
         for (const release of [
             this.releaseKeyboardScope,
+            this.releaseLostTouches,
             this.restoreGameClock,
             this.restoreTweenClock,
             this.releaseDevicePixels,
@@ -488,6 +493,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             release?.();
         }
         this.releaseKeyboardScope = undefined;
+        this.releaseLostTouches = undefined;
         this.restoreGameClock = undefined;
         this.restoreTweenClock = undefined;
         this.releaseDevicePixels = undefined;
@@ -666,6 +672,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // the moment a scene builds its player; scope the preventDefault so
         // a focused control keeps its own keyboard behaviour (2.1.1)
         this.releaseKeyboardScope = scopeGameKeyboardCapture(this.game);
+        // …and a finger whose touchend never reached Phaser (its target left
+        // the page mid-touch, like a move wheel spoke) is let go of, instead
+        // of a pointer held down for the rest of the session that reads as a
+        // pinch (release-lost-touches.ts)
+        this.releaseLostTouches = releaseGameLostTouches(this.game);
         // …and the clock the walker moves on tracks wall time at any frame
         // rate: Phaser clamps its delta to one 60fps frame while the window
         // is unfocused and for its first 120 frames, which below 60fps is a

@@ -25,7 +25,9 @@ import { environment as prod } from './environment.prod';
  * boot-notice script and Angular's critical-CSS `onload` handler, each by
  * hash. Those two are all of it. The app never adds an inline script, an
  * `on*` attribute or a `javascript:` URL at run time, and the static pages
- * (`scripts/site-pages`) carry JSON-LD only. So a "Blocked 'script' from
+ * (`scripts/site-pages`) carry JSON-LD and, on the Story script pages, one
+ * external same-origin module (`/static/suggest-edit.<hash>.js`, allowed as
+ * 'self'; its check refuses any inline script). So a "Blocked 'script' from
  * 'inline:'" report in Sentry is not the game's unless its `source-file` is a
  * pmd-online.com URL and its `script-sample` is the start of one of those
  * two. Anything else is a script the visitor's browser put into the page (an

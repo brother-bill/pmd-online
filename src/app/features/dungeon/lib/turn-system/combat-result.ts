@@ -52,3 +52,16 @@ export interface CombatResult {
      */
     hitIndex?: number;
 }
+
+/**
+ * Did this result LAND on its target: damage, a status that took, or a
+ * stage that moved? A miss, a guard, a no-effect hit, an absorbed one, a
+ * status that did not take all did not (the regular-only EXP ledger,
+ * `regular-only-exp.ts`).
+ */
+export function landedOnTarget(result: CombatResult): boolean {
+    if (!result.hit) return false;
+    if (result.damage > 0) return true;
+    if ((result.statusApplied?.length ?? 0) > 0) return true;
+    return Object.values(result.boostDeltas ?? {}).some(delta => delta !== 0);
+}

@@ -58,6 +58,10 @@
             "count": 2,
             "reason": "internal 2: crash-report daily summary message parts (Sentry)"
         },
+        "src/app/core/services/database/level-cap-repair.ts": {
+            "count": 1,
+            "reason": "internal 1: message of the info event a level-cap save repair sends (Sentry)"
+        },
         "src/app/core/services/database/open-save-database.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
@@ -327,8 +331,8 @@
             "reason": "internal 1: GLSL shader source"
         },
         "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
-            "count": 3,
-            "reason": "stays-english 3: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
+            "count": 2,
+            "reason": "stays-english 2: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
         },
         "src/app/features/multiplayer/lib/signaling-clock.ts": {
             "count": 3,
@@ -359,8 +363,8 @@
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {
-            "count": 3,
-            "reason": "internal 3: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); data-known 1: placeholder presence species 'Unknown' before the profile loads (species field)"
+            "count": 5,
+            "reason": "internal 2: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
         },
         "src/app/features/multiplayer/services/party-vote.service.ts": {
             "count": 2,
@@ -435,7 +439,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 626,
+            "count": 627,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -551,7 +555,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1144,
+            "count": 1146,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -675,7 +679,7 @@
             "reason": "internal 7: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 257,
+            "count": 258,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {

@@ -67,7 +67,18 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
-        <div class="wheel-backdrop" [class.tappable]="tapMode()" (pointerdown)="onBackdrop($event)">
+        <!-- touchstart preventDefault, as on the touch deck: the wheel closes
+             on a spoke's pointerdown, so the spoke leaves the page with the
+             finger still on it, and its touchend never reaches window. A
+             touch Phaser was allowed to start here was held down for good and
+             read as a pinch (the zoom refusal, Discord 2026-12-04). It also
+             stops the tap's late compatibility click landing on whatever the
+             closed wheel uncovers. -->
+        <div
+            class="wheel-backdrop"
+            [class.tappable]="tapMode()"
+            (pointerdown)="onBackdrop($event)"
+            (touchstart)="$event.preventDefault()">
             <div
                 class="wheel"
                 role="dialog"

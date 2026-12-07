@@ -20,7 +20,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
-import type { DungeonStateManager } from '../dungeon-state';
+import { tileRefusesFloorItem, type DungeonStateManager } from '../dungeon-state';
 import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
@@ -147,9 +147,16 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import {
+    felledByRegularOnly,
+    MIXED_DAMAGE,
+    noteRegularHit,
+    type RegularOnlyMark,
+} from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatResult } from './combat-resolver';
+import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -188,6 +195,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { entityName, who } from './log-ref';
+import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
@@ -281,6 +289,12 @@ export interface HostStrikeRequest {
     vfx: MoveVfxHit[];
     /** No swing played: the host rolls a confused leader's direction. */
     deferred: boolean;
+    /**
+     * The leader is out of PP and Struggles. `action` is then the regular
+     * attack, which is how the host resolves it; this tells the host it is
+     * still a move for EXP (owner 2026-12-07).
+     */
+    struggle?: boolean;
 }
 
 /** A strike on its way to the floor host (`onHostStrike`). */
@@ -683,6 +697,14 @@ export class TurnEngine implements TurnEngineContext {
      */
     xpParticipantCount?: (enemyId: string) => number;
     /**
+     * MP: was this enemy felled by regular attacks alone, by the floor
+     * host's ledger (`FloorSimState.enemyRegularOnly`)? Set on a party
+     * floor, where it replaces this engine's own ledger for our own kills:
+     * the host saw every teammate's strike, this engine only ours. Unset
+     * (solo) = this engine's ledger (`regularOnlyMarks`).
+     */
+    partyRegularOnlyKill?: (enemyId: string) => boolean;
+    /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
      * idle and watch) instead of collapsing the run. Revival: a teammate's
@@ -1021,6 +1043,12 @@ export class TurnEngine implements TurnEngineContext {
     onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
+     * The roster's side of a TM taught to a run copy (the Pit), asked
+     * before the disc is spent (`TurnEngineContext.stageRosterTeach`).
+     */
+    onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
+
+    /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
      *
@@ -1247,8 +1275,10 @@ export class TurnEngine implements TurnEngineContext {
      * Put an item onto a floor tile — the ONE path for scatter onto the floor
      * (the Trip trap, Collector's box, the debug drop). Walks outward for
      * a free tile so a drop onto an occupied tile isn't silently swallowed,
-     * and emits ITEM_DROPPED, which the scene both re-renders and replicates
-     * to the party. False when every tile around was taken.
+     * and never lands on the stairs (#5850: a drop there could only be
+     * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
+     * scene both re-renders and replicates to the party. False when every
+     * tile around was taken.
      */
     private scatterItem(itemKey: string, from: GridPosition): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
@@ -1257,8 +1287,7 @@ export class TurnEngine implements TurnEngineContext {
         }))];
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
-            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
-            if (existing && !existing.pickedUp) continue;
+            if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
             this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
             EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
             return true;
@@ -1388,6 +1417,7 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies = enemies;
         // Ids restart at `enemy-0` on a new floor: nothing ended there yet.
         this.endedEnemyStatuses.clear();
+        this.regularOnlyMarks.clear();
         // Enemy ids restart at `enemy-0` on every floor, so a tween chain
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
@@ -1859,40 +1889,16 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
-            // Fallen allies leave the field first — covers death paths that
-            // bypass handleDefeatedEntities (status ticks, traps).
-            // Remote-peer mirrors are exempt: their owner client resolves
-            // faints; a 0-HP mirror is a downed teammate awaiting revive.
-            for (const ally of this.entityGrid.getAllAllies()) {
-                if (ally.stats.hp <= 0 && !ally.isRemotePeer) {
-                    this.addMessage(FAINTED, { name: who(ally) });
-                    if (ally.playFaint) await this.tracked(`faint:${ally.id}`, ally.playFaint());
-                    this.removeEntity(ally);
-                }
-            }
+            // Whatever the player phase left at 0 HP goes down before the
+            // enemies move (`settleFaints`: recoil, Destiny Bond, a blast).
+            // A last enemy felled off the combat path still ends the boss
+            // floor, through the removal's annihilation check.
+            if (!(await this.settleFaints())) break;
 
             // Enemy phase
             this.store.setPhase('enemy');
             this.atStage('enemy-phase');
             const enemies = this.getSortedEnemies();
-
-            // Remove dead enemies first (recoil/DoT kills that lingered at 0 HP)
-            let sweptEnemy = false;
-            for (let i = enemies.length - 1; i >= 0; i--) {
-                const enemy = enemies[i];
-                if (enemy.stats.hp <= 0) {
-                    this.entityGrid.remove(enemy);
-                    enemy.destroy();
-                    this.ppTracker.removeEntity(enemy.id);
-                    this.enemies = this.enemies.filter(e => e.id !== enemy.id);
-                    this.rallyRetaliators(enemy);
-                    enemies.splice(i, 1);
-                    sweptEnemy = true;
-                }
-            }
-            // A last enemy felled off the combat path (Counter/Aftermath/DoT)
-            // still has to end the boss floor.
-            if (sweptEnemy) this.checkAnnihilationVictory();
 
             if (this.isPuppet()) {
                 // MP non-host: enemies are replayed from host events — only
@@ -2012,6 +2018,11 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 this.store.setPhase('enemy');
             }
+            // A partner's blow can fell the LEADER (the Aftermath of the foe
+            // it knocked out, a Destiny Bond), and so can a trap the walk
+            // just sprang. With no enemy left to swing, nothing below would
+            // ever ask.
+            if (this.running && !(await this.settleFaints())) break;
 
             // Batch 2: Execute attackers sequentially (so damage/faint resolves in order)
             const attackers = enemyActions.filter(ea => ea.action.type === 'attack');
@@ -2062,8 +2073,8 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * One enemy's attack, from its swing to the faint cascade it may cause:
      * the normal round's attackers and a speed sub-round's (#5790) both
-     * come through here. False when the leader went down and the round
-     * stops (no cascade took over).
+     * come through here. False when the run ended (the leader went down
+     * and no cascade took over, or the last foe fell).
      */
     private async runEnemyAttack(enemy: DungeonEntity, action: EntityAction): Promise<boolean> {
         this.atStage(`enemy-attack:${enemy.id}`);
@@ -2091,6 +2102,7 @@ export class TurnEngine implements TurnEngineContext {
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
@@ -2110,12 +2122,10 @@ export class TurnEngine implements TurnEngineContext {
         // a round of combat. The pacing is the feature.
         if (!animationHandled) await this.awaitAnimation(animDone, 'enemy-attack');
 
-        // Check if player was defeated (faint cascade, doc 03 §4)
-        if (this.playerAdapter.stats.hp <= 0) {
-            const cascaded = await this.tracked('player-down', this.handlePlayerDown());
-            if (!cascaded) return false;
-        }
-        return true;
+        // Faint cascade (doc 03 §4): the leader, and whatever else this
+        // strike left at 0 HP off its targets (the attacker's own recoil,
+        // Rough Skin, a shared Destiny Bond).
+        return this.settleFaints();
     }
 
     /**
@@ -2182,6 +2192,12 @@ export class TurnEngine implements TurnEngineContext {
                       item: def.name,
                   }),
         );
+        // A Mega Stone held does nothing by itself: say where Mega
+        // Evolution is, or whose stone it is (Discord, 2026-12-04/06).
+        const mega = megaHoldHint(target, itemKey);
+        if (mega) {
+            this.addMessage(megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id }));
+        }
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
             targetId,
@@ -2883,6 +2899,7 @@ export class TurnEngine implements TurnEngineContext {
                             logLine(FAINTED, { name: who(enemy) }),
                             UNCREDITED_DEFEAT.status,
                         );
+                        if (!this.running) return false;
                     }
                 }
             }
@@ -2910,7 +2927,7 @@ export class TurnEngine implements TurnEngineContext {
             // (`applyPartyWeatherChip`, #5509): here a free-roamer standing
             // still bled on a teammate's rounds and never healed.
             const chip = BALANCE.damagingWeatherDamage;
-            for (const enemy of this.enemies) {
+            for (const enemy of [...this.enemies]) {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
@@ -2919,6 +2936,7 @@ export class TurnEngine implements TurnEngineContext {
                             logLine('dungeon.log.weather.fainted', { name: who(enemy), weather: weatherTick ?? '' }),
                             UNCREDITED_DEFEAT.weather,
                         );
+                        if (!this.running) return false;
                     }
                 }
             }
@@ -2935,6 +2953,11 @@ export class TurnEngine implements TurnEngineContext {
         // floor at turn 34 and something stirred two steps later, which is
         // what made reinforcements feel immediate instead of earned. PMD
         // gives each floor its own timer, so this does too.
+        //
+        // First, what the floor's clock felled with no faint of its own
+        // (Bad Dreams' flat damage; a blast a DoT faint set off has its own
+        // settle) goes down. A puppet's enemies are the host's to faint.
+        if (!this.isPuppet() && !(await this.settleFaints())) return false;
         this.turnsOnFloor++;
 
         // The floor's turn limit rides the same clock (doc 30 §1.3), and is
@@ -2989,9 +3012,11 @@ export class TurnEngine implements TurnEngineContext {
      *
      * It pays nobody, solo or party: `defeatedBy` is no entity of the
      * team's, so the scene reports it as `byPlayer: false` (an empty EXP
-     * roster), and no `defeatEntity` runs here, so there is no local EXP,
-     * recruit roll or Collector drop either. The removal still runs the
-     * annihilation check.
+     * roster), and `defeatEntity` runs with no killer, so there is no
+     * local EXP, recruit roll or Collector drop either. It is still the one
+     * defeat pipeline (Discord dec7): the holder's Aftermath goes off, and
+     * what the blast fells, the leader included, faints with it. The
+     * removal still runs the annihilation check.
      */
     private async faintOnFloorClock(
         enemy: DungeonEntity,
@@ -3001,8 +3026,7 @@ export class TurnEngine implements TurnEngineContext {
         enemy.stats.hp = 0;
         this.addMessage(line);
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: cause });
-        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-        this.removeEntity(enemy);
+        await this.defeatEntity(enemy);
     }
 
     /**
@@ -3265,6 +3289,9 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running) break;
             await this.tracked('speed-ally-attack', runAttack());
         }
+        // As the normal round: what the partners' blows and the walk's traps
+        // felled goes down before the foes swing (`settleFaints`).
+        if (this.running && !(await this.settleFaints())) return;
 
         this.store.setPhase('enemy');
         for (const { enemy, action } of enemyActions) {
@@ -3280,69 +3307,113 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Link flags for the LEADER's moveset (doc 30 §1.6) — `[i] === true`
-     * means move slot i chains into slot i+1. Set by the scene from the
-     * roster entry on floor entry, edited from the ground menu, and read
-     * back out through `getMoveLinks()` when the run persists.
+     * Link flags per party member (doc 30 §1.6), keyed by entity id —
+     * `[i] === true` means that member's move slot i chains into slot i+1.
      *
-     * Public and plain, like `recruitRankBonus` above it: the engine owns the
-     * live copy for the length of a floor and nothing else does. Allies and
-     * enemies have none — linking is something a player arranges in a menu,
-     * and neither of them has one.
+     * A link belongs to the Pokémon's OWN moveset (owner, 2026-12-06), not
+     * to whoever leads: the leader and every party ally hold their own, so
+     * a leader/partner swap moves nothing and a partner's chain is its own
+     * to fire. The scene seeds each member on floor entry (the floor carry,
+     * else the roster entry, `setMoveLinks`), the ground menu edits them
+     * (`toggleMoveLink`, `moveMoveSlot`), and the scene reads them back out
+     * (`getMoveLinks`) when the run persists.
+     *
+     * Kept raw and normalized on every read against the member's live
+     * moveset, so a move appended since (a level-up, a TM) arrives unlinked
+     * and a shrunk moveset never indexes into nothing. Foes, escorts and a
+     * teammate's mirror hold none (`holdsMoveLinks`): linking is something a
+     * player arranges in a menu, and none of them has one.
      */
-    playerMoveLinks: boolean[] = [];
+    private readonly moveLinksById = new Map<string, boolean[]>();
 
-    /** The leader's live link flags, normalised against the current moveset. */
-    getMoveLinks(): boolean[] {
-        return normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
+    /**
+     * Can this body hold links? The leader, and the player's own AI party
+     * allies (the bodies `takesMoveSwitches` accepts: never an escort, a
+     * decoy or a co-op teammate's mirror).
+     */
+    private holdsMoveLinks(entity: DungeonEntity | undefined): entity is DungeonEntity {
+        if (!entity) return false;
+        return entity === this.playerAdapter || takesMoveSwitches(entity);
+    }
+
+    /** The member links are read against, or undefined for a body that holds none. */
+    private linkHolder(entityId: string): DungeonEntity | undefined {
+        if (entityId === this.playerAdapter.id) return this.playerAdapter;
+        const entity = this.getEntitiesById(entityId);
+        return this.holdsMoveLinks(entity) ? entity : undefined;
     }
 
     /**
-     * Flip the link between move slot `index` and the one after it, and push
-     * the new state to the HUD. Returns the flags actually stored — an
-     * illegal link (past the end, or over `BALANCE.maxLinkedMoves`) is
-     * refused by `toggleMoveLink` and comes back unchanged.
+     * Seed a member's link flags (the scene, on floor entry). Stored as
+     * given and normalized on read, so a body that has not reached the grid
+     * yet can be seeded too.
+     */
+    setMoveLinks(entityId: string, links: readonly boolean[] | undefined): void {
+        this.moveLinksById.set(entityId, [...(links ?? [])]);
+    }
+
+    /**
+     * A member's live link flags, normalized against its current moveset;
+     * the leader's when no id is given. A body that holds no links reads
+     * as an all-unlinked list.
+     */
+    getMoveLinks(entityId: string = this.playerAdapter.id): boolean[] {
+        const holder = this.linkHolder(entityId);
+        return normalizeMoveLinks(holder?.moves ?? [], holder ? this.moveLinksById.get(entityId) : undefined);
+    }
+
+    /**
+     * Flip the link between move slot `index` and the one after it on a
+     * member's moveset (the leader's by default), and push the new state to
+     * the HUD. Returns the flags actually stored — an illegal link (past
+     * the end, or over `BALANCE.maxLinkedMoves`) is refused by
+     * `toggleMoveLink` and comes back unchanged, and so does any ask about
+     * a body that holds no links.
      *
      * ## The Link Box (owner, 2026-09-22)
      *
      * A link made in a dungeon costs one Link Box per LINK OPERATION — the
      * gap is what the player toggles, so a three-move chain is two gaps and
-     * two boxes. The box leaves the bag HERE and only here, for the same
-     * reason the Key does in `offerSealedStairs`: the menu can only grey a row
-     * out from the bag as it was when the page opened, and a Sticky trap or a
-     * full-bag swap can have spent the last one since. Charging on the ASK
-     * would also charge for a link the cap refuses, which is why the pure
-     * toggle runs first and the spend is decided by what it actually changed.
+     * two boxes, whichever member's moves they are. The box leaves the bag
+     * HERE and only here, for the same reason the Key does in
+     * `offerSealedStairs`: the menu can only grey a row out from the bag as
+     * it was when the page opened, and a Sticky trap or a full-bag swap can
+     * have spent the last one since. Charging on the ASK would also charge
+     * for a link the cap refuses, which is why the pure toggle runs first
+     * and the spend is decided by what it actually changed.
      *
      * Breaking a link never costs anything, and a refused spend leaves the
      * flags exactly as they were.
      */
-    toggleMoveLink(index: number): boolean[] {
-        const before = normalizeMoveLinks(this.playerAdapter.moves, this.playerMoveLinks);
-        const after = toggleMoveLink(this.playerAdapter.moves, before, index);
+    toggleMoveLink(index: number, entityId: string = this.playerAdapter.id): boolean[] {
+        const holder = this.linkHolder(entityId);
+        const before = this.getMoveLinks(entityId);
+        if (!holder) return before;
+        const after = toggleMoveLink(holder.moves, before, index);
         const linking = after[index] === true && before[index] !== true;
         if (linking && linkBoxRequiredAt('dungeon')) {
             const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
                 this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
-                this.playerMoveLinks = before;
+                this.moveLinksById.set(entityId, before);
                 return before;
             }
             this.addMessage('dungeon.log.move.link-box-spent', {
                 item,
-                first: this.playerAdapter.moves[index],
-                second: this.playerAdapter.moves[index + 1],
+                first: holder.moves[index],
+                second: holder.moves[index + 1],
             });
         }
-        this.playerMoveLinks = after;
+        this.moveLinksById.set(entityId, after);
         this.store.syncEntities(this.snapshotEntities());
-        return this.playerMoveLinks;
+        return [...after];
     }
 
     /**
-     * Step the leader's move in slot `index` one place up (-1) or down (+1)
-     * (owner, 2026-12-04: links only join neighboring moves, so a player who
-     * wants slots 1 and 4 linked has to bring them together first).
+     * Step a member's move in slot `index` (the leader's by default) one
+     * place up (-1) or down (+1) (owner, 2026-12-04: links only join
+     * neighboring moves, so a player who wants slots 1 and 4 linked has to
+     * bring them together first).
      *
      * `moveSlot` decides the new order: the slot's whole linked chain moves
      * as one block, and a move stepping past a chain jumps all of it, so a
@@ -3351,39 +3422,43 @@ export class TurnEngine implements TurnEngineContext {
      * hears it in the same sync, so the move cards and their 1-4 keys follow
      * at once. Free, and no turn: like arranging links, it is menu work.
      *
-     * The switched-off ally moves need nothing: they are kept by move NAME
-     * (`ally-move-switch.ts`) and belong to partners, never the leader.
+     * A partner's switched-off moves need nothing: they are kept by move
+     * NAME (`ally-move-switch.ts`), so they follow their move.
      * Returns where the moved slot landed, or null for a refused step (the
-     * end of the list), which changes nothing.
+     * end of the list, or a body that holds no links), which changes
+     * nothing.
      */
-    moveMoveSlot(index: number, step: -1 | 1): number | null {
-        const adapter = this.playerAdapter;
-        const moved = moveSlot(adapter.moves, this.playerMoveLinks, undefined, index, step);
+    moveMoveSlot(index: number, step: -1 | 1, entityId: string = this.playerAdapter.id): number | null {
+        const holder = this.linkHolder(entityId);
+        if (!holder) return null;
+        const moved = moveSlot(holder.moves, this.getMoveLinks(entityId), undefined, index, step);
         if (!moved) return null;
-        adapter.moves = moved.moves;
-        this.ppTracker.reorder(adapter.id, moved.order);
-        this.playerMoveLinks = moved.links;
+        holder.moves = moved.moves;
+        this.ppTracker.reorder(holder.id, moved.order);
+        this.moveLinksById.set(entityId, moved.links);
         this.store.syncEntities(this.snapshotEntities());
         return moved.to;
     }
 
     /**
-     * The chain a player cast fires, as move names — the picked move alone
-     * unless linking is on AND the slot it came from chains forward.
+     * The chain a cast fires, as move names — the picked move alone unless
+     * linking is on AND the slot it came from chains forward. The leader's
+     * by default; a partner's turn asks for its own
+     * (`performLinkedEntityAttack`).
      *
      * Derived HERE rather than carried on the action on purpose: every route
      * into a cast (the ground menu, the move wheel, a menu action parked
      * through an MP world tick) has to fire the same chain, and the only
      * thing all of them agree on is the move's name.
      */
-    private linkedChainFor(action: EntityAction): string[] {
+    private linkedChainFor(action: EntityAction, attacker: DungeonEntity = this.playerAdapter): string[] {
         // A charged release is the second half of a turn that was already
         // spent, and the regular attack is not a move — neither chains.
         if (!action.moveName || action.chargedRelease) {
             return action.moveName ? [action.moveName] : [];
         }
-        if (!BALANCE.linkedMovesEnabled) return [action.moveName];
-        return chainForMove(this.playerAdapter.moves, this.playerMoveLinks, action.moveName);
+        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker)) return [action.moveName];
+        return chainForMove(attacker.moves, this.getMoveLinks(attacker.id), action.moveName);
     }
 
     /**
@@ -3459,6 +3534,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const animDone = adapter.executeAction(playerAction, this);
         let action = playerAction;
+        let struggle = false;
         const moveName = playerAction.moveName;
         if (moveName) {
             const lockRefusal = this.lockRefusalKey(adapter, moveName);
@@ -3470,6 +3546,7 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
+                struggle = true;
                 refused = false;
             } else if (!playerAction.chargedRelease && !this.ppTracker.canUseMove(adapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
@@ -3499,6 +3576,7 @@ export class TurnEngine implements TurnEngineContext {
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
             vfx,
             deferred,
+            ...(struggle ? { struggle } : {}),
         });
         // Paid after the sheet left, so its PP is what the cast left: the
         // host repeats the move only when that was more than nothing.
@@ -3627,9 +3705,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.struggle', {
                     name: who(this.playerAdapter),
                 });
-                this.resolveMirrored(this.playerAdapter, playerAction, () =>
+                const struggleResults = this.resolveMirrored(this.playerAdapter, playerAction, () =>
                     this.applyStruggleDamage(this.playerAdapter, playerAction),
                 );
+                // Struggle is a move for EXP (owner 2026-12-07): what it hurt
+                // pays in full.
+                this.markMixedDamage(struggleResults);
+                await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, this.playerAdapter));
             } else if (
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
@@ -3855,8 +3937,11 @@ export class TurnEngine implements TurnEngineContext {
             remainingHp: Math.max(0, target.stats.hp),
         });
 
+        // A KO here is a combat blow's KO: the leader's seed first, then the
+        // faint line and report, and the caller runs the defeat pipeline
+        // (`handleDefeatedEntities`) — EXP, Aftermath, the faint, the removal.
         let targetDefeated = false;
-        if (target.stats.hp <= 0) {
+        if (target.stats.hp <= 0 && !this.tryReviverIntercept(target)) {
             target.stats.hp = 0;
             targetDefeated = true;
             this.addMessage(FAINTED, { name: who(target) });
@@ -3864,7 +3949,6 @@ export class TurnEngine implements TurnEngineContext {
                 entityId: target.id,
                 defeatedBy: attacker.id,
             });
-            this.removeEntity(target);
         }
 
         // Struggle recoil
@@ -3936,6 +4020,42 @@ export class TurnEngine implements TurnEngineContext {
             (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
             this.dungeonState.getStairLocations(),
         );
+    }
+
+    /**
+     * A party partner's attack as ONE action (owner, 2026-12-06): the move
+     * its AI chose, or, when that move's slot chains forward, the whole
+     * linked chain from it (doc 30 §1.6), on this one turn. The same rule
+     * the leader's cast follows (`linkedChainFor`, `executeLinkedChain`):
+     * every cast in the chain takes the link's accuracy tax, the log says
+     * the chain once, and it stops early only when the partner goes down
+     * or the engine is torn down under it — never on a miss or a faint.
+     *
+     * A link after the first that the partner may not use right now is
+     * skipped, not cast: one the player switched off for it, a sealed or
+     * Taunted one (`canEntityUseMove`, the gate its AI chose the first move
+     * through). A foe, an escort or a body with no links attacks as before,
+     * so a party with no links draws exactly what it always drew.
+     */
+    private async performLinkedEntityAttack(
+        entity: DungeonEntity,
+        action: EntityAction,
+    ): Promise<void> {
+        const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
+        const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
+        if (chain.length <= 1) {
+            await this.performEntityAttack(entity, action);
+            return;
+        }
+        const scale = linkAccuracyScale(chain.length);
+        this.addMessage('dungeon.log.move.linked-chain', {
+            name: who(entity),
+            chain: chain.join(' → '),
+        });
+        for (const moveName of chain) {
+            if (!this.running || entity.stats.hp <= 0) break;
+            await this.performEntityAttack(entity, { ...action, moveName, accuracyScale: scale });
+        }
     }
 
     /**
@@ -4024,6 +4144,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.swapWalks = [];
                 throw error;
             }
+            this.noteStrikeForExp(attacker, action, results);
             const landed = this.areaHits.endStrike(results);
             this.emitParticleForCombat(
                 results,
@@ -4139,10 +4260,10 @@ export class TurnEngine implements TurnEngineContext {
             // between its decision and the queued execution
             opts.deferAttack(async () => {
                 if (entity.stats.hp <= 0) return;
-                await this.performEntityAttack(entity, action);
+                await this.performLinkedEntityAttack(entity, action);
             });
         } else if (action.type === 'attack') {
-            await this.performEntityAttack(entity, action);
+            await this.performLinkedEntityAttack(entity, action);
         } else if (action.type === 'breakWall' && action.targetPosition) {
             // An ally opening the wall a foe stands in, so its next swing
             // reaches (owner 2026-12-06). Its turn; the foe stays put.
@@ -4328,7 +4449,7 @@ export class TurnEngine implements TurnEngineContext {
                 direction: ally.direction,
                 stats: { ...ally.stats, hp: shown.hp },
                 moves: [...ally.moves],
-                moveSlots: this.ppTracker.getMoveSlotsForEntity(ally.id),
+                moveSlots: this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id),
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
@@ -4903,8 +5024,9 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Trap damage on one entity. Returns true when the LEADER went down and
-     * the run is over — the same contract handlePlayerDown has everywhere.
+     * Trap damage on one entity. Returns true when the run is over — the
+     * LEADER went down (the same contract handlePlayerDown has everywhere),
+     * or a body the trap felled took the leader or the last foe with it.
      * Enemy HP reconciles to the MP host through the usual ENTITY_DAMAGED /
      * ENTITY_DEFEATED reports, so a trap kill replicates like any other.
      */
@@ -4932,9 +5054,10 @@ export class TurnEngine implements TurnEngineContext {
         if (target.isPlayer) return !(await this.handlePlayerDown());
         this.addMessage(FAINTED, { name: who(target) });
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
-        if (target.playFaint) await this.tracked(`faint:${target.id}`, target.playFaint());
-        this.removeEntity(target);
-        return false;
+        // The one defeat pipeline: an ally's Reviver Seed prompt, the
+        // holder's Aftermath (which can fell the leader beside it).
+        await this.defeatEntity(target);
+        return !this.running;
     }
 
     /** Self-Destruct / Explosion: everything standing in the blast square. */
@@ -5168,6 +5291,7 @@ export class TurnEngine implements TurnEngineContext {
         // Solo, the faint ends the run, so nothing reads either afterwards.
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
+        this.regularOnlyMarks.delete(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
@@ -6007,6 +6131,8 @@ export class TurnEngine implements TurnEngineContext {
         opts: {
             say?: (key: string, params?: LogParams) => void;
             spares?: (entity: DungeonEntity) => boolean;
+            /** Collects every body the blast took to 0 HP, for the caller to faint. */
+            felled?: DungeonEntity[];
         } = {},
     ): number {
         if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
@@ -6030,17 +6156,19 @@ export class TurnEngine implements TurnEngineContext {
             if (opts.spares?.(e)) continue;
             this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
             e.stats.hp = Math.max(0, e.stats.hp - dmg);
+            if (e.stats.hp <= 0) opts.felled?.push(e);
             hit = true;
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: e.id,
                 damage: dmg,
                 remainingHp: e.stats.hp,
             });
-            // An enemy the blast felled waits at 0 HP for the enemy phase's
-            // dead-sweep, which reports nothing: the defeat goes out here, so
-            // a party removes it through the ordered `enemyDefeated`. Nobody's
-            // kill, whoever held the ability: the sweep pays a solo player
-            // nothing for it, so the party's roster stays empty too.
+            // An enemy the blast felled faints through `defeatEntity`'s blast
+            // settle with no killer, which reports nothing: the defeat goes
+            // out here, so a party removes it through the ordered
+            // `enemyDefeated`. Nobody's kill, whoever held the ability: the
+            // settle pays a solo player nothing for it, so the party's
+            // roster stays empty too.
             if (e.stats.hp <= 0 && isEnemy(e) && !e.isDecoy) {
                 EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: e.id, defeatedBy: UNCREDITED_DEFEAT.aftermath });
             }
@@ -6808,6 +6936,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * A member's move slots with `linkedToNext` set on each slot that
+     * chains into the next (doc 30 §1.6): the leader's and a partner's
+     * alike, since the ground menu draws and edits either one's chain.
+     */
+    private withLinkFlags(slots: MoveSlotSnapshot[] | undefined, entityId: string): MoveSlotSnapshot[] | undefined {
+        if (!slots) return slots;
+        const links = this.getMoveLinks(entityId);
+        return slots.map((slot, index) => (links[index] ? { ...slot, linkedToNext: true } : slot));
+    }
+
+    /**
      * Tag the leader's move slots with their friendly-fire risk so the move
      * wheel and ground menu can warn before a Surf lands on the partner.
      * `hitsAllies` is pure move data; `alliesInBlast` is the live answer for
@@ -6822,9 +6961,7 @@ export class TurnEngine implements TurnEngineContext {
         // Link flags ride the same annotation pass (doc 30 §1.6): the slots
         // are the only thing the HUD is handed, so the chain has to be on
         // them or no chooser can draw it.
-        const links = this.getMoveLinks();
-        return slots?.map((slot, index) => {
-            if (links[index]) slot = { ...slot, linkedToNext: true };
+        return this.withLinkFlags(slots, this.playerAdapter.id)?.map(slot => {
             if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             const lockedBy = this.moveLockReason(this.playerAdapter, slot.name);
             if (lockedBy) slot = { ...slot, lockedBy };
@@ -7385,6 +7522,7 @@ export class TurnEngine implements TurnEngineContext {
     reviveDownedPlayer(hp: number, opts: { refillBelly?: boolean } = {}): void {
         const adapter = this.playerAdapter;
         adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
+        this.leaderDownSettled = false;
         this.statusEngine.clearAll(adapter);
         if (opts.refillBelly) this.refillBellyOnRevive();
         // Any revive brings moves back too — a revived body with dry PP
@@ -7494,7 +7632,10 @@ export class TurnEngine implements TurnEngineContext {
     /** Full HP + status clear + the seed's PP restore (half or all). */
     private applyRevive(target: DungeonEntity, fullPp: boolean): void {
         target.stats.hp = target.stats.maxHp;
-        if (target.isPlayer) this.fatalDamage = null;
+        if (target.isPlayer) {
+            this.fatalDamage = null;
+            this.leaderDownSettled = false;
+        }
         this.statusEngine.clearAll(target);
         if (fullPp) {
             this.ppTracker.restoreAllPP(target.id);
@@ -8381,6 +8522,8 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            stageRosterTeach: (entity, move) =>
+                this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
     }
 
@@ -8442,6 +8585,70 @@ export class TurnEngine implements TurnEngineContext {
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
             await this.defeatEntity(defeated, killer, killingMove);
+        }
+    }
+
+    /**
+     * The one faint handler's sweep: every body still standing at 0 HP goes
+     * down through the pipeline its kind owns. The leader through
+     * `handlePlayerDown` (the seed, the spectator down, the end of the
+     * run), a local ally or a wild through `defeatEntity` (the ally's seed
+     * prompt, Aftermath, the faint, the removal, the annihilation check).
+     *
+     * For the faints nothing answered where they happened: an attacker
+     * felled by its own recoil, Rough Skin or Iron Barbs, a body that
+     * shared a Destiny Bond, the leader caught by the Aftermath of a foe a
+     * PARTNER felled. Each of those used to wait for whichever check came
+     * next, and a solo leader with no enemy left to swing at it met none:
+     * it stood in the dungeon at 0 HP, idling on the spectator branch of a
+     * party it was not in (Discord, 2026-12-06).
+     *
+     * Remote-peer mirrors are their owners' to faint. On a party floor a
+     * wild at 0 HP may be a teammate's KO whose ordered defeat has not
+     * reached us yet (doc 55 §1.3), and that report owns the body's faint,
+     * so it only leaves the board here, as before. Returns false when the
+     * run ended.
+     */
+    private async settleFaints(): Promise<boolean> {
+        if (this.playerAdapter.stats.hp <= 0) {
+            if (!(await this.tracked('player-down', this.handlePlayerDown()))) return false;
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (!this.running) return false;
+            if (ally.stats.hp > 0 || ally.isRemotePeer) continue;
+            ally.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(ally) });
+            await this.defeatEntity(ally);
+        }
+        const partyFloor = this.puppetEnemyPhase !== undefined;
+        for (const enemy of [...this.enemies]) {
+            if (!this.running) return false;
+            if (enemy.stats.hp > 0 || !this.enemies.includes(enemy)) continue;
+            enemy.stats.hp = 0;
+            if (partyFloor) this.removeEntity(enemy);
+            else await this.defeatEntity(enemy);
+        }
+        return this.running;
+    }
+
+    /**
+     * The bodies a fallen holder's Aftermath took down with it, down the
+     * same road as every other faint. The blast used to set their HP to 0
+     * and stop: a foe stood on at 0 HP until a sweep took it off without a
+     * faint, and the LEADER, felled by the foe it had just knocked out,
+     * fainted on screen and stayed in the dungeon.
+     */
+    private async settleBlastFaints(felled: readonly DungeonEntity[]): Promise<void> {
+        for (const body of felled) {
+            if (body.stats.hp > 0 || body.isRemotePeer) continue;
+            if (body === this.playerAdapter) {
+                await this.tracked('player-down', this.handlePlayerDown());
+                continue;
+            }
+            if (!this.running) return;
+            body.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(body) });
+            await this.defeatEntity(body);
         }
     }
 
@@ -8533,12 +8740,17 @@ export class TurnEngine implements TurnEngineContext {
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
-        this.applyAftermath(defeated);
+        const blasted: DungeonEntity[] = [];
+        this.applyAftermath(defeated, { felled: blasted });
 
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
         }
         this.removeEntity(defeated);
+        // What the blast felled goes down now, before the recruit roll: a
+        // solo leader who fell to it has ended the run, and the roll asks
+        // nothing of a run that is over.
+        await this.settleBlastFaints(blasted);
 
         // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
         // rolled after removal so the recruit can take the fallen tile
@@ -8590,7 +8802,11 @@ export class TurnEngine implements TurnEngineContext {
             // their leader's held item and their leader's IQ — nobody else's.
             this.leaderRecruitMods(),
         );
-        if (gameplayRng() >= chance) return;
+        // A shiny always asks (owner, 2026-12-06, #5810): no reroll by
+        // fainting and being rescued on the same seed. The draw is still
+        // spent, so the stream after a shiny KO is the one it always was.
+        const roll = gameplayRng();
+        if (!candidate.shiny && roll >= chance) return;
 
         this.addMessage(
             logLine(
@@ -8624,6 +8840,9 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /** The leader's current down has been settled (`handlePlayerDown`). */
+    private leaderDownSettled = false;
+
     /**
      * Leader faint (doc 03 §4, revised 2026-07-28).
      *
@@ -8639,10 +8858,19 @@ export class TurnEngine implements TurnEngineContext {
      * spawn tiles, mid-fight.
      *
      * Returns true when the run continues (seed intercept, or MP spectator).
+     *
+     * Settles a down ONCE. Every faint source may now ask (`settleFaints`
+     * after each phase, the attack turn's own check, the blast settle in
+     * `defeatEntity`), so a second ask about the same down answers what
+     * the first decided without saying it again: the run is over, or we
+     * lie as a spectator. A revive clears it (`applyRevive`,
+     * `reviveDownedPlayer`).
      */
     private async handlePlayerDown(): Promise<boolean> {
+        if (this.leaderDownSettled) return this.running;
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
 
+        this.leaderDownSettled = true;
         this.playerAdapter.stats.hp = 0;
         // Death leaves the board (owner report 2026-09-21). The combat
         // defeat pipeline already takes the body off the grid, but the
@@ -8671,15 +8899,78 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The regular-only EXP ledger for this floor's enemies, by id
+     * (`regular-only-exp.ts`, owner 2026-12-07): the HP the latest regular
+     * hit left each on while nothing else has hurt it, or `'mixed'`. Cleared
+     * with the roster (`setEnemies`) and per body as it leaves the board.
+     */
+    private readonly regularOnlyMarks = new Map<string, RegularOnlyMark>();
+
+    /**
+     * One resolved strike, for the regular-only ledger. A regular attack
+     * (no `moveName`) by the leader or a partner, an Extra or Quick Striker
+     * repeat of one included, notes each enemy it hurt; anything else that
+     * landed on an enemy (a move's damage, status or stages, an enemy's own
+     * swing at another) marks it mixed. A miss, a guard and a no-effect hit
+     * leave the mark as it was.
+     */
+    private noteStrikeForExp(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        results: readonly CombatResult[],
+    ): void {
+        const regular =
+            !action.moveName && (attacker.isPlayer || attacker.isAlly) && !attacker.isRemotePeer;
+        if (!regular) {
+            this.markMixedDamage(results);
+            return;
+        }
+        for (const result of results) {
+            if (!result.hit || result.damage <= 0 || !result.targetId) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target || !isEnemy(target)) continue;
+            this.regularOnlyMarks.set(
+                target.id,
+                noteRegularHit(
+                    this.regularOnlyMarks.get(target.id),
+                    result.damage,
+                    target.stats.hp,
+                    target.stats.maxHp,
+                ),
+            );
+        }
+    }
+
+    /** Every enemy these results LANDED on is no longer regular-only. */
+    private markMixedDamage(results: readonly CombatResult[]): void {
+        for (const result of results) {
+            if (!result.targetId || !landedOnTarget(result)) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (target && isEnemy(target)) this.regularOnlyMarks.set(target.id, MIXED_DAMAGE);
+        }
+    }
+
+    /**
+     * Was `defeated` felled by regular attacks alone? On a party floor the
+     * floor host's ledger says (`partyRegularOnlyKill`); alone, ours.
+     */
+    private felledByRegularOnly(defeated: DungeonEntity): boolean {
+        if (this.partyRegularOnlyKill) return this.partyRegularOnlyKill(defeated.id);
+        return felledByRegularOnly(this.regularOnlyMarks.get(defeated.id));
+    }
+
+    /**
      * XP on OUR kill, EoS's share rule: every member of the team takes the
-     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5).
-     * Level-ups recompute stats and learn level-up moves.
+     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5) —
+     * `BALANCE.regularOnlyExpScale` of it for a foe regular attacks alone
+     * felled. Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
             { speciesName: defeated.speciesName, level: defeated.stats.level },
             this.xpParticipantCount?.(defeated.id) ?? 1,
+            this.felledByRegularOnly(defeated),
         );
     }
 
@@ -8693,23 +8984,29 @@ export class TurnEngine implements TurnEngineContext {
      * the stat gains, the level-up line and the fanfare are the real ones.
      *
      * Our team is paid exactly as on a local kill: every member the whole
-     * award (EoS's rule, doc 01 "EXP").
+     * award (EoS's rule, doc 01 "EXP"). `regularOnly` is the floor host's
+     * frozen verdict on the kill (`enemyDefeated.regularOnly`): true pays
+     * `BALANCE.regularOnlyExpScale` of it.
      */
     async awardSharedExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         if (!this.running) return;
-        await this.grantPartyExperience(defeated, participants);
+        await this.grantPartyExperience(defeated, participants, regularOnly);
     }
 
     /**
      * The one XP payout. `participants` is how many human teams the award is
-     * shared between — read only by BALANCE.multiplayerXpShare.
+     * shared between — read only by BALANCE.multiplayerXpShare. `regularOnly`:
+     * the foe fell to regular attacks alone, which pays
+     * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
@@ -8718,6 +9015,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
+        const scale = regularOnly ? BALANCE.regularOnlyExpScale : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
             // A body that is down earns nothing, including from a fight it
@@ -8742,7 +9040,7 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((total * xpMult) / shares));
+            const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
@@ -8819,8 +9117,9 @@ export class TurnEngine implements TurnEngineContext {
             // that happened to end above it would link two moves the player
             // never chose to link.
             onMoveAppended: learner => {
-                if (learner.isPlayer) {
-                    this.playerMoveLinks = linksAfterAppend(learner.moves, this.playerMoveLinks);
+                const links = this.moveLinksById.get(learner.id);
+                if (links && this.holdsMoveLinks(learner)) {
+                    this.moveLinksById.set(learner.id, linksAfterAppend(learner.moves, links));
                 }
             },
         });

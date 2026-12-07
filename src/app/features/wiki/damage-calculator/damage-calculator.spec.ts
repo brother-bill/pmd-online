@@ -163,18 +163,21 @@ describe('the explanation', () => {
         }
     });
 
-    it('shows a stat stage on the EoS table the status panel shows: +10 is ×2.25, not the main series\' ×4', () => {
+    it('shows a stat stage on the EoS tables the status panel shows: +10 is ×1.85, not the main series\' ×4', () => {
+        const top = 473 / 256;
         const neutral = calculateMatchup(defaultInputs());
         const boosted = calculateMatchup(variant(c => { c.attacker.stage = 10; }));
         const line = damageSteps(boosted).find(step => step.key === 'story.wiki.calculator.step.mod.attack-stage');
-        expect(line?.params['factor']).toBe(2.25);
+        expect(line?.params['factor']).toBe(top);
         expect(boosted.trace.attack).toBe(neutral.trace.attack);
-        expect(boosted.trace.beforeSpread! / neutral.trace.beforeSpread!).toBeCloseTo(2.25, 12);
-        expect(boosted.rolls[15].roll).toBe(Math.floor(neutral.trace.beforeSpread! * 2.25 * 1.125));
+        expect(boosted.trace.beforeSpread! / neutral.trace.beforeSpread!).toBeCloseTo(top, 12);
+        expect(boosted.rolls[15].roll).toBe(Math.floor(neutral.trace.beforeSpread! * top * 1.125));
 
+        // +10 on the defending stat halves the hit (the offensive table's
+        // −10 end, read from the other side).
         const guarded = calculateMatchup(variant(c => { c.defender.stage = 10; }));
         const guard = damageSteps(guarded).find(step => step.key === 'story.wiki.calculator.step.mod.defense-stage');
-        expect(guard?.params['factor']).toBeCloseTo(1 / 2.25, 12);
+        expect(guard?.params['factor']).toBeCloseTo(0.5, 12);
     });
 
     it('says why a hit does nothing', () => {

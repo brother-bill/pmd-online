@@ -36,6 +36,13 @@ export interface PartyCarry {
     /** Remaining PP in slot order (the tracker is rebuilt per floor). */
     pp?: number[];
     /**
+     * The member's own move links (doc 30 §1.6), one flag per gap in
+     * `moves`. Every member holds its own (owner, 2026-12-06), so a floor
+     * rebuild must not un-chain any of them, and a leader switch trades
+     * them with the rest of the carry: nobody's chain moves to anyone else.
+     */
+    moveLinks?: boolean[];
+    /**
      * The Mega forme `stats` were built in ('Mega-X'), absent for the base
      * forme. Only the leader's carry can hold one: a leader switch hands it
      * to the old leader as an ally, which never stays Mega (owner,

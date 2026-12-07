@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BootProgress } from '../../boot/boot-sequence';
-import { bootWatchPhase, inlineBootFallback } from '../../boot/boot-watch';
+import { bootWatchPhase, inlineBootFallback, requestHost } from '../../boot/boot-watch';
 import type { BootWatchPhase } from '../../boot/boot-watch';
 
 /** Milliseconds since navigation start; specs pass their own. */
@@ -30,6 +30,11 @@ export const BOOT_WATCH_FIRST_STEP = 'boot_notice.step_start';
  * - from `stuckAfterMs`: Try again (when something is waiting to be retried)
  *   and Reload.
  *
+ * When a boot file could not be fetched at all (`noteFailedRequest`), the
+ * slow line names the server it was asked of instead (`failedHost`), so a
+ * player stuck on the loading screen can tell which one their network is not
+ * reaching (Discord, 2026-12-05: "stuck at 20% unless on a VPN").
+ *
  * Try again runs whatever registered itself with `setRetry`: today the
  * loading screen's backoff before re-requesting its failed files, skipped.
  * Nothing registered, and Try again is not offered: a request still in
@@ -48,6 +53,7 @@ export class BootWatchService {
     private readonly retryHandler = signal<(() => void) | null>(null);
     private readonly currentStep = signal<string>(BOOT_WATCH_FIRST_STEP);
     private readonly currentProgress = signal<number | null>(null);
+    private readonly lastFailedHost = signal<string | null>(null);
     private ticker: ReturnType<typeof setInterval> | undefined;
     private started = false;
 
@@ -69,6 +75,12 @@ export class BootWatchService {
     /** 0..1 across the loading screen; null before it has started. */
     readonly progress = this.currentProgress.asReadonly();
     readonly canRetry = computed(() => this.retryHandler() !== null);
+    /**
+     * The host the boot last failed to fetch a file from, or null while
+     * every request has been answered (a 404 is an answer, and is never
+     * reported here) or since a retry got through.
+     */
+    readonly failedHost = this.lastFailedHost.asReadonly();
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stopTicking());
@@ -96,6 +108,22 @@ export class BootWatchService {
         this.retryHandler.set(handler);
     }
 
+    /**
+     * A boot file got no answer from its server (a timeout, a network error,
+     * a 5xx). The notice names that server until `noteRecovered` or a Try
+     * again. A URL that names no network host (`requestHost`) changes nothing.
+     */
+    noteFailedRequest(url: string): void {
+        if (this.finished()) return;
+        const host = requestHost(url);
+        if (host) this.lastFailedHost.set(host);
+    }
+
+    /** The files that failed came in on a later round: no host to name. */
+    noteRecovered(): void {
+        this.lastFailedHost.set(null);
+    }
+
     /** Something the boot needed will not come: offer the buttons at once. */
     fail(): void {
         if (!this.finished()) this.gaveUp.set(true);
@@ -116,6 +144,8 @@ export class BootWatchService {
         }
         this.retryHandler.set(null);
         this.gaveUp.set(false);
+        // Asked again: a failure from here is named afresh.
+        this.lastFailedHost.set(null);
         this.retriedAt.set(this.clock());
         handler();
         this.tick();

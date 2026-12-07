@@ -15,14 +15,16 @@ import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import { xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
-import { FloorHost } from '../../../multiplayer/lib/floor-host';
+import { FloorHost, type HostStrikeOutcome } from '../../../multiplayer/lib/floor-host';
 import {
     applyEvent,
     initialFloorState,
     participantsFor,
+    regularOnlyKill,
     seedEnemies,
     upsertPeer,
 } from '../../../multiplayer/lib/floor-state';
+import { parseFloorSnapshot } from '../../../multiplayer/lib/parse';
 import type { FloorSimState } from '../../../multiplayer/lib/floor-state';
 import type { FloorEvent } from '../../../multiplayer/lib/protocol';
 
@@ -462,5 +464,160 @@ describe('authored tutorial EXP without combat inflation', () => {
         const stopped = xpOf(playerAdapter);
         await awardLocally(engine, makeQuarry());
         expect(xpOf(playerAdapter)).toBe(stopped);
+    });
+});
+
+// ─── the host's regular-only verdict (owner 2026-12-07) ───
+
+describe('half EXP for regular attacks alone follows the floor host', () => {
+    const ENEMY = 'enemy-9';
+
+    function seedFloor(): FloorSimState {
+        let state = initialFloorState(2, HOST);
+        state = upsertPeer(state, HOST, { x: 5, y: 6 }, 0);
+        state = upsertPeer(state, PEER, { x: 7, y: 6 }, 0);
+        state = seedEnemies(state, [{ enemyId: ENEMY, pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
+        // Both were in the fight (`xp-participants.spec.ts` covers who is).
+        return { ...state, enemyParticipants: { [ENEMY]: [HOST, PEER] } };
+    }
+
+    /** One host-resolved strike on the enemy, `regular` or a move. */
+    function strike(damage: number, hpAfter: number, regular: boolean): HostStrikeOutcome {
+        return {
+            moveName: regular ? 'Tackle' : 'Ember',
+            ...(regular ? { regular: true } : {}),
+            direction: 'right',
+            at: { x: 5, y: 6 },
+            strikes: [{ vfx: [], hits: [{ targetEnemyId: ENEMY, damage, hpAfter, ...(hpAfter === 0 ? { fainted: true } : {}) }] }],
+            log: [],
+            defeats: hpAfter === 0 ? [ENEMY] : [],
+        };
+    }
+
+    /** Each client's credit (dungeon.scene.creditSharedDefeat), off ITS state. */
+    async function payEveryone(state: FloorSimState): Promise<number[]> {
+        const gains: number[] = [];
+        for (const peerId of [HOST, PEER]) {
+            const { engine, playerAdapter } = makeEngine();
+            const roster = participantsFor(state, ENEMY);
+            if (roster.includes(peerId)) {
+                await engine.awardSharedExperience(QUARRY, roster.length, regularOnlyKill(state.enemyRegularOnly, ENEMY));
+            }
+            gains.push(xpOf(playerAdapter) - xpForLevel(LEADER_LEVEL));
+        }
+        return gains;
+    }
+
+    function half(): number {
+        const total = xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(LEADER_LEVEL));
+        return Math.max(1, Math.round(total * BALANCE.regularOnlyExpScale));
+    }
+
+    function play(strikes: { from: string; outcome: HostStrikeOutcome }[], start = seedFloor(), host = new FloorHost(2)) {
+        let state = start;
+        let seq = 0;
+        const defeats: FloorEvent[] = [];
+        for (const { from, outcome } of strikes) {
+            for (const event of host.resolvedStrike(state, from, ++seq, outcome)) {
+                state = applyEvent(state, event);
+                if (event.body.kind === 'enemyDefeated') defeats.push(event);
+            }
+        }
+        return { state, defeats };
+    }
+
+    it('regular attacks alone, from both teammates: every team is paid half', async () => {
+        const { state, defeats } = play([
+            { from: PEER, outcome: strike(6, 10, true) },
+            { from: HOST, outcome: strike(6, 4, true) },
+            { from: PEER, outcome: strike(6, 0, true) },
+        ]);
+        expect(defeats).toHaveLength(1);
+        expect(defeats[0].body).toMatchObject({ kind: 'enemyDefeated', regularOnly: true });
+        expect(await payEveryone(state)).toEqual([half(), half()]);
+        expect(half()).toBeLessThan(expectedGain(LEADER_LEVEL));
+    });
+
+    it('a teammate’s move, then a regular finisher: every team is paid in full', async () => {
+        const { state, defeats } = play([
+            { from: PEER, outcome: strike(6, 10, false) },
+            { from: HOST, outcome: strike(10, 0, true) },
+        ]);
+        expect(defeats[0].body).toMatchObject({ regularOnly: false });
+        expect(await payEveryone(state)).toEqual([expectedGain(LEADER_LEVEL), expectedGain(LEADER_LEVEL)]);
+    });
+
+    it('a thrown-item kill pays in full', async () => {
+        let state = seedFloor();
+        const host = new FloorHost(2);
+        ({ state } = play([{ from: PEER, outcome: strike(6, 10, true) }], state, host));
+        const events = host.throwItem(
+            state,
+            HOST,
+            7,
+            { kind: 'throwItem', direction: 'right', itemKey: 'gravelrock' },
+            () => ({
+                direction: 'right',
+                at: { x: 5, y: 6 },
+                flight: { from: { x: 5, y: 6 }, to: { x: 6, y: 6 }, pierce: false, impactMs: 100 },
+                hits: [{ targetEnemyId: ENEMY, damage: 10, hpAfter: 0, fainted: true }],
+                log: [],
+                defeats: [ENEMY],
+            }),
+        );
+        for (const event of events) state = applyEvent(state, event);
+        expect(events.map(event => event.body)).toContainEqual(expect.objectContaining({ kind: 'enemyDefeated', regularOnly: false }));
+        expect(await payEveryone(state)).toEqual([expectedGain(LEADER_LEVEL), expectedGain(LEADER_LEVEL)]);
+    });
+
+    it('regular hits, then a trap or a tick finishes it: the verdict is full', () => {
+        const host = new FloorHost(2);
+        let { state } = play([{ from: PEER, outcome: strike(6, 10, true) }], seedFloor(), host);
+        // The host's own tick or trap: the HP drops, then its KO is reported.
+        state = applyEvent(state, host.setEnemyHp(ENEMY, 0));
+        const reported = host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: ENEMY, byPlayer: false });
+        for (const event of reported) state = applyEvent(state, event);
+        expect(reported.map(event => event.body)).toContainEqual(
+            expect.objectContaining({ kind: 'enemyDefeated', regularOnly: false }),
+        );
+        expect(regularOnlyKill(state.enemyRegularOnly, ENEMY)).toBe(false);
+    });
+
+    it('a trap’s damage between regular hits: the regular finisher pays in full', () => {
+        const host = new FloorHost(2);
+        let { state } = play([{ from: PEER, outcome: strike(6, 10, true) }], seedFloor(), host);
+        state = applyEvent(state, host.setEnemyHp(ENEMY, 7));
+        const { defeats } = play([{ from: HOST, outcome: strike(7, 0, true) }], state, host);
+        expect(defeats[0].body).toMatchObject({ regularOnly: false });
+    });
+
+    it('the ledger survives a snapshot and a host change', () => {
+        // Two regular hits under the first host; the second host adopts the
+        // snapshot (through the wire's own parser) and lands the finisher.
+        const first = play([
+            { from: HOST, outcome: strike(6, 10, true) },
+            { from: PEER, outcome: strike(6, 4, true) },
+        ]);
+        const adopted = parseFloorSnapshot(JSON.parse(JSON.stringify(first.state)))!;
+        expect(adopted.enemyRegularOnly).toEqual({ [ENEMY]: 4 });
+        const successor = new FloorHost(2, adopted.seq);
+        const clean = play([{ from: PEER, outcome: strike(6, 0, true) }], adopted, successor);
+        expect(clean.defeats[0].body).toMatchObject({ regularOnly: true });
+
+        // …and a move the first host saw still counts after the change.
+        const moved = play([{ from: HOST, outcome: strike(6, 10, false) }]);
+        const adoptedMoved = parseFloorSnapshot(JSON.parse(JSON.stringify(moved.state)))!;
+        const after = play([{ from: PEER, outcome: strike(10, 0, true) }], adoptedMoved, new FloorHost(2, adoptedMoved.seq));
+        expect(after.defeats[0].body).toMatchObject({ regularOnly: false });
+    });
+
+    it('a defeat from an older host (no verdict) pays in full', async () => {
+        const fought = seedFloor();
+        const state = applyEvent(fought, {
+            seq: fought.seq + 1,
+            floor: 2,
+            body: { kind: 'enemyDefeated', enemyId: ENEMY, byPeerId: PEER, participants: [HOST, PEER] },
+        });
+        expect(await payEveryone(state)).toEqual([expectedGain(LEADER_LEVEL), expectedGain(LEADER_LEVEL)]);
     });
 });

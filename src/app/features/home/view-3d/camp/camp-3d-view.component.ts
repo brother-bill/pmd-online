@@ -1126,7 +1126,7 @@ export class Camp3dViewComponent implements OnInit {
      * follows again (a release with no cinematic does nothing).
      */
     private directCamera(scene: Camp3dScene, frame: PlotFrame | null): void {
-        const goal = this.field ? camp3dCinematic(this.field, frame) : null;
+        const goal = this.field ? camp3dCinematic(this.field, frame, CAMP_3D.cinematic) : null;
         if (goal) scene.stageCamera.cinematic(goal);
         else scene.stageCamera.release();
     }

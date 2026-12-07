@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
     computed,
     effect,
@@ -38,6 +39,13 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
  * Angular-free. `role="status"` (not `alert`): a screen reader should hear
  * "It's getting windy…" at the next polite opportunity, not have the current
  * announcement cut off mid-word by a countdown warning.
+ *
+ * It never holds the field (owner, dec7 review 2026-12-06, after two iPhone
+ * players had the zoom refusal stuck over theirs): it takes no pointer, so a
+ * tap goes through it to the floor, it times out after `floorWindBannerMs`,
+ * and the next press anywhere (a tap, a click, a pen) puts it away at once.
+ * The wind warnings and the eject keep their line in the log, so a banner
+ * tapped away early loses nothing.
  */
 @Component({
     selector: 'app-dungeon-floor-banner',
@@ -59,6 +67,8 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
                so it can neither cover the strip nor run into the rail. */
             :host {
                 display: block;
+                /* Never a target: a tap here is the floor's (and closes the
+                   banner, see the class comment) */
                 pointer-events: none;
                 text-align: center;
             }
@@ -153,7 +163,20 @@ export class DungeonFloorBannerComponent {
                 BALANCE.floorWindBannerMs,
             );
         });
-        inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+        // Any press puts it away. Capture phase on the document, so this runs
+        // before the game hears the same press: a press that raises a new
+        // banner (a step into a Monster House) closes the old one first.
+        const doc = inject(DOCUMENT);
+        const dismiss = (): void => {
+            if (!this.shown()) return;
+            clearTimeout(this.timer);
+            this.shown.set(null);
+        };
+        doc.addEventListener('pointerdown', dismiss, { capture: true, passive: true });
+        inject(DestroyRef).onDestroy(() => {
+            clearTimeout(this.timer);
+            doc.removeEventListener('pointerdown', dismiss, { capture: true });
+        });
     }
 
     private t(key: string | undefined, params?: Record<string, string | number>): string {

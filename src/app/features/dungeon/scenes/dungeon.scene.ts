@@ -12,7 +12,7 @@ import {
     tutorialFloorProperties,
     type TutorialFloorPlan,
 } from '../lib/tutorial/tutorial-floor';
-import { TutorialCoach, tipFocus, tutorialTipLine } from '../lib/tutorial/tutorial-coach';
+import { TutorialCoach, tipFocus, tutorialTipLine, type TipSprintBinding } from '../lib/tutorial/tutorial-coach';
 import type { TipFocus, TutorialSnapshot } from '../lib/tutorial/tutorial-coach';
 import { spotBody, TutorialTipStaging } from './tutorial-tip-staging';
 import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
@@ -180,8 +180,10 @@ import {
     firstClearRp,
     normalizeMoveLinks,
     pitCopyOf as makePitCopy,
+    ppAfterTm,
     rankForRp,
     runCopyMoveLinks,
+    teachMoveFromTm,
     type CappedRosterEntry,
 } from '../lib/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
@@ -261,7 +263,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
-import { participantsFor } from '../../multiplayer/lib/floor-state';
+import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
@@ -286,6 +288,7 @@ import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
 import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
+import { contentsShinyRoll } from '../lib/floor-contents';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
@@ -377,6 +380,7 @@ import { HeldInputService } from '../../../core/services/input/held-input.servic
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -482,7 +486,7 @@ import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
-import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
+import { DungeonPointerWalk, pickupTally, pinchingOnCanvas, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
 
 /**
@@ -536,6 +540,17 @@ type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
 /** What a roster write from the floor may change (`SaveService.updateRosterEntry`). */
 type RosterPatch = Parameters<SaveService['updateRosterEntry']>[1];
+
+/**
+ * A Pit copy's TM, as its roster member agreed to it (`stageRosterTeach`):
+ * the moves it had when asked, the moves it will have, and the one forgotten.
+ */
+interface StagedRosterTeach {
+    move: string;
+    from: readonly string[];
+    moves: string[];
+    forgot: string | null;
+}
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -904,6 +919,12 @@ export class DungeonScene extends BaseScene {
     private firstClearCap: number | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
+    /**
+     * What a TM spent on a Pit copy teaches the roster member it copies,
+     * by roster id: asked before the disc goes (`stageRosterTeach`),
+     * written once it has (`persistPitTaughtMove`).
+     */
+    private readonly stagedRosterTeach = new Map<string, StagedRosterTeach>();
     /**
      * Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume);
      * `rescued` when another team rescued the run (`RunResume.rescued`).
@@ -1348,10 +1369,7 @@ export class DungeonScene extends BaseScene {
      * Player stats/moves carried across floor rebuilds (stages reset per
      * floor; a leader switch's `board` keeps them, `statsAfterRebuild`).
      */
-    private carryOver?: PartyCarry & {
-        /** Move links (doc 30 §1.6) — a floor rebuild must not un-chain them. */
-        moveLinks?: boolean[];
-    };
+    private carryOver?: PartyCarry;
     /**
      * Turns already spent on THIS floor, waiting for the engine being built
      * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
@@ -1699,9 +1717,9 @@ export class DungeonScene extends BaseScene {
         });
 
         // Pinch zoom — the touch counterpart of the wheel (same bounds, but
-        // continuous). Reads the two touch pointers each frame; the DOM
-        // touch controls sit above the canvas and swallow their own touches,
-        // so only fingers on open canvas ever reach these pointers.
+        // continuous). Reads the two touch pointers each frame, and counts
+        // them only when both came down on the canvas: Phaser also makes
+        // pointers of fingers on DOM controls over the game.
         //
         // The locked branch does two things the wheel's early return cannot.
         // It answers a pinch out loud (a two-finger gesture that silently
@@ -1720,7 +1738,9 @@ export class DungeonScene extends BaseScene {
             const cam = this.cameras.main;
             const p1 = this.input.pointer1;
             const p2 = this.input.pointer2;
-            const pinching = !!p1?.isDown && !!p2?.isDown;
+            // Two fingers on the FIELD: a thumb on a HUD control is not a
+            // pinch (pinchingOnCanvas says why).
+            const pinching = pinchingOnCanvas(this.input, this.game.canvas);
 
             if (!this.zoomUnlocked()) {
                 pinchPrevDist = 0;
@@ -2067,6 +2087,9 @@ export class DungeonScene extends BaseScene {
         }
         this.floorSync.submitHostStrike({
             moveName: strike.action.moveName ?? 'Tackle',
+            // Our own Struggle mirrors as the move we tried (`mirror.action`),
+            // so a strike with no move name is the regular attack.
+            regular: strike.action.moveName === undefined,
             direction: strike.action.direction ?? adapter.direction,
             at: { ...adapter.position },
             spd,
@@ -3490,6 +3513,11 @@ export class DungeonScene extends BaseScene {
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
                   secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  // A rescue visit or a resume rolls fresh shiny coats on the
+                  // seed's roster (`floor-contents.ts`, owner 2026-12-06).
+                  ...(this.run.contentsSalt() !== null
+                      ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
+                      : {}),
               }
             : undefined;
 
@@ -3527,19 +3555,33 @@ export class DungeonScene extends BaseScene {
         // roster entry. Normalised on the way in, so a save whose moveset has
         // since shrunk (or a `maxLinkedMoves` the owner has turned down)
         // arrives as a legal chain rather than an index into nothing.
-        // In the Pit the leader fights with a COPY's moves, and a leader
-        // switch hands back the REAL roster entry (`promoteInRoster`) with a
-        // carry that holds no links: its roster links reach the copy only
-        // when the copy's moves are the roster's own (`runCopyMoveLinks`).
+        // In the Pit the leader fights with a COPY's moves: its roster
+        // links reach the copy only when the copy's moves are the roster's
+        // own (`runCopyMoveLinks`).
+        // Every party member holds its OWN links (owner, 2026-12-06), so a
+        // leader switch moves nothing: each member's carry holds the links
+        // it stood with (`captureCarryOver`), and `repointPartyCarry` trades
+        // the carries, links and all, between the two roles.
         const entryLinks = this.leaderEntry && this.run.isPit()
             ? runCopyMoveLinks(this.leaderEntry, adapter.moves)
             : this.leaderEntry?.moveLinks;
-        this.turnEngine.playerMoveLinks = normalizeMoveLinks(
-            adapter.moves,
-            carriedMoveLinks ?? entryLinks,
+        this.turnEngine.setMoveLinks(
+            adapter.id,
+            normalizeMoveLinks(adapter.moves, carriedMoveLinks ?? entryLinks),
         );
         for (const [allyId, carry] of this.allyCarry) {
             if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
+        }
+        // A partner's links: its carry's across a rebuild, else its roster
+        // entry's, which for a Pit or dojo body is the copy's own
+        // (`pitCopyOf` already cleared them when the moveset was rebuilt).
+        for (const ally of this.entityGrid.getAllAllies()) {
+            const entry = this.allyRoster.get(ally.id);
+            if (!entry) continue;
+            this.turnEngine.setMoveLinks(
+                ally.id,
+                normalizeMoveLinks(ally.moves, this.allyCarry.get(ally.id)?.moveLinks ?? entry.moveLinks),
+            );
         }
         // Belly is per client and no wire carries it: in a party run the
         // rested bonus is this player's own (doc 58 §4.2)
@@ -3895,25 +3937,8 @@ export class DungeonScene extends BaseScene {
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
-        this.turnEngine.onMoveReplacePrompt = async (entity, newMove) => {
-            const ref = this.dialogService.open<
-                MoveReplaceDialogComponent,
-                MoveReplaceData,
-                string | null
-            >(MoveReplaceDialogComponent, {
-                data: {
-                    // The dialog's words name the Pokémon: its nickname, else the species.
-                    speciesName: entityName(entity),
-                    newMove,
-                    currentMoves: [...entity.moves],
-                },
-                // The role lives on the CDK container, not the frame
-                role: 'alertdialog',
-                disableClose: true,
-            });
-            const forgotten = await firstValueFrom(ref.closed);
-            return forgotten ?? null;
-        };
+        this.turnEngine.onMoveReplacePrompt = (entity, newMove) =>
+            this.promptMoveReplace(entity, newMove, entity.moves);
 
         // A TM's move is the roster's the moment the disc is spent
         this.turnEngine.onMoveTaught = entity => {
@@ -3921,6 +3946,9 @@ export class DungeonScene extends BaseScene {
                 this.crashReports.reportRejection('dungeon/persist-taught-move'),
             );
         };
+        // …and in the Pit, where the body is a copy, its roster member is
+        // asked too, before the disc is spent
+        this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
 
         // Full-bag swap/leave prompt (doc 06 §3.1)
         this.turnEngine.onFullBagPrompt = async itemKey => {
@@ -4213,6 +4241,11 @@ export class DungeonScene extends BaseScene {
             // Only BALANCE.multiplayerXpShare 'split' reads this.
             this.turnEngine.xpParticipantCount = enemyId =>
                 Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
+            // Half EXP for a foe regular attacks alone felled (owner
+            // 2026-12-07) is the floor host's call: its ledger saw every
+            // teammate's strike, ours only our own. Our own kill reads its
+            // verdict too (already frozen: a host's own strike orders inline).
+            this.turnEngine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
@@ -5884,15 +5917,18 @@ export class DungeonScene extends BaseScene {
         // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
         // the flags and re-validates the ask. Arranging a chain costs no
         // turn, so nothing is submitted to the action service here.
-        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index }) => {
-            this.turnEngine?.toggleMoveLink(index);
+        // A partner's links are arranged the same way (owner 2026-12-06):
+        // the ask names it, and no name means the leader.
+        this.onBus(AppEvents.TOGGLE_MOVE_LINK, ({ index, memberId }) => {
+            this.turnEngine?.toggleMoveLink(index, memberId ?? this.playerAdapter?.id);
         });
 
         // Reordering (owner 2026-12-04): the same split, and free the same
         // way. The quick-attack binding follows slot 1, as on floor entry.
-        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step }) => {
-            const landed = this.turnEngine?.moveMoveSlot(index, step) ?? null;
-            if (landed === null) return;
+        this.onBus(AppEvents.MOVE_MOVE_SLOT, ({ index, step, memberId }) => {
+            const leaderId = this.playerAdapter?.id;
+            const landed = this.turnEngine?.moveMoveSlot(index, step, memberId ?? leaderId) ?? null;
+            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
             if (this.playerAdapter && this.player) {
                 this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             }
@@ -7175,7 +7211,8 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) throw new Error('Tutorial ally has no owned roster entry');
             members.push({ id: ally.id, level: bankedLevel(ally.stats), xp: ally.stats.xp ?? 0,
-                moves: [...ally.moves], pp: this.turnEngine.getPpSnapshot(ally.id) });
+                moves: [...ally.moves], pp: this.turnEngine.getPpSnapshot(ally.id),
+                moveLinks: this.turnEngine.getMoveLinks(ally.id) });
         }
         return { id: crypto.randomUUID(), runInstanceId: this.run.runInstanceId(),
             money: this.dungeonTurnStore.runMoney(), members,
@@ -7596,7 +7633,14 @@ export class DungeonScene extends BaseScene {
                 if (!live()) return;
             }
             // The device is read as the line opens, so it names what is in the player's hands now.
-            const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily());
+            // The wait tip names the player's own Sprint binding, remapped or
+            // not; no other tip reads it.
+            const { key, params } = tutorialTipLine(
+                tip,
+                this.inputDevice.device(),
+                this.inputDevice.padFamily(),
+                tip === 'wait' ? this.sprintBindingForTip() : {},
+            );
             const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
@@ -7698,9 +7742,13 @@ export class DungeonScene extends BaseScene {
         }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
-        // layout AND every gameplay roll replay from the same run seed
+        // layout AND every gameplay roll replay from the same run seed. A
+        // rescue run or a resume rerolls only the floor's items and shiny
+        // coats, off its CONTENTS seed (`floor-contents.ts`, owner
+        // 2026-12-06); without a salt that is the floor seed itself.
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
+        const contentsSeed = seeded ? this.run.floorContentsSeed(floorNumber) : undefined;
         if (floorSeed !== undefined) {
             seedGameplayRng(gameplaySeedForFloor(floorSeed));
         } else {
@@ -7797,12 +7845,19 @@ export class DungeonScene extends BaseScene {
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
         );
-        // Buried items (in walls), on their own stream off the floor seed, so
-        // the gameplay stream above is spent exactly as before. Regular seeded
-        // floors only: the tutorial buries nothing, and free roam has no seed
-        // every peer shares.
-        if (seeded && !tutorial && floorSeed !== undefined) {
-            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, floorSeed);
+        // A visit with fresh contents rolls new items onto the same tiles,
+        // on a stream of its own: the pass above has already spent the
+        // gameplay stream on the seed's items, so the wild Pokémon rolled
+        // on it next are the seed's (owner 2026-12-06).
+        if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
+            this.dungeonState.rerollFloorItems(contentsSeed);
+        }
+        // Buried items (in walls), on their own stream off the contents seed,
+        // so the gameplay stream above is spent exactly as before. Regular
+        // seeded floors only: the tutorial buries nothing, and free roam has
+        // no seed every peer shares.
+        if (seeded && !tutorial && contentsSeed !== undefined) {
+            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, contentsSeed);
         }
 
         // Kecleon's stall (doc 30 §1.3): the generator has been marking the
@@ -7882,13 +7937,25 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The seed a detour rolls from: this floor's, or the floor NUMBER in
+     * The seed a detour is built from: this floor's, or the floor NUMBER in
      * free-roam (which has no run seed at all — the same fallback
-     * `stockKecleonShop` uses, and for the same reason).
+     * `stockKecleonShop` uses, and for the same reason). Where the hidden
+     * stairs lead and the room's shape stay the seed's on a rescue visit or
+     * a resume; what lies in it rolls on `detourContentsSeed`.
      */
     private detourSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
         return this.run.isActive() ? this.run.floorSeed(floor) : floor;
+    }
+
+    /**
+     * The seed a detour's items, chamber box and Secret Bazaar shelves roll
+     * from: `detourSeed` unless this visit is a rescue run or a resume,
+     * whose items reroll (`floor-contents.ts`, owner 2026-12-06).
+     */
+    private detourContentsSeed(): number {
+        const floor = this.dungeonTurnStore.floorNumber();
+        return this.run.isActive() ? this.run.floorContentsSeed(floor) : floor;
     }
 
     /**
@@ -7964,6 +8031,9 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        // What lies in the room rerolls on a rescue visit or a resume
+        // (`floor-contents.ts`); its shape and its tiles are the seed's.
+        const contentsSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         if (this.run.isTutorial?.()) {
             this.tutorialMemoryLayout = buildMemoryRoom(seed);
             this.secretRoom = this.tutorialMemoryLayout;
@@ -7999,6 +8069,9 @@ export class DungeonScene extends BaseScene {
         // are worth that floor's.
         this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
+        if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
+            this.dungeonState.rerollFloorItems(contentsSeed);
+        }
 
         // The chamber's whole point: one deposit box, always, on the tile
         // the builder set aside for it (doc 30 §1.3.4). Named rather than
@@ -8006,7 +8079,7 @@ export class DungeonScene extends BaseScene {
         // would be the feature not working. The dungeon level picks which
         // tier-2 box it is (the box cannot remember its floor once bagged).
         if (detour === 'chamber' && this.secretRoom.treasure) {
-            const box = chamberTreasure(seed, dungeonLevel);
+            const box = chamberTreasure(contentsSeed, dungeonLevel);
             this.dungeonState.setItemAt(
                 this.secretRoom.treasure.x,
                 this.secretRoom.treasure.y,
@@ -8101,12 +8174,13 @@ export class DungeonScene extends BaseScene {
      * Resolved entirely on the buyer's client, even in a party. Nothing here
      * spawns an entity or writes shared floor state: a heal touches the
      * buyer's own party, a purchase their own bag and run money, and the
-     * shelf every peer sees comes from the floor seed either way.
+     * shelf every peer sees comes from the floor's contents seed either way
+     * (the floor seed, unless a rescue visit or a resume restocked it).
      */
     private async openBazaarStall(kind: string): Promise<void> {
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return;
-        const seed = this.detourSeed();
+        const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
         // Leader first, then the allies who are still standing — a paid heal
         // must not spend itself on a fainted ally the Reviver Seed prompt
@@ -8430,10 +8504,11 @@ export class DungeonScene extends BaseScene {
      * Stock the floor's shop, if it has one: clear the free loot the
      * generator dropped on the carpet, lay 4–8 priced wares on it (3–5
      * evolution items on an evolution stall), and draw the carpet. Stock,
-     * prices and placement are pure functions of the floor seed
-     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`) — no rng draws
-     * here, so a party whose clients rebuild the floor at different moments
-     * still reads one shelf, and a mid-floor rebuild doesn't reroll the shop.
+     * prices and placement are pure functions of the floor's contents seed
+     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`; a rescue run or
+     * a resume restocks, `floor-contents.ts`) — no rng draws here, so a
+     * party whose clients rebuild the floor at different moments still reads
+     * one shelf, and a mid-floor rebuild doesn't reroll the shop.
      */
     private stockKecleonShop(floorNumber: number): void {
         this.clearShopCarpet();
@@ -8445,7 +8520,7 @@ export class DungeonScene extends BaseScene {
 
         // Free-roam has no run seed to speak of — the floor number is a
         // stable enough shelf for a debug floor nobody replays.
-        const floorSeed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        const floorSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         this.shopIsPurple = isPurpleStall(floorSeed);
 
@@ -8790,6 +8865,9 @@ export class DungeonScene extends BaseScene {
                     stats: { ...ally.stats },
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
+                    // Its own links (doc 30 §1.6): a partner's chain, and the
+                    // old leader's after a switch, survive the rebuild.
+                    moveLinks: this.turnEngine?.getMoveLinks(ally.id),
                 });
             }
         }
@@ -9394,7 +9472,11 @@ export class DungeonScene extends BaseScene {
             // in, permanently. The snapshot carries the frozen roster, so
             // the kills we slept through still pay here — exactly once,
             // `creditedDefeats` sees to that.
-            this.creditSharedDefeat(enemyId, participantsFor(state, enemyId));
+            this.creditSharedDefeat(
+                enemyId,
+                participantsFor(state, enemyId),
+                regularOnlyKill(state.enemyRegularOnly, enemyId),
+            );
             enemy.stats.hp = 0;
             this.turnEngine?.removeEntity(enemy);
         }
@@ -10119,6 +10201,7 @@ export class DungeonScene extends BaseScene {
         const seq = this.floorSync.submitStrike({
             kind: 'strike',
             ...(action.moveName ? { moveName: action.moveName } : {}),
+            ...(request.struggle ? { struggle: true as const } : {}),
             direction: action.direction ?? adapter.direction,
             spd: adapter.stats.travelSpeed ?? 1,
             sheet: request.sheet,
@@ -10390,7 +10473,7 @@ export class DungeonScene extends BaseScene {
         byPeerId: string | undefined,
         participants: readonly string[],
     ): void {
-        this.creditSharedDefeat(enemyId, participants);
+        this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
         this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
@@ -10410,8 +10493,15 @@ export class DungeonScene extends BaseScene {
      *  - a kill we are not in the roster of pays nothing at all,
      *  - and it needs our own live copy of the enemy for the species/level,
      *    so it has to run before that copy is removed.
+     *
+     * `regularOnly` is the host's frozen verdict (`enemyDefeated.regularOnly`):
+     * the foe fell to regular attacks alone, which pays the reduced share.
      */
-    private creditSharedDefeat(enemyId: string, participants: readonly string[]): void {
+    private creditSharedDefeat(
+        enemyId: string,
+        participants: readonly string[],
+        regularOnly: boolean,
+    ): void {
         if (!participants.includes(this.session.selfId)) return;
         if (this.creditedDefeats.has(enemyId)) return;
         // By id at any HP: the KO's HP reached us first (doc 55 §1.3)
@@ -10421,6 +10511,7 @@ export class DungeonScene extends BaseScene {
         void this.turnEngine?.awardSharedExperience(
             { speciesName: enemy.speciesName, level: enemy.stats.level },
             participants.length,
+            regularOnly,
         );
     }
 
@@ -11418,6 +11509,8 @@ export class DungeonScene extends BaseScene {
                 level: ally.stats.level,
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
+                // A partner's copy keeps the links made on it this run too
+                ...(this.turnEngine ? { moveLinks: this.turnEngine.getMoveLinks(ally.id) } : {}),
                 heldItem: ally.heldItem ?? null,
             });
         }
@@ -11776,6 +11869,15 @@ export class DungeonScene extends BaseScene {
         return animationsForMoves(
             this.carryOver?.moves ?? this.playerAdapter?.moves ?? this.leaderEntry?.moves,
         );
+    }
+
+    /** The player's Sprint binding as the tutorial's wait tip names it (`TipSprintBinding`). */
+    private sprintBindingForTip(): TipSprintBinding {
+        const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
+        return {
+            key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
+            button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
+        };
     }
 
     /**
@@ -13040,11 +13142,14 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
+            // A partner's links are its own and edited the same way
+            const moveLinks = this.turnEngine?.getMoveLinks(ally.id);
             writes.push([ally.id, {
                 level: bankedLevel(ally.stats),
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
                 ...(pp ? { pp } : {}),
+                ...(moveLinks ? { moveLinks } : {}),
             }]);
         }
         for (const [id, patch] of writes) {
@@ -13069,27 +13174,133 @@ export class DungeonScene extends BaseScene {
      * reload would otherwise resume a bag that still held the TM over a
      * roster that already knew its move.
      *
-     * Pit and dojo bodies are copies and write nothing (`persistLeader`).
+     * A dojo body is a copy and writes nothing (`persistLeader`). A Pit
+     * body is a copy too, and writes what its roster member agreed to
+     * before the disc went (`persistPitTaughtMove`).
      * Everything is read before the first await: the floor can go meanwhile.
      */
     private async persistTaughtMove(entity: DungeonEntity): Promise<void> {
-        if (this.run.isPit() || this.run.isDojo()) return;
+        if (this.run.isDojo()) return;
+        if (this.run.isPit()) return this.persistPitTaughtMove(entity);
         const rosterId = this.rosterIdFor(entity.id);
         if (!rosterId) return;
         const moves = [...entity.moves];
         const pp = this.turnEngine?.getPpSnapshot(entity.id);
-        // The leader's links are the engine's (they can be edited mid-run);
-        // an ally's are its roster row's, kept on their gaps by the in-place
-        // replace and trimmed by `normalizeMoveLinks`, as the relearner does.
-        const links = entity.id === this.playerAdapter?.id
-            ? this.turnEngine?.getMoveLinks()
-            : this.allyRoster.get(entity.id)?.moveLinks;
+        // Every member's links are the engine's (they can be edited
+        // mid-run), kept on their gaps by the in-place replace and trimmed
+        // by `normalizeMoveLinks`, as the relearner does. The roster row's
+        // stand in only when the floor has no engine.
+        const links = this.turnEngine
+            ? this.turnEngine.getMoveLinks(entity.id)
+            : entity.id === this.playerAdapter?.id
+              ? this.leaderEntry?.moveLinks
+              : this.allyRoster.get(entity.id)?.moveLinks;
         await this.saveService.updateRosterEntry(rosterId, {
             moves,
             moveLinks: normalizeMoveLinks(moves, links),
             ...(pp ? { pp } : {}),
         });
         if (this.run.isActive() && !this.run.isTutorial?.()) await this.quicksaveRun();
+    }
+
+    /**
+     * The keep-4 prompt (doc 03 §5) over `currentMoves`: the body's own, or
+     * (`home`) the roster member's a Pit copy stands in for. Resolves with
+     * the move to forget, or null to learn nothing.
+     */
+    private async promptMoveReplace(
+        entity: DungeonEntity,
+        newMove: string,
+        currentMoves: readonly string[],
+        home = false,
+    ): Promise<string | null> {
+        const ref = this.dialogService.open<
+            MoveReplaceDialogComponent,
+            MoveReplaceData,
+            string | null
+        >(MoveReplaceDialogComponent, {
+            data: {
+                // The dialog's words name the Pokémon: its nickname, else the species.
+                speciesName: entityName(entity),
+                newMove,
+                currentMoves: [...currentMoves],
+                ...(home ? { home } : {}),
+            },
+            // The role lives on the CDK container, not the frame
+            role: 'alertdialog',
+            disableClose: true,
+        });
+        const forgotten = await firstValueFrom(ref.closed);
+        return forgotten ?? null;
+    }
+
+    /**
+     * The roster's side of a TM taught to a Pit copy (player report
+     * 2026-12-05: "TM Rock Slide vanished from Mudkip"). A Pit copy is
+     * thrown away at the door and nothing writes it back (`persistLeader`),
+     * so a disc spent on one used to teach the run and nothing else.
+     *
+     * Now the roster member the copy stands in for learns the move too, by
+     * the town's rule (`teachMoveFromTm`): if it already knows the move, or
+     * cannot learn it, nothing is asked; a free slot takes it; a full set
+     * asks which of its OWN moves to forget, in the keep-4 prompt saying so
+     * (`home`). Keeping them all keeps the disc too, since nothing has been
+     * spent yet (false). The answer is staged here and written once the
+     * disc is gone (`persistPitTaughtMove`).
+     *
+     * Outside the Pit this asks nothing: the body is the roster member
+     * itself, or a dojo copy, which keeps nothing by design.
+     */
+    private async stageRosterTeach(entity: DungeonEntity, move: string): Promise<boolean> {
+        if (!this.run.isPit()) return true;
+        const rosterId = this.rosterIdFor(entity.id);
+        if (!rosterId) return true;
+        this.stagedRosterTeach.delete(rosterId);
+        const home = (await this.saveService.getRoster()).find(entry => entry.id === rosterId);
+        if (!home) return true;
+        const from = [...home.moves];
+        const outcome = await teachMoveFromTm(
+            { speciesName: home.species, moves: from },
+            move,
+            () => this.promptMoveReplace(entity, move, from, true),
+        );
+        if (outcome.kind === 'kept') return false;
+        if (outcome.kind === 'learned') {
+            this.stagedRosterTeach.set(rosterId, { move, from, moves: outcome.moves, forgot: outcome.forgot });
+        }
+        return true;
+    }
+
+    /**
+     * A TM taught a Pit copy, its disc spent: what `stageRosterTeach`
+     * staged goes to the roster member the way the town's item use writes a
+     * TM (the moves, the links kept on their gaps, the PP via `ppAfterTm`),
+     * unless that member's moves changed in between. The run is then
+     * quicksaved, as `persistTaughtMove` does, so a parked Pit run resumes
+     * over the spent bag and the copy's new moveset.
+     */
+    private async persistPitTaughtMove(entity: DungeonEntity): Promise<void> {
+        const name = who(entity);
+        const rosterId = this.rosterIdFor(entity.id);
+        const staged = rosterId ? this.stagedRosterTeach.get(rosterId) : undefined;
+        if (rosterId) this.stagedRosterTeach.delete(rosterId);
+        if (rosterId && staged) {
+            const home = (await this.saveService.getRoster()).find(entry => entry.id === rosterId);
+            const unchanged = home !== undefined
+                && home.moves.length === staged.from.length
+                && home.moves.every((m, i) => m === staged.from[i]);
+            if (home && unchanged) {
+                const forgotIndex = staged.forgot ? home.moves.indexOf(staged.forgot) : -1;
+                const pp = ppAfterTm(home.pp, forgotIndex, getPMDMove(staged.move).pp);
+                await this.saveService.updateRosterEntry(rosterId, {
+                    moves: staged.moves,
+                    moveLinks: normalizeMoveLinks(staged.moves, home.moveLinks),
+                    ...(pp ? { pp } : {}),
+                });
+                this.dungeonTurnStore.addMessage('dungeon.log.item.tm-kept-home', { name, move: staged.move });
+            }
+        }
+        if (this.run.isActive()) await this.quicksaveRun();
     }
 
     /** Advance to the next floor (same tileset, new layout) */

@@ -69,6 +69,16 @@ export function fishingRecordForDay(rec: PmdFishingRecord, now: Date): PmdFishin
 }
 
 /**
+ * The tickets the cap has counted on `dayKey`: the record's counter when it
+ * is that day's, and none on any other day (a new day resets it, as
+ * `awardTickets` does on the next catch). What the pond's bar shows against
+ * the cap, so a player can see the cap coming rather than meet it.
+ */
+export function ticketsEarnedOn(rec: PmdFishingRecord, dayKey: string): number {
+    return rec.ticketDayKey === dayKey ? (rec.ticketsToday ?? 0) : 0;
+}
+
+/**
  * Ticket earnings under the daily cap. A new day key resets the counter. The
  * key is the game day, the same one `claimContest` below is stamped with.
  */

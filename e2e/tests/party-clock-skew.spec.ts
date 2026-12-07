@@ -28,8 +28,10 @@ import EN from '../../public/i18n/en.json';
  *   2. The server answers again. B leaves and joins once more: the join
  *      waits for `ServerClock`, Trystero signs on the corrected clock
  *      (`provideNostrClock`) and A and B pair.
- *   3. C, 47 minutes FAST, boots with the server answering, is told in Play
- *      Together that its clock is 47 min ahead, joins, and pairs with both.
+ *   3. C, 47 minutes FAST, boots with the server answering, joins, and
+ *      pairs with both. Play Together says nothing about its clock: joining
+ *      no longer depends on it, and the clock notice lives in the save
+ *      conflict dialog alone (owner, 2026-12-06, #5824).
  *
  * COLD BOOT, three times, in a BROWSER of its own: three players, each its
  * own context with its own clock, save and party session. The shared
@@ -46,7 +48,6 @@ const SKEW_MS = 47 * MINUTE_MS;
 const VIEWPORT = { width: 1280, height: 720 } as const;
 /** How long two pages on one machine may take to pair, signaling included. */
 const LINK_BOUND_MS = 45_000;
-const CLOCK = EN.device_clock;
 
 interface Player {
     name: string;
@@ -154,7 +155,6 @@ test('a player whose clock is 47 minutes off joins a party on the server clock',
         // ─── 1. B on its own clock: refused as expired, nobody meets ───
         expect((await clockState(b.page)).trusted, 'B reached a server it was not meant to').toBe(false);
         const bDialog = await openPlayTogether(b.page);
-        await expect(bDialog.locator('.device-clock-notice'), 'no offset is known yet').toHaveCount(0);
         await joinCode(bDialog, code!);
         await expect
             .poll(() => signalling.refusals().filter(r => r.reason.includes('expired')).length, {
@@ -179,16 +179,15 @@ test('a player whose clock is 47 minutes off joins a party on the server clock',
         expect(Math.abs(bClock.offsetMs - SKEW_MS), `B's measured offset ${bClock.offsetMs} ms`).toBeLessThan(MINUTE_MS / 2);
         expect(signalling.refusals().slice(refusedBefore), 'B signed on the server clock').toEqual([]);
 
-        // ─── 3. C, 47 minutes fast, is told so, and pairs too ───
+        // ─── 3. C, 47 minutes fast, is told nothing, and pairs too ───
         c = await bootPlayer(browser, 'C (47 min fast)', SKEW_MS, signalling, turnRelay, turn, true);
         test.skip(!c, 'game asset CDN unreachable here');
         if (!c) return;
         await expect.poll(async () => (await clockState(c!.page)).trusted, { message: 'C never synced its clock' }).toBe(true);
         const cDialog = await openPlayTogether(c.page);
-        await expect(cDialog.locator('.device-clock-notice')).toContainText(CLOCK.fast.replace('{{minutes}}', '47'));
+        await expect(cDialog.locator('.device-clock-notice'), 'a party no longer needs the clock').toHaveCount(0);
         await joinCode(cDialog, code!);
         for (const player of [a, b, c]) await expectPeers(player, 2);
-        await expect(cDialog.locator('.device-clock-notice'), 'the notice is for a party nobody has joined').toHaveCount(0);
     } finally {
         await Promise.all([a?.context.close(), b?.context.close(), c?.context.close()]);
     }

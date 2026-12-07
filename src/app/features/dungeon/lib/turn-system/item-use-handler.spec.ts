@@ -322,12 +322,18 @@ describe('ItemUseHandler — registry effect verification', () => {
 });
 
 describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', () => {
-    function makeDungeonState(itemsAt: Record<string, boolean> = {}) {
+    function makeDungeonState(
+        itemsAt: Record<string, boolean> = {},
+        stairsAt: Record<string, boolean> = {},
+    ) {
         const placed: { x: number; y: number; itemKey: string }[] = [];
         return {
             placed,
-            getTileStateAt: (x: number, y: number) =>
-                itemsAt[`${x},${y}`] ? { hasItem: { pickedUp: false } } : undefined,
+            getTileStateAt: (x: number, y: number) => {
+                const key = `${x},${y}`;
+                if (stairsAt[key]) return { hasStairs: { direction: 'down' } };
+                return itemsAt[key] ? { hasItem: { pickedUp: false } } : undefined;
+            },
             setItemAt: (x: number, y: number, itemKey: string) =>
                 void placed.push({ x, y, itemKey }),
         };
@@ -423,6 +429,16 @@ describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', 
 
     it('an occupied landing tile backtracks along the flight path', async () => {
         const state = makeDungeonState({ '3,1': true });
+        const { handler, context } = makeThrowHandler(['iron_thorn'], state, { wallAtX: 4 });
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(state.placed).toEqual([{ x: 2, y: 1, itemKey: 'iron_thorn' }]);
+    });
+
+    it('a throw never comes to rest on the stairs: it backtracks off them (#5850)', async () => {
+        const state = makeDungeonState({}, { '3,1': true });
         const { handler, context } = makeThrowHandler(['iron_thorn'], state, { wallAtX: 4 });
         const entity = makeEntity();
         entity.position = { x: 1, y: 1 };

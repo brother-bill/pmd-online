@@ -1,5 +1,5 @@
 import { megaEligibility, megaFormeByStone } from '../../../shared/lib/pokemon-data';
-import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
+import { logLine, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { entityName } from './turn-system/log-ref';
 
 /**
@@ -63,4 +63,79 @@ export function megaFloorHint(
             species: stoneFor.baseSpecies,
         }),
     };
+}
+
+/**
+ * What holding a Mega Stone means for the one now holding it (Discord,
+ * 2026-12-04 and 12-06: "holding the stone does nothing"). Holding never
+ * Mega Evolves anyone: the dungeon menu's row does. Said when the stone is
+ * given, in a dungeon or in town:
+ *
+ * - `fits`: this holder can Mega Evolve with it, from the dungeon menu.
+ * - `other-species`: the stone is another species' (a Grovyle with a
+ *   Sceptilite), named so the player knows whose it is.
+ *
+ * Null when the item is not a Mega Stone.
+ */
+export type MegaHoldKind = 'fits' | 'other-species';
+
+export interface MegaHoldHint {
+    readonly kind: MegaHoldKind;
+    /** The stone's name and the species it is for (`megaFormeByStone`). */
+    readonly stone: string;
+    readonly species: string;
+}
+
+/** The holder as the hold hint reads it: a roster entry or a `DungeonEntity` after the give. */
+export interface MegaHoldHolder {
+    readonly speciesName: string;
+    readonly moves?: readonly string[];
+}
+
+export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | undefined): MegaHoldHint | null {
+    const forme = megaFormeByStone(stoneId);
+    if (!forme) return null;
+    const fits = !!megaEligibility(holder.speciesName, stoneId, holder.moves ?? []);
+    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies };
+}
+
+/**
+ * The dungeon log's line for a stone just given (`TurnEngine.giveHeldItem`).
+ * Only the leader Mega Evolves (owner ruling), so a teammate that fits is
+ * told to lead; the leader is told where the row is, in the floor hint's
+ * own words.
+ */
+export function megaHoldLogLine(
+    hint: MegaHoldHint,
+    holder: { readonly name: LogParamValue; readonly isLeader: boolean },
+): LogLine {
+    const { name } = holder;
+    if (hint.kind === 'other-species') {
+        return logLine(MEGA_HINT_KEYS['wrong-stone'], { name, stone: hint.stone, species: hint.species });
+    }
+    return holder.isLeader
+        ? logLine(MEGA_HINT_KEYS.ready, { name })
+        : logLine('dungeon.log.item.mega-not-leader', { name, stone: hint.stone });
+}
+
+/**
+ * The same hint in town, where a stone is given from the Bag or at
+ * Chansey's desk: there is no leader yet (one is chosen per run), so a stone
+ * that fits says "lead with it in a dungeon and use the menu's row".
+ */
+export const MEGA_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
+    fits: 'story.town_use.mega.fits',
+    'other-species': 'story.town_use.mega.other',
+};
+
+export function megaHoldTownLine(hint: MegaHoldHint, name: string): LogLine {
+    return logLine(MEGA_HOLD_TOWN_KEYS[hint.kind], { name, stone: hint.stone, species: hint.species });
+}
+
+/** A roster entry as the hold hint reads it (`species`, not `speciesName`). */
+export function megaHoldHintForEntry(
+    entry: { readonly species: string; readonly moves?: readonly string[] } | undefined,
+    stoneId: string,
+): MegaHoldHint | null {
+    return entry ? megaHoldHint({ speciesName: entry.species, moves: entry.moves }, stoneId) : null;
 }
