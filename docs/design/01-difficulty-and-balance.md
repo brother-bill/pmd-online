@@ -125,7 +125,7 @@ Drenched Bluff and Mt. Bristle. A Lv 5 team meets them in both games.
 | 1st dungeon floors | Beach Cave B1F-B4F: Lv 1-2 | Tiny Woods: 2 / 4 / 6 | 1 / 2 / 2 |
 | 1st boss | Koffing Lv 6 (27 HP) + Zubat Lv 3 (15 HP) | Bidoof ×2, Lv 8 | Bidoof ×2, Lv 6 |
 | 2nd dungeon floors | Drenched Bluff B1F-B6F: Lv 3-5 | Frosty Forest: 4 / 5 / 6 / 8 | 3 / 4 / 4 / 5 |
-| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 9, 2.25× (owner 2026-12-06; 1.67× was too soft) |
+| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 7, 2.25× (owner: 1.67× was too soft on 2026-12-06; Lv 9 → 7 on 2026-12-07) |
 | 3rd dungeon floors | Mt. Bristle B1F-B9F: Lv 5-9 | Mt. Thunder: 5 / 6 / 7 / 8 / 9 | unchanged |
 | 3rd boss | Drowzee Lv 12, 100 HP (1.67× a wild one) | Zapdos Lv 10, 4.5× | Lv 10, 2.25× (owner 2026-12-06) |
 
@@ -180,8 +180,9 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   about the receiver damps it. Before, the yield was BST² ÷ 1500 with the
   mainline receiver scaling, and allies got half.
 - **Enemy levels.** Tiny Woods and Frosty Forest sit on Beach Cave's and
-  Drenched Bluff's levels, and Tiny Woods' boss on Koffing's
-  (`openingFloorLevelEase`, `openingBossLevelEase`).
+  Drenched Bluff's levels, Tiny Woods' boss on Koffing's, and Frosty
+  Forest's Articuno at the team's own Lv 7 (`openingFloorLevelEase`,
+  `openingBossLevelEase`; the Articuno step is the recheck's, below).
 - **Opening boss walls.** Frosty Forest's and Mt. Thunder's bosses face a
   leader and partner at 2.25×, not 4.5× (`openingBossHpScale` 0.5; EoS's
   Drowzee is 1.67×, which the owner found too soft for a legendary).
@@ -217,10 +218,10 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   landed, so every kill pays the full award.
 - **Legendary bosses in the second and third dungeons** come from doc 02's
   dex-order boss map, the owner's design. Their wall is cut below the main
-  quest's 4.5×, but a Lv 9 Articuno still beats most solo teams in the sim
-  (5% clear at 2.25×, "Recheck after the deploy" below). The level gap is
-  EoS's own (Drowzee stands two levels over the team), and the species is
-  not.
+  quest's 4.5×. A Lv 9 Articuno still beat most solo teams in the sim (5%
+  clear at 2.25×), so it now stands at the team's level, not EoS's two
+  over ("Recheck after the deploy" below). EoS's gap is for Drowzee's
+  stats, not a legendary's. Zapdos keeps Lv 10, two over the team.
 
 ### Recheck after the deploy (2026-12-07)
 
@@ -266,6 +267,14 @@ in about five. Even at 1× (36 HP) that is nine Embers against five turns.
 Drowzee, the boss EoS puts two levels over the team, has a base stat total
 of 328 against Articuno's 580. Two levels over the team is EoS's gap, and
 a legendary's stats on top of it is not.
+
+**What changed (owner 2026-12-07).** Articuno stands at Lv 7, the level a
+Tiny Woods clear leaves the team at (`openingBossLevelEase['frosty-forest']`
+2), and keeps the 2.25× HP wall with a partner. In the sim that is a 38%
+clear solo and 83% as a party of two, from Lv 7 with the tutorial's bag. A
+team that loses and comes back a level higher meets an Articuno below it.
+The gate's recommended level reads the same `dungeonBossLevel`, so it moved
+with it. Tiny Woods, Frosty Forest's floors and Mt. Thunder are unchanged.
 
 ## Damage audit 2026-12-06
 
