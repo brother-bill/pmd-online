@@ -854,6 +854,17 @@ export const BALANCE = {
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
     /**
+     * A watched party room holding NO usable set (its join's fetch timed out
+     * or failed, or the old set expired while every refresh failed) asks
+     * again after each of these in turn, then every `turnCredentialsRetryMs`
+     * for as long as it stays open: TURN is the fallback a pair with no
+     * direct route needs, so a room is never left STUN-only for its whole
+     * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
+     * out or `turn_unconfigured`, nothing is retried: another answer would
+     * be the same one.
+     */
+    turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,

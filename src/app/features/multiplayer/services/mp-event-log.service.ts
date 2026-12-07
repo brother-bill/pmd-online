@@ -23,6 +23,7 @@ import {
     type RejoinStep,
 } from '../lib/link-health';
 import { mergeReportTag, mintReportTag, parseReportTag } from '../lib/party-report-tag';
+import { turnReportTags, type TurnAccount } from '../lib/turn-report-tags';
 import {
     HeartbeatFolder,
     MpEventLog,
@@ -104,6 +105,12 @@ interface PendingLinkDrop {
     cause: LinkDropCause;
     route: IceRoute;
     turn: string;
+    /** The room held TURN when the link went (`noteTurn`); null when unknown. */
+    offered: boolean | null;
+    /** How the attempt the link was made in began; null with none. */
+    intent: 'create' | 'join' | null;
+    /** Whether the last TURN fetch was a signed-in one when the link went; null when none ran. */
+    account: TurnAccount | null;
     leftAt: number;
     /** The departed peer was the floor host when it left. */
     wasHost: boolean;
@@ -163,7 +170,7 @@ export interface MpLogRttSummary extends MpRttStats {
 }
 
 /** How one credential fetch ended (doc 52 §4 `turn-creds`). */
-export type MpTurnFetchOutcome = `ok ttl=${number}` | 'unconfigured' | 'signed-out' | 'timeout' | 'error';
+export type MpTurnFetchOutcome = `ok ttl=${number}` | `ok ttl=${number} guest` | 'unconfigured' | 'signed-out' | 'timeout' | 'error';
 
 /**
  * The connectivity line (doc 52 §4): what the issue report says about how
@@ -265,6 +272,8 @@ export class MpEventLogService {
     private socketTimer?: ReturnType<typeof setInterval>;
     private readonly socketListeners = new Map<EventTarget, () => void>();
     private lastTurn: JoinAttemptDiagnostics['turn'] = null;
+    /** Whether the last TURN fetch was made signed in; null before any. */
+    private lastAccount: TurnAccount | null = null;
     /** Local candidate types gathered since the current attempt began, pooled offers included. */
     private readonly attemptLocalTypes = new Set<CandidateType>();
     /**
@@ -474,6 +483,8 @@ export class MpEventLogService {
             // late one applied after it (`noteTurn`). `turn` above is the
             // last fetch's outcome (`turn-creds`), `none` if none ran.
             turn_in_room: this.turnPresent === null ? 'unknown' : this.turnPresent ? 'yes' : 'no',
+            // A failed join made no link, so `turn_used` is `none`.
+            ...turnReportTags({ offered: this.turnPresent, route: 'none', intent: attempt.intent, account: this.lastAccount }),
             sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
             ...this.tagFact(),
         };
@@ -589,6 +600,9 @@ export class MpEventLogService {
             cause,
             route: this.routes.get(alias) ?? snapshot?.link.route ?? 'unknown',
             turn: this.lastTurn ?? 'none',
+            offered: this.turnPresent,
+            intent: (this.currentAttempt ?? this.endedAttempt)?.intent ?? null,
+            account: this.lastAccount,
             leftAt: Date.now(),
             wasHost: this.floorHost === peerId,
             recoveredMs: null,
@@ -657,6 +671,7 @@ export class MpEventLogService {
             was_host: drop.wasHost ? 'yes' : 'no',
             ...(drop.wasHost ? { migration_ms: drop.migrationMs === null ? 'none' : durationBucket(drop.migrationMs) } : {}),
             peers: String(drop.peersLeft),
+            ...turnReportTags({ offered: drop.offered, route: drop.route, intent: drop.intent, account: drop.account }),
             ...this.tagFact(),
         };
         if (drop.cause === 'graceful') {
@@ -735,6 +750,9 @@ export class MpEventLogService {
     private readonly routes = new Map<string, IceRoute>();
     private readonly localTypes = new Set<CandidateType>();
     private turnPresent: boolean | null = null;
+    private readonly _turnInRoom = signal<boolean | null>(null);
+    /** `noteTurn` as a signal: whether the party room holds TURN now, null before any join said. */
+    readonly turnInRoom = this._turnInRoom.asReadonly();
     private lastRejoin: string | null = null;
     /** Link health (owner 2026-12-02); see `link-health.ts`. */
     private readonly folder = new HeartbeatFolder(BALANCE.mpLogBurstGapMs, BALANCE.mpLogBurstSpanMs);
@@ -835,6 +853,7 @@ export class MpEventLogService {
                 localCandidates: CANDIDATE_TYPES.filter(type => this.localTypes.has(type)),
                 relayProtocols: [...this.relayProtocols].map(([peer, protocol]) => ({ peer, protocol })),
                 turn: this.turnPresent,
+                account: this.lastAccount,
                 rejoin: this.lastRejoin,
             },
             health: this.healthFacts(),
@@ -1112,8 +1131,12 @@ export class MpEventLogService {
 
     /** One TURN credential fetch ended (`TurnCredentialsService`). */
     turnCredentials(outcome: MpTurnFetchOutcome): void {
-        this.lastTurn = /^ok ttl=\d+$/.test(outcome) ? 'ok'
+        const ok = /^ok ttl=\d+( guest)?$/.test(outcome);
+        this.lastTurn = ok ? 'ok'
             : outcome === 'unconfigured' || outcome === 'signed-out' || outcome === 'timeout' || outcome === 'error' ? outcome : null;
+        // A guest set (`ok … guest`, owner 2026-12-06) or a server that
+        // refused a guest (`signed-out`) is a signed-out fetch.
+        if (this.lastTurn !== null) this.lastAccount = outcome === 'signed-out' || outcome.endsWith(' guest') ? 'signed-out' : 'signed-in';
         if (this.currentAttempt) this.currentAttempt.turn = this.lastTurn;
         this.push({ room: 'party', dir: 'sys', kind: 'turn-creds', detail: outcome });
     }
@@ -1121,6 +1144,7 @@ export class MpEventLogService {
     /** Whether the party room holds TURN credentials now: set on every join, and when a late set arrives. */
     noteTurn(present: boolean): void {
         this.turnPresent = present;
+        this._turnInRoom.set(present);
     }
 
     /**

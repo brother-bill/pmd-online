@@ -80,10 +80,19 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         expect(request.headers.has('Authorization')).toBe(false);
     });
 
-    it('is null, with no request at all, when signed out', async () => {
-        signedIn = false;
-        expect(await service.current()).toBeNull();
-        noFetch();
+    describe('a signed-out player (owner 2026-12-06: guests get the relay too)', () => {
+        it('asks with no session, and gets the guest set api-time answers', async () => {
+            signedIn = false;
+            const guestSet = { ...SAMPLE_TURN, ttlSeconds: 900 };
+            expect(await currentAnswered({ body: guestSet })).toEqual(guestSet);
+            expect(logged).toEqual(['ok ttl=900 guest']);
+        });
+
+        it('is null, logged signed-out, on the 401 an api-time from before guests answers', async () => {
+            signedIn = false;
+            expect(await currentAnswered({ status: 401, body: {} })).toBeNull();
+            expect(logged).toEqual(['signed-out']);
+        });
     });
 
     it('is null on the 503 an unconfigured deployment answers', async () => {
@@ -146,7 +155,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
 
         it('signed-out, unconfigured and error', async () => {
             signedIn = false;
-            await service.current();
+            await currentAnswered({ status: 401, body: {} });
             signedIn = true;
             await currentAnswered(UNCONFIGURED);
             // A 503 that is not api-time's (a proxy in the way) is an error, not an unconfigured relay.
@@ -306,7 +315,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         noFetch();
     });
 
-    it('retries a failed refresh while the old set is valid, then stops', async () => {
+    it('retries a failed refresh while the old set is valid, then on the missing-set schedule', async () => {
         await currentAnswered();
         service.watch(() => undefined);
         const refused: PmdApiAnswer = { status: 503, body: {} };
@@ -314,18 +323,101 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         await vi.advanceTimersByTimeAsync(ttlMs * BALANCE.turnCredentialsRefreshFraction);
         answerTurn(refused);
         await vi.advanceTimersByTimeAsync(0);
+        // Every retry until the old set expires is refused the same…
+        const validLeft = ttlMs * (1 - BALANCE.turnCredentialsRefreshFraction);
+        for (let passed = BALANCE.turnCredentialsRetryMs; passed < validLeft; passed += BALANCE.turnCredentialsRetryMs) {
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs);
+            answerTurn(refused);
+            await vi.advanceTimersByTimeAsync(0);
+        }
+        // …and with none left the room keeps asking, sooner at first: TURN
+        // is the fallback it must not go without (PMD-ONLINE-1S).
         await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs);
         answerTurn(refused);
         await vi.advanceTimersByTimeAsync(0);
-        // Every retry until the old set expires is refused the same…
-        for (let passed = 0; passed < ttlMs; passed += BALANCE.turnCredentialsRetryMs) {
-            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs);
-            answerEachPmdApi(http, 'GET', URL, refused);
-            await vi.advanceTimersByTimeAsync(0);
-        }
-        // …and then they stop.
-        await vi.advanceTimersByTimeAsync(ttlMs);
+        await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsMissingRetryMs[0] - 1);
         noFetch();
+        await vi.advanceTimersByTimeAsync(1);
+        answerTurn();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(await service.current()).toEqual(SAMPLE_TURN);
+        noFetch();
+    });
+
+    describe('a watched room with no set keeps asking (TURN always the fallback)', () => {
+        /** The join: `current()` past its bound with the fetch failing as `answer` says, then the room watches. */
+        async function joinWithout(answer: 'timeout' | PmdApiAnswer | 'offline'): Promise<TurnCredentials[]> {
+            const joined = service.current();
+            if (answer === 'offline') failTurn();
+            else if (answer !== 'timeout') answerTurn(answer);
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsTimeoutMs);
+            expect(await joined).toBeNull();
+            const seen: TurnCredentials[] = [];
+            service.watch(set => seen.push(set));
+            if (answer === 'timeout') {
+                // The request runs on to its own bound, after the room opened.
+                const request = http.expectOne(URL);
+                await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsFetchTimeoutMs - BALANCE.turnCredentialsTimeoutMs);
+                expect(request.cancelled).toBe(true);
+                expect(logged).toEqual(['timeout']);
+            }
+            return seen;
+        }
+
+        it('after a join whose fetch timed out: the schedule, then every retry interval, until a set lands', async () => {
+            const seen = await joinWithout('timeout');
+            for (const delay of BALANCE.turnCredentialsMissingRetryMs) {
+                await vi.advanceTimersByTimeAsync(delay - 1);
+                noFetch();
+                await vi.advanceTimersByTimeAsync(1);
+                failTurn();
+                await vi.advanceTimersByTimeAsync(0);
+            }
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs - 1);
+            noFetch();
+            await vi.advanceTimersByTimeAsync(1);
+            answerTurn();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(seen).toEqual([SAMPLE_TURN]);
+            // From here it is the ordinary refresh: nothing until the refresh point.
+            await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * BALANCE.turnCredentialsRefreshFraction - 1);
+            noFetch();
+        });
+
+        it('after a join that was offline', async () => {
+            const seen = await joinWithout('offline');
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsMissingRetryMs[0]);
+            answerTurn();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(seen).toEqual([SAMPLE_TURN]);
+        });
+
+        it('asks nothing more of an api-time that refuses a guest', async () => {
+            signedIn = false;
+            expect(await currentAnswered({ status: 401, body: {} })).toBeNull();
+            service.watch(() => undefined);
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs * 3);
+            noFetch();
+            expect(logged).toEqual(['signed-out']);
+        });
+
+        it('asks nothing more on the unconfigured 503', async () => {
+            await joinWithout(UNCONFIGURED);
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs * 3);
+            noFetch();
+            expect(logged).toEqual(['unconfigured']);
+        });
+
+        it('stops asking once nobody watches', async () => {
+            const joined = service.current();
+            failTurn();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsTimeoutMs);
+            await joined;
+            const stop = service.watch(() => undefined);
+            stop();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsRetryMs * 3);
+            noFetch();
+        });
     });
 });
 

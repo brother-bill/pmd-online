@@ -35,6 +35,7 @@ import {
     type MessageRate,
 } from './link-health';
 import { parseReportTag } from './party-report-tag';
+import { turnReportTags, type TurnAccount } from './turn-report-tags';
 import { WORLD_UNAVAILABLE_CAUSE } from './world-availability';
 
 /** What the event log knows, as `MpEventLogService.summary()` reports it. */
@@ -66,6 +67,8 @@ export interface IssueReportConnectivity {
     relayProtocols?: { peer: string; protocol: RelayProtocol }[];
     localCandidates: CandidateType[];
     turn: boolean | null;
+    /** Whether the last TURN fetch was made signed in (`turnReportTags`); absent or null when none ran. */
+    account?: TurnAccount | null;
     rejoin: string | null;
 }
 
@@ -316,6 +319,7 @@ const measure = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 
 const RELAY_PROTOCOLS: readonly RelayProtocol[] = ['udp', 'tcp', 'tls'];
+const TURN_ACCOUNTS: readonly TurnAccount[] = ['signed-in', 'signed-out'];
 
 const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportConnectivity => ({
     routes: (facts?.routes ?? []).map(link => ({
@@ -328,6 +332,7 @@ const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportCo
     }),
     localCandidates: CANDIDATE_TYPES.filter(type => facts?.localCandidates?.includes(type)),
     turn: typeof facts?.turn === 'boolean' ? facts.turn : null,
+    account: oneOfOr(facts?.account, TURN_ACCOUNTS, null),
     rejoin: typeof facts?.rejoin === 'string' && REJOIN_OUTCOME.test(facts.rejoin) ? facts.rejoin : null,
 });
 
@@ -683,7 +688,15 @@ function giveUpBucket(delivery: IssueReportIntentDelivery | null): 'none' | '0' 
  */
 export function issueReportTags(summary: IssueReportSummary): Record<string, string> {
     const turn = summary.connectivity.turn;
+    // Newest last (`MpEventLogService.attemptSnapshots`).
+    const attempt = summary.attempts.at(-1) ?? null;
     return {
+        ...turnReportTags({
+            offered: turn,
+            route: worstRoute(summary),
+            intent: attempt?.intent ?? null,
+            account: summary.connectivity.account ?? null,
+        }),
         build: summary.build,
         'party.size': String(summary.party.size),
         in_world: String(summary.inWorld),
