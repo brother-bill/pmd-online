@@ -3537,6 +3537,24 @@
                         "rascal-chase": "Team Rascal's trail is still warm.",
                         "skyreach-bell": "Chime is still waiting under the bell.",
                         "where": "Start it from the Story tab at the Dungeon Gate."
+                    },
+                    "next": {
+                        "boss": "Next: {{dungeon}}. A scene waits on its deepest floor.",
+                        "boss-again": "Next: go back to {{dungeon}}. A scene waits on its deepest floor, even though you have cleared it before.",
+                        "floor": "Next: {{dungeon}}, floor {{floor}}. A scene waits there.",
+                        "square": "Next: a scene is waiting in Pokémon Square.",
+                        "landing": "Next: a scene is waiting down at the Landing.",
+                        "grounds": "Next: a scene is waiting on the Guild Grounds.",
+                        "town": "Next: a scene is waiting in town.",
+                        "festival": "Next: the Lantern Festival. Head to the pond down at the Landing.",
+                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond on the next game day. A new day starts at 2:00 AM New York time.",
+                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
+                        "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
+                        "dusk": "Next: the story picks up at dusk.",
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                    },
+                    "unlock": {
+                        "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
                     }
                 }
             },

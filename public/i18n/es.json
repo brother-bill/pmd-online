@@ -1800,7 +1800,25 @@
                     },
                     "hint": "Cada historia en la que participa el equipo, y lo avanzada que va.",
                     "more": "Cuando una actualización añada más historia, aparecerá aquí, y el tablón lo anunciará.",
-                    "progress": "{{done}} de {{total}} escenas"
+                    "progress": "{{done}} de {{total}} escenas",
+                    "next": {
+                        "boss": "Siguiente: {{dungeon}}. Una escena te espera en su piso más profundo.",
+                        "boss-again": "Siguiente: vuelve a {{dungeon}}. Una escena te espera en su piso más profundo, aunque ya lo hayas superado.",
+                        "floor": "Siguiente: {{dungeon}}, piso {{floor}}. Allí te espera una escena.",
+                        "square": "Siguiente: una escena te espera en la Plaza Pokémon.",
+                        "landing": "Siguiente: una escena te espera abajo, en el Embarcadero.",
+                        "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
+                        "town": "Siguiente: una escena te espera en el pueblo.",
+                        "festival": "Siguiente: el Festival de los Farolillos. Ve al estanque del Embarcadero.",
+                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
+                        "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "dusk": "Siguiente: la historia sigue al atardecer.",
+                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra."
+                    },
+                    "unlock": {
+                        "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    }
                 }
             },
             "soon": {
