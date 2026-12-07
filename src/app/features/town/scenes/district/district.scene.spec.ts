@@ -1433,7 +1433,7 @@ function stagingHarness(hooks: {
             Object.assign(scene, { map: mounted.data, spawnPoint: mounted.spawn, worldArt: mounted.art });
         },
         mountDistrictAmbience: () => steps.push('ambience'),
-        save: { getLeader: async () => { steps.push('leader'); return undefined; } },
+        save: { getTownLook: async () => { steps.push('leader'); return { leader: undefined, look: undefined }; } },
         onLeaderResolved: vi.fn(),
         injectableService: { createInjectableClass: () => { steps.push('walker'); throw new Error('walker-created'); } },
     });

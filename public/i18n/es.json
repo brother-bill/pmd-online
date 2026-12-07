@@ -3009,7 +3009,11 @@
                 "favorite": "Favorito",
                 "favorite_hint": "Le da una estrella y lo pone primero en la caja",
                 "unfavorite": "Quitar de favoritos",
-                "unfavorite_hint": "Le quita la estrella"
+                "unfavorite_hint": "Le quita la estrella",
+                "town_look": "Aspecto en el pueblo",
+                "town_look_hint": "Luce como este Pokémon en el pueblo. En las mazmorras sigue tu líder",
+                "town_look_end": "Quitar aspecto en el pueblo",
+                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3119,7 +3123,8 @@
                 "open_slot": "Hueco libre del equipo ({{slot}})",
                 "join": ", ",
                 "homeless": "necesita un hogar en {{camp}}",
-                "favorite": "favorito"
+                "favorite": "favorito",
+                "town_look": "aspecto en el pueblo"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -3140,7 +3145,8 @@
                 "iq-group": "{{iq}} · Grupo {{group}}",
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
-                "footer-boss": "reclutado tras vencerlo como jefe"
+                "footer-boss": "reclutado tras vencerlo como jefe",
+                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder."
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -3162,7 +3168,9 @@
                 "named": "{{species}} ahora se llama {{name}}.",
                 "unnamed": "{{name}} vuelve a llamarse {{species}}.",
                 "favorite_on": "{{name}} ahora es favorito.",
-                "favorite_off": "{{name}} ya no es favorito."
+                "favorite_off": "{{name}} ya no es favorito.",
+                "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
+                "town_look_off": "En el pueblo vuelves a lucir como tu líder."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3178,7 +3186,10 @@
                 "yes": "Liberar",
                 "no": "Quedármelo"
             },
-            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella."
+            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
+            "town_look": {
+                "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
+            }
         },
         "yard": {
             "dialog": {
@@ -6658,8 +6669,9 @@
                 "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
             "food": {
-                "delivered": "{{keeper}}: «Llegó comida fresca después de tu última mazmorra: {{items}}.»",
-                "empty": "{{keeper}}: «No llegó comida fresca después de tu última mazmorra, amigo. ¡Más suerte la próxima!»",
+                "delivered": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}.»",
+                "deliveredMarkup": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}. Es otra entrega de hoy, así que cuesta un {{percent}} % más. ¡Los precios bajan con la reposición de mañana!»",
+                "markup": "Un {{percent}} % más caro hasta la reposición de mañana",
                 "row": "Llegó después de tu última mazmorra"
             },
             "wardrobe": {

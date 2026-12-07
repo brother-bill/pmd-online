@@ -1862,6 +1862,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Kecleon’s shop in the square', bullets: [
                 'The Kecleon brothers’ counters in Pokémon Square sell a new stock every game day, the same for every player. A higher team rank gets a bigger stock.',
                 `The green counter sells food, seeds, orbs and ordinary held items, and always has Apples, ${BALANCE.greenCounterStapleQty} a day. The purple counter sells TMs. The Mega counter always has every Mega stone.`,
+                `Every dungeon clear brings the green counter a delivery of ${new Intl.ListFormat('en', { type: 'conjunction' }).format(BALANCE.shopFoodRestock.rows.map(row => `${getItemDef(row.itemKey)?.name ?? row.itemKey} ×${row.qty}`))}, which replaces the one before. Each further delivery on the same game day adds another ${Math.round(BALANCE.shopFoodRestock.priceStep * 100)}% of the list price (×${1 + BALANCE.shopFoodRestock.priceStep}, then ×${1 + 2 * BALANCE.shopFoodRestock.priceStep}, and so on), and prices go back down with the next day’s stock.`,
                 'Kecleon also keeps shops on some dungeon floors (see Inside a floor).',
             ], figure: { kind: 'capture', media: 'town-shop',
                 caption: 'The green Kecleon’s counter in the square, with the day’s stock and prices.' },
