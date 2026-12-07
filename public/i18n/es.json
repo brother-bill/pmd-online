@@ -2940,7 +2940,8 @@
             },
             "hint": {
                 "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
-                "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
+                "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores.",
+                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
             "empty": "Ningún Pokémon coincide con esta página.",
@@ -2976,7 +2977,11 @@
                 "feed_hint": "Aumenta el CI",
                 "free": "Liberar",
                 "free_hint": "Deja tu equipo para siempre",
-                "free_refused_leader": "Antes, nombra líder a otro Pokémon"
+                "free_refused_leader": "Antes, nombra líder a otro Pokémon",
+                "favorite": "Favorito",
+                "favorite_hint": "Le da una estrella y lo pone primero en la caja",
+                "unfavorite": "Quitar de favoritos",
+                "unfavorite_hint": "Le quita la estrella"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3022,7 +3027,8 @@
                 "clear": "Quitar filtros",
                 "toggle": "Filtros",
                 "toggle_active": "Filtros ({{count}})",
-                "panel_label": "Filtros de la lista"
+                "panel_label": "Filtros de la lista",
+                "favorites": "Favoritos"
             },
             "sort": {
                 "registered-first": "Registrados primero",
@@ -3084,7 +3090,8 @@
                 "unselected": "sin marcar",
                 "open_slot": "Hueco libre del equipo ({{slot}})",
                 "join": ", ",
-                "homeless": "necesita un hogar en {{camp}}"
+                "homeless": "necesita un hogar en {{camp}}",
+                "favorite": "favorito"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -3125,7 +3132,9 @@
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
                 "took": "Has recuperado {{item}}.",
                 "named": "{{species}} ahora se llama {{name}}.",
-                "unnamed": "{{name}} vuelve a llamarse {{species}}."
+                "unnamed": "{{name}} vuelve a llamarse {{species}}.",
+                "favorite_on": "{{name}} ahora es favorito.",
+                "favorite_off": "{{name}} ya no es favorito."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3140,7 +3149,8 @@
                 "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
                 "yes": "Liberar",
                 "no": "Quedármelo"
-            }
+            },
+            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella."
         },
         "yard": {
             "dialog": {

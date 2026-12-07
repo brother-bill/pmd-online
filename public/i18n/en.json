@@ -4670,7 +4670,8 @@
             "hint": {
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
-                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box."
+                "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box.",
+                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -4706,7 +4707,11 @@
                 "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
-                "free_refused_leader": "Make another Pokémon leader first"
+                "free_refused_leader": "Make another Pokémon leader first",
+                "favorite": "Favorite",
+                "favorite_hint": "Stars it and puts it first in the box",
+                "unfavorite": "Remove favorite",
+                "unfavorite_hint": "Takes the star off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4752,7 +4757,8 @@
                 "clear": "Clear filters",
                 "toggle": "Filters",
                 "toggle_active": "Filters ({{count}})",
-                "panel_label": "Roster filters"
+                "panel_label": "Roster filters",
+                "favorites": "Favorites"
             },
             "sort": {
                 "registered-first": "Registered first",
@@ -4814,7 +4820,8 @@
                 "unselected": "not selected",
                 "open_slot": "Open party slot ({{slot}})",
                 "join": ", ",
-                "homeless": "needs a home in {{camp}}"
+                "homeless": "needs a home in {{camp}}",
+                "favorite": "favorite"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -4855,7 +4862,9 @@
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
                 "took": "Took the {{item}} back.",
                 "named": "{{species}} is now called {{name}}.",
-                "unnamed": "{{name}} is called {{species}} again."
+                "unnamed": "{{name}} is called {{species}} again.",
+                "favorite_on": "{{name}} is a favorite now.",
+                "favorite_off": "{{name}} is no longer a favorite."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4878,7 +4887,8 @@
                 "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
                 "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
                 "go": "Feed {{count}}"
-            }
+            },
+            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it."
         },
         "yard": {
             "dialog": {
