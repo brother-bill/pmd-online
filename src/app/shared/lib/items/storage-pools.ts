@@ -3,7 +3,7 @@ import { WATERING_CAN_ID } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { ITEM_CONFIGS, ItemCategory } from '../../types/dungeon-item-types';
-import { isStackable, slotsForQty, stackCapFor } from './item-stacking';
+import { slotsForQty, stackCapFor } from './item-stacking';
 
 /**
  * The three storage limits (doc 57) — the ONE place that knows which limit an
@@ -13,19 +13,20 @@ import { isStackable, slotsForQty, stackCapFor } from './item-stacking';
  *
  * Every limit is read off the SAME `pmdStorage` rows. Which one a row
  * counts toward is worked out from its item id every time and never stored,
- * so a re-categorised item moves limits with no migration:
+ * so a re-categorised item moves limits with no migration. Every limit
+ * counts the way the bag does (`slotsForQty`, doc 30 §1.4): a stack of a
+ * stackable item, up to 99, is one, and each copy of an item that does not
+ * stack is one (owner 2026-12-06: 18 Apples were one bag slot and eighteen
+ * of Kangaskhan's).
  *
  * - `materials` — the materials shelf (doc 57 §7): crafting materials
- *   (category `material`) and nothing else. Counted in stacks, like home.
- *   Its limit is flat and high (`BALANCE.materialShelfStacks`; owner
- *   2026-12-04: "it should have a cap, but a high cap").
- * - `home` — furniture and tools: what you keep at home. Counted in stacks
- *   (`slotsForQty`), so a stack of up to 99 is one and a non-stackable piece
- *   is one. The limit grows with the home tier.
+ *   (category `material`) and nothing else. Its limit is flat and high
+ *   (`BALANCE.materialShelfStacks`; owner 2026-12-04: "it should have a
+ *   cap, but a high cap").
+ * - `home` — furniture and tools: what you keep at home. The limit grows
+ *   with the home tier.
  * - `kangaskhan` — everything else, deposit boxes and evolution items
- *   included. Counted per copy, except the stackable throwables, which count
- *   in stacks like the home pool (22 Gravelerocks are one). The limit is the
- *   team rank's `storageCap`.
+ *   included. The limit is the team rank's `storageCap`.
  *
  * Only `qty` counts. Locked copies (`lockedQty`) sit over the limit by
  * definition, so they count toward neither. Wardrobe pieces are not item
@@ -148,19 +149,11 @@ export function storageFirst(itemId: string): boolean {
 }
 
 /**
- * Whether a row of this item costs its stacks rather than its copies: every
- * home and materials-shelf item, and Kangaskhan's stackable throwables (Gravelerock, Geo Pebble,
- * Iron Thorn, Silver Spike, Golden Thorn), which come by the handful.
+ * What `qty` copies of an item cost in its pool: its stacks, as in the bag.
+ * 120 Oran Berries are two, three Power Bands are three.
  */
-export function countsByStack(itemId: string): boolean {
-    if (storagePoolFor(itemId) !== 'kangaskhan') return true;
-    return ITEM_CONFIGS[itemId]?.category === ItemCategory.Throwable && isStackable(itemId);
-}
-
-/** What `qty` copies of an item cost in its pool. */
 export function storageCost(itemId: string, qty: number): number {
-    if (qty <= 0) return 0;
-    return countsByStack(itemId) ? slotsForQty(itemId, qty) : qty;
+    return slotsForQty(itemId, qty);
 }
 
 /**
@@ -204,11 +197,11 @@ export function materialShelfCap(): number {
 }
 
 /**
- * The largest qty of an item that fits in its pool. Counted by stack, the
- * room left in the item's partial stack is free and each free unit of the
- * limit is a full stack more; counted per copy, it is the free units. A pool
- * already over its limit takes nothing, not even into a partial stack — the
- * same rule `bagRoomFor` holds the bag to.
+ * The largest qty of an item that fits in its pool: the room left in the
+ * item's partial stack is free, and each free unit of the limit is a full
+ * stack more (one copy, for an item that does not stack). A pool already
+ * over its limit takes nothing, not even into a partial stack — the same
+ * rule `bagRoomFor` holds the bag to.
  */
 export function storageRoomFor(
     rows: readonly StorageRow[],
@@ -219,7 +212,6 @@ export function storageRoomFor(
     const used = poolUsage(rows, pool);
     const cap = caps[pool];
     if (used > cap) return 0;
-    if (!countsByStack(itemId)) return cap - used;
     const stackCap = stackCapFor(itemId);
     const stored = storedQtyByItem(rows).get(itemId) ?? 0;
     const roomInPartial = stored % stackCap === 0 ? 0 : stackCap - (stored % stackCap);
@@ -290,14 +282,13 @@ export function storageUsage(rows: readonly StorageRow[], caps: StorageCaps): St
 
 /**
  * The fewest of `qty` stored copies that have to go for the row to cost
- * `units` less in its pool. Counted per copy that is `units`; counted by
- * stack it is whatever brings the pile down to a whole number of fewer
- * stacks (150 Wood less one stack is 51 copies, leaving 99). Never more
- * than `qty`.
+ * `units` less in its pool: whatever brings the pile down to a whole number
+ * of fewer stacks (150 Wood less one stack is 51 copies, leaving 99), which
+ * for an item that does not stack is `units` copies. Never more than `qty`.
  */
 export function copiesFreeing(itemId: string, qty: number, units: number): number {
     if (qty <= 0 || units <= 0) return 0;
-    const perUnit = countsByStack(itemId) ? stackCapFor(itemId) : 1;
+    const perUnit = stackCapFor(itemId);
     const keepUnits = Math.max(0, storageCost(itemId, qty) - units);
     return qty - Math.min(qty, keepUnits * perUnit);
 }

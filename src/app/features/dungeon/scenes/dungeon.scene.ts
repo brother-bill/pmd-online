@@ -112,8 +112,8 @@ import {
     getDefaultMoveset,
     canEnterTile,
     traversalOf,
-    resolveFloorWeatherSetter,
-    isDamagingWeather,
+    resolveWeatherVerdicts,
+    weatherSetterVerdicts,
     hasStatus,
     bellyWarningLevel,
 } from '../lib/turn-system';
@@ -480,6 +480,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
+import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
@@ -535,20 +536,6 @@ type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
 /** What a roster write from the floor may change (`SaveService.updateRosterEntry`). */
 type RosterPatch = Parameters<SaveService['updateRosterEntry']>[1];
-
-/**
- * The floor's weather, in the log. Keyed off the weather id so a pool entry
- * added without its line fails `validate:story-keys` rather than shipping
- * the generic fallback to a player.
- */
-const WEATHER_FLAVOR_KEYS = new Set([
-    'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
-]);
-function weatherFlavorKey(type: string): string {
-    return WEATHER_FLAVOR_KEYS.has(type)
-        ? `dungeon.log.weather.flavor.${type}`
-        : 'dungeon.log.weather.changed';
-}
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -1062,6 +1049,26 @@ export class DungeonScene extends BaseScene {
      */
     private get floorEncounter(): FloorEncounter {
         return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
+    }
+
+    /** Built on first use — see `floorWeather`. */
+    private floorWeatherController?: FloorWeather;
+
+    /**
+     * The floor's weather on arrival, and in a party on every screen
+     * (`floor-weather.ts`): lazy for the same reason as `bossFloor`.
+     */
+    private get floorWeather(): FloorWeather {
+        return (this.floorWeatherController ??= new FloorWeather(DungeonScene.floorWeatherHost(this)));
+    }
+
+    /** What the floor's weather borrows: live reads, as `bossFloorHost`. */
+    private static floorWeatherHost(scene: DungeonScene): FloorWeatherHost {
+        return {
+            store: scene.dungeonTurnStore,
+            party: () => (scene.session.isActive() ? scene.floorSync : null),
+            boardVerdicts: () => scene.floorWeatherBoardVerdicts(),
+        };
     }
 
     /** Built on first use — see `partyPresence`. */
@@ -1869,6 +1876,8 @@ export class DungeonScene extends BaseScene {
             ensureTexture: spec => ensureWeatherTexture(this, spec, { sheets: this.sheetLoader }),
         });
         this.onFrame('update', (_time: number, delta: number) => {
+            // A party floor's sky travels from its host, the frame it changes.
+            this.floorWeather.tick();
             const overlay = this.weatherOverlay;
             if (!overlay) return;
             const weather = this.dungeonTurnStore.currentWeather();
@@ -2310,13 +2319,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.submitIntent({ kind: 'peerCue', cue: 'levelUp', level: adapter.stats.level });
             }
             this.lastCueLevel = adapter.stats.level;
-            this.session.updateLocalStatus(
-                dungeonPresenceStatus(adapter, {
+            this.session.updateLocalStatus({
+                ...dungeonPresenceStatus(adapter, {
                     dungeonId: this.partyDungeonId(),
                     floor: this.dungeonTurnStore.floorNumber(),
                     midStep: !!this.player?.isMidStep,
                 }),
-            );
+                // Our team's weather abilities: the floor host settles the
+                // sky from every team's (floor-weather.ts).
+                wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
+            });
             this.checkStrandedDown();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
@@ -3003,6 +3015,10 @@ export class DungeonScene extends BaseScene {
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
         // The party's story scene, as the floor host orders it (scene-sync.ts).
         this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
+        // The floor's sky is the host's (floor-weather.ts): ours goes out if
+        // we host, and theirs is taken if we do not.
+        this.floorSync.onWeatherSynced = (weather, announce) => this.floorWeather.adopt(weather, announce);
+        this.floorWeather.goLive();
         for (const missionId of this.pendingEscortCompletions.splice(0)) {
             this.floorSync.reportMissionCompleted(missionId);
         }
@@ -4283,6 +4299,9 @@ export class DungeonScene extends BaseScene {
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            // …and the sky is the host's too (floor-weather.ts): a guest's
+            // weather move says what it did, and the host's word changes it.
+            this.turnEngine.weatherFromHost = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             this.turnEngine.mpSpectatorDown = () => this.goDownNotOut();
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
@@ -4500,6 +4519,7 @@ export class DungeonScene extends BaseScene {
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
+        const bossArrival = bossFloor && !this.bossIntroDone;
         if (bossFloor && !this.bossIntroDone) {
             if (cinematicBoss) {
                 // Not awaited: the director's read must not hold the curtain.
@@ -4523,6 +4543,11 @@ export class DungeonScene extends BaseScene {
         // branch checked what it came back to (the plain intro did not)
         if (superseded()) return;
         if (this.bossFloor.bossPassedWithoutFight) return;
+        // The boss floor's sky (doc 02 §2): no roll from the dungeon's pool,
+        // but the weather abilities work here as on any floor, once the boss
+        // and the team stand on it: the cinematic's swarm spawns at the end
+        // of the intro. Only on the arrival, never a mid-fight rebuild.
+        if (bossArrival && !this.run.isTutorial?.()) this.floorWeather.arrive(null);
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
@@ -4706,46 +4731,47 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Floor weather (doc 02 §2): seeded roll from the dungeon's weather pool.
+     * Floor weather (doc 02 §2): seeded roll from the dungeon's weather pool,
+     * which the floor's weather abilities override (`floor-weather.ts`).
      * Uses gameplayRng so seeded runs replay the same skies on every peer.
+     *
+     * Solo, a weather ability on the floor settles the sky before any draw,
+     * as it always has. In a party EVERY screen draws the roll, whatever the
+     * abilities: they belong to every team on the floor, which only the floor
+     * host hears, so a screen that skipped the draw on its own team's ability
+     * would put the shared stream out of step. The host then settles the sky
+     * from the roll and every team's abilities, and sends it.
      */
     private rollFloorWeather(): void {
         const dungeon = this.run.dungeon();
         if (!dungeon) return;
-
-        // A weather-setting ability present on the floor overrides the seeded
-        // roll (Drizzle/Drought/Sand Stream impose weather; Air Lock/Cloud Nine
-        // suppress it). Order = priority: leader, allies, enemies.
-        //
-        // NETCODE: floor weather isn't host-streamed — every peer rolls it
-        // locally off the shared seed, which stays in lockstep ONLY because the
-        // roll is identical everywhere. This override reads `this.playerAdapter`
-        // (the LOCAL leader), which differs per peer, so applying it in a
-        // session would desync the skies. Restrict it to solo; MP keeps the
-        // peer-consistent seeded roll until weather becomes host-authoritative.
-        if (!this.session.isActive()) {
-            const forced = resolveFloorWeatherSetter([
-                this.playerAdapter,
-                ...(this.turnEngine?.getAllAllies() ?? []),
-                ...(this.turnEngine?.getAllEnemies() ?? []),
-            ]);
-            if (forced === 'clear') return; // Air Lock / Cloud Nine: no weather this floor
-            if (forced) {
-                const wt: WeatherType = forced === 'sun' ? 'sunny' : forced;
-                const damaging = isDamagingWeather(wt);
-                this.dungeonTurnStore.setWeather(wt, damaging ? BALANCE.damagingWeatherTurns : 999);
-                this.dungeonTurnStore.addMessage(weatherFlavorKey(wt), { weather: wt });
-                return;
-            }
+        if (!this.session.isActive() && resolveWeatherVerdicts(this.floorWeatherBoardVerdicts()) !== undefined) {
+            this.floorWeather.arrive(null);
+            return;
         }
-
         const pool = weatherPoolFor(dungeon);
-        if (pool.length === 0 || gameplayRng() >= BALANCE.floorWeatherChance) return;
+        let roll: WeatherType | null = null;
+        if (pool.length > 0 && gameplayRng() < BALANCE.floorWeatherChance) {
+            roll = pool[Math.floor(gameplayRng() * pool.length)];
+        }
+        this.floorWeather.arrive(roll);
+    }
 
-        const type = pool[Math.floor(gameplayRng() * pool.length)];
-        const damaging = isDamagingWeather(type);
-        this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
-        this.dungeonTurnStore.addMessage(weatherFlavorKey(type), { weather: type });
+    /** This board's own team and the enemies, as the floor's weather reads them. */
+    private floorWeatherBoardVerdicts() {
+        return weatherSetterVerdicts([...this.ownTeamBodies(), ...(this.turnEngine?.getAllEnemies() ?? [])]);
+    }
+
+    /**
+     * The leader and this screen's own allies (a party's escorts and story
+     * guests too), never a teammate's mirror: what this screen's presence
+     * tells the party about its team (`wab`).
+     */
+    private ownTeamBodies(): (DungeonEntity | undefined)[] {
+        return [
+            this.playerAdapter,
+            ...(this.turnEngine?.getAllAllies() ?? []).filter(ally => !ally.isRemotePeer),
+        ];
     }
 
 
@@ -9458,7 +9484,8 @@ export class DungeonScene extends BaseScene {
      * The same question `defeatEntity` asks before it pays a local award
      * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
      * the party's fan-out can ask it too. Everything else — a trap, a
-     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * Destiny Bond, an enemy's Explosion catching its neighbour, a status,
+     * the weather or an Aftermath splash (`UNCREDITED_DEFEAT`) — earns the
      * team nothing here exactly as it earns a solo player nothing.
      */
     private wasPlayerKill(defeatedBy: string): boolean {
@@ -10364,7 +10391,9 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants);
-        this.removeReplicatedEnemy(enemyId, byPeerId);
+        // An empty roster is the host saying nobody earned it (a trap, a
+        // status or the weather, an Aftermath splash): it just fainted.
+        this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
     }
 
     /**
@@ -10402,7 +10431,11 @@ export class DungeonScene extends BaseScene {
      * felled it reaches its hit on this screen, then faints the way our own
      * kills do (doc 51 §2). It used to vanish on arrival, before the swing.
      */
-    private removeReplicatedEnemy(enemyId: string, byPeerId?: string): void {
+    private removeReplicatedEnemy(
+        enemyId: string,
+        byPeerId?: string,
+        opts: { teamKill?: boolean } = {},
+    ): void {
         const engine = this.turnEngine;
         // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
         // the host's own strikes and on a teammate's alike (doc 55 §1.3)
@@ -10421,7 +10454,9 @@ export class DungeonScene extends BaseScene {
         // A host-resolved strike's own log already said it fainted.
         const announced = this.strikeFaints.delete(enemyId);
         const faint = () => {
-            if (!announced) {
+            if (!announced && opts.teamKill === false) {
+                this.dungeonTurnStore.addMessage('dungeon.log.combat.fainted', { name: who(enemy) });
+            } else if (!announced) {
                 this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
                     name: enemy.speciesName,
                 });
@@ -13176,6 +13211,8 @@ export class DungeonScene extends BaseScene {
     }
 
     private beginFloorEntry(floor: number): void {
+        // The last floor's sky stays behind with it.
+        this.floorWeather.reset();
         if (this.run.isDojo() || this.run.isTutorial?.()) return;
         // A guest's story credit is its share of the run's floors (doc 68 §3.8).
         this.run.notePresentOnFloor?.(floor);

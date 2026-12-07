@@ -30,7 +30,7 @@ import type {
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../../shared/config/item-registry';
-import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
+import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
@@ -1363,9 +1363,23 @@ export class StorageDialogComponent {
         return describeItem(itemId);
     }
 
-    /** Everything the icon cannot show, for the label and the panel. */
+    /**
+     * Everything the icon cannot show, for the label and the panel. It ends
+     * on whether the item stacks, because the bag and every storage limit
+     * count a stack of up to 99 as one and each copy of anything else as one
+     * (doc 57 §1), and nothing else on screen says which is which: Iron
+     * and Calcium looked like Apples until they cost a space apiece
+     * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
+     */
     protected cellDetail(cell: StorageCell): string {
-        return [`×${cell.qty}`, ...this.cellNotes(cell)].join(' · ');
+        return [`×${cell.qty}`, ...this.cellNotes(cell), this.stackNote(cell.itemId)].join(' · ');
+    }
+
+    /** "Stacks up to 99" or "Does not stack", in the player's language. */
+    private stackNote(itemId: string): string {
+        return isStackable(itemId)
+            ? this.t('story.storage.stacks', { max: BALANCE.itemStackCap })
+            : this.t('story.storage.no-stack');
     }
 
     /**

@@ -1,4 +1,4 @@
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { ITEM_CONFIGS, ItemCategory } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
@@ -19,6 +19,15 @@ import { who } from './log-ref';
 
 /** Item a Grimy Trap turns whatever it grabbed into. */
 const GRIMY_FOOD_ITEM = 'grimy_food';
+
+/**
+ * What a Grimy Trap may spoil: food only (Apples, Gummis, the Meal Box).
+ * EoS: "No seed, berry, or drink may be affected by Grimy Trap." Without
+ * this a +5 belly berry became +30 belly Grimy Food, a trap that paid.
+ */
+export function grimyCanSpoil(itemKey: string): boolean {
+    return ITEM_CONFIGS[itemKey]?.category === ItemCategory.Food;
+}
 
 export interface TrapEffectResult {
     skipTurn?: boolean;
@@ -144,7 +153,11 @@ export class TrapEffectHandler {
     }
 
     /**
-     * Grimy Trap: a bag item turns into Grimy Food. Only the leader carries a
+     * Grimy Trap: 1 to `BALANCE.grimyTrapMaxItems` FOOD items in the bag
+     * turn into Grimy Food, one unit each, each from a fresh random slot
+     * (`grimyCanSpoil`: never a seed, berry, drink or anything not food,
+     * as EoS). The count is rolled first, one seeded draw, and the trap
+     * stops early when the bag runs out of food. Only the leader carries a
      * bag, so an enemy that steps on one is simply unlucky about nothing.
      *
      * ## "unusable permanently" — what this model does and does not give you
@@ -175,13 +188,16 @@ export class TrapEffectHandler {
             context.addMessage(nothingHappened(entity));
             return {};
         }
-        const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM);
-        if (!spoiled) {
-            context.addMessage('dungeon.log.trap.nothing-to-spoil');
-            return {};
+        const count = 1 + randInt(BALANCE.grimyTrapMaxItems);
+        let spoiledAny = false;
+        for (let i = 0; i < count; i++) {
+            const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM, grimyCanSpoil);
+            if (!spoiled) break;
+            spoiledAny = true;
+            const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
+            context.addMessage('dungeon.log.trap.grimy', { item: name });
         }
-        const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
-        context.addMessage('dungeon.log.trap.grimy', { item: name });
+        if (!spoiledAny) context.addMessage('dungeon.log.trap.nothing-to-spoil');
         return {};
     }
 

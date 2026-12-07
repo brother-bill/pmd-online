@@ -1099,12 +1099,21 @@ export const DungeonTurnStore = signalStore(
          * stickiness means you can't get the item OUT of the bag, and
          * nothing leaves here. Letting Grimy skip stuck piles would make a
          * Sticky Trap into armour against the next trap.
+         *
+         * `canConvert` narrows the pool: the Grimy Trap spoils only food
+         * (EoS: "No seed, berry, or drink may be affected by Grimy Trap"),
+         * so the predicate is the trap's rule and the store stays generic.
          */
-        convertRandomItem(toItemKey: string): string | null {
+        convertRandomItem(
+            toItemKey: string,
+            canConvert: (itemKey: string) => boolean = () => true,
+        ): string | null {
             const candidates = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => e.slot.itemKey !== toItemKey && e.slot.count > 0);
+                .filter(
+                    e => e.slot.itemKey !== toItemKey && e.slot.count > 0 && canConvert(e.slot.itemKey),
+                );
             if (candidates.length === 0) return null;
             const victim = candidates[randInt(candidates.length)];
             patchState(store, s => {
@@ -1212,11 +1221,20 @@ export const DungeonTurnStore = signalStore(
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });
         },
-        tickWeather(): WeatherType | null {
+        /**
+         * One turn off the sky; at none left it clears and the type of the
+         * sky that turn still had is returned. `expire: false` is a party
+         * guest's tick (the floor host's `weatherSet` ends a sky there): the
+         * count still runs down, so a guest promoted to host goes on from
+         * the right number, but it never ends the sky on its own.
+         */
+        tickWeather(options: { expire?: boolean } = {}): WeatherType | null {
             const weather = store.weather();
             if (!weather) return null;
             const remaining = weather.remainingTurns - 1;
-            if (remaining <= 0) {
+            if (remaining <= 0 && options.expire === false) {
+                patchState(store, { weather: { ...weather, remainingTurns: 1 } });
+            } else if (remaining <= 0) {
                 patchState(store, { weather: null });
             } else {
                 patchState(store, { weather: { ...weather, remainingTurns: remaining } });

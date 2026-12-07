@@ -91,10 +91,13 @@ describe('durable frozen collapse settlement', () => {
     it('banks all owed goods into the locked bin when storage is full', async () => {
         const h = await harness();
         const collections = await h.db.collections();
-        await collections.pmdStorage.insert({ itemId: 'oran_berry', qty: 64 });
+        // 64 Power Bands fill the 64 spaces: they do not stack
+        await collections.pmdStorage.insert({ itemId: 'power_band', qty: 64 });
         expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
+        expect((await h.save.getStorage()).find(row => row.itemId === 'power_band'))
+            .toMatchObject({ qty: 64, lockedQty: 0 });
         expect((await h.save.getStorage()).find(row => row.itemId === 'oran_berry'))
-            .toMatchObject({ qty: 64, lockedQty: 2 });
+            .toMatchObject({ qty: 0, lockedQty: 2 });
         expect((await h.save.getStorage()).find(row => row.itemId === 'joy_seed'))
             .toMatchObject({ qty: 0, lockedQty: 1 });
     });

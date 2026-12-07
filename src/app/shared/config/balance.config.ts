@@ -1097,8 +1097,11 @@ export const BALANCE = {
      * final blow was paid at all).
      *
      * Who is paid is NOT a knob: every peer who was in combat range of that
-     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
-     * who never came near it. This is only the AMOUNT each of them gets:
+     * enemy while it lived (`FloorSimState.enemyParticipants`), every peer
+     * who supported its fight from any range (lowered its stats or
+     * afflicted it, or healed, cured or buffed a teammate standing in range
+     * of it: `ReplicatedHit.support`, owner 2026-12-06), and nobody else.
+     * This is only the AMOUNT each of them gets:
      *
      * - 'full'  — PMD canon, and the default: every participant's team is
      *   paid the whole award, exactly as if they had landed the kill
@@ -1245,10 +1248,20 @@ export const BALANCE = {
      * the ramp's DL + 5 = Lv 8; EoS's first boss, Team Skull at Beach Cave
      * Pit, is a Lv 6 Koffing and a Lv 3 Zubat (Mystery Dungeon Franchise
      * Wiki, "Explorers of Sky: Bosses and Special Enemies"), so the pair
-     * stands at Koffing's Lv 6. Every other boss keeps `bossLevel`.
+     * stands at Koffing's Lv 6.
+     *
+     * Frosty Forest's Articuno stood at the ramp's Lv 9, two over the Lv 7 a
+     * Tiny Woods clear leaves the team at: EoS's gap (Mt. Bristle's Drowzee),
+     * on a legendary's stats instead of Drowzee's. The opening sim (doc 01,
+     * "Recheck after the deploy", 2026-12-07) had a team from Lv 7 beat it
+     * 5% of the time solo and 36% as a party of two. The owner (2026-12-07)
+     * put it at the team's own Lv 7 and kept its 2.25× HP wall
+     * (`openingBossHpScale`): 38% solo, 83% as a party.
+     * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
         'tiny-woods': 2,
+        'frosty-forest': 2,
     } as Readonly<Record<string, number>>,
     /**
      * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
@@ -4051,6 +4064,11 @@ export const BALANCE = {
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons, sleeps or muzzles the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
+    /**
+     * Most food items one Grimy Trap spoils; it rolls 1 to this many (EoS:
+     * "a few at most", owner 2026-12-06). Only `food` is eligible.
+     */
+    grimyTrapMaxItems: 3,
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
@@ -4398,6 +4416,21 @@ export const BALANCE = {
      * two is the pocket a corridor mouth exists to avoid.
      */
     allyCrowdFoes: 2,
+    /**
+     * The leash (owner 2026-12-06, dec7 review). A partner more than
+     * `allyLeashTiles` tiles (Chebyshev) from the leader, or out of its own
+     * sight of him (`corridorSight` / `roomSight` and a clear line), walks
+     * back along the route he took before it does anything else
+     * (`EnemyAI.leashStep`). Before, it fought whatever stood beside it
+     * while he walked on, and a greedy step toward him led it into dead
+     * ends in a winding corridor.
+     *  - `allyLeashTiles`: the distance it may stray with him still in view.
+     *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
+     *    kept as that route (`TurnEngine.leaderRoute`). A partner further
+     *    back than that, or off the route, finds its way by A*.
+     */
+    allyLeashTiles: 4,
+    allyLeaderRouteTiles: 32,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights

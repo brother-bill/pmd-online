@@ -123,8 +123,8 @@ import {
     iqBellyDrainScale,
     iqFastFriendBonus,
     iqMultitalentBonus,
-    iqMapSurveyor,
-    iqStairSensor,
+    iqTeamMapSurveyor,
+    iqTeamStairSensor,
     iqAcuteSniffer,
     iqBellyCapMultiplier,
     applyDeepBreatherOnEntry,
@@ -140,6 +140,7 @@ import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
+import { extendLeaderRoute } from './leader-route';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
@@ -197,6 +198,14 @@ import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-rou
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/**
+ * `ENTITY_DEFEATED.defeatedBy` for an enemy no blow felled: the floor's own
+ * clock (`faintOnFloorClock`) or an Aftermath blast's splash
+ * (`applyAftermath`). Not an entity id, so the scene's `wasPlayerKill`
+ * reads it as nobody's kill, the way it reads `'trap'`.
+ */
+export const UNCREDITED_DEFEAT = { status: 'status', weather: 'weather', aftermath: 'aftermath' } as const;
 
 /**
  * `debugDefeatAllEnemies`' options. `next`: asked after each round of
@@ -754,6 +763,21 @@ export class TurnEngine implements TurnEngineContext {
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
+    }
+
+    /**
+     * MP: this screen takes the floor's weather from the floor host
+     * (`weatherSet`) rather than changing it itself. Read live, like
+     * `puppetEnemyPhase`, so a promoted guest starts setting the sky on its
+     * next move. While true a weather move still SAYS what it did here, but
+     * the sky changes when the host's word arrives, and a sky's turns run
+     * down without ever ending it (the host's event does). Unset: solo, and
+     * every headless spec.
+     */
+    weatherFromHost?: () => boolean;
+
+    private followsHostWeather(): boolean {
+        return this.weatherFromHost?.() === true;
     }
 
     /** FLOOR HOST: what came off each enemy since the last round end (`onEnemyStatusesEnded`). */
@@ -2245,6 +2269,7 @@ export class TurnEngine implements TurnEngineContext {
         // here its strikes are aimed at where we really are.
         this.leaderWarped = false;
         this.leaderVacated = { ...oldPos };
+        extendLeaderRoute(this.leaderRouteTiles, oldPos);
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
@@ -2853,10 +2878,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage(FAINTED, { name: who(enemy) });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine(FAINTED, { name: who(enemy) }),
+                            UNCREDITED_DEFEAT.status,
+                        );
                     }
                 }
             }
@@ -2869,7 +2895,9 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(ended) });
         }
 
-        const weatherTick = this.store.tickWeather();
+        const weatherTick = this.followsHostWeather()
+            ? this.store.tickWeather({ expire: false })
+            : this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0 &&
@@ -2886,13 +2914,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage('dungeon.log.weather.fainted', {
-                            name: who(enemy),
-                            weather: weatherTick ?? '',
-                        });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine('dungeon.log.weather.fainted', { name: who(enemy), weather: weatherTick ?? '' }),
+                            UNCREDITED_DEFEAT.weather,
+                        );
                     }
                 }
             }
@@ -2945,6 +2971,38 @@ export class TurnEngine implements TurnEngineContext {
 
         if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
         return true;
+    }
+
+    /**
+     * An enemy the floor's clock felled on the floor's authority (a status's
+     * bleed, Perish Song's zero, the weather's chip): its line, the defeat
+     * REPORT, the faint, the removal — a trap kill's order
+     * (`applyTrapDamage`).
+     *
+     * The report is what reaches a party. A guest never ticks an enemy's
+     * statuses or chip, and the host's round-end HP diff walks only the
+     * enemies still standing, so without `ENTITY_DEFEATED` the scene never
+     * asked for the ordered `enemyDefeated` and the enemy stood on every
+     * other screen with the HP it had before (two-client report
+     * 2026-12-07: Perish Song felled it on the host, the guest kept it at
+     * 18 HP still singing).
+     *
+     * It pays nobody, solo or party: `defeatedBy` is no entity of the
+     * team's, so the scene reports it as `byPlayer: false` (an empty EXP
+     * roster), and no `defeatEntity` runs here, so there is no local EXP,
+     * recruit roll or Collector drop either. The removal still runs the
+     * annihilation check.
+     */
+    private async faintOnFloorClock(
+        enemy: DungeonEntity,
+        line: LogLine,
+        cause: typeof UNCREDITED_DEFEAT.status | typeof UNCREDITED_DEFEAT.weather,
+    ): Promise<void> {
+        enemy.stats.hp = 0;
+        this.addMessage(line);
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: cause });
+        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
+        this.removeEntity(enemy);
     }
 
     /**
@@ -5978,6 +6036,14 @@ export class TurnEngine implements TurnEngineContext {
                 damage: dmg,
                 remainingHp: e.stats.hp,
             });
+            // An enemy the blast felled waits at 0 HP for the enemy phase's
+            // dead-sweep, which reports nothing: the defeat goes out here, so
+            // a party removes it through the ordered `enemyDefeated`. Nobody's
+            // kill, whoever held the ability: the sweep pays a solo player
+            // nothing for it, so the party's roster stays empty too.
+            if (e.stats.hp <= 0 && isEnemy(e) && !e.isDecoy) {
+                EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: e.id, defeatedBy: UNCREDITED_DEFEAT.aftermath });
+            }
         }
         if (hit) {
             say('dungeon.log.ability.aftermath', { name: who(defeated) });
@@ -7602,6 +7668,21 @@ export class TurnEngine implements TurnEngineContext {
         return this.leaderVacated;
     }
 
+    /** The leader's walked route on this floor (`leaderRoute`), oldest first. */
+    private readonly leaderRouteTiles: GridPosition[] = [];
+
+    /**
+     * The tiles the leader walked off on this floor, oldest first, for the
+     * partner that lost him (`EnemyAI.leashStep`). Unlike
+     * `leaderVacatedTile` it is kept on a co-op floor too: it is a route to
+     * walk, not a tile this round's step frees, and where he stood some
+     * rounds ago still leads to him. An engine is built per floor, so a new
+     * floor starts with none.
+     */
+    leaderRoute(): readonly GridPosition[] {
+        return this.leaderRouteTiles;
+    }
+
     leaderStep(): LeaderStep | null {
         if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.playerAdapter.currentStep?.() ?? null;
@@ -7763,7 +7844,8 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * A hidden staircase is invisible until the leader is standing next to
      * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
-     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     * it" range PMD uses. Stair Sensor (anyone on the team) short-circuits
+     * this at floor entry.
      */
     private revealAdjacentHiddenStairs(pos: GridPosition): void {
         for (const stair of this.dungeonState.getStairLocations()) {
@@ -8068,16 +8150,21 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Leader-scoped exploration IQ skills applied once when a floor starts
-     * (doc 16). All owner-local — minimap reveal + info messages, no RNG, no
-     * wire traffic. Map Surveyor subsumes Stair Sensor (the stairs are already
-     * revealed by the full-floor reveal).
+     * Exploration IQ skills applied once when a floor starts (doc 16). All
+     * owner-local — minimap reveal + info messages, no RNG, no wire traffic.
+     * Map Surveyor and Stair Sensor work from any living member of the local
+     * team (#5821), so switching the leader neither adds nor takes them away;
+     * Acute Sniffer is still the leader's. Map Surveyor subsumes Stair Sensor
+     * (the stairs are already revealed by the full-floor reveal).
      */
     private applyFloorEntryIqSkills(): void {
         this.revealedRooms.clear();
         this.syncMinimapPois();
         const leader = this.playerAdapter;
-        if (iqMapSurveyor(leader)) {
+        const team = [leader, ...this.entityGrid.getAllAllies()];
+        const surveyor = iqTeamMapSurveyor(team);
+        const sensor = iqTeamStairSensor(team);
+        if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
                 const tiles: { x: number; y: number }[] = [];
@@ -8088,7 +8175,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(tiles);
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
-        } else if (iqStairSensor(leader)) {
+        } else if (sensor) {
             const stairs = this.dungeonState.getStairLocations();
             if (stairs.length > 0) {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
@@ -8098,7 +8185,7 @@ export class TurnEngine implements TurnEngineContext {
         // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
         // Sensor by name, Map Surveyor because it subsumes it. Run outside
         // the if/else so the reveal doesn't depend on which one fired.
-        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+        if (surveyor || sensor) {
             this.revealAllHiddenStairs();
             this.syncMinimapPois();
         }
@@ -8122,14 +8209,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private checkWeatherMove(moveName: string): void {
+        // A party guest says it here and takes the sky from the host's
+        // `weatherSet`, which follows the same cast (`weatherFromHost`).
+        const ownsSky = !this.followsHostWeather();
         const weatherType = WEATHER_SETTING_MOVES[moveName];
         if (weatherType) {
-            this.store.setWeather(weatherType, 10);
+            if (ownsSky) this.store.setWeather(weatherType, 10);
             this.addMessage('dungeon.log.weather.changed', { weather: weatherType });
         }
         // Defog (EoS) blows a Fog off the floor, cast at anybody or nobody.
         if (moveName === DEFOG_MOVE && this.getWeather() === 'fog') {
-            this.store.clearWeather();
+            if (ownsSky) this.store.clearWeather();
             this.addMessage('dungeon.log.weather.fog-cleared');
         }
         this.checkFloorConditionMove(moveName);
@@ -8238,6 +8328,7 @@ export class TurnEngine implements TurnEngineContext {
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
         return {
             leaderVacatedTile: () => this.leaderVacatedTile(),
+            leaderRoute: () => this.leaderRoute(),
             getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;

@@ -14,6 +14,7 @@ import type {
     PeerVfxHit,
     ReplicatedHit,
     ResolvedStrike,
+    SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
@@ -1490,6 +1491,13 @@ export class FloorHost {
      */
     windEject(): FloorEvent {
         return this.emit({ kind: 'windEjected' });
+    }
+
+    /** The floor's weather as the host has it now (`weatherSet`). */
+    weatherSet(weather: SharedFloorWeather, announce: boolean): FloorEvent {
+        return this.emit(
+            announce ? { kind: 'weatherSet', ...weather, announce: true } : { kind: 'weatherSet', ...weather },
+        );
     }
 
     /** The host moved the party's story scene (`scene-sync.ts`). */
