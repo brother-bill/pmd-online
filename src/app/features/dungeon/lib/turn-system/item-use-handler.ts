@@ -1101,12 +1101,23 @@ export class ItemUseHandler {
             }
 
             case 'heal-belly': {
-                this.store.restoreBelly(effect.amount);
+                const gained = this.store.restoreBelly(effect.amount);
                 context.addMessage('dungeon.log.item.heal-belly', {
                     name: who(target),
                     item: name,
                     amount: effect.amount,
                 });
+                // An apple eaten with the belly already full raises the run's
+                // max belly (Explorers of Sky, owner 2026-12-06). Full is read
+                // off the refill itself: a positive amount that gained nothing
+                // met a belly at its cap. Nothing past the ceiling, and the
+                // log says only a raise that happened.
+                if (effect.maxBellyRaise && effect.amount > 0 && gained === 0) {
+                    const raised = this.store.raiseMaxBelly(effect.maxBellyRaise);
+                    if (raised > 0) {
+                        context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
+                    }
+                }
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired
                 // AND the eater has the skill, so non-holders keep the stream.

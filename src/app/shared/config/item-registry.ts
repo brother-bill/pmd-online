@@ -50,7 +50,13 @@ export type StageStat = 'atk' | 'def' | 'spAtk' | 'spDef';
 
 export type ItemEffect =
     | { kind: 'heal-hp'; amount: number }
-    | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean }
+    /**
+     * `maxBellyRaise`: eaten with the belly already FULL, the run's max belly
+     * grows by this much for the rest of the expedition, never past
+     * `BALANCE.maxBellyCeiling` (Explorers of Sky's apples, owner 2026-12-06).
+     * Never permanent: the run store starts every run at its base again.
+     */
+    | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean; maxBellyRaise?: number }
     | { kind: 'restore-pp'; amount: number | 'all' }
     | { kind: 'cure-status'; statuses: StatusType[] | 'all' }
     | { kind: 'apply-status'; status: StatusType }
@@ -210,6 +216,13 @@ export interface HeldBonuses {
      * so the band is a permanent version of a skill some members have.
      */
     thrownPierce?: boolean;
+    /**
+     * Stamina Band: the belly drain's scale while the LEADER holds it
+     * (`BALANCE.bellyDrainPerTurnThousandths` times this). Read through
+     * `heldBellyDrainScale()`; the turn engine takes the smallest of it,
+     * Energy Saver's and a hearty café meal's, never their product.
+     */
+    bellyDrainScale?: number;
 }
 
 export interface ItemDef {
@@ -864,8 +877,19 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         ...FURNITURE_DEFS,
         ...SWATCH_DEFS,
         // ─── food ───
-        def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 10, floorLoot: true, stackable: true }),
-        def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),
+        // The apples raise max belly when eaten with the belly full, by
+        // Explorers of Sky's table (owner 2026-12-06): Apple +5, Big Apple
+        // +10, Huge Apple +10, Golden Apple +50. Huge Apple shares the red
+        // apple's icon as Big Apple does (EoS draws all three alike).
+        def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50, maxBellyRaise: 5 }, shopWeight: 10, floorLoot: true, stackable: true }),
+        def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100, maxBellyRaise: 10 }, shopWeight: 4, floorLoot: true, stackable: true }),
+        // Huge and Golden Apples (2026-12-07) are finds, never stock: no shop
+        // weight. The Huge Apple is a floor item at the pool's smallest
+        // weight (1, rarer than any berry); the Golden Apple only comes out
+        // of a wall, a rare row of `BURIED_LOOT_TABLE`. Both restore
+        // `BALANCE.maxBellyCeiling`, so either fills any belly there is.
+        def({ id: 'huge_apple', name: 'Huge Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 10 }, shopWeight: 0, floorLoot: true, lootWeight: 1, stackable: true }),
+        def({ id: 'golden_apple', name: 'Golden Apple', category: 'food', texture: 'Apple_Gold.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 50 }, shopWeight: 0, stackable: true }),
         def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
         def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
         // Crafting v2 (doc 53 §15). The order asked for a belly fill AND a
@@ -1087,6 +1111,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // price through pmd-contracts' `market-items.generated.ts`.
         def({ id: 'farsight_specs', name: 'Farsight Specs', article: 'some', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 12000, sellPrice: 1200, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 0.35, stallWeight: 0.05, maxPerStock: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0, maxPerStock: 1 }),
+        // Stamina Band (Explorers of Sky, owner 2026-12-06): the leader
+        // holding it drains belly at half the rate. A rare find, never stock:
+        // a floor item at the pool's smallest weight (1) and no shop weight.
+        // Its icon is the light-blue belt, an existing CDN sprite (no band
+        // of that color was free; the Pierce Band wears a belt too).
+        def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainScale: BALANCE.staminaBandBellyDrainScale }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
@@ -1337,6 +1367,16 @@ export function canZoomDungeon(heldItemId: string | null | undefined): boolean {
     return getItemDef(heldItemId)?.held?.dungeonZoom === true;
 }
 
+/**
+ * The belly drain's scale for a leader holding `heldItemId`: the Stamina
+ * Band's `bellyDrainScale`, else 1. Read in the turn engine's belly clock,
+ * which takes the smallest of this, Energy Saver's and a hearty meal's.
+ */
+export function heldBellyDrainScale(heldItemId: string | null | undefined): number {
+    if (!heldItemId) return 1;
+    return getItemDef(heldItemId)?.held?.bellyDrainScale ?? 1;
+}
+
 // ─── Info text (docs 06/08: item Info panels) ───
 
 const STAT_LABELS: Record<PermanentStat, string> = {
@@ -1433,7 +1473,11 @@ function describeItemEffect(effect: ItemEffect): string {
                 effect.grimyRisk
                     ? ` — grimy: a ${Math.round(BALANCE.grimyStatusChance * 100)}% chance it leaves the eater poisoned, asleep or muzzled`
                     : ''
-            }.`;
+            }.${
+                effect.maxBellyRaise
+                    ? ` Eaten with a full belly, it raises max belly by ${effect.maxBellyRaise} for the rest of the expedition (up to ${BALANCE.maxBellyCeiling}).`
+                    : ''
+            }`;
         case 'restore-pp':
             return effect.amount === 'all'
                 ? 'Restores all PP for every move.'
@@ -1588,6 +1632,9 @@ export function describeItem(itemId: string): string {
         if (h.dungeonZoom) bits.push('lets the leader zoom the dungeon view in and out');
         if (h.thrownPierce) {
             bits.push('every item it throws pierces the whole line');
+        }
+        if (h.bellyDrainScale !== undefined && h.bellyDrainScale < 1) {
+            bits.push('the leader holding it gets hungry more slowly');
         }
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);
     }

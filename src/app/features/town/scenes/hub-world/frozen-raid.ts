@@ -41,6 +41,7 @@ export async function resumeFrozenRaid(
         shopTheftValue: state.shopTheftValue,
         lootedTiles: state.lootedTiles,
         trapUses: state.trapUses,
+        maxBellyRaise: state.maxBellyRaise,
     });
     return 'resumed';
 }

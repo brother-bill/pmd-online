@@ -176,5 +176,15 @@
  *     Dig and a Gummi at Sky Tower). Tiles, floor items, traps, spawn tiles
  *     and both rng streams are identical. A v11 code's floor promised other
  *     buried items in the same walls.
+ *
+ * 13 — bigger stomachs (owner, 2026-12-06): the Huge Apple and the Stamina
+ *     Band joined the registry with `floorLoot: true` at weight 1, so
+ *     `FLOOR_LOOT_POOL` grew by four entries (477 → 481) and every
+ *     `FLOOR_LOOT_POOL[floor(rng * length)]` draw remapped; the Golden Apple
+ *     joined `BURIED_LOOT_TABLE` as its rarest row (weight 1, total 202 →
+ *     203), so buried rolls remapped too. None of the three pinned floors
+ *     moved: their floor and buried draws stayed inside their runs. The
+ *     version moved for the floors that did, which carry other items on
+ *     the same squares than a v12 code promised.
  */
-export const GENERATOR_VERSION = 12;
+export const GENERATOR_VERSION = 13;

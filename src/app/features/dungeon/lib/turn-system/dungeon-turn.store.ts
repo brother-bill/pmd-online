@@ -159,6 +159,12 @@ export interface DungeonTurnState {
     messages: TurnMessage[];
     belly: number;
     maxBelly: number;
+    /**
+     * Max belly this run gained from apples eaten with the belly full
+     * (`raiseMaxBelly`), on top of what `setMaxBelly` is given. Run-scoped:
+     * `startDungeon` zeroes it, a quicksave parks it, a resume restores it.
+     */
+    maxBellyRaise: number;
     dungeonActive: boolean;
     floorNumber: number;
     inventory: InventoryItem[];
@@ -345,6 +351,7 @@ const initialState: DungeonTurnState = {
     messages: [],
     belly: 100,
     maxBelly: 100,
+    maxBellyRaise: 0,
     dungeonActive: false,
     floorNumber: 1,
     inventory: [],
@@ -458,6 +465,7 @@ export const DungeonTurnStore = signalStore(
                 messages: [],
                 belly: 100,
                 maxBelly: 100,
+                maxBellyRaise: 0,
                 floorNumber: 1,
                 inventory: [],
                 statusEffects: [],
@@ -562,6 +570,27 @@ export const DungeonTurnStore = signalStore(
                 maxBelly,
                 belly: Math.min(s.belly, maxBelly),
             }));
+        },
+        /**
+         * An apple eaten with the belly full (owner 2026-12-06): the max
+         * grows by `amount`, never past `BALANCE.maxBellyCeiling`, and the
+         * belly fills to the new max. Returns the raise actually granted
+         * (0 at the ceiling). Remembered in `maxBellyRaise` so the next
+         * floor's `setMaxBelly` (through `floorMaxBelly`) keeps it.
+         */
+        raiseMaxBelly(amount: number): number {
+            const granted = Math.max(0, Math.min(Math.floor(amount), BALANCE.maxBellyCeiling - store.maxBelly()));
+            if (granted === 0) return 0;
+            patchState(store, s => ({
+                maxBelly: s.maxBelly + granted,
+                maxBellyRaise: s.maxBellyRaise + granted,
+                belly: s.maxBelly + granted,
+            }));
+            return granted;
+        },
+        /** A resumed run's parked raise (the quicksave's `maxBellyRaise`). */
+        restoreMaxBellyRaise(raise: number) {
+            patchState(store, { maxBellyRaise: Number.isFinite(raise) ? Math.max(0, Math.floor(raise)) : 0 });
         },
         advanceFloor() {
             patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));

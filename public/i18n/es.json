@@ -17320,6 +17320,7 @@
                 "catch-bag-full": "¡La bolsa está llena ({{used}}/{{max}})! {{item}} cayó al suelo.",
                 "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
                 "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
+                "max-belly-raised": "¡La barriga máxima subió en {{amount}}!",
                 "belly-side": "La barriga se llenó en {{amount}}.",
                 "pp-all": "¡{{name}} se bebió {{item}}! ¡Recuperó todos los PP!",
                 "pp-one": "¡{{name}} se bebió {{item}}! Se restauraron los PP de {{move}}.",
