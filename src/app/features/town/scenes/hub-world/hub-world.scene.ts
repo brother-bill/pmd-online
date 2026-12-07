@@ -326,6 +326,11 @@ import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
+import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
+import { RescueCodeDialogComponent } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import type { RescueCodeDialogData } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-in.service';
+import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
@@ -410,6 +415,11 @@ export class HubWorldScene extends DistrictScene {
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
     private readonly rescueThanks = inject(RescueThanksService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
+    private readonly rescueTurnIn = inject(RescueTurnInService);
+    /** A background rescue confirmation landed: turn it in at the next quiet frame. */
+    private rescueTurnInDue = false;
+    private rescueConfirmed?: Subscription;
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
@@ -1046,6 +1056,18 @@ export class HubWorldScene extends DistrictScene {
             if (this.scene.isActive() && !this.run.isActive()) {
                 void this.resolveFrozenRun();
             }
+        });
+
+        // A rescue the board confirmed in the background (the minute after
+        // its claim) is turned in at the first quiet frame here, never by
+        // asking the rescuer to come back (owner 2026-12-06).
+        this.rescueConfirmed?.unsubscribe();
+        this.rescueConfirmed = this.rescueConfirm.confirmed$.subscribe(() => { this.rescueTurnInDue = true; });
+        this.onFrame('update', () => {
+            if (!this.rescueTurnInDue || !this.hubEntryDone || this.rescueTurnInBlocked()) return;
+            this.rescueTurnInDue = false;
+            const visit = this.hubVisitId;
+            void this.turnInRescues(() => visit === this.hubVisitId && this.scene.isActive() && !this.run.isActive());
         });
 
         // Hub-entry sequence — these each own the screen, so they must run
@@ -2997,7 +3019,47 @@ export class HubWorldScene extends DistrictScene {
      * are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
-        return this.trackDebugLifecycle(this.performHubEntryFlow(), false, 'hub entry');
+        this.hubEntryDone = false;
+        const visit = this.hubVisitId;
+        return this.trackDebugLifecycle(
+            this.performHubEntryFlow().finally(() => { if (visit === this.hubVisitId) this.hubEntryDone = true; }),
+            false,
+            'hub entry',
+        );
+    }
+
+    /** The entry sequence has finished: a later turn-in may take the screen. */
+    private hubEntryDone = false;
+
+    /** Is something holding the screen, so a rescue turn-in must wait? */
+    private rescueTurnInBlocked(): boolean {
+        return !this.scene.isActive() || this.mapPreview.active() || this.run.isActive() || this.departing || this.gateTouchBlocked();
+    }
+
+    /**
+     * Turn in every finished rescue (owner 2026-12-06): paid, then the
+     * reward scenes back to back (`RescueTurnInService`). A code rescue's
+     * rescuer then gets the all-clear code to send back, here rather than
+     * mid-floor where it was minted (`mintAokCode`), with the code screen
+     * opened on it.
+     */
+    private async turnInRescues(alive: () => boolean): Promise<void> {
+        try {
+            const turnedIn = await this.rescueTurnIn.turnInCompleted(alive);
+            if (!alive() || !turnedIn.some(entry => entry.byCode) || this.rescueCodes.outbox().length === 0) return;
+            this.dialogBusy = true;
+            try {
+                const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+                    RescueCodeDialogComponent,
+                    { data: {} },
+                );
+                await firstValueFrom(ref.closed, { defaultValue: undefined });
+            } finally {
+                this.dialogBusy = false;
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('hub/rescue-turn-in')(error);
+        }
     }
 
     private async performHubEntryFlow(): Promise<void> {
@@ -3071,6 +3133,11 @@ export class HubWorldScene extends DistrictScene {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !alive()) return;
+        // Finished rescues are turned in by themselves (owner 2026-12-06):
+        // nobody claims them at the board by hand. Before the thank-yous,
+        // which may be for the very rescues paid here.
+        await this.turnInRescues(alive);
+        if (!alive()) return;
         // Rescue thank-yous (#2027), both directions, at the first quiet
         // moment back in town: a gift this save sent whose answer was lost is
         // settled, and gifts other players sent US for rescuing them are
@@ -4918,6 +4985,9 @@ export class HubWorldScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.rescueConfirmed?.unsubscribe();
+        this.rescueConfirmed = undefined;
+        this.rescueTurnInDue = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.river?.destroy();
