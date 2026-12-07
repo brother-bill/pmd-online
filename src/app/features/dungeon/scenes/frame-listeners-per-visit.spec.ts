@@ -55,6 +55,9 @@ function fakeScene() {
         spawnLeader: vi.fn(),
         followLeader: vi.fn(),
         input: { on: vi.fn(), off: vi.fn(), pointer1: undefined, pointer2: undefined },
+        // The pinch check asks whether both fingers came down on the canvas
+        // (pinchingOnCanvas), so the frame reads the game's canvas.
+        game: { canvas: document.createElement('canvas') },
         battleSfx: { preload: vi.fn() },
         initTurnSystem: vi.fn(async () => undefined),
         announceFloorEntry: vi.fn(),
