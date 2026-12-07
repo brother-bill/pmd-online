@@ -1,5 +1,6 @@
 import type { ZonePresenceFields } from './protocol';
 import { MAX_VOTE_OPTIONS } from './party-vote';
+import type { MeshMember } from './party-mesh';
 import type { PartyVoteMessage } from './party-vote';
 import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
@@ -3124,4 +3125,35 @@ export function parseSparSeals(raw: unknown): Record<string, string> | null {
 export function parseDiagTag(raw: unknown): string | null {
     if (!isRecord(raw)) return null;
     return parseReportTag(raw['t']);
+}
+
+/** A relay mask (`MeshLinksPayload.r`): a bit per signaling relay, far more bits than relays. */
+const MAX_RELAY_MASK = 0xffff;
+
+/**
+ * The `meshLinks` payload (`party-mesh.ts`): the members the sender is
+ * linked to, at most a full party of them, and its own relay mask. A member
+ * row that is malformed costs the whole message (a sender that sends one
+ * bad row is not one to build a gap list from); a duplicate id keeps the
+ * first. Names go through `presenceName`, as presence's do.
+ */
+export function parseMeshLinks(raw: unknown): { members: MeshMember[]; relays: number } | null {
+    if (!isRecord(raw) || raw['v'] !== 1 || !Array.isArray(raw['m'])) return null;
+    const list = raw['m'] as unknown[];
+    const relays = int(raw['r'], 0, MAX_RELAY_MASK);
+    if (relays === null || list.length > BALANCE.partyMaxPlayers) return null;
+    const members: MeshMember[] = [];
+    const seen = new Set<string>();
+    for (const row of list) {
+        if (!isRecord(row)) return null;
+        const memberId = id(row['id']);
+        const name = text(row['name'], MAX_PRESENCE_TEXT);
+        const species = id(row['species']);
+        const memberRelays = int(row['r'], 0, MAX_RELAY_MASK);
+        if (memberId === null || name === null || species === null || memberRelays === null) return null;
+        if (seen.has(memberId)) continue;
+        seen.add(memberId);
+        members.push({ id: memberId, name: presenceName(name), species, r: memberRelays });
+    }
+    return { members, relays };
 }

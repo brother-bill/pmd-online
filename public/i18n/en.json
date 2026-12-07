@@ -7244,6 +7244,12 @@
                 "conditions-none": "No status conditions",
                 "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
                 "host-note": "👑 The host is the teammate whose game referees this floor. There is no host in town.",
+                "mesh": {
+                    "heading": "Not connected to this device",
+                    "line": "In the party through {{via}}, but not linked to you yet. Trying again…",
+                    "gave-up": "In the party through {{via}}, but this device cannot reach them. Send a report so we can see why.",
+                    "someone": "a teammate"
+                },
                 "report": {
                     "copy": "Copy connection report",
                     "preparing": "Preparing report…",
