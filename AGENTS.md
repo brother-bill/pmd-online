@@ -219,10 +219,24 @@ submodule.
 ## Definition of Done (all apps and libs)
 
 Work is not done, and must not be reported as done, until every applicable
-check passes. Run them from the app or lib you changed:
+check passes. Run them from the app or lib you changed.
 
-1. **Lint**: `pnpm exec eslint .` (or root `pnpm run lint`). The only gate for
-   unused imports and identifiers; CI runs it.
+**Scope the checks to the change; the pointer-bump gate runs everything**
+(owner, 2026-12-06, epic #82). Every pmd-online, api-time and library change
+gets the full lint, every typecheck and the full unit suite in the
+pointer-bump gate before `main` records it, and the deploy runs integration
+and e2e. Re-running those suites from a branch repeats work the gate does
+anyway: in the 3 days before this rule, pmd-online agent jobs spent ~54% of
+their active time on it (whole suite 3–10 min and ~7.8 GiB each run). So a
+branch runs the checks below **scoped to what it changed**, and widens one
+only where the list says. The bump gate is the safety net; it holds a red
+pointer off `main`, so a miss costs a held bump, never a broken deploy.
+
+1. **Lint**: `pnpm exec eslint <changed files>` in their package, plus the
+   app's own text checks when it has them (pmd-online: `pnpm run
+   lint:spelling`). The whole-app `pnpm run lint` only when the change touches
+   lint config, `eslint-rules/`, or renames/removes an export other files
+   import. The gate lints the whole app.
 2. **Typecheck**: `pnpm exec tsc --noEmit -p <tsconfig>` for **every** project
    the app declares, not just the one holding `src/`: a `tsconfig.app.json`
    typically excludes `**/*.spec.ts`, so it checks no test code and no vitest
@@ -255,19 +269,23 @@ check passes. Run them from the app or lib you changed:
    `scripts/clean-checkout-resolution.mjs` in a scratch clone.
    ([why](../../guidelines/history/project-incidents.md#2026-09-27-libs-typechecked-from-dist),
    [receipts](../../guidelines/history/project-incidents.md#2026-10-16-restored-dist-rejected-by-mtime))
-3. **Unit tests**: the app's full suite (`pnpm run test`).
-   **Exception, pmd-online (owner, 2026-09-28):** a PR inside ONE feature
-   folder may run that folder's specs
-   (`ng test --watch=false --include='<folder>/**/*.spec.ts'`, a directory
-   glob: a single-file `--include` misleads the compiler, see
-   `apps/pmd-online/CLAUDE.md`). Run the full suite when it touches
-   `src/app/shared`, `src/testing`, configs, a lib or the lockfile, or spans
-   folders. The pointer-bump gate runs the full suite before `main`.
+3. **Unit tests**: the specs the change can affect, not the app's full suite.
+   `pnpm exec vitest related --run <changed files>` (api-time, the libs and
+   the other vitest packages); pmd-online: `pnpm run test:dir <each folder you
+   changed>` (see `apps/pmd-online/CLAUDE.md`). Add the specs you wrote.
+   **Widen to the full suite (`pnpm run test`) only when the change touches**
+   test infrastructure (`src/testing`, vitest/angular configs, setup files),
+   the lockfile or a library's public API used across the app; say in the
+   handoff which you ran. The pointer-bump gate runs the full suite before
+   `main` (2,245 pmd-online spec files on 2026-12-06; 866 when the old
+   "full suite at the end" rule was written on 2026-10-12).
 4. **Integration tests**, when the change touches DI wiring (a constructor
    dependency, a module's `imports`/`providers`), an entity or a migration:
-   `pnpm --filter @singularity/api-time run test:integration` (testcontainers,
-   ~25s). No push-time gate runs it, and typecheck and unit tests cannot see a
-   DI break, so it otherwise surfaces by blocking a deploy.
+   the integration specs for the modules you touched,
+   `pnpm --filter @singularity/api-time exec vitest run --config
+   vitest.config.integration.ts <spec files>` (testcontainers). The whole
+   integration suite runs at deploy; typecheck and unit tests cannot see a DI
+   break, so skipping this surfaces as a blocked deploy.
    ([why](../../guidelines/history/project-incidents.md#2026-09-03-di-break))
 5. **E2E**: if the app has an e2e suite, run it, minding the app `CLAUDE.md`'s
    working-directory rules. **Fleet agent jobs are exempt and must skip this
@@ -502,10 +520,14 @@ parts.
 From `apps/pmd-online/`:
 
 ```bash
-pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
+pnpm exec eslint <changed files>          # the files you changed; whole-app `pnpm run lint` only for lint config,
+                                          # eslint-rules/ or a renamed/removed export (the bump gate lints everything)
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
-pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
-pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run test:dir <dir>                   # the specs under each folder you changed, seconds not minutes
+NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='<dir>/**/*.spec.ts'
+                                          # ONLY when you changed a template: AOT template check for that folder
+pnpm run test                             # full suite ONLY for src/testing, test configs, setup files, the lockfile
+                                          # or a cross-app shared API; the pointer-bump gate runs it before main
 pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
@@ -553,7 +575,12 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `pnpm exec turbo run build --filter=@singularity/pmd-capture` has run
     from the superproject root.
 
-- **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
+- **Scoped runs; the pointer-bump gate runs the full suite** (owner,
+  2026-12-06, epic #82; replaces "ONE full suite at the end", written
+  2026-10-12 when the suite had 866 spec files: 2,245 now, ~4.7 min and
+  ~7.8 GiB a run). Run `test:dir` on every folder you changed, the folder's
+  AOT run below when you changed a template, and the full suite only for the
+  cases in the checklist above. `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
   --include <dir>` is not a cheap scoped run, because the builder type-checks
   and AOT-compiles the WHOLE spec program before vitest sees a file. When a
@@ -599,7 +626,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     (the TestBed init and `vi.mock` guard the builder generates). A new setup
     file therefore goes in `angular.json` only. The config's header maps each
     part to the builder file it copies; re-check it on an Angular bump.
-  - **What it cannot tell you, and why the full suite stays the gate.**
+  - **What it cannot tell you, and why the full suite stays in the gate.**
     Components go through Angular's JIT compiler, not AOT. A template type
     error, or an unknown element/property, is a BUILD error in `ng test`
     and only surfaces at render here, if a spec renders it. (`pnpm run
@@ -820,6 +847,13 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       box) against 32 minutes for the whole suite the same way. A new
       smoke test replaces one, it is not added: the tier is the player's
       front door, not a second copy of the suite.
+    - **`@quarantine` takes a test out of the nightly's verdict** (2026-12-06,
+      epic #82): tag it `{ tag: '@quarantine', annotation: { type:
+      'quarantine', description: '<date> #<ticket>: <why>' } }`. The nightly
+      runs it in a separate pass and lists it, with its age, in the run's
+      summary; deploys still run it (a smoke deploy if it is also `@smoke`, a
+      full-suite deploy always). Never delete the test; the fix removes the
+      tag and annotation. Locally: `npx playwright test --grep @quarantine`.
     - Tagging a test in a `serial` file is safe on its own: `--grep` runs
       only the tagged test, with the file's `beforeAll` (Zosma's relay and
       two players) when it has one, so a smoke test must not lean on an
