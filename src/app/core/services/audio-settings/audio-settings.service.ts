@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { clamp01 } from '../../../shared/lib/util/clamp';
 
 const STORAGE_KEY = 'pmd:audio-settings';
@@ -17,6 +18,10 @@ interface StoredSettings {
     master: number;
     music: number;
     sfx: number;
+    /** The quick mute (Ctrl/Cmd+M). Absent in a save from before it: off. */
+    muted?: boolean;
+    /** "Mute when the tab is in the background". Absent: off (owner 2026-12-06). */
+    muteInBackground?: boolean;
 }
 
 /**
@@ -27,6 +32,22 @@ interface StoredSettings {
  * Phaser game's global sound volume follows `sfxGain` (all in-game
  * one-shots go through Phaser's sound manager, whose WebAudio backend is
  * a gain node too, so those sliders already worked everywhere).
+ *
+ * Two switches sit over the sliders and never move them (owner, 2026-12-06):
+ *
+ * - `muted`, the quick mute (`INPUT_ACTIONS.AUDIO_MUTE`, Ctrl+M or Cmd+M by
+ *   default, `MuteShortcutComponent`). It persists, like the sliders, and
+ *   the HUD dock shows a speaker button for as long as it is on.
+ * - `muteInBackground`, off by default: while it is on, the game is silent
+ *   whenever the page is hidden (another tab, a minimized window). The page
+ *   state comes from `visibilitychange`, armed in `start()`
+ *   (`provideAudioSettings()`).
+ *
+ * Either one makes `silenced` true, and `musicGain` and `sfxGain` read 0
+ * while it is. Every sound in the game already goes through one of those
+ * two gains, so muting is one switch here rather than one per player of
+ * sound; a level that a fade owns gives way to it (`MusicService`,
+ * `AmbienceService`, `TitleVideoService`).
  */
 @Injectable({ providedIn: 'root' })
 export class AudioSettingsService {
@@ -34,14 +55,30 @@ export class AudioSettingsService {
     private readonly _music = signal(0.7);
     private readonly _sfx = signal(1);
 
+    private readonly _muted = signal(false);
+    private readonly _muteInBackground = signal(false);
+    private readonly _pageHidden = signal(false);
+    private readonly document = inject(DOCUMENT);
+    private readonly destroyRef = inject(DestroyRef);
+    private started = false;
+
     readonly master = this._master.asReadonly();
     readonly music = this._music.asReadonly();
     readonly sfx = this._sfx.asReadonly();
+    /** The quick mute is on. */
+    readonly muted = this._muted.asReadonly();
+    /** The "Mute when the tab is in the background" setting. */
+    readonly muteInBackground = this._muteInBackground.asReadonly();
+    /** The page is hidden (`document.visibilityState`), as of the last `visibilitychange`. */
+    readonly pageHidden = this._pageHidden.asReadonly();
 
-    /** Effective music multiplier (master × music). */
-    readonly musicGain = computed(() => this._master() * this._music());
-    /** Effective SFX multiplier (master × sfx). */
-    readonly sfxGain = computed(() => this._master() * this._sfx());
+    /** Nothing should sound: the quick mute, or a hidden page with background mute on. */
+    readonly silenced = computed(() => this._muted() || (this._muteInBackground() && this._pageHidden()));
+
+    /** Effective music multiplier (master × music), 0 while `silenced`. */
+    readonly musicGain = computed(() => (this.silenced() ? 0 : this._master() * this._music()));
+    /** Effective SFX multiplier (master × sfx), 0 while `silenced`. */
+    readonly sfxGain = computed(() => (this.silenced() ? 0 : this._master() * this._sfx()));
 
     constructor() {
         try {
@@ -50,6 +87,8 @@ export class AudioSettingsService {
                 const stored = JSON.parse(raw) as Partial<StoredSettings>;
                 if (typeof stored.music === 'number') this._music.set(clamp01(stored.music));
                 if (typeof stored.sfx === 'number') this._sfx.set(clamp01(stored.sfx));
+                if (typeof stored.muted === 'boolean') this._muted.set(stored.muted);
+                if (typeof stored.muteInBackground === 'boolean') this._muteInBackground.set(stored.muteInBackground);
                 if ((stored.v ?? 1) >= SETTINGS_VERSION) {
                     if (typeof stored.master === 'number') {
                         this._master.set(clamp01(stored.master));
@@ -62,6 +101,36 @@ export class AudioSettingsService {
         } catch {
             /* corrupted storage — keep defaults */
         }
+    }
+
+    /**
+     * Follow the page's visibility, for `muteInBackground`.
+     * `provideAudioSettings()` calls it at boot; a second call is a no-op.
+     */
+    start(): void {
+        if (this.started) return;
+        this.started = true;
+        const doc = this.document;
+        const read = () => this._pageHidden.set(doc.visibilityState === 'hidden');
+        read();
+        doc.addEventListener('visibilitychange', read);
+        this.destroyRef.onDestroy(() => doc.removeEventListener('visibilitychange', read));
+    }
+
+    setMuted(muted: boolean): void {
+        this._muted.set(muted);
+        this.persist();
+    }
+
+    /** The quick mute's toggle; returns the new state. */
+    toggleMuted(): boolean {
+        this.setMuted(!this._muted());
+        return this._muted();
+    }
+
+    setMuteInBackground(on: boolean): void {
+        this._muteInBackground.set(on);
+        this.persist();
     }
 
     setMaster(value: number): void {
@@ -88,6 +157,8 @@ export class AudioSettingsService {
                     master: this._master(),
                     music: this._music(),
                     sfx: this._sfx(),
+                    muted: this._muted(),
+                    muteInBackground: this._muteInBackground(),
                 } satisfies StoredSettings),
             );
         } catch {

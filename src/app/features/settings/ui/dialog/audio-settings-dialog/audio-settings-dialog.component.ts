@@ -18,7 +18,6 @@ import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { UnstuckRowComponent } from '../../../../dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
-import { DeviceClockNoticeComponent } from '../../../../../shared/components/device-clock-notice/device-clock-notice.component';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -115,7 +114,6 @@ import type { Provider } from '@angular/core';
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
         AccountSettingsSectionComponent,
-        DeviceClockNoticeComponent,
     ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
@@ -123,10 +121,6 @@ import type { Provider } from '@angular/core';
              now interface size too — "Audio settings" named one section.
              scroll="child": the tabs stay put and only the panel scrolls. -->
         <app-pmd-dialog-frame [title]="t('common_settings')" scroll="child">
-            <!-- Only while the server says this device's clock is off (doc 52
-                 §8). Over the tabs rather than in one of them: it is about
-                 every tab's daily things, and it must not hide behind one. -->
-            <app-device-clock-notice />
 
             <!-- Tabs (owner 2026-12-06): a rail beside the panel where the
                  dialog has the room, a sideways-scrolling strip over it on a
@@ -1465,5 +1459,14 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         keyboard: 'story.settings.controls.ref.history.keyboard',
         gamepad: null,
         touch: null,
+    },
+    // The quick mute (owner 2026-12-06): Ctrl+M or Cmd+M, a pad button only
+    // once the player binds one, and the HUD dock's speaker to turn it back
+    // on by touch (`MuteShortcutComponent`).
+    {
+        label: 'story.settings.controls.ref.mute.label',
+        keyboard: 'story.settings.controls.ref.mute.keyboard',
+        gamepad: 'story.settings.controls.ref.mute.gamepad',
+        touch: 'story.settings.controls.ref.mute.touch',
     },
 ];

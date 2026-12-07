@@ -110,8 +110,12 @@ bossRecruitChance = 20%                        // base, per user spec
 
 - A swarm boss (`boss.count` above 1, Tiny Woods' Bidoof ×2) never rolls,
   and nor does a guardian the party passes without a fight.
-- A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) joins in its
-  usual colors: the coat lasts that fight.
+- A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) skips the roll:
+  beaten on a revisit it always asks to join, and joins shiny (owner,
+  2026-12-06, #5810: a boss cannot be rescued, so a failed roll lost the
+  shiny for good). The coat is a hash of the shared run seed, so the whole
+  party is asked. The first-clear rule, the one-per-species rule and the
+  roster cap still hold.
 
 - One boss of each species can ever be recruited (they're unique). A
   recruited boss joins at `bossLevel`, usable like any roster member.
@@ -139,7 +143,9 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
 - Everything adds. The best build today is +44.5% on top of the base rate
   (Lv 99, Master rank, Friend Bow, Fast Friend): 52.7% on an 8.2% basic.
 - "Can't be boosted" legendaries keep their base rate; no bonus applies.
-- A shiny rolls exactly like its species.
+- A shiny always asks to join (owner, 2026-12-06, #5810): the roll is
+  skipped, not the draw, so the gameplay stream after the KO is unchanged.
+  The trigger is unchanged too: only the leader's KO asks.
 - The held-item bonus is read off the leader **when the roll happens**, so
   giving, taking or swapping the item mid-floor takes effect at once and is
   never counted twice. The roll is the local player's own (doc 10): their

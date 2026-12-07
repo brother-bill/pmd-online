@@ -25,6 +25,7 @@ import {
     type PartyConnectionDiagnostics,
 } from '../../../lib/connection-diagnostics';
 import type { DepartedPeer, PeerConnectionView } from '../../../lib/party-status';
+import type { MeshGap } from '../../../lib/party-mesh';
 import {
     CONNECTION_CHIP_KEY,
     CONNECTION_TEXT,
@@ -87,6 +88,11 @@ class FakeSession {
     readonly statusClock = signal(0);
     readonly peers = signal<PeerPresence[]>([]);
     readonly departedPeers = signal<DepartedPeer<PeerPresence>[]>([]);
+    readonly meshGaps = signal<MeshGap[]>([]);
+    readonly gaveUp = new Set<string>();
+    meshGapGaveUp(peerId: string): boolean {
+        return this.gaveUp.has(peerId);
+    }
     readonly localPresence = signal<PeerPresence>(
         peer('me', { name: 'Team Me', species: 'Pikachu', location: 'hub', hp: 35, maxHp: 35 }),
     );
@@ -361,6 +367,32 @@ describe('party status dialog', () => {
         expect(gone.classList).toContain('gone');
         expect(gone.textContent).toContain('Disconnected');
         expect(gone.textContent).toContain('7 of 30 HP (last known)');
+    });
+
+    it('lists a member only a teammate reaches apart, through whom, and never as one of ours (3-player report 2026-12-04)', () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Ash', { location: 'hub' })]);
+        session.links.set('Ash', { state: 'connected', rttMs: 40 });
+        session.meshGaps.set([
+            { peerId: 'cid', name: 'Team Cy', species: 'Squirtle', via: ['Ash'], relays: 0 },
+            // Already a row above (a teammate gone quiet): not repeated.
+            { peerId: 'Ash', name: 'Ash', species: 'Eevee', via: ['x'], relays: 0 },
+        ]);
+        const { fixture, root, card } = render(session);
+        const heading = root.querySelector<HTMLElement>('.gaps-heading')!;
+        expect(heading.textContent).toContain('Not connected to this device');
+        const list = root.querySelector<HTMLElement>('ul.gaps')!;
+        expect(list.getAttribute('aria-labelledby')).toBe(heading.id);
+        expect(list.querySelectorAll('li')).toHaveLength(1);
+        const cy = card('Team Cy')!;
+        expect(cy.classList).toContain('unlinked');
+        expect(cy.textContent).toContain('In the party through Ash, but not linked to you yet. Trying again…');
+        // The head count is who this device is connected to.
+        expect(root.querySelector('.count')!.textContent).toContain('2');
+        session.gaveUp.add('cid');
+        session.statusClock.set(1);
+        fixture.detectChanges();
+        expect(card('Team Cy')!.textContent).toContain('this device cannot reach them');
     });
 
     it('re-renders on the session clock alone, so a silent peer turns stale', () => {

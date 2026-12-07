@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "El reloj de tu dispositivo va {{minutes}} min atrasado.",
         "fast": "El reloj de tu dispositivo va {{minutes}} min adelantado.",
-        "fix": "Los equipos pueden no conectarse mientras la hora esté mal. Activa la hora automática en los ajustes de fecha y hora de tu dispositivo (en Windows: Configuración › Hora e idioma › Fecha y hora, y luego Sincronizar ahora)."
+        "conflict": "Las horas de arriba van según el reloj del juego, así que pueden no coincidir con la hora que muestra tu dispositivo.",
+        "fix": "Para corregir el reloj, activa la hora automática en los ajustes de fecha y hora de tu dispositivo (en Windows: Configuración › Hora e idioma › Fecha y hora, y luego Sincronizar ahora)."
     },
     "connection_health": {
         "slow_title": "La conexión con los servidores del juego va lenta, reintentando",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
+        "host_failed": "Sigue cargando: no hay respuesta de {{host}}, el servidor del que vienen los archivos del juego",
+        "host_hint": "Puede que tu conexión funcione bien: algo puede estar bloqueando ese servidor, como un filtro de red o un cortafuegos, o el servidor puede estar caído. Con otra red quizá funcione.",
         "progress": "{{step}} {{percent}} %",
         "stuck": "Esto está tardando mucho más de lo normal.",
         "retry": "Reintentar",
@@ -5499,6 +5502,12 @@
                 "conditions-none": "Sin problemas de estado",
                 "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
                 "host-note": "👑 El anfitrión es el compañero cuyo juego arbitra este piso. En el pueblo no hay anfitrión.",
+                "mesh": {
+                    "heading": "Sin conexión con este dispositivo",
+                    "line": "Está en el equipo a través de {{via}}, pero aún no conecta contigo. Reintentando…",
+                    "gave-up": "Está en el equipo a través de {{via}}, pero este dispositivo no logra alcanzarlo. Envía un informe para que veamos por qué.",
+                    "someone": "un compañero"
+                },
                 "report": {
                     "copy": "Copiar informe de conexión",
                     "preparing": "Preparando informe…",
@@ -5888,6 +5897,12 @@
                         "keyboard": "Mayús / B",
                         "label": "Correr",
                         "touch": "B"
+                    },
+                    "mute": {
+                        "label": "Silenciar",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
+                        "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
+                        "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -5936,7 +5951,14 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
-                "title": "Audio"
+                "title": "Audio",
+                "mute": {
+                    "indicator": "Silenciado",
+                    "unmute": "Silenciado: volver a activar el sonido",
+                    "unmuteKey": "Silenciado: volver a activar el sonido ({{key}})",
+                    "off": "Sonido silenciado",
+                    "on": "Sonido activado"
+                }
             },
             "navHint": "↑↓ elige un ajuste · ←→ cámbialo",
             "video": {
@@ -6587,7 +6609,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "buyback_qty": "{{count}} para recomprar"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -6742,12 +6765,14 @@
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
-                "emotes": "Gestos"
+                "emotes": "Gestos",
+                "buyback": "Recomprar"
             },
             "list": {
                 "sell": "Objetos que puedes vender",
                 "shelf": "Estante: {{shelf}}",
-                "stock": "Existencias: {{shop}}"
+                "stock": "Existencias: {{shop}}",
+                "buyback": "Objetos que has vendido aquí hoy"
             },
             "emotes": {
                 "empty": "{{keeper}}: «¡Ya me has comprado todos los gestos que tengo! Busca el resto en el dojo, el estanque o tu jardín.»"
@@ -6756,7 +6781,9 @@
             "haggler": "{{keeper}}: «¡Vaya ojo para regatear! ¡Precios especiales, amigo!»",
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
-                "sell_aria": "Vender {{item}} por {{price}} Pokés"
+                "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "buyback": "Recomprar",
+                "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
             "sell_empty": {
                 "tms": "No tienes MT que vender.",
@@ -6766,7 +6793,11 @@
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
-                "sold": "Has vendido: {{item}} por {{price}} Pokés."
+                "sold": "Has vendido: {{item}} por {{price}} Pokés.",
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
             }
         },
         "dungeon": {
@@ -7546,6 +7577,7 @@
                 "label": "Aprender un movimiento nuevo",
                 "title": "¿Aprender {{move}}?",
                 "body": "{{species}} quiere aprender {{move}}, pero ya conoce 4 movimientos. ¿Cuál olvida?",
+                "body-home": "Fuera de la Sima, {{species}} ya conoce 4 movimientos. Para conservar {{move}} después de la Sima, ¿cuál olvida?",
                 "forget": "Olvidar {{move}}",
                 "forget-aria": "Olvidar {{move}} y aprender {{newMove}}",
                 "skip": "No aprender {{move}}"
@@ -9219,7 +9251,8 @@
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
-                "bagSort": "Ordenar la bolsa"
+                "bagSort": "Ordenar la bolsa",
+                "audioMute": "Silenciar o activar todo el sonido"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -17410,6 +17443,7 @@
                 "cannot-learn": "{{name}} no puede aprender {{move}}.",
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
+                "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
                 "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
                 "not-held": "¡No tienes ese objeto!",
                 "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
@@ -17930,6 +17964,7 @@
             "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
             "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
             "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
+            "vitals_aria": "Tus PS y tu barriga",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -18044,12 +18079,7 @@
                 "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
-                "aria": "{{name}}, tú",
-                "exp": "EXP",
-                "exp_next": "Sig.",
-                "exp_max": "MÁX",
-                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
-                "exp_top": "Experiencia: nivel máximo alcanzado"
+                "aria": "{{name}}, tú"
             },
             "level_up": {
                 "announce": "¡{{name}} subió al nivel {{level}}! {{stats}}",
@@ -18870,6 +18900,7 @@
             },
             "locked_line": "Bloqueado: {{reason}}",
             "more": "Más abajo",
+            "more_pad": "Más abajo: desplázate con el stick derecho",
             "pick": "Elige un lugar de la lista para ver qué te espera allí.",
             "subtitle": "{{region}} · {{band}}",
             "tile": {

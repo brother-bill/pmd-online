@@ -77,6 +77,15 @@ describe('startPartyRun — one first-clear cap per run', () => {
         expect(run.describeForParty(1)?.partyVoteVersion).toBe(1);
     });
 
+    it('carries the starter\'s contents salt, so every member rolls the same rescued floors', async () => {
+        await startPartyRun(deps(true, {}), DEF.id);
+        expect(sent[0].extras.contentsSalt).toBeUndefined();
+        run.rerollFloorContents();
+        await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
+        expect(sent[1].extras.contentsSalt).toBe(run.contentsSalt());
+        expect(sent[1].extras.contentsSalt).toBeGreaterThan(0);
+    });
+
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {
         await startPartyRun(deps(true, { membersCleared: false }), DEF.id);
 

@@ -28,7 +28,6 @@ import { mayReclaim } from '../../../lib/trade/trade-machine';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
 import type { JoinUnanswered } from '../../../services/mp-event-log.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { DeviceClockNoticeComponent } from '../../../../../shared/components/device-clock-notice/device-clock-notice.component';
 
 /** Why every Trade button is off (doc 54 §6.1): the reason shown under the list. */
 const TRADE_BLOCK_KEYS: Record<TradeBlock, string> = {
@@ -114,7 +113,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
         SparLobbyComponent,
         RankBadgeComponent,
         ZosmaRowComponent,
-        DeviceClockNoticeComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t('story.party.dialog.label')">
@@ -233,11 +231,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             }
             } @else if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
-            }
-            @if (session.peers().length === 0) {
-            <!-- Nobody connected and this device's clock is off: the first
-                 thing to fix (doc 52 §8). Renders nothing otherwise. -->
-            <app-device-clock-notice />
             }
             @if (unfinished().length > 0) {
             <section class="unfinished" [attr.aria-labelledby]="unfinishedId">

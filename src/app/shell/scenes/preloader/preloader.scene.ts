@@ -433,6 +433,8 @@ export class PreloaderScene extends Scene {
                 return;
             }
             failed.push({ type: file.type, key: file.key, url: String(file.url) });
+            // No answer at all: the notice names the server it was asked of.
+            this.bootWatch.noteFailedRequest(String(file.url));
             // Only a timeout says anything certain about the link: a quick
             // failure may be a 404, and a missing file is not a slow network.
             const waited = Date.now() - roundStartedAt;
@@ -465,6 +467,8 @@ export class PreloaderScene extends Scene {
         );
         loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
         loader.off(Phaser.Loader.Events.PROGRESS, report);
+        // Every file that failed came in on a later round: nothing to name.
+        if (!missing.length) this.bootWatch.noteRecovered();
         if (missing.length) console.info(`[Boot] gave up on ${missing.map(file => file.key).join(', ')}`);
         if (notThere.length) console.info(`[Boot] not on the CDN: ${notThere.join(', ')}`);
     }

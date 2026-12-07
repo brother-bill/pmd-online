@@ -28,6 +28,7 @@ import {
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
+import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
@@ -300,6 +301,14 @@ export class DungeonRunService {
     private readonly _onBossFloor = signal(false);
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
     private readonly _runSeed = signal<number>(0);
+    /**
+     * This visit's contents salt (`floor-contents.ts`): null for a run whose
+     * floors replay their contents with their layout, a fresh number for a
+     * rescue run or a resume, so neither brings the same items or shiny
+     * coats back (the Pokémon themselves are the seed's). Every run start
+     * clears it.
+     */
+    private _contentsSalt: number | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
     private readonly _tutorial = signal(false);
@@ -443,6 +452,7 @@ export class DungeonRunService {
 
     private seedForNewRun(runSeed?: number): number {
         this._runInstanceId = crypto.randomUUID();
+        this._contentsSalt = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
@@ -506,6 +516,7 @@ export class DungeonRunService {
         this._sharedMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
+        this._contentsSalt = null;
         this._sparring.set(payload);
         this._partyRun.set(this._partyPresent);
         this.resetTownCarry(false);
@@ -655,6 +666,8 @@ export class DungeonRunService {
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
+        // A rejoiner rolls the same contents as the party it rejoins.
+        if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
@@ -705,9 +718,38 @@ export class DungeonRunService {
         return this._runSeed();
     }
 
-    /** Deterministic seed for a floor of the active run. */
+    /** Deterministic seed for a floor of the active run: its LAYOUT. */
     floorSeed(floor: number): number {
         return floorSeedFrom(this._runSeed(), floor);
+    }
+
+    /**
+     * The seed a floor's CONTENTS roll from (`floor-contents.ts`): the floor
+     * seed on a run with no contents salt, so nothing changes there, and a
+     * sub-seed of it on a rescue run or a resume.
+     */
+    floorContentsSeed(floor: number): number {
+        return floorContentsSeed(this.floorSeed(floor), this._contentsSalt);
+    }
+
+    /** This visit's contents salt, or null when the floors replay their contents. */
+    contentsSalt(): number | null {
+        return this._contentsSalt;
+    }
+
+    /**
+     * Give this visit fresh contents (owner 2026-12-06): a rescuer's run and
+     * a parked run's resume each call it after starting the run, so the
+     * floors keep their layout and reroll what is on them. In a party the
+     * caller is the run's starter, and the run start carries the salt.
+     */
+    rerollFloorContents(): void {
+        this._contentsSalt = freshContentsSalt();
+    }
+
+    /** A follower takes the starter's salt (`RunStartPayload.contentsSalt`); absent is none. */
+    setContentsSalt(salt: number | null): void {
+        this._contentsSalt = salt;
     }
 
     /**
@@ -740,6 +782,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._partyRun.set(false);
+        this._contentsSalt = null;
         this._resume = null;
         this._joiningInProgress = false;
         this._missionPlan = null;
