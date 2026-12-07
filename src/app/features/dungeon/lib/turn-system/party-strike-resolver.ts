@@ -305,9 +305,15 @@ function castChain(
 }
 
 /**
- * Extra/Quick Striker IQ, else a weather double-strike ability: the leader's
- * free repeat of a damaging action (`TurnEngine`'s attack branch), in the
- * same order and with the same single gated draw.
+ * The leader's second swing in one turn (`TurnEngine.executeExtraSwing`,
+ * #5821), in the same order and with the same single gated draw.
+ *
+ * Extra/Quick Striker repeat the regular attack only, as in Explorers of
+ * Sky. Chlorophyll / Swift Swim repeat a move as a second, paid cast: its
+ * owner paid that PP at decision time after the sheet left
+ * (`payWeatherRepeatPp`), so the sheet's PP is what the first cast left, and
+ * the move is repeated only when that is more than nothing. A sheet with no
+ * PP for the move (an older build's) gets no repeat, never a free one.
  */
 function extraSwing(
     mirror: RemotePeerEntity,
@@ -316,17 +322,22 @@ function extraSwing(
     swing: (action: EntityAction) => void,
 ): void {
     if (mirror.stats.hp <= 0 || !isDamaging(action)) return;
-    const strikeChance = iqExtraStrikeChance(mirror);
-    if (strikeChance > 0 && chance(strikeChance)) {
-        context.addMessage('dungeon.log.iq.extra-strike', { name: who(mirror) });
-        swing(action);
-    } else if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
-        context.addMessage('dungeon.log.ability.strike-again', {
-            name: who(mirror),
-            ability: abilityNamed(mirror, 'weatherDoubleStrike'),
-        });
-        swing(action);
+    const moveName = action.moveName;
+    if (!moveName) {
+        const strikeChance = iqExtraStrikeChance(mirror);
+        if (strikeChance > 0 && chance(strikeChance)) {
+            context.addMessage('dungeon.log.iq.extra-strike', { name: who(mirror) });
+            swing(action);
+            return;
+        }
     }
+    if (!abilityDoubleStrikes(mirror, context.getWeather?.())) return;
+    if (moveName && !((mirror.movePp[moveName]?.current ?? 0) > 0)) return;
+    context.addMessage('dungeon.log.ability.strike-again', {
+        name: who(mirror),
+        ability: abilityNamed(mirror, 'weatherDoubleStrike'),
+    });
+    swing(action);
 }
 
 /** The regular attack and every non-Status move (`TurnEngine.isDamagingAttack`). */

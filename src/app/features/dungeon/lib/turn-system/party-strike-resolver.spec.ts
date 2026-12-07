@@ -102,6 +102,72 @@ describe('resolvePartyStrike: one strikes[] entry per swing', () => {
 });
 
 /**
+ * The second swing in one turn (#5821), as Explorers of Sky has it. Extra and
+ * Quick Striker repeat the regular attack only. Chlorophyll / Swift Swim
+ * repeat a move as a second, paid cast: the owner paid it after the sheet
+ * left, so the host repeats only while the sheet still shows PP for it.
+ */
+describe('resolvePartyStrike: the second swing (#5821)', () => {
+    // A Lv 60 Snorlax beside the mirror, so every swing finds a body standing.
+    function strike(intent: PartyStrikeIntent, sheet: CombatSheet, weather: string | null = null) {
+        const world = partyStrikeWorld(sheet);
+        world.enemies[0].stats = makeEnemy('enemy-0', 'Snorlax', { x: 3, y: 2 }, 60).stats;
+        const ctx = Object.assign(world.ctx, { getWeather: () => weather });
+        return resolvePartyStrike(ctx, world.mirror, intent, { floorSeed: FLOOR_SEED, seq: 9 });
+    }
+    const unlinked = { ...SHEET, moveLinks: [false, false, false] };
+    const withPp = (current: number): CombatSheet => ({
+        ...unlinked,
+        pp: [
+            { current: 25, max: 30 },
+            { current: 25, max: 30 },
+            { current, max: 30 },
+            { current: 15, max: 20 },
+        ],
+    });
+    const DOUBLE_KICK: PartyStrikeIntent = { moveName: 'Double Kick', direction: 'right' };
+    const keys = (outcome: PartyStrikeResolution) => outcome.log.map(line => line.key);
+
+    it('Quick Striker repeats the regular attack', () => {
+        const outcome = strike(RIGHT, { ...unlinked, iqSkills: ['Quick Striker'] });
+        expect(outcome.strikes).toHaveLength(2);
+        expect(keys(outcome)).toContain('dungeon.log.iq.extra-strike');
+    });
+
+    it('Quick Striker never repeats a move: Double Kick is two hits, not four', () => {
+        const outcome = strike(DOUBLE_KICK, { ...withPp(20), iqSkills: ['Quick Striker'] });
+        expect(outcome.strikes).toHaveLength(2);
+        expect(keys(outcome)).not.toContain('dungeon.log.iq.extra-strike');
+    });
+
+    it('Swift Swim in the rain repeats a move the owner could pay for twice', () => {
+        const outcome = strike(DOUBLE_KICK, { ...withPp(20), ability: 'Swift Swim' }, 'rain');
+        expect(outcome.strikes).toHaveLength(4);
+        expect(keys(outcome)).toContain('dungeon.log.ability.strike-again');
+    });
+
+    it('Swift Swim does not repeat a move its first cast emptied', () => {
+        const outcome = strike(DOUBLE_KICK, { ...withPp(0), ability: 'Swift Swim' }, 'rain');
+        expect(outcome.strikes).toHaveLength(2);
+        expect(keys(outcome)).not.toContain('dungeon.log.ability.strike-again');
+    });
+
+    it('Swift Swim gives no free repeat to a sheet that carries no PP', () => {
+        const outcome = strike(DOUBLE_KICK, { ...unlinked, ability: 'Swift Swim' }, 'rain');
+        expect(outcome.strikes).toHaveLength(2);
+    });
+
+    it('Swift Swim still repeats the regular attack, which costs no PP', () => {
+        const outcome = strike(RIGHT, { ...withPp(0), ability: 'Swift Swim' }, 'rain');
+        expect(outcome.strikes).toHaveLength(2);
+    });
+
+    it('Swift Swim repeats nothing out of the rain', () => {
+        expect(strike(DOUBLE_KICK, { ...withPp(20), ability: 'Swift Swim' }, 'sunny').strikes).toHaveLength(2);
+    });
+});
+
+/**
  * A teammate reordered their moves (owner, 2026-12-04). Every strike carries
  * the whole moveset, its links and its PP in slot order on its sheet, and the
  * action names its move rather than a slot, so the host folds the new order
