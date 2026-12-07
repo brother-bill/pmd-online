@@ -2108,7 +2108,8 @@
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week. The legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "2": "This week {{boss}} holds the summit.",
+                    "banked": "Everything you carried on that climb is waiting in storage, and the Poké you found is in your purse."
                 },
                 "none": {
                     "1": "No raid is scheduled right now. Check back soon!"
