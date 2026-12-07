@@ -113,6 +113,19 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
  *
  * No focus or hover styles here (pmd/no-component-interaction-styles): every
  * control in the dock is a `libGameBtn` and takes the app's one ring.
+ *
+ * ── Fills ──────────────────────────────────────────────────────────────
+ *
+ * Everything docked sits over the game itself, so the host carries
+ * `.pmd-hud-btn`'s solid resting fills (styles.scss, the rule the two
+ * share): `--lib-game-btn-*` tokens a docked button inherits, so Friends,
+ * the chat's buttons and any new item read at 4.5:1 or better over light
+ * grass without a class of their own (owner 2026-12-06). The lib's default,
+ * a 10% white wash under white text, is what lost that contrast. They are
+ * global CSS rather than this component's styles because the tokens are
+ * plain custom properties on the host element, and the rule's one copy is
+ * where ui-colours.config.spec.ts measures it. An item with a solid fill of
+ * its own (the 2D/3D switch) sets its tokens on itself, nearer than these.
  */
 @Component({
     selector: 'app-hud-dock',
