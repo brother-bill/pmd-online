@@ -18948,15 +18948,16 @@
         "event": {
             "jirachi-week": {
                 "blurb": "Día {{day}} de {{total}}",
+                "blurb_festival": "Día {{day}} de {{total}} · Festival de los Farolillos listo en el Embarcadero",
                 "title": "La Semana de Jirachi"
             }
         },
         "event_panel": {
             "jirachi": {
-                "end": "La semana termina cuando acabas el último día: Jirachi vuelve a dormirse y la historia avanza. No te puedes perder nada. Los días nunca se saltan, así que, si estás fuera, el siguiente te espera.",
+                "end": "La semana termina cuando acabas el último día: Jirachi vuelve a dormirse y la historia avanza. No te puedes perder nada. Los días nunca se saltan y cada mazmorra completada solo adelanta el día siguiente, así que, si estás fuera, el siguiente te espera.",
                 "heading": "Sobre la Semana de Jirachi",
-                "last_day": "Día {{day}}, como pronto, en",
                 "next_day": "El día {{day}} empieza en",
+                "next_day_clear": "O antes, en cuanto completes una mazmorra hasta el final.",
                 "place_cave": "acompaña a Jirachi a casa por la Cueva Deseo",
                 "place_landing": "ve al estanque del Embarcadero",
                 "place_square": "visita la Plaza Pokémon",
@@ -18965,7 +18966,7 @@
                 "sky_tower": "El día {{day}} también espera a que hayas subido la Torre Celeste.",
                 "status": "Día {{day}} de {{total}} jugado · faltan {{left}}",
                 "what": "Jirachi es un Pokémon diminuto que concede deseos y duerme mil años seguidos. La canción del mar lo despertó antes de tiempo, y ha elegido la Piedra del cruce de la Plaza Pokémon para echarse la siesta.",
-                "why": "Jirachi solo permanece despierto {{total}} días, así que la semana son {{total}} escenas cortas, una por día de juego. Cada día nuevo empieza a las 2:00 de la madrugada, hora de Nueva York, cuando también cambia el tablón diario."
+                "why": "Jirachi solo permanece despierto {{total}} días, así que la semana son {{total}} escenas cortas. Cada día nuevo llega el siguiente día de juego, o antes, en cuanto completes una mazmorra hasta el final. El día {{festival}}, el Festival de los Farolillos, siempre espera al siguiente día de juego. Cada día de juego empieza a las 2:00 de la madrugada, hora de Nueva York, cuando también cambia el tablón diario."
             },
             "raid": {
                 "claimed": "Ya has reclamado el {{boss}} de esta semana. Aún puedes entrar para ayudar a un amigo a reclamar el suyo.",
@@ -18989,6 +18990,7 @@
             "wiki": "Más información en el manual",
             "wiki_aria": "{{name}}: más información en el manual"
         },
+        "festival_due": "Jirachi: día {{day}} de {{total}} · Festival de los Farolillos en el Embarcadero",
         "events": {
             "all": "Todo",
             "kind": {

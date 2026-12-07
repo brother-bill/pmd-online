@@ -537,7 +537,8 @@
         "event": {
             "jirachi-week": {
                 "title": "Jirachi's Week",
-                "blurb": "Day {{day}} of {{total}}"
+                "blurb": "Day {{day}} of {{total}}",
+                "blurb_festival": "Day {{day}} of {{total}} · Lantern Festival ready at the Landing"
             }
         },
         "event_panel": {
@@ -554,11 +555,11 @@
                 "heading": "About Jirachi's Week",
                 "status": "Day {{day}} of {{total}} played · {{left}} to go",
                 "what": "Jirachi is a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. The song from the sea woke it early, and it has picked the crossroads stone in Pokémon Square for its nap.",
-                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes, one per game day. A new day starts at 2:00 AM New York time, when the daily board changes too.",
+                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes. Each new day comes on the next game day, or sooner, once you clear a dungeon all the way through. Day {{festival}}, the Lantern Festival, always waits for the next game day. A new game day starts at 2:00 AM New York time, when the daily board changes too.",
                 "reward": "Each day Jirachi grants a small wish for someone in town. Day 4 is the Lantern Festival at the Landing, and on the last day you walk Jirachi home through Wish Cave, with Jirachi along to heal the team.",
-                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, so if you are away, the next one waits for you.",
+                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, and one clear brings only the next day forward, so if you are away, the next one waits for you.",
                 "next_day": "Day {{day}} starts in",
-                "last_day": "Day {{day}}, at the earliest, in",
+                "next_day_clear": "Or sooner, once you clear a dungeon all the way through.",
                 "ready": "Day {{day}} is ready now: {{place}}.",
                 "place_square": "visit Pokémon Square",
                 "place_landing": "head to the pond at the Landing",
@@ -578,6 +579,7 @@
                 "offline": "Offline: these times come from your device's clock until the server answers."
             }
         },
+        "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
             "blurb_open": "Walk its roads, or set out for one of its places.",
             "band_map": "Map open",
