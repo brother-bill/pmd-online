@@ -1749,6 +1749,25 @@ export class SaveService {
     }
 
     /**
+     * Star one of the team's Pokémon at Chansey, or take the star off (schema
+     * v13). Starring writes `favorite: true`; unstarring DELETES the key, so
+     * the box's favorites-first sort only ever sees `true` or nothing. False
+     * when the member is not on the roster. The caller marks the save dirty
+     * for sync, as every roster write does.
+     */
+    async setFavorite(id: string, favorite: boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        await doc.incrementalModify(current => {
+            const { favorite: _former, ...rest } = current;
+            return favorite ? { ...rest, favorite: true as const } : rest;
+        });
+        return true;
+    }
+
+    /**
      * Feed a Gummi from the bag to a roster member, raising its IQ (doc 16).
      * The gain is type-derived for type Gummis (works for all 1000+ mons) or a
      * flat amount (Wonder Gummi / Nectar). Consumes one Gummi; returns the IQ

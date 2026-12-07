@@ -23,6 +23,7 @@ import type { PokemonIconHeld } from './pokemon-icon.component';
             [shiny]="shiny()"
             [held]="held()"
             [registered]="registered()"
+            [favorite]="favorite()"
             [slot]="slot()"
             [selected]="selected()"
             [anchored]="anchored()" />
@@ -34,6 +35,7 @@ class HostComponent {
     readonly shiny = signal(false);
     readonly held = signal<PokemonIconHeld>('none');
     readonly registered = signal(false);
+    readonly favorite = signal(false);
     readonly slot = signal('');
     readonly selected = signal(false);
     readonly anchored = signal(false);
@@ -104,6 +106,19 @@ describe('PokemonIconComponent', () => {
         // The bag's own marker for a stuck item, not the gem in a new colour.
         expect(face.querySelector('.held.stuck')!.textContent).toContain('🔒');
         expect(face.querySelector('.held svg.gem')).toBeNull();
+    });
+
+    it('stars a favorite in the top-left corner, alone or beside the slot chip', () => {
+        host.favorite.set(true);
+        render();
+        expect(face.querySelector('.corner.top-left .favorite')!.textContent).toContain('★');
+        expect(face.querySelector('.slot')).toBeNull();
+
+        host.slot.set('P1');
+        host.shiny.set(true);
+        render();
+        const corner = face.querySelector('.corner.top-left')!;
+        expect([...corner.children].map(el => el.className)).toEqual(['slot', 'shiny', 'favorite']);
     });
 
     it('shows a selected Pokémon with a check AND a frame, never colour alone', () => {
