@@ -367,8 +367,10 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
 /**
  * A starter chosen outside the verdict's pair is the player's own pick, and
  * carries no nature: the verdict named two other Pokémon, and showing it
- * beside this one is the report of 2026-12-02 ("Pikachu as Sassy"). The
- * register refuses such a mint (`NATURE_STARTERS`), so it is not filed.
+ * beside this one is the report of 2026-12-02 ("Pikachu as Sassy"). It is
+ * filed with the register all the same, with no nature, and the register
+ * picks one that suits it (#5850): a hero unsealed beside a sealed Partner
+ * was the report of 2026-12-06.
  */
 describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only where it suits (owner 2026-12-02)', () => {
     it('lists the nineteen starters and Klefki, the one extra (owner 2026-12-06)', () => {
@@ -392,12 +394,8 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
         expect(profile.quizNature).toBe(suits ? NATURE : null);
         expect(hero?.quizNature).toBe(suits ? NATURE : undefined);
         expect(await f.save.heroNature()).toBe(suits ? NATURE : null);
-        if (suits) {
-            expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
-                expect.objectContaining({ species }), 'quiz', { nature: NATURE });
-        } else {
-            expect(s.stand.guildRegistry.register).not.toHaveBeenCalledWith(expect.anything(), 'quiz', expect.anything());
-        }
+        expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ species }), 'quiz', suits ? { nature: NATURE } : {});
         expect(s.partnerData()?.excludeSpecies).toBe(species);
         expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
     });
@@ -415,12 +413,9 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
                 s.stand['natureScores'] = { Calm: 4 };
                 await s.stand['processQuizResults']();
                 expect(s.opened, species).not.toContain(PartnerSelectDialogComponent);
-                if (QUIZ_STARTERS['Calm'].includes(species)) {
-                    expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
-                        expect.objectContaining({ species }), 'quiz', { nature: 'Calm' });
-                } else {
-                    expect(s.stand.guildRegistry.register, species).not.toHaveBeenCalled();
-                }
+                expect(s.stand.guildRegistry.register, species).toHaveBeenCalledWith(
+                    expect.objectContaining({ species }), 'quiz',
+                    QUIZ_STARTERS['Calm'].includes(species) ? { nature: 'Calm' } : {});
             }
             const roster = await f.save.getRoster();
             const joined = roster.filter(r => r.origin === 'quiz').map(r => r.species);
@@ -461,7 +456,8 @@ describe('"Neither, let me choose": any of the nineteen or Klefki, a nature only
         expect(profile.quizNature).toBeNull();
         expect(await f.save.heroNature()).toBeNull();
         expect(second.partnerData()?.excludeSpecies).toBe('Riolu');
-        expect(second.stand.guildRegistry.register).not.toHaveBeenCalledWith(expect.anything(), 'quiz', expect.anything());
+        expect(second.stand.guildRegistry.register).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Riolu' }), 'quiz', {});
     });
 
     it('a reload on the partner pick after a free pick shows the starter with no nature beside it', async () => {

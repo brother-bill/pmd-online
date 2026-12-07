@@ -1454,7 +1454,9 @@ export class SaveService {
      * become a stranger the moment the mint landed.
      *
      * Returns the entry under its new id, or null when it had already gone
-     * (freed while the mint was in flight — the release call settles it).
+     * (freed while the mint was in flight — the release call settles it), or
+     * when another roster entry already holds the register's id: two entries
+     * never share one id, and the one already holding it keeps it.
      *
      * `expect`, when given, is asked about the entry as it is read here and
      * a false answer seals nothing (null again): a wild recruit's grant seals
@@ -1472,6 +1474,11 @@ export class SaveService {
         if (!doc) return null;
         const current = doc.toJSON() as PmdRosterEntry;
         if (expect && !expect(current)) return null;
+        // The register's id is already ANOTHER entry's (a retake answered
+        // with the hero's row). Re-keying this one onto it would remove it
+        // and then fail the insert, losing the Pokémon; this one is not that
+        // row's, so it stays as it is, unsealed.
+        if (serverId !== localId && (await collections.pmdRoster.findOne(serverId).exec())) return null;
         const next: PmdRosterEntry = {
             ...current,
             id: serverId,
