@@ -83,7 +83,7 @@ function harness(setup: Setup = {}) {
         destroy: vi.fn(),
     };
     const engine = new TurnEngine(store as never, new EntityGrid(), OPEN_FLOOR as never, adapter as never, {} as never);
-    engine.playerMoveLinks = [false];
+    engine.setMoveLinks(adapter.id, [false]);
     const internals = engine as never as {
         ppTracker: PPTracker;
         running: boolean;

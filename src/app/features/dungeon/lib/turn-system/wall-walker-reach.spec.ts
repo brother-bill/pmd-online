@@ -20,11 +20,14 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
  * Two wall-walkers side by side INSIDE the rock (owner report 2026-12-04:
  * a Ghost's Psywave on a foe also in the wall "hit nothing").
  *
- * The rule (EoS's `CanAttackInDirection`, pmdsky-debug overlay29): an
- * attack reaches a tile when the ATTACKER could stand there, so a Ghost in a
- * wall hits the Ghost in the next wall tile and a grounded Pokémon never
- * reaches into a wall. A line from a wall-walker goes on through the tiles
- * it could walk, walls included, and stops at the first it could not.
+ * The rule (EoS's `CanAttackInDirection`, pmdsky-debug overlay29): a swing
+ * or a line reaches a tile when the ATTACKER could stand there, so a Ghost
+ * in a wall hits the Ghost in the next wall tile and a grounded Pokémon's
+ * swing never reaches into a wall. A line from a wall-walker goes on through
+ * the tiles it could walk, walls included, and stops at the first it could
+ * not. An AREA (nearby, front-and-sides, the room, the floor) has no terrain
+ * test in EoS's `BuildMoveTargetList`, so it takes in a body in the rock
+ * whoever uses it (dec7 pass, owner-approved 2026-12-06).
  *
  * Everything here runs over a REAL TurnEngine and its own context, so the
  * traversal (`isWalkableFor`: Ghost types, Exposed) and the room indices are
@@ -176,12 +179,27 @@ describe('two wall-walkers inside walls (owner report 2026-12-04)', () => {
         expect(targetIds(user, 'Psywave', context)).toEqual(['foe']);
     });
 
-    it('a grounded attacker at the wall face reaches nothing inside it, by any range', () => {
+    it('a grounded attacker at the wall face swings and fires at nothing inside it', () => {
         const user = mon('player', 'Machop', { x: 2, y: 1 }, 'player');
         const foe = mon('foe', 'Gastly', { x: 3, y: 1 }, 'enemy');
         const { context } = board(PAIR, user, [foe]);
-        for (const move of ['Tackle', 'Psywave', 'Thunderbolt', 'Growl', 'Perish Song']) {
+        // The front tile, a dash and a line: EoS asks whether the ATTACKER could
+        // attack into the tile (`CanAttackInDirection`).
+        for (const move of ['Tackle', 'Psywave', 'Thunderclap']) {
             expect(targetIds(user, move, context), move).toEqual([]);
+        }
+    });
+
+    it('…but an area takes it in: nearby, front-and-sides, the room and the floor (dec7 pass)', () => {
+        // EoS's `BuildMoveTargetList` picks an area's bodies with no terrain
+        // test, so this is how a grounded team gets at a Ghost in the rock.
+        const user = mon('player', 'Machop', { x: 2, y: 1 }, 'player');
+        const foe = mon('foe', 'Gastly', { x: 3, y: 1 }, 'enemy');
+        const { context } = board(PAIR, user, [foe]);
+        // Thunderbolt is "enemies within 1 tile" in EoS, Fusion Bolt the
+        // front-and-sides cone, Growl the room, Perish Song the floor.
+        for (const move of ['Thunderbolt', 'Fusion Bolt', 'Growl', 'Perish Song']) {
+            expect(targetIds(user, move, context), move).toEqual(['foe']);
         }
     });
 
@@ -220,11 +238,11 @@ describe('allies inside walls', () => {
         expect(targetIds(leader, 'Heal Bell', context)).toEqual(['player', 'ally']);
     });
 
-    it("a grounded leader's team move does not reach a teammate inside a wall", () => {
+    it("a grounded leader's team move reaches a teammate inside the room's wall", () => {
         const leader = mon('player', 'Machop', { x: 2, y: 1 }, 'player');
         const ally = mon('ally', 'Gastly', { x: 3, y: 1 }, 'ally');
         const { context } = board(PAIR, leader, [ally]);
-        expect(targetIds(leader, 'Heal Bell', context)).toEqual(['player']);
+        expect(targetIds(leader, 'Heal Bell', context)).toEqual(['player', 'ally']);
     });
 });
 

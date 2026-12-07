@@ -165,16 +165,17 @@ describe('UI size preference → the published custom properties', () => {
         }
     });
 
-    it('holds the legibility floor at the smallest setting on a phone', async () => {
+    it('takes the smallest setting on a phone too, floor and all', async () => {
         const { fixture, settings } = await setup();
         settings.setScale(UI_SCALE_PREF_MIN);
         fixture.detectChanges();
         resizeTo(390, 844);
         // The floor, not the constant: on a 390px-wide container
         // MIN_UI_MAGNIFICATION is capped by the reflow budget the width can
-        // grant (uiMagnificationFloor, ui-scale.config.ts). What this test is
-        // about is unchanged — 0.75x may not take the UI under it.
-        expect(magnification()).toBeCloseTo(uiMagnificationFloor(390), 10);
+        // grant (uiMagnificationFloor, ui-scale.config.ts). A reduction takes
+        // that floor down with it (Discord 2026-12-05, owner dec7 review
+        // 2026-12-06): 75% on a phone is 75% of what 100% publishes.
+        expect(magnification()).toBeCloseTo(uiMagnificationFloor(390) * UI_SCALE_PREF_MIN, 10);
         expect(uiMagnificationFloor(390)).toBeLessThan(MIN_UI_MAGNIFICATION);
     });
 
