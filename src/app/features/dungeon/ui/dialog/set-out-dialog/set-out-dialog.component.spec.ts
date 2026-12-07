@@ -436,13 +436,52 @@ describe('SetOutDialogComponent', () => {
             expect(panel.textContent).toContain(enText('set_out.event_panel.jirachi.end'));
             // Sky Tower is played in this save, so no Sky Tower note.
             expect(panel.textContent).not.toContain('Sky Tower.');
-            // Today's day 3 has played: day 4 comes at Friday 02:00 EST, day 7 three game days on.
+            // Today's day 3 has played: day 4 (the festival, no clear brings it) comes at Friday 02:00 EST.
             const next = panel.querySelector('[data-set-out-timer="next-day"]')!;
             expect(next.querySelector('dt')!.textContent).toContain('Day 4 starts in');
             expect(next.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-06T07:00:00.000Z');
             expect(next.querySelector('.event-countdown')!.textContent).toContain('15h 30m');
-            const last = panel.querySelector('[data-set-out-timer="last-day"]')!;
-            expect(last.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-09T07:00:00.000Z');
+            expect(next.querySelector('[data-set-out-timer-note]')).toBeNull();
+            // No "Day 7, at the earliest" countdown: clears can bring days forward.
+            expect(panel.querySelectorAll('[data-set-out-timer]').length).toBe(1);
+        });
+
+        it('Jirachi’s Week with a full clear able to bring the next day forward: the countdown says so', async () => {
+            for (const day of [5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 4, next: 5, waiting: 'tomorrow', clearBringsForward: true, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            const next = pane().querySelector('[data-set-out-event="jirachi-week"] [data-set-out-timer="next-day"]')!;
+            expect(next.querySelector('dt')!.textContent).toContain('Day 5 starts in');
+            expect(next.querySelector('[data-set-out-timer-note]')!.textContent!.trim()).toBe(
+                enText('set_out.event_panel.jirachi.next_day_clear'),
+            );
+        });
+
+        it('Jirachi’s Week with the Lantern Festival due: the Events row and the panel name the Landing', async () => {
+            for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 3, next: 4, waiting: null, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            const line = rowButtons()[0].querySelector('.line')!.textContent!;
+            expect(line).toContain(enText('set_out.event.jirachi-week.title'));
+            expect(line).toContain('Day 3 of 7 · Lantern Festival ready at the Landing');
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="jirachi-week"]')!;
+            expect(panel.textContent).toContain('Day 4 is ready now: head to the pond at the Landing.');
+            expect(panel.querySelector('[data-set-out-timer]')).toBeNull();
+        });
+
+        it('Jirachi’s Week before the festival is due: the row says only the day', async () => {
+            for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            const line = rowButtons()[0].querySelector('.line')!.textContent!;
+            expect(line).toContain(`${enText('set_out.event.jirachi-week.title')} · Day 3 of 7`);
+            expect(line).not.toContain('Landing');
         });
 
         it('on a phone, a shut Wish Cave opens its detail page for the week by tap or the pad’s A, with Enter off', async () => {
@@ -583,6 +622,50 @@ describe('SetOutDialogComponent', () => {
             expect(live()).not.toBeNull();
             expect(live().querySelector('[data-set-out-nudge]')).toBeNull();
             expect(live().textContent?.trim()).toBe('');
+        });
+
+        it('the Lantern Festival due: one line naming the Landing, in the same polite live region (#5705)', async () => {
+            jirachiWeek = { played: 3, next: 4, waiting: null, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            expect(live().getAttribute('role')).toBe('status');
+            const lines = live().querySelectorAll('[data-set-out-nudge]');
+            expect(lines.length).toBe(1);
+            expect(lines[0].hasAttribute('data-set-out-festival')).toBe(true);
+            expect(lines[0].textContent!.trim()).toBe('Jirachi: day 4 of 7 · Lantern Festival at the Landing');
+        });
+
+        it('the festival due wins over another held beat: the banner holds one line', async () => {
+            heldNudge = 'story.campaign.nudge.long-walk';
+            jirachiWeek = { played: 3, next: 4, waiting: null, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            const lines = live().querySelectorAll('[data-set-out-nudge]');
+            expect(lines.length).toBe(1);
+            expect(lines[0].textContent).toContain('Lantern Festival at the Landing');
+            expect(live().textContent).not.toContain('Turtwig');
+        });
+
+        it('before day 4 is due: the clock-held festival nudge as before, and no festival line', async () => {
+            heldNudge = 'story.campaign.nudge.festival';
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            const lines = live().querySelectorAll('[data-set-out-nudge]');
+            expect(lines.length).toBe(1);
+            expect(lines[0].hasAttribute('data-set-out-festival')).toBe(false);
+            expect(lines[0].textContent!.trim()).toBe(enText('story.campaign.nudge.festival'));
+        });
+
+        it('any other day of the week: nothing extra in the banner', async () => {
+            for (const week of [
+                { played: 2, next: 3, waiting: null },
+                { played: 4, next: 5, waiting: null },
+                { played: 3, next: 4, waiting: 'tomorrow' as const },
+            ]) {
+                jirachiWeek = { ...week, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
+                await open();
+                expect(live().querySelector('[data-set-out-nudge]')).toBeNull();
+                service.closeAll();
+                await settle();
+            }
         });
     });
 
