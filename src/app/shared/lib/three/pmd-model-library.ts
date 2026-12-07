@@ -106,9 +106,9 @@ export async function createGltfParser(
 /**
  * Why a file gave no model: `miss`, a definite answer (remembered for the
  * session); `timeout`, a slow edge (the banner's, `onTimeout`); `transient`,
- * a request that failed on the way and kept failing through its retries
- * (`BALANCE.modelRetryDelaysMs`). Neither of the last two is remembered: the
- * next ask for the model tries again.
+ * a request that failed on the way (Discord pass 2026-12-06: chairs that
+ * stayed pictures until a reload). Neither of the last two is remembered:
+ * a later ask for the model tries again.
  */
 type FileFailure = 'miss' | 'timeout' | 'transient';
 
@@ -209,15 +209,7 @@ export class PmdModelLibrary {
         const key = `${id}@${tier}`;
         let pending = this.templates.get(key);
         if (!pending) {
-            const asked = this.template(id, row, tier).then(
-                found => {
-                    // Nothing for now, but nothing definite either: the next ask tries again.
-                    if (found === 'retry' && this.templates.get(key) === asked) this.templates.delete(key);
-                    return found === 'retry' ? null : found;
-                },
-                () => null,
-            );
-            pending = asked;
+            pending = this.template(id, row, tier).catch(() => null);
             this.templates.set(key, pending);
         }
         const template = await pending;
@@ -263,10 +255,10 @@ export class PmdModelLibrary {
 
     /**
      * The first of the row's files at `tier` that loads; null if none does,
-     * or `retry` when one ran out its bound or failed on the way (a later
-     * ask tries again, and a smaller file would be no surer).
+     * and forgotten when one ran out its bound or failed on the way, so a
+     * later ask tries again (a smaller file would be no surer).
      */
-    private async template(id: string, row: ModelRow, tier: ModelTier): Promise<THREE.Object3D | null | 'retry'> {
+    private async template(id: string, row: ModelRow, tier: ModelTier): Promise<THREE.Object3D | null> {
         const manifest = row.tiered ? await this.readManifest() : null;
         for (const candidate of modelFileCandidates(id, row, tier, manifest)) {
             if (this.disposed) return null;
@@ -280,11 +272,12 @@ export class PmdModelLibrary {
             const model = await file;
             if ('root' in model) return model.root;
             // A slow edge is the banner's, and a smaller file would be no
-            // quicker to give up on; a dropped request was already asked
-            // again (`request`). Neither is the file's answer: forgotten.
+            // quicker to give up on. Neither it nor a dropped request is the
+            // file's answer: forgotten, so a later ask tries again.
             if (model.outcome !== 'miss') {
-                if (this.files.get(url) === file) this.files.delete(url);
-                return 'retry';
+                this.files.delete(url);
+                this.templates.delete(`${id}@${tier}`);
+                return null;
             }
         }
         return null;
@@ -305,7 +298,7 @@ export class PmdModelLibrary {
         }
         if (this.disposed) return { outcome: 'transient' };
         // A loader chunk that did not arrive is not this model's fault: it
-        // stays a placeholder for now, and the next ask tries again.
+        // stays a placeholder for now, and a later ask tries again.
         const parser = await this.loadParser();
         let scene: THREE.Object3D;
         try {
@@ -346,39 +339,25 @@ export class PmdModelLibrary {
 
     private loadParser(): Promise<ModelParser> {
         const support = this.deps.textureSupport;
-        if (!this.parser) {
-            const loading = this.deps.createParser
-                ? this.deps.createParser()
-                : createGltfParser(DRACO_DECODER_PATH, support ? { renderer: support } : undefined);
-            // A loader chunk that did not arrive is asked for again by the next model, not kept failed.
-            loading.catch(() => {
-                if (this.parser === loading) this.parser = undefined;
-            });
-            this.parser = loading;
-        }
+        // A loader chunk that did not arrive is asked for again by the next model, not kept failed.
+        this.parser ??= (this.deps.createParser
+            ? this.deps.createParser()
+            : createGltfParser(DRACO_DECODER_PATH, support ? { renderer: support } : undefined)).catch((error: unknown) => {
+            this.parser = undefined;
+            throw error;
+        });
         return this.parser;
     }
 
     /**
-     * One request under its own bound, asked again after each of
-     * `BALANCE.modelRetryDelaysMs` while it fails on the way. A definite
-     * answer that the file is not there (a 4xx but a 408 or a 429) is a
-     * miss, remembered for the session; running out the bound is a timeout,
-     * reported and not remembered, and never retried (a slow edge is the
-     * banner's); a request still failing on the way after its retries (a
-     * network error, a 5xx, a 408 or a 429) is `transient`, not remembered.
+     * One request under its own bound. A definite answer that the file is
+     * not there (a 4xx but a 408 or a 429) is a miss, remembered for the
+     * session; running out the bound is a timeout, reported and not
+     * remembered (a slow edge is the banner's); a request that failed on
+     * the way (a network error, a 5xx, a 408 or a 429) is `transient`, not
+     * remembered either, so the next view's ask tries again.
      */
     private async request(url: string, method: 'HEAD' | 'GET', limitMs: number): Promise<Fetched> {
-        const waits = BALANCE.modelRetryDelaysMs;
-        for (let attempt = 0; ; attempt++) {
-            const fetched = await this.requestOnce(url, method, limitMs);
-            if (fetched.outcome !== 'transient' || attempt >= waits.length || this.disposed) return fetched;
-            await new Promise(resolve => setTimeout(resolve, waits[attempt]));
-            if (this.disposed) return fetched;
-        }
-    }
-
-    private async requestOnce(url: string, method: 'HEAD' | 'GET', limitMs: number): Promise<Fetched> {
         const controller = new AbortController();
         const startedAt = performance.now();
         let timedOut = false;
@@ -389,7 +368,8 @@ export class PmdModelLibrary {
         try {
             const response = await (this.deps.fetch ?? fetch)(url, { method, signal: controller.signal });
             if (!response.ok) {
-                if (isPassingFailure(response.status)) return { outcome: 'transient' };
+                // The server's own trouble, a request timeout or a rate limit: failed this time, not missing.
+                if (response.status >= 500 || response.status === 408 || response.status === 429) return { outcome: 'transient' };
                 this.misses.add(url);
                 return { outcome: 'miss' };
             }
@@ -405,15 +385,6 @@ export class PmdModelLibrary {
             clearTimeout(timer);
         }
     }
-}
-
-/**
- * A status that says the request failed this time, not that the file is
- * missing: the server's own trouble (5xx), a request timeout (408) or a
- * rate limit (429). Asked again, it may well be answered.
- */
-function isPassingFailure(status: number): boolean {
-    return status >= 500 || status === 408 || status === 429 || status === 0;
 }
 
 /**

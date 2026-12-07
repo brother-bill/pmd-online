@@ -94,85 +94,46 @@ describe('PmdModelLibrary', () => {
     });
 
     describe('a request that fails on the way (Discord pass 2026-12-06: chairs that stayed pictures until a reload)', () => {
-        beforeEach(() => vi.useFakeTimers());
-        afterEach(() => vi.useRealTimers());
-
-        const waited = BALANCE.modelRetryDelaysMs.reduce((sum, ms) => sum + ms, 0);
-
-        it('is asked again after each retry delay, and a retry that is answered stands the model', async () => {
-            const url = `${CDN}models/rock.glb`;
-            let failures = 2;
-            const fetch = vi.fn((_: string, init: RequestInit) => {
-                if (init.method === 'GET' && failures-- > 0) return Promise.reject(new TypeError('Failed to fetch'));
-                return Promise.resolve(answer(200));
-            });
-            const { lib, misses } = library(fetch as unknown as ReturnType<typeof cdn>);
-            const placeholder = new THREE.Object3D();
-            const loading = lib.load('rock', placeholder);
-            await vi.advanceTimersByTimeAsync(waited);
-            const model = await loading;
-            expect(model).not.toBe(placeholder);
-            expect(model.userData[MODEL_FILE]).toBe(url);
-            expect(fetch.mock.calls.filter(([, init]) => (init as RequestInit).method === 'GET')).toHaveLength(3);
-            expect(misses.size).toBe(0);
-        });
-
-        it('still failing after its retries, it is the placeholder for now, never remembered, and the next ask tries again', async () => {
+        it('is the placeholder for now, never remembered, and the next ask tries again', async () => {
             const url = `${CDN}models/rock.glb`;
             let down = true;
             const fetch = vi.fn(() => (down ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(answer(200))));
             const { lib, misses, onTimeout } = library(fetch as unknown as ReturnType<typeof cdn>);
             const placeholder = new THREE.Object3D();
-            const first = lib.load('rock', placeholder);
-            await vi.advanceTimersByTimeAsync(waited);
-            expect(await first).toBe(placeholder);
-            // The HEAD, then each of its retries.
-            expect(fetch).toHaveBeenCalledTimes(BALANCE.modelRetryDelaysMs.length + 1);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
             expect(misses.has(url)).toBe(false);
             expect(onTimeout).not.toHaveBeenCalled();
 
-            // The link is back: the same view's next ask loads it.
+            // The link is back: the same view's next ask loads it…
             down = false;
-            const second = await lib.load('rock', placeholder);
-            expect(second).not.toBe(placeholder);
-            expect(second.userData[MODEL_FILE]).toBe(url);
+            const model = await lib.load('rock', placeholder);
+            expect(model).not.toBe(placeholder);
+            expect(model.userData[MODEL_FILE]).toBe(url);
             // …and so does a second view of the same session.
             const again = library(fetch as unknown as ReturnType<typeof cdn>, { misses });
             expect(await again.lib.load('rock', placeholder)).not.toBe(placeholder);
         });
 
-        it.each([500, 503, 408, 429])('a %i is the server failing this time: retried, never remembered', async status => {
+        it.each([500, 503, 408, 429])('a %i is the server failing this time, never remembered', async status => {
             const url = `${CDN}models/rock.glb`;
             const fetch = cdn({ [url]: status });
             const { lib, misses } = library(fetch);
             const placeholder = new THREE.Object3D();
-            const loading = lib.load('rock', placeholder);
-            await vi.advanceTimersByTimeAsync(waited);
-            expect(await loading).toBe(placeholder);
-            expect(fetch).toHaveBeenCalledTimes(BALANCE.modelRetryDelaysMs.length + 1);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
             expect(misses.has(url)).toBe(false);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(fetch).toHaveBeenCalledTimes(2);
         });
 
-        it('a 404 is an answer: not retried, and remembered', async () => {
+        it('a 404 is an answer: remembered, and never asked again', async () => {
             const url = `${CDN}models/rock.glb`;
             const fetch = cdn({ [url]: 404 });
             const { lib, misses } = library(fetch);
-            expect(await lib.load('rock', new THREE.Object3D())).toBeInstanceOf(THREE.Object3D);
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
+            expect(await lib.load('rock', placeholder)).toBe(placeholder);
             expect(fetch).toHaveBeenCalledTimes(1);
             expect(misses.has(url)).toBe(true);
-        });
-
-        it('a view put away while it waits to ask again asks no more', async () => {
-            const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
-            const { lib } = library(fetch as unknown as ReturnType<typeof cdn>);
-            const placeholder = new THREE.Object3D();
-            const loading = lib.load('rock', placeholder);
-            await vi.advanceTimersByTimeAsync(0);
-            expect(fetch).toHaveBeenCalledTimes(1);
-            lib.dispose();
-            await vi.advanceTimersByTimeAsync(waited);
-            expect(await loading).toBe(placeholder);
-            expect(fetch).toHaveBeenCalledTimes(1);
         });
     });
 
