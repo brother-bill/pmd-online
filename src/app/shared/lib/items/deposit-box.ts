@@ -24,12 +24,13 @@ import { evolutionItemsInBand } from './evolution-bands';
  *  - through the registry, because that list is doc 24 §5's, maintained for
  *    the Trade Post, and a row it names that no longer exists must not
  *    become an `undefined` prize;
- *  - and past anything with `floorLoot`. Four of its rows (the three orbs
- *    and Max Elixir) are ordinary floor drops, and a box you carried out of
- *    a dungeon to have Xatu hand you a Luminous Orb is a box that was worth
- *    less than the tile it was sitting on. What is left is the half of that
- *    list you can only buy or earn — Max Reviver Seed, the four vitamins,
- *    the ribbons, the bow, the band — which is the honest reading of
+ *  - and past anything with `floorLoot`. Eight of its rows (the three orbs,
+ *    Max Elixir and, since 2026-12-07, the four vitamins:
+ *    `BALANCE.vitaminSupply`) are ordinary floor drops, and a box you
+ *    carried out of a dungeon to have Xatu hand you a Luminous Orb is a box
+ *    that was worth less than the tile it was sitting on. What is left is
+ *    the part of that list you can only buy or earn — Max Reviver Seed, the
+ *    ribbons, the bow, the band — which is the honest reading of
  *    "exclusive item" this game can offer (see the config header).
  *
  * Tier 2 here is every evolution item: the union of the three tier-2 boxes'
@@ -170,7 +171,8 @@ function tier2BoxFor(floorSeed: number, dungeonLevel: number): Tier2BoxId {
  * so a party walks in on one box. Never `Math.random`.
  *
  * 1. **The tier.** Weighted toward the tiers a floor never drops: only the
- *    three tier-1 boxes are floor loot, so a chamber is where the good ones
+ *    three tier-1 boxes and the Pretty Box (common evolution items, since
+ *    2026-12-07) are floor loot, so a chamber is where the good ones
  *    come from and the weights say so (`CHAMBER_TIER_WEIGHTS`: 2 per tier-1
  *    box, 3 per tier-2 box, 2 per tier-3 box, which makes the tiers
  *    6 : 9 : 4). A tier-1 box is still possible, because a Key that

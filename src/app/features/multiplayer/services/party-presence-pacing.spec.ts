@@ -8,6 +8,8 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PresencePacer, peersWithRoom } from '../lib/presence-pacer';
 import { sendBacklogBytes } from '../lib/observed-peer-connection';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * Launch-day connection reports (2026-12-02): an ICE round trip of 44 ms
@@ -66,6 +68,7 @@ describe('party presence: on change, paced, and never queued behind a backed-up 
         vi.useFakeTimers({ now: 5_000_000 });
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

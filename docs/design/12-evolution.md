@@ -23,7 +23,12 @@ are met and evolves them on confirm.
   (`evoItem` — Fire Stone etc.) require the item in the bag and consume it
   (items land in doc 06); trade/friendship/other conditions map to a
   **Luminous Ribbon** catch-all item sold rarely by Kecleon (PMD1's IQ/hold
-  item approach, simplified).
+  item approach, simplified). The item or Ribbon the Pokémon itself holds
+  counts as a bag copy and is spent first (`spendableHeldItem`; a stuck
+  one never counts), since players give a Gligar its Razor Fang to hold as
+  the main series has it (player reports 2026-12-04). The bag's Give list
+  says, per Pokémon, what an evolution item or the Ribbon does for its
+  evolution (`evolutionFitFor`).
 - **Branching evolutions** (Eevee…): the spring lists each eligible target;
   the player picks.
 - **What changes**: species/dexNo on the roster doc, stats recomputed at the

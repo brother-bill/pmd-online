@@ -24,6 +24,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { setVirtualPadEnabled, setVirtualStick } from '../../../../shared/lib/input/virtual-pad';
 
 /**
  * Paging the dungeon bag, and Right never confirming (owner playtest
@@ -287,6 +288,28 @@ describe('ground menu — the bag turns its pages', () => {
         view.stick(0, 0);
         view.stick(BALANCE.groundMenuStickThreshold - 0.1, 0);
         expect(view.counter()).toBe('Page 1 / 2');
+    });
+
+    it('the on-screen stick steps through the d-pad only, never a second time by its analog (#5850)', () => {
+        // The touch deck writes the virtual pad, then the analog stream,
+        // then taps the d-pad once: one flick, one row.
+        const view = render();
+        view.openBag();
+        setVirtualPadEnabled(true);
+        try {
+            setVirtualStick(0, 0.9);
+            view.stick(0, 0.9);
+            expect(view.cursor()).toBe('Big Apple');
+            view.press('dungeonGroundMenuDown');
+            expect(view.cursor()).toBe('Oran Berry');
+            setVirtualStick(0, 0);
+            view.stick(0, 0);
+        } finally {
+            setVirtualPadEnabled(false);
+        }
+        // A real pad's stick still steps.
+        view.stick(0, 0.9);
+        expect(view.cursor()).toBe('Sitrus Berry');
     });
 
     it('a stick already held when the menu opens is not a first step', () => {

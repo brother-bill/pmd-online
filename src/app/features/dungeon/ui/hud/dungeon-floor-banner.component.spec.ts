@@ -86,6 +86,31 @@ describe('the floor banner (doc 30 §1.3)', () => {
         expect(banner()).toBeNull();
     });
 
+    it('closes on the next press anywhere, and never takes the press itself (owner, dec7 review)', () => {
+        const { store, fixture, banner } = render();
+        store.showFloorBanner('story.dungeon.specs.zoom-locked');
+        fixture.detectChanges();
+        expect(banner()).not.toBeNull();
+        // Click-through: the banner is never the target of a tap on the field.
+        expect(ruleFor(/\[_nghost-[^\]]+\]/)).toMatch(/pointer-events:\s*none/);
+
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+        expect(banner()).toBeNull();
+
+        // …and a banner raised after that press shows as usual.
+        store.showFloorBanner('story.dungeon.specs.zoom-locked');
+        fixture.detectChanges();
+        expect(banner()).not.toBeNull();
+    });
+
+    it('stops listening for presses once it is gone', () => {
+        const { fixture } = render();
+        const remove = vi.spyOn(document, 'removeEventListener');
+        fixture.destroy();
+        expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function), { capture: true });
+    });
+
     it('is a panel of the HUD family, in the floor plate\'s gold, never a literal colour', () => {
         const { store, fixture } = render();
         store.showFloorBanner(LAST_WARNING.key);

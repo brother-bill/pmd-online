@@ -2224,7 +2224,6 @@ export class BossFloor {
 
     private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
         if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
-        this.bossVoteVoters();
         const dungeonId = this.host.run.dungeon()!.id;
         const runId = this.host.run.runInstanceId();
         const player = this.host.player;

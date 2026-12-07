@@ -44,6 +44,7 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
+import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
@@ -222,6 +223,17 @@ export interface PmdRosterEntry {
      * without nicknames until the contract carries the field.
      */
     nickname?: string;
+    /**
+     * Starred at Chansey (schema v13, owner 2026-12-06): sorts first in the
+     * box under every sort and fills the Favorites tab. `true` or absent,
+     * never `false` (`SaveService.setFavorite` deletes the key to unstar).
+     *
+     * Meant to travel with the cloud save (owner), and waiting on the
+     * contract for it: until `PmdRosterEntrySchema` declares `favorite`, a
+     * cloud push strips it and a cloud restore arrives unstarred, the same
+     * as `nickname` today.
+     */
+    favorite?: true;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -656,12 +668,15 @@ export interface PmdTownRecords {
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
-     * follow the day.
+     * follow the day. Its `buyback` field is what the player sold each
+     * counter today, read with `shopBuybackOf` (`shop-buyback.ts`); it
+     * carries its own day.
      */
     shopRefreshes?: {
         dateUtc: string;
         counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>>;
         food?: FoodRestockRecord;
+        buyback?: ShopBuybackRecord;
     };
     /**
      * What each Kecleon counter has sold today, per refresh roll — so closing

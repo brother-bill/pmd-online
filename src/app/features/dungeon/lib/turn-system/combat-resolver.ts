@@ -84,6 +84,7 @@ import {
     abilityBlocksMoveFlag,
     abilityBlocksSecondaries,
     abilityCritBonus,
+    abilityCritsPoisoned,
     abilityExtraPpCost,
     abilityIgnoresRecoil,
     abilityMaxesOffenseOnCrit,
@@ -2487,7 +2488,9 @@ export class CombatResolver {
         // (Slash, Night Slash, Stone Edge …) starts at `BALANCE.highCritRate`,
         // a sure one (Wicked Blow, Surging Strikes) at 1, which the same one
         // draw always lands. The regular attack has the flat rate.
-        const critRate = critAssured(attacker)
+        // Merciless makes every hit on a poisoned target a sure one, the
+        // same way.
+        const critRate = critAssured(attacker) || (abilityCritsPoisoned(attacker) && isPoisoned(target))
             ? 1
             : (typeless ? BALANCE.critRate : moveBaseCritRate(moveName)) +
               iqCritBonus(attacker, effectType, target.stats.types) +
@@ -2826,9 +2829,10 @@ export class CombatResolver {
         const xpPerDamage = context.isXpDisabled?.()
             ? 0
             : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
-        if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
-            target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
-            messages.push(logLine('dungeon.log.item.joy-ribbon', { name: who(target) }));
+        const joyXp = finalDamage * xpPerDamage;
+        if (joyXp > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
+            target.stats.xp = (target.stats.xp ?? 0) + joyXp;
+            messages.push(logLine('dungeon.log.item.joy-ribbon', { name: who(target), amount: joyXp }));
         }
 
         // Check for defeat — Reviver Seed intercepts player-side faints first

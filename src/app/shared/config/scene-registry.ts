@@ -36,8 +36,11 @@ export interface SceneRegistryEntry {
      */
     locationKey?: string;
     /**
-     * This scene already binds ENTER to something of its own, so chat must
-     * not take it (`sceneClaimsEnter`).
+     * This scene binds ENTER to something of its own, so chat must not
+     * take it while the scene holds its live claim (`sceneClaimsEnter`, then
+     * `EnterClaimService.held`). The club holds it only while a walk-up is
+     * in range, so Enter opens chat anywhere else on the floor (player
+     * report 2026-12-06: "in the stadium Enter does not open chat, only T").
      *
      * Owner, 2026-09-21: Enter with no menu open opens the chat composer.
      * But the club binds Enter to "use the thing in front of you", and the
@@ -221,7 +224,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         world: true,
         presence: 'club',
         locationKey: 'story.party.location.club',
-        // Enter is one of the club's three "use it" keys (club.scene.ts).
+        // Enter is one of the club's three "use it" keys (club.scene.ts), at
+        // a walk-up only; away from one it opens chat (EnterClaimService).
         claimsEnter: true,
         hubMenu: true,
         // The doorway leaves; Escape is the menu's here too (2026-12-01).
@@ -352,7 +356,8 @@ export function presenceForScene(key: string): PresenceLocation | undefined {
 
 /**
  * True when this scene has its own use for ENTER, so chat must leave the
- * key alone there (see `claimsEnter`). An unknown key — a scene that is not
+ * key alone there whenever the scene holds `EnterClaimService`'s claim (see
+ * `claimsEnter`). An unknown key — a scene that is not
  * registered at all — reads as "does not claim it", which is the safe
  * answer: chat opening is recoverable, a swallowed keystroke is not.
  */

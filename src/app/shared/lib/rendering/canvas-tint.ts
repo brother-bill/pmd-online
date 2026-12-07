@@ -245,6 +245,13 @@ export function installCanvasTint(game: { readonly renderer?: unknown }, cache =
     if (!renderer || !isCanvasRenderer(renderer) || typeof renderer.batchSprite !== 'function') return () => undefined;
     const original = renderer.batchSprite;
     const wrapped: BatchSpriteRenderer['batchSprite'] = function (this: unknown, sprite, frame, camera, parent) {
+        // A frame whose texture was removed has no source, and Phaser reads
+        // `frame.source.resolution` first thing: a throw from inside the
+        // render, which stops the game for good (Sentry PMD-ONLINE-M, the
+        // "frozen in town" reports). Such an object is repaired onto a blank
+        // texture as its texture goes (`orphaned-frames.ts`); one that is
+        // drawn anyway is skipped, never drawn from a dead frame.
+        if (!(frame as Partial<TintableFrame> | null | undefined)?.source) return undefined;
         const want = sprite && frame ? tintRequest(sprite, frame) : null;
         const drawn = want ? (cache.get(frame, want.mode, want.color) ?? frame) : frame;
         return original.call(this, sprite, drawn, camera, parent);

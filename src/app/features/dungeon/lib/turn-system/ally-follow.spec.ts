@@ -3,6 +3,8 @@ import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import { extendLeaderRoute } from './leader-route';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
@@ -285,5 +287,111 @@ describe('ally follow — in the leader\'s footsteps', () => {
             (context as { leaderVacatedTile?: () => GridPosition | null }).leaderVacatedTile = () => ({ x: 2, y: 3 });
             expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
         });
+    });
+});
+
+/**
+ * The leash (owner 2026-12-06, Discord pass dec7): a partner more than
+ * `BALANCE.allyLeashTiles` from the leader, or out of its sight of him, walks
+ * back along the route he took (`EnemyAI.leashStep`, `leaderRoute`). The
+ * partner sim's `corridor-spur` and `brawl-behind` measure the same thing
+ * over seeds, with foes.
+ */
+describe('ally follow — the leash', () => {
+    /** Walkable keys from ASCII rows (`#` is a wall, anything else floor). */
+    function floorOf(rows: string[]): string[] {
+        const keys: string[] = [];
+        rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== '#' && keys.push(`${x},${y}`)));
+        return keys;
+    }
+
+    // A corridor that turns back on itself, with a dead-end spur at x 13
+    // that points at its last leg: the partner sim's `corridor-spur`.
+    const spurBoard = floorOf([
+        '#################',
+        '#.....###########',
+        '#...............#',
+        '#.....#######.#.#',
+        '#.....#######.#.#',
+        '#.....#########.#',
+        '#######.........#',
+        '#################',
+    ]);
+    const spur = new Set(['13,3', '13,4']);
+    // The leader's walk from the room's door: east, down, then west.
+    const leaderWalk: GridPosition[] = [
+        ...Array.from({ length: 10 }, (_, i) => ({ x: 6 + i, y: 2 })),
+        { x: 15, y: 3 }, { x: 15, y: 4 }, { x: 15, y: 5 }, { x: 15, y: 6 },
+        ...Array.from({ length: 7 }, (_, i) => ({ x: 14 - i, y: 6 })),
+    ];
+
+    function leashed(walkable: string[], leaderAt: GridPosition, partnerAt: GridPosition, route: GridPosition[]) {
+        const leader = makeEntity('player', leaderAt, { isPlayer: true });
+        const partner = makeEntity('ally', partnerAt, { isAlly: true });
+        const made = makeContext([leader, partner], walkable);
+        (made.context as { leaderRoute?: () => readonly GridPosition[] }).leaderRoute = () => route;
+        return { leader, partner, ...made };
+    }
+
+    it('follows his route past a dead end that points at him', () => {
+        // He is at (14,6), four tiles off and out of corridor sight; the
+        // step that only closes the distance is the spur's (13,3).
+        const route = leaderWalk.slice(0, leaderWalk.findIndex(t => t.x === 14 && t.y === 6));
+        const { partner, context } = leashed(spurBoard, { x: 14, y: 6 }, { x: 13, y: 2 }, route);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 14, y: 2 } });
+    });
+
+    it('walks the whole corridor behind him without entering the spur', () => {
+        const { leader, partner, context, grid } = leashed(spurBoard, { x: 6, y: 2 }, { x: 2, y: 2 }, []);
+        const route: GridPosition[] = [];
+        (context as { leaderRoute?: () => readonly GridPosition[] }).leaderRoute = () => route;
+        const visited: string[] = [];
+        for (const to of [...leaderWalk.slice(1), ...Array<GridPosition | null>(6).fill(null)]) {
+            if (to) {
+                extendLeaderRoute(route, leader.position);
+                grid.moveEntity(leader, { ...leader.position }, to);
+            }
+            const action = EnemyAI.decide(partner, context);
+            if (action.type === 'move') grid.moveEntity(partner, { ...partner.position }, action.targetPosition!);
+            visited.push(`${partner.position.x},${partner.position.y}`);
+        }
+        expect(visited.filter(k => spur.has(k))).toEqual([]);
+        expect(chebyshev(partner.position, leader.position)).toBe(1);
+    });
+
+    it('finds him by A* when it is off his route', () => {
+        // No route at all (a fresh floor, or he warped): the spur still loses.
+        const { partner, context } = leashed(spurBoard, { x: 14, y: 6 }, { x: 13, y: 2 }, []);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 14, y: 2 } });
+    });
+
+    it('cuts the loops he walked: the newest route tile in reach wins', () => {
+        // Open 6x6 room. He walked a loop around the partner and on east.
+        const room: string[] = [];
+        for (let x = 0; x < 12; x++) for (let y = 0; y < 6; y++) room.push(`${x},${y}`);
+        const route = [
+            { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 },
+            { x: 2, y: 3 }, { x: 2, y: 4 }, { x: 3, y: 4 }, { x: 4, y: 4 }, { x: 5, y: 4 },
+            { x: 6, y: 4 }, { x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 },
+        ];
+        // In reach: (2,1) at index 1, (3,1) 2, (3,2) 3, (3,3) 4 and (2,3) 5.
+        const { partner, context } = leashed(room, { x: 10, y: 4 }, { x: 2, y: 2 }, route);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
+    });
+
+    it('leaves a partner that still has him in view to the old rule', () => {
+        // Open room, three tiles off: the diagonal toward him, not his route.
+        const room: string[] = [];
+        for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) room.push(`${x},${y}`);
+        const route = [{ x: 1, y: 4 }, { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 }];
+        const { partner, context } = leashed(room, { x: 4, y: 5 }, { x: 1, y: 2 }, route);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
+    });
+
+    it('does not move a partner told to wait there', () => {
+        const route = leaderWalk.slice(0, 18);
+        const { partner, context } = leashed(spurBoard, { x: 14, y: 6 }, { x: 13, y: 2 }, route);
+        (context as { getAllyTactic?: () => string }).getAllyTactic = () => 'wait-there';
+        expect(EnemyAI.decide(partner, context).type).toBe('wait');
     });
 });

@@ -130,6 +130,7 @@ function fixture(opts: FixtureOptions = {}) {
     const inputs = (opts.steps ?? []).map(
         (to): EntityAction => ({ type: 'move', direction: 'down', targetPosition: { ...to } }),
     );
+    let promptedTurn = -1;
     const leader = {
         id: 'player',
         speciesName: opts.species ?? 'Machop',
@@ -142,9 +143,13 @@ function fixture(opts: FixtureOptions = {}) {
         isAlly: false,
         statuses: [] as { type: string; turnsLeft: number }[],
         setConfusionRedirect: vi.fn(),
-        waitForAction: (_engine: unknown, movementOnly = false) => {
-            const here = opts.speed ? movementOnly : !movementOnly;
-            const next = here ? inputs.shift() : undefined;
+        waitForAction: () => {
+            // A step is each turn's FIRST action; at travel speed 2 that
+            // prompt is the speed sub-round's (#5790), and the normal
+            // round's after it waits.
+            const first = promptedTurn !== turns;
+            promptedTurn = turns;
+            const next = first ? inputs.shift() : undefined;
             return Promise.resolve<EntityAction>(next ?? { type: 'wait' });
         },
         executeAction: (action: EntityAction) => {

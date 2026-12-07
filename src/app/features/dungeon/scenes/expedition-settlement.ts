@@ -6,6 +6,7 @@ import { dungeonName, type DungeonDef, type DungeonNameTranslate } from '../../.
 import { pitName } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
 import { rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import type { DungeonEndCause, DungeonEndReason } from '../lib/turn-system/dungeon-turn.store';
 
 /**
  * The pure half of the dungeon's run-end settlement (`RETURN_TO_HUB` →
@@ -47,6 +48,26 @@ export function initialExpeditionResults(
         missionsCompleted: [],
     };
 }
+
+/**
+ * A raid the wind blew the team out of (doc 30 §1.3): a KICK, never a faint
+ * (owner, dec7 2026-12-06). The Kyogre raid's players lost a share of their
+ * Poké, a share of the bag and the run's locked Poké to the faint penalty,
+ * and the rest of the bag went to storage. The settlement takes it as a
+ * walk-out instead (`'escape'`): the bag comes home as a bag and the run's
+ * Poké is credited. A raid faint is still a collapse, and so is the wind
+ * anywhere but a raid, as in EoS.
+ */
+export function isRaidKick(
+    endReason: DungeonEndReason | null,
+    cause: DungeonEndCause | null,
+    isRaid: () => boolean,
+): boolean {
+    return endReason === 'defeat' && cause === 'wind' && isRaid();
+}
+
+/** The results heading for a raid kick: the wind's own line, never "Dungeon cleared!". */
+export const RAID_KICK_HEADING_KEY = 'story.dungeon.wind.blew-out';
 
 /** Victory money (doc 03 §1): proportional to the dungeon level (`BALANCE.clearMoneyPerDL`). */
 export function clearMoney(dungeonLevel: number): number {

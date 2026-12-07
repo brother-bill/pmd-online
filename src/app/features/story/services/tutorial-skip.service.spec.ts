@@ -241,7 +241,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
     it('queues actual full-bag/full-storage loose overflow and no quest items, then delivers once space opens', async () => {
         const h = await harness(), value = manifest({ members: [], goods: [{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }] });
         await h.save.setBag(Array.from({ length: await h.save.getBagCap() }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })));
-        await h.save.bankToStorage('reviver_seed', (await h.save.getStorageCaps()).kangaskhan);
+        await h.save.bankToStorage('power_band', (await h.save.getStorageCaps()).kangaskhan); // one space each: Power Bands do not stack
         expect(await h.core.begin(value)).toBe(true);
         expect((await h.store.queued()).map(row => [row.id, row.itemId, row.qty])).toEqual([[tutorialSkipGrantId(value.id, 'oran_berry'), 'oran_berry', 2]]);
         await h.save.removeFromBag('filler_0');
@@ -363,7 +363,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
     it('a real make-room decline held inside its ownership read cannot discard an owed grant after account retirement', async () => {
         const h = await harness(), value = manifest({ members: [], goods: [{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }] });
         await h.save.setBag(Array.from({ length: await h.save.getBagCap() }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 })));
-        await h.save.bankToStorage('reviver_seed', (await h.save.getStorageCaps()).kangaskhan);
+        await h.save.bankToStorage('power_band', (await h.save.getStorageCaps()).kangaskhan); // one space each: Power Bands do not stack
         expect(await h.core.begin(value)).toBe(true);
         const id = tutorialSkipGrantId(value.id, 'oran_berry'), gate = deferred(), entered = deferred();
         let armed = false;

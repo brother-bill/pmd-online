@@ -25,7 +25,10 @@ import { pushLogKeys } from '../../../../../testing/log-text';
  * Escape Orb was an item you never needed. The limit is what puts a price on
  * lingering, and it ends the run through the EXISTING collapse path — the
  * same `setEndReason('defeat')` + `stop()` a leader faint takes — so the
- * money/item cut, `settleCollapse` and SOS eligibility are unchanged.
+ * money/item cut, `settleCollapse` and SOS eligibility are unchanged. The
+ * one difference is the cause it carries, `'wind'`: a raid kicked out by it
+ * settles as a walk-out, never with the faint penalty (owner, dec7
+ * 2026-12-06; `raid-kick-settlement.spec.ts`).
  *
  * Everything here drives the SHARED half of the world phase, because that is
  * the floor's clock: in a party it ticks once per round on every client, so
@@ -43,6 +46,7 @@ function makeEngine(opts: { limit?: number; puppet?: boolean } = {}) {
     const messages: string[] = [];
     const banners: string[] = [];
     const endReasons: string[] = [];
+    const endCauses: (string | null)[] = [];
     let active = true;
     const store = {
         belly: () => 100,
@@ -57,7 +61,10 @@ function makeEngine(opts: { limit?: number; puppet?: boolean } = {}) {
         showFloorBanner: (key: string) => banners.push(key),
         syncEntities: () => undefined,
         setPhase: () => undefined,
-        setEndReason: (r: string) => endReasons.push(r),
+        setEndReason: (r: string, _fatal?: unknown, cause?: string | null) => {
+            endReasons.push(r);
+            endCauses.push(cause ?? null);
+        },
         endDungeon: () => (active = false),
     };
     const grid = new EntityGrid();
@@ -103,6 +110,7 @@ function makeEngine(opts: { limit?: number; puppet?: boolean } = {}) {
         messages,
         banners,
         endReasons,
+        endCauses,
         isActive: () => active,
         tick,
         stepFrom,
@@ -166,12 +174,14 @@ describe('floor turn limit — the three warnings (doc 30 §1.3)', () => {
 
 describe('floor turn limit — the eject is the EXISTING collapse', () => {
     it('ends the run as a defeat on the limit turn, and stops the engine', async () => {
-        const { engine, messages, endReasons, isActive, stepFrom } = makeEngine();
+        const { engine, messages, endReasons, endCauses, isActive, stepFrom } = makeEngine();
         await stepFrom(LIMIT - 1);
         expect(messages).toContain('story.dungeon.wind.blew-out');
         // 'defeat' IS the collapse: the scene's RETURN_TO_HUB branch reads it
         // as outcome 'collapse' (money/item cut, settleCollapse, SOS offer)
         expect(endReasons).toEqual(['defeat']);
+        // …marked as the wind's, which is how a raid tells a kick from a faint
+        expect(endCauses).toEqual(['wind']);
         expect(isActive()).toBe(false);
         expect((engine as never as { running: boolean }).running).toBe(false);
     });
@@ -287,12 +297,14 @@ describe('floor turn limit — multiplayer authority (doc 10 §2)', () => {
     });
 
     it('…and settles the same collapse when the host event arrives', async () => {
-        const { engine, messages, endReasons, isActive, stepFrom } = makeEngine({
+        const { engine, messages, endReasons, endCauses, isActive, stepFrom } = makeEngine({
             puppet: true,
         });
         await stepFrom(LIMIT - 1);
         engine.applyWindEject();
         expect(messages).toContain('story.dungeon.wind.blew-out');
+        // Every member of a party raid is kicked, never fainted, by it.
+        expect(endCauses).toEqual(['wind']);
         expect(endReasons).toEqual(['defeat']);
         expect(isActive()).toBe(false);
     });
