@@ -185,19 +185,19 @@ function computePMDDamage(
     // typeless regular attack, which then dealt 1).
     const named = (list: readonly string[] | undefined, single: string | undefined) =>
         list !== undefined || single !== undefined;
-    const heldByCalc = (abilities: readonly string[], isNamed: boolean) =>
-        calcAbility(calcAbilityOf(abilities) ?? (isNamed ? NO_CALC_ABILITY : undefined));
+    const heldByCalc = (abilities: readonly string[], isNamed: boolean, side: 'attacker' | 'defender') =>
+        calcAbility(calcAbilityOf(abilities, side) ?? (isNamed ? NO_CALC_ABILITY : undefined));
 
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: heldByCalc(attackerAbilities, named(context.attackerAbilities, context.attackerAbility)),
+        ability: heldByCalc(attackerAbilities, named(context.attackerAbilities, context.attackerAbility), 'attacker'),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: heldByCalc(defenderAbilities, named(context.defenderAbilities, context.defenderAbility)),
+        ability: heldByCalc(defenderAbilities, named(context.defenderAbilities, context.defenderAbility), 'defender'),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
     });
@@ -758,15 +758,48 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
 const NO_CALC_ABILITY = 'No Ability';
 
 /**
- * The one ability handed to @smogon/calc's Pokemon: the first in slot order
- * that the calc applies itself (a `smogonDamage` row not applied here, or
- * an ability the table does not list, whose damage effect only the calc
- * knows), else the first this file does not apply, else none. A body has two abilities at once, the calc's
- * Pokemon one, and no Explorers of Sky species holds two the calc applies
- * (`pmd-ability-effects.spec.ts` holds that).
+ * The calc abilities that act on ONE side of a hit only: the holder's own
+ * attacks, or the hits it takes. One the calc holds on the other side does
+ * nothing there. Anything not listed (Flower Gift, Levitate, an ability
+ * the table does not know) counts for both sides.
  */
-export function calcAbilityOf(abilities: readonly string[]): string | undefined {
-    return abilities.find(isCalcAbility) ?? abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)));
+const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
+    hugepower: 'attacker', purepower: 'attacker', hustle: 'attacker', adaptability: 'attacker',
+    download: 'attacker', technician: 'attacker', tintedlens: 'attacker', rivalry: 'attacker',
+    solarpower: 'attacker', defeatist: 'attacker',
+    thickfat: 'defender', filter: 'defender', solidrock: 'defender', heatproof: 'defender',
+};
+
+/**
+ * The one ability handed to @smogon/calc's Pokemon on `side` of a hit: the
+ * first in slot order that the calc applies itself (a `smogonDamage` row
+ * not applied here, or an ability the table does not list, whose damage
+ * effect only the calc knows) AND that acts on that side, else the first
+ * the calc applies, else the first this file does not apply, else none.
+ *
+ * A body has two abilities at once, the calc's Pokemon one, so the side
+ * decides which: Azumarill is Thick Fat and Huge Power, and the first in
+ * slot order alone handed its attacks Thick Fat, so Huge Power never
+ * doubled anything (player report, 2026-12-05). Two calc abilities on the
+ * SAME side still lose the second (Porygon-Z's Download behind
+ * Adaptability, Bronzong's Heatproof behind Levitate);
+ * `pmd-damage-abilities.spec.ts` lists every such species.
+ */
+export function calcAbilityOf(
+    abilities: readonly string[],
+    side?: 'attacker' | 'defender',
+): string | undefined {
+    const actsOnSide = (name: string) => !side || calcAbilityActsOn(name, side);
+    return (
+        abilities.find(name => isCalcAbility(name) && actsOnSide(name)) ??
+        abilities.find(isCalcAbility) ??
+        abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)))
+    );
+}
+
+/** Does this calc ability act on `side` of a hit (`CALC_ABILITY_SIDE`)? */
+export function calcAbilityActsOn(name: string, side: 'attacker' | 'defender'): boolean {
+    return (CALC_ABILITY_SIDE[normalizeAbility(name)] ?? side) === side;
 }
 
 /** An ability whose damage effect only @smogon/calc applies. */

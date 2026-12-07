@@ -55,6 +55,7 @@ function harness() {
             report: (results: CombatResult[]) => void): Promise<void>;
         buildReplicatedHits(results: CombatResult[]): ReplicatedHit[];
         defeatEntity(target: DungeonEntity): Promise<void>;
+        handleDefeatedEntities(results: CombatResult[], killer?: DungeonEntity): Promise<void>;
     };
     internal.ppTracker.initEntity(player.id, player.moves);
     return { engine, internal, player, enemy, grid, store };
@@ -194,7 +195,7 @@ describe('multi-hit animation and replication', () => {
         expect(rng).not.toHaveBeenCalled();
     });
 
-    it('keeps a Struggle KO in the host hit packet after the escort leaves the grid', () => {
+    it('keeps a Struggle KO in the host hit packet after the escort leaves the grid', async () => {
         const host = harness();
         const escort = entity('escort-daily-escort', false);
         escort.isAlly = true;
@@ -203,6 +204,8 @@ describe('multi-hit animation and replication', () => {
         host.grid.add(escort);
 
         const results = host.internal.applyStruggleDamage(host.enemy, { direction: 'right' });
+        // The KO leaves through the one defeat pipeline, as the enemy phase runs it.
+        await host.internal.handleDefeatedEntities(results, host.enemy);
         expect(host.grid.getById(escort.id)).toBeUndefined();
 
         expect(host.internal.buildReplicatedHits(results)).toEqual([

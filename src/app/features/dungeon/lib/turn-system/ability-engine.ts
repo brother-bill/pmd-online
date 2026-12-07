@@ -248,6 +248,15 @@ export function abilityCritBonus(attacker: DungeonEntity): number {
     return mechanicOf(attacker, 'critBoost')?.bonus ?? 0;
 }
 
+/**
+ * Merciless: the holder's hits on a poisoned target are always critical
+ * hits. The caller checks the poison (`isPoisoned`) and still draws the one
+ * crit roll, as Focus Energy's sure crit does.
+ */
+export function abilityCritsPoisoned(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'critOnPoisoned');
+}
+
 /** Anger Point — being crit slams the holder's Attack and Sp. Atk to max stage. */
 export function abilityMaxesOffenseOnCrit(defender: DungeonEntity): boolean {
     return !!mechanicOf(defender, 'critMaxOffense');

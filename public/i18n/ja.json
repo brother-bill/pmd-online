@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "この端末の時計が{{minutes}}分遅れています。",
         "fast": "この端末の時計が{{minutes}}分進んでいます。",
-        "fix": "時計がずれていると、パーティにつながらないことがあります。端末の日付と時刻の設定で「時刻を自動的に設定する」をオンにしてください(Windows: 設定 › 時刻と言語 › 日付と時刻 › 今すぐ同期)。"
+        "conflict": "上の時刻はゲームの時計に合わせているため、端末に表示される時刻と違うことがあります。",
+        "fix": "時計を直すには、端末の日付と時刻の設定で「時刻を自動的に設定する」をオンにしてください(Windows: 設定 › 時刻と言語 › 日付と時刻 › 今すぐ同期)。"
     },
     "connection_health": {
         "slow_title": "ゲームサーバーへの接続が遅くなっています。再試行中",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "まだ読み込み中です。サーバーへの接続が遅くなっています",
+        "host_failed": "まだ読み込み中です。ゲームのファイルを配信するサーバー {{host}} から応答がありません",
+        "host_hint": "インターネット接続自体は問題ないかもしれません。ネットワークのフィルターやファイアウォールがこのサーバーだけをブロックしているか、サーバーが停止している可能性があります。別のネットワークならつながるかもしれません。",
         "progress": "{{step}} {{percent}}%",
         "stuck": "いつもよりかなり時間がかかっています。",
         "retry": "再試行",
@@ -5499,6 +5502,12 @@
                 "conditions-none": "じょうたいいじょう なし",
                 "note": "Pingは この たんまつが なかまとの おうふくを はかった じかんです。すうびょうごとに はかりなおします。",
                 "host-note": "👑 ホストは この かいの しんぱんを している なかまです。まちに ホストは いません。",
+                "mesh": {
+                    "heading": "この たんまつと つながって いない なかま",
+                    "line": "{{via}}を とおして パーティに いますが、 まだ あなたとは つながって いません。 もういちど ためして います…",
+                    "gave-up": "{{via}}を とおして パーティに いますが、 この たんまつからは とどきません。 りゆうを しらべるため、 レポートを おくって ください。",
+                    "someone": "なかま"
+                },
                 "report": {
                     "copy": "せつぞくレポートをコピー",
                     "preparing": "レポートを じゅんびちゅう…",
@@ -5888,6 +5897,12 @@
                         "keyboard": "Shiftキー / B",
                         "label": "ダッシュ",
                         "touch": "B"
+                    },
+                    "mute": {
+                        "label": "ミュート",
+                        "keyboard": "Ctrl + M（Macは ⌘ Cmd + M）",
+                        "gamepad": "「そうさ設定を変える」でボタンを決めるまでなし",
+                        "touch": "ミュート中は、スピーカーのボタンをタップすると音がもどります"
                     }
                 },
                 "change": "そうさ設定を変える…",
@@ -5936,7 +5951,14 @@
                 "master": "マスター",
                 "music": "音楽",
                 "sfx": "効果音",
-                "title": "サウンド"
+                "title": "サウンド",
+                "mute": {
+                    "indicator": "ミュート中",
+                    "unmute": "ミュート中：音をもどす",
+                    "unmuteKey": "ミュート中：音をもどす（{{key}}）",
+                    "off": "ミュートしました",
+                    "on": "音をもどしました"
+                }
             },
             "navHint": "↑↓ 設定をえらぶ · ←→ 変更する",
             "video": {
@@ -6587,7 +6609,8 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "shortcut": "たなで {{key}}: {{action}}"
+                "shortcut": "たなで {{key}}: {{action}}",
+                "buyback_qty": "買いもどせる {{count}}"
             },
             "noArt": {
                 "marker": "えは まだ"
@@ -6742,12 +6765,14 @@
                 "workshop": "こうぼう",
                 "ground": "じめん",
                 "wardrobe": "アクセサリー",
-                "emotes": "エモート"
+                "emotes": "エモート",
+                "buyback": "買いもどす"
             },
             "list": {
                 "sell": "売れる どうぐ",
                 "shelf": "{{shelf}}の たな",
-                "stock": "{{shop}}の しなもの"
+                "stock": "{{shop}}の しなもの",
+                "buyback": "きょう ここで 売った どうぐ"
             },
             "emotes": {
                 "empty": "{{keeper}}「うちの エモートは ぜんぶ 買ってくれたね！ のこりは 道場や 池、きみの 庭で さがしてみて。」"
@@ -6756,7 +6781,9 @@
             "haggler": "{{keeper}}「お目が たかいね！ とくべつ価格だよ!」",
             "action": {
                 "buy_aria": "{{item}}を {{price}}ポケで 買う",
-                "sell_aria": "{{item}}を {{price}}ポケで 売る"
+                "sell_aria": "{{item}}を {{price}}ポケで 売る",
+                "buyback": "買いもどす",
+                "buyback_aria": "{{item}}を {{price}}ポケで 買いもどす"
             },
             "sell_empty": {
                 "tms": "売れる わざマシンが ない。",
@@ -6766,7 +6793,11 @@
             "notice": {
                 "bought": "{{item}}を 買った！",
                 "bought_bundle": "{{item}} ×{{count}}を 買った！",
-                "sold": "{{item}}を {{price}}ポケで 売った。"
+                "sold": "{{item}}を {{price}}ポケで 売った。",
+                "bought_back": "{{keeper}}「気が かわったの？ {{item}}を {{price}}ポケで かえすよ。」"
+            },
+            "buyback": {
+                "empty": "{{keeper}}「きょうは まだ なにも 売ってもらってないよ。さいごに 売った 5こは つぎの しいれまで とっておくから、ここで はらった ポケの 2ばいで 買いもどせるよ。」"
             }
         },
         "dungeon": {
@@ -7546,6 +7577,7 @@
                 "label": "新しい技を覚える",
                 "title": "{{move}}を覚えますか?",
                 "body": "{{species}}は{{move}}を覚えたがっていますが、すでに技を4つ覚えています。どの技を忘れますか?",
+                "body-home": "{{species}}は 試練の穴の外で すでに技を4つ覚えています。穴を出たあとも{{move}}を使えるように、どの技を忘れますか?",
                 "forget": "{{move}}を忘れる",
                 "forget-aria": "{{move}}を忘れて{{newMove}}を覚える",
                 "skip": "{{move}}を覚えない"
@@ -9219,7 +9251,8 @@
                 "dungeonMove3": "わざ3を使う",
                 "dungeonMove4": "わざ4を使う",
                 "dungeonMapWalk": "マップの地点まで歩く",
-                "bagSort": "バッグを整理する"
+                "bagSort": "バッグを整理する",
+                "audioMute": "すべての音をミュート／ミュート解除"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -17410,6 +17443,7 @@
                 "cannot-learn": "{{name}}は {{move}}を おぼえられない。",
                 "tm-replaced": "{{name}}は {{forgot}}を わすれて {{item}}で {{move}}を おぼえた！",
                 "tm-learned": "{{name}}は {{item}}で {{move}}を おぼえた！",
+                "tm-kept-home": "{{name}}は 試練の穴を でても {{move}}を わすれない！",
                 "stuck-in-bag": "{{item}}が バッグに くっついている！ はがれない。",
                 "not-held": "その どうぐは もっていない！",
                 "stuck-held": "{{item}}が {{name}}に くっついている！ はずれない。",
@@ -17930,6 +17964,7 @@
             "belly_aria_hungry": "おなか {{belly}}／{{max}}、すいてきた",
             "belly_aria_very_hungry": "おなか {{belly}}／{{max}}、とても へっている",
             "belly_aria_starving": "おなか {{belly}}／{{max}}、ぺこぺこ",
+            "vitals_aria": "HPと おなか",
             "ally_hp_aria": "{{name}}：HP {{hp}}／{{max}}",
             "conditions": "てんきと じょうたい",
             "weather": {
@@ -18044,12 +18079,7 @@
                 "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
-                "aria": "{{name}}（きみ）",
-                "exp": "けいけんち",
-                "exp_next": "つぎ",
-                "exp_max": "MAX",
-                "exp_aria": "けいけんち：Lv {{next}}まで あと{{remaining}}（{{percent}}%）",
-                "exp_top": "けいけんち：さいこうレベルに とうたつ"
+                "aria": "{{name}}（きみ）"
             },
             "level_up": {
                 "announce": "{{name}}は レベル {{level}}に あがった！ {{stats}}",
@@ -18870,6 +18900,7 @@
             },
             "locked_line": "未開放：{{reason}}",
             "more": "下につづく",
+            "more_pad": "下につづく：右スティックでスクロール",
             "pick": "リストから場所をえらぶと、そこで待っているものが見られます。",
             "subtitle": "{{region}} ・ {{band}}",
             "tile": {

@@ -216,7 +216,9 @@ export const STATUS_TABLE: WikiTable = {
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
         meta.immuneTypes.length > 0 ? `${meta.immuneTypes.join(', ')} types` : 'None',
         meta.bossBlocked
-            ? 'Never lands'
+            ? meta.bossFullDuration
+                ? 'Resisted as a rule, full length if it lands'
+                : 'Never lands'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
@@ -566,13 +568,14 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
 
 /**
  * Pokémon whose second damage ability the damage formula never reads: the
- * formula holds one main-series ability per Pokémon (`calcAbilityOf`), and
- * these hold two, so the first one wins. Named here because the page must not
- * load the damage code; `wiki.content.spec.ts` recomputes it from
+ * formula holds one main-series ability for the attacker and one for the
+ * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
+ * the SAME side, so the first one wins there. Azumarill's Thick Fat and Huge
+ * Power act on different sides and both count. Named here because the page
+ * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Huge Power', first: 'Thick Fat', species: ['Azurill', 'Marill', 'Azumarill'] },
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
     { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
@@ -1375,9 +1378,9 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -1785,7 +1788,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Sleep, the poisons, burn, paralysis, freeze and petrification are major: only one at a time. Everything else stacks.',
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
-                'Bosses take halved durations, and petrification and holds never land on them.',
+                'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
                 `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
@@ -1796,7 +1799,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
-                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
+                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. Bosses resist it as a rule, and a boss that does hear it counts down the same ${BALANCE.perishSongTurns} turns as any other foe, never a shorter count. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
             ] },
             { title: 'Not in this game', paragraphs: [
                 `${listAnd(UNMODELLED_STATUSES)} from Explorers of Sky are not here. Moves that cause them are withheld.`,
@@ -1826,7 +1829,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
-                `The damage formula reads one ability from the main series per Pokémon. A few have two, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
+                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
             ], note: `Not yet: Aggressor and Defender in damage, and ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
@@ -1953,9 +1956,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss.`,
+                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
             { title: 'What raises the recruit chance', paragraphs: [
@@ -2025,11 +2028,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
-                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
-                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
+                'Beat a shiny boss on a later visit to its dungeon: it always asks to join, unless you already have that boss, and it stays shiny.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -2038,7 +2042,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Keeping a shiny', bullets: [
                 'A recruited shiny stays shiny for good.',
                 'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
-                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+                'A boss beaten on its first clear never joins, so a shiny one there cannot be kept. Colosseum fighters never join either.',
             ], links: [
                 section('where-pokemon-live', 'Where each Pokémon lives'),
                 section('events', 'The weekly raid'),
@@ -2499,7 +2503,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 ...(IQ_COUNTS.statOnly > 0 ? [`${listAnd(Object.keys(IQ_SKILLS_STAT_ONLY))} change what the Status panel shows, but not damage.`] : []),
                 ...DAMAGE_ABILITY_UNREAD.length > 0
-                    ? [`A few Pokémon hold two abilities that change damage, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
+                    ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',

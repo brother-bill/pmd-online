@@ -98,10 +98,13 @@ export class MusicService {
         // Live-apply volume changes from the Audio settings sliders
         effect(() => {
             const volume = this.volume;
+            const silenced = this.settings.silenced();
             const level = this.audio && this.graph.volumeFor(this.audio);
             // A fade owns the level while it runs and lands on the value it
-            // reads at its start; stamping the slider on top would jump.
-            if (level && !level.fading) level.set(volume);
+            // reads at its start; stamping the slider on top would jump. A
+            // mute does not wait for it: a fade-in would land on the level
+            // from before the mute, and a fade-out cut short still stops.
+            if (level && (!level.fading || silenced)) level.set(volume);
         });
     }
 

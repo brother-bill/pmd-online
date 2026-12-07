@@ -29,6 +29,10 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
  * seconds in it names the step and its progress; thirty seconds in it adds
  * Try again (only when something is waiting to be retried), Reload and the
  * status page. It replaces `index.html`'s inline copy once Angular is up.
+ * When a boot file got no answer at all, the first line names the server it
+ * was asked of (`BootWatchService.failedHost`), with a line on what usually
+ * stands between a player and one server: a network filter, a firewall, or
+ * that server being down (Discord, 2026-12-05).
  *
  * It never takes focus and never blocks the boot underneath: `role="status"`,
  * so a screen reader hears it without losing its place, and the buttons are
@@ -52,13 +56,16 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
     template: `
         @if (visible()) {
         <div class="notice" role="status" data-nosnippet [attr.data-phase]="watch.phase()">
-            <p class="message">{{ t('boot_notice.slow') }}</p>
+            <p class="message">{{ message() }}</p>
+            @if (watch.failedHost()) {
+            <p class="host-hint">{{ t('boot_notice.host_hint') }}</p>
+            }
             <p class="step">{{ stepLine() }}</p>
             <lib-progress-bar
                 class="bar"
                 [mode]="watch.progress() === null ? 'indeterminate' : 'determinate'"
                 [value]="percent()"
-                [ariaLabel]="t('boot_notice.slow')" />
+                [ariaLabel]="message()" />
             @if (stuck()) {
             <p class="stuck">{{ t('boot_notice.stuck') }}</p>
             <div class="actions">
@@ -116,6 +123,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
                 color: var(--pmd-warn);
             }
 
+            .host-hint,
             .step,
             .stuck {
                 margin: 0 0 0.5em;
@@ -174,6 +182,11 @@ export class BootNoticeComponent {
         return phase === 'slow' || phase === 'stuck';
     });
     protected readonly stuck = computed(() => this.watch.phase() === 'stuck');
+    /** The slow line, or the server a boot file got no answer from when one did not. */
+    protected readonly message = computed(() => {
+        const host = this.watch.failedHost();
+        return host ? String(this.trans.instant('boot_notice.host_failed', { host })) : this.t('boot_notice.slow');
+    });
     protected readonly percent = computed(() => bootPercent(this.watch.progress() ?? 0));
     protected readonly stepLine = computed(() => {
         const step = this.t(this.watch.step());

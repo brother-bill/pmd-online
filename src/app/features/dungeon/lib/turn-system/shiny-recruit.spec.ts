@@ -1,0 +1,122 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed from the ONE shared factory.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
+import { EntityGrid } from './entity-grid';
+import { TurnEngine } from './turn-engine';
+import { createEntityStats } from './entity-stats-factory';
+
+/**
+ * A shiny always asks to join (owner, 2026-12-06, #5810): the wild recruit
+ * roll is skipped for a shiny, so dying and being rescued on the same seed
+ * is no longer how a shiny gets a second chance. The DRAW is still spent,
+ * so the gameplay stream after the KO is the one it always was.
+ */
+
+interface Candidate {
+    species: string;
+    level: number;
+    moves: string[];
+    position: { x: number; y: number };
+    shiny?: boolean;
+}
+
+function makeEngine() {
+    const store = {
+        floorNumber: () => 1,
+        turnNumber: () => 1,
+        belly: () => 100,
+        currentWeather: () => null,
+        inventory: () => [],
+        allyTactic: () => 'normal' as const,
+        addMessage: vi.fn(),
+        syncEntities: vi.fn(),
+        setPhase: vi.fn(),
+    };
+    const playerAdapter = {
+        id: 'player',
+        speciesName: 'Piplup',
+        pokemonId: '0393',
+        position: { x: 1, y: 1 },
+        direction: 'down' as const,
+        stats: createEntityStats('Piplup', 5),
+        moves: ['Tackle'],
+        isPlayer: true,
+        isAlly: true,
+    };
+    const engine = new TurnEngine(
+        store as never,
+        new EntityGrid(),
+        { getTileAt: () => ({ type: 1 }) } as never,
+        playerAdapter as never,
+        { getTileStateAt: () => null, isShopTileAt: () => false, getStairLocations: () => [] } as never,
+    );
+    const offered: Candidate[] = [];
+    const internals = engine as unknown as {
+        running: boolean;
+        onWildRecruit?: (c: Candidate) => Promise<'party' | 'storage' | null>;
+        tryWildRecruit(candidate: Candidate): Promise<void>;
+    };
+    internals.running = true;
+    internals.onWildRecruit = c => {
+        offered.push(c);
+        return Promise.resolve(null);
+    };
+    return { recruit: (c: Candidate) => internals.tryWildRecruit(c), offered, store };
+}
+
+/** Every draw is just under 1, so no chance below 100% passes; counts the draws. */
+function worstStream(): { draws: () => number } {
+    let n = 0;
+    setGameplayRng(() => {
+        n++;
+        return 1 - 2 ** -32;
+    });
+    return { draws: () => n };
+}
+
+const ZUBAT: Candidate = { species: 'Zubat', level: 5, moves: ['Tackle'], position: { x: 4, y: 1 } };
+
+describe('wild recruit: a shiny always asks (#5810)', () => {
+    afterEach(() => resetGameplayRng());
+
+    it('a plain wild on the worst draw does not ask', async () => {
+        const { recruit, offered } = makeEngine();
+        const stream = worstStream();
+        await recruit(ZUBAT);
+        expect(offered).toEqual([]);
+        expect(stream.draws()).toBe(1);
+    });
+
+    it('a shiny on the same draw asks, with the shiny line, and spends the same one draw', async () => {
+        const { recruit, offered, store } = makeEngine();
+        const stream = worstStream();
+        await recruit({ ...ZUBAT, shiny: true });
+        expect(offered.map(c => c.species)).toEqual(['Zubat']);
+        expect(offered[0].shiny).toBe(true);
+        expect(stream.draws()).toBe(1);
+        const keys = store.addMessage.mock.calls.map(call => (call[0] as { key?: string }).key ?? call[0]);
+        expect(keys).toContain('dungeon.log.recruit.offer-shiny');
+    });
+
+    it('a shiny of a species whose chance is zero still asks', async () => {
+        const crobat: Candidate = { species: 'Crobat', level: 40, moves: ['Tackle'], position: { x: 4, y: 1 } };
+        // An evolved form starts below zero: a Lv 5 leader with no bonus is
+        // refused even on the best draw, so the chance here is 0
+        const plain = makeEngine();
+        setGameplayRng(() => 0);
+        await plain.recruit(crobat);
+        expect(plain.offered).toEqual([]);
+
+        const shiny = makeEngine();
+        worstStream();
+        await shiny.recruit({ ...crobat, shiny: true });
+        expect(shiny.offered.map(c => c.species)).toEqual(['Crobat']);
+    });
+});

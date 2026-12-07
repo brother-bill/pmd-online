@@ -789,6 +789,20 @@ export const BALANCE = {
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
     /**
+     * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
+     * every member tells its links which members it is linked to every
+     * `partyMeshAnnounceMs` (and at once on a change), and a report older
+     * than `partyMeshReportTtlMs` (three missed) no longer counts. A member
+     * a teammate reaches and this client does not is a gap, retried every
+     * `partyMeshRetryAfterMs` up to `partyMeshRetryLimit` times (an ICE
+     * restart, then a fresh pairing), after which it stays shown. The gap
+     * between steps outlasts a restart (`partyIceRestartTimeoutMs`).
+     */
+    partyMeshAnnounceMs: 10_000,
+    partyMeshReportTtlMs: 30_000,
+    partyMeshRetryAfterMs: 30_000,
+    partyMeshRetryLimit: 3,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).
@@ -2518,8 +2532,9 @@ export const BALANCE = {
      * every spawn path (the opening spawn, a reinforcement, a trap summon);
      * story-dungeon bosses roll per boss on the floor from the run seed
      * (identical on every party member's screen). Pit trial and weekly raid
-     * bosses are always shiny. A recruited wild shiny keeps its coat (roster
-     * `shiny`); a boss that later joins comes in its usual colors.
+     * bosses are always shiny. A shiny always asks to join, a wild one the
+     * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
+     * #5810), and keeps its coat (roster `shiny`).
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
@@ -5147,6 +5162,22 @@ export const BALANCE = {
     dialogScrollLineFraction: 0.15,
     dialogScrollPageFraction: 0.9,
     /**
+     * The right stick held up or down over the Set Out gate's detail (a
+     * quest's levels, wildlife and drops; Discord dec7): one line
+     * (`dialogScrollLineFraction`) per step, the first repeat after
+     * `delayMs` and then one every `intervalMs`, about two screens of text
+     * a second. Quicker than a menu's repeat (250 ms): it is reading, not
+     * picking a row.
+     */
+    setOutDetailStickRepeat: { delayMs: 220, intervalMs: 70 },
+    /**
+     * How far past its dead zone (0..1 of the throw) the touch stick has to
+     * go on a dungeon floor before it sits on a notch and a step is taken
+     * (`snapStickToNotch`). The same 0.3 `padDirection` asks of each axis,
+     * so a straight push steps exactly where it did before the notches.
+     */
+    touchStickNotchEngage: 0.3,
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row
@@ -7159,6 +7190,18 @@ export const BALANCE = {
         /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
         qty: 1,
     },
+    /**
+     * Buying back what you sold by mistake (ticket #5802; owner, dec7 review
+     * 2026-12-06: "Kecleon keeps the player's last 5 sold items until the
+     * next daily restock; buy back at 2x the price he paid"). Read by
+     * `shop-buyback.ts` and the shop dialog's Buy back tab.
+     */
+    shopBuyback: {
+        /** Copies each counter keeps for buying back: the last ones sold that day. */
+        keep: 5,
+        /** The buyback price over what the counter paid for the copy. */
+        markup: 2,
+    },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**
      * Every restaurant number, created whole by R1 so the later tickets read
@@ -8166,11 +8209,10 @@ export const DAILY = {
     clockResyncIntervalMs: 30 * 60_000,
     /**
      * How far this device's own clock may be from the server's before the
-     * game says so (`deviceClockSkew`, the clock notice in Settings and in
-     * Play Together; doc 52 §8). Two minutes: well above what a sync's round
-     * trip can mis-measure, and past the 60 s strfry relays allow an
-     * ephemeral signaling event, which is where an uncorrected clock first
-     * stops a party from pairing.
+     * game says so (`deviceClockSkew`, the clock notice in the save conflict
+     * dialog; doc 52 §8). Two minutes: well above what a sync's round trip
+     * can mis-measure, and a gap a player can see between the dialog's Last
+     * played times and the clock on their own screen.
      */
     deviceClockSkewNoticeMs: 2 * 60_000,
 } as const;
