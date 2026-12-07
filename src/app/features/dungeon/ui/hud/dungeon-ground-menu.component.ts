@@ -73,6 +73,7 @@ import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.d
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
+import { PEER_MEMBER_PREFIX, peerMemberId } from './party-member-id';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -176,9 +177,6 @@ const PAD_ACTIONS = {
     /** The Items page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
     SORT: 'dungeonGroundMenuSort',
 } as const;
-
-/** A Party row for an online teammate: `peer:` + their presence peer id. */
-const PEER_MEMBER_PREFIX = 'peer:';
 
 /** A row of the party-member submenu (`memberActions`). */
 type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
@@ -1427,6 +1425,39 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * A row of the party panel (Discord idea, owner 2026-12-06): the
+     * leader's row, an ally's card or an online teammate's, by click, tap,
+     * or Enter / Space / Ⓐ on it in HUD focus mode. It opens that member's
+     * own page of Party (`memberActions`: Status, Tactics, Moves, the leader
+     * switch, Take), the SAME page Menu, Party and the member reach, so a
+     * row can never offer something the menu does not.
+     *
+     * Like a quick slot's list it opens with nothing under it: Back closes
+     * the menu to the floor, not to the Party list the player never saw,
+     * and runs `returnFocus`, which the overlay passes when the row held
+     * focus (WCAG 2.4.3). Its own subpages (Tactics, Moves) still back out
+     * to it. Like the menu it opens only on the player's turn, and a
+     * member the menu does not list (gone since the panel drew) opens
+     * nothing.
+     */
+    openMemberFromHud(memberId: string, { returnFocus }: { returnFocus?: () => void } = {}): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (!this.partyMembers().some(member => member.id === memberId)) return;
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return;
+        } else {
+            this.returnStack.length = 0;
+        }
+        this.holdPadConfirmThisPress();
+        this.pendingMemberId.set(memberId);
+        this.menuState.set('party-member');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+        this.quickReturn = returnFocus ?? null;
+    }
+
+    /**
      * Where focus goes when the player backs out of a page a quick slot
      * opened (`activateQuickSlot`); null once anything else closes the menu.
      */
@@ -1867,7 +1898,7 @@ export class DungeonGroundMenuComponent {
             for (const peer of this.session.peers()) {
                 const label = `${peer.name} (${peer.species})`;
                 rows.push({
-                    id: `${PEER_MEMBER_PREFIX}${peer.peerId}`,
+                    id: peerMemberId(peer.peerId),
                     name: peer.name,
                     label,
                     fact: this.t('dungeon.hud.party.online'),

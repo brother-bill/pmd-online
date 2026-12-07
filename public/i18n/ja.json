@@ -18065,7 +18065,8 @@
             "party": {
                 "online": "オンライン",
                 "status": "ステータス",
-                "status_hint": "この なかまの のうりょく、わざ、じょうたい。"
+                "status_hint": "この なかまの のうりょく、わざ、じょうたい。",
+                "open_menu": "{{name}}の メニューを ひらく"
             },
             "requests": {
                 "aria": "いらい",

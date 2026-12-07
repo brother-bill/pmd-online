@@ -18065,7 +18065,8 @@
             "party": {
                 "online": "En línea",
                 "status": "Estado",
-                "status_hint": "Características, movimientos y estados de este miembro."
+                "status_hint": "Características, movimientos y estados de este miembro.",
+                "open_menu": "Abrir el menú de {{name}}"
             },
             "requests": {
                 "aria": "Encargos",
