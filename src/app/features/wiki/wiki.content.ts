@@ -2089,7 +2089,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ] },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',
-                'Everyone near a fight gets the full reward for it.',
+                `Everyone near a fight gets the full reward for it: anyone within ${DANGER_RANGE_TILES} tiles of the foe while it stood, and anyone who helped from farther away by lowering its stats, giving it a status, or healing or boosting a teammate fighting it.`,
                 'Items are first come, first served. Losing a race costs nothing.',
                 'If the host leaves, another player takes over.',
             ] },

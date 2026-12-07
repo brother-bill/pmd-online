@@ -1075,6 +1075,10 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // Grouping is a nicety: a bad index drops the field, never the hit.
         // `groupHitLogs` checks it against the event's log once all are read.
         const logTo = withLog ? optional(entry['logTo'], v => int(v, 0, MAX_LOG_LINES)) : undefined;
+        // The supporters' EXP share: only `true` means anything, and only on
+        // a logged event (an actor's own action). Anything else drops the
+        // field, never the hit.
+        const support = withLog && entry['support'] === true;
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1083,12 +1087,13 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support'> = {};
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
         if (cured !== undefined) outcome.cured = cured;
         if (levelAfter !== undefined) outcome.levelAfter = levelAfter;
         if (typeof logTo === 'number') outcome.logTo = logTo;
+        if (support) outcome.support = true;
         return {
             targetPeerId: targetPeerId ?? undefined,
             targetEnemyId: targetEnemyId ?? undefined,

@@ -622,7 +622,8 @@ export function participantsFor(state: FloorSimState, enemyId: string): string[]
 
 /**
  * The roster a defeat pays, as the HOST sees it: everyone who was ever in
- * combat range of this enemy, plus whoever landed the kill. The killer is
+ * combat range of this enemy or supported its fight from afar
+ * (`trackSupport`), plus whoever landed the kill. The killer is
  * unioned in unconditionally — a ranged finisher from outside the radius,
  * or a kill on an enemy whose live ledger this host never accumulated (a
  * mid-floor migration), still paid the one client that is certain to have
@@ -670,9 +671,68 @@ function trackParticipation(
     for (const [enemyId, enemy] of enemies) {
         for (const peer of peers) {
             if (chebyshev(enemy.pos, peer.pos) > DANGER_RANGE_TILES) continue;
-            const prev = ledger?.[enemyId] ?? [];
-            if (prev.includes(peer.peerId)) continue;
-            ledger = { ...(ledger ?? {}), [enemyId]: [...prev, peer.peerId] };
+            ledger = joinFight(ledger, enemyId, peer.peerId);
+        }
+    }
+    if (ledger === state.enemyParticipants) return state;
+    return { ...state, enemyParticipants: ledger };
+}
+
+/** `peerId` added to `enemyId`'s EXP roster; the same ledger when already in it. */
+function joinFight(
+    ledger: FloorSimState['enemyParticipants'],
+    enemyId: string,
+    peerId: string,
+): FloorSimState['enemyParticipants'] {
+    const prev = ledger?.[enemyId] ?? [];
+    if (prev.includes(peerId)) return ledger;
+    return { ...(ledger ?? {}), [enemyId]: [...prev, peerId] };
+}
+
+/** An enemy still standing whose fight can still be joined. */
+function isLiveEnemy(state: FloorSimState, enemyId: string): boolean {
+    const enemy = state.enemies?.[enemyId];
+    return enemy !== undefined && enemy.hp !== 0 && !state.defeatedEnemies.includes(enemyId);
+}
+
+/**
+ * The supporters' EXP share (owner 2026-12-06): an action whose hits HELPED
+ * (`ReplicatedHit.support`) puts its actor in the EXP roster at ANY range,
+ * where `trackParticipation` only adds whoever stands within
+ * `DANGER_RANGE_TILES`.
+ * - Lowering an enemy's stats or giving it an affliction joins THAT enemy's
+ *   fight.
+ * - Healing, curing or buffing another player (a move, or a supportive
+ *   item thrown at them) joins the fight of every enemy that player is in
+ *   range of right now. A teammate nowhere near an
+ *   enemy is in no fight, so topping them up between rooms earns nothing.
+ *
+ * The killer still gets the kill on top (`defeatRoster`), and the award
+ * stays whole for everyone on the roster (`BALANCE.multiplayerXpShare`).
+ * Returns the same state object when nothing was added.
+ */
+function trackSupport(
+    state: FloorSimState,
+    actorId: string,
+    hits: readonly ReplicatedHit[],
+): FloorSimState {
+    if (!state.peers[actorId] || !hits.some(hit => hit.support && !hit.miss)) return state;
+    let ledger = state.enemyParticipants;
+    for (const hit of hits) {
+        if (!hit.support || hit.miss) continue;
+        if (hit.targetEnemyId !== undefined) {
+            if (isLiveEnemy(state, hit.targetEnemyId)) {
+                ledger = joinFight(ledger, hit.targetEnemyId, actorId);
+            }
+            continue;
+        }
+        const helped = hit.targetPeerId === undefined ? undefined : state.peers[hit.targetPeerId];
+        if (!helped || helped.peerId === actorId) continue;
+        if (isDowned(state, helped.peerId) || isAtStairs(state, helped.peerId)) continue;
+        for (const [enemyId, enemy] of Object.entries(state.enemies ?? {})) {
+            if (enemy.pos.x < 0 || !isLiveEnemy(state, enemyId)) continue;
+            if (chebyshev(enemy.pos, helped.pos) > DANGER_RANGE_TILES) continue;
+            ledger = joinFight(ledger, enemyId, actorId);
         }
     }
     if (ledger === state.enemyParticipants) return state;
@@ -1157,12 +1217,22 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         // `peerWaited` it replaces would have spent it — a follow-up swing
         // of a turn already spent, like `peerActed`'s, spends nothing.
         case 'strikeResolved': {
-            const hit = applyHitsHp(next, body.strikes.flatMap(strike => strike.hits));
+            const hits = body.strikes.flatMap(strike => strike.hits);
+            const hit = trackSupport(applyHitsHp(next, hits), body.peerId, hits);
             return body.followUp ? hit : spendAction(hit, body.peerId, body.spd);
         }
 
-        case 'itemUsed':
-            return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd);
+        case 'itemUsed': {
+            const hits = body.hits ?? [];
+            return spendAction(trackSupport(applyHitsHp(next, hits), body.peerId, hits), body.peerId, body.spd);
+        }
+
+        // A supportive item thrown at a teammate (a berry, a heal seed, doc
+        // 06 §3.6): only `isSupportiveEffect` items are sent this way, and
+        // their owner applies the effect. For the EXP ledger it is a heal on
+        // that teammate, the same as a healing move would be.
+        case 'peerItemApplied':
+            return trackSupport(next, body.byPeerId, [{ targetPeerId: body.targetPeerId, damage: 0, support: true }]);
 
         case 'scenePhase': {
             const scene = advanceScene(next.scene, {

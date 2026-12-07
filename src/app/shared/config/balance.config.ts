@@ -1097,8 +1097,11 @@ export const BALANCE = {
      * final blow was paid at all).
      *
      * Who is paid is NOT a knob: every peer who was in combat range of that
-     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
-     * who never came near it. This is only the AMOUNT each of them gets:
+     * enemy while it lived (`FloorSimState.enemyParticipants`), every peer
+     * who supported its fight from any range (lowered its stats or
+     * afflicted it, or healed, cured or buffed a teammate standing in range
+     * of it: `ReplicatedHit.support`, owner 2026-12-06), and nobody else.
+     * This is only the AMOUNT each of them gets:
      *
      * - 'full'  — PMD canon, and the default: every participant's team is
      *   paid the whole award, exactly as if they had landed the kill
