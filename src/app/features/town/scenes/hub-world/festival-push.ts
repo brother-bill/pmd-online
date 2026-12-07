@@ -16,6 +16,8 @@
  * (`FESTIVAL_PUSH_CHOICE_ID`), so a reload is not a "first entry" again.
  */
 
+import { JIRACHI_FESTIVAL_DAY, jirachiFestivalDue } from '../../../story/lib/jirachi-week';
+
 /**
  * Where the game day of the last push is kept (`StoryStateService.getChoice`
  * / `setChoiceOwned`). Under `act2-` so a scoped story reset of Act 2 drops
@@ -24,7 +26,7 @@
 export const FESTIVAL_PUSH_CHOICE_ID = 'act2-festival-pushed-on';
 
 /** The day of Jirachi's Week the push is for: the Lantern Festival at the Landing. */
-export const FESTIVAL_DAY = 4;
+export const FESTIVAL_DAY = JIRACHI_FESTIVAL_DAY;
 
 /** What the push reads of the Week (`StoryDirectorService.jirachiWeek()`). */
 export interface FestivalWeek {
@@ -49,7 +51,7 @@ export interface FestivalPushInput {
 
 /** Day 4 is due right now: the Week's next day, and nothing to wait for. */
 export function festivalDue(week: FestivalWeek | null): boolean {
-    return week !== null && week.next === FESTIVAL_DAY && week.waiting === null;
+    return jirachiFestivalDue(week);
 }
 
 /** Push now? */

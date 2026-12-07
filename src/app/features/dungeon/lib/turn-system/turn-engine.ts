@@ -147,9 +147,16 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import {
+    felledByRegularOnly,
+    MIXED_DAMAGE,
+    noteRegularHit,
+    type RegularOnlyMark,
+} from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatResult } from './combat-resolver';
+import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -281,6 +288,12 @@ export interface HostStrikeRequest {
     vfx: MoveVfxHit[];
     /** No swing played: the host rolls a confused leader's direction. */
     deferred: boolean;
+    /**
+     * The leader is out of PP and Struggles. `action` is then the regular
+     * attack, which is how the host resolves it; this tells the host it is
+     * still a move for EXP (owner 2026-12-07).
+     */
+    struggle?: boolean;
 }
 
 /** A strike on its way to the floor host (`onHostStrike`). */
@@ -683,6 +696,14 @@ export class TurnEngine implements TurnEngineContext {
      */
     xpParticipantCount?: (enemyId: string) => number;
     /**
+     * MP: was this enemy felled by regular attacks alone, by the floor
+     * host's ledger (`FloorSimState.enemyRegularOnly`)? Set on a party
+     * floor, where it replaces this engine's own ledger for our own kills:
+     * the host saw every teammate's strike, this engine only ours. Unset
+     * (solo) = this engine's ledger (`regularOnlyMarks`).
+     */
+    partyRegularOnlyKill?: (enemyId: string) => boolean;
+    /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
      * idle and watch) instead of collapsing the run. Revival: a teammate's
@@ -1019,6 +1040,12 @@ export class TurnEngine implements TurnEngineContext {
      * spent): the scene writes the moveset to the roster there and then.
      */
     onMoveTaught?: (entity: DungeonEntity) => void;
+
+    /**
+     * The roster's side of a TM taught to a run copy (the Pit), asked
+     * before the disc is spent (`TurnEngineContext.stageRosterTeach`).
+     */
+    onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
 
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
@@ -1389,6 +1416,7 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies = enemies;
         // Ids restart at `enemy-0` on a new floor: nothing ended there yet.
         this.endedEnemyStatuses.clear();
+        this.regularOnlyMarks.clear();
         // Enemy ids restart at `enemy-0` on every floor, so a tween chain
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
@@ -1860,40 +1888,16 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
-            // Fallen allies leave the field first — covers death paths that
-            // bypass handleDefeatedEntities (status ticks, traps).
-            // Remote-peer mirrors are exempt: their owner client resolves
-            // faints; a 0-HP mirror is a downed teammate awaiting revive.
-            for (const ally of this.entityGrid.getAllAllies()) {
-                if (ally.stats.hp <= 0 && !ally.isRemotePeer) {
-                    this.addMessage(FAINTED, { name: who(ally) });
-                    if (ally.playFaint) await this.tracked(`faint:${ally.id}`, ally.playFaint());
-                    this.removeEntity(ally);
-                }
-            }
+            // Whatever the player phase left at 0 HP goes down before the
+            // enemies move (`settleFaints`: recoil, Destiny Bond, a blast).
+            // A last enemy felled off the combat path still ends the boss
+            // floor, through the removal's annihilation check.
+            if (!(await this.settleFaints())) break;
 
             // Enemy phase
             this.store.setPhase('enemy');
             this.atStage('enemy-phase');
             const enemies = this.getSortedEnemies();
-
-            // Remove dead enemies first (recoil/DoT kills that lingered at 0 HP)
-            let sweptEnemy = false;
-            for (let i = enemies.length - 1; i >= 0; i--) {
-                const enemy = enemies[i];
-                if (enemy.stats.hp <= 0) {
-                    this.entityGrid.remove(enemy);
-                    enemy.destroy();
-                    this.ppTracker.removeEntity(enemy.id);
-                    this.enemies = this.enemies.filter(e => e.id !== enemy.id);
-                    this.rallyRetaliators(enemy);
-                    enemies.splice(i, 1);
-                    sweptEnemy = true;
-                }
-            }
-            // A last enemy felled off the combat path (Counter/Aftermath/DoT)
-            // still has to end the boss floor.
-            if (sweptEnemy) this.checkAnnihilationVictory();
 
             if (this.isPuppet()) {
                 // MP non-host: enemies are replayed from host events — only
@@ -2013,6 +2017,11 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 this.store.setPhase('enemy');
             }
+            // A partner's blow can fell the LEADER (the Aftermath of the foe
+            // it knocked out, a Destiny Bond), and so can a trap the walk
+            // just sprang. With no enemy left to swing, nothing below would
+            // ever ask.
+            if (this.running && !(await this.settleFaints())) break;
 
             // Batch 2: Execute attackers sequentially (so damage/faint resolves in order)
             const attackers = enemyActions.filter(ea => ea.action.type === 'attack');
@@ -2063,8 +2072,8 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * One enemy's attack, from its swing to the faint cascade it may cause:
      * the normal round's attackers and a speed sub-round's (#5790) both
-     * come through here. False when the leader went down and the round
-     * stops (no cascade took over).
+     * come through here. False when the run ended (the leader went down
+     * and no cascade took over, or the last foe fell).
      */
     private async runEnemyAttack(enemy: DungeonEntity, action: EntityAction): Promise<boolean> {
         this.atStage(`enemy-attack:${enemy.id}`);
@@ -2092,6 +2101,7 @@ export class TurnEngine implements TurnEngineContext {
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
@@ -2111,12 +2121,10 @@ export class TurnEngine implements TurnEngineContext {
         // a round of combat. The pacing is the feature.
         if (!animationHandled) await this.awaitAnimation(animDone, 'enemy-attack');
 
-        // Check if player was defeated (faint cascade, doc 03 §4)
-        if (this.playerAdapter.stats.hp <= 0) {
-            const cascaded = await this.tracked('player-down', this.handlePlayerDown());
-            if (!cascaded) return false;
-        }
-        return true;
+        // Faint cascade (doc 03 §4): the leader, and whatever else this
+        // strike left at 0 HP off its targets (the attacker's own recoil,
+        // Rough Skin, a shared Destiny Bond).
+        return this.settleFaints();
     }
 
     /**
@@ -2884,6 +2892,7 @@ export class TurnEngine implements TurnEngineContext {
                             logLine(FAINTED, { name: who(enemy) }),
                             UNCREDITED_DEFEAT.status,
                         );
+                        if (!this.running) return false;
                     }
                 }
             }
@@ -2911,7 +2920,7 @@ export class TurnEngine implements TurnEngineContext {
             // (`applyPartyWeatherChip`, #5509): here a free-roamer standing
             // still bled on a teammate's rounds and never healed.
             const chip = BALANCE.damagingWeatherDamage;
-            for (const enemy of this.enemies) {
+            for (const enemy of [...this.enemies]) {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
@@ -2920,6 +2929,7 @@ export class TurnEngine implements TurnEngineContext {
                             logLine('dungeon.log.weather.fainted', { name: who(enemy), weather: weatherTick ?? '' }),
                             UNCREDITED_DEFEAT.weather,
                         );
+                        if (!this.running) return false;
                     }
                 }
             }
@@ -2936,6 +2946,11 @@ export class TurnEngine implements TurnEngineContext {
         // floor at turn 34 and something stirred two steps later, which is
         // what made reinforcements feel immediate instead of earned. PMD
         // gives each floor its own timer, so this does too.
+        //
+        // First, what the floor's clock felled with no faint of its own
+        // (Bad Dreams' flat damage; a blast a DoT faint set off has its own
+        // settle) goes down. A puppet's enemies are the host's to faint.
+        if (!this.isPuppet() && !(await this.settleFaints())) return false;
         this.turnsOnFloor++;
 
         // The floor's turn limit rides the same clock (doc 30 §1.3), and is
@@ -2990,9 +3005,11 @@ export class TurnEngine implements TurnEngineContext {
      *
      * It pays nobody, solo or party: `defeatedBy` is no entity of the
      * team's, so the scene reports it as `byPlayer: false` (an empty EXP
-     * roster), and no `defeatEntity` runs here, so there is no local EXP,
-     * recruit roll or Collector drop either. The removal still runs the
-     * annihilation check.
+     * roster), and `defeatEntity` runs with no killer, so there is no
+     * local EXP, recruit roll or Collector drop either. It is still the one
+     * defeat pipeline (Discord dec7): the holder's Aftermath goes off, and
+     * what the blast fells, the leader included, faints with it. The
+     * removal still runs the annihilation check.
      */
     private async faintOnFloorClock(
         enemy: DungeonEntity,
@@ -3002,8 +3019,7 @@ export class TurnEngine implements TurnEngineContext {
         enemy.stats.hp = 0;
         this.addMessage(line);
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: cause });
-        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-        this.removeEntity(enemy);
+        await this.defeatEntity(enemy);
     }
 
     /**
@@ -3266,6 +3282,9 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running) break;
             await this.tracked('speed-ally-attack', runAttack());
         }
+        // As the normal round: what the partners' blows and the walk's traps
+        // felled goes down before the foes swing (`settleFaints`).
+        if (this.running && !(await this.settleFaints())) return;
 
         this.store.setPhase('enemy');
         for (const { enemy, action } of enemyActions) {
@@ -3508,6 +3527,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const animDone = adapter.executeAction(playerAction, this);
         let action = playerAction;
+        let struggle = false;
         const moveName = playerAction.moveName;
         if (moveName) {
             const lockRefusal = this.lockRefusalKey(adapter, moveName);
@@ -3519,6 +3539,7 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
+                struggle = true;
                 refused = false;
             } else if (!playerAction.chargedRelease && !this.ppTracker.canUseMove(adapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
@@ -3548,6 +3569,7 @@ export class TurnEngine implements TurnEngineContext {
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
             vfx,
             deferred,
+            ...(struggle ? { struggle } : {}),
         });
         // Paid after the sheet left, so its PP is what the cast left: the
         // host repeats the move only when that was more than nothing.
@@ -3676,9 +3698,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.struggle', {
                     name: who(this.playerAdapter),
                 });
-                this.resolveMirrored(this.playerAdapter, playerAction, () =>
+                const struggleResults = this.resolveMirrored(this.playerAdapter, playerAction, () =>
                     this.applyStruggleDamage(this.playerAdapter, playerAction),
                 );
+                // Struggle is a move for EXP (owner 2026-12-07): what it hurt
+                // pays in full.
+                this.markMixedDamage(struggleResults);
+                await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, this.playerAdapter));
             } else if (
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
@@ -3904,8 +3930,11 @@ export class TurnEngine implements TurnEngineContext {
             remainingHp: Math.max(0, target.stats.hp),
         });
 
+        // A KO here is a combat blow's KO: the leader's seed first, then the
+        // faint line and report, and the caller runs the defeat pipeline
+        // (`handleDefeatedEntities`) — EXP, Aftermath, the faint, the removal.
         let targetDefeated = false;
-        if (target.stats.hp <= 0) {
+        if (target.stats.hp <= 0 && !this.tryReviverIntercept(target)) {
             target.stats.hp = 0;
             targetDefeated = true;
             this.addMessage(FAINTED, { name: who(target) });
@@ -3913,7 +3942,6 @@ export class TurnEngine implements TurnEngineContext {
                 entityId: target.id,
                 defeatedBy: attacker.id,
             });
-            this.removeEntity(target);
         }
 
         // Struggle recoil
@@ -4109,6 +4137,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.swapWalks = [];
                 throw error;
             }
+            this.noteStrikeForExp(attacker, action, results);
             const landed = this.areaHits.endStrike(results);
             this.emitParticleForCombat(
                 results,
@@ -4988,8 +5017,9 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Trap damage on one entity. Returns true when the LEADER went down and
-     * the run is over — the same contract handlePlayerDown has everywhere.
+     * Trap damage on one entity. Returns true when the run is over — the
+     * LEADER went down (the same contract handlePlayerDown has everywhere),
+     * or a body the trap felled took the leader or the last foe with it.
      * Enemy HP reconciles to the MP host through the usual ENTITY_DAMAGED /
      * ENTITY_DEFEATED reports, so a trap kill replicates like any other.
      */
@@ -5017,9 +5047,10 @@ export class TurnEngine implements TurnEngineContext {
         if (target.isPlayer) return !(await this.handlePlayerDown());
         this.addMessage(FAINTED, { name: who(target) });
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
-        if (target.playFaint) await this.tracked(`faint:${target.id}`, target.playFaint());
-        this.removeEntity(target);
-        return false;
+        // The one defeat pipeline: an ally's Reviver Seed prompt, the
+        // holder's Aftermath (which can fell the leader beside it).
+        await this.defeatEntity(target);
+        return !this.running;
     }
 
     /** Self-Destruct / Explosion: everything standing in the blast square. */
@@ -5253,6 +5284,7 @@ export class TurnEngine implements TurnEngineContext {
         // Solo, the faint ends the run, so nothing reads either afterwards.
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
+        this.regularOnlyMarks.delete(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
@@ -6092,6 +6124,8 @@ export class TurnEngine implements TurnEngineContext {
         opts: {
             say?: (key: string, params?: LogParams) => void;
             spares?: (entity: DungeonEntity) => boolean;
+            /** Collects every body the blast took to 0 HP, for the caller to faint. */
+            felled?: DungeonEntity[];
         } = {},
     ): number {
         if (!hasAbilityMechanic(defeated, 'faintExplode')) return 0;
@@ -6115,17 +6149,19 @@ export class TurnEngine implements TurnEngineContext {
             if (opts.spares?.(e)) continue;
             this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
             e.stats.hp = Math.max(0, e.stats.hp - dmg);
+            if (e.stats.hp <= 0) opts.felled?.push(e);
             hit = true;
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: e.id,
                 damage: dmg,
                 remainingHp: e.stats.hp,
             });
-            // An enemy the blast felled waits at 0 HP for the enemy phase's
-            // dead-sweep, which reports nothing: the defeat goes out here, so
-            // a party removes it through the ordered `enemyDefeated`. Nobody's
-            // kill, whoever held the ability: the sweep pays a solo player
-            // nothing for it, so the party's roster stays empty too.
+            // An enemy the blast felled faints through `defeatEntity`'s blast
+            // settle with no killer, which reports nothing: the defeat goes
+            // out here, so a party removes it through the ordered
+            // `enemyDefeated`. Nobody's kill, whoever held the ability: the
+            // settle pays a solo player nothing for it, so the party's
+            // roster stays empty too.
             if (e.stats.hp <= 0 && isEnemy(e) && !e.isDecoy) {
                 EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: e.id, defeatedBy: UNCREDITED_DEFEAT.aftermath });
             }
@@ -7479,6 +7515,7 @@ export class TurnEngine implements TurnEngineContext {
     reviveDownedPlayer(hp: number, opts: { refillBelly?: boolean } = {}): void {
         const adapter = this.playerAdapter;
         adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
+        this.leaderDownSettled = false;
         this.statusEngine.clearAll(adapter);
         if (opts.refillBelly) this.refillBellyOnRevive();
         // Any revive brings moves back too — a revived body with dry PP
@@ -7588,7 +7625,10 @@ export class TurnEngine implements TurnEngineContext {
     /** Full HP + status clear + the seed's PP restore (half or all). */
     private applyRevive(target: DungeonEntity, fullPp: boolean): void {
         target.stats.hp = target.stats.maxHp;
-        if (target.isPlayer) this.fatalDamage = null;
+        if (target.isPlayer) {
+            this.fatalDamage = null;
+            this.leaderDownSettled = false;
+        }
         this.statusEngine.clearAll(target);
         if (fullPp) {
             this.ppTracker.restoreAllPP(target.id);
@@ -8475,6 +8515,8 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            stageRosterTeach: (entity, move) =>
+                this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
     }
 
@@ -8536,6 +8578,70 @@ export class TurnEngine implements TurnEngineContext {
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
             await this.defeatEntity(defeated, killer, killingMove);
+        }
+    }
+
+    /**
+     * The one faint handler's sweep: every body still standing at 0 HP goes
+     * down through the pipeline its kind owns. The leader through
+     * `handlePlayerDown` (the seed, the spectator down, the end of the
+     * run), a local ally or a wild through `defeatEntity` (the ally's seed
+     * prompt, Aftermath, the faint, the removal, the annihilation check).
+     *
+     * For the faints nothing answered where they happened: an attacker
+     * felled by its own recoil, Rough Skin or Iron Barbs, a body that
+     * shared a Destiny Bond, the leader caught by the Aftermath of a foe a
+     * PARTNER felled. Each of those used to wait for whichever check came
+     * next, and a solo leader with no enemy left to swing at it met none:
+     * it stood in the dungeon at 0 HP, idling on the spectator branch of a
+     * party it was not in (Discord, 2026-12-06).
+     *
+     * Remote-peer mirrors are their owners' to faint. On a party floor a
+     * wild at 0 HP may be a teammate's KO whose ordered defeat has not
+     * reached us yet (doc 55 §1.3), and that report owns the body's faint,
+     * so it only leaves the board here, as before. Returns false when the
+     * run ended.
+     */
+    private async settleFaints(): Promise<boolean> {
+        if (this.playerAdapter.stats.hp <= 0) {
+            if (!(await this.tracked('player-down', this.handlePlayerDown()))) return false;
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (!this.running) return false;
+            if (ally.stats.hp > 0 || ally.isRemotePeer) continue;
+            ally.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(ally) });
+            await this.defeatEntity(ally);
+        }
+        const partyFloor = this.puppetEnemyPhase !== undefined;
+        for (const enemy of [...this.enemies]) {
+            if (!this.running) return false;
+            if (enemy.stats.hp > 0 || !this.enemies.includes(enemy)) continue;
+            enemy.stats.hp = 0;
+            if (partyFloor) this.removeEntity(enemy);
+            else await this.defeatEntity(enemy);
+        }
+        return this.running;
+    }
+
+    /**
+     * The bodies a fallen holder's Aftermath took down with it, down the
+     * same road as every other faint. The blast used to set their HP to 0
+     * and stop: a foe stood on at 0 HP until a sweep took it off without a
+     * faint, and the LEADER, felled by the foe it had just knocked out,
+     * fainted on screen and stayed in the dungeon.
+     */
+    private async settleBlastFaints(felled: readonly DungeonEntity[]): Promise<void> {
+        for (const body of felled) {
+            if (body.stats.hp > 0 || body.isRemotePeer) continue;
+            if (body === this.playerAdapter) {
+                await this.tracked('player-down', this.handlePlayerDown());
+                continue;
+            }
+            if (!this.running) return;
+            body.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(body) });
+            await this.defeatEntity(body);
         }
     }
 
@@ -8627,12 +8733,17 @@ export class TurnEngine implements TurnEngineContext {
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
-        this.applyAftermath(defeated);
+        const blasted: DungeonEntity[] = [];
+        this.applyAftermath(defeated, { felled: blasted });
 
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
         }
         this.removeEntity(defeated);
+        // What the blast felled goes down now, before the recruit roll: a
+        // solo leader who fell to it has ended the run, and the roll asks
+        // nothing of a run that is over.
+        await this.settleBlastFaints(blasted);
 
         // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
         // rolled after removal so the recruit can take the fallen tile
@@ -8684,7 +8795,11 @@ export class TurnEngine implements TurnEngineContext {
             // their leader's held item and their leader's IQ — nobody else's.
             this.leaderRecruitMods(),
         );
-        if (gameplayRng() >= chance) return;
+        // A shiny always asks (owner, 2026-12-06, #5810): no reroll by
+        // fainting and being rescued on the same seed. The draw is still
+        // spent, so the stream after a shiny KO is the one it always was.
+        const roll = gameplayRng();
+        if (!candidate.shiny && roll >= chance) return;
 
         this.addMessage(
             logLine(
@@ -8718,6 +8833,9 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /** The leader's current down has been settled (`handlePlayerDown`). */
+    private leaderDownSettled = false;
+
     /**
      * Leader faint (doc 03 §4, revised 2026-07-28).
      *
@@ -8733,10 +8851,19 @@ export class TurnEngine implements TurnEngineContext {
      * spawn tiles, mid-fight.
      *
      * Returns true when the run continues (seed intercept, or MP spectator).
+     *
+     * Settles a down ONCE. Every faint source may now ask (`settleFaints`
+     * after each phase, the attack turn's own check, the blast settle in
+     * `defeatEntity`), so a second ask about the same down answers what
+     * the first decided without saying it again: the run is over, or we
+     * lie as a spectator. A revive clears it (`applyRevive`,
+     * `reviveDownedPlayer`).
      */
     private async handlePlayerDown(): Promise<boolean> {
+        if (this.leaderDownSettled) return this.running;
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
 
+        this.leaderDownSettled = true;
         this.playerAdapter.stats.hp = 0;
         // Death leaves the board (owner report 2026-09-21). The combat
         // defeat pipeline already takes the body off the grid, but the
@@ -8765,15 +8892,78 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The regular-only EXP ledger for this floor's enemies, by id
+     * (`regular-only-exp.ts`, owner 2026-12-07): the HP the latest regular
+     * hit left each on while nothing else has hurt it, or `'mixed'`. Cleared
+     * with the roster (`setEnemies`) and per body as it leaves the board.
+     */
+    private readonly regularOnlyMarks = new Map<string, RegularOnlyMark>();
+
+    /**
+     * One resolved strike, for the regular-only ledger. A regular attack
+     * (no `moveName`) by the leader or a partner, an Extra or Quick Striker
+     * repeat of one included, notes each enemy it hurt; anything else that
+     * landed on an enemy (a move's damage, status or stages, an enemy's own
+     * swing at another) marks it mixed. A miss, a guard and a no-effect hit
+     * leave the mark as it was.
+     */
+    private noteStrikeForExp(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        results: readonly CombatResult[],
+    ): void {
+        const regular =
+            !action.moveName && (attacker.isPlayer || attacker.isAlly) && !attacker.isRemotePeer;
+        if (!regular) {
+            this.markMixedDamage(results);
+            return;
+        }
+        for (const result of results) {
+            if (!result.hit || result.damage <= 0 || !result.targetId) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target || !isEnemy(target)) continue;
+            this.regularOnlyMarks.set(
+                target.id,
+                noteRegularHit(
+                    this.regularOnlyMarks.get(target.id),
+                    result.damage,
+                    target.stats.hp,
+                    target.stats.maxHp,
+                ),
+            );
+        }
+    }
+
+    /** Every enemy these results LANDED on is no longer regular-only. */
+    private markMixedDamage(results: readonly CombatResult[]): void {
+        for (const result of results) {
+            if (!result.targetId || !landedOnTarget(result)) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (target && isEnemy(target)) this.regularOnlyMarks.set(target.id, MIXED_DAMAGE);
+        }
+    }
+
+    /**
+     * Was `defeated` felled by regular attacks alone? On a party floor the
+     * floor host's ledger says (`partyRegularOnlyKill`); alone, ours.
+     */
+    private felledByRegularOnly(defeated: DungeonEntity): boolean {
+        if (this.partyRegularOnlyKill) return this.partyRegularOnlyKill(defeated.id);
+        return felledByRegularOnly(this.regularOnlyMarks.get(defeated.id));
+    }
+
+    /**
      * XP on OUR kill, EoS's share rule: every member of the team takes the
-     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5).
-     * Level-ups recompute stats and learn level-up moves.
+     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5) —
+     * `BALANCE.regularOnlyExpScale` of it for a foe regular attacks alone
+     * felled. Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
             { speciesName: defeated.speciesName, level: defeated.stats.level },
             this.xpParticipantCount?.(defeated.id) ?? 1,
+            this.felledByRegularOnly(defeated),
         );
     }
 
@@ -8787,23 +8977,29 @@ export class TurnEngine implements TurnEngineContext {
      * the stat gains, the level-up line and the fanfare are the real ones.
      *
      * Our team is paid exactly as on a local kill: every member the whole
-     * award (EoS's rule, doc 01 "EXP").
+     * award (EoS's rule, doc 01 "EXP"). `regularOnly` is the floor host's
+     * frozen verdict on the kill (`enemyDefeated.regularOnly`): true pays
+     * `BALANCE.regularOnlyExpScale` of it.
      */
     async awardSharedExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         if (!this.running) return;
-        await this.grantPartyExperience(defeated, participants);
+        await this.grantPartyExperience(defeated, participants, regularOnly);
     }
 
     /**
      * The one XP payout. `participants` is how many human teams the award is
-     * shared between — read only by BALANCE.multiplayerXpShare.
+     * shared between — read only by BALANCE.multiplayerXpShare. `regularOnly`:
+     * the foe fell to regular attacks alone, which pays
+     * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
@@ -8812,6 +9008,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
+        const scale = regularOnly ? BALANCE.regularOnlyExpScale : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
             // A body that is down earns nothing, including from a fight it
@@ -8836,7 +9033,7 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((total * xpMult) / shares));
+            const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;

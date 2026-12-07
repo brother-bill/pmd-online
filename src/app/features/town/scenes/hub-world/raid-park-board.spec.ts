@@ -139,7 +139,7 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         const said: string[][] = [];
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             raidSchedule: { resolve: async () => WEEK },
-            run: { startRaidRun: vi.fn(() => true), setResume: vi.fn() },
+            run: { startRaidRun: vi.fn(() => true), setResume: vi.fn(), rerollFloorContents: vi.fn(), contentsSalt: () => null },
             db: { clearRunState: async (id: string) => { cleared.push(id); } },
             save: {
                 bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
@@ -152,12 +152,15 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         });
         const launch = (state: PmdRunState) =>
             (HubWorldScene.prototype['launchFrozenRaid'] as (this: unknown, state: PmdRunState) => Promise<void>).call(hub, state);
-        return { hub: hub as Record<string, { startRaidRun?: unknown } & ReturnType<typeof vi.fn>>, cleared, banked, earned, said, launch };
+        const run = (hub as { run: { rerollFloorContents: ReturnType<typeof vi.fn> } }).run;
+        return { hub: hub as Record<string, { startRaidRun?: unknown } & ReturnType<typeof vi.fn>>, run, cleared, banked, earned, said, launch };
     }
 
     it('banks the bag and the Poké, retires the park, and says where they went', async () => {
-        const { cleared, banked, earned, said, launch } = raidHub();
+        const { run, cleared, banked, earned, said, launch } = raidHub();
         await launch(parkedRaid({ raidWeekKey: '2026-W48' }));
+        // Nothing resumes, so no visit rolls fresh items
+        expect(run.rerollFloorContents).not.toHaveBeenCalled();
         expect(banked).toEqual([
             { itemKey: 'oran-berry', qty: 4 },
             { itemKey: 'reviver-seed', qty: 1 },
@@ -174,11 +177,14 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
     });
 
     it("this week's park resumes, and nothing is banked", async () => {
-        const { hub, banked, cleared, launch } = raidHub();
+        const { hub, run, banked, cleared, launch } = raidHub();
         await launch(parkedRaid());
         expect(banked).toEqual([]);
         expect(cleared).toEqual([]);
         expect(hub['changeScene']).toHaveBeenCalledOnce();
+        // A resume rolls the parked floors' items and shiny coats again
+        // (`floor-contents.ts`, owner 2026-12-06)
+        expect(run.rerollFloorContents).toHaveBeenCalledOnce();
     });
 });
 

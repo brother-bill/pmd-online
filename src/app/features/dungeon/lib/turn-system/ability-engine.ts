@@ -248,6 +248,27 @@ export function abilityCritBonus(attacker: DungeonEntity): number {
     return mechanicOf(attacker, 'critBoost')?.bonus ?? 0;
 }
 
+/**
+ * Huge Power / Pure Power, working: the holder's physical hits roll for
+ * Explorers of Sky's Attack ×1.5 (`BALANCE.abilities.hugePowerChance`), which
+ * the damage calc applies when told it fired (`powerAbilityFired`).
+ */
+export function abilityRollsPower(attacker: DungeonEntity): boolean {
+    return activeAbilities(attacker).some(name => POWER_ABILITY_IDS.has(name.toLowerCase().replace(/[^a-z]/g, '')));
+}
+
+/** Huge Power and Pure Power, by the id pmd-damage reads them under. */
+const POWER_ABILITY_IDS: ReadonlySet<string> = new Set(['hugepower', 'purepower']);
+
+/**
+ * Merciless: the holder's hits on a poisoned target are always critical
+ * hits. The caller checks the poison (`isPoisoned`) and still draws the one
+ * crit roll, as Focus Energy's sure crit does.
+ */
+export function abilityCritsPoisoned(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'critOnPoisoned');
+}
+
 /** Anger Point — being crit slams the holder's Attack and Sp. Atk to max stage. */
 export function abilityMaxesOffenseOnCrit(defender: DungeonEntity): boolean {
     return !!mechanicOf(defender, 'critMaxOffense');

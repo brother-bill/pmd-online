@@ -91,12 +91,14 @@ export class TitleVideoService {
 
     constructor() {
         // The sliders move the film live, the way they move any BGM — but
-        // never during the fade-out, which owns the level while it runs.
+        // never during the fade-out, which owns the level while it runs,
+        // unless the game was muted: that cuts the fade-out short.
         effect(() => {
             const gain = filmGain(this.settings.musicGain());
+            const silenced = this.settings.silenced();
             if (!this.playing) return;
             const level = this.level();
-            if (level && !level.fading) level.set(gain);
+            if (level && (!level.fading || silenced)) level.set(gain);
         });
     }
 

@@ -104,6 +104,7 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
             animMs: 640,
         },
         { kind: 'strike', direction: 'down', sheet: {} },
+        { kind: 'strike', struggle: true, direction: 'down', sheet: {} },
         {
             kind: 'useItem',
             itemKey: 'oran_berry',
@@ -143,6 +144,8 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
         ['a sheet that is not a record', { kind: 'strike', direction: 'down', sheet: [] }],
         ['a direction that is not one of the eight', { kind: 'strike', direction: 'north', sheet: {} }],
         ['an empty move name', { kind: 'strike', moveName: '', direction: 'down', sheet: {} }],
+        ['Struggle beside a move name', { kind: 'strike', struggle: true, moveName: 'Ember', direction: 'down', sheet: {} }],
+        ['a Struggle flag that is not true', { kind: 'strike', struggle: 1, direction: 'down', sheet: {} }],
         ['a forged swing length', { kind: 'strike', direction: 'down', sheet: {}, animMs: 600_000 }],
         ['a throw without a valid combat sheet', { kind: 'throwItem', direction: 'down', itemKey: 'gravelerock', sheet: { gender: 'X' } }],
         ['a throw with an invalid direction', { kind: 'throwItem', direction: 'north', itemKey: 'gravelerock', sheet: {} }],
@@ -222,6 +225,19 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
             strikes: [],
             log: [],
         },
+        {
+            kind: 'strikeResolved',
+            peerId: 'aaa-host',
+            seq: 2,
+            moveName: 'Tackle',
+            regular: true,
+            direction: 'down',
+            at: { x: 1, y: 1 },
+            strikes: [],
+            log: [],
+        },
+        { kind: 'enemyDefeated', enemyId: 'enemy-3', byPeerId: 'bbb-peer', participants: ['bbb-peer'], regularOnly: true },
+        { kind: 'enemyDefeated', enemyId: 'enemy-4', byPeerId: 'bbb-peer', regularOnly: false },
         { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 41, reason: 'allowance' },
         { kind: 'strikeRefused', peerId: 'bbb-peer', seq: 42, reason: 'sheet' },
         {
@@ -505,6 +521,21 @@ describe('FloorSimState.combat in a snapshot', () => {
     it('refuses any other combat model', () => {
         expect(parseFloorSnapshot(wire({ ...base, combat: 'peer' }))).toBeNull();
         expect(parseFloorSnapshot(wire({ ...base, combat: true }))).toBeNull();
+    });
+});
+
+describe('FloorSimState.enemyRegularOnly in a snapshot (regular-only EXP)', () => {
+    const base = upsertPeer(initialFloorState(2, 'aaa-host'), 'aaa-host', { x: 5, y: 5 }, 0);
+
+    it('keeps an HP mark and a mixed one, and leaves an older snapshot without the field', () => {
+        const ledger = { 'enemy-0': 12, 'enemy-1': 'mixed' as const, 'enemy-2': 0 };
+        expect(parseFloorSnapshot(wire({ ...base, enemyRegularOnly: ledger }))?.enemyRegularOnly).toEqual(ledger);
+        expect('enemyRegularOnly' in parseFloorSnapshot(wire(base))!).toBe(false);
+    });
+
+    it('refuses a mark that is neither', () => {
+        expect(parseFloorSnapshot(wire({ ...base, enemyRegularOnly: { 'enemy-0': -1 } }))).toBeNull();
+        expect(parseFloorSnapshot(wire({ ...base, enemyRegularOnly: { 'enemy-0': 'half' } }))).toBeNull();
     });
 });
 

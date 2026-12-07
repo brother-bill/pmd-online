@@ -29,7 +29,7 @@ import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.compone
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import { DUNGEON_REGISTRY, dungeonName } from '../../../../../shared/config/dungeon-registry';
-import { BOARD } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
@@ -42,7 +42,7 @@ import {
     routeBeats,
     type RouteActState,
 } from '../../../../story/lib/campaigns/campaign-route';
-import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
+import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
@@ -130,6 +130,7 @@ import {
 } from '../carried-money-dialog/carried-money-dialog.component';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
+import { detailScrollStep } from './detail-scroll';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -157,6 +158,9 @@ export type SetOutView = 'list' | 'map';
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
 /** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
 const PAD_VISIT = 'pmdSetOutVisit';
+/** The right stick pushed up or down: scroll the detail (Discord dec7). */
+const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
+const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -165,7 +169,8 @@ const PAD_VISIT = 'pmdSetOutVisit';
  *
  * ```
  * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X;
- *     under it, the banner of a beat a real-time clock holds (`clockHeldNudge`)
+ *     under it, one banner line: the Lantern Festival while it is due, or else
+ *     the nudge of a beat a real-time clock holds (`clockHeldNudge`)
  * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
  * [Q] footer: setting out, Invite, Play Together, Back, Enter
  * ```
@@ -290,13 +295,16 @@ const PAD_VISIT = 'pmdSetOutVisit';
                     </p>
                 </lib-game-scroll-strip>
             </div>
-            <!-- The beat a real-time clock holds (doc 70 §15.3, the Long Walk
-                 waiting for dusk): the director's nudge, so the wait is on
+            <!-- One line at a time: the Lantern Festival while Jirachi's day 4
+                 is due (#5705), or else the beat a real-time clock holds (doc
+                 70 §15.3, the Long Walk waiting for dusk), so the wait is on
                  screen. The live region is always there and empty until the
-                 nudge arrives, so a screen reader hears it once, politely. -->
+                 line arrives, so a screen reader hears it once, politely. -->
             <div class="gate-nudge-live" pmdDialogHeader role="status" data-set-out-nudge-live>
-                @if (clockNudge(); as nudge) {
-                <p class="gate-nudge" data-set-out-nudge>{{ t(nudge.key, nudge.params) }}</p>
+                @if (bannerLine(); as nudge) {
+                <p class="gate-nudge" data-set-out-nudge [attr.data-set-out-festival]="nudge.festival ? '' : null">
+                    {{ t(nudge.key, nudge.params) }}
+                </p>
                 }
             </div>
 
@@ -487,7 +495,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                          detail scrolls. A fade and a word, decorative (the
                          region is announced as scrollable by its directive). -->
                     @if (detailMore()) {
-                    <span class="more" aria-hidden="true">{{ t('set_out.detail.more') }} ▾</span>
+                    <span class="more" aria-hidden="true">{{ detailMoreText() }} ▾</span>
                     }
                 </app-pmd-scroll-shell>
             </div>
@@ -1000,6 +1008,10 @@ export class SetOutDialogComponent {
     private readonly jirachiDay = signal(0);
     /** The week as the director reads it (why the next day waits), for the event panel. */
     private readonly jirachiWeek = signal<JirachiWeekState | null>(null);
+    /** The director has answered for the week (or failed to): the banner waits for it. */
+    private readonly jirachiWeekRead = signal(false);
+    /** Day 4, the Lantern Festival, is due right now: the banner and the Events row name the Landing. */
+    private readonly festivalDue = computed(() => jirachiFestivalDue(this.jirachiWeek()));
     /** Sky Tower's story is done: Jirachi's last day needs it. */
     private readonly skyTowerDone = signal(false);
     /**
@@ -1027,6 +1039,22 @@ export class SetOutDialogComponent {
     protected readonly storyNotice = signal('');
     /** The nudge of a beat its real-time clock holds (the gate's banner), or null. */
     protected readonly clockNudge = signal<{ key: string; params: Record<string, string> } | null>(null);
+    /**
+     * The banner's one line (#5705): the Lantern Festival while it is due,
+     * otherwise the clock-held nudge. Day 4's own nudge is clock-held, so it
+     * shows only before the festival is due and the two never meet; another
+     * held beat's nudge gives way to the festival, which can be played now.
+     * Nothing shows until the week has been read, so the live region gets
+     * its line once rather than a nudge and then the festival over it.
+     */
+    protected readonly bannerLine = computed<{ key: string; params: Record<string, string | number>; festival: boolean } | null>(() => {
+        if (!this.jirachiWeekRead()) return null;
+        if (this.festivalDue()) {
+            return { key: 'set_out.festival_due', params: { day: JIRACHI_FESTIVAL_DAY, total: JIRACHI_WEEK_LENGTH }, festival: true };
+        }
+        const nudge = this.clockNudge();
+        return nudge ? { ...nudge, festival: false } : null;
+    });
     /** The detail overflows below what is shown (the "More below" cue). */
     protected readonly detailMore = signal(false);
 
@@ -1084,6 +1112,7 @@ export class SetOutDialogComponent {
             gameDay: this.serverClock.gameDay(),
             jirachiDay: this.jirachiDay(),
             jirachiWeekLength: JIRACHI_WEEK_LENGTH,
+            jirachiFestivalDue: this.festivalDue(),
         }),
     );
 
@@ -1530,6 +1559,7 @@ export class SetOutDialogComponent {
             length: JIRACHI_WEEK_LENGTH,
             // Unknown (the director has not answered): no countdown rather than a wrong one.
             waiting: week ? week.waiting : 'act-not-started',
+            clearBringsForward: week?.clearBringsForward ?? false,
             skyTowerDone: this.skyTowerDone(),
         });
     });
@@ -1551,6 +1581,15 @@ export class SetOutDialogComponent {
         const row = this.selectedItem()?.row;
         return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
     });
+
+    /**
+     * The "More below" cue, and on a pad how to get there (Discord dec7:
+     * "nothing shows how"): the right stick (`bindDetailScrollPad`). Read at
+     * render so a language switch re-reads it.
+     */
+    protected detailMoreText(): string {
+        return this.t(this.inputDevice.device() === 'gamepad' ? 'set_out.detail.more_pad' : 'set_out.detail.more');
+    }
 
     protected readonly visitPadHint = computed(() =>
         this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
@@ -1659,6 +1698,7 @@ export class SetOutDialogComponent {
 
         this.bindPlayTogetherPad();
         this.bindVisitPad();
+        this.bindDetailScrollPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
     }
@@ -2017,6 +2057,32 @@ export class SetOutDialogComponent {
     }
 
     /**
+     * The right stick scrolls the detail, up or down a line a step and
+     * repeating while held (`BALANCE.setOutDetailStickRepeat`), while this
+     * gate is what the pad drives (Discord dec7: a pad player could not read
+     * a quest's levels and drops below the fold). The cursor stays on the
+     * row being read; the triggers stay the list's page turn.
+     */
+    private bindDetailScrollPad(): void {
+        const pad = inject(LibGamepadService);
+        const repeat = BALANCE.setOutDetailStickRepeat;
+        pad.registerAction(PAD_DETAIL_UP, { gamepad: { stick: ['right-up'] }, repeat });
+        pad.registerAction(PAD_DETAIL_DOWN, { gamepad: { stick: ['right-down'] }, repeat });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            const direction = event.action === PAD_DETAIL_DOWN ? 1 : event.action === PAD_DETAIL_UP ? -1 : 0;
+            if (direction === 0 || !this.dialogs.drivesInput(this.host.nativeElement)) return;
+            const scroller = this.detailScroller()?.nativeElement;
+            if (scroller) detailScrollStep(scroller, direction);
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_DETAIL_UP);
+            pad.unregisterAction(PAD_DETAIL_DOWN);
+        });
+    }
+
+    /**
      * The breakpoint reads the pane's own width, in its zoomed px (doc 69
      * §7); the detail's "More below" cue reads the scroller and its content.
      * ResizeObserver callbacks, never a render hook: a signal written from a
@@ -2151,6 +2217,8 @@ export class SetOutDialogComponent {
             this.skyTowerDone.set(skyTower);
         } catch {
             // The panel still explains the week; it only leaves the countdowns out.
+        } finally {
+            this.jirachiWeekRead.set(true);
         }
     }
 

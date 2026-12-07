@@ -615,6 +615,8 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             // the live map) — the killer is the whole EXP roster. See
             // xp-participants.spec.ts for the roster in a real fight.
             participants: [PEER],
+            // Nothing regular-only on the ledger (regular-only-exp.ts).
+            regularOnly: false,
         });
         state = applyEvent(state, first[0]);
         expect(state.defeatedEnemies).toEqual(['enemy-3']);
@@ -2968,6 +2970,8 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(events[1].body).toEqual({
             kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER,
             participants: defeatRoster(state, 'enemy-9', PEER),
+            // An Ember, not the regular attack: the award is whole.
+            regularOnly: false,
         });
         roundTrips(events);
         const after = replay(events, state);

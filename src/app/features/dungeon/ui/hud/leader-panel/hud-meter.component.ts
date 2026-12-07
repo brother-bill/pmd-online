@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { clamp } from '../../../../../shared/lib/util/clamp';
 
-/** What a meter measures: HP steps through three tones, belly and EXP have their own. */
-export type HudMeterKind = 'hp' | 'belly' | 'exp';
+/** What a meter measures: HP steps through three tones, the belly has its own. */
+export type HudMeterKind = 'hp' | 'belly';
 
 /** The fill's tone, one of `_dungeon-hud-chrome.scss`'s `$fill-tones`. */
-export type HudMeterTone = 'ok' | 'warn' | 'low' | 'belly' | 'exp';
+export type HudMeterTone = 'ok' | 'warn' | 'low' | 'belly';
 
 /**
  * A meter's warning, over its own tone: the belly's below the EoS lines
@@ -21,7 +21,6 @@ export const HP_LOW_PERCENT = 25;
 
 export function hudMeterTone(kind: HudMeterKind, percent: number): HudMeterTone {
     if (kind === 'belly') return 'belly';
-    if (kind === 'exp') return 'exp';
     if (percent <= HP_LOW_PERCENT) return 'low';
     if (percent <= HP_WARN_PERCENT) return 'warn';
     return 'ok';
@@ -60,7 +59,7 @@ export function hudMeterTone(kind: HudMeterKind, percent: number): HudMeterTone 
         ></span>
         <span class="value" aria-hidden="true"
             >@if (alert(); as level) {<span class="alert-mark">{{ level === 'low' ? '!!' : '!' }}</span>}{{
-                display() ?? value() + '/' + max()
+                value() + '/' + max()
             }}</span
         >
     `,
@@ -164,10 +163,6 @@ export function hudMeterTone(kind: HudMeterKind, percent: number): HudMeterTone 
             .fill.tone-belly {
                 @include chrome.bar-tone(belly);
             }
-
-            .fill.tone-exp {
-                @include chrome.bar-tone(exp);
-            }
         `,
     ],
 })
@@ -181,8 +176,6 @@ export class DungeonHudMeterComponent {
     readonly label = input.required<string>();
     /** `stack`: key and number over the bar; `inline`: all three on one line; `bar`: the bar alone. */
     readonly layout = input<'stack' | 'inline' | 'bar'>('stack');
-    /** What the number column shows instead of `value/max` ("10%" for EXP). */
-    readonly display = input<string | null>(null);
     /** A warning over the meter's own tone (`HudMeterAlert`), or null for none. */
     readonly alert = input<HudMeterAlert | null>(null);
 

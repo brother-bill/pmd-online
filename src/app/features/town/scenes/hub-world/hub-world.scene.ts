@@ -4614,6 +4614,9 @@ export class HubWorldScene extends DistrictScene {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         this.run.setResume({
             floor: state.floorNumber,
             belly: state.belly,
@@ -4631,6 +4634,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -4659,14 +4663,28 @@ export class HubWorldScene extends DistrictScene {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
+    }
+
+    /**
+     * The run start's word on this visit's contents salt (`floor-contents.ts`),
+     * for the starts that do not go through `startPartyRun`: nothing when
+     * the run replays its contents.
+     */
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
+        const salt = this.run.contentsSalt();
+        return salt === null ? {} : { contentsSalt: salt };
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -4676,6 +4694,12 @@ export class HubWorldScene extends DistrictScene {
         // board or the gate): it comes back rested all the same.
         rescued ||= thawedByAllClear(state);
         this.run.startRun(def, state.runSeed);
+        // The parked floors keep their layout and their Pokémon and roll
+        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
+        // one that parked beside a shiny, does not find the same box or the
+        // same shiny waiting. Looted
+        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
         // full-depth run parked at B77F stays full depth when the Keeper's
@@ -4906,6 +4930,9 @@ export class HubWorldScene extends DistrictScene {
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
+        // The starter's contents salt: every member rolls the same items and
+        // shiny coats on the seed's floors. No field: the run replays them.
+        this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -5002,9 +5029,13 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         // A claimed player-rescue replays the fallen team's exact seed
-        // (doc 05 §4) so the rescuer walks the identical floors
+        // (doc 05 §4) so the rescuer walks the identical floors and meets the
+        // same Pokémon, with fresh items and shiny coats every visit (owner
+        // 2026-12-06): the same seed's items and shinies were farmed by
+        // fainting on purpose.
         const rescueSeed = await this.claimedRescueSeed(def.id);
         this.run.startRun(def, rescueSeed ?? undefined);
+        if (rescueSeed !== null) this.run.rerollFloorContents();
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).

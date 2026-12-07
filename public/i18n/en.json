@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "Your device's clock is {{minutes}} min behind.",
         "fast": "Your device's clock is {{minutes}} min ahead.",
-        "fix": "Parties can fail to connect while it is off. Turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
+        "conflict": "The times above are on the game's clock, so they may not match the time your device shows.",
+        "fix": "To set your clock right, turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
     },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
+        "host_failed": "Still loading: no answer from {{host}}, the server the game's files come from",
+        "host_hint": "Your connection may be fine: something may be blocking that one server, such as a network filter or a firewall, or the server may be down. Another network may get through.",
         "progress": "{{step}} {{percent}}%",
         "stuck": "This is taking much longer than it should.",
         "retry": "Try again",
@@ -446,7 +449,8 @@
             },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
-            "more": "More below"
+            "more": "More below",
+            "more_pad": "More below: scroll with the right stick"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -533,7 +537,8 @@
         "event": {
             "jirachi-week": {
                 "title": "Jirachi's Week",
-                "blurb": "Day {{day}} of {{total}}"
+                "blurb": "Day {{day}} of {{total}}",
+                "blurb_festival": "Day {{day}} of {{total}} · Lantern Festival ready at the Landing"
             }
         },
         "event_panel": {
@@ -550,11 +555,11 @@
                 "heading": "About Jirachi's Week",
                 "status": "Day {{day}} of {{total}} played · {{left}} to go",
                 "what": "Jirachi is a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. The song from the sea woke it early, and it has picked the crossroads stone in Pokémon Square for its nap.",
-                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes, one per game day. A new day starts at 2:00 AM New York time, when the daily board changes too.",
+                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes. Each new day comes on the next game day, or sooner, once you clear a dungeon all the way through. Day {{festival}}, the Lantern Festival, always waits for the next game day. A new game day starts at 2:00 AM New York time, when the daily board changes too.",
                 "reward": "Each day Jirachi grants a small wish for someone in town. Day 4 is the Lantern Festival at the Landing, and on the last day you walk Jirachi home through Wish Cave, with Jirachi along to heal the team.",
-                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, so if you are away, the next one waits for you.",
+                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, and one clear brings only the next day forward, so if you are away, the next one waits for you.",
                 "next_day": "Day {{day}} starts in",
-                "last_day": "Day {{day}}, at the earliest, in",
+                "next_day_clear": "Or sooner, once you clear a dungeon all the way through.",
                 "ready": "Day {{day}} is ready now: {{place}}.",
                 "place_square": "visit Pokémon Square",
                 "place_landing": "head to the pond at the Landing",
@@ -574,6 +579,7 @@
                 "offline": "Offline: these times come from your device's clock until the server answers."
             }
         },
+        "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
             "blurb_open": "Walk its roads, or set out for one of its places.",
             "band_map": "Map open",
@@ -7251,6 +7257,12 @@
                 "conditions-none": "No status conditions",
                 "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
                 "host-note": "👑 The host is the teammate whose game referees this floor. There is no host in town.",
+                "mesh": {
+                    "heading": "Not connected to this device",
+                    "line": "In the party through {{via}}, but not linked to you yet. Trying again…",
+                    "gave-up": "In the party through {{via}}, but this device cannot reach them. Send a report so we can see why.",
+                    "someone": "a teammate"
+                },
                 "report": {
                     "copy": "Copy connection report",
                     "preparing": "Preparing report…",
@@ -7734,6 +7746,12 @@
                         "keyboard": "Click a spot, or Shift+M → arrows → Enter",
                         "gamepad": "L3 → d-pad → Ⓐ",
                         "touch": "Tap a spot on the map"
+                    },
+                    "mute": {
+                        "label": "Mute",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M on a Mac)",
+                        "gamepad": "No button until you set one in Change controls",
+                        "touch": "While muted, tap the speaker button to turn sound back on"
                     }
                 },
                 "change": "Change controls…",
@@ -7780,7 +7798,14 @@
                 "sfx": "Sound Effects",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
-                "rhythmTimingValue": "{{ms}} ms"
+                "rhythmTimingValue": "{{ms}} ms",
+                "mute": {
+                    "indicator": "Muted",
+                    "unmute": "Muted: turn sound back on",
+                    "unmuteKey": "Muted: turn sound back on ({{key}})",
+                    "off": "Sound muted",
+                    "on": "Sound on"
+                }
             },
             "tabs": {
                 "label": "Settings sections",
@@ -8346,7 +8371,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "buyback_qty": "{{count}} to buy back"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -8501,12 +8527,14 @@
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
-                "emotes": "Emotes"
+                "emotes": "Emotes",
+                "buyback": "Buy back"
             },
             "list": {
                 "sell": "Items you can sell",
                 "shelf": "{{shelf}} shelf",
-                "stock": "{{shop}} stock"
+                "stock": "{{shop}} stock",
+                "buyback": "Items you sold here today"
             },
             "emotes": {
                 "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
@@ -8515,7 +8543,9 @@
             "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
-                "sell_aria": "Sell {{item}} for {{price}} Poké"
+                "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "buyback": "Buy back",
+                "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
             "sell_empty": {
                 "tms": "You have no TMs to sell.",
@@ -8525,7 +8555,11 @@
             "notice": {
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
-                "sold": "Sold {{item}} for {{price}} Poké."
+                "sold": "Sold {{item}} for {{price}} Poké.",
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
             }
         },
         "dungeon": {
@@ -9315,6 +9349,7 @@
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",
                 "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
                 "skip": "Don't learn {{move}}"
@@ -9699,6 +9734,7 @@
                         "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
+                        "huge-power": "Huge Power or Pure Power lands on this hit: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
                         "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
@@ -10993,7 +11029,8 @@
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
-                "bagSort": "Sort the bag"
+                "bagSort": "Sort the bag",
+                "audioMute": "Mute or unmute all sound"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -17808,6 +17845,7 @@
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
                 "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",
                 "level-down-banked": "{{name}} ate the {{item}}... Its real level fell to {{level}}.",
+                "level-max": "{{name}} ate the {{item}}... But it can't grow any higher than level {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
@@ -17828,6 +17866,7 @@
                 "cannot-learn": "{{name}} can't learn {{move}}.",
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
                 "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
                 "not-held": "You don't have that item!",
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
@@ -18348,6 +18387,7 @@
             "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
             "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
             "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
+            "vitals_aria": "Your HP and Belly",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18443,12 +18483,7 @@
                 }
             },
             "leader": {
-                "aria": "{{name}}, you",
-                "exp": "EXP",
-                "exp_next": "Next",
-                "exp_max": "MAX",
-                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
-                "exp_top": "Experience: top level reached"
+                "aria": "{{name}}, you"
             },
             "moves": {
                 "aria": "Moves",
