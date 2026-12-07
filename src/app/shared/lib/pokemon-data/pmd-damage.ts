@@ -21,7 +21,7 @@ import { BALANCE } from '../../config/balance.config';
 
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { stageToMultiplier } from './pmd-types';
-import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
+import { isHalvedImmunity, toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
@@ -40,12 +40,14 @@ import { getPMDAbilityMechanic } from './pmd-ability-effects';
  *
  * This preserves all the complex ability/item/move interactions from @smogon/calc
  * while giving PMD-flavored damage numbers.
- * Declared immunity factors are a limitation: a mainline zero stays zero
- * through the ratio adjustment, then the final rolls are clamped to 1. So a
- * main-series immunity declared ×0.5 does exactly 1 on every roll, never
- * half. A declared true immunity (×0) also comes back as rolls of 1, but
- * with `typeEffectiveness` 0, and both callers deal 0 for that: the combat
- * resolver ("It doesn't affect…") and the wiki's damage calculator.
+ * A main-series immunity the PMD chart halves (Tackle into a Gastly, Earthquake
+ * into a Pidgey) is real half damage: the calc rolls with that defender slot
+ * swapped for a type the move hits neutrally, and the PMD loop then applies
+ * the chart's ×0.5 (the resolver's "It had little effect" line,
+ * `isLittleEffect`). A declared true immunity (×0)
+ * comes back as rolls of 1 with `typeEffectiveness` 0, and both callers deal
+ * 0 for that: the combat resolver ("It doesn't affect…") and the wiki's
+ * damage calculator.
  */
 export function calculatePMDDamage(
     attackerName: string,
@@ -101,6 +103,12 @@ export interface PMDDamageTrace {
     middle?: number;
     mainlineTypeFactor: number;
     pmdTypeFactor: number;
+    /**
+     * A main-series immunity the PMD chart halves: the main-series range was
+     * rolled with that slot neutral (so `mainlineTypeFactor` counts it as ×1),
+     * and `pmdTypeFactor` carries its ×0.5.
+     */
+    immunityHalved?: boolean;
     /** `middle × PMD factor ÷ main-series factor`. */
     afterType?: number;
     /** Every other PMD multiplier that was not ×1, with the running value after it. */
@@ -289,11 +297,14 @@ function computePMDDamage(
     // Fixed damage bypasses the power formula, variance, crit and stat/ability
     // multipliers. Magnitude and Psywave alone apply their documented
     // type/STAB modifiers (EoS).
-    // The fixed and one-hit-KO families apply NO multiplier, but a mainline
-    // 0x match-up stops them outright — reported as a 0 effectiveness, which
-    // is the resolver's "It doesn't affect…" line.
-    if (resolved.fixedDamage !== undefined && resolved.fixedImmunityOnly) {
-        const immune = !context.typeless && defender.types.some(type =>
+    // The fixed family (Seismic Toss, Night Shade, Sonic Boom, Super Fang …)
+    // reads no type at all, as in Explorers of Sky: Seismic Toss hits a
+    // Ghost in full (owner 2026-12-06, #5647). The one-hit-KO family applies
+    // no multiplier either, but a mainline 0x match-up stops it outright —
+    // reported as a 0 effectiveness, which is the resolver's "It doesn't
+    // affect…" line.
+    if (resolved.fixedDamage !== undefined && (resolved.fixedImmunityOnly || resolved.fixedIgnoresType)) {
+        const immune = !resolved.fixedIgnoresType && !context.typeless && defender.types.some(type =>
             (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0);
         const damage = immune ? 0 : resolved.fixedDamage;
         if (trace) {
@@ -343,6 +354,30 @@ function computePMDDamage(
         };
     }
 
+    // The types the PMD chart reads (after the typeless and Scrappy/Exposed
+    // swaps above), kept before the swap below.
+    const attackType = move.type as TypeName;
+    const chartTypes = [...defender.types] as TypeName[];
+    const hasErratic = context.iqSkills?.includes('Erratic Player') ?? false;
+    // Gravity: a Flying type is no longer out of a Ground move's reach.
+    const groundedBy = (defType: TypeName): boolean =>
+        context.gravity === true && attackType === 'Ground' && defType === 'Flying';
+    const mainlineFactor = (defType: TypeName): number =>
+        groundedBy(defType) ? 1 : (gen.types.get(attackType)?.effectiveness?.[defType] ?? 1);
+
+    // A main-series immunity the PMD chart halves (Normal into a Ghost,
+    // Ground into a Flying type): the same substitution as Scrappy above, so
+    // the calc rolls that slot neutral instead of returning a flat 0 no ratio
+    // can recover, and the PMD loop below applies the chart's ×0.5 from
+    // `chartTypes`. A true immunity is left alone: its 0 is the resolver's
+    // "It doesn't affect…".
+    const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t), attackType, t));
+    const immunityHalved = halvedSlots.some(Boolean);
+    if (immunityHalved) {
+        const neutral = neutralDefenderType(gen, attackType);
+        retype(defender, chartTypes.map((t, i) => (halvedSlots[i] ? neutral : t)) as typeof defender.types);
+    }
+
     // Get base calculation from @smogon/calc
     const result = calculate(gen, attacker, defender, move, field);
     if (trace) traceMainline(trace, gen, result, context.isCritical ?? false);
@@ -355,32 +390,27 @@ function computePMDDamage(
 
     // --- Apply PMD-specific adjustments ---
 
-    // 1. Compute type effectiveness ratio: PMD vs mainline
-    const attackType = move.type as TypeName;
-    const defenderTypes = defender.types as TypeName[];
-    const hasErratic = context.iqSkills?.includes('Erratic Player') ?? false;
-
+    // 1. Compute type effectiveness ratio: PMD vs mainline. The main-series
+    // factor is the one the calc applied: ×1 for a halved slot it rolled
+    // neutral above.
     let mainlineTypeEff = 1.0;
     let pmdTypeEff = 1.0;
-    for (const defType of defenderTypes) {
-        const typeData = gen.types.get(attackType);
-        // Gravity: a Flying type is no longer out of a Ground move's reach.
-        const grounded = context.gravity === true && attackType === 'Ground' && defType === 'Flying';
-        const eff = grounded ? 1 : (typeData?.effectiveness?.[defType] ?? 1);
-        mainlineTypeEff *= eff;
+    chartTypes.forEach((defType, i) => {
+        const eff = mainlineFactor(defType);
+        mainlineTypeEff *= halvedSlots[i] ? 1 : eff;
         pmdTypeEff *= toPMDEffectiveness(eff, attackType, defType, hasErratic);
-    }
+    });
 
     // Replace mainline type effectiveness when the base factor is nonzero.
-    // If a mainline immunity zeroed midDamage, multiplying by pmdTypeEff
-    // cannot recover a half-damage roll; the final minimum below makes it 1
-    // (and a true immunity's 0 factor is what tells the callers to deal 0).
+    // Only a true immunity still zeroes midDamage here; its 0 factor is what
+    // tells the callers to deal 0 (the final minimum below makes the rolls 1).
     const typeAdjustment = mainlineTypeEff > 0 ? pmdTypeEff / mainlineTypeEff : pmdTypeEff;
     const adjustedDamage = midDamage * typeAdjustment;
     if (trace) {
         Object.assign(trace, {
             mainlineRange: [minDmg, maxDmg], middle: midDamage,
             mainlineTypeFactor: mainlineTypeEff, pmdTypeFactor: pmdTypeEff, afterType: adjustedDamage,
+            ...(immunityHalved ? { immunityHalved: true } : {}),
         });
     }
     // Each multiplier below that is not ×1 is named in the trace with the

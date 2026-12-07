@@ -114,7 +114,7 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         const [low, high] = trace.mainlineRange ?? [0, 0];
         step('story.wiki.calculator.step.mainline', { factor: trace.mainlineTypeFactor, min: low, max: high });
         step('story.wiki.calculator.step.middle', { middle: trace.middle ?? 0 });
-        step('story.wiki.calculator.step.type', {
+        step(trace.immunityHalved ? 'story.wiki.calculator.step.type-halved' : 'story.wiki.calculator.step.type', {
             type: typeTerm(trace.moveType), types: typeTerms(result.defenderTypes),
             pmd: trace.pmdTypeFactor, mainline: trace.mainlineTypeFactor,
             middle: trace.middle ?? 0, after: trace.afterType ?? 0,

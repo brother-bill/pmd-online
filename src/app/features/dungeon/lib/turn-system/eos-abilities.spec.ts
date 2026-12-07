@@ -148,11 +148,13 @@ describe('a Pokémon has both of its abilities (Explorers of Sky)', () => {
         expect(both / runAwayOnly).toBeGreaterThan(1.2);
     });
 
-    it("Miltank's Scrappy (its second ability) lets Tackle hit a Ghost", () => {
+    it("Miltank's Scrappy (its second ability) lets Tackle hit a Ghost in full", () => {
         const { result } = strike(hero('Miltank'), foe('Gastly'), 'Tackle');
         expect(result.damage).toBeGreaterThan(1);
-        const blocked = strike(only(hero('Miltank'), 'Thick Fat'), foe('Gastly'), 'Tackle').result;
-        expect(blocked.damage).toBe(0);
+        // Without it, the Ghost halves the hit (×0.5, Explorers of Sky).
+        const halved = strike(only(hero('Miltank'), 'Thick Fat'), foe('Gastly'), 'Tackle').result;
+        expect(halved.damage).toBeGreaterThan(0);
+        expect(halved.damage).toBeLessThan(result.damage);
     });
 
     it('a second ability reacts on a hit too (Rattata: Run Away and Guts)', () => {
@@ -164,24 +166,26 @@ describe('a Pokémon has both of its abilities (Explorers of Sky)', () => {
 });
 
 describe('Foresight: an Exposed Ghost takes Normal and Fighting moves', () => {
-    it('Tackle and Karate Chop do nothing to a Ghost until Foresight exposes it', () => {
+    it('Tackle and Karate Chop are halved on a Ghost until Foresight exposes it', () => {
         const ghost = foe('Gastly');
         const attacker = only(hero('Machop'), 'Guts');
-        expect(strike(attacker, ghost, 'Tackle').result.damage).toBe(0);
+        const halved = strike(attacker, ghost, 'Tackle').result.damage;
+        expect(halved).toBeGreaterThan(0);
 
         const exposed = strike(attacker, ghost, 'Foresight');
         expect(exposed.result.hit).toBe(true);
         expect(hasStatus(ghost, 'exposed')).toBe(true);
 
         const tackle = strike(attacker, ghost, 'Tackle').result;
-        expect(tackle.damage).toBeGreaterThan(1);
+        expect(tackle.damage).toBeGreaterThan(halved);
         const chop = strike(attacker, ghost, 'Karate Chop').result;
         expect(chop.damage).toBeGreaterThan(1);
     });
 
     it('the damage calc reads it as the type chart’s own value: neutral on a pure Ghost', () => {
         const ctx = { attackerLevel: LEVEL, defenderLevel: LEVEL };
-        expect(calculatePMDDamage('Machop', 'Gastly', 'Karate Chop', ctx).typeEffectiveness).toBe(0);
+        // Unexposed: the Ghost slot is a halved immunity (×0.5), Poison ×0.7.
+        expect(calculatePMDDamage('Machop', 'Gastly', 'Karate Chop', ctx).typeEffectiveness).toBeCloseTo(0.35);
         // Gastly is Ghost/Poison: Poison still resists Fighting.
         expect(calculatePMDDamage('Machop', 'Gastly', 'Karate Chop', { ...ctx, defenderExposed: true }).typeEffectiveness)
             .toBeCloseTo(0.7);

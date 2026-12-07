@@ -7882,6 +7882,7 @@
                     "mainline": "ほんぺんの ダメージしきが きほんダメージに 85%〜100%の らんすう、タイプいっち、ほんぺんの タイプあいしょう（×{{factor}}）を かけ、きゅうしょ・てんき・とくせいも あれば かける：{{min}}〜{{max}}。",
                     "middle": "この ゲームは その はばの まんなかから はじめる：{{middle}}。",
                     "type": "タイプあいしょう：{{types}}への {{type}}は ここでは ×{{pmd}}、ほんぺんでは ×{{mainline}}。ゲームは かたほうを もうかたほうに おきかえる：{{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}。",
+                    "type-halved": "タイプあいしょう：{{types}}への {{type}}は ここでは ×{{pmd}}、ほんぺんでは こうかが ない。Explorers of Skyは こうかが ない あいしょうを はんぶんに するので、うえの ほんぺんの はんいは ふつうの あいしょう（×{{mainline}}）として もとめ、そのあと：{{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}。",
                     "mod": {
                         "not-team": "こうげきがわが じぶんの チームでは ない：×{{factor}}（÷ 340/256）= {{value}}。",
                         "typeless-stab": "タイプの ない わざには タイプいっちが つかない：×{{factor}} = {{value}}。",
@@ -17226,6 +17227,7 @@
                 "missed-attack": "{{name}}の こうげきは {{target}}に あたらなかった！",
                 "super-effective": "{{target}}に こうかは ばつぐんだ！",
                 "not-very-effective": "{{target}}に こうかは いまひとつの ようだ…",
+                "little-effect": "{{target}}には あまり こうかが なかった…",
                 "no-effect": "{{target}}には こうかが ない みたいだ…",
                 "critical": "きゅうしょに あたった！",
                 "took-damage": "{{name}}に {{damage}}の ダメージ！（HP {{hp}}/{{maxHp}}）",

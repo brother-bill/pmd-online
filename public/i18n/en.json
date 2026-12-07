@@ -9630,6 +9630,7 @@
                     "mainline": "The main-series damage formula multiplies the base damage by a random 85% to 100%, the same-type bonus and the main-series type factor (×{{factor}}), plus a critical hit, weather and abilities when they apply: {{min}} to {{max}}.",
                     "middle": "This game starts from the middle of that range: {{middle}}.",
                     "type": "Type matchup: {{type}} against {{types}} is ×{{pmd}} here and ×{{mainline}} in the main series. The game swaps one for the other: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
+                    "type-halved": "Type matchup: {{type}} against {{types}} is ×{{pmd}} here, and the main series gives it no effect at all. Explorers of Sky halves an immunity instead, so the main-series range above was taken as if the hit were neutral (×{{mainline}}), then: {{middle}} × {{pmd}} ÷ {{mainline}} = {{after}}.",
                     "mod": {
                         "not-team": "The attacker is not on your team: ×{{factor}} (÷ 340/256) = {{value}}.",
                         "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
@@ -17627,6 +17628,7 @@
                 "missed-attack": "{{name}}'s attack missed {{target}}!",
                 "super-effective": "It's super effective against {{target}}!",
                 "not-very-effective": "It's not very effective against {{target}}...",
+                "little-effect": "It had little effect on {{target}}...",
                 "no-effect": "It doesn't affect {{target}}...",
                 "critical": "A critical hit!",
                 "took-damage": "{{name}} took {{damage}} damage! ({{hp}}/{{maxHp}} HP)",

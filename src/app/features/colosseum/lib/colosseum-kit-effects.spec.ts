@@ -82,9 +82,11 @@ describe('kit effects in the bout', () => {
     it('Tera Shard turns the side the type that best resists the other side', () => {
         const m = matchup(times(3, CHARMANDER), times(3, SQUIRTLE));
         const tera = teraTypeFor(m, 'red');
-        // Squirtle hits with Water and Normal (Tackle): Ghost shrugs off the
-        // Tackle and takes Water neutrally, which beats halving the Water.
-        expect(tera).toBe('Ghost');
+        // Squirtle hits with two Water moves and Tackle. A Ghost only halves
+        // the Tackle (×0.5 since #5647) and takes the Water at ×1: 2.5. A
+        // Water type resists both Water moves and takes the Tackle: 2.4, tied
+        // with Grass and Dragon, and Water comes first in the list.
+        expect(tera).toBe('Water');
         const sim = new ColosseumSim(m, { seed: 1, kits: { red: [piece('teraShard', 'rare')] } });
         for (const e of sim.entities.filter(x => sim.sideOf(x.id) === 'red')) expect(e.stats.types).toEqual([tera]);
     });

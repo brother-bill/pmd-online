@@ -97,7 +97,7 @@ export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
 export interface StrikeSfx {
     /** `hit`: a damaging hit landed. `miss`: it whiffed at a target. */
     outcome?: 'hit' | 'miss';
-    /** Type effectiveness of the landed hit: 1.4 super, 0.7 not very, else 1. */
+    /** Type effectiveness of the landed hit: 1.4 super, 0.7 not very (or little effect), else 1. */
     eff?: number;
     /** Hit frame → the landed hit's impact (projectile flight). */
     impactMs?: number;
@@ -116,7 +116,8 @@ export function strikeSfxFromResults(results: CombatResult[]): StrikeSfx {
         // substring (doc 30 §1.7).
         if (landed.messages.some(m => m.key === 'dungeon.log.combat.super-effective')) {
             sfx.eff = 1.4;
-        } else if (landed.messages.some(m => m.key === 'dungeon.log.combat.not-very-effective')) {
+        } else if (landed.messages.some(m =>
+            m.key === 'dungeon.log.combat.not-very-effective' || m.key === 'dungeon.log.combat.little-effect')) {
             sfx.eff = 0.7;
         }
         const impactMs = resultImpactDelayMs(landed);
