@@ -288,12 +288,14 @@ const SHIPPED = {
     trapSummonEnemiesSpring: BALANCE.trapSummonEnemiesSpring,
     trapPokemonEnemiesSpring: BALANCE.trapPokemonEnemiesSpring,
     trapTriggerEnemiesSpring: BALANCE.trapTriggerEnemiesSpring,
+    trapEnemiesSpring: BALANCE.trapEnemiesSpring,
 };
 const knobs = BALANCE as unknown as {
     trapSummonUses: number;
     trapSummonEnemiesSpring: boolean;
     trapPokemonEnemiesSpring: boolean;
     trapTriggerEnemiesSpring: boolean;
+    trapEnemiesSpring: boolean;
 };
 
 afterEach(() => {
@@ -610,7 +612,14 @@ describe('wild Pokémon do not spring the traps that call more of them', () => {
         });
     }
 
-    it('every other trap still catches a wild Pokémon', () => {
+    it('no trap catches a wild Pokémon as shipped (EoS, dec7 pass)', () => {
+        for (const def of TRAP_DEFS) {
+            expect(enemySpringsTrap(def.type), def.type).toBe(false);
+        }
+    });
+
+    it('with trapEnemiesSpring on, every other trap catches a wild Pokémon again', () => {
+        knobs.trapEnemiesSpring = true;
         const spared = new Set<string>([TrapType.Summon, TrapType.Pokemon, TrapType.Trigger]);
         for (const def of TRAP_DEFS) {
             expect(enemySpringsTrap(def.type), def.type).toBe(!spared.has(def.type));
@@ -634,6 +643,9 @@ describe('wild Pokémon do not spring the traps that call more of them', () => {
     });
 
     it('a Random Trap sprung by a wild Pokémon never fires one of them', () => {
+        // Only reachable with the general rule on: as shipped no wild
+        // Pokémon springs the Random Trap at all (`trapEnemiesSpring`).
+        knobs.trapEnemiesSpring = true;
         const effects = new TrapEffectHandler(
             {
                 inventory: () => [],
