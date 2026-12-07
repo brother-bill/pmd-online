@@ -9383,7 +9383,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Blocks {{status}}.",
                 "recruit": "Recruit chance +{{percent}}%.",
-                "xp": "+{{amount}} XP for every point of damage taken.",
+                "xp": "Each hit it takes earns EXP equal to the damage.",
+                "xp-times": "Each hit it takes earns {{amount}} EXP for every point of damage.",
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
@@ -17744,7 +17745,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
+                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into {{amount}} EXP!",
                 "unknown": "Nothing happens...",
                 "used": "{{name}} used the {{item}}!",
                 "ate": "{{name}} ate the {{item}}!",

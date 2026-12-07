@@ -357,9 +357,16 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
             ),
         );
     }
+    // A RATE, not an amount: at 1 the line says "EXP equal to the damage",
+    // because "+1 XP" read as one EXP a hit (#chat 2026-12-04).
     if (held?.xpFromDamage) {
         rows.push(
-            row('xp', logLine('story.status.item.xp', { amount: held.xpFromDamage })),
+            row(
+                'xp',
+                held.xpFromDamage === 1
+                    ? logLine('story.status.item.xp')
+                    : logLine('story.status.item.xp-times', { amount: held.xpFromDamage }),
+            ),
         );
     }
     for (const family of held?.revealsOnMap ?? []) {

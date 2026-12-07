@@ -379,7 +379,7 @@ describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour
 
 // ─── the hall ───
 
-function hallStandIn(options: { held?: boolean; fail?: boolean; leave?: boolean } = {}) {
+function hallStandIn(options: { held?: boolean; fail?: boolean; leave?: boolean; leaveAfter?: boolean } = {}) {
     const crashReports = fakeCrashReports();
     const due = { beat: { id: GUILD_TOUR_BEAT }, delivery: 'home', campaignId: 'act1' };
     const scene = Object.assign(Object.create(GuildHallScene.prototype), {
@@ -389,14 +389,22 @@ function hallStandIn(options: { held?: boolean; fail?: boolean; leave?: boolean 
         storyState: { speciesName: (s: string) => s, markBeat: vi.fn() },
         storyDirector: {
             dueBeat: vi.fn(async () => (options.held ? null : due)),
-            played: vi.fn(async () => undefined),
+            played: vi.fn(async () => {
+                // The player walks out while the beat's writes are in flight.
+                if (options.leaveAfter) scene.debugVisit++;
+            }),
         },
         featureGates: { refresh: vi.fn(async () => undefined) },
         buildStoryScript: async () => script(),
-        // The induction's own staging is its spec's; here it plays, throws, or the visit ends under it.
+        // The induction's own staging is its spec's; here it plays, throws, or
+        // the visit ends under it, which `runStoryScene` answers with
+        // undefined (or a cancellation) rather than true.
         runStoryScene: vi.fn(async (_script: unknown, _dex: number[], _play: unknown, _animations: unknown) => {
             if (options.fail) throw new Error('box gone');
-            if (options.leave) scene.debugVisit++;
+            if (options.leave) {
+                scene.debugVisit++;
+                return undefined;
+            }
             return true;
         }),
     });
@@ -437,5 +445,16 @@ describe('the hall plays the induction and records it (GuildHallScene.tellInduct
         expect(await call(GuildHallScene.prototype, left.scene, 'tellInduction', tour)).toBe(false);
         expect(left.scene.storyDirector.played).not.toHaveBeenCalled();
         expect(left.scene.storyState.markBeat).not.toHaveBeenCalled();
+    });
+
+    it('keeps the beat of an induction played to its end when the player walks out at once (#chat 2026-12-06)', async () => {
+        const { scene, due } = hallStandIn({ leaveAfter: true });
+        expect(await call(GuildHallScene.prototype, scene, 'tellInduction', tour)).toBe(false);
+        expect(scene.storyDirector.played).toHaveBeenCalledOnce();
+        const [beat, ownedBy] = vi.mocked(scene.storyDirector.played).mock.calls[0] as unknown[];
+        expect(beat).toBe(due);
+        // Not tied to the visit: a scene change cannot cancel the write.
+        expect(ownedBy).toBeUndefined();
+        expect(scene.featureGates.refresh).toHaveBeenCalledOnce();
     });
 });

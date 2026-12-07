@@ -7626,7 +7626,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Bloquea {{status}}.",
                 "recruit": "Probabilidad de reclutar +{{percent}}%.",
-                "xp": "+{{amount}} Exp. por cada punto de daño recibido.",
+                "xp": "Cada golpe que recibe le da tantos puntos de Exp. como el daño.",
+                "xp-times": "Cada golpe que recibe le da {{amount}} puntos de Exp. por cada punto de daño.",
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
@@ -17335,7 +17336,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en experiencia!",
+                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en {{amount}} puntos de Exp.!",
                 "unknown": "No pasa nada...",
                 "used": "¡{{name}} usó {{item}}!",
                 "ate": "¡{{name}} se comió {{item}}!",
