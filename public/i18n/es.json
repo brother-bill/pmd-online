@@ -7588,9 +7588,9 @@
                 "level": "Nivel de velocidad {{level}}",
                 "half": "Actúa un turno sí y otro no.",
                 "normal": "Actúa una vez por turno.",
-                "double": "Actúa dos veces por turno: el turno extra es solo para moverse.",
-                "triple": "Actúa tres veces por turno: los turnos extra son solo para moverse.",
-                "quad": "Actúa cuatro veces por turno: los turnos extra son solo para moverse."
+                "double": "Actúa dos veces por turno, y cualquiera de las dos acciones puede ser un ataque, un objeto o un paso.",
+                "triple": "Actúa tres veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso.",
+                "quad": "Actúa cuatro veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso."
             },
             "modifiers": {
                 "none": "Ahora mismo nada afecta a este Pokémon."
