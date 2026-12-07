@@ -187,6 +187,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { entityName, who } from './log-ref';
+import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
@@ -2147,6 +2148,12 @@ export class TurnEngine implements TurnEngineContext {
                       item: def.name,
                   }),
         );
+        // A Mega Stone held does nothing by itself: say where Mega
+        // Evolution is, or whose stone it is (Discord, 2026-12-04/06).
+        const mega = megaHoldHint(target, itemKey);
+        if (mega) {
+            this.addMessage(megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id }));
+        }
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
             targetId,

@@ -90,6 +90,8 @@ import { HeldItemService, type HeldItemOutcome } from '../../../services/held-it
 import { GummiFeedService, describeGummiFeed } from '../../../services/gummi-feed/gummi-feed.service';
 import { GummiQtyComponent } from '../../gummi-qty/gummi-qty.component';
 import { planGummiFeed } from '../../../lib/gummi-feed';
+import { megaHoldHintForEntry, megaHoldTownLine } from '../../../lib/mega-floor-hint';
+import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 
@@ -2900,11 +2902,17 @@ export class TeamManagementDialogComponent {
     /** A give's or a take's one line, refusals by name ("why can't I?" on screen). */
     private heldLine(outcome: HeldItemOutcome, member: PmdRosterEntry, action: 'give' | 'take'): string {
         switch (outcome.kind) {
-            case 'given':
-                return this.t('story.register.notice.holding', {
+            case 'given': {
+                const holding = this.t('story.register.notice.holding', {
                     name: outcome.name,
                     item: this.itemName(outcome.itemId),
                 });
+                // A Mega Stone: what holding it means (Discord, 2026-12-04/06).
+                const mega = megaHoldHintForEntry(member, outcome.itemId);
+                return mega
+                    ? `${holding} ${translateLine(megaHoldTownLine(mega, outcome.name), (key, params) => this.t(key, params))}`
+                    : holding;
+            }
             case 'took':
                 return this.t('story.register.notice.took', { item: this.itemName(outcome.itemId) });
         }
