@@ -954,7 +954,8 @@
             "raid": {
                 "stale": {
                     "1": "Esa incursión era de la semana pasada. El legendario ya se ha marchado.",
-                    "2": "Esta semana, {{boss}} domina la cumbre."
+                    "2": "Esta semana, {{boss}} domina la cumbre.",
+                    "banked": "Todo lo que llevabas en esa subida te espera en el almacén, y los Poké que encontraste están en tu monedero."
                 },
                 "none": {
                     "1": "Ahora mismo no hay ninguna incursión programada. ¡Vuelve pronto!"
@@ -5992,6 +5993,10 @@
                     "value": "{{px}} px"
                 },
                 "title": "Vídeo"
+            },
+            "tabs": {
+                "label": "Secciones de ajustes",
+                "help": "Ayuda"
             }
         },
         "issueReport": {

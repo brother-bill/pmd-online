@@ -58,7 +58,6 @@ import { ConfirmDialogComponent } from '../../../../shared/components/dialog/con
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openTeamNameDialog } from '../../ui/dialog/team-name-dialog/team-name-dialog.component';
-import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -77,7 +76,7 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
-import { resumeFrozenRaid } from './frozen-raid';
+import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
@@ -1148,9 +1147,19 @@ export class HubWorldScene extends DistrictScene {
             // The Team Register, back from the Guild Grounds with Chansey
             // (owner playtest 2026-09-15) — the same dialog the tree-hut door
             // opened there, because doc 32 §3's corrections are MOVES too.
-            case 'team':
-                this.openSimpleDialog(TeamManagementDialogComponent);
+            //
+            // Lazily imported, like the Guild Grounds' relearner: the register
+            // and its Traveling Pokémon pane are ~100 KB the title screen never
+            // needs (boot JS, scripts/boot-js.mjs). The square stays held
+            // while the chunk arrives, as it would for the dialog itself.
+            case 'team': {
+                this.dialogBusy = true;
+                const { TeamManagementDialogComponent } = await import(
+                    '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(TeamManagementDialogComponent);
                 return;
+            }
             case 'guild':
                 await this.openGuildStation();
                 return;
@@ -4238,7 +4247,12 @@ export class HubWorldScene extends DistrictScene {
                 const story = storyRun(state.dungeonId);
                 const spent = story ? await this.storyState.hasBeat(story.beat) : false;
                 if (!alive()) return;
-                if (spent || (!story && state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId))) {
+                // The pit and the raid park under ids no registry dungeon
+                // has. The raid was missing here, so a Rest (or a reload) in
+                // it came home to a board that deleted the park, and with it
+                // the whole bag the run was carrying (dec7, 2026-12-06).
+                const special = state.dungeonId === PIT_ID || state.dungeonId === RAID_ID;
+                if (spent || (!story && !special && !getDungeonById(state.dungeonId))) {
                     await this.db.clearRunState(state.dungeonId);
                     continue;
                 }
@@ -4249,6 +4263,8 @@ export class HubWorldScene extends DistrictScene {
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
                         rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt, createdAt: job.createdAt } });
+                } else if (state.dungeonId === RAID_ID) {
+                    rows.push({ state, name: this.parkedRaidName(state) });
                 } else {
                     rows.push({ state });
                 }
@@ -4288,6 +4304,10 @@ export class HubWorldScene extends DistrictScene {
                 }
                 if (result.state.dungeonId === PIT_ID) {
                     this.launchFrozenPit(result.state);
+                } else if (result.state.dungeonId === RAID_ID) {
+                    // The week gate decides, as from the gate: a park from
+                    // a past week is banked and retired, never resumed.
+                    void this.launchFrozenRaid(result.state);
                 } else if (storyRun(result.state.dungeonId)) {
                     // The story run's own path, never the gate's: its def,
                     // its pool and its boss scene come from its id.
@@ -4309,10 +4329,28 @@ export class HubWorldScene extends DistrictScene {
             // Abandon: voluntary retreat — the run's locked loot banks to
             // STORAGE (other parked runs keep their own carried items) and
             // its locked money is finally credited
-            await this.bankLootToStorage(result.state.inventory);
-            if (result.state.money) await this.save.earnMoney(result.state.money);
-            await this.db.clearRunState(result.state.dungeonId);
+            await this.retireParkedRun(result.state);
         }
+    }
+
+    /**
+     * A parked run ended from town: its locked loot banks to STORAGE and its
+     * locked money is credited, THEN the park is cleared. The park holds the
+     * run's whole bag, so a clear without this loses every item in it.
+     */
+    private async retireParkedRun(state: PmdRunState): Promise<void> {
+        await this.bankLootToStorage(state.inventory);
+        if (state.money) await this.save.earnMoney(state.money);
+        await this.db.clearRunState(state.dungeonId);
+    }
+
+    /** A parked raid's row name on the expedition board: "<boss> Raid". */
+    private parkedRaidName(state: PmdRunState): string {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        const boss = parkedRaidBoss(state, week);
+        return boss
+            ? this.storyText('set_out.event_panel.raid.name', { boss })
+            : this.storyText('story.party.location.raid');
     }
 
     /**
@@ -4439,13 +4477,15 @@ export class HubWorldScene extends DistrictScene {
      */
     private async launchFrozenRaid(state: PmdRunState): Promise<void> {
         const week = await this.raidSchedule.resolve();
-        const outcome = await resumeFrozenRaid(this.run, week, state, id =>
-            this.db.clearRunState(id),
+        const outcome = await resumeFrozenRaid(this.run, week, state, stale =>
+            this.retireParkedRun(stale),
         );
         if (outcome === 'stale-week') {
+            const carried = state.inventory.some(item => item.count > 0) || (state.money ?? 0) > 0;
             await this.sayStory([
                 this.storyText('story.hub.raid.stale.1'),
                 this.storyText('story.hub.raid.stale.2', { boss: week.raid.boss }),
+                ...(carried ? [this.storyText('story.hub.raid.stale.banked')] : []),
             ]);
             return;
         }

@@ -2108,7 +2108,8 @@
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week. The legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "2": "This week {{boss}} holds the summit.",
+                    "banked": "Everything you carried on that climb is waiting in storage, and the Poké you found is in your purse."
                 },
                 "none": {
                     "1": "No raid is scheduled right now. Check back soon!"
@@ -7730,6 +7731,10 @@
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms"
+            },
+            "tabs": {
+                "label": "Settings sections",
+                "help": "Help"
             }
         },
         "issueReport": {
