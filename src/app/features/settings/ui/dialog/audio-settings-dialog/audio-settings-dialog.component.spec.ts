@@ -1275,6 +1275,7 @@ describe('Settings opens on the account', () => {
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
             ['Message history', 'T'],
+            ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
         ]);
         TestBed.inject(InputDeviceService).use('gamepad');
         await TestBed.inject(ApplicationRef).whenStable();
@@ -1288,6 +1289,7 @@ describe('Settings opens on the account', () => {
             'Ⓨ',
             'Ⓑ',
             '',
+            'No button until you set one in Change controls',
         ]);
     });
 

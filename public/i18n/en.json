@@ -7683,6 +7683,12 @@
                         "keyboard": "Click a spot, or Shift+M → arrows → Enter",
                         "gamepad": "L3 → d-pad → Ⓐ",
                         "touch": "Tap a spot on the map"
+                    },
+                    "mute": {
+                        "label": "Mute",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M on a Mac)",
+                        "gamepad": "No button until you set one in Change controls",
+                        "touch": "While muted, tap the speaker button to turn sound back on"
                     }
                 },
                 "change": "Change controls…",
@@ -7729,7 +7735,14 @@
                 "sfx": "Sound Effects",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
-                "rhythmTimingValue": "{{ms}} ms"
+                "rhythmTimingValue": "{{ms}} ms",
+                "mute": {
+                    "indicator": "Muted",
+                    "unmute": "Muted: turn sound back on",
+                    "unmuteKey": "Muted: turn sound back on ({{key}})",
+                    "off": "Sound muted",
+                    "on": "Sound on"
+                }
             }
         },
         "issueReport": {
@@ -10930,7 +10943,8 @@
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
-                "bagSort": "Sort the bag"
+                "bagSort": "Sort the bag",
+                "audioMute": "Mute or unmute all sound"
             },
             "key": {
                 "arrowUp": "Up Arrow",

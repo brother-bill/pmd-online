@@ -1286,4 +1286,13 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: null,
         touch: null,
     },
+    // The quick mute (owner 2026-12-06): Ctrl+M or Cmd+M, a pad button only
+    // once the player binds one, and the HUD dock's speaker to turn it back
+    // on by touch (`MuteShortcutComponent`).
+    {
+        label: 'story.settings.controls.ref.mute.label',
+        keyboard: 'story.settings.controls.ref.mute.keyboard',
+        gamepad: 'story.settings.controls.ref.mute.gamepad',
+        touch: 'story.settings.controls.ref.mute.touch',
+    },
 ];

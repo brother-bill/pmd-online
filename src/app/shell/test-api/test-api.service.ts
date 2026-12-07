@@ -5184,6 +5184,11 @@ export class TestApiService implements TestApiHookSink {
                     sfx: this.audioSettings.sfx(),
                     musicGain: this.audioSettings.musicGain(),
                     sfxGain: this.audioSettings.sfxGain(),
+                    // The quick mute and background mute: either one silences
+                    // both gains above without moving a slider.
+                    muted: this.audioSettings.muted(),
+                    muteInBackground: this.audioSettings.muteInBackground(),
+                    silenced: this.audioSettings.silenced(),
                 };
             },
 

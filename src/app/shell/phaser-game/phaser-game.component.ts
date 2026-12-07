@@ -93,6 +93,7 @@ import { TitleVideoService } from '../../core/services/title-video/title-video.s
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { SPRITE_FALLBACK_WHERE, provideSpriteFallback, spriteFallbackMessage } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
+import { MuteShortcutComponent } from '../../features/settings/ui/mute-shortcut/mute-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -150,6 +151,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
+        MuteShortcutComponent,
         IntroSkipComponent,
         RenderFailurePageComponent,
     ],
