@@ -329,7 +329,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
@@ -775,7 +775,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {

@@ -1763,33 +1763,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.attackMirror = { action: playerAction, sent: false };
                 await this.tracked('player-strike', this.executeLinkedChain(playerAction));
 
-                // Extra/Quick Striker IQ: a bonus regular attack this turn. The
-                // roll is gated behind the skill (chance 0 → no RNG drawn), so a
-                // holder-less party keeps the seeded stream stable. The extra
-                // strike costs no PP and mirrors no second intent — its enemy
-                // damage reconciles through the normal ENTITY_DAMAGED report.
-                if (this.isDamagingAttack(playerAction)) {
-                    const strikeChance = iqExtraStrikeChance(this.playerAdapter);
-                    if (strikeChance > 0 && chance(strikeChance)) {
-                        this.addMessage('dungeon.log.iq.extra-strike', {
-                            name: who(this.playerAdapter),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
-                        // Chlorophyll / Swift Swim: a second strike at no
-                        // extra PP, as their lines in pmd-ability-effects.ts
-                        // say — the same free repeat Extra Striker already models,
-                        // so it rides the same call. Deterministic (weather,
-                        // not a roll) and checked only when the IQ roll did
-                        // not already fire, so the two never stack into three
-                        // swings in one turn.
-                        this.addMessage('dungeon.log.ability.strike-again', {
-                            name: who(this.playerAdapter),
-                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    }
-                }
+                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction));
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -3433,6 +3407,9 @@ export class TurnEngine implements TurnEngineContext {
             vfx,
             deferred,
         });
+        // Paid after the sheet left, so its PP is what the cast left: the
+        // host repeats the move only when that was more than nothing.
+        if (ticket) this.payWeatherRepeatPp(action);
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -3475,15 +3452,38 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The PP of a weather double-strike's second cast on a host-combat floor
+     * (#5821), spent here at decision time like the cast's own. The floor
+     * host repeats a move under Chlorophyll / Swift Swim only when the sheet
+     * it was sent still had PP for it (`party-strike-resolver.ts`,
+     * `extraSwing`), which is exactly when this pays.
+     */
+    private payWeatherRepeatPp(action: EntityAction): void {
+        const adapter = this.playerAdapter;
+        const moveName = action.moveName;
+        if (!moveName || !strikesOnCast(moveName)) return;
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (!this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(adapter.id, moveName);
+        }
+    }
+
+    /**
      * Resolve one player attack strike (animation → hit-frame → damage/effects).
-     * Factored out of the player-attack branch so Extra/Quick Striker can replay
-     * it for a bonus hit. `deductPp` is false on the bonus strike (it's free);
-     * the caller mirrors the intent to peers only once (the extra hit's enemy
-     * damage reconciles through the ENTITY_DAMAGED → reportEnemyDamage path).
+     * Factored out of the player-attack branch so `executeExtraSwing` can
+     * replay it for a bonus hit. `deductPp` is false on Extra/Quick Striker's
+     * repeat of the regular attack (which costs nothing anyway). `repeat`
+     * marks a weather double-strike's second cast, which pays its PP even
+     * when the first was a charged release: only the charge turn paid for the
+     * first. The caller mirrors the intent to peers only once (the extra
+     * hit's enemy damage reconciles through the ENTITY_DAMAGED →
+     * reportEnemyDamage path).
      */
     private async executeAttackStrike(
         playerAction: EntityAction,
         deductPp: boolean,
+        repeat = false,
     ): Promise<void> {
         // Start attack animation (don't await — resolve combat at hitFrame)
         const animDone = this.playerAdapter.executeAction(playerAction, this);
@@ -3544,12 +3544,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
-                // drawn when the skill is active (owner-local). Skipped entirely
-                // on a bonus strike, which never costs PP. A charged release
-                // paid its PP on the charge turn.
+                // drawn when the skill is active (owner-local). A charged
+                // release paid its PP on the charge turn; a weather
+                // double-strike's repeat of it is a second cast and pays.
                 if (
                     deductPp &&
-                    !playerAction.chargedRelease &&
+                    (repeat || !playerAction.chargedRelease) &&
                     (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
@@ -3574,6 +3574,47 @@ export class TurnEngine implements TurnEngineContext {
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
+    }
+
+    /**
+     * The leader's second swing in one turn (#5821), as Explorers of Sky has it.
+     *
+     * Extra Striker (a third of the time) and Quick Striker (always) repeat
+     * the REGULAR attack only: "two regular attacks in one turn". A move gets
+     * no IQ repeat. The roll is gated behind the skill and the regular attack
+     * (chance 0 → no RNG drawn), so a holder-less party keeps the seeded
+     * stream stable.
+     *
+     * Chlorophyll / Swift Swim stand for EoS's doubled speed in their
+     * weather, which is two actions, each paid for. So their repeat of a move
+     * costs that move's PP like a second cast (PP Saver included), and a move
+     * with no PP left is not repeated at all: Double Hit lands four hits in
+     * the sun for 2 PP, not 1. Their repeat of the regular attack is free, as
+     * the regular attack always is. They are checked only when the IQ roll
+     * did not fire, so the two never stack into three swings in one turn.
+     *
+     * The repeat mirrors no second intent: its enemy damage reconciles
+     * through the normal ENTITY_DAMAGED report.
+     */
+    private async executeExtraSwing(playerAction: EntityAction): Promise<void> {
+        const adapter = this.playerAdapter;
+        if (adapter.stats.hp <= 0 || !this.isDamagingAttack(playerAction)) return;
+        const moveName = playerAction.moveName;
+        if (!moveName) {
+            const strikeChance = iqExtraStrikeChance(adapter);
+            if (strikeChance > 0 && chance(strikeChance)) {
+                this.addMessage('dungeon.log.iq.extra-strike', { name: who(adapter) });
+                await this.executeAttackStrike(playerAction, false);
+                return;
+            }
+        }
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (moveName && !this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        this.addMessage('dungeon.log.ability.strike-again', {
+            name: who(adapter),
+            ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+        });
+        await this.executeAttackStrike(playerAction, true, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */

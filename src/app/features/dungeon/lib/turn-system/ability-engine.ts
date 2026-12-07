@@ -415,7 +415,10 @@ export function abilityRegenIntervalScalar(
     return hit?.mechanic.kind === 'weatherRegen' ? hit.mechanic.intervalScalar : 1;
 }
 
-/** Chlorophyll / Swift Swim — the holder's attack repeats once, free, in its weather. */
+/**
+ * Chlorophyll / Swift Swim — the holder's attack repeats once in its weather.
+ * A move's repeat is a second cast and pays its PP (#5821).
+ */
 export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
