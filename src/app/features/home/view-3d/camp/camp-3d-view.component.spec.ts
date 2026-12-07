@@ -552,10 +552,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.frame.set(campFrame({ camera: { x: 200, y: 120, following: false } }));
             rig.draw();
             expect(camera.inCinematic).toBe(true);
-            // Reduced motion (the harness's camera) snaps: one step and the pivot is there.
-            camera.step(1 / 60, { x: 0, z: 0 });
+            // Reduced motion (the harness's camera) snaps: one step and the pivot is there,
+            // framed from the camp's cinematic (from above, a little out, the front stop).
+            const framed = camera.step(1 / 60, { x: 0, z: 0 });
             expect(camera.pivot.x).toBeCloseTo(200 * field.worldPerPx, 9);
             expect(camera.pivot.z).toBeCloseTo(120 * field.worldPerPx, 9);
+            expect(framed.polar).toBeCloseTo(CAMP_3D.cinematic.pitch, 9);
+            expect(framed.dist).toBeCloseTo(CAMP_3D.cinematic.dist, 9);
+            expect(framed.az).toBe(CAMP_3D.camera.stops[CAMP_3D.cinematic.stop]);
             // The pan moves on: the cinematic follows it.
             rig.frame.set(campFrame({ camera: { x: 240, y: 120, following: false } }));
             rig.draw();

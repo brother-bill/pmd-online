@@ -14,6 +14,7 @@ import type {
     PeerVfxHit,
     ReplicatedHit,
     ResolvedStrike,
+    SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
@@ -32,6 +33,8 @@ import {
     isSparring,
     isWallBroken,
     peerAt,
+    regularOnlyAfterHits,
+    regularOnlyKill,
     roundLaggards,
     roundShouldAdvance,
     shopDebtFor,
@@ -69,6 +72,12 @@ interface BufferedPeerHit {
 export interface HostStrikeOutcome {
     /** The move, or the regular attack's wire name. */
     moveName: string;
+    /**
+     * The action was the regular attack: no move, and not Struggle, which
+     * goes to the host under the regular attack's name (`strike.struggle`).
+     * The regular-only EXP ledger reads it (`strikeResolved.regular`).
+     */
+    regular?: boolean;
     /** Where the action went (a confused swing's is the roll's). */
     direction: string;
     /** The attacker's tile when it resolved. */
@@ -705,6 +714,11 @@ export class FloorHost {
                             intent.byPlayer === false
                                 ? []
                                 : defeatRoster(state, intent.enemyId, from),
+                        // Not a strike's or a throw's KO (those come out of
+                        // `strikeAftermath`): the ledger as it stands. A
+                        // tick or a trap finishing a regular-only enemy
+                        // leaves its mark above 0, so this pays in full.
+                        regularOnly: regularOnlyKill(state.enemyRegularOnly, intent.enemyId),
                     }),
                 ]);
 
@@ -1115,7 +1129,7 @@ export class FloorHost {
         if (refusal) return [this.refuseStrike(from, seq, refusal)];
         const outcome = resolve();
         if (typeof outcome === 'string') return [this.refuseStrike(from, seq, outcome)];
-        const { log, after } = this.strikeAftermath(state, from, outcome.hits, outcome.defeats, outcome.log);
+        const { log, after } = this.strikeAftermath(state, from, outcome.hits, outcome.defeats, outcome.log, false);
         const fit = fitStrikeOutcome({ log, strikes: [{ vfx: [], hits: outcome.hits }] });
         const hitDelayMs = fitStrikeMs(intent.hitDelayMs);
         const animMs = fitStrikeMs(intent.animMs);
@@ -1176,6 +1190,7 @@ export class FloorHost {
             outcome.strikes.flatMap(strike => strike.hits),
             outcome.defeats,
             outcome.log,
+            outcome.regular === true,
         );
         const fit = fitStrikeOutcome({ log, strikes: outcome.strikes });
         const hitDelayMs = fitStrikeMs(outcome.hitDelayMs);
@@ -1185,6 +1200,7 @@ export class FloorHost {
             peerId: from,
             seq,
             moveName: outcome.moveName,
+            ...(outcome.regular ? { regular: true as const } : {}),
             direction: outcome.direction,
             at: { ...outcome.at },
             ...(outcome.spd !== undefined ? { spd: outcome.spd } : {}),
@@ -1235,6 +1251,10 @@ export class FloorHost {
      * roster per KO in the order they fell, a fallen escort, a fallen
      * outlaw's mission, the calm shopkeeper's assault — and the lines those
      * add to the action's log.
+     *
+     * Each KO's regular-only verdict is read off the ledger as it stands
+     * once these hits have landed (`regular`: they are a regular attack's),
+     * which the `state` passed in, from before the action, does not hold yet.
      */
     private strikeAftermath(
         state: FloorSimState,
@@ -1242,10 +1262,12 @@ export class FloorHost {
         hits: readonly ReplicatedHit[],
         defeats: readonly string[],
         outcomeLog: readonly LogLine[],
+        regular: boolean,
     ): { log: LogLine[]; after: FloorEventBody[] } {
         const log = [...outcomeLog];
         const after: FloorEventBody[] = [];
         const fallen = new Set<string>();
+        const ledger = defeats.length > 0 ? regularOnlyAfterHits(state, hits, regular) : undefined;
         for (const enemyId of defeats) {
             if (fallen.has(enemyId) || isEnemyDefeated(state, enemyId)) continue;
             fallen.add(enemyId);
@@ -1254,6 +1276,7 @@ export class FloorHost {
                 enemyId,
                 byPeerId: from,
                 participants: defeatRoster(state, enemyId, from),
+                regularOnly: regularOnlyKill(ledger, enemyId),
             });
         }
         for (const hit of hits) {
@@ -1492,6 +1515,13 @@ export class FloorHost {
         return this.emit({ kind: 'windEjected' });
     }
 
+    /** The floor's weather as the host has it now (`weatherSet`). */
+    weatherSet(weather: SharedFloorWeather, announce: boolean): FloorEvent {
+        return this.emit(
+            announce ? { kind: 'weatherSet', ...weather, announce: true } : { kind: 'weatherSet', ...weather },
+        );
+    }
+
     /** The host moved the party's story scene (`scene-sync.ts`). */
     scenePhase(sceneId: string, phase: ScenePhase, step: number): FloorEvent {
         return this.emit({ kind: 'scenePhase', sceneId, phase, step });
@@ -1545,6 +1575,10 @@ export class FloorHost {
 
     defeatEscort(escortId: string): FloorEvent {
         return this.emit({ kind: 'escortDefeated', escortId });
+    }
+
+    reviveEscort(escortId: string, hp: number): FloorEvent {
+        return this.emit({ kind: 'escortRevived', escortId, hp });
     }
 
     carryEscorts(): FloorEvent {

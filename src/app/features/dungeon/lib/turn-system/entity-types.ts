@@ -416,6 +416,14 @@ export interface DungeonEntity {
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
     /**
+     * A boss that Perish Song reaches (owner 2026-12-07: bosses resist it by
+     * default). Set only from its `BossDef.hearsPerishSong` when the boss
+     * floor builds the body, which every client of a party does from the
+     * same dungeon data, so every copy refuses or admits the song alike.
+     * Read only through `statusRefused`; meaningless without `isBoss`.
+     */
+    hearsPerishSong?: boolean;
+    /**
      * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
      * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
      */
@@ -492,6 +500,15 @@ export interface DungeonEntity {
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
+    /**
+     * Stand on `pos` at once, grid position and sprite together: a warp, a
+     * placement, a drift resync. A body that draws something has one, and
+     * `TurnEngine.relocateEntity` calls it. Without it a warped foe's sprite
+     * stayed on the tile it left while the grid had it somewhere else, the
+     * "invisible enemy" of the 2026-12-05 and 2026-12-06 player reports.
+     * A body with nothing to draw (a teammate's mirror) leaves it out.
+     */
+    warpTo?(pos: GridPosition, direction?: Direction8): void;
     playFaint?(): Promise<void>;
     playDamageFlash?(): Promise<void>;
     /** Play the "Double" speed-up animation if available. */
@@ -668,6 +685,14 @@ export interface TurnEngineContext {
      * (`EnemyAI.trailLeader`).
      */
     leaderVacatedTile?(): GridPosition | null;
+    /**
+     * The tiles the leader walked off on this floor, oldest first, the last
+     * one the tile he most recently left: the route a partner that lost him
+     * walks back along (`EnemyAI.leashStep`). At most
+     * `BALANCE.allyLeaderRouteTiles` long, and contiguous (each tile one
+     * step from the next): a warp or a knockback starts it over.
+     */
+    leaderRoute?(): readonly GridPosition[];
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
@@ -819,6 +844,14 @@ export interface TurnEngineContext {
      * does, rather than at the next checkpoint (`persistLeader`).
      */
     moveTaught?(entity: DungeonEntity): void;
+    /**
+     * A TM is about to teach `entity` `move`, the body's own side already
+     * settled and the disc not yet spent. A run copy (the Pit) asks the
+     * roster member it copies here, so the move outlasts the run: false =
+     * the player kept that member's own moves, and nothing is taught or
+     * spent. Absent, or a body that is no copy: true.
+     */
+    stageRosterTeach?(entity: DungeonEntity, move: string): Promise<boolean>;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
     /**

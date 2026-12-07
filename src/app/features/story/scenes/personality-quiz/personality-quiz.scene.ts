@@ -289,14 +289,13 @@ export class PersonalityQuizScene extends BaseScene {
      * queues and the seal lands on a later hub entry.
      *
      * The mint names the starter's OWN nature (`completeQuiz` records it).
-     * A starter chosen outside the nature's pair has none, and the register
-     * refuses a starter its nature does not suit (`NATURE_STARTERS`, a 400),
-     * so that one is not filed: it stays unsealed, which solo play never
-     * notices (doc 28).
+     * A starter chosen outside the nature's pair has none, and is filed all
+     * the same: the register picks a nature that suits the species
+     * (`starterMintNatures`), so a free pick is sealed like its Partner
+     * (#5850). Only Klefki, in no nature's pair, cannot be filed.
      */
     private registerStarter(starter: PmdRosterEntry): void {
-        if (!starter.quizNature) return;
-        void this.guildRegistry.register(starter, 'quiz', { nature: starter.quizNature });
+        void this.guildRegistry.register(starter, 'quiz', starter.quizNature ? { nature: starter.quizNature } : {});
     }
 
     /** The quiz's verdict: the nature, before the player chooses who they are. */

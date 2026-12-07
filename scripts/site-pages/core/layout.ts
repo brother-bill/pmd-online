@@ -127,13 +127,15 @@ export function footer(): Html {
 export interface RenderOptions {
     /** The stylesheet's site path. */
     stylesheet: string;
+    /** The page's module script's site path (`SitePage.script`, as the build wrote it). */
+    script?: string;
 }
 
 /** A whole page, `<!DOCTYPE html>` to `</html>`. */
 export function renderPage(page: SitePage, site: SiteContext, options: RenderOptions): string {
     const trail = breadcrumbTrail(page, site);
     const ownNodes: JsonLdNode[] = page.jsonLd ? resolve(page.jsonLd, site) : [];
-    const head = renderHead(page, { trail, stylesheet: options.stylesheet, ownNodes, origin: site.origin });
+    const head = renderHead(page, { trail, stylesheet: options.stylesheet, script: options.script, ownNodes, origin: site.origin });
     const body = resolve(page.body, site);
     return `<!DOCTYPE html>
 ${html`<html lang="en">

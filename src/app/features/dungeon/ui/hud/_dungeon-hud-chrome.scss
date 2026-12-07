@@ -40,14 +40,12 @@ $drop: 0 $drop-y 14px $drop-colour, inset 0 1px 0 rgba(255, 255, 255, 0.08);
 // value keeps a panel the same height in every language.
 $line-height: 1.2;
 
-// What a meter's fill can say. HP steps ok -> warn -> low; belly and EXP
-// (the leader block's bar toward the next level, doc 69 §3 [G]) are their own.
+// What a meter's fill can say. HP steps ok -> warn -> low; the belly has its own.
 $fill-tones: (
     ok: var(--dhud-hp-ok),
     warn: var(--dhud-hp-warn),
     low: var(--dhud-hp-low),
     belly: var(--dhud-belly),
-    exp: var(--dhud-exp),
 );
 
 // A panel of the family: the fill, the frame, the radius and the drop, and
@@ -228,3 +226,31 @@ $member-face-compact: 34px;
 // The panel's widths, expanded and collapsed, design px.
 $side-width: 340px;
 $side-width-compact: 84px;
+
+// A party-panel row's own button (owner 2026-12-06: a click, tap or Ⓐ on a
+// member opens their menu). It lies over the whole row, which keeps its
+// faces, meters and words as they were (a button may hold phrasing content
+// only, and the row's readings are role="img" meters a button would flatten
+// into its name). The row is the positioning box. No fill or edge at rest;
+// under the pointer it takes the chips' faint fill, which tints the row
+// rather than hiding it. Focus is the app's one gold ring, ngx-ui's, on the
+// button, so it rings the row. A control inside the row (a peer's mute
+// toggle) sits above it with `member-hit-above`.
+@mixin member-hit {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    pointer-events: auto;
+    cursor: pointer;
+    --lib-game-btn-bg-hover: var(--dhud-chip-bg);
+    --lib-game-btn-bg-active: var(--dhud-chip-bg);
+    --lib-game-btn-radius: 8px;
+}
+
+@mixin member-hit-above {
+    position: relative;
+    z-index: 2;
+}

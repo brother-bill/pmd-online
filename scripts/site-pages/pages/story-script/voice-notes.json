@@ -1,0 +1,800 @@
+{
+    "about": "Who speaks how, for anyone suggesting a line on the Story script page (#5818). Each note is the character's contract from the design docs: docs/design/60-character-bible.md, doc 13 section 12 (cast voice notes), doc 68 section 2.10, doc 70 section 13 and doc 71 section 14. `speakers` are the names the script gives the speaker (script.snapshot.json); page.spec.ts fails a name the script never uses. A new character's note goes here when its scene ships.",
+    "notes": [
+        {
+            "id": "partner",
+            "name": "The Partner",
+            "speakers": [
+                "partner"
+            ],
+            "role": "Your partner, the one who found you on the beach",
+            "voice": "Brash, loyal motormouth. One character with one voice, whatever species they are, so a line never names the species.",
+            "habit": "States stubbornness as a fact of nature: \"I've decided.\" Keeps count of the days since the bell went quiet and pretends it's for no reason."
+        },
+        {
+            "id": "hero",
+            "name": "You, the hero",
+            "speakers": [
+                "hero"
+            ],
+            "role": "The player",
+            "voice": "The dry witness: understatement in every scene that gets loud (\"Well alrighty then...\"). Lines in parentheses are thoughts, not speech.",
+            "habit": "Says less than everyone else in the room."
+        },
+        {
+            "id": "narrator",
+            "name": "The narrator",
+            "speakers": [
+                "narrator"
+            ],
+            "role": "Narration and signs",
+            "voice": "Plain, short and in the present tense. Says what is there, never how to feel about it.",
+            "habit": "Short sentences, sometimes only a fragment (\"Waves. Somewhere close.\")."
+        },
+        {
+            "id": "alakazam",
+            "name": "Alakazam",
+            "speakers": [
+                "Alakazam"
+            ],
+            "role": "Leader of Team Alakazam",
+            "voice": "Speaks in haiku: every box he says is one haiku of three lines, 5-7-5 (Spanish counts metric syllables, Japanese counts morae). A long speech is several haiku, one box each. A stage direction sits in parentheses on its own line above the haiku and is not counted. Nobody in the cast remarks on the form.",
+            "habit": "Terse and dry; stirs tea with floating spoons; leaves mid-scene. A scene of his ends on \"Time to go.\" as his last haiku's last words. The form never changes what a line tells the player: places, numbers and plot facts stay.",
+            "sound": "Hm."
+        },
+        {
+            "id": "charizard",
+            "name": "Charizard",
+            "speakers": [
+                "Charizard"
+            ],
+            "role": "Team Alakazam's muscle",
+            "voice": "Hothead who wants a real fight.",
+            "habit": "Shouts the scary word back as a question: \"SPREADS?!\""
+        },
+        {
+            "id": "tyranitar",
+            "name": "Tyranitar",
+            "speakers": [
+                "Tyranitar"
+            ],
+            "role": "Team Alakazam's anchor",
+            "voice": "The dry witness, built like a cliff. Secretly likes birds.",
+            "habit": "Two-word sentences: \"Quiet. Listen.\""
+        },
+        {
+            "id": "bidoof",
+            "name": "Bidoof",
+            "speakers": [
+                "Bidoof"
+            ],
+            "role": "Gang leader, the Tiny Woods boss",
+            "voice": "Menacing, ineffective, loyal past reason. Menace played completely straight is the house style of the whole game.",
+            "habit": "Gives everyone a business title (\"my business associate\"); carries its life savings into battle."
+        },
+        {
+            "id": "smeargle",
+            "name": "Smeargle, parent and child",
+            "speakers": [
+                "Smeargle"
+            ],
+            "role": "The family the tutorial rescues",
+            "voice": "The parent is frightened and begging, then grateful; the child, found sitting in a gray circle, is polite and lost.",
+            "habit": "Short, plain sentences, and no jokes: theirs is the story's first sad scene, which is why the town's silliness lands after it."
+        },
+        {
+            "id": "guardian",
+            "name": "The guardian template",
+            "speakers": [
+                "Guardian",
+                "Heatran",
+                "Victini",
+                "Cobalion",
+                "Terrakion",
+                "Virizion",
+                "Tornadus",
+                "Thundurus",
+                "Landorus"
+            ],
+            "role": "The boss scene a guardian plays when it has no scene of its own, and the guardians who play it in their own voice",
+            "voice": "Absurd menace played straight (\"PREPARE TO PERISH\"), then whiplash with no apology into friendship and the life savings. The cut is the joke, so never soften it with a transition.",
+            "habit": "The capitals are part of the joke. A guardian with its own lines keeps the template's shape and adds one flavor of its own."
+        },
+        {
+            "id": "mewtwo",
+            "name": "Mewtwo",
+            "speakers": [
+                "Mewtwo"
+            ],
+            "role": "Western Cave's Keeper",
+            "voice": "Cold, exact, testing, secretly curious.",
+            "habit": "\"Interesting.\" as the whole reply to anything it did not predict. Sets homework.",
+            "sound": "…"
+        },
+        {
+            "id": "mew",
+            "name": "Mew",
+            "speakers": [
+                "Mew"
+            ],
+            "role": "The quizmaster of Act 1",
+            "voice": "Cheerful, playful examiner who treats a fight as \"the practical exam\".",
+            "habit": "Turns everything into a test with a mark at the end."
+        },
+        {
+            "id": "lugia",
+            "name": "Lugia",
+            "speakers": [
+                "Lugia"
+            ],
+            "role": "The Refrain-keeper, Act 1's finale",
+            "voice": "Ancient, grieving, formal and kind. No jokes in its scenes.",
+            "habit": "Names things by their song (\"your song\", \"the sea's Refrain\"); sings when it cannot say.",
+            "sound": "(a low hum)"
+        },
+        {
+            "id": "articuno",
+            "name": "Articuno",
+            "speakers": [
+                "Articuno"
+            ],
+            "role": "Act 1 Keeper, Frosty Forest",
+            "voice": "Tidy, polite and formal; the one bird of the three who is not shouting.",
+            "habit": "Sweeps its forest and would like it to stay swept; sighs about Zapdos and Moltres."
+        },
+        {
+            "id": "zapdos",
+            "name": "Zapdos",
+            "speakers": [
+                "Zapdos"
+            ],
+            "role": "Act 1 Keeper",
+            "voice": "Loud, braggy, scared underneath.",
+            "habit": "Interrupts itself.",
+            "sound": "Kzzt!"
+        },
+        {
+            "id": "moltres",
+            "name": "Moltres",
+            "speakers": [
+                "Moltres"
+            ],
+            "role": "Act 1 Keeper, Mt. Blaze",
+            "voice": "Vain and loud, sure the mountain is its own.",
+            "habit": "\"MY mountain!\" Asks you to settle its quarrel with Zapdos, then argues with the verdict."
+        },
+        {
+            "id": "raikou",
+            "name": "Raikou",
+            "speakers": [
+                "Raikou"
+            ],
+            "role": "Keeper",
+            "voice": "Short, loyal, restless.",
+            "habit": "Answers before you finish.",
+            "sound": "Grrf."
+        },
+        {
+            "id": "entei",
+            "name": "Entei",
+            "speakers": [
+                "Entei"
+            ],
+            "role": "Keeper",
+            "voice": "Solemn and slow.",
+            "habit": "Weighs every word aloud.",
+            "sound": "(a long exhale of smoke)"
+        },
+        {
+            "id": "suicune",
+            "name": "Suicune",
+            "speakers": [
+                "Suicune"
+            ],
+            "role": "Keeper",
+            "voice": "Calm, a little smug.",
+            "habit": "Finishes your sentences.",
+            "sound": "(water, softly)"
+        },
+        {
+            "id": "ho-oh",
+            "name": "Ho-Oh",
+            "speakers": [
+                "Ho-Oh"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Grand, old-fashioned, house-proud.",
+            "habit": "Gives tours of a ruin as if the building were still there.",
+            "sound": "Kshaaa…"
+        },
+        {
+            "id": "kyogre",
+            "name": "Kyogre",
+            "speakers": [
+                "Kyogre"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Slow, rolling, sulky.",
+            "habit": "Trails off mid-thought.",
+            "sound": "Hrooooom…"
+        },
+        {
+            "id": "groudon",
+            "name": "Groudon",
+            "speakers": [
+                "Groudon"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Short, stompy, stubborn.",
+            "habit": "Says \"TYPICAL\".",
+            "sound": "GRAH."
+        },
+        {
+            "id": "rayquaza",
+            "name": "Rayquaza",
+            "speakers": [
+                "Rayquaza"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Impatient, proud, accidentally funny.",
+            "habit": "Thinks out loud, then denies it.",
+            "sound": "Hrrrah. / Hrah-hah-hah!"
+        },
+        {
+            "id": "latias",
+            "name": "Latias",
+            "speakers": [
+                "Latias"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Chatty, nervous, brave by accident.",
+            "habit": "Asks two questions at once.",
+            "sound": "(a happy trill)"
+        },
+        {
+            "id": "latios",
+            "name": "Latios",
+            "speakers": [
+                "Latios"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Clipped and protective of his sister.",
+            "habit": "Says \"Don't.\" first.",
+            "sound": "(a clipped breath)"
+        },
+        {
+            "id": "jirachi",
+            "name": "Jirachi",
+            "speakers": [
+                "Jirachi"
+            ],
+            "role": "The wish-maker",
+            "voice": "A sleepy child with very old eyes. Generous with tiny wishes, frightened of big ones.",
+            "habit": "Yawns mid-sentence and drifts off topic.",
+            "sound": "Fwaaah…"
+        },
+        {
+            "id": "celebi",
+            "name": "Celebi",
+            "speakers": [
+                "Celebi"
+            ],
+            "role": "Act 2 Keeper",
+            "voice": "Bright, too bright. Does not want to talk about the future.",
+            "habit": "Uses the wrong tense.",
+            "sound": "(a giggle from nowhere)"
+        },
+        {
+            "id": "uxie",
+            "name": "Uxie",
+            "speakers": [
+                "Uxie"
+            ],
+            "role": "Lake guardian, knowledge",
+            "voice": "Dry and precise, eyes always shut: a librarian who has heard every excuse.",
+            "habit": "Numbers its points and loses count.",
+            "sound": "Mm."
+        },
+        {
+            "id": "mesprit",
+            "name": "Mesprit",
+            "speakers": [
+                "Mesprit"
+            ],
+            "role": "Lake guardian, emotion",
+            "voice": "Warm, teasing aunt who notices everything.",
+            "habit": "Notices what you are hiding; laughs when nervous for someone else.",
+            "sound": "Tee-hee."
+        },
+        {
+            "id": "azelf",
+            "name": "Azelf",
+            "speakers": [
+                "Azelf"
+            ],
+            "role": "Lake guardian, willpower",
+            "voice": "Blunt and brave, impatient with speeches.",
+            "habit": "Asks one question, then waits as long as it takes.",
+            "sound": "Hah."
+        },
+        {
+            "id": "chime",
+            "name": "Chime",
+            "speakers": [
+                "Chime"
+            ],
+            "role": "The Chimecho who runs Play Together, and more than that later",
+            "voice": "Warm, funny, too helpful. Flat when the chain pulls.",
+            "habit": "Counts heads aloud (\"One, two. Good.\"); offers to fix things. Never jokes about bells.",
+            "sound": "(a soft chime, only when nervous)"
+        },
+        {
+            "id": "sableye",
+            "name": "Sableye",
+            "speakers": [
+                "Sableye"
+            ],
+            "role": "Team Rascal",
+            "voice": "Smug, gruff, decent underneath.",
+            "habit": "Holds anything shiny one second too long.",
+            "sound": "Kekeke."
+        },
+        {
+            "id": "zangoose",
+            "name": "Zangoose",
+            "speakers": [
+                "Zangoose"
+            ],
+            "role": "Team Rascal",
+            "voice": "Earnest, loyal to a fault.",
+            "habit": "Apologizes, then corrects the count. Its sound is \"Sorry.\""
+        },
+        {
+            "id": "nib",
+            "name": "Nib",
+            "speakers": [
+                "Nib",
+                "▯▯▯"
+            ],
+            "role": "Team Rascal's smallest, named partway through the story",
+            "voice": "Small, watchful, brave.",
+            "habit": "Labels things.",
+            "sound": "(a giggle like a rattle)"
+        },
+        {
+            "id": "mochi-bound",
+            "name": "Corsola and Wingull",
+            "speakers": [
+                "Corsola",
+                "Wingull"
+            ],
+            "role": "Townsfolk of Saltlight and the square",
+            "voice": "Their own voices, until Act 3's mochi binds them: then their lines are emptied out and done \"for someone\".",
+            "habit": "Bound, they repeat their last phrase twice: \"Isn't that nice. Isn't that nice.\""
+        },
+        {
+            "id": "pachirisu",
+            "name": "Pachirisu",
+            "speakers": [
+                "Pachirisu"
+            ],
+            "role": "The square's gossip",
+            "voice": "A gossip with a leaky memory who buries acorns and forgets them. Bound by the mochi in Act 3, its lines empty out like Corsola's.",
+            "habit": "\"Did you hear?\""
+        },
+        {
+            "id": "dialga",
+            "name": "Dialga",
+            "speakers": [
+                "Dialga"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Fussy, precise, a clockmaker.",
+            "habit": "Gives the time to the minute, then complains about it.",
+            "sound": "GRRAAAHN."
+        },
+        {
+            "id": "palkia",
+            "name": "Palkia",
+            "speakers": [
+                "Palkia"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Vain, bored, roomy.",
+            "habit": "Measures things in \"of you\" (\"three of you wide\").",
+            "sound": "Gyaaah!"
+        },
+        {
+            "id": "giratina",
+            "name": "Giratina",
+            "speakers": [
+                "Giratina"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Gruff groundskeeper, lonely and fair.",
+            "habit": "Says good morning to forgotten things by name.",
+            "sound": "(a roar played backwards)"
+        },
+        {
+            "id": "cresselia",
+            "name": "Cresselia",
+            "speakers": [
+                "Cresselia"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Soothing night nurse, a little passive-aggressive.",
+            "habit": "Prescribes (\"two hours of moonlight, no nightmares\"); is cross about Darkrai.",
+            "sound": "Shaaa…"
+        },
+        {
+            "id": "darkrai",
+            "name": "Darkrai",
+            "speakers": [
+                "Darkrai"
+            ],
+            "role": "Keeper",
+            "voice": "Curt, guarded, tender underneath.",
+            "habit": "Says \"Get out.\" first, and means \"stay safe\".",
+            "sound": "Hssss."
+        },
+        {
+            "id": "arceus",
+            "name": "Arceus",
+            "speakers": [
+                "Arceus"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Curious, gentle, embarrassed by its own size.",
+            "habit": "Counts the lights, and loses count on purpose.",
+            "sound": "(a low laugh, like thunder a long way off)"
+        },
+        {
+            "id": "reshiram",
+            "name": "Reshiram",
+            "speakers": [
+                "Reshiram"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Earnest and exact.",
+            "habit": "Corrects its own small words (\"likely, not certainly\").",
+            "sound": "Fwoooh."
+        },
+        {
+            "id": "zekrom",
+            "name": "Zekrom",
+            "speakers": [
+                "Zekrom"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Grand and idealistic.",
+            "habit": "Starts the speech, never finishes it; interrupts itself.",
+            "sound": "Vrrrzzt."
+        },
+        {
+            "id": "kyurem",
+            "name": "Kyurem",
+            "speakers": [
+                "Kyurem"
+            ],
+            "role": "Act 3 Keeper",
+            "voice": "Hollow and slow, loses the thread.",
+            "habit": "Asks \"What was I…\" and does not finish.",
+            "sound": "(ice cracking)"
+        },
+        {
+            "id": "phione",
+            "name": "Phione",
+            "speakers": [
+                "Phione"
+            ],
+            "role": "Optional Keeper",
+            "voice": "A toddler with a wave machine.",
+            "habit": "Adds a wave to every answer.",
+            "sound": "Fi-fi!"
+        },
+        {
+            "id": "regigigas",
+            "name": "Regigigas",
+            "speakers": [
+                "Regigigas"
+            ],
+            "role": "Optional Keeper",
+            "voice": "A giant still waking up, two words a line.",
+            "habit": "Says the dot-script aloud: \"THREE. TOGETHER.\"",
+            "sound": "(gears grinding awake)"
+        },
+        {
+            "id": "shaymin",
+            "name": "Shaymin",
+            "speakers": [
+                "Shaymin"
+            ],
+            "role": "Optional Keeper",
+            "voice": "Prim, grateful, bossy.",
+            "habit": "Gives flowers and expects a thank-you note.",
+            "sound": "(a squeak and a flower popping open)"
+        },
+        {
+            "id": "calyrex",
+            "name": "Calyrex",
+            "speakers": [
+                "Calyrex"
+            ],
+            "role": "Act 4 Keeper, the forgotten king",
+            "voice": "Regal \"we\", gentle, wry about being forgotten.",
+            "habit": "Loses the last word of its own title; feeds every guest.",
+            "sound": "(a rustle of leaves, like a bow)"
+        },
+        {
+            "id": "glastrier",
+            "name": "Glastrier",
+            "speakers": [
+                "Glastrier"
+            ],
+            "role": "One of Calyrex's two horses",
+            "voice": "Blunt, proud, literal.",
+            "habit": "\"I carry the king.\"",
+            "sound": "(a snort like a pond cracking)"
+        },
+        {
+            "id": "spectrier",
+            "name": "Spectrier",
+            "speakers": [
+                "Spectrier"
+            ],
+            "role": "One of Calyrex's two horses",
+            "voice": "Haughty and dramatic.",
+            "habit": "Upgrades every story (\"state sandwiches\").",
+            "sound": "(a whinny from the wrong direction)"
+        },
+        {
+            "id": "enamorus",
+            "name": "Enamorus",
+            "speakers": [
+                "Enamorus"
+            ],
+            "role": "Act 4 Keeper",
+            "voice": "An over-eager matchmaker.",
+            "habit": "Ties ribbons, and starts to wonder why they come off.",
+            "sound": "(a gust of spring wind, then a laugh)"
+        },
+        {
+            "id": "ogerpon",
+            "name": "Ogerpon",
+            "speakers": [
+                "Ogerpon"
+            ],
+            "role": "Act 4 Keeper",
+            "voice": "Shy, joyful, quick to hide. Wants to go to a festival as a guest.",
+            "habit": "Swaps masks with its mood without noticing.",
+            "sound": "Gapon!"
+        },
+        {
+            "id": "terapagos",
+            "name": "Terapagos",
+            "speakers": [
+                "Terapagos"
+            ],
+            "role": "Act 4 Keeper",
+            "voice": "Sleepy, ancient, few words.",
+            "habit": "Speaks in very short rumbles: \"Mm-hm.\"",
+            "sound": "(a single crystal note)"
+        },
+        {
+            "id": "pecharunt",
+            "name": "Pecharunt",
+            "speakers": [
+                "Pecharunt"
+            ],
+            "role": "Act 4's center",
+            "voice": "A spoiled, sing-song child, and lonely.",
+            "habit": "Says \"Mine.\" about everything; offers mochi; hides in its shell when hurt.",
+            "sound": "Ehehe~"
+        },
+        {
+            "id": "kirlia",
+            "name": "Kirlia",
+            "speakers": [
+                "Kirlia"
+            ],
+            "role": "Lastlight, in Act 4",
+            "voice": "Gentle and apologetic; feels what people are afraid of.",
+            "habit": "\"Sorry. Sorry.\" Says out loud what it feels from you."
+        },
+        {
+            "id": "okidogi",
+            "name": "Okidogi",
+            "speakers": [
+                "Okidogi"
+            ],
+            "role": "Act 4 boss",
+            "voice": "A loud brawler; slow and young once freed.",
+            "habit": "Flexes. \"Toll road.\"",
+            "sound": "RAWF."
+        },
+        {
+            "id": "munkidori",
+            "name": "Munkidori",
+            "speakers": [
+                "Munkidori"
+            ],
+            "role": "Act 4 boss",
+            "voice": "A twitchy trickster psychic.",
+            "habit": "Tells a joke and forgets the punchline.",
+            "sound": "Ki-ki-ki."
+        },
+        {
+            "id": "fezandipiti",
+            "name": "Fezandipiti",
+            "speakers": [
+                "Fezandipiti"
+            ],
+            "role": "Act 4 boss",
+            "voice": "Vain and theatrical; honest once freed.",
+            "habit": "Asks to be complimented.",
+            "sound": "(a preening flutter)"
+        },
+        {
+            "id": "ampharos",
+            "name": "Ampharos",
+            "speakers": [
+                "Ampharos"
+            ],
+            "role": "The Lampkeeper, head of the guild",
+            "voice": "Slow, apologetic, immovable. Bursts into capitals when excited, then apologizes.",
+            "habit": "Slow ellipsis openers: \"…I'll get there.\""
+        },
+        {
+            "id": "kecleon",
+            "name": "Kecleon",
+            "speakers": [
+                "Kecleon"
+            ],
+            "role": "The shopkeeper brothers in the square",
+            "voice": "The green one is loud and cheerful; the purple one is a dry intellectual (\"A TM is a decision.\").",
+            "habit": "The green one says the price twice: \"Eighty. …Eighty.\""
+        },
+        {
+            "id": "persian",
+            "name": "Persian",
+            "speakers": [
+                "Persian"
+            ],
+            "role": "The bank",
+            "voice": "Silken contempt, quietly competent.",
+            "habit": "Congratulates himself: \"…Yes. I thought of that myself.\""
+        },
+        {
+            "id": "whiscash",
+            "name": "Whiscash",
+            "speakers": [
+                "Whiscash"
+            ],
+            "role": "The pond",
+            "voice": "A rambling old storyteller.",
+            "habit": "\"Ho ho.\" and calls everyone \"small one\". Predicts earthquakes, wrongly, with confidence."
+        },
+        {
+            "id": "pelipper",
+            "name": "Pelipper",
+            "speakers": [
+                "Pelipper"
+            ],
+            "role": "The post",
+            "voice": "Postal regulation made flesh.",
+            "habit": "Cites the regulation: \"Regulation 7-C.\""
+        },
+        {
+            "id": "chansey",
+            "name": "Chansey",
+            "speakers": [
+                "Chansey"
+            ],
+            "role": "The Register",
+            "voice": "Bureaucratic sincerity, amplified.",
+            "habit": "\"Form ___, dear.\" Every form has a number, and \"dear\" is hers alone."
+        },
+        {
+            "id": "kangaskhan",
+            "name": "Kangaskhan",
+            "speakers": [
+                "Kangaskhan"
+            ],
+            "role": "Storage",
+            "voice": "Warm, absolute, professionally discreet.",
+            "habit": "\"Third shelf.\" and the one-syllable \"Mm.\""
+        },
+        {
+            "id": "munchlax",
+            "name": "Munchlax",
+            "speakers": [
+                "Munchlax"
+            ],
+            "role": "The Play Yard",
+            "voice": "Delighted, competitive, a terrible liar.",
+            "habit": "Escalates best-of-N: \"Best of three. Best of five. Best of lunch.\""
+        },
+        {
+            "id": "magnemite",
+            "name": "Magnemite",
+            "speakers": [
+                "Magnemite"
+            ],
+            "role": "Officer Magnezone's squad",
+            "voice": "A bureaucratic justice robot.",
+            "habit": "BZZT bookends, and reports everything as a ratio: \"BZZT. Outlaw ratio: one. BZZT.\""
+        },
+        {
+            "id": "marowak",
+            "name": "Marowak",
+            "speakers": [
+                "Marowak"
+            ],
+            "role": "The dojo",
+            "voice": "A gruff old sensei.",
+            "habit": "Bows, out loud: \"Come in, bow.\""
+        },
+        {
+            "id": "manaphy",
+            "name": "Manaphy",
+            "speakers": [
+                "Manaphy"
+            ],
+            "role": "The spring",
+            "voice": "Tiny, imperious, genuinely ancient.",
+            "habit": "\"Properly.\" Approach properly, fish properly."
+        },
+        {
+            "id": "wobbuffet",
+            "name": "Wobbuffet",
+            "speakers": [
+                "Wobbuffet"
+            ],
+            "role": "The quiz",
+            "voice": "Asks, never answers.",
+            "habit": "Ends on a question, even when it shouldn't."
+        },
+        {
+            "id": "registeel",
+            "name": "Registeel",
+            "speakers": [
+                "Registeel"
+            ],
+            "role": "Optional guardian",
+            "voice": "A guard on permanent inspection duty.",
+            "habit": "\"CLANG.\" and spot inspections, thanks given grudgingly."
+        },
+        {
+            "id": "deoxys",
+            "name": "Deoxys",
+            "speakers": [
+                "Deoxys",
+                "Deoxys-Attack",
+                "Deoxys-Speed"
+            ],
+            "role": "Optional guardian",
+            "voice": "A polite scientist from somewhere else, in several formes that agree with each other.",
+            "habit": "Measures everything (\"Please hold still, I am measuring you.\"); \"all of me\" changes its mind at once."
+        },
+        {
+            "id": "regirock",
+            "name": "Regirock",
+            "speakers": [
+                "Regirock"
+            ],
+            "role": "Optional guardian",
+            "voice": "A clerk made of stone.",
+            "habit": "\"Klak.\" Files everything, pebbles and dust included, and keeps the dots on its wall exactly where they were put."
+        },
+        {
+            "id": "regice",
+            "name": "Regice",
+            "speakers": [
+                "Regice"
+            ],
+            "role": "Optional guardian",
+            "voice": "A librarian in a reading room of ice.",
+            "habit": "\"Shh.\" and \"Tink… tink.\" Reads its wall by touch and wants quiet while it does."
+        }
+    ]
+}

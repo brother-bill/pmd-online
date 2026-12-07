@@ -8,6 +8,7 @@ import {
     pageCountFor,
     rosterComparator,
     rosterMangoSort,
+    ROSTER_SORTS,
 } from './roster-query';
 import type { RosterFilters, RosterQuery } from './roster-query';
 import { RosterQueryStore } from './roster-query.store';
@@ -186,13 +187,79 @@ describe('roster query (doc 28 §7)', () => {
     });
 
     it('names the sort fields the comparator orders by', () => {
-        expect(rosterMangoSort('level-desc')[0]).toEqual({ level: 'desc' });
-        expect(rosterMangoSort('registered-first')[0]).toEqual({ registered: 'desc' });
+        // Favorites lead every order; the chosen sort comes right after.
+        for (const sort of ['level-desc', 'registered-first', 'dex-asc'] as const) {
+            expect(rosterMangoSort(sort)[0]).toEqual({ favorite: 'desc' });
+        }
+        expect(rosterMangoSort('level-desc')[1]).toEqual({ level: 'desc' });
+        expect(rosterMangoSort('registered-first')[1]).toEqual({ registered: 'desc' });
         // Every order ends on the id tiebreak that makes paging stable
         for (const sort of ['recruited-desc', 'species-asc', 'dex-asc'] as const) {
             const parts = rosterMangoSort(sort);
             expect(parts[parts.length - 1]).toEqual({ id: 'asc' });
         }
+    });
+});
+
+describe('favorites (starred at Chansey, owner 2026-12-06)', () => {
+    // Every fifth Pokémon starred, spread through every other property.
+    const roster = fullRoster().slice(0, 200).map((entry, i) =>
+        i % 5 === 2 ? { ...entry, favorite: true as const } : entry,
+    );
+    const starred = roster.filter(r => r.favorite === true).length;
+
+    it('come first under every sort, and the sort still orders each group', () => {
+        for (const sort of ROSTER_SORTS) {
+            const sorted = [...roster].sort(rosterComparator(sort));
+            const flags = sorted.map(r => r.favorite === true);
+            expect(flags.slice(0, starred).every(Boolean)).toBe(true);
+            expect(flags.slice(starred).some(Boolean)).toBe(false);
+            // Inside each group the order is the chosen sort's alone.
+            const plain = (rows: PmdRosterEntry[]) =>
+                rows.map(({ favorite: _f, ...rest }) => rest as PmdRosterEntry);
+            for (const group of [sorted.slice(0, starred), sorted.slice(starred)]) {
+                const reordered = [...plain(group)].sort(rosterComparator(sort));
+                expect(reordered.map(r => r.id)).toEqual(group.map(r => r.id));
+            }
+        }
+    });
+
+    it('lead page 1 of the box, then the pages go on without a repeat', () => {
+        const first = applyRosterQuery(roster, query({ sort: 'level-desc', pageSize: starred }));
+        expect(first.rows.every(r => r.favorite === true)).toBe(true);
+        const second = applyRosterQuery(
+            roster,
+            query({ sort: 'level-desc', pageSize: starred, page: 1 }),
+        );
+        expect(second.rows.some(r => r.favorite === true)).toBe(false);
+    });
+
+    it('filter to the starred, or to everyone else', () => {
+        const only = applyRosterQuery(
+            roster,
+            query({ filters: { ...defaultRosterFilters(), favorite: true }, pageSize: 10_000 }),
+        );
+        expect(only.total).toBe(starred);
+        const rest = applyRosterQuery(
+            roster,
+            query({ filters: { ...defaultRosterFilters(), favorite: false }, pageSize: 10_000 }),
+        );
+        expect(rest.total).toBe(roster.length - starred);
+    });
+
+    it('compile to a mango selector that agrees with the in-memory filter', () => {
+        for (const favorite of [true, false] as const) {
+            const filters = { ...defaultRosterFilters(), favorite };
+            const viaDb = roster.filter(r => matchesSelector(r, buildRosterSelector(filters)));
+            const viaMemory = applyRosterQuery(roster, query({ filters, pageSize: 10_000 }));
+            expect(viaDb.map(r => r.id).sort()).toEqual(viaMemory.rows.map(r => r.id).sort());
+        }
+    });
+
+    it('count as a filter only when the view did not start on them', () => {
+        const base = { ...defaultRosterFilters(), shelf: 'storage' as const };
+        expect(activeFilterCount({ ...base, favorite: true }, base)).toBe(1);
+        expect(activeFilterCount(base, base)).toBe(0);
     });
 });
 

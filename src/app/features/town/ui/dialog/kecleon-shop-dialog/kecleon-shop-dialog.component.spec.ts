@@ -127,6 +127,10 @@ describe('KecleonShopDialogComponent', () => {
                         addToBag: async () => true,
                         removeFromBag: async () => true,
                         earnMoney: async () => undefined,
+                        getTownRecords: async () => ({}),
+                        mutateTownRecords: async <T>(
+                            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+                        ): Promise<T> => mutate({} as PmdTownRecords).result,
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -1747,8 +1751,8 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
             const el = await open();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
-            // The shelves give way to ONE tab, plus Sell.
-            expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell']);
+            // The shelves give way to ONE tab, plus Sell and Buy back.
+            expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell', 'story.shop.tab.buyback']);
             expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe(CLOSED_TAB);
             // The line, once, in the body; nothing in the footer.
             const message = el.querySelector('.closed-state .closed-message')!;
@@ -1849,7 +1853,11 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         retryButton(el)!.click();
         await settle();
         expect(wares.reload).toHaveBeenCalledOnce();
-        expect(tabNames(el)).toEqual([...WARES_CATEGORIES.map(c => 'story.shop.tab.' + c.key), 'story.shop.tab.sell']);
+        expect(tabNames(el)).toEqual([
+            ...WARES_CATEGORIES.map(c => 'story.shop.tab.' + c.key),
+            'story.shop.tab.sell',
+            'story.shop.tab.buyback',
+        ]);
         expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('story.shop.tab.seating');
         expect(document.activeElement).toBe(el.querySelector('.tab[aria-selected="true"]'));
         expect(el.querySelector('.closed-state')).toBeNull();
@@ -1873,7 +1881,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(wares.reload).toHaveBeenCalledOnce();
         answer({ state: 'closed', reason: 'refused' });
         await settle();
-        expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell']);
+        expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell', 'story.shop.tab.buyback']);
         expect(el.querySelector('.closed-message')!.textContent!.trim()).toBe(CLOSED_LINE);
         expect(retryButton(el)!.hasAttribute('aria-busy')).toBe(false);
         expect(el.querySelector('.notice')).toBeNull();

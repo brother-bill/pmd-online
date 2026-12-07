@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../shared/config/balance.config';
-import { CHUNK_RETRY_DELAYS_MS, bootPercent, bootWatchPhase, inlineBootFallback } from './boot-watch';
+import { CHUNK_RETRY_DELAYS_MS, bootPercent, bootWatchPhase, inlineBootFallback, requestHost } from './boot-watch';
 import type { InlineBootFallback } from './boot-watch';
 
 /**
@@ -48,6 +48,25 @@ describe('bootWatchPhase', () => {
         expect(bootPercent(0.999)).toBe(99);
         expect(bootPercent(1)).toBe(99);
         expect(bootPercent(Number.NaN)).toBe(0);
+    });
+});
+
+describe('requestHost', () => {
+    const page = 'https://pmd-online.com/play';
+
+    it('names the CDN for a CDN file, port and all', () => {
+        expect(requestHost('https://assets.tahatime.com/ui/blip.ogg', page)).toBe('assets.tahatime.com');
+        expect(requestHost('http://localhost:4201/assets-local/ui/blip.ogg', page)).toBe('localhost:4201');
+    });
+
+    it("names the page's own host for a relative URL", () => {
+        expect(requestHost('/assets-local/menu.png', page)).toBe('pmd-online.com');
+    });
+
+    it('names nothing for a request that never crossed a network, or no URL at all', () => {
+        expect(requestHost('data:image/png;base64,AAAA', page)).toBeNull();
+        expect(requestHost('blob:https://pmd-online.com/1234', page)).toBeNull();
+        expect(requestHost('http://', page)).toBeNull();
     });
 });
 

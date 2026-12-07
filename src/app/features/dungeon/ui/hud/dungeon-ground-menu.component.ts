@@ -73,6 +73,7 @@ import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.d
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
+import { PEER_MEMBER_PREFIX, peerMemberId } from './party-member-id';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -85,6 +86,7 @@ import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { BAG_ACTIONS, DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
@@ -175,9 +177,6 @@ const PAD_ACTIONS = {
     /** The Items page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
     SORT: 'dungeonGroundMenuSort',
 } as const;
-
-/** A Party row for an online teammate: `peer:` + their presence peer id. */
-const PEER_MEMBER_PREFIX = 'peer:';
 
 /** A row of the party-member submenu (`memberActions`). */
 type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
@@ -639,6 +638,21 @@ export class DungeonGroundMenuComponent {
         return this.store.playerEntity()?.moveSlots ?? [];
     });
 
+    /**
+     * Whose moves the Link Moves and Reorder pages arrange: '' for the
+     * leader (opened from Moves), or a partner's id (opened from Party →
+     * the partner → Moves). Every member holds its own links (owner,
+     * 2026-12-06), so the two pages are the same pages for either.
+     */
+    private readonly arrangedMemberId = signal('');
+
+    /** The arranged member's move slots, live off the entity sync. */
+    protected readonly arrangedSlots = computed(() => {
+        const id = this.arrangedMemberId();
+        if (!id) return this.moveSlots();
+        return this.store.allyEntities().find(ally => ally.id === id)?.moveSlots ?? [];
+    });
+
     protected readonly inventoryItems = computed((): InventoryItem[] => {
         return this.store.inventory();
     });
@@ -688,6 +702,12 @@ export class DungeonGroundMenuComponent {
             return this.t(allyTacticHintKey(this.tacticValues()[0]));
         }
         if (state === 'ally-moves') {
+            // Past the moves: the rows that open Link Moves and Reorder
+            const extra = idx - (this.selectedMember()?.moves.length ?? 0);
+            if (extra >= 0 && this.allyMoveArrangeRows()[extra] === 'link') return this.linkHint();
+            if (extra >= 0 && this.allyMoveArrangeRows()[extra] === 'reorder') {
+                return this.t('story.moves.reorder.hint');
+            }
             return this.t('story.party.moves.hint', { name: this.selectedMemberName() });
         }
         if (state === 'party-member') {
@@ -1045,10 +1065,10 @@ export class DungeonGroundMenuComponent {
             }),
         );
         if (this.canArrangeLinks()) {
-            rows.push(groundRow(this.t('story.moves.link.open'), () => this.openLinkMoves()));
+            rows.push(groundRow(this.t('story.moves.link.open'), () => this.openLinkMoves('')));
         }
         if (this.canReorder()) {
-            rows.push(groundRow(this.t('story.moves.reorder.open'), () => this.openReorderMoves()));
+            rows.push(groundRow(this.t('story.moves.reorder.open'), () => this.openReorderMoves('')));
         }
         return rows;
     });
@@ -1209,7 +1229,9 @@ export class DungeonGroundMenuComponent {
         // The left stick is the d-pad's twin in here: one step per deliberate
         // deflection, never a repeat (the chat keyboard's rule). Tracked
         // while the menu is SHUT too, so a stick already held to walk when
-        // START opens the menu is not read as a first step inside it.
+        // START opens the menu is not read as a first step inside it. The
+        // on-screen stick is not stepped here: the touch deck already makes
+        // its push a d-pad step, and one flick was two rows (#5850).
         this.gamepad
             .analog()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1217,7 +1239,7 @@ export class DungeonGroundMenuComponent {
                 const direction = stickDirection(x, y);
                 const fresh = direction !== null && direction !== this.stickDirection;
                 this.stickDirection = direction;
-                if (!fresh || !this.ownsPad()) return;
+                if (!fresh || !this.ownsPad() || virtualStickDeflected()) return;
                 this.padStep(direction);
             });
 
@@ -1421,6 +1443,39 @@ export class DungeonGroundMenuComponent {
         this.openItems();
         this.selectItem(bagIndex);
         this.useSelectedItem();
+    }
+
+    /**
+     * A row of the party panel (Discord idea, owner 2026-12-06): the
+     * leader's row, an ally's card or an online teammate's, by click, tap,
+     * or Enter / Space / Ⓐ on it in HUD focus mode. It opens that member's
+     * own page of Party (`memberActions`: Status, Tactics, Moves, the leader
+     * switch, Take), the SAME page Menu, Party and the member reach, so a
+     * row can never offer something the menu does not.
+     *
+     * Like a quick slot's list it opens with nothing under it: Back closes
+     * the menu to the floor, not to the Party list the player never saw,
+     * and runs `returnFocus`, which the overlay passes when the row held
+     * focus (WCAG 2.4.3). Its own subpages (Tactics, Moves) still back out
+     * to it. Like the menu it opens only on the player's turn, and a
+     * member the menu does not list (gone since the panel drew) opens
+     * nothing.
+     */
+    openMemberFromHud(memberId: string, { returnFocus }: { returnFocus?: () => void } = {}): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (!this.partyMembers().some(member => member.id === memberId)) return;
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return;
+        } else {
+            this.returnStack.length = 0;
+        }
+        this.holdPadConfirmThisPress();
+        this.pendingMemberId.set(memberId);
+        this.menuState.set('party-member');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+        this.quickReturn = returnFocus ?? null;
     }
 
     /**
@@ -1663,7 +1718,7 @@ export class DungeonGroundMenuComponent {
      * stays reachable with an empty bag.
      */
     protected readonly linkGaps = computed(() => {
-        const slots = this.moveSlots();
+        const slots = this.arrangedSlots();
         const moves = slots.map(slot => slot.name);
         const links = slots.slice(0, -1).map(slot => slot.linkedToNext === true);
         const unaffordable = linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0;
@@ -1700,9 +1755,8 @@ export class DungeonGroundMenuComponent {
      * its foot. Empty string for a slot no link passes through, which the
      * template's `@if` reads as "draw nothing".
      */
-    protected linkGlyph(index: number): string {
+    protected linkGlyph(index: number, slots: readonly MoveSlotSnapshot[] = this.moveSlots()): string {
         if (!BALANCE.linkedMovesEnabled) return '';
-        const slots = this.moveSlots();
         const into = slots[index]?.linkedToNext === true;
         const from = index > 0 && slots[index - 1]?.linkedToNext === true;
         if (from && into) return '├';
@@ -1735,8 +1789,16 @@ export class DungeonGroundMenuComponent {
         return '';
     }
 
-    protected openLinkMoves(): void {
+    /** Open Link Moves for the leader ('') or a partner (its id). */
+    protected openLinkMoves(memberId: string): void {
+        this.arrangedMemberId.set(memberId);
         this.pushMenu('link-moves');
+    }
+
+    /** The arranged member as the engine's events name it: absent = the leader. */
+    private arrangedMember(): { memberId?: string } {
+        const id = this.arrangedMemberId();
+        return id ? { memberId: id } : {};
     }
 
     /**
@@ -1766,7 +1828,7 @@ export class DungeonGroundMenuComponent {
             this.playSound('menuCancel');
             return;
         }
-        EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index });
+        EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index, ...this.arrangedMember() });
         this.playSound('menuConfirm');
     }
 
@@ -1776,21 +1838,24 @@ export class DungeonGroundMenuComponent {
     protected readonly canReorder = computed(() => this.moveSlots().length > 1);
 
     /** The reorder page's rows: the Moves page's name, PP and bracket. */
-    protected readonly reorderRows = computed((): MoveReorderRow[] =>
-        this.moveSlots().map((slot, i) => ({
+    protected readonly reorderRows = computed((): MoveReorderRow[] => {
+        const slots = this.arrangedSlots();
+        return slots.map((slot, i) => ({
             name: slot.name,
             fact: `${slot.currentPp}/${slot.maxPp}`,
-            glyph: this.linkGlyph(i) || undefined,
-        })),
-    );
+            glyph: this.linkGlyph(i, slots) || undefined,
+        }));
+    });
 
-    /** The leader's link flags, off the same snapshot (one per gap). */
+    /** The arranged member's link flags, off the same snapshot (one per gap). */
     protected readonly reorderLinks = computed(() =>
-        this.moveSlots().slice(0, -1).map(slot => slot.linkedToNext === true),
+        this.arrangedSlots().slice(0, -1).map(slot => slot.linkedToNext === true),
     );
 
-    protected openReorderMoves(): void {
-        if (!this.canReorder()) return;
+    /** Open Reorder for the leader ('') or a partner (its id). */
+    protected openReorderMoves(memberId: string): void {
+        this.arrangedMemberId.set(memberId);
+        if (this.arrangedSlots().length <= 1) return;
         this.pushMenu('reorder-moves');
     }
 
@@ -1801,7 +1866,7 @@ export class DungeonGroundMenuComponent {
      * bottom HUD's cards and their 1-4 keys. Free and no turn, like links.
      */
     protected onReorderStep(step: MoveReorderStep): void {
-        EventBus.emit(AppEvents.MOVE_MOVE_SLOT, { index: step.index, step: step.step });
+        EventBus.emit(AppEvents.MOVE_MOVE_SLOT, { index: step.index, step: step.step, ...this.arrangedMember() });
     }
 
     /** A key pressed inside the reorder list is the list's (see onGlobalKeydown). */
@@ -1864,7 +1929,7 @@ export class DungeonGroundMenuComponent {
             for (const peer of this.session.peers()) {
                 const label = `${peer.name} (${peer.species})`;
                 rows.push({
-                    id: `${PEER_MEMBER_PREFIX}${peer.peerId}`,
+                    id: peerMemberId(peer.peerId),
                     name: peer.name,
                     label,
                     fact: this.t('dungeon.hud.party.online'),
@@ -2058,16 +2123,41 @@ export class DungeonGroundMenuComponent {
         const member = this.selectedMember();
         if (!member || member.isPlayer) return [];
         const off = this.store.allyMovesOffFor(member.id);
-        return member.moves.map(move => {
+        const slots = member.moveSlots ?? [];
+        const rows = member.moves.map((move, i) => {
             const isOff = off.includes(move);
             const state = this.t(allyMoveSwitchKey(isOff));
+            const mark = this.linkGlyph(i, slots);
+            const aria = this.t('story.party.moves.row_aria', { move, state });
             return groundRow(move, () => this.toggleAllyMove(move), {
                 fact: state,
                 factClass: 'move-pp',
                 factEmpty: isOff,
-                ariaLabel: this.t('story.party.moves.row_aria', { move, state }),
+                // The partner's own chain bracket (owner 2026-12-06), in
+                // words too: a glyph alone is not a name.
+                mark: mark || undefined,
+                ariaLabel: mark ? `${aria}, ${this.t('story.moves.link.aria.in-chain')}` : aria,
             });
         });
+        for (const extra of this.allyMoveArrangeRows()) {
+            rows.push(
+                extra === 'link'
+                    ? groundRow(this.t('story.moves.link.open'), () => this.openLinkMoves(member.id))
+                    : groundRow(this.t('story.moves.reorder.open'), () => this.openReorderMoves(member.id)),
+            );
+        }
+        return rows;
+    });
+
+    /**
+     * The rows under a partner's moves, as on the leader's Moves page: Link
+     * moves and Reorder moves, each only when the partner has two moves to
+     * arrange (owner 2026-12-06: partners hold and use links too).
+     */
+    private readonly allyMoveArrangeRows = computed((): ('link' | 'reorder')[] => {
+        const count = this.selectedMember()?.moveSlots?.length ?? 0;
+        if (count <= 1) return [];
+        return BALANCE.linkedMovesEnabled ? ['link', 'reorder'] : ['reorder'];
     });
 
     /**

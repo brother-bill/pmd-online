@@ -317,3 +317,75 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
         expect(view.rowLabels()).not.toContain('Moves');
     });
 });
+
+/**
+ * A row of the party panel (owner 2026-12-06): the overlay hands its id to
+ * `openMemberFromHud`, which opens THAT member's page of Party, the same
+ * rows Menu → Party → member shows. Back closes to the floor, as a quick
+ * slot's list does, and hands focus back to the row it came from.
+ */
+describe('ground menu — a party-panel row opens its member’s page', () => {
+    const open = (view: ReturnType<typeof render>, id: string, returnFocus?: () => void) => {
+        view.fixture.componentInstance.openMemberFromHud(id, { returnFocus });
+        view.fixture.detectChanges();
+    };
+
+    it('an ally’s row opens straight on their page; Back closes the menu and returns focus', () => {
+        const view = render();
+        const returnFocus = vi.fn();
+        open(view, PARTNER, returnFocus);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
+        expect(view.store.groundMenuOpen()).toBe(true);
+
+        view.key('Backspace');
+        expect(view.store.groundMenuOpen()).toBe(false);
+        expect(view.rowLabels()).toEqual([]);
+        expect(returnFocus).toHaveBeenCalledOnce();
+    });
+
+    it('Tactics from there backs out to the member’s page, not to the floor', async () => {
+        const view = render();
+        open(view, PARTNER);
+        view.click('Tactics');
+        await view.fixture.whenStable();
+        expect(view.listbox()).not.toBeNull();
+        view.key('Escape');
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
+    });
+
+    it('the leader’s row opens Status and Take; Status opens the panel on the leader', () => {
+        const view = render();
+        open(view, 'player');
+        expect(view.rowLabels()).toEqual(['Status', 'Take a held item']);
+        view.click('Status');
+        const [component, config] = view.dialogs.open.mock.calls[0];
+        expect(component).toBe(StatusPanelDialogComponent);
+        expect((config as { data: { subject: { id: string } } }).data.subject.id).toBe('player');
+    });
+
+    it('an online teammate’s row opens their Status page', () => {
+        const view = render({ peers: [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] });
+        open(view, 'peer:p1');
+        expect(view.rowLabels()).toEqual(['Status']);
+        view.click('Status');
+        expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
+    });
+
+    it('a member the menu does not list opens nothing', () => {
+        const view = render();
+        open(view, 'gone');
+        expect(view.store.groundMenuOpen()).toBe(false);
+        open(view, 'peer:nobody');
+        expect(view.store.groundMenuOpen()).toBe(false);
+    });
+
+    it('with the menu already open on another page, the row replaces it, and Back still closes', () => {
+        const view = render();
+        view.key('Escape');
+        view.click('Party');
+        open(view, PARTNER);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
+        view.key('Backspace');
+        expect(view.store.groundMenuOpen()).toBe(false);
+    });
+});

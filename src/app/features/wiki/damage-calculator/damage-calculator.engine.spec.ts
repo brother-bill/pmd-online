@@ -7,7 +7,10 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
 import { addCombatBonus, createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { STAT_TRADE_DOWN, STAT_TRADE_UP } from '../../dungeon/lib/turn-system/iq-skills';
+import { DAMAGE_ABILITY_UNREAD } from '../wiki.content';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { getPMDMove, moveBaseCritRate } from '../../../shared/lib/pokemon-data';
 import { setGameplayRng } from '../../../shared/lib/util/rng';
@@ -67,8 +70,12 @@ function body(
     };
 }
 
-/** One real strike with every draw pinned at `r`: the damage the target took. */
-function strike(inputs: CalcInputs, r: number, defenderHp: number): number {
+/**
+ * One real strike with every draw pinned at `r`: the damage the target took.
+ * `tweak` changes the attacker's body after it is built, the way the game
+ * does outside the calculator's inputs (a second ability, an IQ stat skill).
+ */
+function strike(inputs: CalcInputs, r: number, defenderHp: number, tweak?: (attacker: DungeonEntity) => void): number {
     const foeAttacks = inputs.side === 'foe';
     const attackStage = 10 + inputs.attacker.stage;
     const defenseStage = 10 + inputs.defender.stage;
@@ -86,6 +93,7 @@ function strike(inputs: CalcInputs, r: number, defenderHp: number): number {
     }, { def: defenseStage, spDef: defenseStage },
     inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] : []);
     defender.stats.maxHp = defender.stats.hp = defenderHp;
+    tweak?.(attacker);
     const entities = [attacker, defender];
     const context: TurnEngineContext = {
         getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
@@ -205,5 +213,66 @@ describe('the damage calculator agrees with the combat resolver', () => {
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'weather'))).toBe(true);
         expect(results.map(r => r.noDamage)).toEqual(expect.arrayContaining(['absorbed']));
         expect(results.some(r => r.strikes)).toBe(true);
+    });
+});
+
+/**
+ * The Abilities page's "When boosts stack" (Discord #chat, 2026-12-05:
+ * "Huge Power + Aggressor"), held to real strikes rather than to the
+ * calculator, since two of its claims are about what the calculator's
+ * inputs leave out.
+ */
+describe('the wiki’s ability stacking, struck for real', () => {
+    const r = 0.5;
+    const hp = 999;
+    const azumarill = (ability: string, item = '', stage = 0): CalcInputs => matchup(c => {
+        c.attacker = { species: 'Azumarill', level: 40, ability, item, stage };
+        c.defender = { species: 'Geodude', level: 40, ability: 'Rock Head', item: '', stage: 0 };
+        c.move = 'Aqua Tail';
+    });
+
+    // Huge Power is Explorers of Sky's roll (`hugePowerChance`, 33 in 100):
+    // every draw at `landed` is under it, so the roll lands (and no crit,
+    // whose 12% it is above); every draw at `r` misses it. An Azumarill's
+    // species pair puts Huge Power in its second slot, so a strike meant to
+    // carry one ability clears that slot (`alone`).
+    const landed = 0.2;
+    const alone = (body: DungeonEntity) => { delete body.stats.secondAbility; };
+
+    it('multiplies Huge Power, an Attack stage and a Power Band together', () => {
+        expect(landed).toBeLessThan(BALANCE.abilities.hugePowerChance);
+        const plain = strike(azumarill('Sap Sipper'), landed, hp, alone);
+        const huge = strike(azumarill('Huge Power'), landed, hp, alone);
+        expect(huge / plain).toBeGreaterThan(1.4);
+        expect(huge / plain).toBeLessThan(1.6);
+        // A roll that misses is the plain hit: no main-series ×2 underneath.
+        expect(strike(azumarill('Huge Power'), r, hp, alone)).toBe(strike(azumarill('Sap Sipper'), r, hp, alone));
+        const staged = strike(azumarill('Huge Power', '', 2), landed, hp, alone);
+        expect(staged).toBeGreaterThan(huge);
+        expect(strike(azumarill('Huge Power', 'power_band', 2), landed, hp, alone)).toBeGreaterThan(staged);
+    });
+
+    it('leaves Aggressor and Defender out of damage: the body’s stats change, the hit does not', () => {
+        const inputs = azumarill('Huge Power');
+        const plain = strike(inputs, r, hp);
+        const aggressor = (body: DungeonEntity) => {
+            body.stats.atk = Math.round(body.stats.atk * STAT_TRADE_UP);
+            body.stats.spAtk = Math.round(body.stats.spAtk * STAT_TRADE_UP);
+            body.stats.def = Math.round(body.stats.def * STAT_TRADE_DOWN);
+        };
+        expect(strike(inputs, r, hp, aggressor)).toBe(plain);
+    });
+
+    it("reads Azumarill's Huge Power behind Thick Fat, so the page does not list it", () => {
+        // Both abilities count (player report 2026-12-05, "Azumarill lacks
+        // Huge Power"): Thick Fat guards, and Huge Power's roll is read off
+        // either slot.
+        expect(DAMAGE_ABILITY_UNREAD.some(row => row.species.includes('Azumarill'))).toBe(false);
+        const both = strike(azumarill('Thick Fat'), landed, hp, body => { body.stats.secondAbility = 'Huge Power'; });
+        expect(both).toBe(strike(azumarill('Huge Power'), landed, hp, alone));
+        // Sap Sipper alone is an Azumarill without Huge Power: the roll's ×1.5.
+        const ratio = both / strike(azumarill('Sap Sipper'), landed, hp, alone);
+        expect(ratio).toBeGreaterThan(1.4);
+        expect(ratio).toBeLessThan(1.6);
     });
 });

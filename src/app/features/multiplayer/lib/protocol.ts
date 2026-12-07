@@ -71,6 +71,7 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export interface GridPos {
@@ -94,6 +95,15 @@ export interface RunStartPayload {
     partyVoteVersion?: number;
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
+    /**
+     * The starter's contents salt for a rescue run or a resume (owner
+     * 2026-12-06, `features/dungeon/lib/floor-contents.ts`): the floors keep
+     * the seed's layout and Pokémon, and every member rolls the same fresh
+     * items and shiny coats on them. Absent means the run replays them, as
+     * every run did before; a positive int32 otherwise
+     * (`freshContentsSalt`).
+     */
+    contentsSalt?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
     /** Union of every party member's compatible accepted missions. */
@@ -725,10 +735,16 @@ export type FloorIntent =
      * `moveName` absent is the regular attack. Sent only on a floor whose
      * state says `combat: 'host'`; under an older host a peer keeps sending
      * `attack` and its outcome reports.
+     *
+     * `struggle`: the attacker had no PP left and Struggles. It still goes
+     * as the regular attack (no `moveName`), which is how the host resolves
+     * it, but for EXP it is a move (owner 2026-12-07), so the host must not
+     * call it `regular`. An older peer leaves it off.
      */
     | {
           kind: 'strike';
           moveName?: string;
+          struggle?: true;
           direction: string;
           spd?: number;
           sheet: CombatSheet;
@@ -899,13 +915,26 @@ export type FloorEventBody =
     /**
      * An enemy is dead, ordered (first claim wins). `participants` is the
      * host's frozen EXP roster for that enemy — every peer who was ever in
-     * combat range of it while it lived, plus the killer. Each client pays
+     * combat range of it while it lived or supported its fight from any
+     * range (`ReplicatedHit.support`), plus the killer. Each client pays
      * its OWN leader (and that leader's allies) when it finds itself in the
      * list; nobody else's XP crosses the wire. Optional only for a peer on
      * an older build, whose events read as "the killer, and whoever this
      * client noticed itself".
+     *
+     * `regularOnly` is the host's frozen verdict from its regular-only EXP
+     * ledger (`FloorSimState.enemyRegularOnly`, owner 2026-12-07): true when
+     * every point of damage the enemy took came from regular attacks, which
+     * pays `BALANCE.regularOnlyExpScale` of the award. Absent (an older
+     * host) pays in full.
      */
-    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string; participants?: string[] }
+    | {
+          kind: 'enemyDefeated';
+          enemyId: string;
+          byPeerId: string;
+          participants?: string[];
+          regularOnly?: boolean;
+      }
     | {
           kind: 'enemyReinforced';
           enemyId: string;
@@ -956,6 +985,12 @@ export type FloorEventBody =
     | { kind: 'escortHpSet'; escortId: string; hp: number }
     /** The escort was defeated; it will not be carried to another floor. */
     | { kind: 'escortDefeated'; escortId: string }
+    /**
+     * A Reviver Seed stood a defeated escort back up on the host's engine
+     * (the seed question comes after the KO is ordered): it is alive again,
+     * at `hp`, and is carried to the next floor like any living escort.
+     */
+    | { kind: 'escortRevived'; escortId: string; hp: number }
     /** Snapshot the living escorts that survive the upcoming floor rebuild. */
     | { kind: 'escortsCarried' }
     /** Ordered player-inflicted enemy status/stage effects — every client
@@ -1090,6 +1125,20 @@ export type FloorEventBody =
      */
     | { kind: 'windEjected' }
     /**
+     * The floor's weather, as the floor host has it now (`SharedFloorWeather`):
+     * the sky its arrival settled on (the seeded roll, overridden by the
+     * weather abilities of every team on the floor and the enemies), a
+     * weather move's, a Defog's clear, the end of a sky's turns. Host-only:
+     * every other screen takes the floor's sky from here instead of working
+     * it out, because the abilities that decide it belong to teams no one
+     * screen holds. `announce` asks the screens to say it in the log (an
+     * arrival, an ability); a move's sky is already said by its replay, and
+     * an ending is silent, as it is solo. The reducer keeps it as
+     * `FloorSimState.weather`, so a snapshot carries it to a cold joiner and
+     * a migrated host inherits it.
+     */
+    | ({ kind: 'weatherSet'; announce?: true } & SharedFloorWeather)
+    /**
      * A wall on this floor is open ground now (the `breakWall` intent).
      * `by` is the peer whose report the host ordered. The host does not know
      * terrain and does not pretend to: the breaker's client checked it. The
@@ -1143,12 +1192,19 @@ export type FloorEventBody =
      * of a turn already spent: the floor host's OWN strikes resolve one
      * swing at a time in its engine, each at its own hit frame, so each is
      * its own event, and only the first spends (ticket 6).
+     *
+     * `regular`: the action was the REGULAR ATTACK, not a move and not
+     * Struggle. `moveName` cannot say so, since the regular attack goes by
+     * Tackle's name on the wire. Read by the regular-only EXP ledger
+     * (`FloorSimState.enemyRegularOnly`); absent (a move, or an older host)
+     * makes what it hurt pay in full.
      */
     | {
           kind: 'strikeResolved';
           peerId: string;
           seq: number;
           moveName: string;
+          regular?: true;
           direction: string;
           at: GridPos;
           spd?: number;
@@ -1211,6 +1267,20 @@ export type FloorEventBody =
      * leave it out and older guests ignore it.
      */
     | { kind: 'stateHash'; hash: number; round?: number };
+
+/** The skies a floor can hold (the store's `WeatherType`); clear is `null`. */
+export const FLOOR_WEATHERS: readonly DungeonWeather[] = ['sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog'];
+
+/**
+ * A floor's weather as its host set it (`weatherSet`). `type` null is a clear
+ * sky. `turns` is what the sky had left at `round` (the shared round when the
+ * host set it), so a client taking it later counts down the rounds since.
+ */
+export interface SharedFloorWeather {
+    type: DungeonWeather | null;
+    turns: number;
+    round: number;
+}
 
 export interface FloorEvent {
     seq: number;
@@ -1319,6 +1389,17 @@ export interface ReplicatedHit {
      * an older client does with it anyway.
      */
     logTo?: number;
+    /**
+     * This hit HELPED the actor's side (owner 2026-12-06, the supporters'
+     * EXP share): it lowered an enemy's stats or gave it an affliction, or
+     * it healed, cured or buffed a player. Set by the resolver
+     * (`markSupport`, which knows which statuses are afflictions), read by
+     * the reducer on a `strikeResolved` / `itemUsed`: the actor joins that
+     * enemy's EXP roster, or the roster of every enemy the helped player is
+     * fighting, at any range. Only on an event that carries a `log`, like
+     * `logTo`; an older client ignores it.
+     */
+    support?: true;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

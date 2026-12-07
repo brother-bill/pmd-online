@@ -58,7 +58,6 @@ import { ConfirmDialogComponent } from '../../../../shared/components/dialog/con
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openTeamNameDialog } from '../../ui/dialog/team-name-dialog/team-name-dialog.component';
-import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -77,7 +76,7 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
-import { resumeFrozenRaid } from './frozen-raid';
+import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
@@ -203,6 +202,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
@@ -253,6 +253,7 @@ import {
     jirachiWeekDexNos,
     playJirachiDay,
 } from './jirachi-week-cutscene';
+import { FESTIVAL_PUSH_CHOICE_ID, shouldPushFestival } from './festival-push';
 import { jirachiDayOf } from '../../../story/lib/jirachi-week';
 import type { SquareSleeperReport } from './square-sleeper';
 import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
@@ -325,6 +326,11 @@ import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
+import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
+import { RescueCodeDialogComponent } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import type { RescueCodeDialogData } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
+import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-in.service';
+import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
@@ -409,6 +415,11 @@ export class HubWorldScene extends DistrictScene {
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
     private readonly rescueThanks = inject(RescueThanksService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
+    private readonly rescueTurnIn = inject(RescueTurnInService);
+    /** A background rescue confirmation landed: turn it in at the next quiet frame. */
+    private rescueTurnInDue = false;
+    private rescueConfirmed?: Subscription;
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
@@ -530,6 +541,8 @@ export class HubWorldScene extends DistrictScene {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
+    /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
+    private festivalPushVisit = -1;
     /**
      * Movement 3's weather over the square (`square-weather.ts`, drawn by
      * `square-weather-look.ts`), when it is running, and what takes its
@@ -1047,6 +1060,18 @@ export class HubWorldScene extends DistrictScene {
             }
         });
 
+        // A rescue the board confirmed in the background (the minute after
+        // its claim) is turned in at the first quiet frame here, never by
+        // asking the rescuer to come back (owner 2026-12-06).
+        this.rescueConfirmed?.unsubscribe();
+        this.rescueConfirmed = this.rescueConfirm.confirmed$.subscribe(() => { this.rescueTurnInDue = true; });
+        this.onFrame('update', () => {
+            if (!this.rescueTurnInDue || !this.hubEntryDone || this.rescueTurnInBlocked()) return;
+            this.rescueTurnInDue = false;
+            const visit = this.hubVisitId;
+            void this.turnInRescues(() => visit === this.hubVisitId && this.scene.isActive() && !this.run.isActive());
+        });
+
         // Hub-entry sequence — these each own the screen, so they must run
         // one after another, never concurrently (a frozen-run Resume dialog
         // once opened on top of a playing cutscene)
@@ -1148,9 +1173,19 @@ export class HubWorldScene extends DistrictScene {
             // The Team Register, back from the Guild Grounds with Chansey
             // (owner playtest 2026-09-15) — the same dialog the tree-hut door
             // opened there, because doc 32 §3's corrections are MOVES too.
-            case 'team':
-                this.openSimpleDialog(TeamManagementDialogComponent);
+            //
+            // Lazily imported, like the Guild Grounds' relearner: the register
+            // and its Traveling Pokémon pane are ~100 KB the title screen never
+            // needs (boot JS, scripts/boot-js.mjs). The square stays held
+            // while the chunk arrives, as it would for the dialog itself.
+            case 'team': {
+                this.dialogBusy = true;
+                const { TeamManagementDialogComponent } = await import(
+                    '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(TeamManagementDialogComponent);
                 return;
+            }
             case 'guild':
                 await this.openGuildStation();
                 return;
@@ -2996,7 +3031,47 @@ export class HubWorldScene extends DistrictScene {
      * are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
-        return this.trackDebugLifecycle(this.performHubEntryFlow(), false, 'hub entry');
+        this.hubEntryDone = false;
+        const visit = this.hubVisitId;
+        return this.trackDebugLifecycle(
+            this.performHubEntryFlow().finally(() => { if (visit === this.hubVisitId) this.hubEntryDone = true; }),
+            false,
+            'hub entry',
+        );
+    }
+
+    /** The entry sequence has finished: a later turn-in may take the screen. */
+    private hubEntryDone = false;
+
+    /** Is something holding the screen, so a rescue turn-in must wait? */
+    private rescueTurnInBlocked(): boolean {
+        return !this.scene.isActive() || this.mapPreview.active() || this.run.isActive() || this.departing || this.gateTouchBlocked();
+    }
+
+    /**
+     * Turn in every finished rescue (owner 2026-12-06): paid, then the
+     * reward scenes back to back (`RescueTurnInService`). A code rescue's
+     * rescuer then gets the all-clear code to send back, here rather than
+     * mid-floor where it was minted (`mintAokCode`), with the code screen
+     * opened on it.
+     */
+    private async turnInRescues(alive: () => boolean): Promise<void> {
+        try {
+            const turnedIn = await this.rescueTurnIn.turnInCompleted(alive);
+            if (!alive() || !turnedIn.some(entry => entry.byCode) || this.rescueCodes.outbox().length === 0) return;
+            this.dialogBusy = true;
+            try {
+                const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+                    RescueCodeDialogComponent,
+                    { data: {} },
+                );
+                await firstValueFrom(ref.closed, { defaultValue: undefined });
+            } finally {
+                this.dialogBusy = false;
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('hub/rescue-turn-in')(error);
+        }
     }
 
     private async performHubEntryFlow(): Promise<void> {
@@ -3070,6 +3145,11 @@ export class HubWorldScene extends DistrictScene {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !alive()) return;
+        // Finished rescues are turned in by themselves (owner 2026-12-06):
+        // nobody claims them at the board by hand. Before the thank-yous,
+        // which may be for the very rescues paid here.
+        await this.turnInRescues(alive);
+        if (!alive()) return;
         // Rescue thank-yous (#2027), both directions, at the first quiet
         // moment back in town: a gift this save sent whose answer was lost is
         // settled, and gifts other players sent US for rescuing them are
@@ -3136,8 +3216,103 @@ export class HubWorldScene extends DistrictScene {
         // prompt keeps until the next one.
         if (!alive()) return;
         if (beat === null) {
+            // Jirachi's Week day 4 plays only at the Landing: while it is due,
+            // the square says so and offers the walk (`festival-push.ts`). It
+            // takes this quiet entry's attention like a beat would, so the
+            // team-name prompt and the camp plea keep until the next one.
+            const festival = await this.maybePushFestival();
+            if (festival !== 'none' || !alive()) return;
             await this.maybeAskTeamName();
             if (alive()) await this.maybeAskForHome();
+        }
+    }
+
+    /**
+     * The Lantern Festival push (#5705): while Jirachi's Week day 4 is due,
+     * the first square entry of a game day, and every entry back from a
+     * dungeon, Jirachi says the festival is tonight from the stone, and the
+     * player is offered the walk to the Landing, where day 4 plays on
+     * arrival. Yes takes the south road's own hand-off (`departTo`); No stays.
+     * Only on an entry no story beat had (`performHubEntryFlow`), and never
+     * twice in one visit.
+     *
+     * Resolves with 'none' when nothing was pushed, 'stayed' after a No (or a
+     * push the visit lost mid-way), and 'left' when the square is leaving.
+     */
+    private async maybePushFestival(): Promise<'none' | 'stayed' | 'left'> {
+        const visitId = this.hubVisitId;
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive() &&
+            this.db.saveGeneration === generation && this.auth.accountVersion === account;
+        try {
+            if (this.cutsceneActive || this.dialogService.hasOpenDialogs() || this.run.isActive()) return 'none';
+            const week = await this.storyDirector.jirachiWeek();
+            if (!alive()) return 'none';
+            const today = this.storyDirector.clockReading().today;
+            const lastPushedDay = await this.storyState.getChoice(FESTIVAL_PUSH_CHOICE_ID);
+            if (!alive()) return 'none';
+            const push = shouldPushFestival({
+                week,
+                today,
+                lastPushedDay,
+                fromDungeon: this.arrivedFrom === 'dungeon',
+                pushedThisVisit: this.festivalPushVisit === visitId,
+                otherBeat: false,
+            });
+            if (!push) return 'none';
+            this.festivalPushVisit = visitId;
+            // Recorded before anything shows: a reload mid-offer is not the
+            // day's first entry again.
+            if (!(await this.storyState.setChoiceOwned(FESTIVAL_PUSH_CHOICE_ID, today, alive))) return 'none';
+            if (!alive()) return 'none';
+            const script = (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+            if (!alive()) return 'stayed';
+            if (script) {
+                // Its own chunk, fetched only on an entry that pushes: none of
+                // the pop-up is on the boot path (`scripts/boot-js.mjs`).
+                const { FESTIVAL_PUSH_ANIMATIONS, FESTIVAL_PUSH_DEX_NOS, playFestivalPush } = await import('./festival-push-cutscene');
+                if (!alive()) return 'stayed';
+                await this.runStoryScene(
+                    script,
+                    [...FESTIVAL_PUSH_DEX_NOS],
+                    () =>
+                        playFestivalPush({
+                            stage: this.sceneStage!,
+                            director: this.sceneDirector!,
+                            script,
+                            speciesName: s => this.storyState.speciesName(s),
+                            say: lines => this.sayStory(lines),
+                            stone: () => ({ ...this.layout.jirachiStone }),
+                            playerSprite: this.player.sprite,
+                            reducedMotion: () => this.effectiveReducedMotion(),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                    FESTIVAL_PUSH_ANIMATIONS,
+                );
+                if (!alive()) return 'stayed';
+            }
+            if (this.dialogService.hasOpenDialogs()) return 'stayed';
+            this.dialogBusy = true;
+            let go: boolean;
+            try {
+                go = await this.dialogService.confirm({
+                    title: this.storyText('story.act2.jirachi.festival_offer.title'),
+                    body: this.storyText('story.act2.jirachi.festival_offer.body'),
+                    confirmLabel: this.storyText('story.act2.jirachi.festival_offer.yes'),
+                    cancelLabel: this.storyText('story.act2.jirachi.festival_offer.no'),
+                });
+            } finally {
+                this.dialogBusy = false;
+            }
+            if (!go || !alive() || this.run.isActive()) return 'stayed';
+            const south = SQUARE_ROADS.find(road => road.exit.to === Scenes.DistrictSouth);
+            if (!south) return 'stayed';
+            await this.departTo(south.exit);
+            return 'left';
+        } catch (error) {
+            this.crashReports.reportRejection('hub/festival-push')(error);
+            return 'none';
         }
     }
 
@@ -4238,7 +4413,12 @@ export class HubWorldScene extends DistrictScene {
                 const story = storyRun(state.dungeonId);
                 const spent = story ? await this.storyState.hasBeat(story.beat) : false;
                 if (!alive()) return;
-                if (spent || (!story && state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId))) {
+                // The pit and the raid park under ids no registry dungeon
+                // has. The raid was missing here, so a Rest (or a reload) in
+                // it came home to a board that deleted the park, and with it
+                // the whole bag the run was carrying (dec7, 2026-12-06).
+                const special = state.dungeonId === PIT_ID || state.dungeonId === RAID_ID;
+                if (spent || (!story && !special && !getDungeonById(state.dungeonId))) {
                     await this.db.clearRunState(state.dungeonId);
                     continue;
                 }
@@ -4249,6 +4429,8 @@ export class HubWorldScene extends DistrictScene {
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
                         rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt, createdAt: job.createdAt } });
+                } else if (state.dungeonId === RAID_ID) {
+                    rows.push({ state, name: this.parkedRaidName(state) });
                 } else {
                     rows.push({ state });
                 }
@@ -4288,6 +4470,10 @@ export class HubWorldScene extends DistrictScene {
                 }
                 if (result.state.dungeonId === PIT_ID) {
                     this.launchFrozenPit(result.state);
+                } else if (result.state.dungeonId === RAID_ID) {
+                    // The week gate decides, as from the gate: a park from
+                    // a past week is banked and retired, never resumed.
+                    void this.launchFrozenRaid(result.state);
                 } else if (storyRun(result.state.dungeonId)) {
                     // The story run's own path, never the gate's: its def,
                     // its pool and its boss scene come from its id.
@@ -4309,10 +4495,28 @@ export class HubWorldScene extends DistrictScene {
             // Abandon: voluntary retreat — the run's locked loot banks to
             // STORAGE (other parked runs keep their own carried items) and
             // its locked money is finally credited
-            await this.bankLootToStorage(result.state.inventory);
-            if (result.state.money) await this.save.earnMoney(result.state.money);
-            await this.db.clearRunState(result.state.dungeonId);
+            await this.retireParkedRun(result.state);
         }
+    }
+
+    /**
+     * A parked run ended from town: its locked loot banks to STORAGE and its
+     * locked money is credited, THEN the park is cleared. The park holds the
+     * run's whole bag, so a clear without this loses every item in it.
+     */
+    private async retireParkedRun(state: PmdRunState): Promise<void> {
+        await this.bankLootToStorage(state.inventory);
+        if (state.money) await this.save.earnMoney(state.money);
+        await this.db.clearRunState(state.dungeonId);
+    }
+
+    /** A parked raid's row name on the expedition board: "<boss> Raid". */
+    private parkedRaidName(state: PmdRunState): string {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        const boss = parkedRaidBoss(state, week);
+        return boss
+            ? this.storyText('set_out.event_panel.raid.name', { boss })
+            : this.storyText('story.party.location.raid');
     }
 
     /**
@@ -4410,6 +4614,9 @@ export class HubWorldScene extends DistrictScene {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         this.run.setResume({
             floor: state.floorNumber,
             belly: state.belly,
@@ -4427,6 +4634,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -4439,13 +4647,15 @@ export class HubWorldScene extends DistrictScene {
      */
     private async launchFrozenRaid(state: PmdRunState): Promise<void> {
         const week = await this.raidSchedule.resolve();
-        const outcome = await resumeFrozenRaid(this.run, week, state, id =>
-            this.db.clearRunState(id),
+        const outcome = await resumeFrozenRaid(this.run, week, state, stale =>
+            this.retireParkedRun(stale),
         );
         if (outcome === 'stale-week') {
+            const carried = state.inventory.some(item => item.count > 0) || (state.money ?? 0) > 0;
             await this.sayStory([
                 this.storyText('story.hub.raid.stale.1'),
                 this.storyText('story.hub.raid.stale.2', { boss: week.raid.boss }),
+                ...(carried ? [this.storyText('story.hub.raid.stale.banked')] : []),
             ]);
             return;
         }
@@ -4453,19 +4663,43 @@ export class HubWorldScene extends DistrictScene {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
     }
 
+    /**
+     * The run start's word on this visit's contents salt (`floor-contents.ts`),
+     * for the starts that do not go through `startPartyRun`: nothing when
+     * the run replays its contents.
+     */
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
+        const salt = this.run.contentsSalt();
+        return salt === null ? {} : { contentsSalt: salt };
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        // An all-clear code thaws the run back to `active` rather than
+        // leaving a job row to say so, wherever it is resumed from (this
+        // board or the gate): it comes back rested all the same.
+        rescued ||= thawedByAllClear(state);
         this.run.startRun(def, state.runSeed);
+        // The parked floors keep their layout and their Pokémon and roll
+        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
+        // one that parked beside a shiny, does not find the same box or the
+        // same shiny waiting. Looted
+        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
         // full-depth run parked at B77F stays full depth when the Keeper's
@@ -4696,6 +4930,9 @@ export class HubWorldScene extends DistrictScene {
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
+        // The starter's contents salt: every member rolls the same items and
+        // shiny coats on the seed's floors. No field: the run replays them.
+        this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -4792,9 +5029,13 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         // A claimed player-rescue replays the fallen team's exact seed
-        // (doc 05 §4) so the rescuer walks the identical floors
+        // (doc 05 §4) so the rescuer walks the identical floors and meets the
+        // same Pokémon, with fresh items and shiny coats every visit (owner
+        // 2026-12-06): the same seed's items and shinies were farmed by
+        // fainting on purpose.
         const rescueSeed = await this.claimedRescueSeed(def.id);
         this.run.startRun(def, rescueSeed ?? undefined);
+        if (rescueSeed !== null) this.run.rerollFloorContents();
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
@@ -4913,6 +5154,9 @@ export class HubWorldScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.rescueConfirmed?.unsubscribe();
+        this.rescueConfirmed = undefined;
+        this.rescueTurnInDue = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.river?.destroy();

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
-import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { buildSite, compilePageScript, loadPages, main, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
 import { APP_ROOT, DEFAULT_SHARE_IMAGE, SITE_ORIGIN } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
@@ -119,6 +119,46 @@ test("the stylesheet's name carries its hash, and a stale one is removed", async
     assert.ok(!existsSync(join(outDir, 'static/site.000000000000.css')));
     assert.ok(existsSync(join(outDir, 'static/keep.txt')));
     assert.ok(existsSync(join(outDir, result.stylesheet)));
+});
+
+test('a page script is written once, hashed and stripped of types, loaded by every page that names it; a stale one is removed', async () => {
+    const dir = tmp();
+    const source = join(dir, 'Suggest_Edit.ts');
+    writeFileSync(source, 'export function hello(name: string): string {\n    return `hi ${name}`;\n}\n');
+    const js = compilePageScript(source);
+    assert.ok(!js.includes(': string'), 'types are stripped');
+    assert.match(js, /export function hello\(name\s*\) \s*\{/);
+    assert.match(pageScriptPath(source, js), /^\/static\/suggest-edit\.[0-9a-f]{12}\.js$/);
+
+    const pages = tmp();
+    mkdirSync(join(pages, 'two'));
+    writeFileSync(
+        join(pages, 'two', 'page.ts'),
+        `import { html } from '${htmlModule}';\nexport function pages() { return ['a', 'b'].map(n => ({ path: '/wiki/' + n + '/', title: 'Scripted page ' + n + ' title', description: 'Scripted page ' + n + ': a description long enough for the rule, with a few more words.', h1: 'H', body: html\`<p>x</p>\`, script: ${JSON.stringify(source)} })); }\n`,
+    );
+    const outDir = build();
+    mkdirSync(join(outDir, 'static'));
+    writeFileSync(join(outDir, 'static/suggest-edit.000000000000.js'), 'old');
+    const result = await buildSite({ outDir, pagesDir: pages, sitemapSeed: null, spaTargets: { '/': [] } });
+    assert.deepEqual(result.problems, []);
+    const scripts = result.written.filter(file => file.endsWith('.js'));
+    assert.deepEqual(scripts, [pageScriptPath(source, js)]);
+    assert.equal(readFileSync(join(outDir, scripts[0]), 'utf8'), js);
+    assert.ok(!existsSync(join(outDir, 'static/suggest-edit.000000000000.js')));
+    for (const path of ['/wiki/a/', '/wiki/b/']) {
+        assert.match(readFileSync(join(outDir, path, 'index.html'), 'utf8'), new RegExp(`<script type="module" src="${scripts[0].replaceAll('.', '\\.')}"></script>`));
+    }
+});
+
+test('a page script that imports anything is refused: it is loaded alone', () => {
+    const dir = tmp();
+    for (const [name, text] of [
+        ['a.ts', "import { x } from './x.ts';\n"],
+        ['b.ts', "export { x } from './x.ts';\n"],
+    ]) {
+        writeFileSync(join(dir, name), text);
+        assert.throws(() => compilePageScript(join(dir, name)), /may import nothing/);
+    }
 });
 
 test('the sitemap keeps every URL of the hand-written seed', async () => {

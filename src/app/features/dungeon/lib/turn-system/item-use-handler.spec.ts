@@ -322,12 +322,18 @@ describe('ItemUseHandler — registry effect verification', () => {
 });
 
 describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', () => {
-    function makeDungeonState(itemsAt: Record<string, boolean> = {}) {
+    function makeDungeonState(
+        itemsAt: Record<string, boolean> = {},
+        stairsAt: Record<string, boolean> = {},
+    ) {
         const placed: { x: number; y: number; itemKey: string }[] = [];
         return {
             placed,
-            getTileStateAt: (x: number, y: number) =>
-                itemsAt[`${x},${y}`] ? { hasItem: { pickedUp: false } } : undefined,
+            getTileStateAt: (x: number, y: number) => {
+                const key = `${x},${y}`;
+                if (stairsAt[key]) return { hasStairs: { direction: 'down' } };
+                return itemsAt[key] ? { hasItem: { pickedUp: false } } : undefined;
+            },
             setItemAt: (x: number, y: number, itemKey: string) =>
                 void placed.push({ x, y, itemKey }),
         };
@@ -423,6 +429,16 @@ describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', 
 
     it('an occupied landing tile backtracks along the flight path', async () => {
         const state = makeDungeonState({ '3,1': true });
+        const { handler, context } = makeThrowHandler(['iron_thorn'], state, { wallAtX: 4 });
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(state.placed).toEqual([{ x: 2, y: 1, itemKey: 'iron_thorn' }]);
+    });
+
+    it('a throw never comes to rest on the stairs: it backtracks off them (#5850)', async () => {
+        const state = makeDungeonState({}, { '3,1': true });
         const { handler, context } = makeThrowHandler(['iron_thorn'], state, { wallAtX: 4 });
         const entity = makeEntity();
         entity.position = { x: 1, y: 1 };
@@ -563,7 +579,9 @@ describe('room-targeted orbs', () => {
             const first = hallway ? enemy('first', 12, 3) : enemy('first', 1, 1);
             const second = hallway ? enemy('second', 11, 3) : enemy('second', 4, 3);
             const outside = hallway ? enemy('outside', 13, 3) : enemy('outside', 7, 3);
-            const boundary = hallway ? enemy('boundary', 9, 3) : enemy('boundary', 6, 3);
+            // From the hallway, a room tile 3 steps away (EoS reaches room
+            // tiles inside the 2-tile pocket: the next test).
+            const boundary = hallway ? enemy('boundary', 7, 3) : enemy('boundary', 6, 3);
             const { handler, context, store } = makeHandler([item], user);
             context.isWalkable = ({ x, y }) =>
                 (x >= 1 && x <= 18 && y === 3) ||
@@ -597,6 +615,20 @@ describe('room-targeted orbs', () => {
             }
         });
     }
+
+    it('from a hallway, reaches a foe just inside the room at its mouth (EoS: within 2 tiles)', async () => {
+        const user = makeEntity();
+        user.position = { x: 10, y: 3 };
+        const mouth = enemy('mouth', 9, 3); // room 1, one step from the corridor
+        const { handler, context } = makeHandler(['totter_orb'], user);
+        context.isWalkable = ({ x, y }) => (x >= 1 && x <= 18 && y === 3) || (y >= 1 && y <= 5 && x >= 7 && x <= 9);
+        context.getRoomIndex = ({ x }) => (x >= 7 && x <= 9 ? 1 : 0xff);
+        context.getAllEnemies = () => [mouth];
+        context.reportEnemyItemEffect = vi.fn();
+
+        expect(await handler.useItem('totter_orb', user, context)).toBe(true);
+        expect(hasStatus(mouth, 'confusion')).toBe(true);
+    });
 
     it('spends a Totter Orb with no local foes and reports no effect', async () => {
         const user = makeEntity();
@@ -901,7 +933,7 @@ describe('host item outcomes', () => {
             ctx.reportEnemyItemEffect = report;
             const outcome = resolvePartyItem(handler, ctx, user, 'slumber_orb', { floorSeed: 37, seq: 9 });
             expect(enemy.statuses?.filter(status => status.type === 'sleep')).toHaveLength(1);
-            expect(outcome.hits).toEqual([{ targetEnemyId: enemy.id, damage: 0, status: ['sleep'], hpAfter: enemy.stats.hp }]);
+            expect(outcome.hits).toEqual([{ targetEnemyId: enemy.id, damage: 0, status: ['sleep'], hpAfter: enemy.stats.hp, support: true }]);
             expect(report).not.toHaveBeenCalled();
             return { outcome, statuses: enemy.statuses };
         };

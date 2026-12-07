@@ -285,6 +285,12 @@ describe('team & guild register — the party as the first cells of one box of i
                 Object.assign(entry(id), patch);
                 return Promise.resolve();
             }),
+            // Writes through, as the real one does: true or no key at all.
+            setFavorite: vi.fn((id: string, favorite: boolean) => {
+                if (favorite) entry(id).favorite = true;
+                else delete entry(id).favorite;
+                return Promise.resolve(true);
+            }),
             // Writes through, as the real one does, so the box re-reads the name.
             setNickname: vi.fn((id: string, raw: string | null) => {
                 const check = checkNickname(raw ?? '');
@@ -416,6 +422,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'All',
             'Registered',
             'Unregistered',
+            'Favorites',
             'Traveling Pokémon',
         ]);
         tabs()[0].focus();
@@ -1057,7 +1064,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the six actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the seven actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -1069,6 +1076,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Join the party',
             'Give a held item',
             'Feed a Gummi',
+            'Favorite',
             'Set free',
         ]);
         const heading = document.getElementById(menu()!.getAttribute('aria-labelledby')!)!;
@@ -1157,7 +1165,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         // Opening the register asks nothing about Minecraft.
         expect(minecraftList).not.toHaveBeenCalled();
-        tabs()[3].click();
+        tabs()[4].click();
         await settle();
         const panel = pane().querySelector('[role="tabpanel"]')!;
         expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
@@ -1165,7 +1173,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // The box's controls are about the box.
         expect(pane().querySelector('.filter-toggle')).toBeNull();
         expect(pane().querySelector('.select-toggle')).toBeNull();
-        expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
         expect(minecraftList).toHaveBeenCalledTimes(1);
 
         tabs()[0].click();
@@ -1173,14 +1181,56 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('app-travelling-pokemon-pane')).toBeNull();
         expect(pane().querySelector('.box-grid')).not.toBeNull();
         // Back again: the first answer stands.
-        tabs()[3].click();
+        tabs()[4].click();
         await settle();
         expect(minecraftList).toHaveBeenCalledTimes(1);
     });
 
+    it('stars a Pokémon from its menu: a star on its face, first in storage, and on the Favorites tab', async () => {
+        // Three rows: all ten resting Pokémon on one page.
+        await windowOf(COLS * 3);
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const storageIds = () => storageCells().map(el => el.dataset['memberId']);
+        // Storage is newest first; Cubone (mon-0009) is not at its head.
+        const target = 'mon-0009';
+        expect(storageIds()[0]).not.toBe(target);
+        expect(cell(target).querySelector('.favorite')).toBeNull();
+
+        await chooseFromMenu(cell(target), 'Favorite');
+        expect(save['setFavorite']).toHaveBeenCalledWith(target, true);
+        expect(storageIds()[0]).toBe(target);
+        expect(cell(target).querySelector('.favorite')?.textContent).toContain('★');
+        // The face is aria-hidden; the cell says it in words.
+        expect(cell(target).getAttribute('aria-label')).toContain(enText('story.register.cell.favorite'));
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain('Cubone is a favorite now.');
+
+        // The Favorites tab: the party, then the starred alone.
+        tabs()[3].click();
+        await settle();
+        expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+        expect(storageIds()).toEqual([target]);
+        expect(partyCells()).toHaveLength(PARTY_CELLS);
+        expect(pane().querySelector('.hint')!.textContent).toContain(enText('story.register.hint.favorites'));
+        // Not a seal tab: no word about signing in to the register.
+        expect(pane().querySelector('.guest-note')).toBeNull();
+
+        await chooseFromMenu(cell(target), 'Remove favorite');
+        expect(save['setFavorite']).toHaveBeenCalledWith(target, false);
+        expect(storageCells()).toHaveLength(0);
+        expect(pane().querySelector('.box-empty')!.textContent).toContain(
+            enText('story.register.empty_favorites'),
+        );
+
+        // Back to All: a seal tab is every star, and the order is the sort's.
+        tabs()[0].click();
+        await settle();
+        expect(storageIds()[0]).not.toBe(target);
+        expect(pane().querySelector('.box-empty')).toBeNull();
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
-        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[3].click();
+        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();
         await settle();
         const travel = pane().querySelector('app-travelling-pokemon-pane')!;
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));
@@ -1269,17 +1319,19 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(6);
-        // Lead and Rest, and Set free: the hero anchors the story.
+        expect(menuLabels().length).toBe(7);
+        // Lead and Rest, and Set free: the hero anchors the story. The star
+        // is the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
             null,
             'true',
             'true',
             null,
             null,
+            null,
             'true',
         ]);
-        expect(menuItems()[5].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[6].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
@@ -1305,7 +1357,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null]);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null]);
         expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
         menuItems()[2].click();
         await settle();

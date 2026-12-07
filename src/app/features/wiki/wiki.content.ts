@@ -1,6 +1,8 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
-import { RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import {
+    ACQUISITION_CONFIG, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier,
+} from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
@@ -17,6 +19,7 @@ import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, REVEAL_WORDS, WATERING_CAN_ID, desc
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
+import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
@@ -25,6 +28,7 @@ import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -38,15 +42,17 @@ import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseu
 import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
-import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
-import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
-import { commas, listAnd, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import { evolutionLine } from './lib/evolution-line';
+import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
+import { evolutionShort } from './lib/spawn-words';
+import { commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
@@ -79,12 +85,17 @@ export const TYPE_CHART: WikiTable = {
     ]),
 };
 
+/** A stage multiplier as the table prints it: two decimals at most. */
+const stageFactor = (factor: number): string => `×${Math.round(factor * 100) / 100}`;
+
 export const STAT_STAGES: WikiTable = {
     caption: 'Stat stages',
-    headings: ['Stage', 'Multiplier'],
+    headings: ['Stage', 'Attack, Sp. Atk', 'Defense, Sp. Def', 'Accuracy, evasion'],
     rows: Array.from({ length: 21 }, (_, stage) => [
         stage > 10 ? `+${stage - 10}` : String(stage - 10),
-        `×${stageToMultiplier(stage)}`,
+        stageFactor(offenseStageMultiplier(stage)),
+        stageFactor(defenseStageMultiplier(stage)),
+        stageFactor(stageToMultiplier(stage)),
     ]),
 };
 
@@ -105,14 +116,14 @@ export const DAMAGE_EXAMPLE = {
     /** `calculatePMDDamage(...).damage`. */
     range: [9, 12],
     critRange: [14, 18],
-    /** Special Attack at PMD stage 12 (+2): ×1.25 on the stage table, applied after the type swap. */
+    /** Special Attack at PMD stage 12 (+2): ×1.3 on the offensive stage table, applied after the type swap. */
     boostedStage: 12,
-    boostedRange: [12, 15],
+    boostedRange: [12, 16],
 } as const;
 
 const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) / 2;
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
-export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * stageToMultiplier(DAMAGE_EXAMPLE.boostedStage);
+export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
 
 // ─── Moves ───
@@ -210,7 +221,9 @@ export const STATUS_TABLE: WikiTable = {
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
         meta.immuneTypes.length > 0 ? `${meta.immuneTypes.join(', ')} types` : 'None',
         meta.bossBlocked
-            ? 'Never lands'
+            ? meta.bossFullDuration
+                ? 'Resisted as a rule, full length if it lands'
+                : 'Never lands'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
@@ -237,16 +250,27 @@ const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
     def => def.kind === 'trap' && !enemySpringsTrap(def.type),
 ).map(def => def.type);
 
-/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+/** Every trap (not the Wonder Tile), the set `PLAYER_ONLY_TRAPS` is read against. */
+const ALL_TRAPS = TRAP_DEFS.filter(def => def.kind === 'trap');
+
+/** Wild Pokémon spring no trap at all (shipped, `BALANCE.trapEnemiesSpring`). */
+const NO_WILD_TRAPS = PLAYER_ONLY_TRAPS.length === ALL_TRAPS.length;
+
+/**
+ * " Wild Pokémon do not set it off." for a trap only the player's side
+ * springs, when that is the exception. When no trap catches a wild Pokémon
+ * the general rule says so once and no row repeats it.
+ */
 function wildNote(type: TrapType): string {
-    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+    return !NO_WILD_TRAPS && PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
 }
 
 /** "Enemies spring traps too, except …" as the trap rules have it today. */
-const ENEMY_TRAP_RULE =
-    PLAYER_ONLY_TRAPS.length === 0
-        ? 'Enemies spring traps too.'
-        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+const ENEMY_TRAP_RULE = NO_WILD_TRAPS
+    ? 'Wild Pokémon walk over traps without setting them off. Only your team springs a trap.'
+    : PLAYER_ONLY_TRAPS.length === 0
+      ? 'Enemies spring traps too.'
+      : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
 
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
@@ -267,7 +291,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Poison]: 'Poisons the stepper.',
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
-    [TrapType.Grimy]: `Turns food in the bag grimy. Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
+    [TrapType.Grimy]: `Turns up to ${BALANCE.grimyTrapMaxItems} food items in the bag grimy (never a seed, berry or drink). Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
     [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
@@ -455,6 +479,17 @@ const IQ_SKILLS_ADAPTED: Record<string, string> = {
     'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect.',
 };
 
+/**
+ * Skills whose change shows on the Status panel and nowhere else yet: they
+ * scale the body's stats, and damage is worked out from the species and level
+ * (`calculatePMDDamage`), never from those stats. `wiki.content.spec.ts`
+ * holds it to a real strike.
+ */
+const IQ_SKILLS_STAT_ONLY: Record<string, string> = {
+    Aggressor: 'The Status panel shows its Attack and Sp. Atk up 20% and its Defense and Sp. Def down 20%, but damage does not use the change yet.',
+    Defender: 'The Status panel shows its Defense and Sp. Def up 20% and its Attack and Sp. Atk down 20%, but damage does not use the change yet.',
+};
+
 /** Skills that change nothing because the ally AI already behaves that way. */
 const IQ_SKILLS_ALREADY_COVERED: Record<string, string> = {
     'Course Checker': 'Allies already never fire a move that cannot reach.',
@@ -464,6 +499,7 @@ const IQ_SKILLS_ALREADY_COVERED: Record<string, string> = {
 
 function iqState(name: string): string {
     if (IQ_SKILLS_INERT[name]) return 'Does nothing yet';
+    if (IQ_SKILLS_STAT_ONLY[name]) return 'Shown, not in damage yet';
     if (IQ_SKILLS_ALREADY_COVERED[name]) return 'Works (allies already do this)';
     if (IQ_SKILLS_ADAPTED[name]) return 'Works, adapted';
     return 'Works';
@@ -477,23 +513,115 @@ export const IQ_TABLE: WikiTable = {
         String(skill.iqvReq),
         skill.groups.length === 10 ? 'All' : skill.groups.split('').join(', '),
         iqState(skill.name),
-        IQ_SKILLS_INERT[skill.name] ?? IQ_SKILLS_ALREADY_COVERED[skill.name] ?? IQ_SKILLS_ADAPTED[skill.name] ?? skill.effect,
+        IQ_SKILLS_INERT[skill.name] ?? IQ_SKILLS_STAT_ONLY[skill.name] ?? IQ_SKILLS_ALREADY_COVERED[skill.name]
+            ?? IQ_SKILLS_ADAPTED[skill.name] ?? skill.effect,
     ]),
 };
 
 export const IQ_COUNTS = {
     total: IQ_SKILLS.length,
     inert: Object.keys(IQ_SKILLS_INERT).length,
+    statOnly: Object.keys(IQ_SKILLS_STAT_ONLY).length,
     alreadyCovered: Object.keys(IQ_SKILLS_ALREADY_COVERED).length,
     adapted: Object.keys(IQ_SKILLS_ADAPTED).length,
 };
 
 /** Reads like English whether the inert count is zero or not. */
 export function iqGapSentence(): string {
+    const statOnly = Object.keys(IQ_SKILLS_STAT_ONLY);
+    const shown = statOnly.length > 0
+        ? ` ${listAnd(statOnly)} change only what the Status panel shows so far: damage does not use them yet.`
+        : '';
     return IQ_COUNTS.inert === 0
-        ? `There are ${IQ_COUNTS.total} skills, and every one of them does something.`
-        : `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.inert} of them do nothing yet.`;
+        ? `There are ${IQ_COUNTS.total} skills, and every one of them does something.${shown}`
+        : `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.inert} of them do nothing yet.${shown}`;
 }
+
+// ─── Recruiting: what changes the chance ───
+
+const recruitPoints = (fraction: number): string => `+${Math.round(fraction * 1000) / 10} points`;
+const FRIEND_BOW_BONUS = getItemDef('friend_bow')?.held?.recruitBonus ?? 0;
+const FAST_FRIEND = IQ_SKILLS.find(skill => skill.name === 'Fast Friend');
+const speciesNameOf = (id: string): string => gen.species.get(id)?.name ?? id;
+
+/** The species that always join, and the ones whose flat rate no bonus moves (`PMD_RECRUIT_DATA`). */
+export const RECRUIT_ALWAYS: readonly string[] = Object.entries(PMD_RECRUIT_DATA)
+    .filter(([, data]) => data.fixed).map(([id]) => speciesNameOf(id)).sort();
+export const RECRUIT_FLAT = Object.entries(PMD_RECRUIT_DATA)
+    .filter(([, data]) => !data.fixed && !data.boostable)
+    .map(([id, data]) => ({ species: speciesNameOf(id), rate: data.baseRate }))
+    .sort((a, b) => a.species.localeCompare(b.species));
+
+/** Everything that moves a wild Pokémon's recruit chance, and whose counts (`wildRecruitChance`, `leaderRecruitMods`). */
+export const RECRUIT_FACTOR_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'What changes the chance a wild Pokémon joins',
+    headings: ['What', 'Adds to the chance', 'Whose counts'],
+    rows: [
+        ['Its species', 'Its own base rate, below zero for many evolved Pokémon', 'The Pokémon you knocked out'],
+        ['Leader level', `${recruitPoints(recruitLevelBand(1))} to ${recruitPoints(recruitLevelBand(100))}, in the bands below`, 'Your leader’s level only'],
+        ['Team rank', `${recruitPoints(RANK_TIERS[0].recruitBonus)} to ${recruitPoints(Math.max(...RANK_TIERS.map(tier => tier.recruitBonus)))}`, 'Your team’s rank'],
+        [getItemDef('friend_bow')?.name ?? 'Friend Bow', recruitPoints(FRIEND_BOW_BONUS), 'Only when your leader holds it'],
+        ['Fast Friend', recruitPoints(FAST_FRIEND_RECRUIT_BONUS),
+            `Your leader’s own IQ skill: IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}, from IQ ${FAST_FRIEND?.iqvReq ?? ''}`],
+        ['IQ and Gummis', 'Nothing on their own', 'They raise IQ, which counts only once it brings Fast Friend'],
+        ['A shiny coat', 'Nothing', 'A shiny joins as often as any other'],
+    ],
+};
+
+// ─── Ability stacking ───
+
+/**
+ * Pokémon whose second damage ability the damage formula never reads: the
+ * formula holds one main-series ability for the attacker and one for the
+ * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
+ * the SAME side, so the first one wins there. Azumarill's Thick Fat and Huge
+ * Power act on different sides and both count. Named here because the page
+ * must not load the damage code; `wiki.content.spec.ts` recomputes it from
+ * `calcAbilityOf` over every Pokémon.
+ */
+export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
+    { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
+    { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
+    { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
+];
+
+const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
+    `${listAnd([...row.species])} (${row.ability}, read after ${row.first})`;
+
+// ─── Regional forms ───
+
+/** Every regional form, with how it evolves here (`evolutionShort` over the Spring's edges). */
+const REGIONAL_FORMS = regionalFormNames().map(name => {
+    const family = evolutionLine(name);
+    return {
+        name,
+        form: regionalForm(name)!,
+        types: gen.species.get(name)?.types ?? [],
+        evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
+        evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
+    };
+});
+
+export const REGIONAL_FORM_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'Every regional form',
+    headings: ['Form', 'In the Pokédex', 'Type', 'Evolution here'],
+    rows: REGIONAL_FORMS.map(row => [
+        row.form.label,
+        `${row.name}, No. ${gen.species.get(row.name)?.num ?? ''}`,
+        row.types.join('/'),
+        row.evolution.length > 0 ? row.evolution.join('. ') : 'Does not evolve',
+    ]),
+};
+
+/** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
+export const REGIONAL_EVOLVING = REGIONAL_FORMS.flatMap(row =>
+    row.evolvesHere.map(step => `${step.from} into ${step.to} ${step.condition}`));
+/** The forms whose own regional evolution the Spring does not offer. */
+export const REGIONAL_STUCK = REGIONAL_FORMS.filter(row => row.evolution.some(line => line.endsWith('not here yet')))
+    .map(row => row.name);
+
 
 /** The leader-level recruit bonus, grouped from `recruitLevelBand` itself. */
 export const RECRUIT_LEVEL_TABLE: WikiTable = {
@@ -590,7 +718,9 @@ function itemLine(item: ItemDef): string {
     const specs = specsLine(item);
     if (specs) parts.push(specs);
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
-    if (item.stackable === false) parts.push('Does not stack.');
+    // Absent is no, as `isStackable` reads it: Iron and Calcium
+    // say so too, not only the rows that spell out `false`.
+    if (item.stackable !== true) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
     if (isVaultEligible(item.id)) parts.push('Tradable at the Trade Post.');
     return parts.join(' ');
@@ -649,12 +779,6 @@ export const ITEM_COUNTS = {
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
-
-/** The throwables Kangaskhan counts one per stack. */
-const STACKED_THROWABLES = Object.values(ITEM_REGISTRY)
-    .filter(item => item.category === 'throwable' && countsByStack(item.id))
-    .map(item => item.name)
-    .sort((a, b) => a.localeCompare(b));
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
 /** Items called Gummi that are food, not IQ (the Rainbow Gummi): `heal-belly`, never `iq-gain`. */
@@ -1154,7 +1278,7 @@ export const BOSS_TABLE: WikiTable = {
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: 'The foe is worth its Explorers of Sky experience at its level.' },
+        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
         { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
@@ -1259,9 +1383,9 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -1272,6 +1396,58 @@ export const SHINY_TABLE: WikiTable = {
             'Yes. A catch goes to your storage.'],
         ['A fighter in Marowak’s Colosseum', `${percent(COLOSSEUM_SHINY.first)} of fighters in the first bout, up to ${percent(COLOSSEUM_SHINY.final)} in the Final`,
             'No. Colosseum fighters never join your team.'],
+    ],
+};
+
+export const REGISTER_SECTION_ID = 'register';
+
+/** What the guild seal changes (dojo `unattested`, `minecraftSendBlock`, the Post's vault rows). */
+export const SEAL_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'Registered or not',
+    headings: ['What', 'Registered', 'Unregistered'],
+    rows: [
+        ['Dungeons, the Pit, home and everything you play alone', 'Yes', 'Yes'],
+        ['A party with friends', 'Yes', 'Yes'],
+        ['Sparring another player in the dojo', 'Yes, as your leader', 'No'],
+        ['Traveling to the Minecraft server', 'Yes', 'No'],
+        ['Selling at the Trade Post', 'Only from your Post Vault', 'No'],
+    ],
+};
+
+/** What an account changes, feature by feature (`PmdAuthService.isSignedIn` at each door). */
+export const ACCOUNT_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'What needs an account',
+    headings: ['What', 'Without an account', 'Signed in'],
+    rows: [
+        ['A party with friends, by code', 'Yes', 'Yes, and the relay helps it connect'],
+        ['Trading items in your party', 'Yes', 'Yes'],
+        ['A rescue code', 'Yes', 'Yes'],
+        ['Zosma, the public town', 'No', 'Yes'],
+        ['Friends and invites from Zosma', 'No', 'Yes'],
+        ['An SOS on the board', 'No', 'Yes'],
+        ['Registered Pokémon', 'No', 'Yes'],
+        ['Sparring another player in the dojo', 'No', 'Yes, with a registered leader'],
+        ['Pelipper’s Trade Post', 'Look only', 'Yes'],
+    ],
+};
+
+/** The Trade Post's rules, each read from `MARKET_CONFIG` (the server's own numbers). */
+export const POST_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'Trade Post rules',
+    headings: ['Rule', 'What it is'],
+    rows: [
+        ['Listing fee', `${percent(MARKET_CONFIG.listingFeeRate)} of the asking price, from your Post wallet when you list. It is not refunded.`],
+        ['Sale tax', `${percent(MARKET_CONFIG.saleTaxRate)} of the price, taken from what the buyer pays you`],
+        ['How long a listing lasts', `${MARKET_CONFIG.listingExpiryDays} days. Unsold, it goes back to your Vault.`],
+        // The floor is the Import stall's buyback (both are `refSell × 0.5`) and the
+        // ceiling a multiple of its asking price; the spec holds both ratios.
+        ['Item prices', `From what the Import stall pays for it up to ${MARKET_CONFIG.maxPriceFactor / MARKET_CONFIG.importMarkup} times what the stall asks for it, never above ${commas(MARKET_CONFIG.maxPrice)} Poké`],
+        ['Pokémon prices', `1 to ${commas(MARKET_CONFIG.maxPrice)} Poké`],
+        ['New listings', `${MARKET_CONFIG.listingsPerDay} a day, up to ${MARKET_CONFIG.maxListingQty} of one item each`],
+        ['Parcels', `Sent to a friend or any Player ID: ${MARKET_CONFIG.parcelsPerDay} a day, ${MARKET_CONFIG.pendingParcelsPerPlayer} waiting at once, back to you after ${MARKET_CONFIG.parcelExpiryDays} days unaccepted`],
     ],
 };
 
@@ -1303,6 +1479,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'With other players', links: [
                 section('multiplayer', 'Co-op parties, rescues and Zosma, the public town.'),
                 section('trading-rescues', 'Trading with your party, and Pelipper’s Trade Post: what each can carry.'),
+                section(REGISTER_SECTION_ID, 'The Guild Register: registered Pokémon, what the seal is for, and registered goods.'),
             ] },
             { title: 'Town and home', links: [
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
@@ -1523,7 +1700,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
                 `The rolls run from ${round2(EXAMPLE_ADJUSTED)} × 0.875 = ${round2(EXAMPLE_ADJUSTED * 0.875)} to ${round2(EXAMPLE_ADJUSTED)} × 1.125 = ${round2(EXAMPLE_ADJUSTED * 1.125)}. Rounded down, the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}.`,
-                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${stageToMultiplier(DAMAGE_EXAMPLE.boostedStage)} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
+                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${round2(offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage))} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
             ] } },
             { title: 'The type chart', paragraphs: [
                 'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
@@ -1538,11 +1715,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
             ] },
             { title: 'Stat stages', paragraphs: [
-                'Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Every stage up adds an eighth (+2 is ×1.25, +10 is ×2.25); drops bite harder (−4 is ×0.5, −10 is ×0.25).',
+                `Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Attack and Sp. Atk use Explorers of Sky’s own table: +2 is ${stageFactor(offenseStageMultiplier(12))}, +10 is ${stageFactor(offenseStageMultiplier(20))}, and −10 is ${stageFactor(offenseStageMultiplier(0))}. Defense and Sp. Def use the same table read from the other end, so a −10 Defense lets a hit through at ${stageFactor(1 / defenseStageMultiplier(0))} and +10 Defense halves it.`,
             ], more: { paragraphs: [
-                'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
+                `Damage is multiplied by the attacker’s stage and divided by the defender’s, so the most stages can do to one hit is ${stageFactor(offenseStageMultiplier(20) / defenseStageMultiplier(0))}: a +10 attacker into a −10 defender. A critical hit ignores the attacker’s drops and the defender’s raises.`,
             ] }, table: STAT_STAGES,
-            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ${stageFactor(offenseStageMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0)))}, not ×2, and the most Attack can rise is ${stageFactor(offenseStageMultiplier(20))}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1616,7 +1793,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Sleep, the poisons, burn, paralysis, freeze and petrification are major: only one at a time. Everything else stacks.',
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
-                'Bosses take halved durations, and petrification and holds never land on them.',
+                'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
                 `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
@@ -1627,7 +1804,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
-                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
+                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. Bosses resist it as a rule, and a boss that does hear it counts down the same ${BALANCE.perishSongTurns} turns as any other foe, never a shorter count. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
             ] },
             { title: 'Not in this game', paragraphs: [
                 `${listAnd(UNMODELLED_STATUSES)} from Explorers of Sky are not here. Moves that cause them are withheld.`,
@@ -1651,6 +1828,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: ABILITY_UNBUILT,
             note: 'Not implemented yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
+            { title: 'When boosts stack', paragraphs: [
+                'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
+                `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
+                'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
+            ], bullets: [
+                'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
+                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
+            ], note: `Not yet: Aggressor and Defender in damage, and ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
+            links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
     },
     {
@@ -1690,7 +1876,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} dungeon items, by team rank, one per copy. Stacking throwing items (${STACKED_THROWABLES.join(', ')}) count one per stack of up to ${BALANCE.itemStackCap}.`,
+                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. She counts the way the bag does: a stack of up to ${BALANCE.itemStackCap} takes one space, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
@@ -1733,7 +1919,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
             'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
-            'Every Pokémon on the team gets the full experience of a knockout, whoever landed it, and a level-up can teach a move.',
+            `Every Pokémon on the team gets the experience of a knockout, whoever landed it (${percent(BALANCE.regularOnlyExpScale)} of it for a foe only regular attacks ever hurt), and a level-up can teach a move.`,
         ],
         sources: [
             'src/app/shared/lib/xp-engine/xp-engine.ts',
@@ -1748,8 +1934,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own.`,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -1761,7 +1948,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'Evolving keeps your moves, experience and party slot.',
-            ], difference: 'Trade and friendship evolutions use a Luminous Ribbon instead.',
+            ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
         ],
     },
@@ -1776,11 +1963,21 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss.`,
+                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
+            { title: 'What raises the recruit chance', paragraphs: [
+                'Five things set the chance, and they add up: the species, your leader’s level, your team rank, a Friend Bow on your leader and your leader’s Fast Friend skill. Nothing else moves it.',
+                `IQ alone does not help. Gummis raise IQ, and IQ counts only once it brings your leader Fast Friend, at IQ ${FAST_FRIEND?.iqvReq ?? ''} for IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}. See Gummis and IQ below.`,
+            ], bullets: [
+                'Only your leader’s knockout can recruit. A Pokémon your partner knocks out never asks to join.',
+                'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
+                `${listAnd([...RECRUIT_ALWAYS])} always join.`,
+                ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
+                `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
+            ], table: RECRUIT_FACTOR_TABLE },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
@@ -1808,9 +2005,20 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Some Pokémon live only on a band of floors. Recruiting is the base rate before your bonuses; see Recruitment & IQ for the bonuses.',
                 'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
                 'The Pokédex lists every Pokémon one generation at a time, in National Dex order, with every place it lives on its row: each dungeon, and any other way to meet it. A Pokémon with no home of its own says which one it evolves from.',
+                'Each Pokédex row and each card also says how that Pokémon evolves: what it evolves from and into, and what each step takes at the Luminous Spring.',
             ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
             finder: 'spawn-finder',
-            links: [section('recruitment', 'Recruitment & IQ: the bonuses'), section('shiny', 'Shiny Pokémon')] },
+            links: [
+                section('recruitment', 'Recruitment & IQ: the bonuses'),
+                section('evolution', 'Evolution & evolution items'),
+                section('shiny', 'Shiny Pokémon'),
+            ] },
+            { title: 'Regional forms', paragraphs: [
+                `The Pokédex lists ${REGIONAL_FORMS.length} regional forms, each under its own number next to the usual form. Search for one the way you would say it, “Galarian Linoone”, or as the Pokédex spells it, Linoone-Galar.`,
+                'No dungeon, boss, raid, fishing spot or partner choice has one. A regional form comes only from the Minecraft server: one caught there in its form keeps it, and its own types, when it travels here. Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.',
+                `${REGIONAL_EVOLVING.length} of them evolve at the Luminous Spring: ${listAnd(REGIONAL_EVOLVING)}.`,
+            ], table: REGIONAL_FORM_TABLE,
+            note: `The Luminous Spring never evolves a Pokémon into a regional form yet. ${listAnd(REGIONAL_STUCK)} stay as they are, and a Cubone becomes the usual Marowak.` },
         ],
     },
     {
@@ -1827,11 +2035,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
-                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
-                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
+                'Beat a shiny boss on a later visit to its dungeon: it always asks to join, unless you already have that boss, and it stays shiny.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -1840,7 +2049,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Keeping a shiny', bullets: [
                 'A recruited shiny stays shiny for good.',
                 'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
-                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+                'A boss beaten on its first clear never joins, so a shiny one there cannot be kept. Colosseum fighters never join either.',
             ], links: [
                 section('where-pokemon-live', 'Where each Pokémon lives'),
                 section('events', 'The weekly raid'),
@@ -1890,12 +2099,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: '"Playing now", on the title and in the square, counts everyone with the game open, solo players too. You see only the players in your party or in Zosma with you.' },
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
+                `A party code is ${SHARE_CODE_LENGTH} letters and digits. It never uses 0, O, 1 or I, and capitals, spaces and dashes do not matter when you type it.`,
                 `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,
-            ], figure: { kind: 'capture', media: 'play-together',
+            ], more: { paragraphs: [
+                'Whoever opens the dungeon gate picks from their own list of dungeons, and the whole party goes in together, whatever each player has cleared. Each player brings only their leader.',
+            ] }, figure: { kind: 'capture', media: 'play-together',
                 caption: 'Play Together, at Chimecho in the square: start a party, or join one with a friend’s code.' } },
+            { title: 'Do I need an account?', table: ACCOUNT_TABLE,
+                paragraphs: [
+                    'You can play a party without signing in. Signing in also lets the game route a party through its relay when a network blocks a direct link, such as a school network or mobile data. A guest who cannot reach a friend is asked to sign in and try again.',
+                ] },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',
-                'Everyone near a fight gets the full reward for it.',
+                `Everyone near a fight gets the full reward for it: anyone within ${DANGER_RANGE_TILES} tiles of the foe while it stood, and anyone who helped from farther away by lowering its stats, giving it a status, or healing or boosting a teammate fighting it.`,
                 'Items are first come, first served. Losing a race costs nothing.',
                 'If the host leaves, another player takes over.',
             ] },
@@ -2224,10 +2440,61 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'Players in Zosma must join one party to trade.' },
             { title: 'Pelipper’s Trade Post', paragraphs: [
                 'The Post at the Landing sells, buys and sends parcels between players. It needs you to be signed in and online.',
-                'Only goods in your Vault trade here: starters, partners, raid prizes and what you bought at the Post. Bag items cannot be listed. Withdrawing moves a good into your save for good.',
+                'Only goods in your Post Vault trade here: what the server put there for you, what you bought at the Post, and what a parcel brought. Your bag, your storage and your team never go in, registered Pokémon included. Withdrawing moves a good into your save for good.',
                 `Your open listings are limited by rank, from ${stallSlotsForTier(RANK_TIERS[0].tier)} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)}.`,
-            ], difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },
+            ], table: POST_TABLE, difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },
             ...TRADE_VS_POST_TOPICS,
+            { title: 'The Post wallet and Persian’s bank', paragraphs: [
+                'Poké at the Post sits in your Post wallet. It pays for what you buy there, and your sales pay into it. It is not the Poké you carry, and not the Poké in the bank.',
+                'Nothing goes into the wallet from your own Poké. It fills only from sales, from selling to the Import stall, and from what the server pays you: see How goods get into your Vault.',
+                'Withdrawing Poké from the wallet sends it to your account at Persian’s bank, and it cannot go back.',
+                'Persian’s bank, in Pokémon Square, holds the Poké you deposit. It pays no interest. Banked Poké is safe when your team is defeated in a dungeon, while the Poké you carry is lost.',
+            ] },
+        ],
+    },
+    {
+        id: REGISTER_SECTION_ID, title: 'The Guild Register',
+        summary: 'Chansey’s register of the Pokémon the server has seen join you. Registered ones carry the guild seal, and only they spar other players or travel to Minecraft.',
+        inShort: [
+            'Signed in, your starter, your partner and a weekly raid prize are registered. So are some recruits, and Pokémon that travel here.',
+            'A registered Pokémon plays like any other. The seal is for spars with other players, the Trade Post and Minecraft travel.',
+        ],
+        sources: [
+            'src/app/core/services/registry/registry.service.ts',
+            'src/app/shared/config/registry.config.ts',
+            'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts',
+            'src/app/core/services/transfer/minecraft-transfer.service.ts',
+            'src/app/features/multiplayer/services/dojo-session.service.ts',
+        ],
+        topics: [
+            { title: 'What the seal means', paragraphs: [
+                'A registered Pokémon is one the server saw join you, so other players can trust where it came from. Its card and its row at Chansey’s desk carry the guild seal and the word Registered. Every other Pokémon says Unregistered. It is still yours, and it plays the same.',
+                'The team desk has a Register tab that lists the registered ones, and a sort that puts them first.',
+            ], table: SEAL_TABLE },
+            { title: 'How a Pokémon gets registered', paragraphs: [
+                'Four kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit the server did not file.',
+            ], bullets: [
+                'Your starter and your partner from the personality quiz.',
+                'A legendary you win in the weekly raid.',
+                'Some wild recruits on an expedition: the server files a recruit as it joins, a few each run and each day. A shiny recruit is never filed this way.',
+                'A Pokémon that travels here from brobot, the Twitch bot, or from the Minecraft server.',
+            ] },
+            { title: 'Accounts and being offline', paragraphs: [
+                'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered.',
+                `Offline, a new Pokémon joins your team at once, and its registration waits until you are back. A recruit’s filing waits up to ${Math.round(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000)} hours. If it runs out, the Pokémon stays on your team without a seal.`,
+            ] },
+            { title: 'Evolving, setting free and the roster cap', bullets: [
+                'Evolving keeps the seal.',
+                'Setting a registered Pokémon free ends its registration for good. It can never be registered again.',
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
+            ] },
+            { title: 'Registered goods', paragraphs: [
+                'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',
+                'Withdrawing a good moves it into your save, and it never goes back into the Vault.',
+            ], links: [
+                section('trading-rescues', 'Trading & the Trade Post'),
+                section('multiplayer', 'Playing together: what needs an account'),
+            ] },
         ],
     },
     {
@@ -2241,6 +2508,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(ABILITY_COUNTS.inert > 0 ? [`${ABILITY_COUNTS.inert} abilities have no effect yet.`] : []),
                 ...(ABILITY_COUNTS.unbuilt > 0 ? [`${ABILITY_COUNTS.unbuilt} abilities that Pokémon have are not implemented yet, beyond what some of them do to damage. See Abilities.`] : []),
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
+                ...(IQ_COUNTS.statOnly > 0 ? [`${listAnd(Object.keys(IQ_SKILLS_STAT_ONLY))} change what the Status panel shows, but not damage.`] : []),
+                ...DAMAGE_ABILITY_UNREAD.length > 0
+                    ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
+                    : [],
+                ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',
@@ -2341,6 +2613,7 @@ export const WIKI_CURATED = {
     abilityHandledElsewhere: ABILITY_HANDLED_ELSEWHERE,
     townFeatureNames: TOWN_FEATURE_NAMES,
     iqSkillsInert: IQ_SKILLS_INERT,
+    iqSkillsStatOnly: IQ_SKILLS_STAT_ONLY,
     iqSkillsAlreadyCovered: IQ_SKILLS_ALREADY_COVERED,
     iqSkillsAdapted: IQ_SKILLS_ADAPTED,
     unmodelledStatuses: UNMODELLED_STATUSES,

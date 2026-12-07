@@ -10,6 +10,14 @@
  * would walk a floor that merely LOOKS like the right one, with the fallen
  * team's marker somewhere that no longer exists.
  *
+ * Since 2026-12-06 a rescuer, and the rescued team on its resume, walk the
+ * same layout and meet the same wild Pokémon, with the floor's items and
+ * shiny coats rolled again on a per-visit salt
+ * (`features/dungeon/lib/floor-contents.ts`), so a fainted team's shiny or
+ * box is not there again. The salt touches nothing the list below pins:
+ * those are the unsalted floor every other run plays, so this version
+ * moves exactly as it did before.
+ *
  * ## When to bump
  *
  * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`
@@ -176,5 +184,17 @@
  *     Dig and a Gummi at Sky Tower). Tiles, floor items, traps, spawn tiles
  *     and both rng streams are identical. A v11 code's floor promised other
  *     buried items in the same walls.
+ *
+ * 13 — evolution items and vitamins are easier to find (Discord pass
+ *     2026-12-06, #5821: "far rarer than Golden Seeds"). The four vitamins
+ *     joined FLOOR_LOOT_POOL at `BALANCE.vitaminSupply.floorLootWeight`
+ *     (1 each, a Golden Seed's weight) and the Pretty Box, which holds a
+ *     common evolution item, lies on floors (`onFloors`), so the pool grew
+ *     477 → 487 entries and the floor item draws remapped. Comparing the
+ *     pinned floors field by field, only `items` moved (a Stun Seed turned
+ *     Warp Seed at Surrounded Sea; a Cheri Berry turned Chesto Berry and a
+ *     Reviver Seed turned Blast Seed at Sky Tower). Tiny Woods' draws stayed
+ *     inside their runs. A v12 code's floor promised other items on the same
+ *     tiles.
  */
-export const GENERATOR_VERSION = 12;
+export const GENERATOR_VERSION = 13;

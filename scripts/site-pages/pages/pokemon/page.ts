@@ -40,6 +40,8 @@ import { WHERE_POKEMON_LIVE_PATH, howCommon } from '../dungeons/page.ts';
 
 /** The wiki's "Shiny Pokémon" section page. */
 export const SHINY_PATH = '/wiki/shiny/';
+/** The wiki's "Evolution & evolution items" section page. */
+export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 
 /**
@@ -260,6 +262,7 @@ function evolutionSection(species: SpeciesFacts, line: EvolutionLine | null, sit
 <ul>
 ${line.steps.map(step => html`<li>${name(step.from)} evolves into ${name(step.to)} ${step.condition}.</li>
 `)}</ul>
+<p>${site.link(EVOLUTION_PATH, 'What each kind of evolution needs, and where to find evolution items and the Luminous Ribbon')}</p>
 `
         : html`<p>${species.name} does not evolve in PMD Online, and no Pokémon evolves into it.</p>
 `;

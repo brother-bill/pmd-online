@@ -1,6 +1,7 @@
 import type { StatID } from '@pkmn/data';
 import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { EntityStats } from '../turn-system/entity-types';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 
 export interface LevelUpResult {
     levelsGained: number;
@@ -21,6 +22,12 @@ const PMD_EV = 0;
  * fresh calc from base stats. For an unboosted entity built by
  * entity-stats-factory the result is identical to a recompute.
  * Current HP grows by the max-HP delta — leveling never heals damage taken.
+ *
+ * Never past `MAX_LEVEL`: a target above it is read as the cap, so every
+ * caller (XP, a Joy or Golden Seed) stops there. A Golden Seed eaten at 100
+ * used to raise the level with no limit (Discord report 2026-12-07), and a
+ * roster row over 100 fails the save contract, which stops the whole save
+ * uploading (`level-cap-repair.ts` mends the saves it reached).
  */
 export function applyLevelUps(
     stats: EntityStats,
@@ -29,6 +36,7 @@ export function applyLevelUps(
     genNum = 9,
 ): LevelUpResult {
     const oldLevel = stats.level;
+    newLevel = Math.min(MAX_LEVEL, newLevel);
     if (newLevel <= oldLevel) {
         return { levelsGained: 0, newLevel: oldLevel, hpGained: 0 };
     }

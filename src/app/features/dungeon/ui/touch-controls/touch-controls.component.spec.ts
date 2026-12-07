@@ -1,14 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
-import { applyStickDeadZone, STICK_DEAD_ZONE, TouchControlsComponent } from './touch-controls.component';
+import {
+    NOTCH_VECTORS,
+    applyStickDeadZone,
+    snapStickToNotch,
+    stickNotch,
+    STICK_DEAD_ZONE,
+    TouchControlsComponent,
+} from './touch-controls.component';
 
 /** The zone's box in client px; jsdom has no layout, so it is stubbed. */
 const ZONE = { left: 0, top: 300, width: 200, height: 300 };
@@ -21,17 +32,36 @@ describe('TouchControlsComponent floating stick', () => {
     let base: HTMLElement;
     let canvas: HTMLCanvasElement;
     let virtualButtons: Map<number, boolean>;
+    /** Every virtual press, in order (the menu d-pad's are taps). */
+    let presses: number[];
+    const onFloor = signal(false);
 
     beforeEach(() => {
         virtualButtons = new Map();
+        presses = [];
+        onFloor.set(false);
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: DungeonTurnStore,
+                    useValue: {
+                        dungeonActive: onFloor,
+                        groundMenuOpen: signal(false),
+                        moveWheelOpen: signal(false),
+                        hudFocusActive: signal(false),
+                        cutsceneActive: signal(false),
+                    },
+                },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
                 {
                     provide: LibGamepadService,
                     useValue: {
-                        setVirtualButton: (b: number, p: boolean) => virtualButtons.set(b, p),
+                        setVirtualButton: (b: number, p: boolean) => {
+                            virtualButtons.set(b, p);
+                            if (p) presses.push(b);
+                        },
                         setVirtualStick: () => undefined,
                     },
                 },
@@ -84,7 +114,9 @@ describe('TouchControlsComponent floating stick', () => {
         pointer('pointermove', zone, 170, 420); // full radius right
         expect(axes().x).toBeCloseTo(1);
         expect(axes().y).toBeCloseTo(0);
-        expect(virtualButtons.get(LibGamepadButton.DPAD_RIGHT)).toBe(true);
+        // One menu step, tapped: the d-pad is not left held for the lib's repeat.
+        expect(presses).toEqual([LibGamepadButton.DPAD_RIGHT]);
+        expect(virtualButtons.get(LibGamepadButton.DPAD_RIGHT)).toBe(false);
         pointer('pointermove', document.body, 120, 300); // far up, clamped to the rim
         expect(axes().x).toBeCloseTo(0);
         expect(axes().y).toBeCloseTo(-1);
@@ -177,6 +209,56 @@ describe('TouchControlsComponent floating stick', () => {
         }
     });
 
+    describe('on a dungeon floor: eight notches (owner, dec7 review 2026-12-06)', () => {
+        const knob = () => root.querySelector<HTMLElement>('.stick-knob')!.style.transform;
+        const lit = () => [...root.querySelectorAll('.notch')].findIndex(n => n.classList.contains('on'));
+
+        it('draws no notch in town, where the stick stays analog', () => {
+            expect(root.querySelectorAll('.notch')).toHaveLength(0);
+            pointer('pointerdown', zone, 120, 420);
+            // 30° below the horizontal, most of the way out
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(axes().y).toBeGreaterThan(0);
+            expect(axes().y).toBeLessThan(axes().x);
+        });
+
+        it('draws the eight notches, decorative, and lights the one the stick sits on', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            const notches = root.querySelectorAll('.notch');
+            expect(notches).toHaveLength(8);
+            expect([...notches].every(n => n.getAttribute('aria-hidden') === 'true')).toBe(true);
+            expect(lit()).toBe(-1);
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(lit()).toBe(3); // down-right
+            pointer('pointerup', zone, 120, 420);
+            expect(lit()).toBe(-1);
+        });
+
+        it('feeds gameplay the notch: a thumb 30° off the horizontal steps diagonally, the knob on the notch', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(axes().x).toBeCloseTo(Math.SQRT1_2);
+            expect(axes().y).toBeCloseTo(Math.SQRT1_2);
+            // The knob rides the 45° line at the finger's distance (40px).
+            const [x, y] = /translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(knob())!.slice(1).map(Number);
+            expect(x).toBeCloseTo(40 * Math.SQRT1_2);
+            expect(y).toBeCloseTo(40 * Math.SQRT1_2);
+        });
+
+        it('takes no step short of the engage point, though the thumb is past the dead zone', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 50 * (STICK_DEAD_ZONE + 0.1), 420);
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(lit()).toBe(-1);
+        });
+    });
+
     it('puts Select (!) left of Start, as on a real controller, in reading and Tab order', () => {
         const row = [...root.querySelectorAll<HTMLButtonElement>('.top-row button')];
         expect(row.map(button => button.textContent?.trim())).toEqual(['L', '!', 'START', 'R']);
@@ -200,6 +282,61 @@ describe('TouchControlsComponent floating stick', () => {
         expect(l.classList.contains('pressed')).toBe(true);
         pointer('pointercancel', l, 40, 200, 3);
         expect(l.classList.contains('pressed')).toBe(false);
+    });
+
+    /*
+     * Player reports 2026-12-05 (#5850): the stick held the virtual d-pad
+     * down, so ngx-ui's hold repeat (250ms, then every 250ms, a real pad's
+     * pace) ran lists past the row the thumb wanted. A push is one step; a
+     * push HELD steps again on the touch pace in BALANCE.
+     */
+    it('steps a menu once per push, and repeats only a held push, on the touch pace', () => {
+        vi.useFakeTimers();
+        try {
+            const { delayMs, intervalMs } = BALANCE.touchMenuRepeat;
+            const down = LibGamepadButton.DPAD_DOWN;
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120, 470); // full push down
+            expect(presses).toEqual([down]);
+            vi.advanceTimersByTime(delayMs - 1);
+            expect(presses).toEqual([down]);
+            vi.advanceTimersByTime(1);
+            expect(presses).toEqual([down, down]);
+            vi.advanceTimersByTime(intervalMs * 2);
+            expect(presses).toEqual([down, down, down, down]);
+            expect(virtualButtons.get(down)).toBe(false);
+
+            // Turning is a fresh push: one step at once, the delay again.
+            pointer('pointermove', zone, 170, 420);
+            expect(presses.at(-1)).toBe(LibGamepadButton.DPAD_RIGHT);
+            const count = presses.length;
+            vi.advanceTimersByTime(delayMs - 1);
+            expect(presses).toHaveLength(count);
+
+            // Easing back ends it; a flick back and out is one more step.
+            pointer('pointermove', zone, 125, 420);
+            vi.advanceTimersByTime(delayMs * 4);
+            expect(presses).toHaveLength(count);
+            pointer('pointermove', zone, 170, 420);
+            pointer('pointerup', zone, 170, 420);
+            vi.advanceTimersByTime(delayMs * 4);
+            expect(presses).toHaveLength(count + 1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('stops a held menu repeat when the controls go away', () => {
+        vi.useFakeTimers();
+        try {
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120, 470);
+            fixture.destroy();
+            vi.advanceTimersByTime(BALANCE.touchMenuRepeat.delayMs * 4);
+            expect(presses).toEqual([LibGamepadButton.DPAD_DOWN]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('rescales past the dead zone so the output still spans 0..1', () => {
@@ -305,6 +442,7 @@ describe('TouchControlsComponent story band', () => {
             providers: [
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
                 { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
             ],
         });
@@ -349,6 +487,7 @@ describe('TouchControlsComponent START badge', () => {
             providers: [
                 { provide: TranslationService, useValue: { instant: enInstant } },
                 { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
                 { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
             ],
         });
@@ -373,5 +512,85 @@ describe('TouchControlsComponent START badge', () => {
         fixture.detectChanges();
         expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
         fixture.destroy();
+    });
+});
+
+/**
+ * Y on a floor is face in place, a HOLD (player report 2026-12-05, #5850:
+ * "Y in a dungeon only looks around"). The button says so while walking a
+ * floor, and nowhere Y means something else.
+ */
+describe('TouchControlsComponent Y on a floor', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('captions Y as hold to turn only while the leader walks a floor', () => {
+        const dialogsOpen = signal(false);
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        const store = TestBed.inject(DungeonTurnStore);
+        const fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        const y = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.face-y')!;
+        const caption = () => y.querySelector('.face-caption');
+        expect(caption()).toBeNull();
+        expect(y.classList.contains('captioned')).toBe(false);
+
+        store.resumeDungeon();
+        fixture.detectChanges();
+        expect(caption()?.textContent?.trim()).toBe('Hold: turn');
+        expect(caption()?.getAttribute('aria-hidden')).toBe('true');
+        expect(y.classList.contains('captioned')).toBe(true);
+        expect(y.classList.contains('face-y'), 'the [class] binding keeps its own classes').toBe(true);
+        expect(y.getAttribute('aria-label')).toBe('Y button: hold to aim without moving');
+
+        store.setGroundMenuOpen(true); // Y sorts the bag in there
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        store.setGroundMenuOpen(false);
+        dialogsOpen.set(true);
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        dialogsOpen.set(false);
+        fixture.detectChanges();
+        expect(caption()).not.toBeNull();
+
+        store.endDungeon();
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        fixture.destroy();
+    });
+});
+
+describe('stickNotch / snapStickToNotch', () => {
+    it('numbers the notches from up, clockwise, as unit vectors', () => {
+        expect(NOTCH_VECTORS[0]).toEqual([0, -1]);
+        expect(NOTCH_VECTORS[2]).toEqual([1, 0]);
+        expect(NOTCH_VECTORS[4]).toEqual([0, 1]);
+        expect(NOTCH_VECTORS[6]).toEqual([-1, 0]);
+        for (const [x, y] of NOTCH_VECTORS) expect(Math.hypot(x, y)).toBeCloseTo(1);
+    });
+
+    it('splits the circle into eight equal 45° arcs', () => {
+        const at = (deg: number) => {
+            const rad = (deg * Math.PI) / 180;
+            return stickNotch(Math.sin(rad), -Math.cos(rad));
+        };
+        expect([0, 22, 23, 67, 68, 90, 180, 270, 337, 338].map(at)).toEqual([0, 0, 1, 1, 2, 2, 4, 6, 7, 0]);
+    });
+
+    it('is null below the engage point, and snaps to full tilt past it', () => {
+        const engage = BALANCE.touchStickNotchEngage;
+        expect(stickNotch(engage * 0.9, 0)).toBeNull();
+        expect(snapStickToNotch(engage * 0.9, 0)).toEqual([0, 0]);
+        expect(snapStickToNotch(engage, 0)).toEqual([1, 0]);
+        const [x, y] = snapStickToNotch(0.5, 0.3);
+        expect(x).toBeCloseTo(Math.SQRT1_2);
+        expect(y).toBeCloseTo(Math.SQRT1_2);
     });
 });

@@ -208,6 +208,34 @@ let nextDialogId = 0;
                     </li>
                     }
                 </ul>
+                @if (meshGaps().length > 0) {
+                <!-- A member a teammate reaches and this device does not
+                     (party-mesh.ts): listed apart, never as a member we hold -->
+                <h3 class="gaps-heading" [id]="idBase + '-gaps'">{{ t('story.party.status.mesh.heading') }}</h3>
+                <ul class="members gaps" [attr.aria-labelledby]="idBase + '-gaps'">
+                    @for (gap of meshGaps(); track gap.peerId) {
+                    <li class="member gone unlinked" [attr.aria-labelledby]="idBase + '-gap-' + $index">
+                        <span class="portrait" aria-hidden="true">
+                            @if (portraitUrls().get(gap.species); as url) {
+                            <img class="art" [src]="url" alt="" />
+                            } @else {
+                            <span class="placeholder">?</span>
+                            }
+                        </span>
+                        <div class="body">
+                            <h4 class="name-line" [id]="idBase + '-gap-' + $index">
+                                <span class="name">{{ gap.name }}</span>
+                            </h4>
+                            <p class="detail">{{ gap.species }}</p>
+                            <p class="link" data-state="unlinked">
+                                <span class="glyph" aria-hidden="true">⇢</span>
+                                {{ gap.line }}
+                            </p>
+                        </div>
+                    </li>
+                    }
+                </ul>
+                }
                 <p class="note">{{ t('story.party.status.note') }}</p>
                 @if (floorSync.hostId()) {
                 <p class="note host-note">{{ t('story.party.status.host-note') }}</p>
@@ -279,6 +307,7 @@ let nextDialogId = 0;
 
             .notice,
             .count,
+            .gaps-heading,
             .note,
             .hint-text {
                 margin: 0;
@@ -403,6 +432,12 @@ let nextDialogId = 0;
                The words "Disconnected" and "last known" are the first. */
             .member.gone {
                 border-style: dashed;
+            }
+
+            /* Sized with .count above; a heading, so its weight is reset */
+            .gaps-heading {
+                margin-top: 4px;
+                font-weight: normal;
             }
 
             .name-line {
@@ -559,6 +594,28 @@ export class PartyStatusDialogComponent {
         return LINK_HINT_KEY[hint.relayedOverTcp ? 'tcp' : hint.kinds[0]];
     });
 
+    /**
+     * Party members a teammate reaches and this device does not, each with
+     * the line that says through whom and whether it is still retrying. One
+     * already on the list above (a teammate gone quiet) is not repeated.
+     */
+    protected readonly meshGaps = computed(() => {
+        this.session.statusClock();
+        const present = new Map(this.session.peers().map(peer => [peer.peerId, peer.name]));
+        return this.session.meshGaps()
+            .filter(gap => !present.has(gap.peerId))
+            .map(gap => {
+                const via = gap.via.map(id => present.get(id) || this.t('story.party.status.mesh.someone')).join(', ');
+                const key = this.session.meshGapGaveUp(gap.peerId) ? 'story.party.status.mesh.gave-up' : 'story.party.status.mesh.line';
+                return {
+                    peerId: gap.peerId,
+                    name: gap.name || this.t('story.party.status.mesh.someone'),
+                    species: gap.species,
+                    line: this.t(key, { via }),
+                };
+            });
+    });
+
     /** Us plus everyone still connected — the departed are not counted. */
     protected readonly presentCount = computed(() => this.session.peers().length + 1);
 
@@ -571,7 +628,7 @@ export class PartyStatusDialogComponent {
         // One portrait per species as members appear — a teammate who
         // joins while the screen is open gets theirs too.
         effect(() => {
-            for (const { species } of this.rows()) {
+            for (const { species } of [...this.rows(), ...this.meshGaps()]) {
                 if (this.portraitsRequested.has(species)) continue;
                 this.portraitsRequested.add(species);
                 void loadSpeciesPortraitUrl(this.portraits, species).then(url => {

@@ -5,6 +5,18 @@ import { BALANCE } from '../../config/balance.config';
 const ABILITY_TUNING = BALANCE.abilities;
 
 /**
+ * What a weather ability does to the floor: the sky it brings (Drizzle,
+ * Drought, Sand Stream, Snow Warning), or `'clear'` for the two that cancel
+ * weather (Air Lock, Cloud Nine). A wire value too: a party member's team
+ * verdicts ride its presence (`wab`), so the floor host can resolve the sky
+ * for every team on the floor.
+ */
+export type WeatherAbilityVerdict = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
+
+/** Every `WeatherAbilityVerdict`, for the parsers that read one off the wire. */
+export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain', 'sun', 'sandstorm', 'hail', 'clear'];
+
+/**
  * What each ability does in a dungeon here, as data AND as words. This table
  * is the source of truth for both:
  *
@@ -22,7 +34,7 @@ const ABILITY_TUNING = BALANCE.abilities;
  * descriptions' rule, pmd-move-descriptions.ts). Each line says what THIS
  * engine does with the ability, read off the code that applies it
  * (ability-engine.ts, pmd-damage.ts and the callers they name), including
- * where that differs from Explorers of Sky: Huge Power doubles Attack, the
+ * where that differs from Explorers of Sky: the
  * weather setters work on solo floors only, Pickup is a teammate's. When a
  * mechanic changes, its line changes with it. A new line is written fresh:
  * never paste one from elsewhere. A count or chance the engine reads from
@@ -37,7 +49,7 @@ const ABILITY_TUNING = BALANCE.abilities;
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
  *   - State-FREE modifiers (Thick Fat, Filter, Solid Rock, Tinted Lens,
- *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download)
+ *     Hustle, Flower Gift, Solar Power, Download)
  *     flow straight through @smogon/calc from the ability name.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
@@ -46,6 +58,9 @@ const ABILITY_TUNING = BALANCE.abilities;
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
+ *     Huge Power and Pure Power are Explorers of Sky's roll, not the calc's
+ *     ×2: the resolver draws `hugePowerChance` for a holder's physical hit
+ *     and pmd-damage applies `hugePowerScalar` when it lands.
  *   Three more are explicit modifiers rather than by-name ones, because the
  *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
  *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
@@ -150,7 +165,7 @@ export type PMDAbilityMechanic =
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
     | { kind: 'critImmunity' }
     /** On floor entry (and every 36 turns) the holder sets the floor weather. */
-    | { kind: 'weatherSetter'; weather: 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear' }
+    | { kind: 'weatherSetter'; weather: WeatherAbilityVerdict }
     /** Survives an otherwise-lethal hit with 1 HP when at full HP (Sturdy). */
     | { kind: 'surviveOHKO' }
     /** On faint, explode for area damage (Aftermath). */
@@ -167,6 +182,12 @@ export type PMDAbilityMechanic =
     | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName }
     /** Additive crit-rate bonus on the holder's own attacks (Super Luck). */
     | { kind: 'critBoost'; bonus: number }
+    /**
+     * The holder's hits on a poisoned (or badly poisoned) target are always
+     * critical hits (Merciless). The crit is still drawn, and the armors,
+     * Critical Dodger and Lucky Chant still turn it away.
+     */
+    | { kind: 'critOnPoisoned' }
     /** Being struck by a crit slams the holder's offenses to max stage (Anger Point). */
     | { kind: 'critMaxOffense' }
     /** The holder's own recoil moves cost it nothing (Rock Head). */
@@ -329,7 +350,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
@@ -458,7 +479,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Huge Power': {
         name: 'Huge Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     Hustle: {
@@ -549,6 +570,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: 'While it has a harmful status, physical hits deal it only two-thirds of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
+    Merciless: {
+        name: 'Merciless',
+        description: 'Every hit it lands on a poisoned Pokémon is a critical hit, unless the target is guarded against critical hits.',
+        mechanic: { kind: 'critOnPoisoned' },
+    },
     Minus: {
         name: 'Minus',
         description: `While a Pokémon with Plus is alive on its side of the floor, its special moves deal ${ABILITY_TUNING.plusMinusSpecialScalar} times their damage.`,
@@ -604,7 +630,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Pure Power': {
         name: 'Pure Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     'Rain Dish': {
@@ -775,7 +801,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {

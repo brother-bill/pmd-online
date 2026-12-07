@@ -68,12 +68,14 @@ describe('measureHudCovers', () => {
         document.body.append(region);
     }
 
-    it('measures the party panel, the floor pill and the minimap inside their regions (doc 69 §3)', () => {
+    it('measures the party panel, the HP and Belly chip, the floor pill and the minimap inside their regions (doc 69 §3)', () => {
         place('section.side-panel', { left: 16, top: 16, width: 300, height: 140 });
+        place('app-dungeon-vitals', { left: 500, top: 16, width: 350, height: 30 });
         place('app-dungeon-floor-pill', { left: 860, top: 16, width: 200, height: 32 });
         place('app-dungeon-minimap', { left: 1528, top: 16, width: 376, height: 256 });
         expect(measureHudCovers(document)).toEqual([
             { left: 16, top: 16, width: 300, height: 140 },
+            { left: 500, top: 16, width: 350, height: 30 },
             { left: 860, top: 16, width: 200, height: 32 },
             { left: 1528, top: 16, width: 376, height: 256 },
         ]);

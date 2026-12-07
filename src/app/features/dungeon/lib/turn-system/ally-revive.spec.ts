@@ -163,6 +163,25 @@ describe('Reviver Seed on a fainted partner — the answer is the answer', () =>
         expect(h.partner.destroy).not.toHaveBeenCalled();
     });
 
+    it('tells the scene about a revive, and only about a revive (escorts, Discord dec7)', async () => {
+        setGameplayRng(ALWAYS_HITS);
+        const revived: string[] = [];
+        const yes = harness();
+        yes.engine.onAllyRevived = ally => void revived.push(ally.id);
+        yes.partner.stats.hp = 1;
+        await yes.internal.performEntityAttack(enemyNextTo(yes, ['Tackle']), { type: 'attack', direction: 'left' });
+        expect(revived).toEqual([yes.partner.id]);
+        // Told after the revive, so the HP the scene reads is the new one.
+        expect(yes.partner.stats.hp).toBe(yes.partner.stats.maxHp);
+
+        const no = harness();
+        no.engine.onAllyRevived = ally => void revived.push(`no:${ally.id}`);
+        no.answerWith(false);
+        no.partner.stats.hp = 1;
+        await no.internal.performEntityAttack(enemyNextTo(no, ['Tackle']), { type: 'attack', direction: 'left' });
+        expect(revived).toEqual([yes.partner.id]);
+    });
+
     it('a partner felled twice in one strike stays revived — the seed is not spent for nothing', async () => {
         setGameplayRng(ALWAYS_HITS);
         const h = harness();
