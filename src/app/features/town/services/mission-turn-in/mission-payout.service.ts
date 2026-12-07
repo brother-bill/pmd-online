@@ -116,7 +116,7 @@ export class MissionPayoutService {
                 StoryTextDialogComponent,
                 { data: { lines } },
             );
-            return ref?.closed ? firstValueFrom(ref.closed, { defaultValue: undefined }) : undefined;
+            return ref?.closed ? firstValueFrom(ref.closed, { defaultValue: undefined }) : Promise.resolve(undefined);
         });
         await Promise.all(closings);
     }
