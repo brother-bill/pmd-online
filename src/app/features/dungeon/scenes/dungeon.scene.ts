@@ -9484,7 +9484,8 @@ export class DungeonScene extends BaseScene {
      * The same question `defeatEntity` asks before it pays a local award
      * (`killer.isPlayer || killer.isAlly`), asked from the defeat EVENT so
      * the party's fan-out can ask it too. Everything else — a trap, a
-     * Destiny Bond, an enemy's Explosion catching its neighbour — earns the
+     * Destiny Bond, an enemy's Explosion catching its neighbour, a status,
+     * the weather or an Aftermath splash (`UNCREDITED_DEFEAT`) — earns the
      * team nothing here exactly as it earns a solo player nothing.
      */
     private wasPlayerKill(defeatedBy: string): boolean {
@@ -10390,7 +10391,9 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants);
-        this.removeReplicatedEnemy(enemyId, byPeerId);
+        // An empty roster is the host saying nobody earned it (a trap, a
+        // status or the weather, an Aftermath splash): it just fainted.
+        this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
     }
 
     /**
@@ -10428,7 +10431,11 @@ export class DungeonScene extends BaseScene {
      * felled it reaches its hit on this screen, then faints the way our own
      * kills do (doc 51 §2). It used to vanish on arrival, before the swing.
      */
-    private removeReplicatedEnemy(enemyId: string, byPeerId?: string): void {
+    private removeReplicatedEnemy(
+        enemyId: string,
+        byPeerId?: string,
+        opts: { teamKill?: boolean } = {},
+    ): void {
         const engine = this.turnEngine;
         // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
         // the host's own strikes and on a teammate's alike (doc 55 §1.3)
@@ -10447,7 +10454,9 @@ export class DungeonScene extends BaseScene {
         // A host-resolved strike's own log already said it fainted.
         const announced = this.strikeFaints.delete(enemyId);
         const faint = () => {
-            if (!announced) {
+            if (!announced && opts.teamKill === false) {
+                this.dungeonTurnStore.addMessage('dungeon.log.combat.fainted', { name: who(enemy) });
+            } else if (!announced) {
                 this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
                     name: enemy.speciesName,
                 });
