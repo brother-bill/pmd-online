@@ -649,9 +649,10 @@ export class RestaurantScene extends DistrictScene {
         return descriptor;
     }
 
-    protected override onLeaderResolved(leaderDexId: string, leader?: PmdRosterEntry): void {
-        this.leaderDexId = leaderDexId;
-        this.leaderVariant = spriteVariantFor(leader, 'held-stone');
+    /** Our chef wears the Town look's body: the café is town. */
+    protected override onLeaderResolved(walkerDexId: string, walker?: PmdRosterEntry): void {
+        this.leaderDexId = walkerDexId;
+        this.leaderVariant = spriteVariantFor(walker, 'held-stone');
     }
 
     /**

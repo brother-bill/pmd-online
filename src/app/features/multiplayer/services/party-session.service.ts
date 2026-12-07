@@ -191,6 +191,8 @@ import {
     type PeerDiagnostics,
 } from '../lib/connection-diagnostics';
 import { SaveService } from '../../../core/services/save/save.service';
+import { townLookIdOf } from '../../../core/services/save/town-look';
+import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import type { KitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
@@ -309,6 +311,11 @@ export interface PeerPresence {
     accessories?: string;
     peerId: string;
     name: string;
+    /**
+     * The body to draw: the leader's species in a dungeon, and in town the
+     * peer's Town look (picked at Chansey, the leader unless set). Cosmetic
+     * on the town side; `level`, `vf` and HP always describe the leader.
+     */
     species: string;
     /**
      * Rank badge glyph. Kept beside `rankTier` because it is all a peer on a
@@ -876,6 +883,12 @@ export class PartySessionService {
     private joinedBy: 'create' | 'join' | null = null;
     /** Full-HP numbers for the leader off the roster — what town presence carries. */
     private townHp: { hp: number; maxHp: number } | null = null;
+    /**
+     * The body presence draws us as, per side of the dungeon door: the
+     * leader's underground, the Town look's (Chansey, owner 2026-12-06)
+     * everywhere else. Null until the identity is first read off the save.
+     */
+    private presenceLooks: { dungeon: PresenceLook; town: PresenceLook } | null = null;
     private localStatus: PresencePayload = {
         partyVoteVersion: 1,
         accessories: '',
@@ -2937,6 +2950,9 @@ export class PartySessionService {
         if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
             this.applyTownVitals(next);
         }
+        // Crossing the dungeon door swaps the body too: a Town look is
+        // cosmetic, and a run shows the leader that actually fights.
+        this.applyPresenceLook(next);
         // The scenes push every tick; only a CHANGE is news, and the pacer
         // sends the latest change at most once per gap. The heartbeat keeps
         // an unchanged record alive.
@@ -2961,7 +2977,8 @@ export class PartySessionService {
 
     /**
      * Re-derive the IDENTITY half of presence from the save and push it now:
-     * team name, leader species and coat, rank badge/tier, level, seal.
+     * team name, leader species and coat (the Town look's outside a
+     * dungeon), rank badge/tier, level, seal.
      *
      * `updateLocalStatus` deliberately cannot carry any of those — they are
      * read off the save, never patched by a caller — and `loadLocalIdentity`
@@ -3772,6 +3789,13 @@ export class PartySessionService {
         status.stg = '';
     }
 
+    /** The species and coat fields for `location`, once the identity has been read. */
+    private applyPresenceLook(status: PresencePayload): void {
+        const looks = this.presenceLooks;
+        if (!looks) return;
+        Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
+    }
+
     /** The identity fields, read off the save. `reannounceIdentity` re-runs it. */
     private async loadLocalIdentity(): Promise<void> {
         try {
@@ -3779,12 +3803,14 @@ export class PartySessionService {
                 this.save.getProfile(),
                 this.save.getLeader(),
             ]);
+            // Only a save that names a Town look pays for the second read.
+            const look = townLookIdOf(profile) ? (await this.save.getTownLook()).look ?? leader : leader;
             const rank = rankForRp(profile.rankPoints);
             this.townHp = this.rosterVitals(leader);
+            this.presenceLooks = { dungeon: presenceLookOf(leader), town: presenceLookOf(look) };
             this.localStatus = {
                 ...this.localStatus,
                 name: profile.teamName,
-                species: leader?.species ?? 'Unknown',
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
                 // The leader's own level. Only the dungeon pushes this on the
@@ -3794,12 +3820,12 @@ export class PartySessionService {
                 // Seal state travels with the identity (doc 28 §2); the team
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,
-                // The coat is identity too: a shiny made leader re-dresses
-                // every teammate's ghost of us through the same re-push.
-                shiny: leader?.shiny === true ? 1 : 0,
-                // So is the forme its own held stone shows in town.
-                tm: megaFormeFor(leader, 'held-stone')?.forme ?? '',
             };
+            // The body: species, coat (a shiny made leader re-dresses every
+            // teammate's ghost of us through the same re-push) and the forme
+            // its own held stone shows in town. The Town look's in town, the
+            // leader's in a dungeon; level, seal and HP stay the leader's.
+            this.applyPresenceLook(this.localStatus);
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
             if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
@@ -3809,6 +3835,17 @@ export class PartySessionService {
             /* identity stays default */
         }
     }
+}
+
+/** The presence fields that draw a body: who, and in which coat. */
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'tm'>;
+
+function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
+    return {
+        species: entry?.species ?? 'Unknown',
+        shiny: entry?.shiny === true ? 1 : 0,
+        tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
+    };
 }
 
 /** Two presence records that would read the same on every screen. */
