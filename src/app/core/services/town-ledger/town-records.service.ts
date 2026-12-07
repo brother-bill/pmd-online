@@ -243,16 +243,19 @@ export class TownRecordsService {
     // ─── the Kecleon Mart's food delivery (owner 2026-12-04) ───
 
     /**
-     * A dungeon clear brings the green counter a new food delivery
+     * A dungeon clear brings the green counter a new delivery
      * (`food-restock.ts`), replacing the last one. `runSeed` is the cleared
-     * run's: it seeds the delivery, and a second call for the same run
-     * writes nothing. Kept on `shopRefreshes.food`, beside the paid
-     * refreshes' day counts, which it leaves as they are.
+     * run's: a second call for the same run writes nothing. The game day
+     * (`ServerClock.now()`, like the dojo's and the pond's) counts the
+     * day's deliveries, which is what prices a further one higher. Kept on
+     * `shopRefreshes.food`, beside the paid refreshes' day counts, which it
+     * leaves as they are.
      */
     async recordFoodRestock(runSeed: number): Promise<void> {
+        const today = gameDayKey(this.clock.now());
         await this.save.mutateTownRecords(current => {
             const before = foodRestockOf(current.shopRefreshes);
-            const food = withFoodRestock(before, runSeed);
+            const food = withFoodRestock(before, runSeed, today);
             if (food === before) return { patch: {}, result: undefined };
             const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
             return { patch: { shopRefreshes: { ...refreshes, food } }, result: undefined };

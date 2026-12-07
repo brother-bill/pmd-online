@@ -5,13 +5,13 @@ import {
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     dailyShopStock,
-    foodRestockCandidates,
     foodRestockStock,
     gardenShelf,
     isCraftGated,
     isWaresRollCandidate,
     scrollWareId,
     scrollWareRecipe,
+    shelfWithDelivery,
     stockQty,
     swatchShelf,
     wardrobeWareAccessory,
@@ -119,12 +119,60 @@ describe('the green counter always has Apples (owner 2026-12-06: food is never o
         expect(Math.abs(seen / days.length - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / days.length));
     });
 
-    it('never delivers an Apple after a clear: the shelf already lists one', () => {
-        expect(foodRestockCandidates().map(([key]) => key)).not.toContain('apple_red');
-        expect(foodRestockCandidates().length).toBeGreaterThan(0);
-        for (let seed = 1; seed <= 300; seed++) {
-            expect(foodRestockStock(seed).some(row => row.itemKey === 'apple_red'), `seed ${seed}`).toBe(false);
-        }
+    it('lists two Apples a day since the dec7 review (owner 2026-12-06)', () => {
+        expect(BALANCE.greenCounterStapleQty).toBe(2);
+    });
+});
+
+describe('the delivery after a clear (owner 2026-12-06, dec7 review)', () => {
+    it('brings 2 Apples, 2 Oran Berries and 1 Elixir at list price', () => {
+        expect(foodRestockStock().map(row => [row.itemKey, row.qty, row.buyPrice])).toEqual([
+            ['apple_red', 2, SHOP_PRICING['apple_red'].buyPrice],
+            ['oran_berry', 2, SHOP_PRICING['oran_berry'].buyPrice],
+            ['elixir', 1, SHOP_PRICING['elixir'].buyPrice],
+        ]);
+    });
+
+    it('prices a dearer delivery by its factor, rounded, never under list price', () => {
+        const list = SHOP_PRICING['elixir'].buyPrice;
+        const elixir = (factor: number) => foodRestockStock(factor).find(row => row.itemKey === 'elixir')!;
+        expect(elixir(1.25).buyPrice).toBe(Math.round(list * 1.25));
+        expect(elixir(1.5).buyPrice).toBe(Math.round(list * 1.5));
+        expect(elixir(0.5).buyPrice).toBe(list);
+        expect(elixir(1.5).sellPrice).toBe(SHOP_PRICING['elixir'].sellPrice);
+    });
+});
+
+describe('shelfWithDelivery: one cell a ware', () => {
+    const row = (itemKey: string, qty: number, buyPrice: number) => ({ itemKey, name: itemKey, qty, buyPrice, sellPrice: 1 });
+
+    it("adds the delivery's copies to the day's cell, sold at the day's price while the day's last", () => {
+        const shelf = shelfWithDelivery([row('apple_red', 2, 50), row('x_speed', 1, 90)], [row('apple_red', 2, 63), row('elixir', 1, 150)]);
+        expect(shelf).toEqual([
+            { ...row('apple_red', 4, 50), fromDelivery: false },
+            { ...row('x_speed', 1, 90), fromDelivery: false },
+            { ...row('elixir', 1, 150), fromDelivery: true },
+        ]);
+    });
+
+    it("sells the delivery's copies at the delivery's price once the day's are gone", () => {
+        expect(shelfWithDelivery([row('apple_red', 0, 50)], [row('apple_red', 2, 63)])).toEqual([
+            { ...row('apple_red', 2, 63), fromDelivery: true },
+        ]);
+    });
+
+    it('keeps a sold-out delivery as the day\'s own cell, sold out when both are', () => {
+        expect(shelfWithDelivery([row('apple_red', 1, 50)], [row('apple_red', 0, 63)])).toEqual([
+            { ...row('apple_red', 1, 50), fromDelivery: false },
+        ]);
+        expect(shelfWithDelivery([row('apple_red', 0, 50)], [row('apple_red', 0, 63)])).toEqual([
+            { ...row('apple_red', 0, 50), fromDelivery: false },
+        ]);
+    });
+
+    it('is the day\'s shelf alone with no delivery', () => {
+        const day = [row('apple_red', 2, 50)];
+        expect(shelfWithDelivery(day, [])).toEqual([{ ...day[0], fromDelivery: false }]);
     });
 });
 
