@@ -5565,24 +5565,32 @@ export class DungeonScene extends BaseScene {
         });
 
         // A take empties the held slot (ticket #3111), and so does an Item
-        // Master ally eating what it held (IQ), persisted at once like the
-        // equip above. Load-bearing: the item is in the bag or eaten now, and
-        // a roster entry still naming it would hand it out again on every
-        // floor rebuild and collapse. Nothing goes on the wire here (see
-        // `mirrorActionToParty`).
+        // Master ally eating what it held (IQ) and a Trip Trap shaking an
+        // ally's item onto the floor (#5850), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag, eaten or on the
+        // floor now, and a roster entry still naming it would hand it out
+        // again on every floor rebuild and collapse. Nothing goes on the wire
+        // here (see `mirrorActionToParty`).
+        //
+        // Not written in a dojo bout (doc 25 §5), for the reason the sticky
+        // flag below is not: the entrants are copies, the bag is never
+        // written back, and the arena lays its own Trip Traps, so a write
+        // here would take a real item off the roster for a bout that
+        // promised to cost nothing. The copy's own slot still empties.
         this.onBus(AppEvents.ITEM_TAKEN, data => {
             const emptied = { heldItem: null, heldItemSticky: false };
+            const persist = !this.run.isDojo();
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
                     this.leaderEntry = { ...this.leaderEntry, ...emptied };
-                    void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
+                    if (persist) void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                void this.saveService.updateRosterEntry(data.targetId, emptied);
+                if (persist) void this.saveService.updateRosterEntry(data.targetId, emptied);
                 this.endMegaIfStoneGone(data.targetId);
             }
         });
