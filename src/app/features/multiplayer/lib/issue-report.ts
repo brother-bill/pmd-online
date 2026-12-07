@@ -332,7 +332,8 @@ const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportCo
     }),
     localCandidates: CANDIDATE_TYPES.filter(type => facts?.localCandidates?.includes(type)),
     turn: typeof facts?.turn === 'boolean' ? facts.turn : null,
-    account: oneOfOr(facts?.account, TURN_ACCOUNTS, null),
+    // Optional: written only when known, so a report from before it reads the same.
+    ...(oneOfOr(facts?.account, TURN_ACCOUNTS, null) ? { account: oneOfOr(facts?.account, TURN_ACCOUNTS, null) } : {}),
     rejoin: typeof facts?.rejoin === 'string' && REJOIN_OUTCOME.test(facts.rejoin) ? facts.rejoin : null,
 });
 

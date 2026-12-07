@@ -371,7 +371,20 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(log.joinUnanswered()).toBe('no-route');
         });
 
-        it('a guest (signed out) reads as STUN only, with no relay candidate', async () => {
+        it('a guest on a guest TURN set (owner 2026-12-06) reads as signed out with TURN offered', () => {
+            log.turnCredentials('ok ttl=900 guest');
+            log.beginAttempt('join');
+            log.noteTurn(true);
+            openSockets(1);
+            log.pairingFailure('pairing');
+            expect(pairing()[0]).toMatchObject({
+                turn: 'ok', turn_in_room: 'yes', transports_tried: 'stun,turn',
+                turn_offered: 'yes', turn_used: 'none', party_role: 'guest', account: 'signed-out',
+            });
+            expect(log.turnInRoom()).toBe(true);
+        });
+
+        it('an api-time that refused a guest (its 401, logged signed-out) reads as STUN only, with no relay candidate', async () => {
             log.turnCredentials('signed-out');
             log.beginAttempt('join');
             log.noteTurn(false);

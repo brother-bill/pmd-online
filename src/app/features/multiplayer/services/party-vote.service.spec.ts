@@ -8,6 +8,8 @@ import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } 
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { VoteResult } from '../lib/party-vote';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 // Same broadcast mesh as party-session-full.spec.ts; real session channel registration and parsers.
 interface Action {
@@ -81,7 +83,7 @@ describe('PartyVoteService broadcast mesh', () => {
     const injectors: EnvironmentInjector[] = [];
     beforeEach(() => {
         vi.useFakeTimers();
-        TestBed.configureTestingModule({ providers: [{ provide: SaveService, useValue: {
+        TestBed.configureTestingModule({ providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, { provide: SaveService, useValue: {
             profileChanges: () => NEVER,
             getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
             getLeader: async () => ({ species: 'Pikachu' }),

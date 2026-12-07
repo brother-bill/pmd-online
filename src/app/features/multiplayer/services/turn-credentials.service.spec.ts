@@ -226,9 +226,9 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
             await vi.advanceTimersByTimeAsync(0);
             noFetch();
             expect(logged).toEqual([]);
-            // The join's own fetch still logs its one entry, as before.
-            expect(await service.current()).toBeNull();
-            expect(logged).toEqual(['signed-out']);
+            // The join's own fetch is the one that asks for a guest set (owner 2026-12-06).
+            expect(await currentAnswered()).toEqual(SAMPLE_TURN);
+            expect(logged).toEqual([`ok ttl=${SAMPLE_TURN.ttlSeconds} guest`]);
         });
 
         it('never rejects, even when the auth service cannot be asked', async () => {
