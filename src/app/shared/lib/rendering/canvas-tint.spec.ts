@@ -195,6 +195,17 @@ describe('installCanvasTint', () => {
         expect(cache.clear).toHaveBeenCalled();
     });
 
+    it('skips a sprite whose frame was destroyed instead of throwing from the render (PMD-ONLINE-M)', () => {
+        // Phaser's own batchSprite reads `frame.source.resolution` first: a
+        // dead frame there was a throw inside the step, and a frozen game.
+        const { r, drawn } = renderer(1);
+        installCanvasTint({ renderer: r });
+        const dead = { ...frame(), source: null } as unknown as TintableFrame;
+        expect(() => r.batchSprite(tinted(0x000000), dead, {})).not.toThrow();
+        expect(() => r.batchSprite({ type: 'Sprite' }, dead, {})).not.toThrow();
+        expect(drawn).toEqual([]);
+    });
+
     it('a game with no renderer yet is left alone', () => {
         expect(() => installCanvasTint({})()).not.toThrow();
     });

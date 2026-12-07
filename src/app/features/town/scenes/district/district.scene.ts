@@ -1575,12 +1575,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * overlay of its own ANDs it on here (the plot's placement editor).
      */
     protected hubMenuAllowed(): boolean {
-        return !this.cutsceneActive && !this.dialogBusy && !this.worldMap.isOpen();
+        return this.acceptsInput && !this.cutsceneActive && !this.dialogBusy && !this.worldMap.isOpen();
     }
 
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
-        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
+        // A map still loading (or already leaving) takes no input: the
+        // walker stands, and no prompt, keeper swap or click walk acts on a
+        // map whose colliders, exits and keepers are still arriving (owner
+        // 2026-12-06, dec7: "ignore input until the new one is ready").
+        return !this.acceptsInput || this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
             this.worldMap.isOpen() || this.cutsceneActive || this.chatCapture.inputCaptured() ||
             // A player card up is modal for the map, wherever focus is
             // (owner 2026-12-06). A scene double built from the prototype
