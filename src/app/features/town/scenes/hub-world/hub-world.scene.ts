@@ -58,7 +58,6 @@ import { ConfirmDialogComponent } from '../../../../shared/components/dialog/con
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openTeamNameDialog } from '../../ui/dialog/team-name-dialog/team-name-dialog.component';
-import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -1148,9 +1147,19 @@ export class HubWorldScene extends DistrictScene {
             // The Team Register, back from the Guild Grounds with Chansey
             // (owner playtest 2026-09-15) — the same dialog the tree-hut door
             // opened there, because doc 32 §3's corrections are MOVES too.
-            case 'team':
-                this.openSimpleDialog(TeamManagementDialogComponent);
+            //
+            // Lazily imported, like the Guild Grounds' relearner: the register
+            // and its Traveling Pokémon pane are ~100 KB the title screen never
+            // needs (boot JS, scripts/boot-js.mjs). The square stays held
+            // while the chunk arrives, as it would for the dialog itself.
+            case 'team': {
+                this.dialogBusy = true;
+                const { TeamManagementDialogComponent } = await import(
+                    '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(TeamManagementDialogComponent);
                 return;
+            }
             case 'guild':
                 await this.openGuildStation();
                 return;
