@@ -27,8 +27,17 @@ describe('co-op: a sped-up guest acts once a round', () => {
         return { net, host, guest };
     }
 
-    it('an act in flight shuts the gate at once, even as the first action', () => {
-        const { net, guest } = pair();
+    it('an act in flight shuts the gate at once, even as the round\'s first action', () => {
+        const { net, host, guest } = pair();
+        // Round 0 teaches the floor this guest's speed: an allowance is
+        // learned from their own echoed spends, and until then it is 1.
+        guest.reportMove({ x: 6, y: 6 }, 0, 2);
+        guest.submitIntent({ kind: 'wait', spd: 2 });
+        host.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect(guest.round()).toBe(1);
+        expect(guest.myTurn()).toBe(true);
+
         // A bag item goes out as an act wait: nothing more this round,
         // before the host has even answered (0 spent + 1 in flight is
         // under an allowance of 2, which is what let a second act through).
