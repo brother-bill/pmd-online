@@ -205,7 +205,10 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         expect(sources[0]).toBe(
             'Kecleon evolution shops, on some floors of Crystal Crossing, Mystifying Forest, and Moonlit Courtyard',
         );
-        expect(sources).toContain('Pretty Box, past a sealed staircase in a dungeon (Xatu opens it in town)');
+        // The Pretty Box lies on floors too since #5821.
+        expect(sources).toContain(
+            'Pretty Box, lying on dungeon floors or past a sealed staircase (Xatu opens it in town)',
+        );
         // Nothing to press: the Skitty cannot evolve yet.
         expect(el.querySelector('button.action')).toBeNull();
         // The Ribbon's rule is on the page.
