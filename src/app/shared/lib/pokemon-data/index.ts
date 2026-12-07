@@ -17,6 +17,7 @@ export { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from './pmd-types';
 export {
     toPMDEffectiveness,
     calcPMDTypeEffectiveness,
+    isLittleEffect,
     PMD_SUPER_EFFECTIVE,
     PMD_NOT_EFFECTIVE,
     PMD_IMMUNE,
