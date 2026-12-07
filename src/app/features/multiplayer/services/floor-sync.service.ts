@@ -77,6 +77,7 @@ import type {
     ReplicatedHit,
     PeerStrikeTiming,
     PeerVfxHit,
+    SharedFloorWeather,
     StrikeRefusal,
     TrapOutcome,
 } from '../lib/protocol';
@@ -750,6 +751,9 @@ export class FloorSyncService {
         // …and the enemy half, BEFORE `onFloorAdopted`: the scene's
         // cold-join settling reads the bodies this makes agree.
         this.syncFloorEnemies();
+        // …and the floor's sky: a cold joiner arrives under it (and is told,
+        // as an arrival is); a resync or handover only puts it right.
+        if (snapshot.weather) this.onWeatherSynced?.(snapshot.weather, reason === 'cold-join');
         // …and the story scene's phase (owner report 2026-11-28): a guest
         // that missed the host's `scenePhase` is moved on here.
         if (snapshot.scene) this.onScenePhase?.(snapshot.scene);
@@ -1142,6 +1146,13 @@ export class FloorSyncService {
     onDecoysSynced?: (decoys: readonly DecoyState[]) => void;
     /** FLOOR HOST: the last decoy list we sent was not empty (so an empty one is owed). */
     private decoysOnWire = false;
+    /**
+     * Not the host: the floor's weather as the host set it (`weatherSet`),
+     * from its event or from a snapshot we took. `announce` is the host's ask
+     * to say it in the log (an arrival's sky, an ability's, a cold join's
+     * first sight of it). The scene makes its store's sky this one.
+     */
+    onWeatherSynced?: (weather: SharedFloorWeather, announce: boolean) => void;
     /**
      * A teammate's KO was ordered first — remove the enemy from our sim,
      * and take our cut of the EXP if we were in that fight. `participants`
@@ -1789,6 +1800,7 @@ export class FloorSyncService {
                 // over the roster is fixed in the SCENE here, or the next
                 // hash agrees and the screens still differ.
                 this.syncFloorEnemies();
+                if (snapshot.weather) this.onWeatherSynced?.(snapshot.weather, false);
                 this.refreshRoundSignals();
             });
         };
@@ -1908,6 +1920,7 @@ export class FloorSyncService {
         this.hostDecoys = undefined;
         this.onDecoysSynced = undefined;
         this.decoysOnWire = false;
+        this.onWeatherSynced = undefined;
         this.pendingWork = [];
         this.pendingEffects = 0;
         this.worldTickPending = false;
@@ -2809,6 +2822,44 @@ export class FloorSyncService {
         this.broadcastAndApply([this.host.windEject()]);
     }
 
+    /**
+     * The floor's weather as this host's board has it (`weatherSet`): `type`
+     * null is a clear sky, `turns` what it has left now. Stamped with the
+     * current round, so a client that takes it later counts down from there.
+     * Not the host, or no floor: nothing, and false.
+     */
+    hostSetWeather(type: SharedFloorWeather['type'], turns: number, announce = false): boolean {
+        if (!this.host || !this.state || this._desync()) return false;
+        const weather: SharedFloorWeather = {
+            type,
+            turns: Math.max(0, Math.min(999, Math.round(turns))),
+            round: this.state.round,
+        };
+        this.broadcastAndApply([this.host.weatherSet(weather, announce)]);
+        return true;
+    }
+
+    /**
+     * The floor's weather as its host last set it, or undefined while the
+     * host has not settled this floor's sky yet (or runs a build without
+     * `weatherSet`).
+     */
+    sharedWeather(): SharedFloorWeather | undefined {
+        return this.state?.weather;
+    }
+
+    /**
+     * The `wab` presence of every teammate standing on our floor (party
+     * presence, never our own): the weather abilities their teams bring.
+     */
+    floorTeammateWeatherAbilities(): string[] {
+        if (!this.state) return [];
+        return this.session
+            .peersOnFloor(this.state.floor)
+            .filter(peer => peer.peerId !== this.session.selfId)
+            .map(peer => peer.wab ?? '');
+    }
+
     /** The host's enemy phase resolved one action — replicate it everywhere. */
     hostAnnounceEnemyAction(
         enemyId: string,
@@ -3317,6 +3368,10 @@ export class FloorSyncService {
         // The host's board is the list's source; everybody else follows it.
         if (!this.host && isDecoyCarrier(event.body) && event.body.decoys) {
             this.onDecoysSynced?.(event.body.decoys);
+        }
+        // …and the host's sky is everybody's sky.
+        if (!this.host && event.body.kind === 'weatherSet' && this.state.weather) {
+            this.onWeatherSynced?.(this.state.weather, event.body.announce === true);
         }
 
         if (event.body.kind === 'intentsSeen') {

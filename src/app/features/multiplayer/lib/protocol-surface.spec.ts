@@ -142,6 +142,14 @@ const PROTOCOL_KINDS = [
     // and an event of the same name, so it is listed twice.
     'strike', 'useItem', 'peerCue',
     'strikeResolved', 'strikeRefused', 'itemUsed', 'peerCue',
+    // Floor weather (2026-12-07): one host-only event, no intent. A sky was
+    // each screen's own: rolled from the seed, changed by each screen's copy
+    // of a weather move, run down on each screen's own count, and the
+    // weather abilities were skipped in a party outright, because the teams
+    // that carry them are on no one screen. The host settles the sky from
+    // every team's abilities (presence `wab`) and orders each change, and
+    // `FloorSimState.weather` is in the hash and the snapshot.
+    'weatherSet',
 ].sort();
 
 const TABLE_INTENT_KINDS = [

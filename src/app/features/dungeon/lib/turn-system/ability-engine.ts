@@ -2,6 +2,7 @@ import type { DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
+import type { WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -501,24 +502,64 @@ export function abilitySuppressesExplosions(
 }
 
 /** Raw weather a weather-setter ability imposes; 'clear' suppresses weather. */
-export type FloorWeatherSet = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
+export type FloorWeatherSet = WeatherAbilityVerdict;
+
+/**
+ * Explorers of Sky's order for two ability skies on one floor: its
+ * `weather_id` enum (Sunny 1, Sandstorm 2, Rain 4, Hail 5). Every weather
+ * ability on the floor holds its own sky's counter at 1 (the dungeon struct's
+ * `artificial_permaweather_turns`), and a tie between counters goes to the
+ * lower id (pmdsky-debug, `dungeon.h`: "Ties are broken in enum order").
+ * Cloud Nine and Air Lock sit outside the order: while one is on the floor
+ * the weather is nullified (`nullify_weather`), whatever else is there.
+ */
+const EOS_ABILITY_SKY_ORDER: readonly FloorWeatherSet[] = ['sun', 'sandstorm', 'rain', 'hail'];
+
+/**
+ * The weather-ability verdict of every working, living body in `entities`
+ * (one per ability that sets or cancels weather), in no meaningful order.
+ * Fainted bodies and suppressed abilities (Gastro Acid) bring no sky.
+ */
+export function weatherSetterVerdicts(
+    entities: readonly (DungeonEntity | undefined)[],
+): FloorWeatherSet[] {
+    const out: FloorWeatherSet[] = [];
+    for (const entity of entities) {
+        if (!entity || (entity.stats?.hp ?? 1) <= 0) continue;
+        for (const { mechanic } of mechanicsOf(entity)) {
+            if (mechanic.kind === 'weatherSetter') out.push(mechanic.weather);
+        }
+    }
+    return out;
+}
+
+/**
+ * One floor's sky from the weather abilities on it, by Explorers of Sky's
+ * rule (`EOS_ABILITY_SKY_ORDER`): 'clear' when Cloud Nine or Air Lock is
+ * present, else the lowest-id sky, else undefined (no ability speaks). A
+ * function of the SET of verdicts, so it gives the same answer whoever lists
+ * them and in whatever order: every peer of a party, and the solo leader,
+ * reach the same sky from the same floor.
+ */
+export function resolveWeatherVerdicts(
+    verdicts: Iterable<FloorWeatherSet>,
+): FloorWeatherSet | undefined {
+    const present = new Set(verdicts);
+    if (present.has('clear')) return 'clear';
+    return EOS_ABILITY_SKY_ORDER.find(sky => present.has(sky));
+}
 
 /**
  * Floor weather forced by a present Pokémon's ability (Drizzle/Drought/Sand
- * Stream = weather; Air Lock/Cloud Nine = 'clear' suppression). Deterministic —
- * no RNG — so it can override the seeded floor roll without perturbing the
- * shared stream. `entities` is checked in priority order (pass the leader
- * first); the first weather-setter wins.
+ * Stream/Snow Warning = weather; Air Lock/Cloud Nine = 'clear' suppression).
+ * Deterministic (no RNG), so it can override the seeded floor roll without
+ * perturbing the shared stream, and independent of the order `entities` is
+ * listed in (`resolveWeatherVerdicts`).
  */
 export function resolveFloorWeatherSetter(
-    entities: (DungeonEntity | undefined)[],
+    entities: readonly (DungeonEntity | undefined)[],
 ): FloorWeatherSet | undefined {
-    for (const entity of entities) {
-        if (!entity) continue;
-        const mechanic = mechanicOf(entity, 'weatherSetter');
-        if (mechanic) return mechanic.weather;
-    }
-    return undefined;
+    return resolveWeatherVerdicts(weatherSetterVerdicts(entities));
 }
 
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */

@@ -5,6 +5,18 @@ import { BALANCE } from '../../config/balance.config';
 const ABILITY_TUNING = BALANCE.abilities;
 
 /**
+ * What a weather ability does to the floor: the sky it brings (Drizzle,
+ * Drought, Sand Stream, Snow Warning), or `'clear'` for the two that cancel
+ * weather (Air Lock, Cloud Nine). A wire value too: a party member's team
+ * verdicts ride its presence (`wab`), so the floor host can resolve the sky
+ * for every team on the floor.
+ */
+export type WeatherAbilityVerdict = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
+
+/** Every `WeatherAbilityVerdict`, for the parsers that read one off the wire. */
+export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain', 'sun', 'sandstorm', 'hail', 'clear'];
+
+/**
  * What each ability does in a dungeon here, as data AND as words. This table
  * is the source of truth for both:
  *
@@ -150,7 +162,7 @@ export type PMDAbilityMechanic =
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
     | { kind: 'critImmunity' }
     /** On floor entry (and every 36 turns) the holder sets the floor weather. */
-    | { kind: 'weatherSetter'; weather: 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear' }
+    | { kind: 'weatherSetter'; weather: WeatherAbilityVerdict }
     /** Survives an otherwise-lethal hit with 1 HP when at full HP (Sturdy). */
     | { kind: 'surviveOHKO' }
     /** On faint, explode for area damage (Aftermath). */

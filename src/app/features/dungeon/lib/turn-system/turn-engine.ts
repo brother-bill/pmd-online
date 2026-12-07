@@ -749,6 +749,21 @@ export class TurnEngine implements TurnEngineContext {
         return this.puppetEnemyPhase?.() === true;
     }
 
+    /**
+     * MP: this screen takes the floor's weather from the floor host
+     * (`weatherSet`) rather than changing it itself. Read live, like
+     * `puppetEnemyPhase`, so a promoted guest starts setting the sky on its
+     * next move. While true a weather move still SAYS what it did here, but
+     * the sky changes when the host's word arrives, and a sky's turns run
+     * down without ever ending it (the host's event does). Unset: solo, and
+     * every headless spec.
+     */
+    weatherFromHost?: () => boolean;
+
+    private followsHostWeather(): boolean {
+        return this.weatherFromHost?.() === true;
+    }
+
     /** FLOOR HOST: what came off each enemy since the last round end (`onEnemyStatusesEnded`). */
     private readonly endedEnemyStatuses = new Map<string, Set<StatusType>>();
 
@@ -2855,7 +2870,9 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(ended) });
         }
 
-        const weatherTick = this.store.tickWeather();
+        const weatherTick = this.followsHostWeather()
+            ? this.store.tickWeather({ expire: false })
+            : this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0 &&
@@ -7972,14 +7989,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private checkWeatherMove(moveName: string): void {
+        // A party guest says it here and takes the sky from the host's
+        // `weatherSet`, which follows the same cast (`weatherFromHost`).
+        const ownsSky = !this.followsHostWeather();
         const weatherType = WEATHER_SETTING_MOVES[moveName];
         if (weatherType) {
-            this.store.setWeather(weatherType, 10);
+            if (ownsSky) this.store.setWeather(weatherType, 10);
             this.addMessage('dungeon.log.weather.changed', { weather: weatherType });
         }
         // Defog (EoS) blows a Fog off the floor, cast at anybody or nobody.
         if (moveName === DEFOG_MOVE && this.getWeather() === 'fog') {
-            this.store.clearWeather();
+            if (ownsSky) this.store.clearWeather();
             this.addMessage('dungeon.log.weather.fog-cleared');
         }
         this.checkFloorConditionMove(moveName);

@@ -30,6 +30,8 @@ export {
     abilityAccuracyStageBonus,
     resolveDefenderOnHit,
     resolveFloorWeatherSetter,
+    resolveWeatherVerdicts,
+    weatherSetterVerdicts,
 } from './ability-engine';
 export type { AbilityHitHooks, AbilityAbsorb, FloorWeatherSet } from './ability-engine';
 export { EntityGrid } from './entity-grid';
