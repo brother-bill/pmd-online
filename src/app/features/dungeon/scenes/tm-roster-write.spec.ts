@@ -122,6 +122,13 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
         ppTracker.deductPP(body.id, body.moves[1]);
     }
     let playerLinks: boolean[] = [];
+    // Every party member holds its own links (the engine's
+    // `getMoveLinks(id)`): the leader's from `linkLeader`, a partner's
+    // seeded from its roster row, as the scene seeds it on floor entry.
+    const partnerLinks = new Map<string, boolean[]>([['ralts-1', row('ralts-1').moveLinks ?? []]]);
+    const movesFor = (id: string) => (id === partner.id ? partner.moves : leader.moves);
+    const linksFor = (id: string = leader.id) =>
+        normalizeMoveLinks(movesFor(id), id === leader.id ? playerLinks : partnerLinks.get(id));
 
     const order: string[] = [];
     const write = save.updateRosterEntry.bind(save);
@@ -141,7 +148,7 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
         playerAdapter: leader as DungeonEntity | undefined,
         turnEngine: {
             getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
-            getMoveLinks: () => normalizeMoveLinks(scene.playerAdapter!.moves, playerLinks),
+            getMoveLinks: linksFor,
         } as unknown,
         entityGrid: { getAllAllies: () => [partner] } as unknown,
         allyRoster: new Map<string, PmdRosterEntry>([['ralts-1', row('ralts-1')]]),
@@ -208,7 +215,7 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
             scene.entityGrid = { getAllAllies: () => survivors };
             scene.turnEngine = {
                 getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
-                getMoveLinks: () => normalizeMoveLinks(leader.moves, playerLinks),
+                getMoveLinks: linksFor,
             };
         },
         /** The run's end: the last checkpoint, awaited before the board goes. */
