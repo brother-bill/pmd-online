@@ -888,7 +888,7 @@ export class PartySessionService {
      * leader's underground, the Town look's (Chansey, owner 2026-12-06)
      * everywhere else. Null until the identity is first read off the save.
      */
-    private presenceLooks: { dungeon: PresenceLook; town: PresenceLook } | null = null;
+    private presenceLooks: PresenceLooks | null = null;
     private localStatus: PresencePayload = {
         partyVoteVersion: 1,
         accessories: '',
@@ -2952,7 +2952,7 @@ export class PartySessionService {
         }
         // Crossing the dungeon door swaps the body too: a Town look is
         // cosmetic, and a run shows the leader that actually fights.
-        this.applyPresenceLook(next);
+        applyPresenceLook(next, this.presenceLooks);
         // The scenes push every tick; only a CHANGE is news, and the pacer
         // sends the latest change at most once per gap. The heartbeat keeps
         // an unchanged record alive.
@@ -3789,13 +3789,6 @@ export class PartySessionService {
         status.stg = '';
     }
 
-    /** The species and coat fields for `location`, once the identity has been read. */
-    private applyPresenceLook(status: PresencePayload): void {
-        const looks = this.presenceLooks;
-        if (!looks) return;
-        Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
-    }
-
     /** The identity fields, read off the save. `reannounceIdentity` re-runs it. */
     private async loadLocalIdentity(): Promise<void> {
         try {
@@ -3825,7 +3818,7 @@ export class PartySessionService {
             // teammate's ghost of us through the same re-push) and the forme
             // its own held stone shows in town. The Town look's in town, the
             // leader's in a dungeon; level, seal and HP stay the leader's.
-            this.applyPresenceLook(this.localStatus);
+            applyPresenceLook(this.localStatus, this.presenceLooks);
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
             if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
@@ -3839,6 +3832,21 @@ export class PartySessionService {
 
 /** The presence fields that draw a body: who, and in which coat. */
 type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'tm'>;
+
+/** The body for each side of the dungeon door. */
+interface PresenceLooks {
+    readonly dungeon: PresenceLook;
+    readonly town: PresenceLook;
+}
+
+/**
+ * Write the species and coat fields `status.location` calls for. A no-op
+ * until the identity has been read off the save (`looks` null).
+ */
+function applyPresenceLook(status: PresencePayload, looks: PresenceLooks | null | undefined): void {
+    if (!looks) return;
+    Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
+}
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
     return {
