@@ -5499,6 +5499,12 @@
                 "conditions-none": "Sin problemas de estado",
                 "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
                 "host-note": "👑 El anfitrión es el compañero cuyo juego arbitra este piso. En el pueblo no hay anfitrión.",
+                "mesh": {
+                    "heading": "Sin conexión con este dispositivo",
+                    "line": "Está en el equipo a través de {{via}}, pero aún no conecta contigo. Reintentando…",
+                    "gave-up": "Está en el equipo a través de {{via}}, pero este dispositivo no logra alcanzarlo. Envía un informe para que veamos por qué.",
+                    "someone": "un compañero"
+                },
                 "report": {
                     "copy": "Copiar informe de conexión",
                     "preparing": "Preparando informe…",

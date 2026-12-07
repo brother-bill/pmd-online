@@ -789,6 +789,20 @@ export const BALANCE = {
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
     /**
+     * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
+     * every member tells its links which members it is linked to every
+     * `partyMeshAnnounceMs` (and at once on a change), and a report older
+     * than `partyMeshReportTtlMs` (three missed) no longer counts. A member
+     * a teammate reaches and this client does not is a gap, retried every
+     * `partyMeshRetryAfterMs` up to `partyMeshRetryLimit` times (an ICE
+     * restart, then a fresh pairing), after which it stays shown. The gap
+     * between steps outlasts a restart (`partyIceRestartTimeoutMs`).
+     */
+    partyMeshAnnounceMs: 10_000,
+    partyMeshReportTtlMs: 30_000,
+    partyMeshRetryAfterMs: 30_000,
+    partyMeshRetryLimit: 3,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).

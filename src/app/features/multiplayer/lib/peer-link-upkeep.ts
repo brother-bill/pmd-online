@@ -45,6 +45,10 @@
  * inside `partyIceRestartTimeoutMs` is rolled back, which restores the old
  * ICE credentials. Every step is one `ice-restart` report.
  *
+ * The same exchange also runs on demand (`restartIceNow`, whatever the
+ * route): the party mesh check (`party-mesh.ts`) asks for it on a link
+ * Trystero still lists but that carries no presence, before it closes one.
+ *
  * Privacy: the SDP goes only to the peer it describes, over the link the two
  * already share; the reports carry route words and counts only.
  */
@@ -105,6 +109,19 @@ export function probeRoundTrip(connection: unknown, timeoutMs: number): Promise<
     if (typeof probe !== 'function') return Promise.resolve(null);
     const result: unknown = probe.call(connection, timeoutMs);
     return result instanceof Promise ? (result as Promise<number | null>) : Promise.resolve(null);
+}
+
+/**
+ * An ICE restart on `connection` now, over its control channel
+ * (`restartIceNow` on the class below). False for a connection this file
+ * did not build, or one with nothing to restart over.
+ */
+export function restartIceNow(connection: unknown): Promise<boolean> {
+    if (typeof connection !== 'object' || connection === null) return Promise.resolve(false);
+    const restart = (connection as { restartIceNow?: unknown }).restartIceNow;
+    if (typeof restart !== 'function') return Promise.resolve(false);
+    const result: unknown = restart.call(connection);
+    return result instanceof Promise ? (result as Promise<boolean>) : Promise.resolve(false);
 }
 
 /**
@@ -251,8 +268,31 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
             if (this.getConfiguration?.().iceTransportPolicy === 'relay') return;
             const before = await this.readLink();
             if (!before || before.route !== 'relayed') return;
-            if (this.signalingState !== 'stable' || this.control?.readyState !== 'open') return;
-            options.sink?.report(this, `start from ${formatRoute(before)}`, before.route);
+            await this.exchangeRestart(before, 'start');
+        }
+
+        /**
+         * An ICE restart now, whatever the route (`party-mesh.ts`: a link
+         * Trystero lists that carries no presence). False when there is
+         * nothing to restart over: no open control channel, a restart
+         * already in flight, or signaling not stable. True once the offer
+         * went and the exchange ran, answered or rolled back.
+         */
+        async restartIceNow(): Promise<boolean> {
+            if (this.restartPhase === 'offered' || this.signalingState !== 'stable' || this.control?.readyState !== 'open') {
+                return false;
+            }
+            clearTimeout(this.restartTimer);
+            this.restartTimer = undefined;
+            const before = await this.readLink();
+            return this.exchangeRestart(before, 'forced');
+        }
+
+        /** The offer, the answer and the read after (see the file header). */
+        private async exchangeRestart(before: PeerLinkStats | null, why: 'start' | 'forced'): Promise<boolean> {
+            if (this.signalingState !== 'stable' || this.control?.readyState !== 'open') return false;
+            const from = before ? formatRoute(before) : 'unknown';
+            options.sink?.report(this, `${why} from ${from}`, before?.route ?? 'unknown');
             this.restartPhase = 'offered';
             let answer: string | null = null;
             try {
@@ -273,12 +313,12 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
             } finally {
                 this.answerWaiter = undefined;
             }
-            if (this.isClosed()) return;
+            if (this.isClosed()) return true;
             if (answer === null) {
                 await this.rollBack();
                 this.restartPhase = 'done';
                 options.sink?.report(this, 'unanswered, rolled back');
-                return;
+                return true;
             }
             try {
                 await this.setRemoteDescription({ type: 'answer', sdp: answer });
@@ -286,14 +326,15 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
                 await this.rollBack();
                 this.restartPhase = 'done';
                 options.sink?.report(this, 'answer refused, rolled back');
-                return;
+                return true;
             }
             this.restartPhase = 'done';
             await new Promise(resolve => setTimeout(resolve, settleMs));
-            if (this.isClosed()) return;
+            if (this.isClosed()) return true;
             const after = await this.readLink();
-            const detail = after ? `${formatRoute(before)} → ${formatRoute(after)}` : `${formatRoute(before)} → unknown`;
+            const detail = after ? `${from} → ${formatRoute(after)}` : `${from} → unknown`;
             options.sink?.report(this, detail, after?.route ?? 'unknown');
+            return true;
         }
 
         /** Read fresh after an await (a narrowed `connectionState` would not be). */
