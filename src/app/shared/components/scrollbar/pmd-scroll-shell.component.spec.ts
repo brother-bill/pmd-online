@@ -197,3 +197,78 @@ describe('PmdScrollShellComponent — the game scrollbar look', () => {
     });
 });
 
+
+/**
+ * A finger on the bar (player reports 2026-12-05, #5850): the slim thumb is
+ * far smaller than a fingertip, and a touch that meant to take it threw the
+ * list to wherever it landed. A touch takes the thumb within its height and
+ * `BALANCE.scrollbarTouchThumbSlopPx` around it, and pages anywhere else; a
+ * mouse keeps jumping to the press and dragging from there.
+ *
+ * jsdom has no layout: a 300px track at y 100 over a 300px viewport of 900px
+ * content, so the thumb is 100px tall and travels 200px for 600px of scroll.
+ */
+describe('PmdScrollShellComponent — pointer on the bar', () => {
+    const TRACK_TOP = 100;
+
+    async function scrolledTo(scrollTop: number) {
+        const view = await render();
+        overflow(view, 900);
+        view.region.scrollTop = scrollTop;
+        view.directive.remeasure();
+        view.fixture.detectChanges();
+        const bar = view.bar()!;
+        const track = bar.querySelector<HTMLElement>('.pmd-scrollbar-track')!;
+        const thumb = bar.querySelector<HTMLElement>('.pmd-scrollbar-thumb')!;
+        vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, TRACK_TOP, 6, 300));
+        // Read live, as layout would: the thumb follows the scroll.
+        vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, TRACK_TOP + view.directive.thumbTopPx(), 6, view.directive.thumbHeightPx()),
+        );
+        return { ...view, bar };
+    }
+
+    function pointer(target: HTMLElement, type: string, clientY: number, pointerType: string): PointerEvent {
+        const event = new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 7, clientY, pointerType });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    it('pages one page toward a touch below or above the thumb, and drags nothing after', async () => {
+        const view = await scrolledTo(0); // thumb at 100..200
+        const down = pointer(view.bar, 'pointerdown', 380, 'touch');
+        expect(down.defaultPrevented).toBe(true);
+        expect(view.region.scrollTop).toBe(270); // 0.9 of the 300px viewport
+        pointer(view.bar, 'pointermove', 120, 'touch');
+        pointer(view.bar, 'pointerup', 120, 'touch');
+        expect(view.region.scrollTop).toBe(270);
+
+        // Thumb now at 190..290: a touch at 130 is above it.
+        pointer(view.bar, 'pointerdown', 130, 'touch');
+        expect(view.region.scrollTop).toBe(0);
+    });
+
+    it('takes the thumb under a touch, or a fingertip off it, without moving the list, and drags it', async () => {
+        const view = await scrolledTo(300); // thumb at 200..300
+        pointer(view.bar, 'pointerdown', 192, 'touch'); // 8px above it: inside the slop
+        expect(view.region.scrollTop).toBe(300);
+        pointer(view.bar, 'pointermove', 242, 'touch'); // 50px of 200 travel = 150 of scroll
+        expect(view.region.scrollTop).toBe(450);
+        pointer(view.bar, 'pointerup', 242, 'touch');
+        pointer(view.bar, 'pointermove', 100, 'touch');
+        expect(view.region.scrollTop).toBe(450);
+    });
+
+    it('treats a pen as a finger', async () => {
+        const view = await scrolledTo(0);
+        pointer(view.bar, 'pointerdown', 380, 'pen');
+        expect(view.region.scrollTop).toBe(270);
+    });
+
+    it('keeps the mouse jumping to the press on the track', async () => {
+        const view = await scrolledTo(0);
+        // Centered on the press: 350 - 100 - 50 = 200 of 200 travel → the end.
+        pointer(view.bar, 'pointerdown', 350, 'mouse');
+        expect(view.region.scrollTop).toBe(600);
+    });
+});

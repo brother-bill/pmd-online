@@ -17349,6 +17349,7 @@
         "b": "B button: hold to run, or cancel",
         "x": "X button: interact or open menu",
         "y": "Y button: hold to aim without moving",
+        "y_hold_turn": "Hold: turn",
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
         "start": "Start button: toggle menu",

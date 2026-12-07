@@ -85,6 +85,7 @@ import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { BAG_ACTIONS, DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
@@ -1209,7 +1210,9 @@ export class DungeonGroundMenuComponent {
         // The left stick is the d-pad's twin in here: one step per deliberate
         // deflection, never a repeat (the chat keyboard's rule). Tracked
         // while the menu is SHUT too, so a stick already held to walk when
-        // START opens the menu is not read as a first step inside it.
+        // START opens the menu is not read as a first step inside it. The
+        // on-screen stick is not stepped here: the touch deck already makes
+        // its push a d-pad step, and one flick was two rows (#5850).
         this.gamepad
             .analog()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1217,7 +1220,7 @@ export class DungeonGroundMenuComponent {
                 const direction = stickDirection(x, y);
                 const fresh = direction !== null && direction !== this.stickDirection;
                 this.stickDirection = direction;
-                if (!fresh || !this.ownsPad()) return;
+                if (!fresh || !this.ownsPad() || virtualStickDeflected()) return;
                 this.padStep(direction);
             });
 

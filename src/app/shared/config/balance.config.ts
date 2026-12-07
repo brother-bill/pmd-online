@@ -4969,6 +4969,23 @@ export const BALANCE = {
      */
     groundMenuStickThreshold: 0.6,
     /**
+     * The on-screen stick walking a menu (`TouchControlsComponent`, which
+     * turns it into d-pad steps). A push is one step at once; held, it
+     * steps again after `delayMs`, then every `intervalMs`, until the thumb
+     * eases back. A real pad keeps ngx-ui's hold repeat (250 / 250).
+     * Slower on touch because a thumb on a stick that has no edge to feel
+     * rests on it far longer than it means to: 250 / 250 ran whole lists
+     * past the row the player wanted (player reports 2026-12-05, #5850).
+     */
+    touchMenuRepeat: { delayMs: 600, intervalMs: 300 },
+    /**
+     * How far (CSS px) above and below a scrollbar's thumb a finger still
+     * grabs it (`PmdScrollShellComponent`). The slim touch thumb is a few px
+     * of an 18px-tall minimum, far smaller than a fingertip; outside this
+     * band a tap pages the region toward it instead of jumping there.
+     */
+    scrollbarTouchThumbSlopPx: 12,
+    /**
      * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
      *
      * A fallback, never a target: the grid MEASURES both numbers against the

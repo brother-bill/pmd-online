@@ -16152,6 +16152,7 @@
         "b": "Botón B: mantener para correr, o cancelar",
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
+        "y_hold_turn": "Mantén: girar",
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú",
