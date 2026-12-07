@@ -605,11 +605,11 @@ export class FishingService {
         if (landed.awarded > 0) {
             this.pushMessage(this.t('story.fishing.msg.tickets', { n: String(landed.awarded) }));
         }
-        // The cap said out loud (Discord, 2026-12-06: players took a catch
-        // with no ticket for a bug): on the catch that reaches it, and on
-        // every catch it then stops from earning one.
+        // The cap said out loud (Discord, 2026-12-06: a catch that paid no
+        // ticket read as a bug): on the catch that reaches it, and on every
+        // catch it then stops from earning one.
         const cap = String(BALANCE.fishTicketCapPerDay);
-        if (landed.awarded < BALANCE.fishTicketsPerCatch) {
+        if (landed.awarded === 0) {
             this.pushMessage(this.t('story.fishing.msg.ticketCapReached', { cap }));
         } else if ((landed.rec.ticketsToday ?? 0) >= BALANCE.fishTicketCapPerDay) {
             this.pushMessage(this.t('story.fishing.msg.ticketCapHit', { cap }));
