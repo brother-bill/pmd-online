@@ -194,6 +194,24 @@ export async function teachMoveFromTm(
 }
 
 /**
+ * The roster entry's PP after a TM, parallel to its new moves (`pp` absent
+ * stays absent: fully rested). A replaced slot starts at the new move's
+ * own PP, as the dungeon's `PPTracker.replaceMove` does (the town's item use and
+ * a TM taught to a Pit copy write it); an appended slot is
+ * left off the end, which every reader takes as full.
+ */
+export function ppAfterTm(
+    pp: readonly number[] | undefined,
+    forgotIndex: number,
+    newMovePp: number,
+): number[] | undefined {
+    if (!pp) return undefined;
+    const next = [...pp];
+    if (forgotIndex >= 0 && forgotIndex < next.length) next[forgotIndex] = newMovePp;
+    return next;
+}
+
+/**
  * The egg moves this Pokémon can be taught (doc 30 §1.5).
  *
  * Explorers of Sky has no egg moves at all, so there is no EoS table to
@@ -253,7 +271,7 @@ export interface LevelUpMoveDeps {
      * to keep the four it has.
      */
     promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null>;
-    /** A move went into a NEW slot (the engine keeps the leader's links). */
+    /** A move went into a NEW slot (the engine keeps each party member's links). */
     onMoveAppended?(entity: DungeonEntity): void;
 }
 

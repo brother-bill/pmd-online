@@ -82,17 +82,20 @@ import { View3dHandoverComponent } from '../../features/home/ui/view-3d-hint/vie
 import { ScreenNoticeComponent } from '../../shared/components/overlays/screen-notice/screen-notice.component';
 import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
+import { releaseGameLostTouches } from '../../shared/lib/input/release-lost-touches';
 import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../shared/lib/time/tween-clock';
 import { guardBackgroundSfx } from '../../shared/lib/audio/background-sfx';
 import { installDevicePixelCanvas } from '../../shared/lib/canvas-text/device-pixel-canvas';
 import { installCanvasTint } from '../../shared/lib/rendering/canvas-tint';
+import { installOrphanedFrameGuard, orphanedFrameReport } from '../../shared/lib/rendering/orphaned-frames';
 import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { SPRITE_FALLBACK_WHERE, provideSpriteFallback, spriteFallbackMessage } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
+import { MuteShortcutComponent } from '../../features/settings/ui/mute-shortcut/mute-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -150,6 +153,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
+        MuteShortcutComponent,
         IntroSkipComponent,
         RenderFailurePageComponent,
     ],
@@ -439,10 +443,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     };
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
+    private releaseLostTouches?: () => void;
     private restoreGameClock?: () => void;
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
     private releaseCanvasTint?: () => void;
+    private releaseOrphanGuard?: () => void;
+    /** Orphaned-frame reports already sent this page, by scene and object type. */
+    private readonly orphansReported = new Set<string>();
     private releaseSfxGuard?: () => void;
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
@@ -474,19 +482,23 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseGameHooks(): void {
         for (const release of [
             this.releaseKeyboardScope,
+            this.releaseLostTouches,
             this.restoreGameClock,
             this.restoreTweenClock,
             this.releaseDevicePixels,
             this.releaseCanvasTint,
+            this.releaseOrphanGuard,
             this.releaseSfxGuard,
         ]) {
             release?.();
         }
         this.releaseKeyboardScope = undefined;
+        this.releaseLostTouches = undefined;
         this.restoreGameClock = undefined;
         this.restoreTweenClock = undefined;
         this.releaseDevicePixels = undefined;
         this.releaseCanvasTint = undefined;
+        this.releaseOrphanGuard = undefined;
         this.releaseSfxGuard = undefined;
     }
 
@@ -660,6 +672,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // the moment a scene builds its player; scope the preventDefault so
         // a focused control keeps its own keyboard behaviour (2.1.1)
         this.releaseKeyboardScope = scopeGameKeyboardCapture(this.game);
+        // …and a finger whose touchend never reached Phaser (its target left
+        // the page mid-touch, like a move wheel spoke) is let go of, instead
+        // of a pointer held down for the rest of the session that reads as a
+        // pinch (release-lost-touches.ts)
+        this.releaseLostTouches = releaseGameLostTouches(this.game);
         // …and the clock the walker moves on tracks wall time at any frame
         // rate: Phaser clamps its delta to one 60fps frame while the window
         // is unfocused and for its first 120 frames, which below 60fps is a
@@ -679,6 +696,18 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // frame: the black shadows and silhouettes, hit flashes, the stairs'
         // and the sides' colors (canvas-tint.ts; a no-op on WebGL)
         this.releaseCanvasTint = installCanvasTint(this.game);
+        // …and a texture removed while something still shows one of its
+        // frames leaves that object blank, never holding a dead frame that
+        // throws inside Phaser's step and stops the game for good (Sentry
+        // PMD-ONLINE-M, -N, -31; "frozen in town", dec7). A running scene's
+        // loss is still a fault in whatever freed the art: reported once per
+        // scene and object type a page (orphaned-frames.ts).
+        this.releaseOrphanGuard = installOrphanedFrameGuard(this.game, orphan => {
+            const report = orphanedFrameReport(orphan);
+            if (this.orphansReported.has(report.message)) return;
+            this.orphansReported.add(report.message);
+            this.crashReports.captureDegradation(report.where, report.message, report.tags);
+        });
         // …and a sprite whose art cannot be drawn falls back (base coat →
         // Substitute → placeholder) through the asset base every other load
         // uses, leaving one warning per distinct failure rather than a throw

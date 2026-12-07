@@ -44,6 +44,8 @@ export class EnemyEntity implements DungeonEntity {
     isBoss = false;
     /** Weekly raid boss: steeper damage scalar, a low-HP enrage phase, and a Haze reset of a stacked foe. */
     isRaidBoss = false;
+    /** A boss Perish Song reaches (`DungeonEntity.hearsPerishSong`); bosses resist it otherwise. */
+    hearsPerishSong = false;
     isShiny = false;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;

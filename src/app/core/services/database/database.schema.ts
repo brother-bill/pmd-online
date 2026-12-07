@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 12,
+    version: 13,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -276,6 +276,17 @@ export const pmdRosterSchema = {
             type: 'string',
             maxLength: 10,
         },
+        /**
+         * v13: starred at Chansey (owner 2026-12-06, dec7 review): a
+         * favorite sorts first in the box under every sort and has a tab of
+         * its own. Only ever `true` or absent (`SaveService.setFavorite`
+         * deletes the key to unstar), so the box's `favorite: 'desc'` sort
+         * has exactly two groups. Absent = not a favorite, which is every
+         * Pokémon saved before this.
+         */
+        favorite: {
+            type: 'boolean',
+        },
     },
     required: [
         'id',
@@ -302,7 +313,8 @@ export const pmdRosterSchema = {
  * arrival came as), v11 `quizNature` (the nature of the quiz sitting that
  * brought a starter; a saved Pokémon arrives with none, and the hero's
  * stays on the profile), v12 `nickname` (a saved Pokémon arrives with
- * none, so it is called by its species as before). All
+ * none, so it is called by its species as before), v13 `favorite` (a
+ * saved Pokémon arrives unstarred, so the box keeps its order). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -320,6 +332,7 @@ export const pmdRosterMigrations = {
     10: (doc: unknown) => doc,
     11: (doc: unknown) => doc,
     12: (doc: unknown) => doc,
+    13: (doc: unknown) => doc,
 };
 
 /**

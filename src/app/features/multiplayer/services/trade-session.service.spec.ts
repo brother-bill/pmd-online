@@ -22,6 +22,8 @@ import { RestaurantSessionService } from '../../restaurant/services/restaurant-s
 import { SaveService } from '../../../core/services/save/save.service';
 import { TradeLedgerService, type TradeLedgerCommand } from './trade-ledger.service';
 import { TRADE_SECRET_STORAGE_KEY, TradeSessionService } from './trade-session.service';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * Player trade end to end (doc 54 §3–§4, TR-4): real `PartySessionService`s
@@ -272,7 +274,7 @@ describe('TradeSessionService over the party room', () => {
         vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
         vi.setSystemTime(Date.UTC(2026, 9, 5, 12));
         TestBed.configureTestingModule({
-            providers: [
+            providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, 
                 {
                     provide: SaveService,
                     useValue: {

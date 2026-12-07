@@ -8,10 +8,11 @@ import { enInstant } from '../../../../testing/en-pack';
 import { DeviceClockNoticeComponent } from './device-clock-notice.component';
 
 /**
- * The clock notice (doc 52 §8) says how far off this device's clock is and
- * how to fix it, in the shipped English, only when the server has said the
- * clock is off by at least `DAILY.deviceClockSkewNoticeMs`, and follows the
- * clock as it re-syncs.
+ * The clock notice (doc 52 §8) says how far off this device's clock is, that
+ * the save conflict's times are on the game's clock, and how to fix it, in
+ * the shipped English, only when the server has said the clock is off by at
+ * least `DAILY.deviceClockSkewNoticeMs`, and follows the clock as it
+ * re-syncs.
  */
 describe('DeviceClockNoticeComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
@@ -48,14 +49,22 @@ describe('DeviceClockNoticeComponent', () => {
         expect((fixture.nativeElement as HTMLElement).querySelector('[role="note"]')).toBeNull();
     });
 
-    it('says a slow clock is behind, by how much, and how to fix it (the 2026-12-04 report)', () => {
+    it('says a slow clock is behind, by how much, what it changes and how to fix it (the 2026-12-04 report)', () => {
         const { text, fixture } = render(47 * 60_000);
-        expect(text()).toBe(`${enInstant('device_clock.slow', { minutes: 47 })} ${enInstant('device_clock.fix')}`);
+        expect(text()).toBe(
+            [
+                enInstant('device_clock.slow', { minutes: 47 }),
+                enInstant('device_clock.conflict'),
+                enInstant('device_clock.fix'),
+            ].join(' '),
+        );
         expect(text()).toContain('47 min behind');
+        // Parties no longer depend on it (#2247): the notice must not say they do.
+        expect(text()).not.toMatch(/part(y|ies)/i);
         expect((fixture.nativeElement as HTMLElement).querySelector('p[role="note"]')).not.toBeNull();
     });
 
-    it('asks the server when nothing has yet (Settings from the main menu), and shows its answer', async () => {
+    it('asks the server when nothing has yet, and shows its answer', async () => {
         const { text, ensureSynced, fixture } = render(null, 47 * 60_000);
         expect(ensureSynced).toHaveBeenCalledTimes(1);
         await fixture.whenStable();

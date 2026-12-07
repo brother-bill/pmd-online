@@ -20,6 +20,7 @@ export {
     eggMoveBaseSpecies,
     teachMoveFromTm,
     learnLevelUpMoves,
+    ppAfterTm,
 } from './move-learn';
 export type { LevelUpMoveDeps, TmLearner, TmTeachOutcome } from './move-learn';
 export {
@@ -51,6 +52,6 @@ export {
     tiersCrossed,
 } from '../../../../shared/lib/rank/rank-engine';
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
-export { evolutionNeedsFor, evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
-export type { EvolutionNeed, EvolutionOption } from './evolution';
+export { evolutionFitFor, evolutionNeedsFor, evolutionOptionsFor, LUMINOUS_RIBBON_ID, spendableHeldItem } from './evolution';
+export type { EvolutionNeed, EvolutionOption, ItemEvolutionFit } from './evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';

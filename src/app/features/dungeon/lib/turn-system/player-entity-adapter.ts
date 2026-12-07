@@ -307,12 +307,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
      * buffered action either runs or is dropped where the player can read
      * why — never spent silently on nothing, never left to fire later.
      */
-    private takeQueuedMenuAction(movementOnly: boolean): EntityAction | null {
-        // Speed sub-rounds only grant movement — leave an attack/item parked
-        // for the full prompt rather than dropping it again.
-        const queued = this.actionService?.takeBuffered(
-            action => !movementOnly || action.type === 'move' || action.type === 'wait',
-        );
+    private takeQueuedMenuAction(): EntityAction | null {
+        const queued = this.actionService?.takeBuffered();
         if (!queued) return null;
         // The floor cannot answer a swing right now (doc 55 §4.4). A live
         // pick is refused and the prompt stays open; a buffered one is
@@ -328,7 +324,15 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return queued;
     }
 
-    waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+    /**
+     * The leader's prompt takes any action, the speed sub-round's included:
+     * Explorers of Sky gives a sped-up Pokémon full extra actions (owner
+     * 2026-12-06, #5790). Until then a sub-round prompt was movement only,
+     * and it dropped a basic attack while its swing still played, so a
+     * sped-up leader's attack key did nothing until they stepped (Discord:
+     * "Agility breaks basic attacks").
+     */
+    waitForAction(engine: TurnEngineContext): Promise<EntityAction> {
         // The engine is asking for a NEW action, so nothing of the last one
         // may still hold input: a swing whose animation another one replaced
         // never fires its completion, and its lock used to outlive the turn
@@ -346,7 +350,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
         // A pick made while the prompt was closed (an MP world tick resolved
         // it) is honoured now instead of being lost.
-        const queued = this.takeQueuedMenuAction(movementOnly);
+        const queued = this.takeQueuedMenuAction();
         if (queued) {
             this.player.turnLocked = true;
             const action = this.deferredSwing(queued) ?? this.applyConfusion(queued);
@@ -373,10 +377,6 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // Called when the player decides (immediately on key press)
             const onDecided = (action: EntityAction) => {
                 if (this.promptHold) return;
-                // In speed sub-rounds, only accept movement or wait
-                if (movementOnly && action.type !== 'move' && action.type !== 'wait') {
-                    return;
-                }
 
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;

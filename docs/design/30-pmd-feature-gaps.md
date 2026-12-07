@@ -319,15 +319,27 @@ nothing, which is what his EoS counter does.
 held items, a category this game does not have. Rather than invent one, a box
 holds one of the things you otherwise cannot find on a floor at all:
 `VAULT_KEY_ITEM_IDS` minus its floor-loot rows for tier 1 (Max Reviver Seed,
-the four vitamins, the ribbons, the bow, the band), evolution items for tier
+the ribbons, the bow, the band; the four vitamins left it when they became
+floor loot on 2026-12-07), evolution items for tier
 2, mega stones for tier 3. Derived from the registry's own flags, so a stone
 added later joins the top pool by existing.
 
 **Rarity was measured, not guessed.** All eight boxes in `FLOOR_LOOT_POOL`
 would be 3.4% of every item tile — a box every second floor — so only the
-three TIER-1 boxes are floor loot. Tiers 2 and 3 come out of sealed chambers
-and nowhere else (`chamberTreasure`, weighted 2/3/2 toward them), which is
-what a Key buys. Depth is deliberately not a term in that TIER weighting:
+three TIER-1 boxes and the Pretty Box are floor loot (`onFloors`). The other
+four come out of sealed chambers and nowhere else (`chamberTreasure`,
+weighted 2/3/2 toward tiers 2 and 3), which is what a Key buys.
+
+**Stones and vitamins against Golden Seeds** (Discord pass 2026-12-06, #5821:
+"100+ boxes for a few stones", vitamins "far rarer than Golden Seeds"). Until
+then every box a floor held was tier 1, which holds no evolution item, and a
+vitamin was a third of a Golden Seed's odds per item tile and needed a walk
+to Xatu. Now the four vitamins are floor rows at a Golden Seed's weight
+(`BALANCE.vitaminSupply`, about 0.32% of item tiles each), and the Pretty
+Box lies on floors at weight 1, so a common evolution item turns up per item
+tile as often as a Golden Seed (each of the nine common items 1/9 of that).
+The special and treasure bands stay behind a Key. The floor pool went
+477 → 487 entries, which is `GENERATOR_VERSION` 13. Depth is deliberately not a term in that TIER weighting:
 making the tier depend on WHERE the Key was spent would push players to carry
 keys down instead of using them.
 
@@ -378,6 +390,7 @@ a transaction, and the consumed box IS its record.
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
 | Egg moves, relearn NPC, link moves | done (2026-09-21, **#222**) | `progression/move-links.ts` (one boolean per GAP, rides the save as a `boolean[]` parallel to `moves`), `progression/move-learn.ts` `eggMovesFor` / `eggMoveBaseSpecies`, `move-relearner-dialog/`, the relearner NPC on the Guild Grounds (`guild-grounds-stations.ts`). `move-relearn.spec.ts`, `linked-moves.spec.ts`. The `isLinked: false` left in `pmd-move-adapter.ts` is the per-MOVE dex flag, which is not how linking is modeled — do not "fix" it |
 | Move reordering | done (2026-12-04) | Owner's design: no drag and drop. Moves → Reorder in the dungeon ground menu and a Reorder toggle on the team desk's Info panel draw `move-reorder/move-reorder-list.component.ts`: ▲ / ▼ on every row for a pointer, and pick up / move / put down for the keyboard (Enter, the arrows, Esc) and the pad (A, the d-pad, B). `moveSlot` (`progression/move-links.ts`) swaps whole chains, so a linked chain moves as one block and a single move jumps a chain in one step: no link is ever made or broken, and PP travels with its move. In a dungeon it is free and no turn (`TurnEngine.moveMoveSlot`, persisted with the links at floor change and run end); every party strike already carries the moveset, links and PP on its sheet and names its move, so the host resolves the new order. `move-links.spec.ts`, `linked-moves.spec.ts`, `party-strike-resolver.spec.ts`, `dungeon-ground-menu-reorder.spec.ts` |
+| Links on every party member | done (2026-12-07) | Owner, 2026-12-06 (dec7 review): a link belongs to each Pokémon's moveset. The engine keeps one flag list per member (`TurnEngine.setMoveLinks` / `getMoveLinks(id)` / `toggleMoveLink(i, id)` / `moveMoveSlot(i, step, id)`), each member's floor carry holds its own (`PartyCarry.moveLinks`), so a leader switch trades the carries and nobody's chain moves to anyone else, and the run's end, the Pit snapshot, a TM and the tutorial skip write every member's back. A partner's linked chain fires as one action on its turn (`performLinkedEntityAttack`: the link accuracy tax on every cast, a link it may not use right now skipped). Party → a partner → Moves ends in Link moves and Reorder moves, the leader's pages pointed at the partner. A Pit copy whose moveset was rebuilt starts unlinked, partners included (`pitCopyOf`). `partner-move-links.spec.ts`, `dungeon-ground-menu-partner-links.spec.ts`, `leader-switch.spec.ts` |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts`. Kept in the save between runs since 2026-12-04 (owner), per roster member like the switched-off moves: `profile.settings.allyTactics` (`ally-tactics-save.ts`, no schema bump), seeded and written back by `AllyOrdersSaveService`. A new leader keeps every order; a Pokemon that leaves the party loses its own |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
 | Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `features/dungeon/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |

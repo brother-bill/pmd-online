@@ -1,4 +1,4 @@
-import { LINK_CONTROL_CHANNEL_ID, LINK_PROBE_CHANNEL_ID, probeRoundTrip, upkeepPeerLinks } from './peer-link-upkeep';
+import { LINK_CONTROL_CHANNEL_ID, LINK_PROBE_CHANNEL_ID, probeRoundTrip, restartIceNow, upkeepPeerLinks } from './peer-link-upkeep';
 import { observePeerConnections, sendBacklogBytes, type PeerConnectionSink } from './observed-peer-connection';
 import type { IceRoute } from './connection-diagnostics';
 
@@ -256,6 +256,40 @@ describe('upkeepPeerLinks', () => {
             expect(offerer.signalingState).toBe('stable');
             expect(answerer.calls).toEqual([]);
             expect(reports.map(r => r.detail)).toEqual(['start from relayed tcp relay↔srflx', 'unanswered, rolled back']);
+        });
+
+        it('restarts on demand whatever the route, from either side (the party mesh check)', async () => {
+            const { offerer, answerer } = pair();
+            // A direct link, restarted by the side that did not offer it.
+            answerer.route = { local: 'host', remote: 'host' };
+            answerer.connect();
+            offerer.connect();
+            await vi.advanceTimersByTimeAsync(0);
+            const started = restartIceNow(answerer);
+            await vi.advanceTimersByTimeAsync(SETTLE);
+            await expect(started).resolves.toBe(true);
+            expect(answerer.calls).toEqual(['createOffer(iceRestart)', 'setLocalDescription(offer)', 'setRemoteDescription(answer)']);
+            expect(offerer.calls).toEqual(['setRemoteDescription(offer)', 'setLocalDescription(answer)']);
+            expect(reports.map(r => r.detail)).toEqual([
+                'forced from direct-lan host↔host', 'answered', 'direct-lan host↔host → direct-lan host↔host',
+            ]);
+        });
+
+        it('a restart on demand stands in for the armed once-per-connection one', async () => {
+            const { offerer } = await connected();
+            const started = restartIceNow(offerer);
+            await vi.advanceTimersByTimeAsync(SETTLE);
+            await expect(started).resolves.toBe(true);
+            await vi.advanceTimersByTimeAsync(RESTART_AFTER * 2);
+            expect(offerer.calls.filter(c => c.startsWith('createOffer'))).toEqual(['createOffer(iceRestart)']);
+        });
+
+        it('has nothing to restart over before the link’s channels open, or on a connection it did not build', async () => {
+            const { offerer } = pair();
+            await expect(restartIceNow(offerer)).resolves.toBe(false);
+            await expect(restartIceNow({})).resolves.toBe(false);
+            await expect(restartIceNow(undefined)).resolves.toBe(false);
+            expect(offerer.calls).toEqual([]);
         });
 
         it('stops when the connection closes before its time', async () => {

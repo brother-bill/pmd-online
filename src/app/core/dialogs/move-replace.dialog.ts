@@ -5,6 +5,12 @@ export interface MoveReplaceData {
     speciesName: string;
     newMove: string;
     currentMoves: string[];
+    /**
+     * The four are the roster member's own, asked about while a Pit copy
+     * learns the move (`DungeonScene.stageRosterTeach`): the body says the
+     * choice is what the Pokémon keeps after the Pit.
+     */
+    home?: boolean;
 }
 
 /**

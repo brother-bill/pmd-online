@@ -25,9 +25,12 @@ export function trapUseLimit(trapType: string): number | undefined {
 }
 
 /**
- * Does a wild Pokémon's step spring this trap? True for every trap except
- * the ones whose BALANCE flag says only the player's side sets them off
- * (see `BALANCE.trapSummonEnemiesSpring`).
+ * Does a wild Pokémon's step spring this trap? Each of the three traps that
+ * call more Pokémon has its own BALANCE flag (`trapSummonEnemiesSpring` and
+ * its two siblings); every other trap reads `trapEnemiesSpring`. All four
+ * ship `false`: in Explorers of Sky a floor's traps belong to the wild side,
+ * and a trap does nothing to a Pokémon of its own team (`TryTriggerTrap`,
+ * pmdsky-debug overlay29), so only the player's side ever sets one off.
  */
 export function enemySpringsTrap(trapType: string): boolean {
     switch (trapType) {
@@ -38,6 +41,6 @@ export function enemySpringsTrap(trapType: string): boolean {
         case TrapType.Trigger:
             return BALANCE.trapTriggerEnemiesSpring;
         default:
-            return true;
+            return BALANCE.trapEnemiesSpring;
     }
 }

@@ -29,7 +29,7 @@ import type { EntityAction } from './entity-types';
  *
  * This replaced `e2e/tests/dungeon-give.spec.ts`.
  */
-function fixture(actions: EntityAction[]) {
+function fixture(actions: EntityAction[], species = 'Charmander') {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
     const store = TestBed.inject(DungeonTurnStore);
@@ -38,11 +38,11 @@ function fixture(actions: EntityAction[]) {
 
     const player = {
         id: 'player',
-        speciesName: 'Charmander',
+        speciesName: species,
         pokemonId: '0004',
         position: { x: 1, y: 1 },
         direction: 'down' as const,
-        stats: createEntityStats('Charmander', 10),
+        stats: createEntityStats(species, 10),
         moves: ['Scratch'],
         isPlayer: true,
         isAlly: false,
@@ -111,5 +111,32 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
         expect(given).toEqual([
             { targetId: 'player', itemKey: 'power_band', returnedItemKey: null },
         ]);
+    });
+
+    /** Discord, 2026-12-04/06: holding a Mega Stone did nothing and nothing said why. */
+    describe('a Mega Stone given says where Mega Evolution is', () => {
+        async function giveStone(species: string, stone: string) {
+            const { engine, store } = fixture([{ type: 'giveItem', itemKey: stone, targetId: 'player' }], species);
+            store.addToInventory(stone, 1);
+            await engine.run();
+            return store.messages().map(line => line.key);
+        }
+
+        it('to a leader it fits: the floor hint\'s words, pointing at the menu row', async () => {
+            const keys = await giveStone('Sceptile', 'sceptilite');
+            expect(keys).toContain('dungeon.log.item.gave-held');
+            expect(keys.indexOf('dungeon.log.floor.mega-ready')).toBeGreaterThan(keys.indexOf('dungeon.log.item.gave-held'));
+        });
+
+        it('to another species: whose stone it is', async () => {
+            const keys = await giveStone('Charmander', 'sceptilite');
+            expect(keys).toContain('dungeon.log.floor.mega-wrong-stone');
+            expect(keys).not.toContain('dungeon.log.floor.mega-ready');
+        });
+
+        it('nothing more for an item that is not a stone', async () => {
+            const keys = await giveStone('Charmander', 'power_band');
+            expect(keys.filter(key => key.includes('mega'))).toEqual([]);
+        });
     });
 });

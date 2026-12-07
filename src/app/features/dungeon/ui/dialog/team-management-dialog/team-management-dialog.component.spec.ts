@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { DialogPageInputService } from '../../../../../core/services/input/dialog-page-input.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { TOWN_LOOK_SETTING } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -244,13 +245,28 @@ describe('team & guild register — the party as the first cells of one box of i
         media = new FakeMediaMatcher();
         const entries = roster();
         const entry = (id: string) => entries.find(e => e.id === id)!;
+        // The settings bag the Town look is kept in, written through below.
+        const settings: Record<string, string | number | boolean> = {};
         save = {
             getProfile: () =>
                 Promise.resolve({
                     heroRosterId: 'mon-0001',
                     partnerRosterId: 'mon-0002',
                     rankPoints: 0,
+                    settings: { ...settings },
                 }),
+            // Writes through, as the real one does: an id, or no key at all.
+            setTownLook: vi.fn((id: string | null) => {
+                if (id === null) delete settings[TOWN_LOOK_SETTING];
+                else settings[TOWN_LOOK_SETTING] = id;
+                return Promise.resolve(true);
+            }),
+            getTownLook: () => {
+                const leader = entries.find(e => e.partySlot === 0);
+                const id = settings[TOWN_LOOK_SETTING];
+                const look = typeof id === 'string' ? entries.find(e => e.id === id) : undefined;
+                return Promise.resolve({ leader, look: look ?? leader });
+            },
             getRosterCount: () => Promise.resolve(entries.length),
             // Every camp owned: these specs are about the box, not doc 65.
             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
@@ -284,6 +300,12 @@ describe('team & guild register — the party as the first cells of one box of i
             updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
                 Object.assign(entry(id), patch);
                 return Promise.resolve();
+            }),
+            // Writes through, as the real one does: true or no key at all.
+            setFavorite: vi.fn((id: string, favorite: boolean) => {
+                if (favorite) entry(id).favorite = true;
+                else delete entry(id).favorite;
+                return Promise.resolve(true);
             }),
             // Writes through, as the real one does, so the box re-reads the name.
             setNickname: vi.fn((id: string, raw: string | null) => {
@@ -416,6 +438,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'All',
             'Registered',
             'Unregistered',
+            'Favorites',
             'Traveling Pokémon',
         ]);
         tabs()[0].focus();
@@ -1057,7 +1080,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the six actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the eight actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -1069,6 +1092,8 @@ describe('team & guild register — the party as the first cells of one box of i
             'Join the party',
             'Give a held item',
             'Feed a Gummi',
+            'Favorite',
+            'Town look',
             'Set free',
         ]);
         const heading = document.getElementById(menu()!.getAttribute('aria-labelledby')!)!;
@@ -1157,7 +1182,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         // Opening the register asks nothing about Minecraft.
         expect(minecraftList).not.toHaveBeenCalled();
-        tabs()[3].click();
+        tabs()[4].click();
         await settle();
         const panel = pane().querySelector('[role="tabpanel"]')!;
         expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
@@ -1165,7 +1190,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // The box's controls are about the box.
         expect(pane().querySelector('.filter-toggle')).toBeNull();
         expect(pane().querySelector('.select-toggle')).toBeNull();
-        expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
         expect(minecraftList).toHaveBeenCalledTimes(1);
 
         tabs()[0].click();
@@ -1173,14 +1198,90 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('app-travelling-pokemon-pane')).toBeNull();
         expect(pane().querySelector('.box-grid')).not.toBeNull();
         // Back again: the first answer stands.
-        tabs()[3].click();
+        tabs()[4].click();
         await settle();
         expect(minecraftList).toHaveBeenCalledTimes(1);
     });
 
+    it('picks a Town look from a Pokémon\'s menu, says it is cosmetic, and ends it again (owner 2026-12-06)', async () => {
+        await windowOf(COLS * 3);
+        const target = 'mon-0009';
+        const note = () => pane().querySelector('[data-testid="town-look-note"]');
+        expect(note()).toBeNull();
+
+        await chooseFromMenu(cell(target), 'Town look');
+        expect(save['setTownLook']).toHaveBeenCalledWith(target);
+        // The party's ghost of us changes body at once.
+        expect(session.reannounceIdentity).toHaveBeenCalled();
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'In town you now look like Cubone. Only the look changes: your leader still goes into dungeons.',
+        );
+        // Said in the header on every page, and in words on the cell.
+        expect(note()!.textContent).toContain('Town look: Cubone (town only; dungeons use your leader)');
+        expect(cell(target).getAttribute('aria-label')).toContain(enText('story.register.cell.town_look'));
+        expect(cell('mon-0001').getAttribute('aria-label')).not.toContain(enText('story.register.cell.town_look'));
+        // The pane on that Pokémon says what the look is.
+        cell(target).focus();
+        await settle();
+        expect(detailText()).toContain(enText('story.register.detail.town_look'));
+        // Nothing about the dungeon team moved.
+        expect(save.setLeader).not.toHaveBeenCalled();
+
+        await pressCell(cell(target));
+        expect(menuLabels()).toContain('End town look');
+        await chooseFromMenu(cell(target), 'End town look');
+        expect(save['setTownLook']).toHaveBeenLastCalledWith(null);
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'In town you look like your leader again.',
+        );
+        expect(note()).toBeNull();
+    });
+
+    it('stars a Pokémon from its menu: a star on its face, first in storage, and on the Favorites tab', async () => {
+        // Three rows: all ten resting Pokémon on one page.
+        await windowOf(COLS * 3);
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const storageIds = () => storageCells().map(el => el.dataset['memberId']);
+        // Storage is newest first; Cubone (mon-0009) is not at its head.
+        const target = 'mon-0009';
+        expect(storageIds()[0]).not.toBe(target);
+        expect(cell(target).querySelector('.favorite')).toBeNull();
+
+        await chooseFromMenu(cell(target), 'Favorite');
+        expect(save['setFavorite']).toHaveBeenCalledWith(target, true);
+        expect(storageIds()[0]).toBe(target);
+        expect(cell(target).querySelector('.favorite')?.textContent).toContain('★');
+        // The face is aria-hidden; the cell says it in words.
+        expect(cell(target).getAttribute('aria-label')).toContain(enText('story.register.cell.favorite'));
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain('Cubone is a favorite now.');
+
+        // The Favorites tab: the party, then the starred alone.
+        tabs()[3].click();
+        await settle();
+        expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+        expect(storageIds()).toEqual([target]);
+        expect(partyCells()).toHaveLength(PARTY_CELLS);
+        expect(pane().querySelector('.hint')!.textContent).toContain(enText('story.register.hint.favorites'));
+        // Not a seal tab: no word about signing in to the register.
+        expect(pane().querySelector('.guest-note')).toBeNull();
+
+        await chooseFromMenu(cell(target), 'Remove favorite');
+        expect(save['setFavorite']).toHaveBeenCalledWith(target, false);
+        expect(storageCells()).toHaveLength(0);
+        expect(pane().querySelector('.box-empty')!.textContent).toContain(
+            enText('story.register.empty_favorites'),
+        );
+
+        // Back to All: a seal tab is every star, and the order is the sort's.
+        tabs()[0].click();
+        await settle();
+        expect(storageIds()[0]).not.toBe(target);
+        expect(pane().querySelector('.box-empty')).toBeNull();
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
-        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[3].click();
+        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();
         await settle();
         const travel = pane().querySelector('app-travelling-pokemon-pane')!;
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));
@@ -1269,17 +1370,20 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(6);
-        // Lead and Rest, and Set free: the hero anchors the story.
+        expect(menuLabels().length).toBe(8);
+        // Lead and Rest, and Set free: the hero anchors the story. The star
+        // is the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
             null,
             'true',
             'true',
             null,
             null,
+            null,
+            null,
             'true',
         ]);
-        expect(menuItems()[5].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[7].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
@@ -1305,7 +1409,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null]);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null, null]);
         expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
         menuItems()[2].click();
         await settle();

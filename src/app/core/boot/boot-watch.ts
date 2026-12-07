@@ -87,3 +87,22 @@ export function inlineBootFallback(): InlineBootFallback | null {
     const boot = (window as { __pmdBoot?: InlineBootFallback }).__pmdBoot;
     return boot && typeof boot.handOver === 'function' ? boot : null;
 }
+
+/**
+ * The host a boot request went to, as the notice names it: `assets.tahatime.com`
+ * for a CDN file, the page's own host for a relative URL. Null for anything
+ * that is not an http(s) request (a `data:` or `blob:` URL never crossed a
+ * network) or does not parse.
+ *
+ * Discord, 2026-12-05: a player whose loading screen sat at 20% could not
+ * tell which server it was waiting on, so neither could we. A named host is
+ * something they can check, or tell us.
+ */
+export function requestHost(url: string, base?: string): string | null {
+    try {
+        const parsed = new URL(url, base ?? (typeof location === 'undefined' ? undefined : location.href));
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.host : null;
+    } catch {
+        return null;
+    }
+}

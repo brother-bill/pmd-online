@@ -1,8 +1,19 @@
 import { boundIceGathering } from '../lib/bounded-ice-gathering';
-import { probeRoundTrip, upkeepPeerLinks } from '../lib/peer-link-upkeep';
+import { probeRoundTrip, restartIceNow, upkeepPeerLinks } from '../lib/peer-link-upkeep';
+import {
+    MeshGapTracker,
+    findMeshGaps,
+    relayCount,
+    relayMask,
+    type MeshGap,
+    type MeshGapStep,
+    type MeshLinksPayload,
+    type MeshMember,
+    type MeshReport,
+} from '../lib/party-mesh';
 import { VOTE_ACTIONS } from '../lib/party-vote';
 import type { PartyVoteMessage } from '../lib/party-vote';
-import { isPresenceSlug, parseDiagTag, parsePartyVoteMessage } from '../lib/parse';
+import { isPresenceSlug, parseDiagTag, parseMeshLinks, parsePartyVoteMessage } from '../lib/parse';
 import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
 import type { RhythmMessage } from '../lib/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
@@ -180,6 +191,8 @@ import {
     type PeerDiagnostics,
 } from '../lib/connection-diagnostics';
 import { SaveService } from '../../../core/services/save/save.service';
+import { townLookIdOf } from '../../../core/services/save/town-look';
+import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import type { KitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
@@ -298,6 +311,11 @@ export interface PeerPresence {
     accessories?: string;
     peerId: string;
     name: string;
+    /**
+     * The body to draw: the leader's species in a dungeon, and in town the
+     * peer's Town look (picked at Chansey, the leader unless set). Cosmetic
+     * on the town side; `level`, `vf` and HP always describe the leader.
+     */
     species: string;
     /**
      * Rank badge glyph. Kept beside `rankTier` because it is all a peer on a
@@ -412,6 +430,15 @@ export interface PeerPresence {
      * on their screen does not wait on a CDN fetch (doc 51 §2).
      */
     mvs?: string;
+    /**
+     * The weather abilities of this peer's team on its floor (leader and its
+     * own allies): comma-joined `WeatherAbilityVerdict`s, one per ability that
+     * sets or cancels weather ('' = none). Party-only. The floor host reads
+     * every teammate's when it settles the floor's sky (`PartyFloorWeather`),
+     * because no screen but this one knows this team's abilities. Absent on
+     * older peers, which reads as none.
+     */
+    wab?: string;
     /**
      * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
      * Drives raid reward priority (pickRaidRecruit): every client needs the
@@ -546,6 +573,8 @@ interface PresencePayload {
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
+    /** The team's weather abilities ('' = none) — see PeerPresence.wab. */
+    wab: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
     /** 1 = leader carries the Guild Register seal (see PeerPresence). */
@@ -837,11 +866,29 @@ export class PartySessionService {
     private readonly queuedRtt = new Map<string, number>();
     /** When each peer's probe channel last answered (`peer-link-upkeep.ts`). */
     private readonly probeAnsweredAt = new Map<string, number>();
+    /** Our `meshLinks` to every linked teammate (`party-mesh.ts`). */
+    private sendMeshLinksAction?: (payload: MeshLinksPayload) => void;
+    /** What each linked teammate last said it is linked to (`meshLinks`). */
+    private readonly meshReports = new Map<string, MeshReport>();
+    /** The retry ladder for each gap in the mesh. */
+    private readonly meshTracker = new MeshGapTracker({
+        retryAfterMs: BALANCE.partyMeshRetryAfterMs,
+        retryLimit: BALANCE.partyMeshRetryLimit,
+    });
+    /** The last `meshLinks` we sent: when, and what it listed. */
+    private meshSentAt = 0;
+    private meshSentKey = '';
     /** When the current room was opened, and by which path (`connectionDiagnostics`). */
     private joinedAt: number | null = null;
     private joinedBy: 'create' | 'join' | null = null;
     /** Full-HP numbers for the leader off the roster — what town presence carries. */
     private townHp: { hp: number; maxHp: number } | null = null;
+    /**
+     * The body presence draws us as, per side of the dungeon door: the
+     * leader's underground, the Town look's (Chansey, owner 2026-12-06)
+     * everywhere else. Null until the identity is first read off the save.
+     */
+    private presenceLooks: PresenceLooks | null = null;
     private localStatus: PresencePayload = {
         partyVoteVersion: 1,
         accessories: '',
@@ -876,6 +923,7 @@ export class PartySessionService {
         shiny: 0,
         tm: '',
         mvs: '',
+        wab: '',
         rc: 0,
         vf: 0,
         dsv: 1,
@@ -994,11 +1042,25 @@ export class PartySessionService {
      * arrived, and off a join.
      */
     readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
+    /** Whether the party room holds TURN credentials (`MpEventLogService.turnInRoom`); null before any join. */
+    readonly turnInRoom = computed(() => this.eventLog.turnInRoom());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>
         [...this._departedPeers().values()].filter(entry => !this._peers().has(entry.presence.peerId)),
     );
+    private readonly _meshGaps = signal<readonly MeshGap[]>([]);
+    /**
+     * Party members a teammate is linked to and this device is not
+     * (`party-mesh.ts`): a pair in the mesh that never connected, or whose
+     * link carries nothing. Never in `peers()` (nothing is sent to them or
+     * waited on); the status screen lists them as not connected to us.
+     */
+    readonly meshGaps = this._meshGaps.asReadonly();
+    /** Whether the mesh ladder ran out for this gap (it is still shown). */
+    meshGapGaveUp(peerId: string): boolean {
+        return this.meshTracker.gaveUp(peerId);
+    }
     /** Our own presence as teammates receive it, for our row on the status screen. */
     readonly localPresence = computed<PeerPresence>(() => {
         this.localPresenceRevision();
@@ -1495,6 +1557,18 @@ export class PartySessionService {
             if (tag !== null) this.eventLog.hearReportTag(tag);
         };
 
+        // The party mesh (`party-mesh.ts`): which members each teammate is
+        // linked to, so a pair that never connected is seen from both ends.
+        const meshLinks = makeAction<MeshLinksPayload>('meshLinks');
+        this.sendMeshLinksAction = payload => void meshLinks.send(payload);
+        meshLinks.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const parsed = parseMeshLinks(payload);
+            if (!parsed) return;
+            this.meshReports.set(context.peerId, { at: Date.now(), members: parsed.members, relays: parsed.relays });
+            this.refreshMeshGaps(Date.now());
+        };
+
         // The party cap (`MAX_PEERS`): a settled member at capacity tells the
         // one arriving, and the arrival leaves. Honoured only while WE are
         // arriving — later it could only be a teammate trying to kick us.
@@ -1926,6 +2000,8 @@ export class PartySessionService {
             this.sendDiagTagAction?.(peerId);
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
+            // …and so does everyone else's mesh picture, on the next tick.
+            this.meshSentKey = '';
             this.onKitchenPeerJoin?.(peerId);
             this.onRhythmPeerJoin?.(peerId);
             this.onTradePeerJoin?.(peerId);
@@ -2013,6 +2089,12 @@ export class PartySessionService {
         this.sendRttProbeAction = undefined;
         this.sendRttReplyAction = undefined;
         this.sendDiagTagAction = undefined;
+        this.sendMeshLinksAction = undefined;
+        this.meshReports.clear();
+        this.meshTracker.clear();
+        this.meshSentAt = 0;
+        this.meshSentKey = '';
+        this._meshGaps.set([]);
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
@@ -2106,6 +2188,8 @@ export class PartySessionService {
         this.rttSamples.delete(peerId);
         this.queuedRtt.delete(peerId);
         this.probeAnsweredAt.delete(peerId);
+        this.meshReports.delete(peerId);
+        this.meshSentKey = '';
         const connections = new Map(this._peerConnections());
         const metric = connections.get(peerId);
         connections.set(peerId, {
@@ -2269,6 +2353,18 @@ export class PartySessionService {
         // Already gone: an earlier send's stall, or Trystero, let it go.
         if (!connection) return;
         this.eventLog.noteSendStall(peerId, channel);
+        this.closeListedPeer(room, peerId);
+    }
+
+    /**
+     * Close the connection Trystero lists for `peerId` and run its leave (a
+     * stalled peer, above, and a half-open link in the mesh check).
+     */
+    private closeListedPeer(room: Room, peerId: string): void {
+        const connection = (typeof room.getPeers === 'function' ? room.getPeers() : {})[peerId] as
+            | (Partial<Pick<RTCPeerConnection, 'close' | 'dispatchEvent'>>)
+            | undefined;
+        if (!connection) return;
         try {
             connection.close?.();
             connection.dispatchEvent?.(new Event('connectionstatechange'));
@@ -2818,6 +2914,7 @@ export class PartySessionService {
                 | 'spd'
                 | 'mega'
                 | 'mvs'
+                | 'wab'
                 | 'atStairs'
                 | 'level'
                 | 'st'
@@ -2853,6 +2950,9 @@ export class PartySessionService {
         if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
             this.applyTownVitals(next);
         }
+        // Crossing the dungeon door swaps the body too: a Town look is
+        // cosmetic, and a run shows the leader that actually fights.
+        applyPresenceLook(next, this.presenceLooks);
         // The scenes push every tick; only a CHANGE is news, and the pacer
         // sends the latest change at most once per gap. The heartbeat keeps
         // an unchanged record alive.
@@ -2877,7 +2977,8 @@ export class PartySessionService {
 
     /**
      * Re-derive the IDENTITY half of presence from the save and push it now:
-     * team name, leader species and coat, rank badge/tier, level, seal.
+     * team name, leader species and coat (the Town look's outside a
+     * dungeon), rank badge/tier, level, seal.
      *
      * `updateLocalStatus` deliberately cannot carry any of those — they are
      * read off the save, never patched by a caller — and `loadLocalIdentity`
@@ -3376,6 +3477,130 @@ export class PartySessionService {
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
         }
+        this.meshTick(now);
+    }
+
+    /**
+     * The members we have a live link to: Trystero lists a connection AND
+     * presence came through it inside `partyPresenceStaleMs`. A listed
+     * connection that carries no presence is not a link a teammate can be
+     * seen over, and is the half-open case the ladder closes.
+     */
+    private meshLinkedIds(now = Date.now()): Set<string> {
+        let listed: string[];
+        try {
+            listed = Object.keys(this.room?.getPeers() ?? {});
+        } catch {
+            // A fake transport in a spec need not have `getPeers`.
+            listed = [];
+        }
+        const present = this._peers();
+        return new Set(listed.filter(id => {
+            const presence = present.get(id);
+            return !this.refusedPeers.has(id) && presence !== undefined && now - presence.lastSeen < BALANCE.partyPresenceStaleMs;
+        }));
+    }
+
+    /** Our open signaling relays, as `MeshLinksPayload.r`. */
+    private ownRelayMask(): number {
+        try {
+            return relayMask(this.relaySockets() ?? {}, PARTY_SIGNALING_RELAYS);
+        } catch {
+            return 0;
+        }
+    }
+
+    /**
+     * One mesh beat, on the ping tick (`party-mesh.ts`): tell our links who
+     * we are linked to when that changed or `partyMeshAnnounceMs` passed,
+     * then re-read the gaps and take the retry ladder's steps.
+     */
+    private meshTick(now: number): void {
+        if (!this.room) return;
+        const linked = this.meshLinkedIds(now);
+        const present = this._peers();
+        const members: MeshMember[] = [...linked].sort().map(id => {
+            const presence = present.get(id);
+            return { id, name: presence?.name ?? '', species: presence?.species ?? '', r: this.meshReports.get(id)?.relays ?? 0 };
+        }).filter(member => member.species !== '');
+        const relays = this.ownRelayMask();
+        const key = `${members.map(member => `${member.id}:${member.r}`).join(',')}|${relays}`;
+        if (linked.size > 0 && (key !== this.meshSentKey || now - this.meshSentAt >= BALANCE.partyMeshAnnounceMs)) {
+            this.meshSentKey = key;
+            this.meshSentAt = now;
+            this.sendMeshLinksAction?.({ v: 1, m: members, r: relays });
+        }
+        const gaps = this.refreshMeshGaps(now, linked);
+        const steps = this.meshTracker.update(
+            now,
+            gaps,
+            peerId => this.listedConnection(peerId) !== undefined,
+            peerId => this.selfId < peerId,
+        );
+        for (const step of steps) this.takeMeshStep(step, gaps, relays);
+    }
+
+    /** Re-read the gaps from the reports we hold, and publish them when they changed. */
+    private refreshMeshGaps(now: number, linked = this.meshLinkedIds(now)): MeshGap[] {
+        const gaps = findMeshGaps(this.selfId, linked, this.meshReports, now, BALANCE.partyMeshReportTtlMs);
+        const before = this._meshGaps();
+        const same = before.length === gaps.length && before.every((gap, i) => {
+            const next = gaps[i];
+            return gap.peerId === next.peerId && gap.name === next.name && gap.species === next.species
+                && gap.via.join(',') === next.via.join(',') && gap.relays === next.relays;
+        });
+        if (!same) this._meshGaps.set(gaps);
+        return gaps;
+    }
+
+    /** The connection Trystero lists for `peerId`, if any. */
+    private listedConnection(peerId: string): RTCPeerConnection | undefined {
+        try {
+            return this.room?.getPeers()[peerId];
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** Carry out one step of the mesh ladder, and log it. */
+    private takeMeshStep(step: MeshGapStep, gaps: readonly MeshGap[], ownRelays: number): void {
+        const gap = gaps.find(entry => entry.peerId === step.peerId);
+        const via = gap ? `via=${gap.via.length}` : '';
+        switch (step.kind) {
+            case 'open': {
+                const shared = gap && gap.relays !== 0 ? ` shared-relays=${relayCount(gap.relays & ownRelays)}` : '';
+                const listed = this.listedConnection(step.peerId) ? ' listed' : '';
+                this.eventLog.system('party', 'mesh-gap', { peer: step.peerId, detail: `open ${via}${shared}${listed}` });
+                return;
+            }
+            case 'wait':
+                this.eventLog.system('party', 'mesh-gap', { peer: step.peerId, detail: `wait ${step.attempt} ${via}` });
+                return;
+            case 'restart-ice': {
+                const connection = this.listedConnection(step.peerId);
+                this.eventLog.system('party', 'mesh-gap', { peer: step.peerId, detail: `restart-ice ${step.attempt}` });
+                void restartIceNow(connection).then(started => {
+                    if (!started) this.eventLog.system('party', 'mesh-gap', { peer: step.peerId, detail: 'restart-ice unavailable' });
+                });
+                return;
+            }
+            case 'reset-link': {
+                const room = this.room;
+                this.eventLog.system('party', 'mesh-gap', { peer: step.peerId, detail: `reset-link ${step.attempt}` });
+                if (room) this.closeListedPeer(room, step.peerId);
+                return;
+            }
+            case 'gave-up':
+                this.eventLog.system('party', 'mesh-gap', {
+                    peer: step.peerId, detail: `gave-up open=${Math.round(step.openMs / 1000)}s`,
+                });
+                return;
+            case 'healed':
+                this.eventLog.system('party', 'mesh-gap', {
+                    peer: step.peerId, detail: `healed open=${Math.round(step.openMs / 1000)}s attempts=${step.attempts}`,
+                });
+                return;
+        }
     }
 
     private validRttProbe(payload: unknown): payload is RttProbePayload {
@@ -3571,12 +3796,14 @@ export class PartySessionService {
                 this.save.getProfile(),
                 this.save.getLeader(),
             ]);
+            // Only a save that names a Town look pays for the second read.
+            const look = townLookIdOf(profile) ? (await this.save.getTownLook()).look ?? leader : leader;
             const rank = rankForRp(profile.rankPoints);
             this.townHp = this.rosterVitals(leader);
+            this.presenceLooks = { dungeon: presenceLookOf(leader), town: presenceLookOf(look) };
             this.localStatus = {
                 ...this.localStatus,
                 name: profile.teamName,
-                species: leader?.species ?? 'Unknown',
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
                 // The leader's own level. Only the dungeon pushes this on the
@@ -3586,12 +3813,12 @@ export class PartySessionService {
                 // Seal state travels with the identity (doc 28 §2); the team
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,
-                // The coat is identity too: a shiny made leader re-dresses
-                // every teammate's ghost of us through the same re-push.
-                shiny: leader?.shiny === true ? 1 : 0,
-                // So is the forme its own held stone shows in town.
-                tm: megaFormeFor(leader, 'held-stone')?.forme ?? '',
             };
+            // The body: species, coat (a shiny made leader re-dresses every
+            // teammate's ghost of us through the same re-push) and the forme
+            // its own held stone shows in town. The Town look's in town, the
+            // leader's in a dungeon; level, seal and HP stay the leader's.
+            applyPresenceLook(this.localStatus, this.presenceLooks);
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
             if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
@@ -3601,6 +3828,32 @@ export class PartySessionService {
             /* identity stays default */
         }
     }
+}
+
+/** The presence fields that draw a body: who, and in which coat. */
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'tm'>;
+
+/** The body for each side of the dungeon door. */
+interface PresenceLooks {
+    readonly dungeon: PresenceLook;
+    readonly town: PresenceLook;
+}
+
+/**
+ * Write the species and coat fields `status.location` calls for. A no-op
+ * until the identity has been read off the save (`looks` null).
+ */
+function applyPresenceLook(status: PresencePayload, looks: PresenceLooks | null | undefined): void {
+    if (!looks) return;
+    Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
+}
+
+function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
+    return {
+        species: entry?.species ?? 'Unknown',
+        shiny: entry?.shiny === true ? 1 : 0,
+        tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
+    };
 }
 
 /** Two presence records that would read the same on every screen. */

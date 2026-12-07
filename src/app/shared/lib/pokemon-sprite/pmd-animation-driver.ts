@@ -41,6 +41,14 @@ export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number, mod
     outdoorTints.get(sprite)?.setBaseTint(tint, mode);
 }
 
+/**
+ * How long an emote holds the body (`PMDAnimationDriver.playEmote`): a
+ * gesture's milliseconds, or `'until-moved'` for a row that keeps the body
+ * doing it, on repeat, until a walk or any other play ends it (a nap, a
+ * dance; `EmoteDef.anim.loop`).
+ */
+export type EmoteHold = number | 'until-moved';
+
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
     setAccessories?(ids: readonly string[]): string[];
@@ -78,7 +86,7 @@ export interface IDungeonAnimationDriver {
      * because a test double does not need it; `EmoteStage` falls back to
      * `playNamed` without it.
      */
-    playEmote?(animName: string, direction: Direction8, holdMs: number): void;
+    playEmote?(animName: string, direction: Direction8, hold: EmoteHold): void;
     /** End a held emote and rest; nothing when a walk or a play already ended it. */
     endEmote?(direction: Direction8): void;
     setDirection(direction: Direction8): void;
@@ -149,7 +157,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * An emote's animation being held (`playEmote`): `setIdle` leaves the
      * body in it. `loops` says whether it ends only by `endEmote` (a nap) or
      * also by finishing on its own (a nod); `until` is a backstop for an
-     * `endEmote` that never comes.
+     * `endEmote` that never comes, and Infinity for an emote held until the
+     * player moves, which no timer ends.
      */
     private emoteHold: { readonly loops: boolean; readonly until: number } | null = null;
     /**
@@ -775,9 +784,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * in the driver every body shares, rather than in each walker, means a
      * body added later cannot reintroduce the bug by idling on its own.
      *
-     * `holdMs` bounds the hold if `endEmote` never comes (the emote stage's
-     * timer belongs to a scene that may have shut down); the stage normally
-     * ends it on time.
+     * A number `hold` bounds the hold if `endEmote` never comes (the emote
+     * stage's timer belongs to a scene that may have shut down); the stage
+     * normally ends it on time. `'until-moved'` plays the animation on
+     * repeat, whether or not it loops on its own (a Dance does not), and
+     * holds it with no bound at all: the nap of 2026-12-06 that stood up by
+     * itself. Only a walk, another play or `endEmote` ends it.
      *
      * It plays EVERY frame of the gesture (`everyFrame`), one a step at worst,
      * however slow the device. The game clock runs in wall time at any frame
@@ -789,13 +801,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * emote is a message, so it is drawn, slowly if it must be; the stage's
      * hold still ends it on time.
      */
-    playEmote(animName: string, direction: Direction8, holdMs: number): void {
-        this.playOnce(animName, direction || this.currentDirection, { everyFrame: true });
+    playEmote(animName: string, direction: Direction8, hold: EmoteHold): void {
+        const untilMoved = hold === 'until-moved';
+        this.playOnce(animName, direction || this.currentDirection, { everyFrame: true, repeat: untilMoved });
         if (!this.spritesAlive()) return;
-        this.emoteHold = {
-            loops: isLoopingAnimation(animName),
-            until: Date.now() + holdMs + BALANCE.emoteHoldBackstopMs,
-        };
+        this.emoteHold = untilMoved
+            ? { loops: true, until: Infinity }
+            : { loops: isLoopingAnimation(animName), until: Date.now() + hold + BALANCE.emoteHoldBackstopMs };
     }
 
     /** End a held emote and rest. Nothing when a walk or another play already ended it. */
@@ -830,7 +842,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * the completion is sent anyway, a frame later. Without that, a sprite
      * with no art was a player who could never act again.
      */
-    private playOnce(animName: string, direction: Direction8, opts: { everyFrame?: boolean } = {}): void {
+    private playOnce(
+        animName: string,
+        direction: Direction8,
+        opts: { everyFrame?: boolean; /** On repeat, whatever the animation's own looping. */ repeat?: boolean } = {},
+    ): void {
         // Any other play (a swing, a Hurt, the next emote) ends a held emote.
         this.emoteHold = null;
         if (!this.spritesAlive()) return;
@@ -849,10 +865,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         // `everyFrame` turns off Phaser's catch-up for this play only (each
         // play reads `skipMissedFrames` afresh, so the next one is back to
         // the animation's own): an emote's frames are drawn, one a step.
+        // `repeat` (an emote held until the player moves) loops either way.
         const play = (key: string) => {
-            const repeat = resolved === animName ? {} : { repeat: oneShot ? 0 : -1 };
+            const repeat = opts.repeat ? { repeat: -1 } : resolved === animName ? {} : { repeat: oneShot ? 0 : -1 };
             if (opts.everyFrame) return { key, ...repeat, skipMissedFrames: false };
-            return resolved === animName ? key : { key, ...repeat };
+            return resolved === animName && !opts.repeat ? key : { key, ...repeat };
         };
 
         let played = false;

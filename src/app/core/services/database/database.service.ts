@@ -44,10 +44,12 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
+import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
 interface QuizAnswer {
@@ -222,6 +224,17 @@ export interface PmdRosterEntry {
      * without nicknames until the contract carries the field.
      */
     nickname?: string;
+    /**
+     * Starred at Chansey (schema v13, owner 2026-12-06): sorts first in the
+     * box under every sort and fills the Favorites tab. `true` or absent,
+     * never `false` (`SaveService.setFavorite` deletes the key to unstar).
+     *
+     * Meant to travel with the cloud save (owner), and waiting on the
+     * contract for it: until `PmdRosterEntrySchema` declares `favorite`, a
+     * cloud push strips it and a cloud restore arrives unstarred, the same
+     * as `nickname` today.
+     */
+    favorite?: true;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -662,12 +675,15 @@ export interface PmdTownRecords {
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
-     * follow the day.
+     * follow the day. Its `buyback` field is what the player sold each
+     * counter today, read with `shopBuybackOf` (`shop-buyback.ts`); it
+     * carries its own day.
      */
     shopRefreshes?: {
         dateUtc: string;
         counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>>;
         food?: FoodRestockRecord;
+        buyback?: ShopBuybackRecord;
     };
     /**
      * What each Kecleon counter has sold today, per refresh roll — so closing
@@ -765,7 +781,7 @@ export interface PmdHome {
     updatedAt?: string;
 }
 
-interface DatabaseCollections {
+export interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
     pmdProfile: RxCollection<PmdProfile>;
@@ -1127,6 +1143,15 @@ export class DatabaseService {
      */
     readonly openFailure = this._openFailure.asReadonly();
 
+    private readonly _levelCapRepair = signal<LevelCapRepair | null>(null);
+    /**
+     * What this boot's open brought down to `MAX_LEVEL`, or null before the
+     * open (or when the repair failed). `SyncService.uploadRepairsAtOpen`
+     * reads it to mark a mended save dirty, so the save that could not
+     * upload goes up.
+     */
+    readonly levelCapRepair = this._levelCapRepair.asReadonly();
+
     private readonly _recreated = signal(false);
     /**
      * True once `recreate()` has thrown the local save away this session.
@@ -1179,6 +1204,10 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            // Before `ready`, so nothing reads the save first: a Pokémon
+            // above level 100 fails the save contract and stops the whole
+            // save uploading (level-cap-repair.ts).
+            await this.repairLevelCap(database);
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
@@ -1205,6 +1234,29 @@ export class DatabaseService {
                 });
             this._openFailure.set(failure);
             return false;
+        }
+    }
+
+    /**
+     * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
+     * A repair that fails is reported and the open goes on: a save that will
+     * not upload is still a save to play, and a `ready` that never came is not.
+     */
+    private async repairLevelCap(database: MyDatabase): Promise<void> {
+        try {
+            const repair = await repairLevelsOverCap(database.collections);
+            this._levelCapRepair.set(repair);
+            if (repairedAny(repair)) {
+                this.logger.info('Brought Pokémon above the level cap down to it:', repair);
+                this.crashReports.captureDegradation(
+                    LEVEL_CAP_REPAIR_REPORT.where,
+                    LEVEL_CAP_REPAIR_REPORT.message,
+                    { roster: String(repair.roster), pit_copies: String(repair.pitCopies) },
+                    'info',
+                );
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('database/level-cap-repair')(error);
         }
     }
 

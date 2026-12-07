@@ -9,13 +9,17 @@ export interface StageSetPoint {
 }
 
 /**
- * A cinematic's framing: where the pivot goes, and optionally the distance
- * and the stop (an index into `stops`, clamped to them) it shows it from.
- * Whatever it leaves out stays the player's.
+ * A cinematic's framing: where the pivot goes, and optionally the distance,
+ * the stop (an index into `stops`, clamped to them) and the pitch it shows
+ * it from. The pitch only ever rises: it is clamped to
+ * `STAGE_SET_MIN_CINEMATIC_PITCH`..the config's `pitch`, so a cutscene can
+ * look down on its cast from higher than the player's framing but never
+ * from lower. Whatever it leaves out stays the player's.
  */
 export interface StageSetCinematic extends StageSetPoint {
     readonly dist?: number;
     readonly stop?: number;
+    readonly pitch?: number;
 }
 
 export interface StageSetCameraOptions {
@@ -32,6 +36,15 @@ export interface StageSetCameraOptions {
 const RELEASE_SETTLE = 1e-3;
 
 /**
+ * The steepest pitch a cinematic may ask for (radians from straight down).
+ * A cinematic only ever raises the camera over the player's `pitch`; this
+ * keeps it short of straight down, where the orbit's look-at has no
+ * horizon to roll by and the set's cards stand edge-on. Here rather than in
+ * the config module, which this file's lazy chunk imports by name.
+ */
+export const STAGE_SET_MIN_CINEMATIC_PITCH = 0.3;
+
+/**
  * The camera of a stage set (ticket #3303, step 4): a diorama seen from the
  * front, which the player may lean round a little but never walk behind.
  * No three.js and no DOM — like `Home3dStageCamera`, it is plain numbers.
@@ -41,7 +54,8 @@ const RELEASE_SETTLE = 1e-3;
  *
  * ## What moves
  *
- * - **The pitch** never does: `pitch`, always.
+ * - **The pitch** never moves for the player: `pitch`, always. Only a
+ *   cinematic may raise it (a smaller polar), and the release eases it back.
  * - **The azimuth** sits on one of `stops`. `turn(±1)` goes to the next stop
  *   and stops at the ends; there is no wrap. The constructor refuses a stop
  *   past ±π/4, and the pose only ever eases between stops, so the far side
@@ -51,8 +65,8 @@ const RELEASE_SETTLE = 1e-3;
  * - **The pivot** follows the target `step` is handed, once it leaves the
  *   dead zone, eased at `damping`.
  *
- * A `cinematic` takes over the pivot, and the distance and stop when it
- * names them, until `release()`; the camera then eases back to the
+ * A `cinematic` takes over the pivot, and the distance, stop and pitch when
+ * it names them, until `release()`; the camera then eases back to the
  * player's framing. Input during a cinematic still moves the player's goal,
  * which is where the release lands.
  *
@@ -195,7 +209,7 @@ export class StageSetCamera {
 
     /**
      * Frame `goal` until `release()`: the pivot eases there, and to its
-     * distance and stop when it gives them. A second call re-aims the one
+     * distance, stop and pitch when it gives them. A second call re-aims the one
      * cinematic; the release still goes back to where the first one began.
      */
     cinematic(goal: StageSetCinematic): void {
@@ -206,14 +220,16 @@ export class StageSetCamera {
             z: goal.z,
             dist: goal.dist !== undefined && Number.isFinite(goal.dist) ? this.clampDistance(goal.dist) : undefined,
             stop: goal.stop !== undefined && Number.isFinite(goal.stop) ? this.clampStop(Math.round(goal.stop)) : undefined,
+            // Never lower than the player's: the config's pitch wins over the floor.
+            pitch: goal.pitch !== undefined && Number.isFinite(goal.pitch) ? Math.min(this.config.pitch, Math.max(STAGE_SET_MIN_CINEMATIC_PITCH, goal.pitch)) : undefined,
         };
         this.releasing = false;
         this.aim();
     }
 
     /**
-     * Hand the camera back: the pose eases to the player's stop and
-     * distance, and the pivot to the follow target (or, with none, to where
+     * Hand the camera back: the pose eases to the player's stop, distance
+     * and pitch, and the pivot to the follow target (or, with none, to where
      * it stood when the cinematic began).
      */
     release(): void {
@@ -255,6 +271,7 @@ export class StageSetCamera {
 
         this.stepTurn(dt);
         this.pose.dist += (this.effectiveDist() - this.pose.dist) * k;
+        this.pose.polar += ((this.scripted?.pitch ?? this.config.pitch) - this.pose.polar) * k;
 
         if (this.scripted) {
             this.easePivot(this.scripted, k);
@@ -334,8 +351,9 @@ function validateConfig(config: StageSetCameraConfig): void {
     const { stops } = config;
     if (stops.length === 0) throw new RangeError('StageSetCamera: no azimuth stops');
     stops.forEach((stop, i) => {
+        // Past ±π/4 the camera would show the set's unpainted far side.
         if (!Number.isFinite(stop) || Math.abs(stop) > STAGE_SET_MAX_AZIMUTH) {
-            throw new RangeError(`StageSetCamera: stop ${stop} is outside ±π/4, which would show the set's far side`);
+            throw new RangeError(`StageSetCamera: stop ${stop} is past ±π/4`);
         }
         if (i > 0 && stop <= stops[i - 1]) throw new RangeError('StageSetCamera: stops must ascend');
     });

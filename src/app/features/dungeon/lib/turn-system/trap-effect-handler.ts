@@ -1,4 +1,4 @@
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { ITEM_CONFIGS, ItemCategory } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
@@ -19,6 +19,15 @@ import { who } from './log-ref';
 
 /** Item a Grimy Trap turns whatever it grabbed into. */
 const GRIMY_FOOD_ITEM = 'grimy_food';
+
+/**
+ * What a Grimy Trap may spoil: food only (Apples, Gummis, the Meal Box).
+ * EoS: "No seed, berry, or drink may be affected by Grimy Trap." Without
+ * this a +5 belly berry became +30 belly Grimy Food, a trap that paid.
+ */
+export function grimyCanSpoil(itemKey: string): boolean {
+    return ITEM_CONFIGS[itemKey]?.category === ItemCategory.Food;
+}
 
 export interface TrapEffectResult {
     skipTurn?: boolean;
@@ -144,7 +153,11 @@ export class TrapEffectHandler {
     }
 
     /**
-     * Grimy Trap: a bag item turns into Grimy Food. Only the leader carries a
+     * Grimy Trap: 1 to `BALANCE.grimyTrapMaxItems` FOOD items in the bag
+     * turn into Grimy Food, one unit each, each from a fresh random slot
+     * (`grimyCanSpoil`: never a seed, berry, drink or anything not food,
+     * as EoS). The count is rolled first, one seeded draw, and the trap
+     * stops early when the bag runs out of food. Only the leader carries a
      * bag, so an enemy that steps on one is simply unlucky about nothing.
      *
      * ## "unusable permanently" — what this model does and does not give you
@@ -175,13 +188,16 @@ export class TrapEffectHandler {
             context.addMessage(nothingHappened(entity));
             return {};
         }
-        const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM);
-        if (!spoiled) {
-            context.addMessage('dungeon.log.trap.nothing-to-spoil');
-            return {};
+        const count = 1 + randInt(BALANCE.grimyTrapMaxItems);
+        let spoiledAny = false;
+        for (let i = 0; i < count; i++) {
+            const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM, grimyCanSpoil);
+            if (!spoiled) break;
+            spoiledAny = true;
+            const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
+            context.addMessage('dungeon.log.trap.grimy', { item: name });
         }
-        const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
-        context.addMessage('dungeon.log.trap.grimy', { item: name });
+        if (!spoiledAny) context.addMessage('dungeon.log.trap.nothing-to-spoil');
         return {};
     }
 
@@ -331,11 +347,16 @@ export class TrapEffectHandler {
      * Trigger), or the Random Trap would be the back door to the corridor
      * that keeps refilling itself (owner 2026-12-02). Still exactly one
      * seeded draw either way.
+     *
+     * A wild stepper only gets here when `trapEnemiesSpring` let it spring
+     * the Random Trap itself, and then the list is never empty. Called
+     * straight for one with every wild flag off, nothing happens and nothing
+     * is drawn, rather than firing `undefined`.
      */
     random(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const choice = pick(
-            isEnemy(entity) ? RANDOM_TRAP_CHOICES.filter(enemySpringsTrap) : RANDOM_TRAP_CHOICES,
-        );
+        const choices = isEnemy(entity) ? RANDOM_TRAP_CHOICES.filter(enemySpringsTrap) : RANDOM_TRAP_CHOICES;
+        if (choices.length === 0) return {};
+        const choice = pick(choices);
         context.addMessage('dungeon.log.trap.random', { trap: indefiniteTrap(choice) });
         return this.applyTrapEffect(choice, entity, context);
     }
@@ -374,6 +395,16 @@ export class TrapEffectHandler {
                 name: who(entity),
                 item: indefiniteItem(droppedKey),
             });
+            // An ally's hand is a roster slot: the scene saves the emptied
+            // slot on `ITEM_TAKEN`, the event a take and an Item Master meal
+            // raise (`TurnEngine.useHeldItemIfNeeded`). Without it the roster
+            // entry still named the item, so the ally came back holding it on
+            // the next floor or reload while the copy on the floor could be
+            // picked up: a dupe (#5850, in-game report 2026-12-06). A mob's
+            // hand is no roster slot, and the leader dropped from the bag.
+            if (entity.isAlly && !entity.isPlayer) {
+                EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: entity.id, itemKey: droppedKey });
+            }
             // Unburden: empty hands, quicker feet. Held items only — the
             // leader shed a BAG item, and a bag is not what Unburden is about
             // (and the leader is still carrying the other nineteen things).

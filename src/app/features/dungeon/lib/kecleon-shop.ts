@@ -50,20 +50,22 @@ export function checkoutSheet(store: DungeonTurnStore): ShopCheckoutSheet {
         price: entry.price,
     }));
     const total = lines.reduce((sum, line) => sum + line.price, 0);
-    const money = store.runMoney();
+    // Run money AND the wallet brought in (owner 2026-12-06): a collapse
+    // takes both, so both pay.
+    const money = store.carriedMoney();
     return { lines, total, money, canPay: total > 0 && money >= total };
 }
 
 /**
- * Pay up: the debt leaves run money and the wares become genuinely yours.
+ * Pay up: the debt leaves run money, then the wallet, and the wares become
+ * genuinely yours.
  * Returns false (and changes nothing) when the party is short — the sheet's
  * `canPay` already knows, and this is the second check that makes the money
  * path safe to call from anywhere.
  */
 export function payShopDebt(store: DungeonTurnStore): boolean {
     const sheet = checkoutSheet(store);
-    if (!sheet.canPay) return false;
-    store.earnRunMoney(-sheet.total);
+    if (!sheet.canPay || !store.spendCarriedMoney(sheet.total)) return false;
     store.clearUnpaid();
     return true;
 }
@@ -129,8 +131,11 @@ function putBackEntry(
  * every Kecleon on the floor turns, and the scene is told to pour the wave
  * in and swap the BGM (`AppEvents.KECLEON_THEFT`).
  *
- * No-op when nothing is held or the brothers are already hostile — the
- * message is the loudest line in the log and it says itself once.
+ * No-op when nothing is held. When the brothers are already hostile (a
+ * struck shopkeeper) the held wares are still booked, but quietly: the
+ * message is the loudest line in the log and it says itself once. Before,
+ * a hostile shop booked nothing, so taking the wares and THEN striking
+ * Kecleon carried them off the floor at no rank cost (#chat 2026-12-06).
  */
 export function commitShopTheft(
     store: DungeonTurnStore,
@@ -138,7 +143,11 @@ export function commitShopTheft(
 ): boolean {
     // `?.` — this runs on every stairs step, and spec harnesses hand the
     // tile handler partial store stubs (see tile-interaction-handler).
-    if ((store.unpaidItems?.() ?? []).length === 0 || store.shopHostile?.()) return false;
+    if ((store.unpaidItems?.() ?? []).length === 0) return false;
+    if (store.shopHostile?.()) {
+        store.commitShopTheft();
+        return false;
+    }
     const value = store.commitShopTheft();
     addMessage('dungeon.log.shop.thief');
     EventBus.emit(AppEvents.KECLEON_THEFT, { value });

@@ -419,6 +419,24 @@ describe('issue report', () => {
         expect(summary.attempts[1]).toMatchObject({ endedAt: null, sockets: null, turn: null });
     });
 
+    it('tags the four facts every party report shares, from the newest attempt (turnReportTags)', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({ ...input, attempts: attempts() });
+        const tags = issueReportTags(summary);
+        // The newest attempt is the create, before any TURN fetch.
+        expect(tags).toMatchObject({ party_role: 'host', account: 'unknown' });
+        // Offered is the room's TURN (the `turn` tag); used is the worst route.
+        expect(tags['turn_offered']).toBe(tags['turn']);
+        expect(tags['turn_used']).toBe(tags['route.worst'] === 'relayed' ? 'yes' : tags['route.worst'] === 'none' ? 'none' : 'no');
+
+        const joinedSummary = buildIssueReportSummary({ ...input, attempts: attempts().slice(0, 1) });
+        const joined = issueReportTags({ ...joinedSummary, connectivity: { ...joinedSummary.connectivity, account: 'signed-out' } });
+        // A guest on a guest TURN set (owner 2026-12-06): signed out, TURN in the room all the same.
+        expect(joined).toMatchObject({ party_role: 'guest', account: 'signed-out' });
+        const none = issueReportTags(buildIssueReportSummary({ ...input, attempts: [] }));
+        expect(none).toMatchObject({ party_role: 'unknown', account: 'unknown' });
+    });
+
     it('keeps members, anonymous attempts and pooled offers apart', () => {
         const [ended, current] = exportJoinAttempts(attempts());
         expect(ended.connections.map(c => [c.label, c.role, c.peer])).toEqual([

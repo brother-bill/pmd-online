@@ -71,12 +71,14 @@ export type TutorialTipId =
     | 'coop'
     | 'journal'
     | 'enemy-near'
-    | 'facing';
+    | 'facing'
+    | 'wait';
 
 /**
  * The coach emits these ids; each maps to one partner line. A tip that
  * names a control has one line per input device instead, each taking the
- * control's glyph as `{{button}}` (`tutorialTipLine` picks the row).
+ * control's glyph as `{{button}}` (`tutorialTipLine` picks the row); the
+ * wait tip names two, Sprint as `{{sprint}}` and the attack as `{{attack}}`.
  */
 export const TUTORIAL_TIPS = {
     turns: 'story.act1.tutorial.tips.turns',
@@ -91,5 +93,10 @@ export const TUTORIAL_TIPS = {
         keyboard: 'story.act1.tutorial.tips.facing.keyboard',
         gamepad: 'story.act1.tutorial.tips.facing.gamepad',
         touch: 'story.act1.tutorial.tips.facing.touch',
+    },
+    wait: {
+        keyboard: 'story.act1.tutorial.tips.wait.keyboard',
+        gamepad: 'story.act1.tutorial.tips.wait.gamepad',
+        touch: 'story.act1.tutorial.tips.wait.touch',
     },
 } as const satisfies Record<TutorialTipId, string | Readonly<Record<InputDevice, string>>>;

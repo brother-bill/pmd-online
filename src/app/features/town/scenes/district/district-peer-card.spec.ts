@@ -792,7 +792,8 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         const gate = { held: false, opened: new Promise<void>(resolve => { release = resolve; }) };
         const getLeader = vi.fn(async () => {
             if (gate.held) await gate.opened;
-            return { ...LEADER, ...saved };
+            const leader = { ...LEADER, ...saved };
+            return { leader, look: leader };
         });
         Object.assign(h.scene.player, {
             currentPokemonId: '0133',
@@ -800,7 +801,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
             switchPokemon: vi.fn(async () => undefined),
         });
         Object.assign(h.scene, {
-            save: { getLeader },
+            save: { getTownLook: getLeader },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             applyLeaderAppearance: async (leader: unknown) => { h.scene.leader = leader; },
         });

@@ -1,5 +1,6 @@
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
+import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
@@ -1154,6 +1155,49 @@ export class SaveService {
         return roster.find(r => r.partySlot === 0);
     }
 
+    /**
+     * The leader, and the Pokémon the town draws the player as (the Town
+     * look, `./town-look.ts`). Every town walker and the presence a party
+     * sees in town read `look`; dungeons, the seal, the level and the stats
+     * read `leader`. `look` falls back to the leader whenever the setting
+     * names nobody on the roster.
+     */
+    async getTownLook(): Promise<TownLook> {
+        const [profile, leader] = await Promise.all([this.getProfile(), this.getLeader()]);
+        const id = townLookIdOf(profile);
+        if (!id || id === leader?.id) return { leader, look: leader };
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        return { leader, look: doc ? (doc.toJSON() as PmdRosterEntry) : leader };
+    }
+
+    /**
+     * Pick the Town look at Chansey, or clear it (null: the town draws the
+     * leader again, whoever leads). The leader itself may be picked, which
+     * keeps its look in town after another Pokémon takes the lead. False,
+     * writing nothing, when the id is not on the roster. The caller
+     * re-announces presence and marks the save dirty, as the leader swap does.
+     */
+    async setTownLook(rosterId: string | null): Promise<boolean> {
+        const target = rosterId;
+        if (target !== null) {
+            const collections = await this.db.collections();
+            if (!(await collections.pmdRoster.findOne(target).exec())) return false;
+        }
+        await this.mutateProfile(current => {
+            const settings = { ...(current.settings ?? {}) };
+            if (target === null) {
+                if (!(TOWN_LOOK_SETTING in settings)) return { patch: {}, result: null };
+                delete settings[TOWN_LOOK_SETTING];
+            } else {
+                if (settings[TOWN_LOOK_SETTING] === target) return { patch: {}, result: null };
+                settings[TOWN_LOOK_SETTING] = target;
+            }
+            return { patch: { settings }, result: null };
+        });
+        return true;
+    }
+
     /** How many Pokémon this player owns — the cap meter's numerator. */
     async getRosterCount(): Promise<number> {
         const collections = await this.db.collections();
@@ -1454,7 +1498,9 @@ export class SaveService {
      * become a stranger the moment the mint landed.
      *
      * Returns the entry under its new id, or null when it had already gone
-     * (freed while the mint was in flight — the release call settles it).
+     * (freed while the mint was in flight — the release call settles it), or
+     * when another roster entry already holds the register's id: two entries
+     * never share one id, and the one already holding it keeps it.
      *
      * `expect`, when given, is asked about the entry as it is read here and
      * a false answer seals nothing (null again): a wild recruit's grant seals
@@ -1472,6 +1518,11 @@ export class SaveService {
         if (!doc) return null;
         const current = doc.toJSON() as PmdRosterEntry;
         if (expect && !expect(current)) return null;
+        // The register's id is already ANOTHER entry's (a retake answered
+        // with the hero's row). Re-keying this one onto it would remove it
+        // and then fail the insert, losing the Pokémon; this one is not that
+        // row's, so it stays as it is, unsealed.
+        if (serverId !== localId && (await collections.pmdRoster.findOne(serverId).exec())) return null;
         const next: PmdRosterEntry = {
             ...current,
             id: serverId,
@@ -1490,6 +1541,10 @@ export class SaveService {
                     const settings = { ...current.settings, [accessorySettingsKey(serverId)]: current.settings[oldKey] };
                     delete settings[oldKey];
                     patch.settings = settings;
+                }
+                // The Town look names a roster id too, and follows its row.
+                if (townLookIdOf(current) === localId) {
+                    patch.settings = { ...(patch.settings ?? current.settings), [TOWN_LOOK_SETTING]: serverId };
                 }
                 if (current.heroRosterId === localId) patch.heroRosterId = serverId;
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
@@ -1746,6 +1801,25 @@ export class SaveService {
             return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
         });
         return check;
+    }
+
+    /**
+     * Star one of the team's Pokémon at Chansey, or take the star off (schema
+     * v13). Starring writes `favorite: true`; unstarring DELETES the key, so
+     * the box's favorites-first sort only ever sees `true` or nothing. False
+     * when the member is not on the roster. The caller marks the save dirty
+     * for sync, as every roster write does.
+     */
+    async setFavorite(id: string, favorite: boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        await doc.incrementalModify(current => {
+            const { favorite: _former, ...rest } = current;
+            return favorite ? { ...rest, favorite: true as const } : rest;
+        });
+        return true;
     }
 
     /**

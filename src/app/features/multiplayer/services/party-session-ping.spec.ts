@@ -7,6 +7,8 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { BALANCE } from '../../../shared/config/balance.config';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { buildPartyStatusRows } from '../lib/party-status';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 type Handler = (payload: unknown, context: { peerId: string }) => void;
 
@@ -122,6 +124,7 @@ describe('party status — ping lifecycle, membership and HP replication', () =>
         vi.useFakeTimers({ now: 1_000_000 });
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
+import { EnterClaimService } from '../../../core/services/input/enter-claim.service';
 import { HubWorldPlayer } from '../../../core/scenes/hub-props/HubWorldPlayer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
@@ -81,6 +82,7 @@ async function stage(initial: string[] = ['Idle', 'Dance', 'Sit']) {
         ghostMirrorSources: new Map(), accessoryIds: [], cones: [],
         scene: { isActive: () => true },
         rhythm: { active: () => false, closeDiscovery: vi.fn() },
+        enterClaim: new EnterClaimService(),
         nameplate: vi.fn(), playDance: vi.fn(),
     });
     Object.assign(fake.scene.add, {
@@ -246,7 +248,7 @@ describe('club actors use intended frames within one visit', () => {
         const create = vi.fn((_kind: unknown, args: ConstructorParameters<typeof HubWorldPlayer>) =>
             TestBed.runInInjectionContext(() => new HubWorldPlayer(...args)));
         Object.assign(scene, {
-            save: { getLeader: () => Promise.resolve({ id: 'leader', dexNo: 25 }) },
+            save: { getTownLook: () => Promise.resolve({ look: { id: 'leader', dexNo: 25 } }) },
             bindWardrobe: () => Promise.resolve(),
             injectableService: { createInjectableClass: create },
         });
@@ -330,7 +332,7 @@ describe('club actors use intended frames within one visit', () => {
         const status = vi.fn();
         let wardrobe!: (ids: string[]) => void;
         Object.assign(scene, {
-            save: { getLeader: () => leader.promise }, injectableService: { createInjectableClass: create },
+            save: { getTownLook: () => leader.promise.then(look => ({ look })) }, injectableService: { createInjectableClass: create },
             session: { updateLocalStatus: status },
             appearance: { bind: (_scene: unknown, _id: string, callback: typeof wardrobe) => { wardrobe = callback; return Promise.resolve(); } },
         });

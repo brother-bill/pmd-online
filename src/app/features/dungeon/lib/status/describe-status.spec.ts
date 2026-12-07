@@ -4,7 +4,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus } from '../turn-system/entity-types';
 import type { StatusType } from '../../../../shared/types/status';
-import { DEFAULT_PMD_STAT_STAGES, stageToMultiplier, unlockedIqSkills } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, statStageMultiplier, unlockedIqSkills } from '../../../../shared/lib/pokemon-data';
 import {
     BASE_STATS,
     STAGE_STATS,
@@ -24,7 +24,7 @@ import { BRICK_TOUGH_MAX_HP } from '../turn-system/iq-skills';
  *
  * Every assertion below compares a row against the SOURCE the engine reads,
  * never against a literal copied out of it: `BALANCE.statusDot.burn`, the
- * item registry's own `held` block, `stageToMultiplier`. That is what makes
+ * item registry's own `held` block, `statStageMultiplier`. That is what makes
  * this suite fail when somebody retunes poison rather than when somebody
  * rewords a sentence.
  */
@@ -104,9 +104,9 @@ describe('describeStatus — stat stages', () => {
         const evasion = report.stages.find(row => row.stat === 'evasion')!;
 
         expect(atk).toMatchObject({ stage: 2, raw: raised, neutral: false });
-        expect(atk.multiplier).toBeCloseTo(stageToMultiplier(raised), 2);
+        expect(atk.multiplier).toBeCloseTo(statStageMultiplier('atk', raised), 2);
         expect(evasion).toMatchObject({ stage: -4, raw: dropped, neutral: false });
-        expect(evasion.multiplier).toBeCloseTo(stageToMultiplier(dropped), 2);
+        expect(evasion.multiplier).toBeCloseTo(statStageMultiplier('evasion', dropped), 2);
         expect(report.stagesChanged).toBe(true);
     });
 
@@ -161,6 +161,12 @@ describe('describeStatus — held item', () => {
                 amount: getItemDef('power_band')!.held!.atk,
             },
         });
+    });
+
+    it("words the Joy Ribbon's EXP as equal to the damage, never as '+1 XP' (#chat 2026-12-04)", () => {
+        expect(getItemDef('joy_ribbon')!.held!.xpFromDamage).toBe(1);
+        const row = only(describeStatus(subject({ heldItem: 'joy_ribbon' })), 'item');
+        expect(row.effect).toEqual({ key: 'story.status.item.xp' });
     });
 
     it('gives a status band ONE row per status it blocks', () => {

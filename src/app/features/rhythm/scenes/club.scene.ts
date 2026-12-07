@@ -58,6 +58,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { EnterClaimService } from '../../../core/services/input/enter-claim.service';
 import { MusicService } from '../../../core/services/music/music.service';
 import { RhythmEffectsService } from '../services/rhythm-effects.service';
 import { RhythmService } from '../services/rhythm.service';
@@ -459,6 +460,8 @@ export class ClubScene extends BaseScene {
     /** Mute & hide (doc 50 §10.3): a muted stranger is not drawn on the floor. */
     private readonly chat = inject(ChatService);
     private readonly hubMenu = inject(HubMenuService);
+    /** Enter is ours only while a walk-up is in range; chat's the rest of the time. */
+    private readonly enterClaim = inject(EnterClaimService);
     /** Says an emote performed on this floor to a screen reader (`mountSceneChat`'s `announce`). */
     private readonly announcer = inject(LiveAnnouncer);
     private readonly run = inject(DungeonRunService);
@@ -661,6 +664,9 @@ export class ClubScene extends BaseScene {
         // selector they replaced is GONE, because A/D are now the walker's.
         this.input.keyboard?.on('keydown-E', () => void this.activate());
         this.input.keyboard?.on('keydown-SPACE', () => void this.activate());
+        // Enter too, but only at a walk-up: away from one it opens chat, as
+        // everywhere else (player report 2026-12-06). `updatePrompts` holds
+        // the claim the chat widget reads, so the two never both act.
         this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
         // No Escape here: it opens the town menu in this room as in every
         // other (owner 2026-12-01, one menu key for the game). The doorway
@@ -806,7 +812,7 @@ export class ClubScene extends BaseScene {
         this.palette = [];
         this.paintedStep = -1;
         this.targets = [];
-        this.nearestTarget = null;
+        this.setNearestTarget(null);
         this.interactPrompt = null;
         this.clickWalkState?.cancel();
         this.hideClickMarker();
@@ -1344,7 +1350,9 @@ export class ClubScene extends BaseScene {
      */
     private async buildPlayer(): Promise<void> {
         const visit = this.clubVisitId;
-        const leader = await this.save.getLeader();
+        // The Stadium is town: the body is the Town look (the leader unless
+        // one was picked at Chansey), and so is the wardrobe it wears.
+        const leader = (await this.save.getTownLook()).look;
         if (!this.visitActive(visit)) return;
 
         // Before the sheet, not after it: the wardrobe is a local profile read
@@ -2204,7 +2212,7 @@ export class ClubScene extends BaseScene {
 
         const sprite = this.player?.sprite;
         if (active || !sprite) {
-            this.nearestTarget = null;
+            this.setNearestTarget(null);
             if (prompt.visible) prompt.setVisible(false);
             return;
         }
@@ -2215,7 +2223,7 @@ export class ClubScene extends BaseScene {
             BALANCE.walkUpPromptRadiusPx * CLUB_WALK.scale,
             this.targets,
         );
-        this.nearestTarget = nearest;
+        this.setNearestTarget(nearest);
         if (!nearest) {
             if (prompt.visible) prompt.setVisible(false);
             return;
@@ -2251,6 +2259,16 @@ export class ClubScene extends BaseScene {
         if (text === this.starLobbyText) return;
         this.starLobbyText = text;
         label.setText(text).setVisible(text !== '');
+    }
+
+    /**
+     * The walk-up in range, and with it the Enter claim (`EnterClaimService`):
+     * held while there is something to use, so the chat widget leaves the
+     * press to `activate`, and let go otherwise, so Enter opens chat.
+     */
+    private setNearestTarget(target: ClubTarget | null): void {
+        this.nearestTarget = target;
+        this.enterClaim.set(this, target !== null);
     }
 
     private async activate(): Promise<void> {

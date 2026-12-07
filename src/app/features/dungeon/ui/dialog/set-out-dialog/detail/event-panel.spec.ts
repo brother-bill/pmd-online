@@ -98,7 +98,7 @@ describe('raidEventPanel', () => {
 
 describe('jirachiEventPanel', () => {
     const panel = (over: Partial<Parameters<typeof jirachiEventPanel>[0]> = {}) =>
-        jirachiEventPanel({ t, clock: NEW_YORK, played: 3, length: 7, waiting: 'tomorrow', skyTowerDone: true, ...over });
+        jirachiEventPanel({ t, clock: NEW_YORK, played: 3, length: 7, waiting: 'tomorrow', clearBringsForward: false, skyTowerDone: true, ...over });
 
     it('explains the week: what, why seven days, what you get, what ends it', () => {
         const p = panel();
@@ -114,22 +114,51 @@ describe('jirachiEventPanel', () => {
         expect(p.wiki.section).toBe(EVENTS_WIKI_SECTION);
     });
 
-    it('with today played: the next day at the next rollover, the last day four rollovers on', () => {
-        const [next, last] = panel().timers;
-        expect(next).toMatchObject({ key: 'next-day', label: 'Day 4 starts in', iso: '2026-11-06T07:00:00.000Z', value: '15h 30m', at: 'Fri 2:00 AM' });
-        expect(last).toMatchObject({ key: 'last-day', label: 'Day 7, at the earliest, in', iso: '2026-11-09T07:00:00.000Z', value: '3d 15h 30m' });
+    it('says how a day comes: the next game day or a full clear, and the Lantern Festival only on the game day (#5705)', () => {
+        const text = panel().paragraphs.join(' ');
+        expect(text).toContain('next game day, or sooner, once you clear a dungeon all the way through');
+        expect(text).toContain('Day 4, the Lantern Festival, always waits for the next game day');
+        expect(text).toContain('one clear brings only the next day forward');
+        expect(text).not.toContain('one per game day');
     });
 
-    it('with the next day due now: says where it plays, and the last day one rollover sooner', () => {
+    it('with today played and no clear that would help: the next day at the next rollover, nothing sooner', () => {
+        const p = panel();
+        expect(p.timers).toEqual([
+            {
+                key: 'next-day',
+                label: 'Day 4 starts in',
+                iso: '2026-11-06T07:00:00.000Z',
+                value: '15h 30m',
+                at: 'Fri 2:00 AM',
+                note: null,
+            },
+        ]);
+    });
+
+    it('with a full clear able to bring it forward: the countdown says so', () => {
+        const [next] = panel({ played: 4, clearBringsForward: true }).timers;
+        expect(next).toMatchObject({ key: 'next-day', label: 'Day 5 starts in', iso: '2026-11-06T07:00:00.000Z' });
+        expect(next.note).toBe('Or sooner, once you clear a dungeon all the way through.');
+        expect(panel({ played: 4, clearBringsForward: false }).timers[0].note).toBeNull();
+    });
+
+    it('no countdown to the last day: clears can bring days forward, so a calendar end would overstate the wait', () => {
+        for (const over of [{}, { clearBringsForward: true }, { waiting: null }, { played: 1, waiting: null }]) {
+            expect(panel(over).timers.map(x => x.key)).not.toContain('last-day');
+        }
+        expect(panel({ waiting: null }).timers).toEqual([]);
+    });
+
+    it('with the next day due now: says where it plays, the Landing for day 4', () => {
         const p = panel({ waiting: null });
         expect(p.notes).toEqual(['Day 4 is ready now: head to the pond at the Landing.']);
-        expect(p.timers.map(x => x.key)).toEqual(['last-day']);
-        expect(p.timers[0].iso).toBe('2026-11-08T07:00:00.000Z');
+        expect(p.timers).toEqual([]);
         expect(panel({ played: 2, waiting: null }).notes[0]).toBe('Day 3 is ready now: visit Pokémon Square.');
         expect(panel({ played: 6, waiting: null }).notes[0]).toBe('Day 7 is ready now: walk Jirachi home through Wish Cave.');
     });
 
-    it('on the last day, one countdown, not the same one twice', () => {
+    it('on the last day, one countdown', () => {
         expect(panel({ played: 6 }).timers.map(x => x.key)).toEqual(['next-day']);
         expect(panel({ played: 6, waiting: null }).timers).toEqual([]);
     });

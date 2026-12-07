@@ -186,7 +186,7 @@ describe('a Golden Seed through the real engine', () => {
             expect.objectContaining({ forgot: 'Supersonic', move: 'Wrap' }),
         );
         // The new slot arrived unlinked, as an XP level's does.
-        expect(engine.playerMoveLinks).toEqual([false, false, false]);
+        expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 
     it('ends with the moves the same levels earned by experience would have taught', async () => {
@@ -215,7 +215,7 @@ describe('a Golden Seed through the real engine', () => {
 
         expect(body.stats.level).toBe(12);
         expect(body.moves).toEqual([...START_MOVES, 'Acid']);
-        expect(engine.playerMoveLinks).toEqual([false, false, false]);
+        expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 });
 
@@ -277,5 +277,58 @@ describe('who an item level teaches', () => {
         for (const item of raising) {
             expect(item.throwable?.applyEffectOnHit, item.id).toBeFalsy();
         }
+    });
+});
+
+// ─── under the first-clear cap: banked levels teach their moves too ───
+
+/**
+ * A Tentacool whose REAL level is `real`, fighting capped at `cap` (doc 02
+ * §3.1): the body's stats and level are the cap's, the XP the real one's.
+ * Until 2026-12-07 a level banked this way taught nothing, and its moves
+ * waited for the relearner in town at its price (Discord pass dec7).
+ */
+function cappedTentacool(real: number, cap: number): DungeonEntity {
+    const body = tentacool(cap);
+    body.stats.xp = xpForLevel(real);
+    body.stats.levelCap = cap;
+    return body;
+}
+
+describe('a capped body learns the moves of the levels it banks', () => {
+    it('a Golden Seed: five banked levels, the same moves as uncapped, the body still at the cap', async () => {
+        const capped = cappedTentacool(17, 15);
+        const free = tentacool(17);
+        const cappedRun = makeEngine(capped, 'Supersonic');
+        const freeRun = makeEngine(free, 'Supersonic');
+
+        await itemHandler('golden_seed').useItem('golden_seed', capped, cappedRun.engine);
+        await itemHandler('golden_seed').useItem('golden_seed', free, freeRun.engine);
+
+        expect(capped.stats.level).toBe(15);
+        expect(capped.stats.levelCap).toBe(15);
+        expect(capped.moves).toEqual(['Poison Sting', 'Wrap', 'Constrict', 'Bubble Beam']);
+        expect(capped.moves).toEqual(free.moves);
+        expect(cappedRun.asked).toEqual(['Wrap']);
+    });
+
+    it('experience: crossing a banked level offers its move', async () => {
+        const body = cappedTentacool(18, 15);
+        const { engine, store } = makeEngine(body, null);
+
+        for (let i = 0; i < 500 && (body.stats.xp ?? 0) < xpForLevel(19); i++) {
+            await engine.awardSharedExperience({ speciesName: 'Tentacruel', level: 40 }, 1);
+        }
+
+        expect(body.stats.level).toBe(15);
+        expect(body.moves).toContain('Bubble Beam');
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.exp.level-up-banked',
+            expect.objectContaining({ level: 19 }),
+        );
+        expect(store.addMessage).toHaveBeenCalledWith(
+            'dungeon.log.move.learned',
+            expect.objectContaining({ move: 'Bubble Beam' }),
+        );
     });
 });

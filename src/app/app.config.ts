@@ -20,6 +20,7 @@ import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shell/pmd-sound-fx.provider';
 import { provideAmbience } from './core/services/ambience/ambience.providers';
+import { provideAudioSettings } from './core/services/audio-settings/audio-settings.providers';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
@@ -54,6 +55,7 @@ import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-de
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
+import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
@@ -135,6 +137,8 @@ export const appConfig: ApplicationConfig = {
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
+        // The quick mute's other half: silent while the page is hidden, when the player asked for it (`AudioSettingsService.start`).
+        provideAudioSettings(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
@@ -178,6 +182,8 @@ export const appConfig: ApplicationConfig = {
         provideArrivalMoves(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
+        // The wallet a dungeon run can spend from (owner 2026-12-06).
+        provideCarriedWallet(),
         provideRunRest(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
         provideAllyOrdersSave(),

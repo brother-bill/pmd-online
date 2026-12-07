@@ -125,7 +125,7 @@ Drenched Bluff and Mt. Bristle. A Lv 5 team meets them in both games.
 | 1st dungeon floors | Beach Cave B1F-B4F: Lv 1-2 | Tiny Woods: 2 / 4 / 6 | 1 / 2 / 2 |
 | 1st boss | Koffing Lv 6 (27 HP) + Zubat Lv 3 (15 HP) | Bidoof ×2, Lv 8 | Bidoof ×2, Lv 6 |
 | 2nd dungeon floors | Drenched Bluff B1F-B6F: Lv 3-5 | Frosty Forest: 4 / 5 / 6 / 8 | 3 / 4 / 4 / 5 |
-| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 9, 2.25× (owner 2026-12-06; 1.67× was too soft) |
+| 2nd boss | none | Articuno Lv 9, 4.5× HP with a partner | Lv 7, 2.25× (owner: 1.67× was too soft on 2026-12-06; Lv 9 → 7 on 2026-12-07) |
 | 3rd dungeon floors | Mt. Bristle B1F-B9F: Lv 5-9 | Mt. Thunder: 5 / 6 / 7 / 8 / 9 | unchanged |
 | 3rd boss | Drowzee Lv 12, 100 HP (1.67× a wild one) | Zapdos Lv 10, 4.5× | Lv 10, 2.25× (owner 2026-12-06) |
 
@@ -180,11 +180,18 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   about the receiver damps it. Before, the yield was BST² ÷ 1500 with the
   mainline receiver scaling, and allies got half.
 - **Enemy levels.** Tiny Woods and Frosty Forest sit on Beach Cave's and
-  Drenched Bluff's levels, and Tiny Woods' boss on Koffing's
-  (`openingFloorLevelEase`, `openingBossLevelEase`).
+  Drenched Bluff's levels, Tiny Woods' boss on Koffing's, and Frosty
+  Forest's Articuno at the team's own Lv 7 (`openingFloorLevelEase`,
+  `openingBossLevelEase`; the Articuno step is the recheck's, below).
 - **Opening boss walls.** Frosty Forest's and Mt. Thunder's bosses face a
   leader and partner at 2.25×, not 4.5× (`openingBossHpScale` 0.5; EoS's
   Drowzee is 1.67×, which the owner found too soft for a legendary).
+- **Half EXP for regular attacks alone** (owner 2026-12-07,
+  `BALANCE.regularOnlyExpScale`). A foe whose every point of damage came
+  from regular attacks pays half the award. A move that landed on it at
+  any point (a status move too), Struggle, a thrown item, a trap or a
+  status tick keeps the award whole, even with a regular attack as the
+  last blow. Doc 03 §5 has the ledger, doc 10 §2.2 the party's half.
 
 ### Departures kept, and why
 
@@ -213,13 +220,68 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   species pay more than Beach Cave's four (about 38 base on average against
   12). That is why the opening is faster than EoS's before the ×0.4.
 - **EoS halves the award for a foe defeated without a move**, and ×1.5 for
-  a few flagged foes. The award path does not yet know how the last blow
-  landed, so every kill pays the full award.
+  a few flagged foes. Ours halves only for a foe regular attacks alone
+  hurt (above): the owner keeps a thrown item, a trap or a tick at the
+  whole award. The ×1.5 foes are not carried over.
 - **Legendary bosses in the second and third dungeons** come from doc 02's
-  dex-order boss map, the owner's design. Their wall is cut to EoS's
-  opening size, but a Lv 9 Articuno still beats most solo teams in the sim
-  (11% clear). The level gap is EoS's own (Drowzee stands two levels over
-  the team), and the species is not.
+  dex-order boss map, the owner's design. Their wall is cut below the main
+  quest's 4.5×. A Lv 9 Articuno still beat most solo teams in the sim (5%
+  clear at 2.25×), so it now stands at the team's level, not EoS's two
+  over ("Recheck after the deploy" below). EoS's gap is for Drowzee's
+  stats, not a legendary's. Zapdos keeps Lv 10, two over the team.
+
+### Recheck after the deploy (2026-12-07)
+
+The Discord pass of 2026-12-07 (#5821, item 8) still called Tiny Woods and
+Frosty Forest brutal. Both posts went up before #2381 was live, so the
+owner asked for the same measure again on the build that ships (#2381,
+#2394's 2.25× legendary wall, the combat changes since). The opening sim
+was run on `main` at 48e179663, 3 seeds a pair, every fifth partner
+(`OPENING_SIM_RUNS=3 OPENING_SIM_PARTNER_STEP=5 pnpm sim:opening`, with
+`OPENING_SIM_LEVEL` for the Frosty Forest rows).
+
+**Tiny Woods needs nothing.** Floors Lv 1 / 2 / 2, the Bidoof pair Lv 6:
+
+| | solo, tutorial played | solo, skipped | solo, skipped, no items | party of 2, played | party of 2, skipped |
+|---|---|---|---|---|---|
+| clear | 100% | 98% | 96% | 100% | 99% |
+| leader Lv after a clear | 7.0 | 7.0 | 7.0 | 7.0 | 6.8 |
+
+The few losses are the boss floor. No run died on a regular floor.
+
+**Frosty Forest's floors need nothing; its boss is the wall.** From Lv 7
+(where a Tiny Woods clear leaves the team) with the tutorial's bag, at most
+6% of runs end on floors 1-4. Everything else ends on Articuno (Lv 9, 2.25×
+with a partner, its EoS kit: Gust, Powder Snow, Mist). Clear rates, with
+each lever moved alone (a what-if is a temporary edit to `BALANCE`, not
+shipped):
+
+| Frosty Forest | solo, tutorial played | party of 2, played | solo, skipped |
+|---|---|---|---|
+| as shipped, team Lv 7 | 5% | 36% | 0% |
+| as shipped, team Lv 8 | 33% | 80% | 4% |
+| as shipped, team Lv 9 | 55% | 95% | 8% |
+| Articuno at 1.67× (#2381's scale), team Lv 7 | 17% | 64% | 2% |
+| Articuno Lv 8, team Lv 7 | 12% | 58% | 0% |
+| Articuno Lv 7, team Lv 7 | 38% | 83% | 4% |
+| Articuno Lv 6, team Lv 7 | 59% | 92% | 14% |
+
+The HP multiplier is the weaker lever, because the fight is lost on
+Articuno's bulk and not its HP. A traced Lv 7 Charmander's super-effective
+Ember does 4-5 to a Lv 9 Articuno (Sp. Def 125) and Scratch does 2, against
+81 HP. Room-wide Powder Snow takes the partner in two turns and the leader
+in about five. Even at 1× (36 HP) that is nine Embers against five turns.
+Drowzee, the boss EoS puts two levels over the team, has a base stat total
+of 328 against Articuno's 580. Two levels over the team is EoS's gap, and
+a legendary's stats on top of it is not.
+
+**What changed (owner 2026-12-07).** Articuno stands at Lv 7, the level a
+Tiny Woods clear leaves the team at (`openingBossLevelEase['frosty-forest']`
+2), and keeps the 2.25× HP wall with a partner. In the sim that is a 38%
+clear solo and 83% as a party of two, from Lv 7 with the tutorial's bag. A
+team that loses and comes back a level higher meets an Articuno below it.
+The gate's recommended level reads the same `dungeonBossLevel`, so it moved
+with it. Tiny Woods, Frosty Forest's floors and Mt. Thunder are unchanged.
 
 ## Damage audit 2026-12-06
 
@@ -282,12 +344,54 @@ screens and floor conditions.
 | 9 | Enemy tuning | ×0.9, ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
 | 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
 | 11 | Critical hit | 12% for every move (+15 Super Luck, +15 Sharp Shooter, +15 Type-Advantage Master), ×1.5, Sniper ×2; ignores the attacker's drops and the defender's raises | All said, with "every move has the same chance" | Per-move rate, ×1.5, Sniper ×2; stages are not touched | Multiplier: match. Rate: DEPARTURE (said). Stage rule: DEPARTURE kept from the main-series calc (`pmdStageFactors`), said. |
-| 12 | Stat stages | The EoS table, as a factor on the damage | Said | The same kind of table, on A, D and P inside the formula, so +2 is not ×1.25 damage | DEPARTURE, follows from row 1. |
+| 12 | Stat stages | EoS's offensive table as a factor on the damage: the attacking stage read straight (+10 ×1.85, −10 ×0.5), the defending stage read from the other end and divided out (−10 ×1.85 through, +10 halves). Before 2026-12-07 a table that was not EoS's (+10 ×2.25, −10 ×0.25), so +10 Attack into −10 Defense was ×9 | Said | `OFFENSIVE_STAT_STAGE_MULTIPLIERS` (×0.5 to ×473/256) on A and P, `DEFENSIVE_STAT_STAGE_MULTIPLIERS` (×7/256 to ×844/256) on D, inside the formula | DEPARTURE, follows from row 1, measured (below). |
 | 13 | Stat items, vitamins | `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | DEPARTURE, follows from row 1. |
-| 14 | Abilities | The calc's own, in main-series form (Huge Power Atk ×2 on every hit, Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper: match. The rest: DEPARTURE, each said in its line. |
-| 15 | A suppressed ability | Gastro Acid hands the calc no ability, and `@smogon/calc` then fills in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | BUG. A suppressed Wooloo still halves contact hits with Fluffy. Only suppression reaches it: for each of 733 species, the ability the calc holds is otherwise one of its own. |
+| 14 | Abilities | The calc's own, in main-series form (Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Huge/Pure Power ×1.5 on a physical hit when the resolver's 33% roll lands (since 2026-12-07; it was the calc's ×2 on every hit), Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper, Huge/Pure Power: match. The rest: DEPARTURE, each said in its line. |
+| 15 | A suppressed ability | A caller that names the body's abilities and has none for the calc hands it the dex's "No Ability" (`calcAbilityFor`), since 2026-12-07. Before, `@smogon/calc` filled in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | Match (was BUG: a suppressed Wooloo kept Fluffy, and a Mega Mawile would have kept the calc's Huge Power once this file applied it). |
 | 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | No burn term in `CalcDamage` (whether a caller passes one in its `damage_mult` was not traced) | To confirm. |
 | 17 | Weather, screens | Sun, rain and sand through the calc; fog and cloudy here; screens ×0.5 | Said | In the type step; cloudy and fog; screens ×0.5 | Match as far as doc 17 audited; not re-audited here. |
+
+### Stat stages against EoS's formula (row 12, 2026-12-07)
+
+The Discord pass of 2026-12-04 reported stacked buffs and debuffs one-shotting
+everything (Belly Drum Azumarill, Mega Mawile). Three terms stacked
+multiplicatively here: a stage table that was not EoS's (+10 ×2.25, and
+−10 Defense ÷0.25, so ×4 through), and the calc's main-series Huge Power, ×2
+on every physical hit. The worst stack was ×18.
+
+EoS's two stage tables (pret/pmd-sky `asm/overlay_10_rodata_022C490C.s`,
+pmdsky-debug's names) cannot be lifted onto this formula as they stand. The
+defensive one is ×7/256 at −10, and EoS's Defense only subtracts half of
+itself from a sum, so ×0.03 Defense gives about ×2 damage there and would
+give ×37 here. What each table does to EoS's damage was measured instead,
+EoS's formula on main-series stats at IV 31 (Lv 5–100, power 0 and 10,
+the attacker's base stat at or above the defender's: 50/50 to 150/100; where
+the defender's dwarfs it, EoS's numbers run far past these), with a
+throwaway script:
+
+| Stage | Attack in EoS | Table here | Defense in EoS | Mirror here |
+|---|---|---|---|---|
+| +1 | ×1.22–1.29 | ×1.2 | ×0.69–0.85 | ×0.8 |
+| +2 | ×1.33–1.43 | ×1.3 | ×0.14–0.70 | ×0.7 |
+| +4 | ×1.55–1.72 | ×1.5 | ×0.01–0.46 | ×0.63 |
+| +10 | ×1.9–2.4 | ×1.85 | about 1 damage | ×0.5 |
+| −1 | ×0.71–0.77 | ×0.8 | ×1.15–1.32 | ×1.2 |
+| −4 | ×0.46–0.59 | ×0.63 | ×1.35–1.74 | ×1.5 |
+| −10 | ×0.27–0.44 | ×0.5 | ×1.5–2.4 | ×1.85 |
+
+So an Attack stage is EoS's offensive table read straight, and a Defense
+stage the same table read from the other end (`defenseStageMultiplier`). A
++10 attacker into a −10 defender is ×3.4, where EoS gives ×2.4–3.9. Raised
+Defense is the one departure: EoS walls a Pokémon at +4 (about 1 damage on an
+even match-up), and this game does not follow it there. A ratio of EoS's
+formula per hit was tried and dropped: on these stats it is unstable (×300 to
+a defender whose stat dwarfs the attacker's, ×0.27 from +2 Defense).
+
+Huge Power and Pure Power are EoS's rule now: ×1.5 on a physical hit when a
+33-in-100 roll lands, drawn by the resolver for a holder's physical hit
+only. With the roll, the worst stack is ×5.1. Belly Drum (Attack to stage
+20) and the stage caps (0–20) were already EoS's and are unchanged; a stat
+move's step count was held to EoS's on 2026-12-05.
 
 ### The Tiny Woods gap
 

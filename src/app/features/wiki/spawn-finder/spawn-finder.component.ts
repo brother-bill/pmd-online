@@ -4,7 +4,8 @@ import {
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DungeonSpawnRow, DungeonSpawns, SpawnIndex, SpeciesSpawns } from '../lib/spawn-index';
 import {
-    DEX_GENERATIONS, TIER_WORDS, floorsText, generationLabel, percentText, placeText, searchSpecies, speciesOfGeneration,
+    DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchSpecies,
+    speciesOfGeneration,
 } from '../lib/spawn-words';
 import { WikiSpawnIndexService } from './spawn-index.service';
 
@@ -26,11 +27,13 @@ interface DungeonViewRow {
     readonly species: SpeciesSpawns | undefined;
 }
 
-/** One Pokédex row: a species and where it lives, in words. */
+/** One Pokédex row: a species, where it lives and how it evolves, in words. */
 interface DexViewRow {
     readonly species: SpeciesSpawns;
     /** Each dungeon it lives in, then each other way in. */
     readonly places: readonly string[];
+    /** `evolutionShort`: what it evolves from, then into, and with what. */
+    readonly evolution: readonly string[];
 }
 
 /** One evolution relative and where it lives. */
@@ -138,7 +141,7 @@ export class WikiSpawnFinderComponent {
         const recruitable = this.recruitableOnly();
         return speciesOfGeneration(index, DEX_GENERATIONS[this.generation()])
             .filter(species => (!type || species.types.includes(type as never)) && (!recruitable || this.recruitableInWild(species)))
-            .map(species => ({ species, places: this.placesOf(species) }));
+            .map(species => ({ species, places: this.placesOf(species), evolution: evolutionShort(species) }));
     });
 
     /** One sentence for the live region: what is on screen now. */
@@ -236,6 +239,13 @@ export class WikiSpawnFinderComponent {
     /** `Dreepy → Drakloak at level 50; Drakloak → Dragapult at level 60`. */
     protected familyLine(species: SpeciesSpawns): string {
         return species.family?.steps.map(step => `${step.from} → ${step.to} ${step.condition}`).join('; ') ?? '';
+    }
+
+    /** `Linoone-Galar does not evolve into …`: the main-series evolutions the Luminous Spring does not offer. */
+    protected elsewhereLine(species: SpeciesSpawns): string {
+        const names = species.evolvesElsewhere;
+        const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+        return `${species.name} does not evolve into ${list} here yet: the Luminous Spring has no such evolution.`;
     }
 
     /** Every other member of its family, and where each one lives. */

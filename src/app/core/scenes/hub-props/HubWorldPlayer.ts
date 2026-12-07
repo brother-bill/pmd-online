@@ -20,6 +20,7 @@ import { fitWalkerBody } from '../../../shared/class/walker-body';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { turnWalkInput } from './walk-input-yaw';
 import type { WalkerSteer } from '../district-kit/click-walk';
+import { sceneAcceptsInput } from '../base/scene-input';
 
 export class HubWorldPlayer {
     private readonly diagnosticVisit?: number;
@@ -233,7 +234,7 @@ export class HubWorldPlayer {
         // Space for testing animations (never while a dialog owns input)
         const attackKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
         if (attackKey) this.lifetime.listen(attackKey, 'down', () => {
-            if (!this.isInitialized || this.inputLocked || this.isUiCaptured?.()) return;
+            if (!this.isInitialized || !this.takesInput()) return;
             this.playAttack();
         });
     }
@@ -274,6 +275,17 @@ export class HubWorldPlayer {
 
     /** Cutscenes freeze player control; the sprite stays visible. */
     public inputLocked = false;
+
+    /**
+     * Do the keys, the stick and a click walk move this walker now? Not
+     * while a cutscene holds it, a dialog owns input, or its scene is not
+     * ready for the player: still loading or already leaving (owner
+     * 2026-12-06, dec7: input is ignored until the new scene is ready, and
+     * the town froze for players who walked before it had loaded).
+     */
+    private takesInput(): boolean {
+        return !this.inputLocked && !this.isUiCaptured?.() && sceneAcceptsInput(this.scene);
+    }
 
     /**
      * How many world px this walker's body is drawn per texture px: both
@@ -358,7 +370,7 @@ export class HubWorldPlayer {
 
         this.steerSpeed = 0;
         this.lastPace = 0;
-        if (this.inputLocked || this.isUiCaptured?.()) {
+        if (!this.takesInput()) {
             this.autoWalk?.cancel();
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
             this.velocity.x = 0;

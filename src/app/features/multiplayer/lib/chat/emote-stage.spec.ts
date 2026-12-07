@@ -79,13 +79,31 @@ function harness(
     };
 }
 
+/** A stub body with `playEmote`/`endEmote`, every call logged in order. */
+function emoteBody(calls: string[], timers: Harness['timers'], opts: { reducedMotion?: boolean } = {}): EmoteStage {
+    return new EmoteStage({
+        driver: () => ({
+            facing: 'up-left',
+            playNamed: () => void calls.push('playNamed'),
+            setIdle: () => void calls.push('setIdle'),
+            playEmote: (anim, dir, hold) => void calls.push(`playEmote:${anim}:${dir}:${hold}`),
+            endEmote: dir => void calls.push(`endEmote:${dir}`),
+        }),
+        hasAnimation: () => true,
+        bubble: () => undefined,
+        delay: (ms, cb) => void timers.push({ ms, cb }),
+        reducedMotion: opts.reducedMotion,
+    });
+}
+
 describe('EmoteStage — anim (doc 23 §11.3)', () => {
     const dance = getEmoteDef('anim.dance')!;
+    const nod = getEmoteDef('anim.nod')!;
 
-    it('plays the row animation on a species that has it, then idles', () => {
+    it('plays a gesture on a species that has it, then idles', () => {
         const h = harness();
-        h.stage.perform('self', dance, 'Dance');
-        expect(h.played).toEqual([{ anim: 'Dance', direction: 'left' }]);
+        h.stage.perform('self', nod, 'Nod');
+        expect(h.played).toEqual([{ anim: 'Nod', direction: 'left' }]);
         expect(h.idled).toEqual([]);
         h.runTimers();
         expect(h.idled).toEqual(['left']);
@@ -98,14 +116,14 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
         expect(h.played).toEqual([{ anim: 'Rotate', direction: 'left' }]);
     });
 
-    it('holds for the BALANCE duration, and less under reduced motion', () => {
+    it('holds a gesture for the BALANCE duration, and less under reduced motion', () => {
         expect(harness().timers).toHaveLength(0);
         const normal = harness();
-        normal.stage.perform('self', dance, 'Dance');
+        normal.stage.perform('self', nod, 'Nod');
         expect(normal.timers[0].ms).toBe(BALANCE.emoteAnimHoldMs);
 
         const reduced = harness({ reducedMotion: true });
-        reduced.stage.perform('self', dance, 'Dance');
+        reduced.stage.perform('self', nod, 'Nod');
         expect(reduced.timers[0].ms).toBe(BALANCE.emoteAnimReducedMs);
         expect(BALANCE.emoteAnimReducedMs).toBeLessThan(BALANCE.emoteAnimHoldMs);
     });
@@ -134,33 +152,56 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
         expect(h.bubbles.map(b => b.text)).toEqual([getEmoteDef('anim.sit')!.glyph]);
     });
 
-    it('holds a rest (a looping animation such as the nap) longer than a gesture', () => {
+    it('plays a gesture through playEmote and ends it through endEmote when the body has them', () => {
+        const calls: string[] = [];
+        const timers: Harness['timers'] = [];
+        emoteBody(calls, timers).perform('self', nod, 'Nod');
+        timers.splice(0).forEach(t => t.cb());
+        // The body's own facing, not 'down', when it reports no `direction`.
+        expect(calls).toEqual([`playEmote:Nod:up-left:${BALANCE.emoteAnimHoldMs}`, 'endEmote:up-left']);
+    });
+
+    it('keeps a looping row going until the speaker moves: no timer ends it (owner 2026-12-06)', () => {
+        // "Nap emote ends by itself; stay asleep until you move." The body's
+        // own walk or next play ends the hold (`PMDAnimationDriver`), so the
+        // stage sets no timer at all.
+        for (const [id, anim] of [['anim.nap', 'Sleep'], ['anim.dance', 'Dance'], ['anim.spin', 'Rotate']]) {
+            const calls: string[] = [];
+            const timers: Harness['timers'] = [];
+            emoteBody(calls, timers).perform('self', getEmoteDef(id)!, id);
+            expect(calls, id).toEqual([`playEmote:${anim}:up-left:until-moved`]);
+            expect(timers, id).toEqual([]);
+        }
+    });
+
+    it("an older gesture's timer does not stand a newer looping emote up", () => {
+        const calls: string[] = [];
+        const timers: Harness['timers'] = [];
+        const stage = emoteBody(calls, timers);
+        stage.perform('self', nod, 'Nod');
+        stage.perform('self', getEmoteDef('anim.nap')!, 'Nap');
+        timers.splice(0).forEach(t => t.cb());
+        expect(calls).toEqual([`playEmote:Nod:up-left:${BALANCE.emoteAnimHoldMs}`, 'playEmote:Sleep:up-left:until-moved']);
+    });
+
+    it('holds a looping row one short beat under reduced motion, as any other', () => {
+        // An endless dance or spin is the motion the setting opts out of, on
+        // this screen, whoever performs it.
+        const calls: string[] = [];
+        const timers: Harness['timers'] = [];
+        emoteBody(calls, timers, { reducedMotion: true }).perform('self', dance, 'Dance');
+        timers.splice(0).forEach(t => t.cb());
+        expect(calls).toEqual([`playEmote:Dance:up-left:${BALANCE.emoteAnimReducedMs}`, 'endEmote:up-left']);
+    });
+
+    it('times a looping row like a gesture on a body that cannot hold one', () => {
+        // No `playEmote`: one bare play, which nothing would ever end.
         const h = harness();
         h.stage.perform('self', getEmoteDef('anim.nap')!, 'Nap');
         expect(h.played).toEqual([{ anim: 'Sleep', direction: 'left' }]);
-        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emoteAnimRestHoldMs]);
-        expect(BALANCE.emoteAnimRestHoldMs).toBeGreaterThan(BALANCE.emoteAnimHoldMs);
-    });
-
-    it('plays through playEmote and ends through endEmote when the body has them', () => {
-        const calls: string[] = [];
-        const timers: Harness['timers'] = [];
-        const stage = new EmoteStage({
-            driver: () => ({
-                facing: 'up-left',
-                playNamed: () => void calls.push('playNamed'),
-                setIdle: () => void calls.push('setIdle'),
-                playEmote: (anim, dir, hold) => void calls.push(`playEmote:${anim}:${dir}:${hold}`),
-                endEmote: dir => void calls.push(`endEmote:${dir}`),
-            }),
-            hasAnimation: () => true,
-            bubble: () => undefined,
-            delay: (ms, cb) => void timers.push({ ms, cb }),
-        });
-        stage.perform('self', dance, 'Dance');
-        timers.splice(0).forEach(t => t.cb());
-        // The body's own facing, not 'down', when it reports no `direction`.
-        expect(calls).toEqual([`playEmote:Dance:up-left:${BALANCE.emoteAnimHoldMs}`, 'endEmote:up-left']);
+        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emoteAnimHoldMs]);
+        h.runTimers();
+        expect(h.idled).toEqual(['left']);
     });
 
     it('fetches a sheet the body has not loaded before playing it, and only the newest emote plays', async () => {
@@ -201,7 +242,7 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
             bubble: (speakerId, text) => void bubbles.push({ speakerId, text }),
             delay: (ms, cb) => void timers.push({ ms, cb }),
         });
-        stage.perform('peer-1', dance, 'Dance');
+        stage.perform('peer-1', nod, 'Nod');
         present = false;
         expect(() => timers.splice(0).forEach(t => t.cb())).not.toThrow();
     });

@@ -94,7 +94,7 @@ import { fitHouseModel, plotPropColliders, scaleHouseModel, type PlotHouse } fro
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
-import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { activeGamepad, padButtonPressed, padDirection } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
@@ -344,6 +344,17 @@ const RESIDENT_WANDER_MS = 4200;
  * a number it cannot see.
  */
 const INTERIOR_DOOR_GUARD_MS = 400;
+
+/**
+ * Does this pad stand a seated leader up? Any button, or the stick (or
+ * d-pad) held past `padDirection`'s deadzone: the touch deck walks by its
+ * stick alone, so a stick that did nothing kept a phone player in the chair.
+ */
+export function padStandsUp(pad: Gamepad | null): boolean {
+    if (!pad) return false;
+    const { dx, dy } = padDirection(pad);
+    return pad.buttons.some(button => button.pressed) || dx !== 0 || dy !== 0;
+}
 
 /** A 3D tap's walk to the inner door (`roomWalkTap`): the one click walk that may go through it. */
 const INNER_DOOR_WALK_KEY = 'room-inner-door';
@@ -1737,8 +1748,12 @@ export class PlotScene extends DistrictScene {
             if (viewPressed && !prevPadView) this.toggle3dView();
             prevPadView = viewPressed;
             // Any face/d-pad press stands a seated leader up, the same way
-            // any key does — a pad player must not be stuck in a chair.
-            if (this.sitting && pad?.buttons.some(button => button.pressed)) {
+            // any key does — a pad player must not be stuck in a chair. So
+            // does the stick, past its deadzone: the touch deck's only way
+            // to walk is its stick, and a phone player sat down by a 3D tap
+            // on a chair, then put into 2D, pushed it and stayed seated
+            // (Discord pass 2026-12-06, "switching to 2D traps you").
+            if (this.sitting && padStandsUp(pad)) {
                 if (this.standUpOnInput()) {
                     prevPadInteract = true;
                     return;

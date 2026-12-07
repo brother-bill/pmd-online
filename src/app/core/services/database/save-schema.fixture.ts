@@ -155,13 +155,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRoster": {
-        "version": 12,
-        "fingerprint": "cd887554",
+        "version": 13,
+        "fingerprint": "e5f5ed9d",
         "previous": {
-            "version": 11,
-            "commit": "4eb8d04d",
+            "version": 12,
+            "commit": "6a407074",
             "schema": {
-                "version": 11,
+                "version": 12,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -285,6 +285,10 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     "quizNature": {
                         "type": "string",
                         "maxLength": 32
+                    },
+                    "nickname": {
+                        "type": "string",
+                        "maxLength": 10
                     }
                 },
                 "required": [

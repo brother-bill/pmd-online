@@ -410,6 +410,16 @@ describe('the team cures and heals', () => {
         expect(foe.stats.hp).toBe(1);
     });
 
+    it('Life Dew heals the user and its team in the room, never the foe in front (#chat 2026-12-05)', () => {
+        const { leader, ally, foe, context } = team();
+        foe.position = { x: 3, y: 2 };
+        for (const body of [leader, ally, foe]) body.stats.hp = 1;
+        cast(leader, 'Life Dew', context);
+        expect(leader.stats.hp).toBeGreaterThan(1);
+        expect(ally.stats.hp).toBeGreaterThan(1);
+        expect(foe.stats.hp).toBe(1);
+    });
+
     it('Swallow heals by the stocks it spends, and fails with none', () => {
         const { leader, context, messages } = team();
         leader.stats.maxHp = 500;
@@ -510,6 +520,26 @@ describe('the enemy AI and the team moves', () => {
         };
         expect(decide(true)).toBe('Refresh');
         expect(decide(false)).not.toBe('Refresh');
+    });
+
+    it('a partner casts Life Dew only when someone it reaches is hurt, never at the foe (#chat 2026-12-05)', () => {
+        const decide = (hurt: boolean, roll: number) => {
+            const { leader, ally, foe, context } = team();
+            // The partner faces a fresh, unafflicted foe: the situation that
+            // used to score Life Dew as a status move against it.
+            ally.position = { x: 2, y: 3 };
+            ally.direction = 'right';
+            foe.position = { x: 3, y: 3 };
+            foe.direction = 'left';
+            ally.moves = ['Tackle', 'Life Dew'];
+            if (hurt) leader.stats.hp = 1;
+            setGameplayRng(() => roll);
+            return EnemyAI.decide(ally, context).moveName;
+        };
+        for (const roll of [0, 0.25, 0.5, 0.75, 0.99]) {
+            expect(decide(false, roll), `roll ${roll}`).not.toBe('Life Dew');
+        }
+        expect([0, 0.25, 0.5, 0.75, 0.99].map(roll => decide(true, roll))).toContain('Life Dew');
     });
 });
 

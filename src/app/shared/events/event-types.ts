@@ -234,14 +234,15 @@ export interface EventMap {
     /**
      * A held item left its holder's hand in-dungeon: taken back into the bag
      * (ticket #3111, the mirror of `ITEM_GIVEN`), or used up by an Item
-     * Master ally (IQ). The scene persists the empty slot to the holder's
-     * roster entry. Without that the item would still be on the roster, and
+     * Master ally (IQ), or shaken loose onto the floor by a Trip Trap (an
+     * ally's hand; #5850). The scene persists the empty slot to the holder's
+     * roster entry (never in a dojo bout, whose entrants are copies). Without that the item would still be on the roster, and
      * every floor rebuild would hand it out again.
      */
     [AppEvents.ITEM_TAKEN]: {
         /** 'player' for the leader, otherwise the ally's roster id. */
         targetId: string;
-        /** The item that left the hand: into the bag, or eaten. */
+        /** The item that left the hand: into the bag, eaten, or dropped. */
         itemKey: string;
     };
     /**
@@ -316,18 +317,20 @@ export interface EventMap {
      */
     [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
     /**
-     * Flip the link between leader move slot `index` and the one after it
+     * Flip the link between move slot `index` and the one after it
      * (doc 30 §1.6). The engine owns the flags and re-validates the toggle —
      * a chain over `BALANCE.maxLinkedMoves` comes back refused — so this
-     * carries the gap and nothing else. Arranging links costs no turn.
+     * carries the gap, and `memberId`, the party member whose moves these
+     * are (absent: the leader). Arranging links costs no turn.
      */
-    [AppEvents.TOGGLE_MOVE_LINK]: { index: number };
+    [AppEvents.TOGGLE_MOVE_LINK]: { index: number; memberId?: string };
     /**
-     * Step leader move slot `index` one place up (-1) or down (+1), its
-     * linked chain with it (`moveSlot`). The engine owns the moveset, its PP
-     * and its links, and refuses a step off the end. Free, and no turn.
+     * Step move slot `index` of `memberId` (absent: the leader) one place up
+     * (-1) or down (+1), its linked chain with it (`moveSlot`). The engine
+     * owns the moveset, its PP and its links, and refuses a step off the
+     * end. Free, and no turn.
      */
-    [AppEvents.MOVE_MOVE_SLOT]: { index: number; step: -1 | 1 };
+    [AppEvents.MOVE_MOVE_SLOT]: { index: number; step: -1 | 1; memberId?: string };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
      *  Text is display-ready (filtered/translated); '' = glyph-only line.
      *
