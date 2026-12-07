@@ -490,6 +490,26 @@ describe('kecleon shop — thievery', () => {
         store.holdForPurchase({ itemKey: APPLE, count: 1, price: 40, from: { x: 3, y: 2 } });
         expect(commit()).toBe(false);
         expect(messages.filter(m => /Thief/.test(m))).toHaveLength(1);
+        // ...but the second ware is still booked.
+        expect(store.shopTheftValue()).toBe(80);
+    });
+
+    it('wares taken before the shopkeeper was struck are still stolen at the exit (#chat 2026-12-06)', () => {
+        const store = fakeStore();
+        const messages: string[] = [];
+        const emit = vi.spyOn(EventBus, 'emit');
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        // The assault: the scene turns the shop hostile, booking nothing itself.
+        store.setShopHostile(true);
+
+        expect(commitShopTheft(store as unknown as DungeonTurnStore, pushLog(messages))).toBe(false);
+
+        expect(store.shopTheftValue()).toBe(120);
+        expect(store.unpaidItems()).toHaveLength(0);
+        // Quietly: the shout and the posse already happened at the assault.
+        expect(messages).toHaveLength(0);
+        expect(emit).not.toHaveBeenCalledWith(AppEvents.KECLEON_THEFT, expect.anything());
+        emit.mockRestore();
     });
 
     it('taking the stairs with unpaid wares is the theft, before the floor turns', () => {
