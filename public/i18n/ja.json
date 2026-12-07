@@ -7962,6 +7962,7 @@
                         "typeless-stab": "タイプの ない わざには タイプいっちが つかない：×{{factor}} = {{value}}。",
                         "pinch": "とくせいで HPが すくないとき おなじ タイプの わざが 2ばい：×{{factor}} = {{value}}。",
                         "guts": "じょうたいいじょうの こんじょう：×{{factor}} = {{value}}。",
+                        "huge-power": "ちからもちか ヨガパワーが はつどう：×{{factor}} = {{value}}。",
                         "marvel-scale": "じょうたいいじょうの ふしぎなうろこ：×{{factor}} = {{value}}。",
                         "iron-fist": "パンチわざの てつのこぶし：×{{factor}} = {{value}}。",
                         "reckless": "はんどうわざの すてみ：×{{factor}} = {{value}}。",

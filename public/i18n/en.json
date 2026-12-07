@@ -9725,6 +9725,7 @@
                         "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
+                        "huge-power": "Huge Power or Pure Power lands on this hit: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
                         "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",

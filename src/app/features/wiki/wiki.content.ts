@@ -44,7 +44,7 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
-import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
@@ -85,12 +85,17 @@ export const TYPE_CHART: WikiTable = {
     ]),
 };
 
+/** A stage multiplier as the table prints it: two decimals at most. */
+const stageFactor = (factor: number): string => `×${Math.round(factor * 100) / 100}`;
+
 export const STAT_STAGES: WikiTable = {
     caption: 'Stat stages',
-    headings: ['Stage', 'Multiplier'],
+    headings: ['Stage', 'Attack, Sp. Atk', 'Defense, Sp. Def', 'Accuracy, evasion'],
     rows: Array.from({ length: 21 }, (_, stage) => [
         stage > 10 ? `+${stage - 10}` : String(stage - 10),
-        `×${stageToMultiplier(stage)}`,
+        stageFactor(offenseStageMultiplier(stage)),
+        stageFactor(defenseStageMultiplier(stage)),
+        stageFactor(stageToMultiplier(stage)),
     ]),
 };
 
@@ -111,14 +116,14 @@ export const DAMAGE_EXAMPLE = {
     /** `calculatePMDDamage(...).damage`. */
     range: [9, 12],
     critRange: [14, 18],
-    /** Special Attack at PMD stage 12 (+2): ×1.25 on the stage table, applied after the type swap. */
+    /** Special Attack at PMD stage 12 (+2): ×1.3 on the offensive stage table, applied after the type swap. */
     boostedStage: 12,
-    boostedRange: [12, 15],
+    boostedRange: [12, 16],
 } as const;
 
 const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) / 2;
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
-export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * stageToMultiplier(DAMAGE_EXAMPLE.boostedStage);
+export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
 
 // ─── Moves ───
@@ -1695,7 +1700,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The calculator gives ${DAMAGE_EXAMPLE.baseRange[0]}–${DAMAGE_EXAMPLE.baseRange[1]}, with STAB (×1.5) and Electric on Water (×${DAMAGE_EXAMPLE.mainlineFactor}) already in it.`,
                 `The middle is ${round2(EXAMPLE_MID)}. The PMD factor for Electric on Water is ×${DAMAGE_EXAMPLE.pmdFactor}, so: ${round2(EXAMPLE_MID)} × ${DAMAGE_EXAMPLE.pmdFactor} ÷ ${DAMAGE_EXAMPLE.mainlineFactor} = ${round2(EXAMPLE_ADJUSTED)}.`,
                 `The rolls run from ${round2(EXAMPLE_ADJUSTED)} × 0.875 = ${round2(EXAMPLE_ADJUSTED * 0.875)} to ${round2(EXAMPLE_ADJUSTED)} × 1.125 = ${round2(EXAMPLE_ADJUSTED * 1.125)}. Rounded down, the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}.`,
-                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${stageToMultiplier(DAMAGE_EXAMPLE.boostedStage)} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
+                `A critical hit does ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}. With ${DAMAGE_EXAMPLE.attacker}’s Sp. Atk two stages up, the stage table multiplies ${round2(EXAMPLE_ADJUSTED)} by ${round2(offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage))} to ${round2(EXAMPLE_BOOSTED)}, and the hit does ${DAMAGE_EXAMPLE.boostedRange[0]}–${DAMAGE_EXAMPLE.boostedRange[1]}.`,
             ] } },
             { title: 'The type chart', paragraphs: [
                 'For two defending types, multiply: two weaknesses make ×1.96. The whole chart is below.',
@@ -1710,11 +1715,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
             ] },
             { title: 'Stat stages', paragraphs: [
-                'Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Every stage up adds an eighth (+2 is ×1.25, +10 is ×2.25); drops bite harder (−4 is ×0.5, −10 is ×0.25).',
+                `Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Attack and Sp. Atk use Explorers of Sky’s own table: +2 is ${stageFactor(offenseStageMultiplier(12))}, +10 is ${stageFactor(offenseStageMultiplier(20))}, and −10 is ${stageFactor(offenseStageMultiplier(0))}. Defense and Sp. Def use the same table read from the other end, so a −10 Defense lets a hit through at ${stageFactor(1 / defenseStageMultiplier(0))} and +10 Defense halves it.`,
             ], more: { paragraphs: [
-                'Damage is multiplied by the attacker’s stage and divided by the defender’s, on this same table. A critical hit ignores the attacker’s drops and the defender’s raises.',
+                `Damage is multiplied by the attacker’s stage and divided by the defender’s, so the most stages can do to one hit is ${stageFactor(offenseStageMultiplier(20) / defenseStageMultiplier(0))}: a +10 attacker into a −10 defender. A critical hit ignores the attacker’s drops and the defender’s raises.`,
             ] }, table: STAT_STAGES,
-            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ×${stageToMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0))}, not ×2, and the most a stat can rise is ×${stageToMultiplier(20)}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ${stageFactor(offenseStageMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0)))}, not ×2, and the most Attack can rise is ${stageFactor(offenseStageMultiplier(20))}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1825,7 +1830,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
-                'Huge Power and Pure Power double the Attack a physical hit is worked out from. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.',
+                `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',

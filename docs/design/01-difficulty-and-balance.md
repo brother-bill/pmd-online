@@ -337,12 +337,54 @@ screens and floor conditions.
 | 9 | Enemy tuning | ×0.9, ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
 | 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
 | 11 | Critical hit | 12% for every move (+15 Super Luck, +15 Sharp Shooter, +15 Type-Advantage Master), ×1.5, Sniper ×2; ignores the attacker's drops and the defender's raises | All said, with "every move has the same chance" | Per-move rate, ×1.5, Sniper ×2; stages are not touched | Multiplier: match. Rate: DEPARTURE (said). Stage rule: DEPARTURE kept from the main-series calc (`pmdStageFactors`), said. |
-| 12 | Stat stages | The EoS table, as a factor on the damage | Said | The same kind of table, on A, D and P inside the formula, so +2 is not ×1.25 damage | DEPARTURE, follows from row 1. |
+| 12 | Stat stages | EoS's offensive table as a factor on the damage: the attacking stage read straight (+10 ×1.85, −10 ×0.5), the defending stage read from the other end and divided out (−10 ×1.85 through, +10 halves). Before 2026-12-07 a table that was not EoS's (+10 ×2.25, −10 ×0.25), so +10 Attack into −10 Defense was ×9 | Said | `OFFENSIVE_STAT_STAGE_MULTIPLIERS` (×0.5 to ×473/256) on A and P, `DEFENSIVE_STAT_STAGE_MULTIPLIERS` (×7/256 to ×844/256) on D, inside the formula | DEPARTURE, follows from row 1, measured (below). |
 | 13 | Stat items, vitamins | `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | DEPARTURE, follows from row 1. |
-| 14 | Abilities | The calc's own, in main-series form (Huge Power Atk ×2 on every hit, Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper: match. The rest: DEPARTURE, each said in its line. |
-| 15 | A suppressed ability | Gastro Acid hands the calc no ability, and `@smogon/calc` then fills in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | BUG. A suppressed Wooloo still halves contact hits with Fluffy. Only suppression reaches it: for each of 733 species, the ability the calc holds is otherwise one of its own. |
+| 14 | Abilities | The calc's own, in main-series form (Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Huge/Pure Power ×1.5 on a physical hit when the resolver's 33% roll lands (since 2026-12-07; it was the calc's ×2 on every hit), Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper, Huge/Pure Power: match. The rest: DEPARTURE, each said in its line. |
+| 15 | A suppressed ability | A caller that names the body's abilities and has none for the calc hands it the dex's "No Ability" (`calcAbilityFor`), since 2026-12-07. Before, `@smogon/calc` filled in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | Match (was BUG: a suppressed Wooloo kept Fluffy, and a Mega Mawile would have kept the calc's Huge Power once this file applied it). |
 | 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | No burn term in `CalcDamage` (whether a caller passes one in its `damage_mult` was not traced) | To confirm. |
 | 17 | Weather, screens | Sun, rain and sand through the calc; fog and cloudy here; screens ×0.5 | Said | In the type step; cloudy and fog; screens ×0.5 | Match as far as doc 17 audited; not re-audited here. |
+
+### Stat stages against EoS's formula (row 12, 2026-12-07)
+
+The Discord pass of 2026-12-04 reported stacked buffs and debuffs one-shotting
+everything (Belly Drum Azumarill, Mega Mawile). Three terms stacked
+multiplicatively here: a stage table that was not EoS's (+10 ×2.25, and
+−10 Defense ÷0.25, so ×4 through), and the calc's main-series Huge Power, ×2
+on every physical hit. The worst stack was ×18.
+
+EoS's two stage tables (pret/pmd-sky `asm/overlay_10_rodata_022C490C.s`,
+pmdsky-debug's names) cannot be lifted onto this formula as they stand. The
+defensive one is ×7/256 at −10, and EoS's Defense only subtracts half of
+itself from a sum, so ×0.03 Defense gives about ×2 damage there and would
+give ×37 here. What each table does to EoS's damage was measured instead,
+EoS's formula on main-series stats at IV 31 (Lv 5–100, power 0 and 10,
+the attacker's base stat at or above the defender's: 50/50 to 150/100; where
+the defender's dwarfs it, EoS's numbers run far past these), with a
+throwaway script:
+
+| Stage | Attack in EoS | Table here | Defense in EoS | Mirror here |
+|---|---|---|---|---|
+| +1 | ×1.22–1.29 | ×1.2 | ×0.69–0.85 | ×0.8 |
+| +2 | ×1.33–1.43 | ×1.3 | ×0.14–0.70 | ×0.7 |
+| +4 | ×1.55–1.72 | ×1.5 | ×0.01–0.46 | ×0.63 |
+| +10 | ×1.9–2.4 | ×1.85 | about 1 damage | ×0.5 |
+| −1 | ×0.71–0.77 | ×0.8 | ×1.15–1.32 | ×1.2 |
+| −4 | ×0.46–0.59 | ×0.63 | ×1.35–1.74 | ×1.5 |
+| −10 | ×0.27–0.44 | ×0.5 | ×1.5–2.4 | ×1.85 |
+
+So an Attack stage is EoS's offensive table read straight, and a Defense
+stage the same table read from the other end (`defenseStageMultiplier`). A
++10 attacker into a −10 defender is ×3.4, where EoS gives ×2.4–3.9. Raised
+Defense is the one departure: EoS walls a Pokémon at +4 (about 1 damage on an
+even match-up), and this game does not follow it there. A ratio of EoS's
+formula per hit was tried and dropped: on these stats it is unstable (×300 to
+a defender whose stat dwarfs the attacker's, ×0.27 from +2 Defense).
+
+Huge Power and Pure Power are EoS's rule now: ×1.5 on a physical hit when a
+33-in-100 roll lands, drawn by the resolver for a holder's physical hit
+only. With the roll, the worst stack is ×5.1. Belly Drum (Attack to stage
+20) and the stage caps (0–20) were already EoS's and are unchanged; a stat
+move's step count was held to EoS's on 2026-12-05.
 
 ### The Tiny Woods gap
 

@@ -7962,6 +7962,7 @@
                         "typeless-stab": "Un movimiento sin tipo no recibe la bonificación por mismo tipo: ×{{factor}} = {{value}}.",
                         "pinch": "Su habilidad duplica un movimiento de su tipo con pocos PS: ×{{factor}} = {{value}}.",
                         "guts": "Agallas con un problema de estado: ×{{factor}} = {{value}}.",
+                        "huge-power": "Potencia o Energía Pura se activa en este golpe: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Escama Especial con un problema de estado: ×{{factor}} = {{value}}.",
                         "iron-fist": "Puño Férreo con un puñetazo: ×{{factor}} = {{value}}.",
                         "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
