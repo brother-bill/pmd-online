@@ -203,6 +203,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
@@ -4465,6 +4466,10 @@ export class HubWorldScene extends DistrictScene {
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        // An all-clear code thaws the run back to `active` rather than
+        // leaving a job row to say so, wherever it is resumed from (this
+        // board or the gate): it comes back rested all the same.
+        rescued ||= thawedByAllClear(state);
         this.run.startRun(def, state.runSeed);
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a

@@ -119,7 +119,7 @@ import {
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
-import { applyResumedVitals } from '../lib/run-resume/resumed-vitals';
+import { applyResumedVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
 import type {
     EntityStats,
     GridPosition,
@@ -449,6 +449,7 @@ import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -697,6 +698,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
@@ -3240,8 +3242,11 @@ export class DungeonScene extends BaseScene {
                 // it back up where the park left it (doc 30 §1.3) — resting
                 // at turn 990 and coming back to a fresh 1000 would make the
                 // expedition board the way out of the wind.
-                this.turnsOnFloorCarry = resume.turnsOnFloor;
+                // …unless another team rescued it: then the clock starts
+                // again, or a team the wind felled is blown out on its
+                // first turn back (`resumedFloorClock`).
                 const rescued = resume.rescued === true;
+                this.turnsOnFloorCarry = resumedFloorClock(resume.turnsOnFloor, rescued);
                 this.pendingVitalsRestore = resume.party ? { party: resume.party, rescued } : null;
                 this.fillRescuedBelly = rescued;
                 // The rebuilt floor rolled its items from the seed again —
@@ -12057,19 +12062,23 @@ export class DungeonScene extends BaseScene {
         const seed = this.run.runSeed();
         const live = () => this.rescueVisit === visit && this.run.runSeed() === seed &&
             !!entry && this.activeMissions.includes(entry) && this.ownsMission(missionId);
-        const result = await this.rescue.complete(jobId);
+        // Through the confirmer, which keeps asking in the background when
+        // the board says it is too soon, so the rescued team is home about a
+        // minute after the claim whatever this rescuer does next.
+        const result = await this.rescueConfirm.confirm(jobId);
         if (!live() || !entry) return;
         if (result.kind === 'unavailable') {
             this.dungeonTurnStore.addMessage('dungeon.log.rescue.unavailable');
             return;
         }
         // The line said after "Rescue complete!" when the server has not
-        // confirmed it yet: the board's turn-in asks it again.
+        // confirmed it yet: the confirmer keeps asking, and the job is
+        // turned in for the rescuer back in town.
         let pendingNote: string | null = null;
         if (result.kind === 'refused') {
             // Under a minute after the claim (`rescue-too-soon`): the server
-            // keeps the claim, so the team is reached and the board's turn-in
-            // confirms it, a minute or more from now.
+            // keeps the claim, so the team is reached, and the confirmer's
+            // background retry confirms it a minute or so from now.
             if (result.code === 'rescue-too-soon') {
                 pendingNote = 'dungeon.log.rescue.too-soon';
             } else {
@@ -12094,6 +12103,10 @@ export class DungeonScene extends BaseScene {
                 }
                 if (outcome === 'reclaimed') {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
+                    // A fresh claim is too new to confirm: this starts the
+                    // confirmer's background retry for it.
+                    void this.rescueConfirm.confirm(jobId)
+                        .catch(this.crashReports.reportRejection('dungeon/rescue-reconfirm'));
                 } else {
                     this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'
                         ? 'dungeon.log.rescue.rescue-withdrawn'
