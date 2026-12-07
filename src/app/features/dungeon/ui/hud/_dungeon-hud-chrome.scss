@@ -40,14 +40,12 @@ $drop: 0 $drop-y 14px $drop-colour, inset 0 1px 0 rgba(255, 255, 255, 0.08);
 // value keeps a panel the same height in every language.
 $line-height: 1.2;
 
-// What a meter's fill can say. HP steps ok -> warn -> low; belly and EXP
-// (the leader block's bar toward the next level, doc 69 §3 [G]) are their own.
+// What a meter's fill can say. HP steps ok -> warn -> low; the belly has its own.
 $fill-tones: (
     ok: var(--dhud-hp-ok),
     warn: var(--dhud-hp-warn),
     low: var(--dhud-hp-low),
     belly: var(--dhud-belly),
-    exp: var(--dhud-exp),
 );
 
 // A panel of the family: the fill, the frame, the radius and the drop, and

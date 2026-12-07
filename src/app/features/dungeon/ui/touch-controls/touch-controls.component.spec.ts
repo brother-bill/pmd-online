@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -8,7 +9,16 @@ import { IssueReportInputService } from '../../../../core/services/report-shortc
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { enInstant } from '../../../../../testing/en-pack';
 import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
-import { applyStickDeadZone, STICK_DEAD_ZONE, TouchControlsComponent } from './touch-controls.component';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import {
+    NOTCH_VECTORS,
+    applyStickDeadZone,
+    snapStickToNotch,
+    stickNotch,
+    STICK_DEAD_ZONE,
+    TouchControlsComponent,
+} from './touch-controls.component';
 
 /** The zone's box in client px; jsdom has no layout, so it is stubbed. */
 const ZONE = { left: 0, top: 300, width: 200, height: 300 };
@@ -21,11 +31,14 @@ describe('TouchControlsComponent floating stick', () => {
     let base: HTMLElement;
     let canvas: HTMLCanvasElement;
     let virtualButtons: Map<number, boolean>;
+    const onFloor = signal(false);
 
     beforeEach(() => {
         virtualButtons = new Map();
+        onFloor.set(false);
         TestBed.configureTestingModule({
             providers: [
+                { provide: DungeonTurnStore, useValue: { dungeonActive: onFloor } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: IssueReportInputService, useValue: { open: () => true } },
                 {
@@ -175,6 +188,56 @@ describe('TouchControlsComponent floating stick', () => {
         } finally {
             release();
         }
+    });
+
+    describe('on a dungeon floor: eight notches (owner, dec7 review 2026-12-06)', () => {
+        const knob = () => root.querySelector<HTMLElement>('.stick-knob')!.style.transform;
+        const lit = () => [...root.querySelectorAll('.notch')].findIndex(n => n.classList.contains('on'));
+
+        it('draws no notch in town, where the stick stays analog', () => {
+            expect(root.querySelectorAll('.notch')).toHaveLength(0);
+            pointer('pointerdown', zone, 120, 420);
+            // 30° below the horizontal, most of the way out
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(axes().y).toBeGreaterThan(0);
+            expect(axes().y).toBeLessThan(axes().x);
+        });
+
+        it('draws the eight notches, decorative, and lights the one the stick sits on', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            const notches = root.querySelectorAll('.notch');
+            expect(notches).toHaveLength(8);
+            expect([...notches].every(n => n.getAttribute('aria-hidden') === 'true')).toBe(true);
+            expect(lit()).toBe(-1);
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(lit()).toBe(3); // down-right
+            pointer('pointerup', zone, 120, 420);
+            expect(lit()).toBe(-1);
+        });
+
+        it('feeds gameplay the notch: a thumb 30° off the horizontal steps diagonally, the knob on the notch', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
+            expect(axes().x).toBeCloseTo(Math.SQRT1_2);
+            expect(axes().y).toBeCloseTo(Math.SQRT1_2);
+            // The knob rides the 45° line at the finger's distance (40px).
+            const [x, y] = /translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(knob())!.slice(1).map(Number);
+            expect(x).toBeCloseTo(40 * Math.SQRT1_2);
+            expect(y).toBeCloseTo(40 * Math.SQRT1_2);
+        });
+
+        it('takes no step short of the engage point, though the thumb is past the dead zone', () => {
+            onFloor.set(true);
+            fixture.detectChanges();
+            pointer('pointerdown', zone, 120, 420);
+            pointer('pointermove', zone, 120 + 50 * (STICK_DEAD_ZONE + 0.1), 420);
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(lit()).toBe(-1);
+        });
     });
 
     it('puts Select (!) left of Start, as on a real controller, in reading and Tab order', () => {
@@ -373,5 +436,33 @@ describe('TouchControlsComponent START badge', () => {
         fixture.detectChanges();
         expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
         fixture.destroy();
+    });
+});
+
+describe('stickNotch / snapStickToNotch', () => {
+    it('numbers the notches from up, clockwise, as unit vectors', () => {
+        expect(NOTCH_VECTORS[0]).toEqual([0, -1]);
+        expect(NOTCH_VECTORS[2]).toEqual([1, 0]);
+        expect(NOTCH_VECTORS[4]).toEqual([0, 1]);
+        expect(NOTCH_VECTORS[6]).toEqual([-1, 0]);
+        for (const [x, y] of NOTCH_VECTORS) expect(Math.hypot(x, y)).toBeCloseTo(1);
+    });
+
+    it('splits the circle into eight equal 45° arcs', () => {
+        const at = (deg: number) => {
+            const rad = (deg * Math.PI) / 180;
+            return stickNotch(Math.sin(rad), -Math.cos(rad));
+        };
+        expect([0, 22, 23, 67, 68, 90, 180, 270, 337, 338].map(at)).toEqual([0, 0, 1, 1, 2, 2, 4, 6, 7, 0]);
+    });
+
+    it('is null below the engage point, and snaps to full tilt past it', () => {
+        const engage = BALANCE.touchStickNotchEngage;
+        expect(stickNotch(engage * 0.9, 0)).toBeNull();
+        expect(snapStickToNotch(engage * 0.9, 0)).toEqual([0, 0]);
+        expect(snapStickToNotch(engage, 0)).toEqual([1, 0]);
+        const [x, y] = snapStickToNotch(0.5, 0.3);
+        expect(x).toBeCloseTo(Math.SQRT1_2);
+        expect(y).toBeCloseTo(Math.SQRT1_2);
     });
 });

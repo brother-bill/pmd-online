@@ -28,7 +28,7 @@ import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.compone
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import { DUNGEON_REGISTRY, dungeonName } from '../../../../../shared/config/dungeon-registry';
-import { BOARD } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
@@ -118,6 +118,7 @@ import { GateThumbComponent } from './gate-thumb.component';
 import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
+import { detailScrollStep } from './detail-scroll';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -145,6 +146,9 @@ export type SetOutView = 'list' | 'map';
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
 /** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
 const PAD_VISIT = 'pmdSetOutVisit';
+/** The right stick pushed up or down: scroll the detail (Discord dec7). */
+const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
+const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -473,7 +477,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                          detail scrolls. A fade and a word, decorative (the
                          region is announced as scrollable by its directive). -->
                     @if (detailMore()) {
-                    <span class="more" aria-hidden="true">{{ t('set_out.detail.more') }} ▾</span>
+                    <span class="more" aria-hidden="true">{{ detailMoreText() }} ▾</span>
                     }
                 </app-pmd-scroll-shell>
             </div>
@@ -1538,6 +1542,15 @@ export class SetOutDialogComponent {
         return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
     });
 
+    /**
+     * The "More below" cue, and on a pad how to get there (Discord dec7:
+     * "nothing shows how"): the right stick (`bindDetailScrollPad`). Read at
+     * render so a language switch re-reads it.
+     */
+    protected detailMoreText(): string {
+        return this.t(this.inputDevice.device() === 'gamepad' ? 'set_out.detail.more_pad' : 'set_out.detail.more');
+    }
+
     protected readonly visitPadHint = computed(() =>
         this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
     );
@@ -1645,6 +1658,7 @@ export class SetOutDialogComponent {
 
         this.bindPlayTogetherPad();
         this.bindVisitPad();
+        this.bindDetailScrollPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
     }
@@ -1973,6 +1987,32 @@ export class SetOutDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             subscription.unsubscribe();
             pad.unregisterAction(PAD_VISIT);
+        });
+    }
+
+    /**
+     * The right stick scrolls the detail, up or down a line a step and
+     * repeating while held (`BALANCE.setOutDetailStickRepeat`), while this
+     * gate is what the pad drives (Discord dec7: a pad player could not read
+     * a quest's levels and drops below the fold). The cursor stays on the
+     * row being read; the triggers stay the list's page turn.
+     */
+    private bindDetailScrollPad(): void {
+        const pad = inject(LibGamepadService);
+        const repeat = BALANCE.setOutDetailStickRepeat;
+        pad.registerAction(PAD_DETAIL_UP, { gamepad: { stick: ['right-up'] }, repeat });
+        pad.registerAction(PAD_DETAIL_DOWN, { gamepad: { stick: ['right-down'] }, repeat });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            const direction = event.action === PAD_DETAIL_DOWN ? 1 : event.action === PAD_DETAIL_UP ? -1 : 0;
+            if (direction === 0 || !this.dialogs.drivesInput(this.host.nativeElement)) return;
+            const scroller = this.detailScroller()?.nativeElement;
+            if (scroller) detailScrollStep(scroller, direction);
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_DETAIL_UP);
+            pad.unregisterAction(PAD_DETAIL_DOWN);
         });
     }
 

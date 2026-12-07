@@ -71,7 +71,8 @@ describe('DungeonHudOverlayComponent', () => {
             'app-hud-divider',
             'app-dungeon-status-panel',
         ]);
-        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-floor-pill']);
+        // HP and Belly left of the floor pill (owner, dec7 review 2026-12-06).
+        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-vitals', 'app-dungeon-floor-pill']);
         expect(piecesIn(host, '.banner-slot')).toEqual(['app-dungeon-floor-banner']);
         expect(piecesIn(host, '.map-slot')).toEqual(['app-dungeon-minimap']);
         expect(piecesIn(host, '.requests-slot')).toEqual(['app-dungeon-mission-tracker']);

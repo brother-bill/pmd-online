@@ -17874,6 +17874,7 @@
             "belly_aria_hungry": "おなか {{belly}}／{{max}}、すいてきた",
             "belly_aria_very_hungry": "おなか {{belly}}／{{max}}、とても へっている",
             "belly_aria_starving": "おなか {{belly}}／{{max}}、ぺこぺこ",
+            "vitals_aria": "HPと おなか",
             "ally_hp_aria": "{{name}}：HP {{hp}}／{{max}}",
             "conditions": "てんきと じょうたい",
             "weather": {
@@ -17988,12 +17989,7 @@
                 "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
-                "aria": "{{name}}（きみ）",
-                "exp": "けいけんち",
-                "exp_next": "つぎ",
-                "exp_max": "MAX",
-                "exp_aria": "けいけんち：Lv {{next}}まで あと{{remaining}}（{{percent}}%）",
-                "exp_top": "けいけんち：さいこうレベルに とうたつ"
+                "aria": "{{name}}（きみ）"
             },
             "level_up": {
                 "announce": "{{name}}は レベル {{level}}に あがった！ {{stats}}",
@@ -18813,6 +18809,7 @@
             },
             "locked_line": "未開放：{{reason}}",
             "more": "下につづく",
+            "more_pad": "下につづく：右スティックでスクロール",
             "pick": "リストから場所をえらぶと、そこで待っているものが見られます。",
             "subtitle": "{{region}} ・ {{band}}",
             "tile": {

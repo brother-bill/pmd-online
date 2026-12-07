@@ -9,7 +9,8 @@
  *    face (`app-story-text-dialog`, `.portrait-frame`), and the dungeon HUD's
  *    top edge (doc 69 §3): the status panel on the left (`app-party-sidebar`'s
  *    rail; its team cards ride the bottom bar since 2026-11-03),
- *    the floor pill in the middle (`app-dungeon-floor-pill`) and the
+ *    the floor pill in the middle (`app-dungeon-floor-pill`, with the HP and
+ *    Belly chip `app-dungeon-vitals` beside it) and the
  *    minimap on the right (`app-dungeon-minimap`). The bottom bar folds for
  *    any scene (the story box sits over it), so it is never a cover.
  * 2. `estimateStoryBoxCovers()` — the story box before one has opened, from
@@ -167,7 +168,7 @@ export async function storyBoxAtRest(maxMs: number, doc: Document = document): P
  */
 export function measureHudCovers(doc: Document = document): CssRect[] {
     // The party panel is one box since 2026-11-04 (status, leader, team).
-    return measureAll(doc, '.side-panel, app-dungeon-floor-pill, app-dungeon-minimap');
+    return measureAll(doc, '.side-panel, app-dungeon-vitals, app-dungeon-floor-pill, app-dungeon-minimap');
 }
 
 /**

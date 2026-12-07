@@ -860,6 +860,30 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
         });
+
+        it('the right stick scrolls the detail a line a step, the cursor staying on its row (Discord dec7)', async () => {
+            await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            const title = detailTitle();
+            const scroller = pane().querySelector<HTMLElement>('.detail-shell [aria-labelledby="set-out-detail-label"]')!;
+            // jsdom has no layout: a detail twice as tall as its box.
+            let top = 0;
+            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 400 });
+            Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 800 });
+            Object.defineProperty(scroller, 'scrollTop', {
+                configurable: true,
+                get: () => top,
+                set: (v: number) => (top = v),
+            });
+            pad('pmdSetOutDetailDown', 'down');
+            expect(top).toBe(Math.round(400 * BALANCE.dialogScrollLineFraction));
+            pad('pmdSetOutDetailDown', 'down');
+            pad('pmdSetOutDetailUp', 'down');
+            expect(top).toBe(Math.round(400 * BALANCE.dialogScrollLineFraction));
+            await settle();
+            expect(detailTitle()).toBe(title);
+        });
     });
 
     describe('the filter, Story, requests and wildlife (G3 to G6)', () => {

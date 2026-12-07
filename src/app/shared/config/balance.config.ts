@@ -5012,6 +5012,22 @@ export const BALANCE = {
     dialogScrollLineFraction: 0.15,
     dialogScrollPageFraction: 0.9,
     /**
+     * The right stick held up or down over the Set Out gate's detail (a
+     * quest's levels, wildlife and drops; Discord dec7): one line
+     * (`dialogScrollLineFraction`) per step, the first repeat after
+     * `delayMs` and then one every `intervalMs`, about two screens of text
+     * a second. Quicker than a menu's repeat (250 ms): it is reading, not
+     * picking a row.
+     */
+    setOutDetailStickRepeat: { delayMs: 220, intervalMs: 70 },
+    /**
+     * How far past its dead zone (0..1 of the throw) the touch stick has to
+     * go on a dungeon floor before it sits on a notch and a step is taken
+     * (`snapStickToNotch`). The same 0.3 `padDirection` asks of each axis,
+     * so a straight push steps exactly where it did before the notches.
+     */
+    touchStickNotchEngage: 0.3,
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row

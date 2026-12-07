@@ -19,7 +19,7 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
 
 /**
  * The leader's HP and Belly, always on screen (owner, dec7 review
- * 2026-12-06): top-centre, to the LEFT of the floor and turn pill, level with
+ * 2026-12-06): at the top, to the LEFT of the floor and turn pill, level with
  * the party panel's Exploring / In combat line. They used to live only in the
  * leader's row of the party panel, and a player who keeps that panel
  * collapsed never saw the belly at all (the compact column draws only a thin
@@ -88,9 +88,12 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
                 --dhud-meter-value-w: 2.9em;
             }
 
+            /* Wide enough that the bar, not the number, takes the eye:
+               at 168px "100/100" left the bar a 45px stub (capture
+               2026-12-07). */
             .meter {
                 flex: none;
-                width: 168px;
+                width: 240px;
                 --dhud-meter-track: 8px;
             }
 
@@ -100,7 +103,7 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
             }
 
             :host-context(.phone) .meter {
-                width: 132px;
+                width: 180px;
                 --dhud-meter-track: 6px;
             }
         `,

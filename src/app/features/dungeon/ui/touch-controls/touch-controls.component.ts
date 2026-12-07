@@ -14,6 +14,8 @@ import {
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
 import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
@@ -27,6 +29,11 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
  * The stick additionally synthesizes d-pad presses (with hysteresis) into
  * the UI world only, so flicking it scrolls menus — hardware sticks don't
  * do that, but on touch there's no separate d-pad to fall back to.
+ *
+ * On a dungeon floor the stick is NOTCHED (owner, dec7 review 2026-12-06):
+ * its base shows the eight tile directions, and what gameplay reads snaps to
+ * the nearest one (`snapStickToNotch`), the knob riding that notch. In town
+ * it stays a plain analog stick.
  *
  * Layout is pure CSS: portrait = an opaque deck in normal flow below the
  * canvas (phaser-game.component.scss gives it the remaining height);
@@ -144,6 +151,18 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                     [style.left.px]="planted()?.left ?? null"
                     [style.top.px]="planted()?.top ?? null"
                 >
+                    <!-- The eight tile directions, on a floor only: the
+                         knob snaps to them, and the one it is on lights. -->
+                    @if (notched()) {
+                        @for (notch of notches; track notch) {
+                            <span
+                                class="notch"
+                                aria-hidden="true"
+                                [class.on]="activeNotch() === notch"
+                                [style.transform]="'rotate(' + notch * 45 + 'deg)'"
+                            ></span>
+                        }
+                    }
                     <div
                         class="stick-knob"
                         [class.engaged]="stickEngaged()"
@@ -274,6 +293,37 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
 
             .stick-knob.engaged {
                 background: rgba(220, 220, 240, 0.95);
+            }
+
+            /* A notch: a spoke from the center to the rim, rotated into
+               place, its tick drawn at the rim end. The lit one is the
+               direction a step will take; bigger as well as brighter, so
+               it never rests on color alone. */
+            .notch {
+                position: absolute;
+                left: 50%;
+                top: 0;
+                width: 6px;
+                height: 50%;
+                margin-left: -3px;
+                transform-origin: 50% 100%;
+                pointer-events: none;
+            }
+
+            .notch::before {
+                content: '';
+                display: block;
+                width: 4px;
+                height: 13%;
+                margin: 3px auto 0;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.45);
+            }
+
+            .notch.on::before {
+                width: 6px;
+                height: 19%;
+                background: rgba(255, 255, 255, 0.95);
             }
 
             /* Planted under a finger: it no longer takes touches itself, so
@@ -517,6 +567,14 @@ export class TouchControlsComponent {
         { index: LibGamepadButton.A, key: 'a', label: 'A', aria: this.trans.instant('touch_controls.a') },
     ] as const;
 
+    private readonly store = inject(DungeonTurnStore);
+    /** On a dungeon floor the stick is notched to the eight tile directions. */
+    protected readonly notched = computed(() => this.store.dungeonActive());
+    /** The notches, 0 = up, clockwise. */
+    protected readonly notches = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+    /** The notch the stick sits on, or null at rest or in town. */
+    protected readonly activeNotch = signal<number | null>(null);
+
     /** Knob offset in px from the base center. */
     protected readonly knob = signal({ x: 0, y: 0 });
     protected readonly stickEngaged = signal(false);
@@ -750,8 +808,24 @@ export class TouchControlsComponent {
         // Full-radius travel: the knob's CENTER rides out to the base's rim
         // (knob overhangs the rim by its own radius at full tilt), instead of
         // stopping short where its edge met the rim — bigger visual throw
-        this.knob.set({ x: x * radius, y: y * radius });
-        this.updateStick(...applyStickDeadZone(x, y));
+        const [ax, ay] = applyStickDeadZone(x, y);
+        if (!this.notched()) {
+            this.knob.set({ x: x * radius, y: y * radius });
+            this.updateStick(ax, ay);
+            return;
+        }
+        // Notched: past the engage point the knob rides the notch at the
+        // finger's distance, and gameplay reads that notch at full tilt.
+        const notch = stickNotch(ax, ay);
+        this.activeNotch.set(notch);
+        if (notch === null) {
+            this.knob.set({ x: x * radius, y: y * radius });
+        } else {
+            const [nx, ny] = NOTCH_VECTORS[notch];
+            const reach = Math.hypot(x, y) * radius;
+            this.knob.set({ x: nx * reach, y: ny * reach });
+        }
+        this.updateStick(ax, ay, snapStickToNotch(ax, ay));
     }
 
     /** Every button goes to both input worlds — gameplay polls, UI subscribes. */
@@ -763,8 +837,14 @@ export class TouchControlsComponent {
         this.gamepad.setVirtualButton(button, pressed);
     }
 
-    private updateStick(x: number, y: number): void {
-        setPadStick(x, y); // gameplay movement (analog in hub, 8-way snap in dungeon)
+    /**
+     * `gameplay` is what Phaser reads: the stick itself, or on a floor its
+     * notch (`snapStickToNotch`). The UI world keeps the raw stick, so a
+     * move-wheel flick and the menu d-pad read the thumb, not the notch.
+     */
+    private updateStick(x: number, y: number, gameplay: readonly [number, number] = [x, y]): void {
+        if (x === 0 && y === 0) this.activeNotch.set(null);
+        setPadStick(gameplay[0], gameplay[1]); // gameplay movement (analog in town, notched on a floor)
         this.gamepad.setVirtualStick(x, y); // move-wheel spoke flicks
         this.syncMenuDpad(x, y); // menu navigation
     }
@@ -814,6 +894,39 @@ export function applyStickDeadZone(x: number, y: number): [number, number] {
     if (magnitude <= STICK_DEAD_ZONE) return [0, 0];
     const scale = Math.min(1, (magnitude - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE)) / magnitude;
     return [x * scale, y * scale];
+}
+
+/** Each notch's unit vector (screen y down), 0 = up, clockwise. */
+export const NOTCH_VECTORS: readonly (readonly [number, number])[] = Array.from({ length: 8 }, (_, i) => {
+    const angle = (i * Math.PI) / 4;
+    const round = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
+    return [round(Math.sin(angle)), round(-Math.cos(angle))] as const;
+});
+
+/**
+ * The notch a dead-zoned stick sits on: the nearest of the eight 45° arcs,
+ * or null below `BALANCE.touchStickNotchEngage`, where no step is taken yet.
+ */
+export function stickNotch(x: number, y: number): number | null {
+    if (Math.hypot(x, y) < BALANCE.touchStickNotchEngage) return null;
+    // atan2 with up = 0 and clockwise positive, so notch 0 is up.
+    const angle = Math.atan2(x, -y);
+    return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+}
+
+/**
+ * The touch stick on a dungeon floor (owner, dec7 review 2026-12-06: "the
+ * joystick slips left/right instead of diagonal"): the notch's unit vector,
+ * or [0, 0] short of one. Gameplay reads a stick per axis
+ * (`padDirection`: each axis past 0.3 is a step that way), so a thumb part
+ * way out at 30° from the horizontal took a sideways step; every arc is an
+ * equal 45° here, and a diagonal notch is past the threshold on both axes.
+ */
+export function snapStickToNotch(x: number, y: number): [number, number] {
+    const notch = stickNotch(x, y);
+    if (notch === null) return [0, 0];
+    const [nx, ny] = NOTCH_VECTORS[notch];
+    return [nx, ny];
 }
 
 /**
