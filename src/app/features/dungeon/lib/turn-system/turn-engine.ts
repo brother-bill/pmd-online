@@ -199,6 +199,14 @@ const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
 
 /**
+ * `ENTITY_DEFEATED.defeatedBy` for an enemy no blow felled: the floor's own
+ * clock (`faintOnFloorClock`) or an Aftermath blast's splash
+ * (`applyAftermath`). Not an entity id, so the scene's `wasPlayerKill`
+ * reads it as nobody's kill, the way it reads `'trap'`.
+ */
+export const UNCREDITED_DEFEAT = { status: 'status', weather: 'weather', aftermath: 'aftermath' } as const;
+
+/**
  * `debugDefeatAllEnemies`' options. `next`: asked after each round of
  * faints, the promise of whatever the fight is standing up on the emptied
  * board (a phased boss's next forme), or null when nothing is coming.
@@ -2839,10 +2847,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage(FAINTED, { name: who(enemy) });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine(FAINTED, { name: who(enemy) }),
+                            UNCREDITED_DEFEAT.status,
+                        );
                     }
                 }
             }
@@ -2872,13 +2881,11 @@ export class TurnEngine implements TurnEngineContext {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
                     if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage('dungeon.log.weather.fainted', {
-                            name: who(enemy),
-                            weather: weatherTick ?? '',
-                        });
-                        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
-                        this.removeEntity(enemy);
+                        await this.faintOnFloorClock(
+                            enemy,
+                            logLine('dungeon.log.weather.fainted', { name: who(enemy), weather: weatherTick ?? '' }),
+                            UNCREDITED_DEFEAT.weather,
+                        );
                     }
                 }
             }
@@ -2931,6 +2938,38 @@ export class TurnEngine implements TurnEngineContext {
 
         if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
         return true;
+    }
+
+    /**
+     * An enemy the floor's clock felled on the floor's authority (a status's
+     * bleed, Perish Song's zero, the weather's chip): its line, the defeat
+     * REPORT, the faint, the removal — a trap kill's order
+     * (`applyTrapDamage`).
+     *
+     * The report is what reaches a party. A guest never ticks an enemy's
+     * statuses or chip, and the host's round-end HP diff walks only the
+     * enemies still standing, so without `ENTITY_DEFEATED` the scene never
+     * asked for the ordered `enemyDefeated` and the enemy stood on every
+     * other screen with the HP it had before (two-client report
+     * 2026-12-07: Perish Song felled it on the host, the guest kept it at
+     * 18 HP still singing).
+     *
+     * It pays nobody, solo or party: `defeatedBy` is no entity of the
+     * team's, so the scene reports it as `byPlayer: false` (an empty EXP
+     * roster), and no `defeatEntity` runs here, so there is no local EXP,
+     * recruit roll or Collector drop either. The removal still runs the
+     * annihilation check.
+     */
+    private async faintOnFloorClock(
+        enemy: DungeonEntity,
+        line: LogLine,
+        cause: typeof UNCREDITED_DEFEAT.status | typeof UNCREDITED_DEFEAT.weather,
+    ): Promise<void> {
+        enemy.stats.hp = 0;
+        this.addMessage(line);
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: cause });
+        if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
+        this.removeEntity(enemy);
     }
 
     /**
@@ -5875,6 +5914,14 @@ export class TurnEngine implements TurnEngineContext {
                 damage: dmg,
                 remainingHp: e.stats.hp,
             });
+            // An enemy the blast felled waits at 0 HP for the enemy phase's
+            // dead-sweep, which reports nothing: the defeat goes out here, so
+            // a party removes it through the ordered `enemyDefeated`. Nobody's
+            // kill, whoever held the ability: the sweep pays a solo player
+            // nothing for it, so the party's roster stays empty too.
+            if (e.stats.hp <= 0 && isEnemy(e) && !e.isDecoy) {
+                EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: e.id, defeatedBy: UNCREDITED_DEFEAT.aftermath });
+            }
         }
         if (hit) {
             say('dungeon.log.ability.aftermath', { name: who(defeated) });
