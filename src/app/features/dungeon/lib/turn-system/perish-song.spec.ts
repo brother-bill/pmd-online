@@ -364,11 +364,15 @@ describe('Perish Song: bosses resist it', () => {
     it('rolls accuracy once per foe, the refusing boss included, so every peer draws alike', () => {
         const draws: number[] = [];
         setGameplayRng(() => (draws.push(HIT), HIT));
-        const { user, context } = bossFloor();
-        sing(user, context);
-        // The near boss's and the far foe's accuracy rolls; the spec's
-        // StatusEngine has its own rng, so the count is not in this stream.
-        expect(draws).toHaveLength(2);
+        const { user, boss, far, phased, context } = bossFloor();
+        const results = sing(user, context);
+        // One accuracy roll per foe the floor range reaches: the refusing
+        // boss, the far foe and the Gastly in the wall (#2458: a floor move
+        // reaches a body inside a wall, as in EoS). The refusal adds none and
+        // skips none, and the spec's StatusEngine has its own rng, so the
+        // count's own roll is not in this stream either.
+        expect(results.map(r => r.targetId).sort()).toEqual([boss.id, far.id, phased.id].sort());
+        expect(draws).toHaveLength(results.length);
     });
 
     it('lets a boss that hears it count down from the full three, and faints it on the third tick', () => {
