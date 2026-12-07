@@ -8669,8 +8669,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still
-            // says when the real level rises, since that is news the player
-            // would otherwise only find in town.
+            // says when the real level rises, and the moves of every real
+            // level crossed are offered now, keep-4 prompt and all: the
+            // moveset is the player's own under the cap, and a level whose
+            // moves waited for town was a level whose moves were skipped
+            // (Discord pass dec7, owner 2026-12-06).
             if (isLevelCapped(member.stats)) {
                 const levelAfter = bankedLevel(member.stats);
                 if (levelAfter > levelBefore) {
@@ -8678,6 +8681,7 @@ export class TurnEngine implements TurnEngineContext {
                         name: who(member),
                         level: levelAfter,
                     });
+                    await this.learnLevelUpMoves(member, levelBefore, levelAfter);
                 }
                 continue;
             }

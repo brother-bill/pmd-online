@@ -1053,9 +1053,12 @@ export class ItemUseHandler {
             // walk over every level crossed (`learnLevelUpMoves`). For our
             // own team only, as the XP path is: a teammate's body learns on
             // its own client, and an enemy's moveset is not ours to grow.
-            const before = target.stats.level;
+            // The REAL level on both sides (`bankedLevel`): under the
+            // first-clear cap a seed raises the banked level and leaves the
+            // body at the cap, and those levels teach their moves too.
+            const before = bankedLevel(target.stats);
             const used = this.executeSync(effect, def, user, target, context, chosenMove);
-            const after = target.stats.level;
+            const after = bankedLevel(target.stats);
             if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
                 await context.learnLevelUpMoves?.(target, before, after);
             }

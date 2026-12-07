@@ -9218,7 +9218,8 @@
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "forget": "It already knows four. What should it forget to make room for {{move}}?",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
@@ -9234,6 +9235,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
                 "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
