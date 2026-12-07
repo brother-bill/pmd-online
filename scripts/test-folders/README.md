@@ -98,12 +98,27 @@ go stale between regenerations; `test:folders` then refuses to start.
 
 `test:folders` runs one task at a time (`--concurrency=1`): each `ng test`
 compiles the whole spec program, so two side by side would need twice the
-build's peak. Measured on 2026-12-06 over a cold run of all 23 folders on the
-development box (4-CPU quota, 8 GiB cgroup, default `VITEST_MAX_WORKERS`,
-which came to 1), sampling the PSS + SwapPss of every process under
-`pnpm run test:folders` every 2 seconds: the tree peaked at 6.57 GiB, in
-`shared-components`. That is the same `ng test` the whole suite runs, minus
-most specs.
+build's peak.
+
+Measured on 2026-12-07 over one cold run of all 23 folders, `pnpm run
+test:folders` under GNU `time -v`, on the development box (4-CPU quota, 8 GiB
+cgroup, default `VITEST_MAX_WORKERS`, which came to 1), on main at
+`7988889b2` plus this change:
+
+- **Maximum resident set size: 6,930,144 kB (6.61 GiB).** That is `time`'s
+  `ru_maxrss` over the tree, the largest single process, which is an `ng test`.
+- The whole tree, sampled every 2 seconds (the Rss of every process under the
+  run, summed): 6.83 GiB at its peak, 6.78 GiB as PSS + SwapPss, in
+  `features-dev-tools`. Turbo itself and the pnpm and node wrappers above it
+  add little; the rest is that one `ng test`.
+- 23 of 23 folders passed in 1h05m58s. The re-run hit all 23 in 3 seconds.
+- One folder alone, `pnpm run test:folder:features-colosseum` (no turbo):
+  6,689,952 kB (6.38 GiB) maximum, 6.39 GiB tree Rss, 3m11s.
+
+So a folder costs what the whole suite's build costs: it is the same
+`ng test` with fewer specs, under the same 6 GiB heap (`scripts/ng-test.mjs`).
+On a runner where `pnpm run test` fits, one folder at a time fits; where it
+does not, this does not either.
 
 The gate's own step, `pnpm run test`, does not change at all: its command is
 main's, byte for byte, and this folder's node spec is not chained into it
@@ -116,6 +131,14 @@ and on this change alike before a test ran: the spec program's compile no
 longer fits in a 4 GiB heap, and the build stopped with "The expression evaluated to a falsy value:
 (compilation)", the worker-out-of-heap message the app's CLAUDE.md describes.
 That is the gate's unit step under a 4 GiB heap, turbo or not.
+
+## One leaf file
+
+Measured on 2026-12-07 with the cache full: a comment appended to
+`src/app/features/rhythm/lib/rhythm-nudge.ts` (imported only inside
+`features/rhythm`) and `turbo run <every folder> --dry=json` missed 15
+folders, exactly the 15 whose inputs hold that file: `features-rhythm` and the
+14 that read all of `src` (below). The other 8 hit.
 
 ## Measured (2026-12-06)
 

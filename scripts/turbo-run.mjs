@@ -14,7 +14,9 @@
  * (`npm_execpath`), else `corepack pnpm`. With a `pnpm` on PATH it adds
  * nothing.
  *
- * Turbo itself is this package's own devDependency, run under this Node.
+ * Turbo itself is this package's own devDependency, run under this Node,
+ * with its telemetry and update notifier off unless the caller set them, as
+ * every turbo run in singularity has them.
  * The exit status is turbo's. SIGINT, SIGTERM and SIGHUP sent to this process
  * are passed on to turbo, which stops its tasks: a watchdog that signals only
  * the process it started (`unit-run-watchdog.mjs` in singularity's bump gate)
@@ -55,6 +57,16 @@ export function turboEntry() {
     return createRequire(import.meta.url).resolve('turbo/bin/turbo');
 }
 
+/**
+ * The environment turbo runs in: telemetry and the update notifier off,
+ * unless the caller chose otherwise.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ */
+export function turboEnv(env) {
+    return { TURBO_TELEMETRY_DISABLED: '1', TURBO_NO_UPDATE_NOTIFIER: '1', ...env };
+}
+
 /** The signals passed on to turbo. */
 export const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
@@ -66,13 +78,13 @@ export const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 export async function turboRun(args, env = process.env) {
     const shim = pnpmShim({ env });
     let dir = null;
-    let childEnv = env;
+    let childEnv = turboEnv(env);
     if (shim) {
         dir = mkdtempSync(join(tmpdir(), 'pmd-turbo-pnpm-'));
         const file = join(dir, 'pnpm');
         writeFileSync(file, shim);
         chmodSync(file, 0o755);
-        childEnv = { ...env, PATH: [dir, env.PATH].filter(Boolean).join(delimiter) };
+        childEnv = { ...childEnv, PATH: [dir, env.PATH].filter(Boolean).join(delimiter) };
     }
     const child = spawn(process.execPath, [turboEntry(), 'run', ...args], { stdio: 'inherit', env: childEnv });
     const forward = signal => child.kill(signal);

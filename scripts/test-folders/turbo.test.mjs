@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
-import { FORWARDED_SIGNALS, pnpmShim, turboEntry } from '../turbo-run.mjs';
+import { FORWARDED_SIGNALS, pnpmShim, turboEntry, turboEnv } from '../turbo-run.mjs';
 
 const APP = fileURLToPath(new URL('../../', import.meta.url));
 const read = path => readFileSync(join(APP, path), 'utf8');
@@ -104,4 +104,12 @@ test('a Corepack-only environment gets a pnpm shim that starts the running packa
 
 test('a stop signal to the wrapper reaches turbo', () => {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) assert.ok(FORWARDED_SIGNALS.includes(signal), signal);
+});
+
+test('turbo runs with telemetry and the update notifier off, unless the caller set them', () => {
+    const env = turboEnv({ PATH: '/bin' });
+    assert.equal(env.TURBO_TELEMETRY_DISABLED, '1');
+    assert.equal(env.TURBO_NO_UPDATE_NOTIFIER, '1');
+    assert.equal(env.PATH, '/bin');
+    assert.equal(turboEnv({ TURBO_TELEMETRY_DISABLED: '0' }).TURBO_TELEMETRY_DISABLED, '0');
 });
