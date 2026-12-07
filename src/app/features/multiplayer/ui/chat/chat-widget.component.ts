@@ -1072,9 +1072,9 @@ const LOG_STICK_EPSILON_PX = 24;
                 padding: 0;
                 pointer-events: auto;
                 --hud-icon-size: 24px;
-                /* The panel's own chrome, so the icon reads over the café's
-                   cream wall as the panel did (the secondary button alone is
-                   a 10% white wash, invisible there). */
+                /* The panel's own chrome, so the icon matches the panel it
+                   stands for (under it, the dock's solid HUD fill, which
+                   replaced the lib's 10% white wash, styles.scss). */
                 @extend %hud-panel-chrome;
             }
             .chat-icon .unread {

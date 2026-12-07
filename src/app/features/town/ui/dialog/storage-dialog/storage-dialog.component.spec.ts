@@ -24,8 +24,6 @@ import { Subject, NEVER, of } from 'rxjs';
 import { TownItemUseDialogComponent } from '../town-item-use-dialog/town-item-use-dialog.component';
 import { tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
-import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
-import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -53,12 +51,9 @@ describe('StorageDialogComponent', () => {
      * about a mouse or a phone flip their query themselves.
      */
     let media: FakeMediaMatcher;
-    /** What api-time says about Minecraft travel as the dialog opens. */
-    let minecraftList: ReturnType<typeof vi.fn<() => Promise<MinecraftListState>>>;
 
     beforeEach(async () => {
         media = new FakeMediaMatcher();
-        minecraftList = vi.fn(async (): Promise<MinecraftListState> => ({ kind: 'signed-out' }));
         await TestBed.configureTestingModule({
             imports: [StorageDialogComponent],
             providers: [
@@ -96,7 +91,6 @@ describe('StorageDialogComponent', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false, drain: async () => [] } },
-                { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
             ],
         }).compileComponents();
     });
@@ -273,63 +267,16 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * One Travelling tab for brobot and Minecraft (owner, 2026-10-20). The
-     * dialog asks about Minecraft as it opens and hands the pane its answer;
-     * the pane's own spec covers the list, the badge and the filter.
+     * The travelling Pokémon (doc 46) were this counter's third tab until
+     * the owner moved them to Chansey's Team Register (2026-12-06): they are
+     * Pokémon, and Kangaskhan's counter keeps items. The pane's own spec and
+     * the register's cover the tab where it is now.
      */
-    describe('Minecraft travel', () => {
-        const tabLabels = (el: HTMLElement) =>
-            [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
-
-        async function openTravelling(el: HTMLElement): Promise<Element> {
-            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!.click();
-            await settle();
-            return el.querySelector('[role="tabpanel"]')!;
-        }
-
-        it('joins the Travelling tab once api-time says it is available, with no tab of its own', async () => {
-            minecraftList.mockResolvedValue({ kind: 'unlinked' });
-            const el = await render();
-            expect(tabLabels(el)).toEqual(['story.storage.bag', 'story.storage.vault', 'transfer.pane.tab']);
-
-            const panel = await openTravelling(el);
-            const pane = panel.querySelector('app-travelling-pokemon-pane')!;
-            // The pane starts from the dialog's answer: no second request.
-            expect(pane.textContent).toContain('minecraftTravel.pane.unlinked');
-            expect(pane.querySelector('.filters')).not.toBeNull();
-            expect(minecraftList).toHaveBeenCalledTimes(1);
-        });
-
-        it.each<MinecraftListState['kind']>(['not-available', 'signed-out', 'offline', 'unavailable'])(
-            'leaves the Travelling tab to brobot when the answer is %s',
-            async kind => {
-                minecraftList.mockResolvedValue({ kind } as MinecraftListState);
-                const el = await render();
-                expect(tabLabels(el)).toHaveLength(3);
-                const pane = (await openTravelling(el)).querySelector('app-travelling-pokemon-pane')!;
-                expect(pane.querySelector('.filters')).toBeNull();
-                expect(pane.textContent).not.toContain('minecraftTravel');
-            },
-        );
-    });
-
-    it('puts the travelling Pokémon on a third tab, in place of the item grid (doc 46)', async () => {
+    it("keeps items only: Bag and Storage, no travelling Pokémon tab", async () => {
         const el = await render();
-        const travelTab = el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!;
-        expect(travelTab.textContent).toContain('transfer.pane.tab');
-        travelTab.click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        const panel = el.querySelector('[role="tabpanel"]')!;
-        expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
-        expect(panel.querySelector('.grid')).toBeNull();
-        // The kind filter and the item pane are about items.
-        expect(el.querySelector('.filter')).toBeNull();
-        expect(el.querySelector('.panel')).toBeNull();
-        // Signed out in this fixture: the pane says so rather than fetching.
-        expect(panel.textContent).toContain('transfer.pane.signedOut');
+        const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
+        expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
+        expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
     });
 
     it('pages only the active grid and starts the other side at its first cell', async () => {
@@ -1392,8 +1339,6 @@ describe('StorageDialogComponent', () => {
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
             expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
-            // Nor a Minecraft one, so the chest never asks.
-            expect(minecraftList).not.toHaveBeenCalled();
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'materials', 'crafting', 'furniture']);
 
             await openSide(el, 'vault');
@@ -1464,14 +1409,14 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("leaves Kangaskhan's counter reaching everything: every limit, three tabs", async () => {
+        it("leaves Kangaskhan's counter reaching everything: every limit, both item tabs", async () => {
             useScope(undefined);
             const save = TestBed.inject(SaveService);
             const bulk = vi.spyOn(save, 'depositBagToStorage');
             const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
-            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
+            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
                 'all', 'dungeon', 'held', 'materials', 'crafting', 'furniture',
             ]);

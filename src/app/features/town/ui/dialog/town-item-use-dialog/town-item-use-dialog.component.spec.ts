@@ -43,6 +43,7 @@ const member = (id: string, species: string, partySlot: number, extra: Partial<P
 });
 
 interface Internals {
+    qty: { (): number; set(value: number): void };
     options(): { label: string; value?: string; disabled?: boolean; refused?: boolean; description?: string }[];
     notice(): string;
     onSelected(event: { index: number; option: { label: string; value?: string; disabled?: boolean; refused?: boolean } }): void;
@@ -56,8 +57,8 @@ function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: num
         gainFor: vi.fn((entry: PmdRosterEntry) => (entry.species === 'Bulbasaur' ? 5 : 2)),
         available: vi.fn(async () => state.left),
         learnability: vi.fn(async () => opts.learnable ?? {}),
-        use: vi.fn(async () => {
-            state.left -= 1;
+        use: vi.fn(async (_item: string, _source: string, _member: string, _forget?: unknown, qty = 1) => {
+            state.left -= qty;
             return opts.outcome ?? ({ kind: 'refused', reason: 'missing' } as const);
         }),
     };
@@ -108,18 +109,131 @@ describe('town item use dialog — a Gummi', () => {
     it('a pick uses one copy, says so, and empties the menu with the last one', async () => {
         const ui = open(
             { itemId: 'grass_gummi', source: 'storage' },
-            { roster, left: 1, outcome: { kind: 'iq', name: 'Bulbasaur', gain: 5, iq: 45 } },
+            { roster, left: 1, outcome: { kind: 'fed', name: 'Bulbasaur', eaten: 1, asked: 1, gain: 5, iq: 45, atCap: false, skills: [] } },
         );
         await ui.ready();
         const partner = ui.component.options().find(option => option.value === 'partner');
         if (!partner) throw new Error('no partner row');
         await ui.component.useOn('partner');
         ui.fixture.detectChanges();
-        expect(ui.use.use).toHaveBeenCalledWith('grass_gummi', 'storage', 'partner');
+        expect(ui.use.use).toHaveBeenCalledWith('grass_gummi', 'storage', 'partner', undefined, 1);
         expect(ui.component.notice()).toBe('Bulbasaur ate the Grass Gummi. IQ +5 (now 45). That was the last Grass Gummi.');
         expect(ui.component.options().every(option => option.disabled)).toBe(true);
         const status = (ui.fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
         expect(status?.textContent).toContain('IQ +5');
+        // One copy: nothing to count, so no stepper.
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('app-gummi-qty')).toBeNull();
+    });
+
+    /**
+     * Gummis by the handful (owner, 2026-12-06: "having to eat hundreds of
+     * gummies… just takes too long"): a count, an All, one feed and one line.
+     */
+    it("feeds the stepper's count in one press, and says it in one line with the IQ skills learned", async () => {
+        const ui = open(
+            { itemId: 'grass_gummi', source: 'bag' },
+            {
+                roster,
+                left: 30,
+                outcome: {
+                    kind: 'fed',
+                    name: 'Bulbasaur',
+                    eaten: 12,
+                    asked: 12,
+                    gain: 60,
+                    iq: 100,
+                    atCap: false,
+                    skills: ['Item Catcher', 'Course Checker'],
+                },
+            },
+        );
+        await ui.ready();
+        const el = ui.fixture.nativeElement as HTMLElement;
+        const stepper = el.querySelector('app-gummi-qty');
+        expect(stepper).not.toBeNull();
+        expect(stepper?.querySelector('[role="spinbutton"]')?.getAttribute('aria-valuemax')).toBe('30');
+
+        // All is every copy on hand.
+        el.querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
+        expect(ui.component.qty()).toBe(30);
+
+        ui.component.qty.set(12);
+        ui.fixture.detectChanges();
+        const partner = ui.component.options().find(option => option.value === 'partner');
+        expect(partner?.description).toBe('IQ 40, +5 each: 100 after 12');
+
+        await ui.component.useOn('partner');
+        expect(ui.use.use).toHaveBeenCalledTimes(1);
+        expect(ui.use.use).toHaveBeenCalledWith('grass_gummi', 'bag', 'partner', undefined, 12);
+        expect(ui.component.notice()).toBe(
+            'Bulbasaur ate 12 × Grass Gummi. IQ +60 (now 100). New IQ skills: Item Catcher, Course Checker.',
+        );
+    });
+
+    it('says where a feed stopped short at the IQ cap, and holds the count to what is left', async () => {
+        const ui = open(
+            { itemId: 'grass_gummi', source: 'bag' },
+            {
+                roster,
+                left: 20,
+                outcome: { kind: 'fed', name: 'Bulbasaur', eaten: 3, asked: 20, gain: 15, iq: 999, atCap: true, skills: [] },
+            },
+        );
+        await ui.ready();
+        ui.component.qty.set(20);
+        await ui.component.useOn('partner');
+        expect(ui.component.notice()).toBe(
+            "Bulbasaur ate 3 × Grass Gummi. IQ +15 (now 999). It stopped after 3: its IQ can't go any higher. That was the last Grass Gummi.",
+        );
+    });
+});
+
+describe('town item use dialog — a held item (Give, owner 2026-12-06)', () => {
+    const roster = [
+        member('leader', 'Charmander', 0),
+        member('partner', 'Bulbasaur', 1, { heldItem: 'power_band' }),
+        member('stuck', 'Geodude', -1, { heldItem: 'oran_berry', heldItemSticky: true }),
+        member('same', 'Abra', -1, { heldItem: 'special_band' }),
+    ];
+
+    it('lists what each Pokémon holds, and refuses a stuck one or one already holding it', async () => {
+        const ui = open({ itemId: 'special_band', source: 'bag' }, { roster, left: 2 });
+        await ui.ready();
+        const el = ui.fixture.nativeElement as HTMLElement;
+        expect(el.textContent).toContain('Give the Special Band to…');
+        expect(el.textContent).toContain('Whatever it holds now goes back into the bag.');
+        expect(el.querySelector('app-gummi-qty')).toBeNull();
+        const byId = new Map(ui.component.options().map(option => [option.value, option]));
+        expect(byId.get('leader')).toMatchObject({ description: 'holding nothing', refused: false });
+        expect(byId.get('partner')).toMatchObject({ description: 'holding the Power Band', refused: false });
+        expect(byId.get('stuck')).toMatchObject({ description: 'its Oran Berry is stuck fast', refused: true });
+        expect(byId.get('same')).toMatchObject({ description: 'already holding the Special Band', refused: true });
+        ui.component.onSelected({ index: 2, option: byId.get('stuck')! });
+        expect(ui.component.notice()).toBe('Geodude: its Oran Berry is stuck fast.');
+        expect(ui.use.use).not.toHaveBeenCalled();
+    });
+
+    it('a give says what it swapped back into the bag', async () => {
+        const ui = open(
+            { itemId: 'special_band', source: 'storage' },
+            { roster, left: 2, outcome: { kind: 'given', name: 'Bulbasaur', itemId: 'special_band', swapped: 'power_band' } },
+        );
+        await ui.ready();
+        await ui.component.useOn('partner');
+        expect(ui.use.use).toHaveBeenCalledWith('special_band', 'storage', 'partner', undefined, 1);
+        expect(ui.component.notice()).toBe(
+            'Bulbasaur is now holding the Special Band. The Power Band went back into the bag.',
+        );
+    });
+
+    it('a give with no bag slot for the swapped item says so', async () => {
+        const ui = open(
+            { itemId: 'special_band', source: 'bag' },
+            { roster, left: 2, outcome: { kind: 'refused', reason: 'no-room', name: 'Bulbasaur', held: 'power_band' } },
+        );
+        await ui.ready();
+        await ui.component.useOn('partner');
+        expect(ui.component.notice()).toBe('No bag slot for the Power Band it is already holding. Make room first.');
     });
 });
 
