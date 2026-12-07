@@ -10315,11 +10315,12 @@ export class DungeonScene extends BaseScene {
     /**
      * A host-resolved item moved an enemy (a thrown Warp Seed): its body is
      * drawn on the new tile at the landing, between the warp's two columns
-     * where it was one. The floor host's own copy moved — and its columns
-     * played — when it resolved; this lands its sprite with the throw.
+     * where it was one. The floor host's own copy moved, sprite and columns
+     * with it, when it resolved (`TurnEngine.relocateEntity`), so there this
+     * finds the sprite already on the tile.
      */
     private drawDisplacement(enemyId: string, displaced: PeerDisplacement, columns: boolean): void {
-        const enemy = this.turnEngine?.findEnemyBody(enemyId) as (DungeonEntity & { warpTo?(pos: GridPosition): void }) | undefined;
+        const enemy = this.turnEngine?.findEnemyBody(enemyId);
         if (!enemy || enemy.position.x !== displaced.to.x || enemy.position.y !== displaced.to.y) return;
         if (columns) {
             emitColumn('warp-departure', { at: displaced.from });

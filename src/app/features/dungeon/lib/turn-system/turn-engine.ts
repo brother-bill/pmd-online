@@ -2234,6 +2234,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
+        // A step of our own goes to the floor host as an intent, so from
+        // here its strikes are aimed at where we really are.
+        this.leaderWarped = false;
         this.leaderVacated = { ...oldPos };
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
@@ -6260,6 +6263,17 @@ export class TurnEngine implements TurnEngineContext {
             // The player's sprite/camera must snap with the grid position
             this.playerAdapter.warpTo(pos);
             this.markTilesAroundPlayer(pos);
+            // A floor host may still strike the tile we left (`leaderWarped`).
+            this.leaderWarped = true;
+        } else if (entity.warpTo) {
+            // Every other body's sprite lands with it too. Setting only
+            // `position` left a warped foe's sprite on the tile it left while
+            // the grid had it somewhere else: an enemy you could not see
+            // hitting you, and one you could see that was not there (player
+            // reports 2026-12-05 and 2026-12-06). On a floor host a thrown
+            // seed's displacement is drawn again at the landing
+            // (`drawDisplacement`), which finds the sprite already there.
+            entity.warpTo(pos);
         } else {
             entity.position = pos;
         }
@@ -6517,6 +6531,29 @@ export class TurnEngine implements TurnEngineContext {
     private replicatedEnemyAttackQueue: Promise<void> = Promise.resolve();
 
     /**
+     * Our leader was warped (or placed) and has not stepped since. On a
+     * shared floor our own warp's tile is picked on OUR board: a Warp Seed or
+     * a Teleport the host resolved comes back as `self.warp`
+     * (`applyOwnStrikeSelf`), and the host learns where we landed only from
+     * our next presence. Until then it can resolve a foe's strike against
+     * its copy of us on the tile we left (player report 2026-12-06: the
+     * enemy's move still hit after a Warp Seed). `replayEnemyAttack` reads
+     * this to re-check such a hit against where we stand.
+     */
+    private leaderWarped = false;
+
+    /**
+     * A host-resolved foe's hit on our own leader, aimed at a tile we have
+     * warped off: by our board the move cannot reach where we stand now.
+     * Only asked after a warp, so an ordinary hit is never second-guessed
+     * over a lagging copy of the board.
+     */
+    private aimedAtTileWeLeft(enemy: DungeonEntity, moveName: string): boolean {
+        if (!this.leaderWarped) return false;
+        return !RangeResolver.findTargetsInRange(enemy, moveName, this).includes(this.playerAdapter);
+    }
+
+    /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy attack by
      * applying the HOST-resolved hits verbatim — no local targeting,
      * accuracy, damage, or crit rolls. Real damage/status/boosts land only
@@ -6568,9 +6605,13 @@ export class TurnEngine implements TurnEngineContext {
             // The host resolved an area move's targets in this order, so they
             // land one at a time here as on its screen (doc 55 §4.5): the
             // state now, what each later hit shows at its stagger.
+            // Facing is the host's order; the re-check reads it, and a strike
+            // with no move named is the regular attack, not the first move.
+            enemy.direction = direction;
+            const missesUs = this.aimedAtTileWeLeft(enemy, moveName ?? REGULAR_ATTACK_MOVE);
             this.areaHits.beginStrike();
             try {
-                results = this.applyReplicatedHits(enemy, resolvedMove, hits);
+                results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;
@@ -6604,15 +6645,22 @@ export class TurnEngine implements TurnEngineContext {
         enemy: DungeonEntity,
         moveName: string,
         hits: ReplicatedHit[],
+        /** The strike was aimed at a tile our leader warped off (`aimedAtTileWeLeft`). */
+        missesUs = false,
     ): CombatResult[] {
         const selfPeerId = this.localPeerId?.();
         const results: CombatResult[] = [];
-        for (const [hitIndex, hit] of hits.entries()) {
+        for (const [hitIndex, wireHit] of hits.entries()) {
+            let hit = wireHit;
             let target: DungeonEntity | undefined;
             let real = false;
             if (hit.targetPeerId && hit.targetPeerId === selfPeerId) {
                 target = this.playerAdapter;
                 real = true;
+                // Our body is ours to apply (doc 10 §2 owner authority): a
+                // hit on a tile we are no longer on lands as a miss, and our
+                // next presence puts the host's copy of us right.
+                if (missesUs) hit = { ...hit, miss: true, damage: 0 };
             } else if (hit.targetPeerId) {
                 target = this.entityGrid
                     .getAllAllies()
