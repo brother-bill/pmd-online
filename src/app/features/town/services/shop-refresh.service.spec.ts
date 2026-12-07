@@ -104,6 +104,13 @@ describe('ShopRefreshService', () => {
             expect(updated.dateUtc).toBe(DAY);
         });
 
+        it("keeps the buyback record over a new day's first refresh (it dates itself)", () => {
+            const buyback = { dateUtc: DAY, sold: { items: [{ itemId: 'apple', paid: 15 }] } };
+            const updated = service.recordRefresh({ dateUtc: '2020-01-01', counts: {}, buyback }, 'items', DAY);
+            expect(updated.buyback).toBe(buyback);
+            expect(service.recordRefresh(updated, 'items', DAY).buyback).toBe(buyback);
+        });
+
         it('never rewinds a record that is already on a later day', () => {
             // A dialog left open across midnight books its refresh against
             // the day it opened on; that must not wipe tomorrow's count.

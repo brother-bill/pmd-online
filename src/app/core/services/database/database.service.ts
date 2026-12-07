@@ -44,6 +44,7 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
+import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
@@ -667,12 +668,15 @@ export interface PmdTownRecords {
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
-     * follow the day.
+     * follow the day. Its `buyback` field is what the player sold each
+     * counter today, read with `shopBuybackOf` (`shop-buyback.ts`); it
+     * carries its own day.
      */
     shopRefreshes?: {
         dateUtc: string;
         counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>>;
         food?: FoodRestockRecord;
+        buyback?: ShopBuybackRecord;
     };
     /**
      * What each Kecleon counter has sold today, per refresh roll — so closing

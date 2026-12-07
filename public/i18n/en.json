@@ -446,7 +446,8 @@
             },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
-            "more": "More below"
+            "more": "More below",
+            "more_pad": "More below: scroll with the right stick"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -8339,7 +8340,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "buyback_qty": "{{count}} to buy back"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -8494,12 +8496,14 @@
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
-                "emotes": "Emotes"
+                "emotes": "Emotes",
+                "buyback": "Buy back"
             },
             "list": {
                 "sell": "Items you can sell",
                 "shelf": "{{shelf}} shelf",
-                "stock": "{{shop}} stock"
+                "stock": "{{shop}} stock",
+                "buyback": "Items you sold here today"
             },
             "emotes": {
                 "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
@@ -8508,7 +8512,9 @@
             "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
-                "sell_aria": "Sell {{item}} for {{price}} Poké"
+                "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "buyback": "Buy back",
+                "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
             "sell_empty": {
                 "tms": "You have no TMs to sell.",
@@ -8518,7 +8524,11 @@
             "notice": {
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
-                "sold": "Sold {{item}} for {{price}} Poké."
+                "sold": "Sold {{item}} for {{price}} Poké.",
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
             }
         },
         "dungeon": {
@@ -9308,6 +9318,7 @@
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",
                 "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
                 "skip": "Don't learn {{move}}"
@@ -17819,6 +17830,7 @@
                 "cannot-learn": "{{name}} can't learn {{move}}.",
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
                 "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
                 "not-held": "You don't have that item!",
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
@@ -18339,6 +18351,7 @@
             "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
             "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
             "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
+            "vitals_aria": "Your HP and Belly",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18434,12 +18447,7 @@
                 }
             },
             "leader": {
-                "aria": "{{name}}, you",
-                "exp": "EXP",
-                "exp_next": "Next",
-                "exp_max": "MAX",
-                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
-                "exp_top": "Experience: top level reached"
+                "aria": "{{name}}, you"
             },
             "moves": {
                 "aria": "Moves",

@@ -568,13 +568,14 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
 
 /**
  * Pokémon whose second damage ability the damage formula never reads: the
- * formula holds one main-series ability per Pokémon (`calcAbilityOf`), and
- * these hold two, so the first one wins. Named here because the page must not
- * load the damage code; `wiki.content.spec.ts` recomputes it from
+ * formula holds one main-series ability for the attacker and one for the
+ * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
+ * the SAME side, so the first one wins there. Azumarill's Thick Fat and Huge
+ * Power act on different sides and both count. Named here because the page
+ * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Huge Power', first: 'Thick Fat', species: ['Azurill', 'Marill', 'Azumarill'] },
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
     { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
@@ -1828,7 +1829,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
-                `The damage formula reads one ability from the main series per Pokémon. A few have two, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
+                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
             ], note: `Not yet: Aggressor and Defender in damage, and ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
@@ -2501,7 +2502,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(IQ_COUNTS.inert > 0 ? [`${IQ_COUNTS.inert} IQ skills have no effect yet.`] : []),
                 ...(IQ_COUNTS.statOnly > 0 ? [`${listAnd(Object.keys(IQ_SKILLS_STAT_ONLY))} change what the Status panel shows, but not damage.`] : []),
                 ...DAMAGE_ABILITY_UNREAD.length > 0
-                    ? [`A few Pokémon hold two abilities that change damage, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
+                    ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',

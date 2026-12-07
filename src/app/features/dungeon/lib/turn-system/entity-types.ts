@@ -844,6 +844,14 @@ export interface TurnEngineContext {
      * does, rather than at the next checkpoint (`persistLeader`).
      */
     moveTaught?(entity: DungeonEntity): void;
+    /**
+     * A TM is about to teach `entity` `move`, the body's own side already
+     * settled and the disc not yet spent. A run copy (the Pit) asks the
+     * roster member it copies here, so the move outlasts the run: false =
+     * the player kept that member's own moves, and nothing is taught or
+     * spent. Absent, or a body that is no copy: true.
+     */
+    stageRosterTeach?(entity: DungeonEntity, move: string): Promise<boolean>;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
     /**

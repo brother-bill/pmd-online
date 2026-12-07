@@ -8,8 +8,8 @@ import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialo
 import { getItemDef, type ItemDef } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TmLearnability } from '../../../../shared/lib/items/item-target';
-import { canLearnMove, normalizeMoveLinks, teachMoveFromTm } from '../../../dungeon/lib/progression';
-import { ppAfterTm, townUseKind, type TownItemSource } from './town-item-use';
+import { canLearnMove, normalizeMoveLinks, ppAfterTm, teachMoveFromTm } from '../../../dungeon/lib/progression';
+import { townUseKind, type TownItemSource } from './town-item-use';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
