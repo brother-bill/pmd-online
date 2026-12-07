@@ -5,8 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { campTestField, RAMP_BASE, RAMP_STEP } from '../../../../../testing/camp-3d-field';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { STAGE_SET_MIN_CINEMATIC_PITCH } from '../../../../shared/config/stage-set-camera.config';
-import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
+import { STAGE_SET_MIN_CINEMATIC_PITCH, StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import { camp3dActors, camp3dCinematic } from './camp-3d-actors';
 
 /**
@@ -111,13 +110,13 @@ describe('camp3dCinematic (B3D-12)', () => {
 
     it("is the director's camera centre on the ground while it does not follow the walker", () => {
         const field = campTestField();
-        const goal = camp3dCinematic(field, panned(200, 120));
+        const goal = camp3dCinematic(field, panned(200, 120), CAMP_3D.cinematic);
         expect(goal?.x).toBe(200 * field.worldPerPx);
         expect(goal?.z).toBe(120 * field.worldPerPx);
     });
 
     it("frames the cast from the cinematic's own distance, front stop and pitch, not the walker's (player report 2026-12-07)", () => {
-        const goal = camp3dCinematic(campTestField(), panned(200, 120));
+        const goal = camp3dCinematic(campTestField(), panned(200, 120), CAMP_3D.cinematic);
         const { camera, cinematic } = CAMP_3D;
         expect(goal).toMatchObject({ dist: cinematic.dist, pitch: cinematic.pitch, stop: cinematic.stop });
         // The front stop: where the walk starts, facing the set.
@@ -139,7 +138,7 @@ describe('camp3dCinematic (B3D-12)', () => {
         const stage = new StageSetCamera({ reducedMotion: true, config: CAMP_3D.camera });
         stage.turn(1);
         stage.zoomTo(CAMP_3D.camera.minDistance);
-        const goal = camp3dCinematic(campTestField(), panned(200, 120));
+        const goal = camp3dCinematic(campTestField(), panned(200, 120), CAMP_3D.cinematic);
         if (!goal) throw new Error('no cinematic');
         stage.cinematic(goal);
         expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.startAzimuth, polar: CAMP_3D.cinematic.pitch, dist: CAMP_3D.cinematic.dist });
@@ -149,8 +148,8 @@ describe('camp3dCinematic (B3D-12)', () => {
 
     it('is nothing while the camera follows, with no frame, or off any point', () => {
         const field = campTestField();
-        expect(camp3dCinematic(field, frame({ x: 10, y: 10 }))).toBeNull();
-        expect(camp3dCinematic(field, null)).toBeNull();
-        expect(camp3dCinematic(field, { ...frame({ x: 10, y: 10 }), camera: { x: Number.NaN, y: 0, following: false } })).toBeNull();
+        expect(camp3dCinematic(field, frame({ x: 10, y: 10 }), CAMP_3D.cinematic)).toBeNull();
+        expect(camp3dCinematic(field, null, CAMP_3D.cinematic)).toBeNull();
+        expect(camp3dCinematic(field, { ...frame({ x: 10, y: 10 }), camera: { x: Number.NaN, y: 0, following: false } }, CAMP_3D.cinematic)).toBeNull();
     });
 });

@@ -46,14 +46,6 @@ export interface StageSetCameraConfig {
 /** The widest stop any stage set may have: an eighth of a turn either side. */
 export const STAGE_SET_MAX_AZIMUTH = Math.PI / 4;
 
-/**
- * The steepest pitch a cinematic may ask for (radians from straight down).
- * A cinematic only ever raises the camera over the player's `pitch`; this
- * keeps it short of straight down, where the orbit's look-at has no
- * horizon to roll by and the set's cards stand edge-on.
- */
-export const STAGE_SET_MIN_CINEMATIC_PITCH = 0.3;
-
 export const STAGE_SET_CAMERA: StageSetCameraConfig = {
     pitch: 0.9,
     stops: [-0.4, 0, 0.4],

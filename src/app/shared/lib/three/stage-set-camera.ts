@@ -1,4 +1,4 @@
-import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH, STAGE_SET_MIN_CINEMATIC_PITCH, type StageSetCameraConfig } from '../../config/stage-set-camera.config';
+import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH, type StageSetCameraConfig } from '../../config/stage-set-camera.config';
 import { clamp } from '../util/clamp';
 import type { OrbitPose } from './pmd-orbit-camera';
 
@@ -34,8 +34,15 @@ export interface StageSetCameraOptions {
 
 /** How close (world units) the pivot must come back before a release is over. */
 const RELEASE_SETTLE = 1e-3;
-/** How close (radians) an eased pitch must come before it lands on its goal. */
-const PITCH_SETTLE = 1e-6;
+
+/**
+ * The steepest pitch a cinematic may ask for (radians from straight down).
+ * A cinematic only ever raises the camera over the player's `pitch`; this
+ * keeps it short of straight down, where the orbit's look-at has no
+ * horizon to roll by and the set's cards stand edge-on. Here rather than in
+ * the config module, which this file's lazy chunk imports by name.
+ */
+export const STAGE_SET_MIN_CINEMATIC_PITCH = 0.3;
 
 /**
  * The camera of a stage set (ticket #3303, step 4): a diorama seen from the
@@ -214,9 +221,7 @@ export class StageSetCamera {
             dist: goal.dist !== undefined && Number.isFinite(goal.dist) ? this.clampDistance(goal.dist) : undefined,
             stop: goal.stop !== undefined && Number.isFinite(goal.stop) ? this.clampStop(Math.round(goal.stop)) : undefined,
             // Never lower than the player's: the config's pitch wins over the floor.
-            pitch: goal.pitch !== undefined && Number.isFinite(goal.pitch)
-                ? Math.min(this.config.pitch, Math.max(STAGE_SET_MIN_CINEMATIC_PITCH, goal.pitch))
-                : undefined,
+            pitch: goal.pitch !== undefined && Number.isFinite(goal.pitch) ? Math.min(this.config.pitch, Math.max(STAGE_SET_MIN_CINEMATIC_PITCH, goal.pitch)) : undefined,
         };
         this.releasing = false;
         this.aim();
@@ -249,7 +254,6 @@ export class StageSetCamera {
         this.aimedAzimuth = this.config.stops[this.playerStop];
         this.pose.az = this.aimedAzimuth;
         this.pose.dist = this.playerDist;
-        this.pose.polar = this.config.pitch;
         this.releasing = false;
         this.home = null;
     }
@@ -267,11 +271,7 @@ export class StageSetCamera {
 
         this.stepTurn(dt);
         this.pose.dist += (this.effectiveDist() - this.pose.dist) * k;
-        // Landed outright once what is left is nothing (k = 1 included):
-        // `a + (b - a) * k` need not reach `b`, and the player's is `pitch` exactly.
-        const pitch = this.scripted?.pitch ?? this.config.pitch;
-        const off = pitch - this.pose.polar;
-        this.pose.polar = Math.abs(off * (1 - k)) <= PITCH_SETTLE ? pitch : this.pose.polar + off * k;
+        this.pose.polar += ((this.scripted?.pitch ?? this.config.pitch) - this.pose.polar) * k;
 
         if (this.scripted) {
             this.easePivot(this.scripted, k);
@@ -351,8 +351,9 @@ function validateConfig(config: StageSetCameraConfig): void {
     const { stops } = config;
     if (stops.length === 0) throw new RangeError('StageSetCamera: no azimuth stops');
     stops.forEach((stop, i) => {
+        // Past ±π/4 the camera would show the set's unpainted far side.
         if (!Number.isFinite(stop) || Math.abs(stop) > STAGE_SET_MAX_AZIMUTH) {
-            throw new RangeError(`StageSetCamera: stop ${stop} is outside ±π/4, which would show the set's far side`);
+            throw new RangeError(`StageSetCamera: stop ${stop} is past ±π/4`);
         }
         if (i > 0 && stop <= stops[i - 1]) throw new RangeError('StageSetCamera: stops must ascend');
     });

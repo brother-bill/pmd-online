@@ -125,7 +125,7 @@ export const CAMP_3D = {
     /**
      * A story's framing on the camp (B3D-12; player report 2026-12-07, the
      * welcome after the tutorial): while the director's camera has stopped
-     * following the walker (`camp3dCinematic`), the stage-set camera frames
+     * following the walker (`camp3dCinematic`, handed this by the view), the stage-set camera frames
      * the cast from above rather than from the walker's low hero shot,
      * whatever the player had turned or zoomed to.
      *

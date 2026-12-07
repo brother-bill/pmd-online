@@ -3,7 +3,6 @@ import { walkActorPose, type WalkActorFrame, type WalkLeaderFrame } from '../../
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import type { StageSetCinematic } from '../../../../shared/lib/three/stage-set-camera';
-import { CAMP_3D } from '../../config/camp-3d.config';
 import type { Home3dActor } from '../home/home-3d-actors';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -57,15 +56,15 @@ export function camp3dActors(field: CampHeightfield, frame: PlotFrame | null): C
 /**
  * Where a story's director has the camera (B3D-12): the centre of Phaser's
  * main camera while it has stopped following the walker
- * (`CutsceneDirector.panTo`), on the ground in world units, framed by
- * `CAMP_3D.cinematic` (from above, a little out, from the front) rather
- * than the walker's low framing. Null while it follows, or with no frame:
- * the stage-set camera is the player's then.
+ * (`CutsceneDirector.panTo`), on the ground in world units, shown from
+ * `framing` (the view hands in `CAMP_3D.cinematic`: from above, a little
+ * out, from the front) rather than the walker's low framing. Null while it
+ * follows, or with no frame: the stage-set camera is the player's then.
  */
-export function camp3dCinematic(field: CampHeightfield, frame: PlotFrame | null): StageSetCinematic | null {
+export function camp3dCinematic(field: CampHeightfield, frame: PlotFrame | null, framing: Omit<StageSetCinematic, 'x' | 'z'>): StageSetCinematic | null {
     if (!frame || frame.camera.following) return null;
     const { x, y } = frame.camera;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     const ground = field.toWorld(x, y);
-    return { x: ground.x, z: ground.z, ...CAMP_3D.cinematic };
+    return { x: ground.x, z: ground.z, ...framing };
 }
