@@ -54,7 +54,7 @@ import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-de
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
-import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet';
+import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';

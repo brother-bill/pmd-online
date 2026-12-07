@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { splitCarriedSpend } from './carried-money';
-import { CARRIED_WALLET, SaveCarriedWallet, type CarriedWallet } from './carried-wallet';
+import { CARRIED_WALLET, type CarriedWallet } from './carried-wallet';
+import { SaveCarriedWallet } from './carried-wallet.provider';
 import { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 
 /**
