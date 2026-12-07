@@ -22,7 +22,7 @@ export type { MoveReplaceData } from '../../../../../core/dialogs/move-replace.d
         <app-pmd-dialog-frame [label]="'story.moves.replace.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'story.moves.replace.title' | translate: { move: data.newMove } }}</h2>
             <p class="body">
-                {{ 'story.moves.replace.body' | translate: { species: data.speciesName, move: data.newMove } }}
+                {{ (data.home ? 'story.moves.replace.body-home' : 'story.moves.replace.body') | translate: { species: data.speciesName, move: data.newMove } }}
             </p>
             <div class="moves">
                 @for (move of data.currentMoves; track move) {
