@@ -343,6 +343,13 @@ export class BossFloor {
     private formeTile: GridPosition | null = null;
     private formeHpScale = 1;
     private formeShiny = false;
+    /**
+     * Whether this arena's guardian (spawn 0) rolled the shiny coat: a pure
+     * hash of the shared run seed, so every party member holds the same
+     * answer. A shiny guardian beaten on a revisit always asks to join, and
+     * joins shiny (owner, 2026-12-06, #5810).
+     */
+    private guardianShiny = false;
     private formeChange: Promise<void> | null = null;
     /**
      * Dev tools' "Defeat every enemy" is felling the whole fight
@@ -857,6 +864,9 @@ export class BossFloor {
                     (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
                         0x1000000 <
                         BALANCE.shinyBossChance);
+            // The coat the revisit offer reads (`maybeRecruitBoss`): only a
+            // single guardian can ask, and that is spawn 0.
+            if (i === 0) this.guardianShiny = bossShiny;
             // A boss fights with its real kit (getBossMoveset above), and
             // that kit is what its sprite has to be able to play — a
             // guardian rendering a frozen frame mid-fight is the failure
@@ -2677,10 +2687,17 @@ export class BossFloor {
         await firstValueFrom(ref.closed);
     }
 
-    /** Boss revisit recruitment (doc 03 §2): 20% base, unique per species. */
+    /**
+     * Boss revisit recruitment (doc 03 §2): 20% base, unique per species. A
+     * shiny guardian skips the roll and always asks, and joins in its shiny
+     * coat (owner, 2026-12-06, #5810): a boss cannot be rescued, so a failed
+     * roll lost the shiny for good. Still a revisit only, still one per
+     * species, still refused on a full roster.
+     */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
         if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;
+        const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
         const mods = {
@@ -2689,7 +2706,9 @@ export class BossFloor {
         };
         // The shared run seed, not Math.random: every party member draws the
         // same roll, so the boss cannot join on one screen and not another.
-        if (bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
+        // The coat is the same hash on every screen too, so a shiny asks
+        // everyone.
+        if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
 
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit
@@ -2707,7 +2726,9 @@ export class BossFloor {
         // so the offer can come round again on a later revisit.
         const accepted = await this.host.dialogService.confirm(
             {
-                title: this.registerText('story.dungeon.boss.recruit.title', { species: def.boss.species }),
+                title: shiny
+                    ? this.registerText('story.dungeon.recruit.title-shiny', { name: def.boss.species })
+                    : this.registerText('story.dungeon.boss.recruit.title', { species: def.boss.species }),
                 body: this.registerText('story.dungeon.boss.recruit.body', { species: def.boss.species }),
                 confirmLabel: this.registerText('story.dungeon.recruit.accept'),
                 cancelLabel: this.registerText('story.colosseum.finalBet.cancel'),
@@ -2728,6 +2749,7 @@ export class BossFloor {
         await this.host.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
+            ...(shiny ? { shiny: true } : {}),
             origin: 'boss',
         });
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(

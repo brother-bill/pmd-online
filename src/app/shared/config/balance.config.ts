@@ -2440,8 +2440,9 @@ export const BALANCE = {
      * every spawn path (the opening spawn, a reinforcement, a trap summon);
      * story-dungeon bosses roll per boss on the floor from the run seed
      * (identical on every party member's screen). Pit trial and weekly raid
-     * bosses are always shiny. A recruited wild shiny keeps its coat (roster
-     * `shiny`); a boss that later joins comes in its usual colors.
+     * bosses are always shiny. A shiny always asks to join, a wild one the
+     * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
+     * #5810), and keeps its coat (roster `shiny`).
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,

@@ -275,7 +275,7 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
         expect(engine).toContain('this.playerAdapter.stats.level, PMD_RECRUIT_DATA, { hasPrevo: species?.hasPrevo ?? false },');
         expect(engine).toContain('this.leaderRecruitMods(),');
-        expect(engine).toContain('if (gameplayRng() >= chance) return;');
+        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
         // So P(join) is the chance itself on the 2^-32 grid: the boundary draw refuses
         const p = 0.207;
         expect(chance(p, () => p - ULP)).toBe(true);
@@ -287,9 +287,12 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         expect(engine).toContain('if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {');
     });
 
-    it('a shiny rolls exactly like its species: the coat is no input to the chance, and the wild keeps it on joining', () => {
+    it('a shiny always asks (owner 2026-12-06, #5810): the coat is no input to the chance, it skips the roll, and the wild keeps it on joining', () => {
         // wildRecruitChance(speciesId, bst, leaderLevel, table, opts, mods): no coat anywhere
         expect(wildRecruitChance.length).toBeLessThanOrEqual(6);
+        // The roll is skipped, not the draw: the stream after the KO is unchanged
+        const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
+        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
         expect(scene).toContain('shiny: recruit.shiny === true, origin: \'wild\',');
     });
@@ -349,12 +352,12 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(recruit).toContain('if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;');
     });
 
-    it('a recruited boss joins at bossLevel = DL + 5, and in its usual colors', () => {
+    it('a recruited boss joins at bossLevel = DL + 5, in its usual colors unless it was shiny', () => {
         expect(BALANCE.dungeonBossLevelOffset).toBe(5);
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('const level = this.host.run.bossLevel();');
-        expect(recruit).toContain('addToRoster(def.boss.species, level, { moves, isBossRecruit: true, origin: \'boss\', });');
+        expect(recruit).toContain('addToRoster(def.boss.species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), origin: \'boss\', });');
     });
 });
 
@@ -406,9 +409,14 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 256');
     });
 
-    it('a boss that later joins comes in its usual colors (wiki SHINY_TABLE), and Pit wilds never join', () => {
+    it('a shiny boss beaten on a revisit always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
-        expect(recruit).not.toContain('shiny');
+        expect(recruit).toContain('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
+        expect(recruit).toContain('...(shiny ? { shiny: true } : {}),');
+        // The coat it reads is the one the arena stood the guardian up in
+        expect(recruit).toContain('const shiny = this.guardianShiny;');
+        expect(flat(source('features/dungeon/scenes/boss-floor.ts'))).toContain('if (i === 0) this.guardianShiny = bossShiny;');
+        expect(SHINY_TABLE.rows[1][2]).toContain('always asks to join');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
         expect(scene).toContain('this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.() ? undefined');
     });

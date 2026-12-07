@@ -1259,9 +1259,9 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Recruit it and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'No. The coat lasts that fight. A boss that later asks to join comes in its usual colors.'],
+            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -1775,9 +1775,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss.`,
+                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
             { title: 'Gummis and IQ', paragraphs: [
@@ -1826,11 +1826,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
-                'A shiny only looks different. Its stats, moves and recruit rate are the same as any other of its species. In a party, everyone sees the same coat.',
+                'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
-                'Recruit a wild shiny: knock it out with your leader and hope it asks to join, the same chance as any other of its species. It stays shiny.',
+                'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
+                'Beat a shiny boss on a later visit to its dungeon: it always asks to join, unless you already have that boss, and it stays shiny.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -1839,7 +1840,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Keeping a shiny', bullets: [
                 'A recruited shiny stays shiny for good.',
                 'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
-                'A boss’s shiny coat lasts only that fight, and Colosseum fighters never join, so neither can be kept.',
+                'A boss beaten on its first clear never joins, so a shiny one there cannot be kept. Colosseum fighters never join either.',
             ], links: [
                 section('where-pokemon-live', 'Where each Pokémon lives'),
                 section('events', 'The weekly raid'),
