@@ -702,8 +702,9 @@ function isLiveEnemy(state: FloorSimState, enemyId: string): boolean {
  * `DANGER_RANGE_TILES`.
  * - Lowering an enemy's stats or giving it an affliction joins THAT enemy's
  *   fight.
- * - Healing, curing or buffing another player joins the fight of every
- *   enemy that player is in range of right now. A teammate nowhere near an
+ * - Healing, curing or buffing another player (a move, or a supportive
+ *   item thrown at them) joins the fight of every enemy that player is in
+ *   range of right now. A teammate nowhere near an
  *   enemy is in no fight, so topping them up between rooms earns nothing.
  *
  * The killer still gets the kill on top (`defeatRoster`), and the award
@@ -1219,6 +1220,13 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const hits = body.hits ?? [];
             return spendAction(trackSupport(applyHitsHp(next, hits), body.peerId, hits), body.peerId, body.spd);
         }
+
+        // A supportive item thrown at a teammate (a berry, a heal seed, doc
+        // 06 §3.6): only `isSupportiveEffect` items are sent this way, and
+        // their owner applies the effect. For the EXP ledger it is a heal on
+        // that teammate, the same as a healing move would be.
+        case 'peerItemApplied':
+            return trackSupport(next, body.byPeerId, [{ targetPeerId: body.targetPeerId, damage: 0, support: true }]);
 
         case 'scenePhase': {
             const scene = advanceScene(next.scene, {

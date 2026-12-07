@@ -326,6 +326,14 @@ describe('EXP participation: supporters from any range (owner 2026-12-06)', () =
         expect(participantsFor(state, 'enemy-9')).toEqual([HOST, PEER]);
     });
 
+    it('a healing item thrown at a teammate in the fight counts too (peerItemApplied)', () => {
+        let state = engaged();
+        state = apply(state, { kind: 'peerItemApplied', targetPeerId: BYSTANDER, byPeerId: PEER, itemKey: 'oran_berry' });
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+        state = apply(state, { kind: 'peerItemApplied', targetPeerId: HOST, byPeerId: PEER, itemKey: 'oran_berry' });
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST, PEER]);
+    });
+
     it('a defeated enemy\'s roster stays frozen', () => {
         let state = engaged();
         for (const event of host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: 'enemy-9' })) {
