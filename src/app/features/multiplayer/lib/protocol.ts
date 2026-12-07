@@ -95,6 +95,15 @@ export interface RunStartPayload {
     partyVoteVersion?: number;
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
+    /**
+     * The starter's contents salt for a rescue run or a resume (owner
+     * 2026-12-06, `features/dungeon/lib/floor-contents.ts`): the floors keep
+     * the seed's layout and Pokémon, and every member rolls the same fresh
+     * items and shiny coats on them. Absent means the run replays them, as
+     * every run did before; a positive int32 otherwise
+     * (`freshContentsSalt`).
+     */
+    contentsSalt?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
     /** Union of every party member's compatible accepted missions. */

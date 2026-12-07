@@ -100,6 +100,62 @@ describe('DungeonRunService', () => {
     });
 });
 
+describe('floor contents salt (owner 2026-12-06: rescues reroll contents)', () => {
+    let service: DungeonRunService;
+    const def = () => getDungeonById('tiny-woods')!;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('a seeded run with no rescue rolls its contents on its floor seeds, unchanged', () => {
+        service.startRun(def(), 4242);
+        expect(service.contentsSalt()).toBeNull();
+        for (const floor of [1, 2, 5]) expect(service.floorContentsSeed(floor)).toBe(service.floorSeed(floor));
+        expect(service.describeForParty(1)?.contentsSalt).toBeUndefined();
+    });
+
+    it('a rescue visit keeps every floor seed and rerolls every contents seed, fresh per visit', () => {
+        service.startRun(def(), 4242);
+        const layout = [1, 2, 3].map(floor => service.floorSeed(floor));
+        service.rerollFloorContents();
+        const first = [1, 2, 3].map(floor => service.floorContentsSeed(floor));
+        expect([1, 2, 3].map(floor => service.floorSeed(floor))).toEqual(layout);
+        first.forEach((seed, i) => expect(seed).not.toBe(layout[i]));
+
+        // The next visit of the same rescue: same seed, other contents.
+        service.startRun(def(), 4242);
+        expect(service.contentsSalt()).toBeNull();
+        service.rerollFloorContents();
+        expect([1, 2, 3].map(floor => service.floorSeed(floor))).toEqual(layout);
+        expect([1, 2, 3].map(floor => service.floorContentsSeed(floor))).not.toEqual(first);
+    });
+
+    it('a follower given the starter\'s salt rolls the same contents, and a rejoiner is told it', () => {
+        service.startRun(def(), 4242);
+        service.rerollFloorContents();
+        const salt = service.contentsSalt();
+        expect(service.describeForParty(3)?.contentsSalt).toBe(salt);
+
+        // A second client: its own injector, its own service.
+        const follower = TestBed.runInInjectionContext(() => new DungeonRunService());
+        follower.startRun(def(), 4242);
+        follower.setContentsSalt(salt);
+        for (const floor of [1, 3, 7]) expect(follower.floorContentsSeed(floor)).toBe(service.floorContentsSeed(floor));
+    });
+
+    it('no run start or run end carries a salt over', () => {
+        service.startRun(def(), 4242);
+        service.rerollFloorContents();
+        service.endRun();
+        expect(service.contentsSalt()).toBeNull();
+        service.rerollFloorContents();
+        service.startPitRun(7);
+        expect(service.contentsSalt()).toBeNull();
+    });
+});
+
 describe('pinned run seed (e2e determinism)', () => {
     let service: DungeonRunService;
 

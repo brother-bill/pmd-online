@@ -8765,7 +8765,11 @@ export class TurnEngine implements TurnEngineContext {
             // their leader's held item and their leader's IQ — nobody else's.
             this.leaderRecruitMods(),
         );
-        if (gameplayRng() >= chance) return;
+        // A shiny always asks (owner, 2026-12-06, #5810): no reroll by
+        // fainting and being rescued on the same seed. The draw is still
+        // spent, so the stream after a shiny KO is the one it always was.
+        const roll = gameplayRng();
+        if (!candidate.shiny && roll >= chance) return;
 
         this.addMessage(
             logLine(
