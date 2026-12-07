@@ -1,6 +1,7 @@
 import { isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
 import { tileToWorld, worldToTile } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
+import { PadPressEdge } from '../../../shared/lib/input/pad-press-edge';
 import type { GridPosition } from '../../../shared/types/grid';
 import {
     besideGoal,
@@ -43,8 +44,9 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
  * a pickup, a trap found, a hunger warning, the stairs): any key that is not an auto-repeat, any pad button or stick
  * press, a second finger (a pinch), anything that captures dungeon input, a
  * boss scene or cutscene, a floor advance, a leader switch and leaving the
- * scene. A click is refused in every one of those states, and so is the
- * press that puts the level-up panel away.
+ * scene. A click is refused in every one of those states, and so are the
+ * press that puts the level-up panel away and the press that cancels a
+ * buffered action (`swallowBufferCancelPress`).
  */
 
 /** The bits of a Phaser pointer this reads. */
@@ -115,9 +117,6 @@ export interface PointerWalkOptions {
     readonly readPad?: () => Gamepad | null;
 }
 
-/** A stick past this on any axis is a press (edge-detected). */
-const STICK_PRESS = 0.5;
-
 const LEFT = 1;
 const RIGHT = 2;
 
@@ -153,7 +152,12 @@ export class DungeonPointerWalk {
     private rightDown = false;
     /** The press being handled was the one that put the level-up panel away. */
     private swallowPress = false;
-    private padWas: { buttons: boolean[]; stick: boolean } | null = null;
+    /**
+     * The press being handled canceled a buffered action
+     * (`swallowBufferCancelPress`): it does that and nothing else.
+     */
+    private swallowCancelPress = false;
+    private readonly padEdge = new PadPressEdge();
     private installed = false;
 
     private readonly domTarget: EventTarget | undefined;
@@ -257,11 +261,23 @@ export class DungeonPointerWalk {
         return true;
     }
 
+    /**
+     * The canvas press now going down canceled a buffered action
+     * (`BufferedActionCancel`, owner 2026-12-06): it plans no walk and turns
+     * nobody. Called from the capture phase, before Phaser hears the press,
+     * and only for a press on the canvas, so the flag is always spent by
+     * the very next `pointerdown` here.
+     */
+    swallowBufferCancelPress(): void {
+        this.swallowCancelPress = true;
+    }
+
     /** Leaving the scene: end the walk and take every listener off. */
     dispose(): void {
         this.walk.cancel('floor');
         this.steering = null;
         this.rightDown = false;
+        this.swallowCancelPress = false;
         const leader = this.leader;
         if (leader) {
             leader.autoStep = undefined;
@@ -340,8 +356,9 @@ export class DungeonPointerWalk {
     }
 
     private readonly onPointerDown = (pointer: WalkPointer): void => {
-        const swallow = this.swallowPress;
+        const swallow = this.swallowPress || this.swallowCancelPress;
         this.swallowPress = false;
+        this.swallowCancelPress = false;
         const canvas = this.scene.game?.canvas;
         if (pointer.wasTouch && this.pinching()) {
             this.cancel('input');
@@ -401,12 +418,6 @@ export class DungeonPointerWalk {
 
     /** A pad button or the stick went down since last frame. */
     private padPressed(): boolean {
-        const pad = this.readPad();
-        const buttons = pad ? pad.buttons.map(b => b.pressed) : [];
-        const stick = pad ? pad.axes.some(axis => Math.abs(axis) > STICK_PRESS) : false;
-        const was = this.padWas;
-        this.padWas = { buttons, stick };
-        if (!was) return false;
-        return (stick && !was.stick) || buttons.some((down, i) => down && !was.buttons[i]);
+        return this.padEdge.pressed(this.readPad());
     }
 }

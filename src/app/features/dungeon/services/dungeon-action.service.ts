@@ -89,7 +89,10 @@ export class DungeonActionService {
         return this.pendingAction$.asObservable();
     }
 
-    /** Hold `action` for the next prompt. A newer pick replaces an older one. */
+    /**
+     * Hold `action` for the next prompt. A newer pick replaces an older one;
+     * any other input cancels it (`BufferedActionCancel`).
+     */
     park(action: EntityAction): void {
         this._buffered.set(action);
     }
@@ -106,10 +109,12 @@ export class DungeonActionService {
     }
 
     /**
-     * The player took the buffered action back (the HUD's cancel). Returns
-     * what was cancelled, or null when the prompt had already taken it (it
-     * runs) or there was nothing to cancel. Costs nothing and logs nothing:
-     * no turn was spent on it.
+     * The player took the buffered action back: Esc, pad B, the HUD chip, or
+     * any other input while it waited (`BufferedActionCancel`, owner
+     * 2026-12-06). Returns what was canceled, or null when the prompt had
+     * already taken it (it runs) or there was nothing to cancel. Costs
+     * nothing: no turn was spent on it. The scene says it in the combat log
+     * from `cancelled`.
      */
     cancelBuffered(): EntityAction | null {
         const action = this.clearBuffered();

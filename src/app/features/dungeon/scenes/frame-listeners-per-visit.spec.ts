@@ -68,8 +68,15 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
-        // The walk-up prompt's frame keeps the ground menu's Stairs row in step.
-        dungeonActionService: { setStairsOffer: vi.fn(), setStairsHere: vi.fn() },
+        // The walk-up prompt's frame keeps the ground menu's Stairs row in step;
+        // the buffered-action cancel (owner 2026-12-06) reads the slot.
+        dungeonActionService: {
+            setStairsOffer: vi.fn(),
+            setStairsHere: vi.fn(),
+            buffered: () => null,
+            cancelled: () => null,
+            cancelBuffered: () => null,
+        },
         pollMonsterHouseCleared: vi.fn(),
         floorEncounterController: { poll: vi.fn() },
         pollTutorialMoments: vi.fn(),
@@ -84,6 +91,7 @@ function fakeScene() {
         handleShutdown(): void;
         weatherOverlay?: { update(delta: number): void };
         pointerWalk?: { tick(): void; dispose(): void };
+        bufferCancel?: { tick(): void; dispose(): void };
     };
     return { scene, phases, events, frameWork };
 }
@@ -96,7 +104,8 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
 
         await phases.onCreate();
         const first = { update: count(events, 'update'), postupdate: count(events, 'postupdate') };
-        // The pinch, the click walk's cancel poll and minimap ask (#4540), the walk-up
+        // The pinch, the click walk's cancel poll, the buffered-action cancel
+        // and the minimap ask (#4540, one listener), the walk-up
         // prompt, the presence, the room poll, the weather, the darkness, a
         // wild shiny's first sight and the detour framing; the bubbles' glue
         // and the turn clocks.
@@ -113,6 +122,7 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         expect(count(events, 'update')).toBe(0);
         expect(count(events, 'postupdate')).toBe(0);
         phases.pointerWalk?.dispose();
+        phases.bufferCancel?.dispose();
     });
 
     it('after two trips a frame runs each piece of per-frame work once', async () => {
@@ -123,6 +133,7 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         // The weather overlay this visit built is the one the frame steps.
         const step = vi.spyOn(phases.weatherOverlay!, 'update');
         const tick = vi.spyOn(phases.pointerWalk!, 'tick');
+        const cancelTick = vi.spyOn(phases.bufferCancel!, 'tick');
 
         events.emit('update', 1000, 16);
         events.emit('postupdate', 1000, 16);
@@ -135,8 +146,12 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         // The click walk this visit built is polled once a frame, and the
         // last visit's is gone.
         expect(tick).toHaveBeenCalledOnce();
+        // So is the buffered-action cancel.
+        expect(cancelTick).toHaveBeenCalledOnce();
         phases.handleShutdown();
-        // `onShutdown` is stubbed here; the real one disposes the controller.
+        // `onShutdown` is stubbed here; the real one disposes both, taking
+        // their window listeners off.
         phases.pointerWalk?.dispose();
+        phases.bufferCancel?.dispose();
     });
 });

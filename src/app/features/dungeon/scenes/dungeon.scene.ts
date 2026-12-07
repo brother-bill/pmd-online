@@ -477,6 +477,7 @@ import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
+import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
 
 /**
  * A party run id the acquisition run may carry (`openAcquisitionRun`): the
@@ -1377,6 +1378,8 @@ export class DungeonScene extends BaseScene {
     private enemies: EnemyEntity[] = [];
     /** Left-click / tap to walk, the right button held to face (#4540). One per visit. */
     private pointerWalk?: DungeonPointerWalk;
+    /** Any other input cancels a buffered action (owner 2026-12-06). One per visit. */
+    private bufferCancel?: BufferedActionCancel;
     /** The walk-up prompt over clients and keepers (`dungeon-talk-prompt.ts`), one per visit. */
     private talkPrompt?: WalkUpPrompt;
 
@@ -1645,9 +1648,21 @@ export class DungeonScene extends BaseScene {
         this.pointerWalk?.dispose();
         this.pointerWalk = new DungeonPointerWalk(this, this.pointerWalkHost());
         this.pointerWalk.install();
+        // Any other input cancels a buffered action (owner 2026-12-06), and a
+        // press on the field that does is not also a click walk. Every
+        // player cancel (this, Esc, pad B, the HUD chip) is said in the log.
+        this.bufferCancel?.dispose();
+        this.bufferCancel = new BufferedActionCancel(this.dungeonActionService, {
+            onPressCancel: event => {
+                if (event.target === this.game.canvas) this.pointerWalk?.swallowBufferCancelPress();
+            },
+            onCancelled: action => this.dungeonTurnStore.addMessage(bufferedCancelLine(action)),
+        });
+        this.bufferCancel.install();
         // Then a tile picked on the minimap (owner 2026-12-04), after the tick.
         this.onFrame('update', () => {
             this.pointerWalk?.tick();
+            this.bufferCancel?.tick();
             this.takeMapWalk();
         });
         this.installTalkPrompt(prefersReducedMotion());
@@ -13934,6 +13949,8 @@ export class DungeonScene extends BaseScene {
         this.dungeonActionService.setStairsOffer(null);
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
+        this.bufferCancel?.dispose();
+        this.bufferCancel = undefined;
         this.talkPrompt?.destroy();
         this.talkPrompt = undefined;
         this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;

@@ -254,6 +254,17 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             expect(t.walk.walk.active).toBe(true);
         });
 
+        it('the press that cancels a buffered action does not also walk (owner 2026-12-06)', () => {
+            const t = setup();
+            t.walk.swallowBufferCancelPress();
+            t.emit('pointerdown', t.at({ x: 5, y: 2 }));
+            expect(t.walk.walk.active).toBe(false);
+
+            // Spent by that press: the next one walks.
+            t.emit('pointerdown', t.at({ x: 5, y: 2 }));
+            expect(t.walk.walk.active).toBe(true);
+        });
+
         it('is refused while something captures input or owns the floor', () => {
             const t = setup();
             for (const cause of ['menu', 'floor'] as const) {

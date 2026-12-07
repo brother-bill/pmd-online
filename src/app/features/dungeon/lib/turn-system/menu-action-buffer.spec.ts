@@ -161,7 +161,7 @@ describe('the buffered action: cancel, drop, and the locks around it', () => {
         return done;
     }
 
-    it('a cancel BEFORE the prompt opens wins: the prompt opens empty and nothing is logged', async () => {
+    it('a cancel BEFORE the prompt opens wins: the prompt opens empty and logs nothing itself', async () => {
         const { adapter, actionService, ctx, player } = await parked({ type: 'attack', moveName: 'Tackle' });
         expect(actionService.cancelBuffered()).toEqual({ type: 'attack', moveName: 'Tackle' });
         const prompt = adapter.waitForAction(ctx);
