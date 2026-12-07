@@ -7027,6 +7027,18 @@ export const BALANCE = {
         /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
         qty: 1,
     },
+    /**
+     * Buying back what you sold by mistake (ticket #5802; owner, dec7 review
+     * 2026-12-06: "Kecleon keeps the player's last 5 sold items until the
+     * next daily restock; buy back at 2x the price he paid"). Read by
+     * `shop-buyback.ts` and the shop dialog's Buy back tab.
+     */
+    shopBuyback: {
+        /** Copies each counter keeps for buying back: the last ones sold that day. */
+        keep: 5,
+        /** The buyback price over what the counter paid for the copy. */
+        markup: 2,
+    },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**
      * Every restaurant number, created whole by R1 so the later tickets read

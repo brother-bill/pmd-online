@@ -6551,7 +6551,8 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "shortcut": "たなで {{key}}: {{action}}"
+                "shortcut": "たなで {{key}}: {{action}}",
+                "buyback_qty": "買いもどせる {{count}}"
             },
             "noArt": {
                 "marker": "えは まだ"
@@ -6706,12 +6707,14 @@
                 "workshop": "こうぼう",
                 "ground": "じめん",
                 "wardrobe": "アクセサリー",
-                "emotes": "エモート"
+                "emotes": "エモート",
+                "buyback": "買いもどす"
             },
             "list": {
                 "sell": "売れる どうぐ",
                 "shelf": "{{shelf}}の たな",
-                "stock": "{{shop}}の しなもの"
+                "stock": "{{shop}}の しなもの",
+                "buyback": "きょう ここで 売った どうぐ"
             },
             "emotes": {
                 "empty": "{{keeper}}「うちの エモートは ぜんぶ 買ってくれたね！ のこりは 道場や 池、きみの 庭で さがしてみて。」"
@@ -6720,7 +6723,9 @@
             "haggler": "{{keeper}}「お目が たかいね！ とくべつ価格だよ!」",
             "action": {
                 "buy_aria": "{{item}}を {{price}}ポケで 買う",
-                "sell_aria": "{{item}}を {{price}}ポケで 売る"
+                "sell_aria": "{{item}}を {{price}}ポケで 売る",
+                "buyback": "買いもどす",
+                "buyback_aria": "{{item}}を {{price}}ポケで 買いもどす"
             },
             "sell_empty": {
                 "tms": "売れる わざマシンが ない。",
@@ -6730,7 +6735,11 @@
             "notice": {
                 "bought": "{{item}}を 買った！",
                 "bought_bundle": "{{item}} ×{{count}}を 買った！",
-                "sold": "{{item}}を {{price}}ポケで 売った。"
+                "sold": "{{item}}を {{price}}ポケで 売った。",
+                "bought_back": "{{keeper}}「気が かわったの？ {{item}}を {{price}}ポケで かえすよ。」"
+            },
+            "buyback": {
+                "empty": "{{keeper}}「きょうは まだ なにも 売ってもらってないよ。さいごに 売った 5こは つぎの しいれまで とっておくから、ここで はらった ポケの 2ばいで 買いもどせるよ。」"
             }
         },
         "dungeon": {

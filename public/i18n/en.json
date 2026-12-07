@@ -8289,7 +8289,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "buyback_qty": "{{count}} to buy back"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -8444,12 +8445,14 @@
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
-                "emotes": "Emotes"
+                "emotes": "Emotes",
+                "buyback": "Buy back"
             },
             "list": {
                 "sell": "Items you can sell",
                 "shelf": "{{shelf}} shelf",
-                "stock": "{{shop}} stock"
+                "stock": "{{shop}} stock",
+                "buyback": "Items you sold here today"
             },
             "emotes": {
                 "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
@@ -8458,7 +8461,9 @@
             "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
-                "sell_aria": "Sell {{item}} for {{price}} Poké"
+                "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "buyback": "Buy back",
+                "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
             "sell_empty": {
                 "tms": "You have no TMs to sell.",
@@ -8468,7 +8473,11 @@
             "notice": {
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
-                "sold": "Sold {{item}} for {{price}} Poké."
+                "sold": "Sold {{item}} for {{price}} Poké.",
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
             }
         },
         "dungeon": {
