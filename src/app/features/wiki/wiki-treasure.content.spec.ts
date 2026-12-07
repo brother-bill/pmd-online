@@ -168,8 +168,8 @@ describe('wiki: Keys, sealed chambers and deposit boxes', () => {
             ...DEPOSIT_BOXES.map(box => [{ kind: 'item', itemId: box.id }]),
         ]);
         expect(BOX_TABLE.rows.map(row => row[0])).toEqual(DEPOSIT_BOXES.map(box => box.name));
-        // Only the tier-1 boxes are floor loot.
-        DEPOSIT_BOXES.forEach((box, i) => expect(cell(BOX_TABLE, i, 2).includes('dungeon floors'), box.id).toBe(box.tier === 1));
+        // Only the boxes marked `onFloors` (tier 1 and the Pretty Box) are floor loot.
+        DEPOSIT_BOXES.forEach((box, i) => expect(cell(BOX_TABLE, i, 2).includes('dungeon floors'), box.id).toBe(box.onFloors));
     });
 });
 
