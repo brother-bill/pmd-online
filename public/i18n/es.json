@@ -17941,6 +17941,7 @@
             "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
             "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
             "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
+            "vitals_aria": "Tus PS y tu barriga",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -18055,12 +18056,7 @@
                 "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
-                "aria": "{{name}}, tú",
-                "exp": "EXP",
-                "exp_next": "Sig.",
-                "exp_max": "MÁX",
-                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
-                "exp_top": "Experiencia: nivel máximo alcanzado"
+                "aria": "{{name}}, tú"
             },
             "level_up": {
                 "announce": "¡{{name}} subió al nivel {{level}}! {{stats}}",
@@ -18881,6 +18877,7 @@
             },
             "locked_line": "Bloqueado: {{reason}}",
             "more": "Más abajo",
+            "more_pad": "Más abajo: desplázate con el stick derecho",
             "pick": "Elige un lugar de la lista para ver qué te espera allí.",
             "subtitle": "{{region}} · {{band}}",
             "tile": {

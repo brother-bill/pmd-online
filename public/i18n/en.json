@@ -446,7 +446,8 @@
             },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
-            "more": "More below"
+            "more": "More below",
+            "more_pad": "More below: scroll with the right stick"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -18350,6 +18351,7 @@
             "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
             "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
             "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
+            "vitals_aria": "Your HP and Belly",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18445,12 +18447,7 @@
                 }
             },
             "leader": {
-                "aria": "{{name}}, you",
-                "exp": "EXP",
-                "exp_next": "Next",
-                "exp_max": "MAX",
-                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
-                "exp_top": "Experience: top level reached"
+                "aria": "{{name}}, you"
             },
             "moves": {
                 "aria": "Moves",
