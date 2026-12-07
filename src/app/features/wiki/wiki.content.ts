@@ -267,7 +267,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Poison]: 'Poisons the stepper.',
     [TrapType.Trip]: 'Knocks one item loose: a bag item if the leader trips, otherwise the held item.',
     [TrapType.Mud]: `Lowers one of the stepper’s stats by ${BALANCE.trapMudStages} stage.`,
-    [TrapType.Grimy]: `Turns food in the bag grimy. Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
+    [TrapType.Grimy]: `Turns up to ${BALANCE.grimyTrapMaxItems} food items in the bag grimy (never a seed, berry or drink). Grimy food has a ${percent(BALANCE.grimyStatusChance)} chance to leave the eater poisoned, asleep or muzzled.`,
     [TrapType.Summon]: `Calls ${BALANCE.trapSummonMin}–${BALANCE.trapSummonMax} enemies around the stepper.${trapUsesNote(TrapType.Summon)}${wildNote(TrapType.Summon)}`,
     [TrapType.Pitfall]: 'Drops the stepper to the next floor, alone.',
     [TrapType.Gust]: 'Blows the stepper back.',
