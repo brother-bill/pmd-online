@@ -178,16 +178,26 @@ function computePMDDamage(
     const attackerHas = (id: string) => attackerAbilities.some(a => normalizeAbility(a) === id);
     const defenderHas = (id: string) => defenderAbilities.some(a => normalizeAbility(a) === id);
 
+    // A side whose abilities the caller named holds exactly the calc's share
+    // of them, which can be none: an undefined ability makes the calc's
+    // Pokemon fall back to the species' first one, which put a Shedinja's
+    // Wonder Guard back in the calc after it was kept out (it zeroed the
+    // typeless regular attack, which then dealt 1).
+    const named = (list: readonly string[] | undefined, single: string | undefined) =>
+        list !== undefined || single !== undefined;
+    const heldByCalc = (abilities: readonly string[], isNamed: boolean) =>
+        calcAbility(calcAbilityOf(abilities) ?? (isNamed ? NO_CALC_ABILITY : undefined));
+
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityOf(attackerAbilities)),
+        ability: heldByCalc(attackerAbilities, named(context.attackerAbilities, context.attackerAbility)),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityOf(defenderAbilities)),
+        ability: heldByCalc(defenderAbilities, named(context.defenderAbilities, context.defenderAbility)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
     });
@@ -244,9 +254,12 @@ function computePMDDamage(
     // defender to something the move hits for exactly 1× gives a clean
     // neutral base instead. (The constructor ignores a `types` option, and
     // `calculate` clones from the species record, so `retype` writes both.
-    // STAB is NOT fixable this way — see below.)
+    // STAB is NOT fixable this way — see below.) EVERY slot is swapped: a
+    // one-type list lost to the clone's merge by index, which kept a dual
+    // type's second slot, so a Sableye (Dark/Ghost) still took 1.
     if (context.typeless) {
-        retype(defender, [neutralDefenderType(gen, move.type as TypeName)]);
+        const neutral = neutralDefenderType(gen, move.type as TypeName);
+        retype(defender, () => neutral);
     }
 
     // Scrappy: Normal and Fighting reach Ghosts. Same substitution trick as
@@ -267,7 +280,7 @@ function computePMDDamage(
         (move.type === 'Normal' || move.type === 'Fighting')
     ) {
         const neutral = neutralDefenderType(gen, move.type as TypeName);
-        retype(defender, defender.types.map(t => (t === 'Ghost' ? neutral : t)) as typeof defender.types);
+        retype(defender, t => (t === 'Ghost' ? neutral : t));
     }
 
     // The store's weather tokens are lowercase app words; @smogon/calc
@@ -375,7 +388,7 @@ function computePMDDamage(
     const immunityHalved = halvedSlots.some(Boolean);
     if (immunityHalved) {
         const neutral = neutralDefenderType(gen, attackType);
-        retype(defender, chartTypes.map((t, i) => (halvedSlots[i] ? neutral : t)) as typeof defender.types);
+        retype(defender, (t, i) => (halvedSlots[i] ? neutral : t));
     }
 
     // Get base calculation from @smogon/calc
@@ -693,14 +706,22 @@ function normalizeAbility(ability?: string): string {
 }
 
 /**
- * Give the calc's defender these types for this hit. `calculate` CLONES
+ * Give the calc's defender new types for this hit, slot by slot: `swap`
+ * maps each of its current types to the one it rolls as. `calculate` CLONES
  * both Pokemon, and a clone rebuilds `types` from its `species` record, so
  * a write to `types` alone never reached the calc: the regular attack and
  * Scrappy both dealt 1 to a Ghost (player report, 2026-12-04). The species
  * record is the instance's own deep copy (the constructor `extend`s the dex
  * entry), so writing it touches no other lookup.
+ *
+ * The slot count never changes, which is why this takes a mapper and not a
+ * list. The clone deep-merges the species record, arrays BY INDEX, so a
+ * shorter list keeps the old tail: the typeless regular attack wrote one
+ * type, a Dark/Ghost Sableye was still Normal/Ghost to the calc, and it
+ * took 1 (owner report, 2026-12-07).
  */
-function retype(defender: Pokemon, types: Pokemon['types']): void {
+function retype(defender: Pokemon, swap: (type: TypeName, slot: number) => TypeName): void {
+    const types = defender.types.map(swap) as Pokemon['types'];
     defender.types = types;
     (defender.species as { types: Pokemon['types'] }).types = types;
 }
@@ -721,7 +742,20 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // EoS's numbers differ from the calc's own rule for these, so the calc
     // must never hold one (it would stack its rule under this file's).
     'ironfist', 'reckless', 'sniper', 'dryskin', 'normalize',
+    // Applied by the combat resolver (`abilityWondersGuard`), which lets a
+    // typeless swing through, as its text says. The calc's own Wonder Guard
+    // zeroes every hit that is not super effective, the neutral regular
+    // attack included, so Shedinja took 1 from it (owner report, 2026-12-07).
+    'wonderguard',
 ]);
+
+/**
+ * What the calc's Pokemon holds when none of a body's abilities is the
+ * calc's: a name no ability has, so every one of the calc's ability checks
+ * (`hasAbility`, by name) is false, where an undefined ability would be the
+ * species' first.
+ */
+const NO_CALC_ABILITY = 'No Ability';
 
 /**
  * The one ability handed to @smogon/calc's Pokemon: the first in slot order

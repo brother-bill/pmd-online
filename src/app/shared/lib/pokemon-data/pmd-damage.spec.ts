@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePMDDamage, explainPMDDamage, pmdWeatherScalar } from './pmd-damage';
+import { pmdGenerations } from './pmd-generations';
 import type { PMDDamageContext } from './pmd-types';
 
 /**
@@ -525,5 +526,45 @@ describe('a main-series immunity is real half damage (Explorers of Sky, #5647)',
     it('an ability immunity is not a type immunity: Levitate still floors a Ground move to 1', () => {
         const floated = calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', { ...base, defenderAbility: 'Levitate' });
         expect(floated.damage).toEqual([1, 1]);
+    });
+});
+
+/**
+ * The regular attack is typeless: it hits every Ghost as it hits anyone
+ * (owner report, 2026-12-07). The defender is retyped to a type the move
+ * hits neutrally before the calc rolls, and the calc's clone merges the
+ * species' type list by index, so a one-type list left a dual type's
+ * SECOND slot behind: Sableye (Dark/Ghost) rolled as Normal/Ghost, the calc
+ * returned 0 and the floor turned it into 1. Every species with a Ghost
+ * type, in either slot, formes included.
+ */
+describe('the typeless regular attack on every Ghost', () => {
+    const ghosts = [...pmdGenerations.get(9).species]
+        .filter(s => s.types.includes('Ghost'))
+        .map(s => s.name);
+    // The body's abilities, named as the combat resolver names them: a
+    // Shedinja's Wonder Guard is the resolver's to apply (it lets a typeless
+    // swing through), and the calc's own copy zeroed the neutral roll.
+    const abilitiesOf = (name: string): string[] =>
+        Object.values(pmdGenerations.get(9).species.get(name)?.abilities ?? {});
+
+    it('finds Ghosts in both slots', () => {
+        const second = ghosts.filter(name => pmdGenerations.get(9).species.get(name)?.types[1] === 'Ghost');
+        expect(ghosts).toContain('Gastly');
+        expect(second).toEqual(expect.arrayContaining(['Sableye', 'Froslass', 'Rotom', 'Golett', 'Honedge']));
+        expect(abilitiesOf('Shedinja')).toContain('Wonder Guard');
+    });
+
+    it.each(ghosts)('%s takes the neutral roll, ×1', defender => {
+        const { result, trace } = explainPMDDamage('Eevee', defender, 'Tackle', {
+            attackerLevel: 50, defenderLevel: 50, typeless: true,
+            attackerAbilities: ['Run Away'], defenderAbilities: abilitiesOf(defender),
+        });
+        expect(result.typeEffectiveness).toBe(1);
+        expect(trace.mainlineTypeFactor).toBe(1);
+        expect(trace.pmdTypeFactor).toBe(1);
+        expect(trace.immunityHalved).toBeFalsy();
+        expect(trace.mainlineRange?.[0]).toBeGreaterThan(1);
+        expect(result.damage[0]).toBeGreaterThan(1);
     });
 });
