@@ -551,7 +551,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1144,
+            "count": 1145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -721,6 +721,10 @@
         "src/app/shared/lib/pokemon-sprite/sprite-fallback.ts": {
             "count": 1,
             "reason": "internal 1: Sentry sprite-fallback report message"
+        },
+        "src/app/shared/lib/rendering/orphaned-frames.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry orphaned-frame report message"
         },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,

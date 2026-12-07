@@ -248,16 +248,27 @@ const PLAYER_ONLY_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
     def => def.kind === 'trap' && !enemySpringsTrap(def.type),
 ).map(def => def.type);
 
-/** " Wild Pokémon do not set it off." for a trap only the player's side springs. */
+/** Every trap (not the Wonder Tile), the set `PLAYER_ONLY_TRAPS` is read against. */
+const ALL_TRAPS = TRAP_DEFS.filter(def => def.kind === 'trap');
+
+/** Wild Pokémon spring no trap at all (shipped, `BALANCE.trapEnemiesSpring`). */
+const NO_WILD_TRAPS = PLAYER_ONLY_TRAPS.length === ALL_TRAPS.length;
+
+/**
+ * " Wild Pokémon do not set it off." for a trap only the player's side
+ * springs, when that is the exception. When no trap catches a wild Pokémon
+ * the general rule says so once and no row repeats it.
+ */
 function wildNote(type: TrapType): string {
-    return PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
+    return !NO_WILD_TRAPS && PLAYER_ONLY_TRAPS.includes(type) ? ' Wild Pokémon do not set it off.' : '';
 }
 
 /** "Enemies spring traps too, except …" as the trap rules have it today. */
-const ENEMY_TRAP_RULE =
-    PLAYER_ONLY_TRAPS.length === 0
-        ? 'Enemies spring traps too.'
-        : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+const ENEMY_TRAP_RULE = NO_WILD_TRAPS
+    ? 'Wild Pokémon walk over traps without setting them off. Only your team springs a trap.'
+    : PLAYER_ONLY_TRAPS.length === 0
+      ? 'Enemies spring traps too.'
+      : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
 
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(

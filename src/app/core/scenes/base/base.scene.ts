@@ -112,6 +112,10 @@ export class BaseScene extends Scene {
             this.releaseHandoffStill = undefined;
         };
         this.watchLoaderForCurtain();
+        // A new visit: nothing is left from the last one's handoff, and the
+        // player's input waits for this one to be ready (`acceptsInput`).
+        this.leavingFor = undefined;
+        this.holdInputUntilReady();
         this.awaitingArrival = true;
         const curtain = this.sceneLoading?.curtain();
         this.arrivalVisit = curtain && curtain.target === this.scene?.key ? curtain.visit : undefined;
@@ -242,6 +246,7 @@ export class BaseScene extends Scene {
             () => {
                 ready?.resolve();
                 this.releaseFrontDoorArt();
+                this.releaseInputHold();
                 if (!this.liftsOwnCurtain) {
                     this.awaitingArrival = false;
                     void this.liftCurtain();
@@ -481,7 +486,7 @@ export class BaseScene extends Scene {
             if (!held) return;
             held = false;
             this.pendingHandOffs--;
-            if (!this.handingOff && this.sys?.isActive?.()) this.setPointerInput(true);
+            if (!this.handingOff && !this.inputHeld && this.sys?.isActive?.()) this.setPointerInput(true);
         };
     }
 
@@ -503,6 +508,8 @@ export class BaseScene extends Scene {
      */
     protected get handingOff(): boolean {
         if ((this.pendingHandOffs ?? 0) > 0) return true;
+        // Handed to Phaser: this scene stops at the top of the next step.
+        if (this.leavingFor !== undefined) return true;
         const sys = this.sys as Partial<Phaser.Scenes.Systems> | undefined;
         // Transitioning, and not because something is transitioning INTO this
         // scene: Phaser's own transition OUT is pending.
@@ -687,21 +694,28 @@ export class BaseScene extends Scene {
         // the same object, for the same reason.
         const handoff = data ?? {};
         this.beginCurtain(target, handoff);
-        clearStaleIncomingTransition(this.scene.manager?.getScene(target));
-        const started = this.scene.transition({
-            target,
-            duration: 0,
-            moveAbove: true,
-            // "false" triggers this scene's shutdown event (not destroy)
-            remove: false,
-            data: handoff,
-        });
-        // Phaser refuses a handoff to a scene already running or mid-way in,
-        // and to anywhere while this one is already leaving. A target still
-        // building will lift the curtain itself; anything else never would,
-        // so the curtain comes back up rather than waiting out its clock.
-        if (started === false) {
-            const live = this.scene.manager?.getScene(target);
+        const manager = this.scene.manager as Phaser.Scenes.SceneManager | undefined;
+        clearStaleIncomingTransition(manager?.getScene(target));
+        // This scene is stopped FIRST, and only then is the target started
+        // (owner 2026-12-06, dec7: "every scene change unloads the previous
+        // scene first"). `ScenePlugin.start` queues exactly that pair, and
+        // Phaser runs it at the top of its next step, before any scene
+        // updates or draws. Phaser's 0 ms `transition`, used until then,
+        // started the target first and stopped this scene a step later, so
+        // for a frame both were live: the target's entry swept sprite sheets
+        // and town art this scene still stepped and drew, and this scene's
+        // shutdown freed what the target had already taken (Sentry
+        // PMD-ONLINE-J, -M, -N, -31; "frozen in town"). The scene object is
+        // kept (a stop is a shutdown, never a destroy) so it can be returned
+        // to, as before.
+        const started = this.startAfterStopping(target, handoff);
+        // Refused: a target already running or mid-way in, or this scene
+        // already leaving (the checks Phaser's transition made). A target
+        // still building will lift the curtain itself; anything else never
+        // would, so the curtain comes back up rather than waiting out its
+        // clock.
+        if (!started) {
+            const live = manager?.getScene(target);
             // Said out loud: a refused handoff leaves the player where they
             // were with nothing on screen to say why, and an e2e that waits
             // on `currentScene()` sees only a timeout.
@@ -768,7 +782,77 @@ export class BaseScene extends Scene {
 
     /** This scene is ready: lift the curtain (a no-op when none is down for it). */
     protected liftCurtain(show?: () => void): Promise<boolean> {
+        // A scene that lifts its curtain before its `onCreate` settles (the
+        // Colosseum, ready to play while a resumed bout runs on) is ready
+        // for the player here.
+        this.releaseInputHold();
         return this.sceneLoading?.arrive(this.scene.key, show) ?? Promise.resolve(false);
+    }
+
+    /**
+     * The scene this one has been handed to (`transitionToKey`), from the
+     * handoff until Phaser stops this scene at its next step. Cleared by
+     * the next visit's `init`.
+     */
+    private leavingFor?: string;
+
+    /**
+     * Hand this scene over to `target`: this one is stopped (shut down,
+     * kept) and then `target` started with `data`, both at the top of
+     * Phaser's next step, and `target` is drawn above it. False, with
+     * nothing queued, when the handoff is not one to make: no such target,
+     * the target running or already on its way in, the target being this
+     * scene, or this scene already leaving. The checks Phaser's own
+     * `transition` made, plus a handoff of ours already queued, which a
+     * queued stop does not show Phaser.
+     */
+    private startAfterStopping(target: string, data: object): boolean {
+        const manager = this.scene.manager as Phaser.Scenes.SceneManager | undefined;
+        const live = manager?.getScene(target);
+        const sys = live?.sys as Partial<Phaser.Scenes.Systems> | undefined;
+        if (!live || !sys || live === this || this.leavingFor !== undefined) return false;
+        if (sys.isActive?.() || sys.isTransitioning?.() || this.sys?.isTransitioning?.()) return false;
+        this.leavingFor = target;
+        // Said to this scene's own listeners the moment it starts leaving,
+        // as Phaser's transition did: its objects stop stepping and its
+        // pointer goes (`stillObjectsForHandoff`), and a scene with leaving
+        // work of its own (the Colosseum's arena) does it.
+        this.events.emit(Phaser.Scenes.Events.TRANSITION_OUT, live, 0);
+        manager?.moveAbove(this.scene.key, target);
+        this.scene.start(target, data);
+        return true;
+    }
+
+    /** From `init` until this visit is ready (`releaseInputHold`): see `acceptsInput`. */
+    private inputHeld?: boolean;
+
+    /**
+     * Does this scene take the player's input right now? False from its
+     * `init` until it is ready (its `onCreate` settled, or it lifted its
+     * own curtain), and from the moment it starts handing off (owner
+     * 2026-12-06, dec7: "ignore input until the new one is ready").
+     *
+     * The pointer is switched off for that span here. What reads held key
+     * or stick STATE asks this (`sceneAcceptsInput`; the outdoor walker,
+     * its walk-up prompt), because a keyboard plugin switched off keeps a
+     * key that was let go meanwhile down for good. A walk started under the
+     * loading curtain had the walker moving through a map still staging its
+     * colliders, exits and keepers, which is how the town froze for players
+     * who moved before it finished loading.
+     */
+    get acceptsInput(): boolean {
+        return !this.inputHeld && !this.handingOff;
+    }
+
+    private holdInputUntilReady(): void {
+        this.inputHeld = true;
+        this.setPointerInput(false);
+    }
+
+    private releaseInputHold(): void {
+        if (!this.inputHeld) return;
+        this.inputHeld = false;
+        if (!this.handingOff) this.setPointerInput(true);
     }
 
     private unwatchLoader?: () => void;
