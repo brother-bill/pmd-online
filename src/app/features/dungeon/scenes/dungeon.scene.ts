@@ -3760,6 +3760,7 @@ export class DungeonScene extends BaseScene {
                 allyRevivePrompt(entityName(ally), (key, params) => this.promptText(key, params)),
                 STORY_DIALOG_BACKDROP,
             );
+        this.turnEngine.onAllyRevived = ally => this.escortRevived(ally);
 
         // Pit and dojo: recruitment off — a recruit would write the REAL
         // roster from inside a mode that must never touch progression. In
@@ -4330,6 +4331,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEscortDefeated = escortId => {
                 this.turnEngine?.defeatReplicatedEscort(escortId);
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+            };
+            // The host's seed stood it back up: stand our copy up from the
+            // shared state the event just wrote.
+            this.floorSync.onEscortRevived = () => {
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-revived');
+                void this.reconcileReplicatedEscorts();
             };
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
@@ -12530,6 +12537,26 @@ export class DungeonScene extends BaseScene {
                     floor: this.missionFloor(mission),
                 });
             }
+        }
+    }
+
+    /**
+     * A Reviver Seed stood a fainted escort back up (`TurnEngine.onAllyRevived`;
+     * owner 2026-12-06: a revived client counts as alive and comes along).
+     * The faint was already said ("the mission failed for this run") and, in
+     * a party, already ordered as `escortDefeated` before the seed question
+     * was answered, so both are taken back here. Solo needs nothing more: a
+     * living escort is in the next floor's `allyCarry`. A party carries
+     * through the shared ledger, so the host orders the revive for it and
+     * for every teammate's copy. Only the host's engine simulates the escort
+     * (a puppet's copy is replayed), so a puppet never gets here for one.
+     */
+    private escortRevived(ally: DungeonEntity): void {
+        if (!ally.id.startsWith('escort-')) return;
+        // The same channel as the faint's line, so it can never print first.
+        this.turnEngine?.addLocalMessage('dungeon.log.mission.escort-revived');
+        if (this.session.isActive() && this.floorSync.isHosting()) {
+            this.floorSync.hostReviveEscort(ally.id, ally.stats.hp);
         }
     }
 

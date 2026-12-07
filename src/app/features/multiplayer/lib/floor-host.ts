@@ -1547,6 +1547,10 @@ export class FloorHost {
         return this.emit({ kind: 'escortDefeated', escortId });
     }
 
+    reviveEscort(escortId: string, hp: number): FloorEvent {
+        return this.emit({ kind: 'escortRevived', escortId, hp });
+    }
+
     carryEscorts(): FloorEvent {
         return this.emit({ kind: 'escortsCarried' });
     }
