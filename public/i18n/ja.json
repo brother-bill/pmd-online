@@ -17390,6 +17390,7 @@
                 "level-down": "{{name}}は {{item}}を たべた… レベル{{level}}に さがった！",
                 "level-up-banked": "{{name}}は{{item}}を食べた！本来のレベルが{{level}}に上がった。",
                 "level-down-banked": "{{name}}は{{item}}を食べた…本来のレベルが{{level}}に下がった。",
+                "level-max": "{{name}}は {{item}}を たべた… でも レベル{{level}}より うえには あがらない。",
                 "revive-passive": "{{item}}は ちょくせつ つかえない。 なかまが たおれると じどうで はつどうする。",
                 "escape": "{{name}}は {{item}}を つかった！ ダンジョンから だっしゅつする…",
                 "gummi": "{{name}}は {{item}}を たべた！ おなかが すこし ふくれた。",

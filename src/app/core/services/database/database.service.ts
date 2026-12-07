@@ -48,6 +48,7 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
 interface QuizAnswer {
@@ -770,7 +771,7 @@ export interface PmdHome {
     updatedAt?: string;
 }
 
-interface DatabaseCollections {
+export interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
     pmdProfile: RxCollection<PmdProfile>;
@@ -1129,6 +1130,15 @@ export class DatabaseService {
      */
     readonly openFailure = this._openFailure.asReadonly();
 
+    private readonly _levelCapRepair = signal<LevelCapRepair | null>(null);
+    /**
+     * What this boot's open brought down to `MAX_LEVEL`, or null before the
+     * open (or when the repair failed). `SyncService.uploadRepairsAtOpen`
+     * reads it to mark a mended save dirty, so the save that could not
+     * upload goes up.
+     */
+    readonly levelCapRepair = this._levelCapRepair.asReadonly();
+
     private readonly _recreated = signal(false);
     /**
      * True once `recreate()` has thrown the local save away this session.
@@ -1181,6 +1191,10 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            // Before `ready`, so nothing reads the save first: a Pokémon
+            // above level 100 fails the save contract and stops the whole
+            // save uploading (level-cap-repair.ts).
+            await this.repairLevelCap(database);
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
@@ -1207,6 +1221,29 @@ export class DatabaseService {
                 });
             this._openFailure.set(failure);
             return false;
+        }
+    }
+
+    /**
+     * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
+     * A repair that fails is reported and the open goes on: a save that will
+     * not upload is still a save to play, and a `ready` that never came is not.
+     */
+    private async repairLevelCap(database: MyDatabase): Promise<void> {
+        try {
+            const repair = await repairLevelsOverCap(database.collections);
+            this._levelCapRepair.set(repair);
+            if (repairedAny(repair)) {
+                this.logger.info('Brought Pokémon above the level cap down to it:', repair);
+                this.crashReports.captureDegradation(
+                    LEVEL_CAP_REPAIR_REPORT.where,
+                    LEVEL_CAP_REPAIR_REPORT.message,
+                    { roster: String(repair.roster), pit_copies: String(repair.pitCopies) },
+                    'info',
+                );
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('database/level-cap-repair')(error);
         }
     }
 

@@ -58,6 +58,10 @@
             "count": 2,
             "reason": "internal 2: crash-report daily summary message parts (Sentry)"
         },
+        "src/app/core/services/database/level-cap-repair.ts": {
+            "count": 1,
+            "reason": "internal 1: message of the info event a level-cap save repair sends (Sentry)"
+        },
         "src/app/core/services/database/open-save-database.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"

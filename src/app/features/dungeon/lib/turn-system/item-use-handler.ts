@@ -1272,6 +1272,19 @@ export class ItemUseHandler {
             }
 
             case 'level-change': {
+                // Already at MAX_LEVEL (its real level, under a first-clear
+                // cap): a Joy or Golden Seed raises nothing. It is still
+                // eaten, and the log says why nothing happened rather than
+                // claiming a level-up (Discord report 2026-12-07: a Golden
+                // Seed at 100 went on raising the level with no limit).
+                if (effect.delta > 0 && bankedLevel(target.stats) >= MAX_LEVEL) {
+                    context.addMessage('dungeon.log.item.level-max', {
+                        name: who(target),
+                        item: name,
+                        level: MAX_LEVEL,
+                    });
+                    return true;
+                }
                 if (isLevelCapped(target.stats)) {
                     // First-clear cap (doc 02 §3.1): the seed moves the REAL
                     // level, which lives in the banked XP; the body keeps
@@ -1297,6 +1310,8 @@ export class ItemUseHandler {
                     return true;
                 }
                 if (effect.delta > 0) {
+                    // `applyLevelUps` stops at MAX_LEVEL, so a Golden Seed
+                    // at 98 gives 100 and the XP matches the level reached.
                     const { result, summary } = applyLevelUpsWithSummary(
                         target,
                         target.stats.level + effect.delta,
