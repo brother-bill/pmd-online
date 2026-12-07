@@ -1021,6 +1021,12 @@ export class TurnEngine implements TurnEngineContext {
     onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
+     * The roster's side of a TM taught to a run copy (the Pit), asked
+     * before the disc is spent (`TurnEngineContext.stageRosterTeach`).
+     */
+    onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
+
+    /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
      *
@@ -8479,6 +8485,8 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            stageRosterTeach: (entity, move) =>
+                this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
     }
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getItemDef, tmItemId, type ItemDef } from '../../../../shared/config/item-registry';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
-import { evolutionNotes, isTownGiveable, isTownUsable, ppAfterTm, townUseKind, townUseOrder, townUseRows } from './town-item-use';
+import { evolutionNotes, isTownGiveable, isTownUsable, townUseKind, townUseOrder, townUseRows } from './town-item-use';
+import { ppAfterTm } from '../../../dungeon/lib/progression';
 
 const entry = (id: string, species: string, partySlot: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id,

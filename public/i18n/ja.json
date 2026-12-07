@@ -7555,6 +7555,7 @@
                 "label": "新しい技を覚える",
                 "title": "{{move}}を覚えますか?",
                 "body": "{{species}}は{{move}}を覚えたがっていますが、すでに技を4つ覚えています。どの技を忘れますか?",
+                "body-home": "{{species}}は 試練の穴の外で すでに技を4つ覚えています。穴を出たあとも{{move}}を使えるように、どの技を忘れますか?",
                 "forget": "{{move}}を忘れる",
                 "forget-aria": "{{move}}を忘れて{{newMove}}を覚える",
                 "skip": "{{move}}を覚えない"
@@ -17419,6 +17420,7 @@
                 "cannot-learn": "{{name}}は {{move}}を おぼえられない。",
                 "tm-replaced": "{{name}}は {{forgot}}を わすれて {{item}}で {{move}}を おぼえた！",
                 "tm-learned": "{{name}}は {{item}}で {{move}}を おぼえた！",
+                "tm-kept-home": "{{name}}は 試練の穴を でても {{move}}を わすれない！",
                 "stuck-in-bag": "{{item}}が バッグに くっついている！ はがれない。",
                 "not-held": "その どうぐは もっていない！",
                 "stuck-held": "{{item}}が {{name}}に くっついている！ はずれない。",
