@@ -10,7 +10,7 @@ import {
     DEFAULT_PMD_STAT_STAGES,
     calculatePMDDamage,
     explainPMDDamage,
-    stageToMultiplier,
+    offenseStageMultiplier,
     type PMDDamageExplanation,
     type PMDDamageModifierId,
 } from '../../../shared/lib/pokemon-data';
@@ -392,7 +392,7 @@ describe('damage claims: the PMD multipliers after the type swap (pmd-damage.ts,
         const helped = explain('Rattata', 'Pikachu', 'Tackle', {
             attackerStatStages: { ...DEFAULT_PMD_STAT_STAGES, atk: stage },
         });
-        expect(modifier(helped, 'attack-stage')).toBe(stageToMultiplier(stage));
+        expect(modifier(helped, 'attack-stage')).toBe(offenseStageMultiplier(stage));
         expect(helped.trace.modifiers.map(entry => entry.id)).toEqual(['attack-stage']);
     });
 

@@ -20,7 +20,7 @@ import {
     rollHitCount,
     rollPsywave,
     strikeDamageFactor,
-    stageToMultiplier,
+    offenseStageMultiplier,
     moveBaseCritRate,
     pmdGenerations,
     REACTIVE_STATE_RULES,
@@ -87,6 +87,7 @@ import {
     abilityExtraPpCost,
     abilityIgnoresRecoil,
     abilityMaxesOffenseOnCrit,
+    abilityRollsPower,
     abilityPausesAfterMove,
     abilityResistsWarp,
     abilityReversesDrain,
@@ -2500,6 +2501,13 @@ export class CombatResolver {
             !iqBlocksCrit(target) &&
             !blocksIncomingCrits(target) &&
             setDamage === null;
+        // Huge Power / Pure Power (EoS): a third of the holder's physical
+        // hits land with Attack ×1.5. Drawn only for a holder's physical hit
+        // (the regular attack is one), so nobody else's stream changes shape.
+        const powerAbilityFired =
+            (typeless || move?.category === 'Physical') &&
+            abilityRollsPower(attacker) &&
+            chance(BALANCE.abilities.hugePowerChance);
 
         const mechanics = getMoveMechanics(moveName);
 
@@ -2514,7 +2522,10 @@ export class CombatResolver {
                       attacker.speciesName,
                       target.speciesName,
                       moveName,
-                      strikeDamageContext(attacker, target, moveName, use, context, isCritical, typeless),
+                      {
+                          ...strikeDamageContext(attacker, target, moveName, use, context, isCritical, typeless),
+                          powerAbilityFired,
+                      },
                   );
         } catch (error) {
             // A missing rule or missing context is a bug, never a quiet 3–5:
@@ -3504,7 +3515,7 @@ export class CombatResolver {
                 failed();
                 return out;
             }
-            const sapped = Math.max(1, Math.floor(target.stats.atk * stageToMultiplier(stages(target).atk)));
+            const sapped = Math.max(1, Math.floor(target.stats.atk * offenseStageMultiplier(stages(target).atk)));
             if (!this.refuseHeal(attacker, messages)) {
                 const healAmount = Math.min(sapped, attacker.stats.maxHp - attacker.stats.hp);
                 if (healAmount > 0) {

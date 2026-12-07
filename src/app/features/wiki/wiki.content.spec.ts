@@ -248,8 +248,13 @@ describe('battle calculations', () => {
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
-        expect(STAT_STAGES.rows[10]).toEqual(['0', '×1']);
-        expect(STAT_STAGES.rows[12]).toEqual(['+2', '×1.25']);
+        // Stage, Attack and Sp. Atk (EoS's offensive table), Defense and
+        // Sp. Def (its mirror), accuracy and evasion (the hit-chance table).
+        expect(STAT_STAGES.rows[10]).toEqual(['0', '×1', '×1', '×1']);
+        expect(STAT_STAGES.rows[12]).toEqual(['+2', '×1.3', '×1.43', '×1.25']);
+        expect(STAT_STAGES.rows[20]).toEqual(['+10', '×1.85', '×2', '×2.25']);
+        expect(STAT_STAGES.rows[0]).toEqual(['-10', '×0.5', '×0.54', '×0.25']);
+        expect(text).toContain('the most stages can do to one hit is ×3.41');
     });
 });
 

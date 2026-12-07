@@ -2625,6 +2625,14 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
+        /**
+         * Huge Power and Pure Power (EoS's `CalcDamage`): the chance a
+         * physical hit's roll lands (`DungeonRandInt(100) < 33`), and the
+         * Attack factor it lands with (×3/2). Not the main series' ×2 on
+         * every hit. The resolver draws it only for a holder's physical hit.
+         */
+        hugePowerChance: 0.33,
+        hugePowerScalar: 1.5,
         /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
         sniperCritScalar: 2,
         /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
