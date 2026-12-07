@@ -416,6 +416,14 @@ export interface DungeonEntity {
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
     /**
+     * A boss that Perish Song reaches (owner 2026-12-07: bosses resist it by
+     * default). Set only from its `BossDef.hearsPerishSong` when the boss
+     * floor builds the body, which every client of a party does from the
+     * same dungeon data, so every copy refuses or admits the song alike.
+     * Read only through `statusRefused`; meaningless without `isBoss`.
+     */
+    hearsPerishSong?: boolean;
+    /**
      * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
      * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
      */
