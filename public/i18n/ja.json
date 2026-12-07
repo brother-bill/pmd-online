@@ -6442,6 +6442,8 @@
         "storage": {
             "back": "もどる",
             "slots": "{{count}}スロット",
+            "stacks": "{{max}}こまで まとめられる",
+            "no-stack": "まとめられない",
             "locked": "ロック",
             "on-loan": "{{count}}個 {{team}}の家に 貸し出し中",
             "actions-label": "{{item}}を どうする？",

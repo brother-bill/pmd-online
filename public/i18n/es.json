@@ -6442,6 +6442,8 @@
         "storage": {
             "back": "Atrás",
             "slots": "{{count}} huecos",
+            "stacks": "Se apila hasta {{max}}",
+            "no-stack": "No se apila",
             "locked": "Bloqueado",
             "on-loan": "{{count}} prestado(s) en casa de {{team}}",
             "actions-label": "Qué hacer con {{item}}",
