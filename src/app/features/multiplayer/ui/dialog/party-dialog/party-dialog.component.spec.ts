@@ -160,27 +160,21 @@ describe('PartyDialogComponent — keyed chrome', () => {
     });
 });
 
-/** A device whose clock is off (doc 52 §8): the first thing to fix when nobody connects. */
-describe('PartyDialogComponent — the device clock notice', () => {
-    it('says nothing about a clock that is right', async () => {
-        const ui = await setup({ deviceOffsetMs: 1_000 });
-        expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
-    });
-
-    it('tells a player 47 minutes slow while nobody is connected, and not once a teammate is', async () => {
+/**
+ * Joining no longer reads the device's clock (#2247: Trystero signals on the
+ * server clock), so a device 47 minutes slow is told nothing here: the clock
+ * notice lives in the save conflict dialog alone (owner, 2026-12-06, #5824).
+ */
+describe('PartyDialogComponent — no device clock notice', () => {
+    it('says nothing about a clock that is off, with or without a party', async () => {
         const ui = await setup({ deviceOffsetMs: 47 * 60_000 });
-        expect(ui.root.querySelector('.device-clock-notice')?.textContent).toContain(
-            enInstant('device_clock.slow', { minutes: 47 }),
-        );
+        expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
 
         ui.button('Create a party')!.click();
         await ui.fixture.whenStable();
         ui.fixture.detectChanges();
-        expect(ui.root.querySelector('.device-clock-notice')).not.toBeNull();
-
-        ui.session.peers.set([{ peerId: 'p1', name: 'Pal', species: 'Pikachu', rankPoints: 0 }]);
-        ui.fixture.detectChanges();
         expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
+        expect(ui.root.textContent).not.toContain('min behind');
     });
 });
 

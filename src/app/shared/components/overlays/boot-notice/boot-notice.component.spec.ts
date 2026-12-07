@@ -150,6 +150,23 @@ describe('BootNoticeComponent — the boot-timeout path', () => {
         expect(reload).toHaveBeenCalledTimes(3);
     });
 
+    it('names the server a boot file got no answer from, with what may be in the way (Discord 2026-12-05)', async () => {
+        const { watch, at, root } = await setup();
+        watch.start();
+        watch.noteFailedRequest('https://assets.tahatime.com/ui/blip.mp3');
+        at(T.slowAfterMs);
+        expect(root.querySelector('.message')?.textContent).toContain(
+            'boot_notice.host_failed {"host":"assets.tahatime.com"}',
+        );
+        expect(root.querySelector('.message')?.textContent).not.toContain('boot_notice.slow');
+        expect(root.querySelector('.host-hint')?.textContent).toContain('boot_notice.host_hint');
+
+        watch.noteRecovered();
+        at(T.slowAfterMs + 1_000);
+        expect(root.querySelector('.message')?.textContent).toContain('boot_notice.slow');
+        expect(root.querySelector('.host-hint')).toBeNull();
+    });
+
     it('offers the buttons at once when a step gives up', async () => {
         const { watch, at, button } = await setup();
         watch.start();

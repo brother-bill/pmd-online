@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "Your device's clock is {{minutes}} min behind.",
         "fast": "Your device's clock is {{minutes}} min ahead.",
-        "fix": "Parties can fail to connect while it is off. Turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
+        "conflict": "The times above are on the game's clock, so they may not match the time your device shows.",
+        "fix": "To set your clock right, turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
     },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
+        "host_failed": "Still loading: no answer from {{host}}, the server the game's files come from",
+        "host_hint": "Your connection may be fine: something may be blocking that one server, such as a network filter or a firewall, or the server may be down. Another network may get through.",
         "progress": "{{step}} {{percent}}%",
         "stuck": "This is taking much longer than it should.",
         "retry": "Try again",
