@@ -276,7 +276,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
@@ -435,6 +435,7 @@ import {
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
+import { pickMissionTile } from '../lib/missions/mission-tile';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -12794,24 +12795,15 @@ export class DungeonScene extends BaseScene {
      * client picks the IDENTICAL tile for each objective (doc 10 §2) —
      * Math.random here was why teammates never saw each other's outlaws.
      */
+    /** `pickMissionTile` on this floor: ground the team can walk to from the stairs. */
     private findFreeMissionTile(reserved?: ReadonlySet<string>): GridPosition | null {
-        const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
-            .list_tiles;
-        const anchor = this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 };
-        for (let attempt = 0; attempt < 200; attempt++) {
-            const x = randInt(tiles.length);
-            const y = randInt(tiles[0].length);
-            const tile = tiles[x]?.[y];
-            if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-            if (manhattan({ x, y }, anchor) < 8) continue;
-            if (reserved?.has(`${x},${y}`)) continue;
-            const state = this.dungeonState.getTileStateAt(x, y);
-            if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
-                continue;
-            }
-            return { x, y };
-        }
-        return null;
+        return pickMissionTile({
+            tiles: this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles,
+            anchor: this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 },
+            stairs: this.dungeonState.getStairLocations(),
+            tileState: (x, y) => this.dungeonState.getTileStateAt(x, y),
+            reserved,
+        });
     }
 
     /**
