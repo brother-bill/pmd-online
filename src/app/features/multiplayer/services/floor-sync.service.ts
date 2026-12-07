@@ -2153,7 +2153,9 @@ export class FloorSyncService {
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(seq);
+                // A seq can come round again on a later floor: set it either way.
                 if (isActIntent(intent)) this.pendingActs.add(seq);
+                else this.pendingActs.delete(seq);
                 this.refreshRoundSignals();
             }
             // Mid-handover the number is the old stream's; the host we are
