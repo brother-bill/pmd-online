@@ -476,6 +476,13 @@ export class TurnEngine implements TurnEngineContext {
     /** Ask the player before spending a Reviver Seed on a fainted ALLY
      *  (doc 06 §3.4 amendment): resolves true to revive. Unset = never. */
     onConfirmAllyRevive?: (ally: DungeonEntity) => Promise<boolean>;
+    /**
+     * A Reviver Seed (the bag's, or the ally's own held one) stood a fainted
+     * ALLY back up. The faint was already announced (`ENTITY_DEFEATED` goes
+     * out as the hit lands, before the seed question), so whatever acted on
+     * it takes it back here: a mission escort is alive again (doc 05 §1).
+     */
+    onAllyRevived?: (ally: DungeonEntity) => void;
 
     onWildRecruit?: (recruit: {
         species: string;
@@ -4137,6 +4144,7 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(REVIVED, { item: def.name, name: who(ally) });
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
         this.store.syncEntities(this.snapshotEntities());
+        this.onAllyRevived?.(ally);
         return true;
     }
 
@@ -8398,6 +8406,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.applyRevive(defeated, seed.full);
                 this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());
+                this.onAllyRevived?.(defeated);
                 return;
             }
         }
@@ -8660,8 +8669,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
             // stays banked; the body keeps fighting at the cap. The log still
-            // says when the real level rises, since that is news the player
-            // would otherwise only find in town.
+            // says when the real level rises, and the moves of every real
+            // level crossed are offered now, keep-4 prompt and all: the
+            // moveset is the player's own under the cap, and a level whose
+            // moves waited for town was a level whose moves were skipped
+            // (Discord pass dec7, owner 2026-12-06).
             if (isLevelCapped(member.stats)) {
                 const levelAfter = bankedLevel(member.stats);
                 if (levelAfter > levelBefore) {
@@ -8669,6 +8681,7 @@ export class TurnEngine implements TurnEngineContext {
                         name: who(member),
                         level: levelAfter,
                     });
+                    await this.learnLevelUpMoves(member, levelBefore, levelAfter);
                 }
                 continue;
             }

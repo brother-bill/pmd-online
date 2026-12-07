@@ -1193,6 +1193,19 @@ export const BALANCE = {
      * server's expiry is what settles the run (`resolveRescueStatus`).
      */
     rescueJobLifetimeMs: 48 * 60 * 60 * 1000,
+    /**
+     * Confirming a rescue the board refused as too soon (`rescue-too-soon`:
+     * api-time confirms a rescue at least a minute after its claim, and
+     * keeps the claim meanwhile). `RescueConfirmService` asks again every
+     * `retryMs`, up to `attempts` times, in the background, so the rescued
+     * team is home without the rescuer doing anything (owner 2026-12-06).
+     * Twelve tries twenty seconds apart outlast the minute with room for a
+     * dropped request or two; after that the next return to town asks again.
+     */
+    rescueConfirm: {
+        retryMs: 20_000,
+        attempts: 12,
+    },
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */

@@ -119,7 +119,7 @@ import {
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
-import { applyResumedVitals } from '../lib/run-resume/resumed-vitals';
+import { applyResumedVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
 import type {
     EntityStats,
     GridPosition,
@@ -325,6 +325,7 @@ import type {
 import { isPresenceSlug } from '../../multiplayer/lib/parse';
 import {
     shouldFollowEscape,
+    partyFooting,
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
@@ -452,6 +453,7 @@ import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -700,6 +702,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
@@ -3243,8 +3246,11 @@ export class DungeonScene extends BaseScene {
                 // it back up where the park left it (doc 30 §1.3) — resting
                 // at turn 990 and coming back to a fresh 1000 would make the
                 // expedition board the way out of the wind.
-                this.turnsOnFloorCarry = resume.turnsOnFloor;
+                // …unless another team rescued it: then the clock starts
+                // again, or a team the wind felled is blown out on its
+                // first turn back (`resumedFloorClock`).
                 const rescued = resume.rescued === true;
+                this.turnsOnFloorCarry = resumedFloorClock(resume.turnsOnFloor, rescued);
                 this.pendingVitalsRestore = resume.party ? { party: resume.party, rescued } : null;
                 this.fillRescuedBelly = rescued;
                 // The rebuilt floor rolled its items from the seed again —
@@ -3760,6 +3766,7 @@ export class DungeonScene extends BaseScene {
                 allyRevivePrompt(entityName(ally), (key, params) => this.promptText(key, params)),
                 STORY_DIALOG_BACKDROP,
             );
+        this.turnEngine.onAllyRevived = ally => this.escortRevived(ally);
 
         // Pit and dojo: recruitment off — a recruit would write the REAL
         // roster from inside a mode that must never touch progression. In
@@ -4330,6 +4337,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEscortDefeated = escortId => {
                 this.turnEngine?.defeatReplicatedEscort(escortId);
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+            };
+            // The host's seed stood it back up: stand our copy up from the
+            // shared state the event just wrote.
+            this.floorSync.onEscortRevived = () => {
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-revived');
+                void this.reconcileReplicatedEscorts();
             };
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
@@ -9473,7 +9486,11 @@ export class DungeonScene extends BaseScene {
         // party we are about to spectate needs the floor unblocked either way.
         this.floorSync.reportSelfFainted();
         if (this.floorSync.isSparringFloor()) return true;
-        const down = teammateStillStanding(this.session.peers());
+        // Host-ordered downs count before presence HP (#5850): a teammate
+        // who fell a heartbeat before us still reads as standing in their
+        // last sample, and spectating on that left the party lying down
+        // together with nobody to revive anyone.
+        const down = teammateStillStanding(this.session.peers(), id => this.floorSync.isDownedShared(id));
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
@@ -9547,14 +9564,17 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Down, and nobody is left standing in the dungeon to come back for us
-     * (an escaper on an older build, a last teammate who collapsed, quit or
-     * dropped): after the grace, the normal defeat and its rescue offer.
+     * Down, and nobody is left standing in the dungeon to come back for us:
+     * the normal defeat and its rescue offer, on a host and a non-host
+     * alike. At once when the host has ordered the whole party down (a
+     * party that fell together, #5850), after the grace when only presence
+     * says so (an escaper on an older build, a last teammate who collapsed,
+     * quit or dropped).
      */
     private checkStrandedDown(): void {
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const standing = downed && teammateStillStanding(this.session.peers());
-        if (!this.strandedWatch.observe(Date.now(), downed, standing)) return;
+        const footing = downed ? partyFooting(this.session.peers(), id => this.floorSync.isDownedShared(id)) : 'standing';
+        if (!this.strandedWatch.observe(Date.now(), downed, footing)) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
@@ -12081,19 +12101,23 @@ export class DungeonScene extends BaseScene {
         const seed = this.run.runSeed();
         const live = () => this.rescueVisit === visit && this.run.runSeed() === seed &&
             !!entry && this.activeMissions.includes(entry) && this.ownsMission(missionId);
-        const result = await this.rescue.complete(jobId);
+        // Through the confirmer, which keeps asking in the background when
+        // the board says it is too soon, so the rescued team is home about a
+        // minute after the claim whatever this rescuer does next.
+        const result = await this.rescueConfirm.confirm(jobId);
         if (!live() || !entry) return;
         if (result.kind === 'unavailable') {
             this.dungeonTurnStore.addMessage('dungeon.log.rescue.unavailable');
             return;
         }
         // The line said after "Rescue complete!" when the server has not
-        // confirmed it yet: the board's turn-in asks it again.
+        // confirmed it yet: the confirmer keeps asking, and the job is
+        // turned in for the rescuer back in town.
         let pendingNote: string | null = null;
         if (result.kind === 'refused') {
             // Under a minute after the claim (`rescue-too-soon`): the server
-            // keeps the claim, so the team is reached and the board's turn-in
-            // confirms it, a minute or more from now.
+            // keeps the claim, so the team is reached, and the confirmer's
+            // background retry confirms it a minute or so from now.
             if (result.code === 'rescue-too-soon') {
                 pendingNote = 'dungeon.log.rescue.too-soon';
             } else {
@@ -12118,6 +12142,10 @@ export class DungeonScene extends BaseScene {
                 }
                 if (outcome === 'reclaimed') {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
+                    // A fresh claim is too new to confirm: this starts the
+                    // confirmer's background retry for it.
+                    void this.rescueConfirm.confirm(jobId)
+                        .catch(this.crashReports.reportRejection('dungeon/rescue-reconfirm'));
                 } else {
                     this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'
                         ? 'dungeon.log.rescue.rescue-withdrawn'
@@ -12530,6 +12558,26 @@ export class DungeonScene extends BaseScene {
                     floor: this.missionFloor(mission),
                 });
             }
+        }
+    }
+
+    /**
+     * A Reviver Seed stood a fainted escort back up (`TurnEngine.onAllyRevived`;
+     * owner 2026-12-06: a revived client counts as alive and comes along).
+     * The faint was already said ("the mission failed for this run") and, in
+     * a party, already ordered as `escortDefeated` before the seed question
+     * was answered, so both are taken back here. Solo needs nothing more: a
+     * living escort is in the next floor's `allyCarry`. A party carries
+     * through the shared ledger, so the host orders the revive for it and
+     * for every teammate's copy. Only the host's engine simulates the escort
+     * (a puppet's copy is replayed), so a puppet never gets here for one.
+     */
+    private escortRevived(ally: DungeonEntity): void {
+        if (!ally.id.startsWith('escort-')) return;
+        // The same channel as the faint's line, so it can never print first.
+        this.turnEngine?.addLocalMessage('dungeon.log.mission.escort-revived');
+        if (this.session.isActive() && this.floorSync.isHosting()) {
+            this.floorSync.hostReviveEscort(ally.id, ally.stats.hp);
         }
     }
 

@@ -956,6 +956,12 @@ export type FloorEventBody =
     | { kind: 'escortHpSet'; escortId: string; hp: number }
     /** The escort was defeated; it will not be carried to another floor. */
     | { kind: 'escortDefeated'; escortId: string }
+    /**
+     * A Reviver Seed stood a defeated escort back up on the host's engine
+     * (the seed question comes after the KO is ordered): it is alive again,
+     * at `hp`, and is carried to the next floor like any living escort.
+     */
+    | { kind: 'escortRevived'; escortId: string; hp: number }
     /** Snapshot the living escorts that survive the upcoming floor rebuild. */
     | { kind: 'escortsCarried' }
     /** Ordered player-inflicted enemy status/stage effects — every client

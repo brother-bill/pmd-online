@@ -57,6 +57,10 @@ const PROTOCOL_KINDS = [
     'peerMoved', 'peerActed', 'peerWaited', 'roundAdvanced', 'itemClaimed', 'peerRevived',
     'peerItemApplied', 'peerAttackApplied', 'enemyDefeated', 'enemyReinforced', 'enemyActed',
     'enemyHpSet', 'escortMoved', 'escortHpSet', 'escortDefeated', 'escortsCarried',
+    // A Reviver Seed on a fallen escort (Discord dec7, owner 2026-12-06): the
+    // KO is ordered before the seed question is answered, so the revive has
+    // to travel too, or the host's living escort stays dead in the carry.
+    'escortRevived',
     'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
     'peerLeftFloor', 'hostChanged', 'stateHash',
     // Thrown-gift duplication fix (2026-09-21): one event, the twin of

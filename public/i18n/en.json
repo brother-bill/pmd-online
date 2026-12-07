@@ -1579,8 +1579,8 @@
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
-            "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in again in a moment.",
-            "reclaimed": "Claimed again! The board confirms a rescue a minute after it is claimed, so turn this one in again in a moment.",
+            "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
+            "reclaimed": "Claimed again! The guild confirms a rescue a minute after it is claimed, and it will be turned in for you as soon as it is.",
             "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
             "reclaim-title": "Your rescue claim ran out",
             "reclaim-body": "Your claim ran out before the rescue was confirmed, but {{team}}'s SOS is still open. Claim it again to keep this rescue?",
@@ -9218,7 +9218,8 @@
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "forget": "It already knows four. What should it forget to make room for {{move}}?",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
@@ -9234,6 +9235,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
                 "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
@@ -17640,6 +17645,7 @@
                 "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon: withdraw it into your bag before the next expedition.",
                 "deliver-left-in-bag": "{{name}} is waiting for {{item}}, but your bag was too full to carry yours, so it stayed at home. Make room in your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
+                "escort-revived": "The escort is back on its feet. The mission goes on!",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
                 "complete": "Mission complete! Claim your reward at the bulletin board.",
@@ -18259,12 +18265,12 @@
                 "unavailable": "The rescue could not be confirmed. Try again.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
-                "too-soon": "The board confirms a rescue a minute after it is claimed. Turn this one in at the bulletin board.",
-                "reclaimed": "Claimed again! Turn this rescue in at the bulletin board to confirm it.",
+                "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
+                "reclaimed": "Claimed again! The rescue will be confirmed and turned in for you.",
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
                 "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
-                "aok-minted": "Send them the all-clear code. It is waiting on the bulletin board.",
+                "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",
                 "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue."
             },

@@ -417,8 +417,8 @@
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
-            "too-soon": "El tablón confirma un rescate un minuto después de reclamarlo. Vuelve a entregarlo en un momento.",
-            "reclaimed": "¡Reclamado de nuevo! El tablón confirma un rescate un minuto después de reclamarlo, así que vuelve a entregarlo en un momento.",
+            "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
+            "reclaimed": "¡Reclamado de nuevo! El gremio confirma un rescate un minuto después de reclamarlo, y se entregará por ti en cuanto se confirme.",
             "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
             "reclaim-title": "Tu reclamación de rescate caducó",
             "reclaim-body": "Tu reclamación caducó antes de que se confirmara el rescate, pero el SOS de {{team}} sigue abierto. ¿Reclamarlo de nuevo para conservar este rescate?",
@@ -7462,7 +7462,8 @@
                 "page": "¿Qué puedo hacer por {{name}}?",
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
                 "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
-                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?"
+                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace."
             },
             "page": {
                 "relearn": "Recordar un movimiento",
@@ -7478,6 +7479,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: ya lo conoce",
                 "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
             },
             "done": {
                 "learn": "¡{{name}} recordó {{move}}!",
@@ -17231,6 +17236,7 @@
                 "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
                 "deliver-left-in-bag": "{{name}} espera un {{item}}, pero tu bolsa iba demasiado llena para llevar el tuyo y se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
                 "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
+                "escort-revived": "¡La persona escoltada vuelve a estar en pie! La misión sigue adelante.",
                 "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
                 "outlaw-here": "Una presencia amenazante acecha en este piso... (SE BUSCA: {{target}})",
                 "complete": "¡Misión cumplida! Recoge tu recompensa en el tablón de anuncios.",
@@ -17850,12 +17856,12 @@
                 "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
-                "too-soon": "El tablón confirma un rescate un minuto después de reclamarlo. Entrégalo en el tablón de anuncios.",
-                "reclaimed": "¡Reclamado de nuevo! Entrega este rescate en el tablón de anuncios para confirmarlo.",
+                "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",
+                "reclaimed": "¡Reclamado de nuevo! El rescate se confirmará y se entregará por ti.",
                 "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
                 "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el tablón para reclamarlo de nuevo. Llega hasta el equipo en otra expedición para intentarlo otra vez.",
                 "sos-failed": "No se pudo enviar el SOS. El derrumbe sigue en pie.",
-                "aok-minted": "Envíales el código de todo despejado. Lo tienes esperando en el tablón de anuncios.",
+                "aok-minted": "Envíales el código de todo despejado. Lo verás al volver al pueblo, y queda el primero en los códigos de rescate del tablón de anuncios.",
                 "offered": "Tu SOS ofrece {{item}} a quien te rescate.",
                 "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después."
             },
