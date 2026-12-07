@@ -4668,6 +4668,7 @@
                 "pending": "Guild Register: {{count}} still to file. Your Pokémon are playable either way. The next sync files them.",
                 "pending_retry": "Guild Register: {{count}} still to file, next try at {{time}}. Your Pokémon are playable either way.",
                 "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
+                "already_filed": "The Guild Register already holds another Pokémon in this one's place, so its pending registration has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },

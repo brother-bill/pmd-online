@@ -1190,6 +1190,20 @@ export const BALANCE = {
         rescueStandInItem: 'max_elixir',
     },
     /**
+     * The four vitamins (Protein, Iron, Calcium, Zinc) as floor loot
+     * (Discord pass 2026-12-06, #5821: "far rarer than Golden Seeds").
+     * Before, they came only out of a tier-1 deposit box: 4 of its 9 prizes,
+     * so one vitamin was a third of a Golden Seed's odds per item tile and
+     * needed a walk to Xatu. At weight 1 each is as common on a floor as a
+     * Golden Seed or a Life Seed (the other permanent-stat rows), and the
+     * four together four times as common. Floor loot leaves the tier-1 box
+     * pool by that pool's own rule (`depositBoxPrizes`). Changing it remaps
+     * every floor draw: bump `GENERATOR_VERSION` with it.
+     */
+    vitaminSupply: {
+        floorLootWeight: 1,
+    },
+    /**
      * How long an SOS stays on the board before api-time expires it
      * (`RESCUE_JOB_LIFETIME_MS`, 48 hours). The server does not send the
      * deadline yet, so this mirror is for SHOWING time left only: the

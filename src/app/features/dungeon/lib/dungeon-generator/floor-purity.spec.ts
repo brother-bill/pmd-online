@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 12;
+const PINNED_GENERATOR_VERSION = 13;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -86,9 +86,13 @@ const PINNED: Record<string, number> = {
     // 202), so buried rolls remapped. Only the `buried` field moved: one
     // Gummi at Tiny Woods, a Sitrus Berry turned TM Dig and a Gummi at Sky
     // Tower. Surrounded Sea's B1F buries nothing, so its hash did not move.
+    // v13 (#5821): the four vitamins and the Pretty Box joined
+    // FLOOR_LOOT_POOL (477 → 487 entries), so floor item draws remapped.
+    // Only `items` moved: Surrounded Sea and Sky Tower; Tiny Woods' draws
+    // stayed inside their runs.
     'tiny-woods@3#123456789': 2823092979,
-    'surrounded-sea@1#-42': 4143367762,
-    'sky-tower@5#1592594996': 4162393043,
+    'surrounded-sea@1#-42': 1101955064,
+    'sky-tower@5#1592594996': 2356151013,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
