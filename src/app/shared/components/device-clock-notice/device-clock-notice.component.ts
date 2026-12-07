@@ -4,23 +4,25 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { deviceClockSkew } from '../../../core/services/clock/device-clock-skew';
 
 /**
- * "Your device's clock is 47 min behind", and how to fix it (doc 52 §8),
- * when the server has said this device's own clock is off by at least
- * `DAILY.deviceClockSkewNoticeMs`; otherwise nothing at all.
+ * "Your device's clock is 47 min behind", what that changes, and how to fix
+ * it (doc 52 §8), when the server has said this device's own clock is off by
+ * at least `DAILY.deviceClockSkewNoticeMs`; otherwise nothing at all.
  *
- * Parties correct for the device's clock while the server answers
- * (`provideNostrClock`), but a clock that is off is still the first
- * thing to fix when one will not connect, and the player is the only one
- * who can fix it. Settings shows it whenever it applies; Play Together
- * while nobody is connected.
+ * Shown in one place only: the save conflict dialog, the last screen where
+ * the device's clock still shows (owner, 2026-12-06, #5824). It dates the
+ * device save by the time this device stamped on it, moved onto the
+ * server's clock (`SyncService.onServerClock`), so the times the player
+ * reads there can disagree with the clock on their own screen, and the
+ * notice says why. Parties no longer depend on the device's clock at all
+ * (#2247: Trystero signals on the server clock), so Play Together and
+ * Settings no longer show it.
  *
- * It asks the clock to sync when it renders: the first sync is otherwise
- * the hub entry's, and Settings opens from the main menu before that. A
- * clock already synced asks nothing, and an offline one renders nothing.
+ * It asks the clock to sync when it renders. A clock already synced asks
+ * nothing, and an offline one renders nothing.
  *
  * A note, not a live region: it is true when the screen opens, and it does
- * not change while the player reads it. It reads on its host's surface:
- * both hosts are dialog panes, so its lengths are real px.
+ * not change while the player reads it. It reads on its host's surface, a
+ * dialog pane, so its lengths are real px.
  */
 @Component({
     selector: 'app-device-clock-notice',
@@ -30,6 +32,7 @@ import { deviceClockSkew } from '../../../core/services/clock/device-clock-skew'
         @if (skew(); as off) {
             <p class="device-clock-notice" role="note">
                 <span class="what">{{ t(off.direction === 'slow' ? 'device_clock.slow' : 'device_clock.fast', { minutes: off.minutes }) }}</span>
+                {{ t('device_clock.conflict') }}
                 {{ t('device_clock.fix') }}
             </p>
         }
@@ -41,7 +44,8 @@ import { deviceClockSkew } from '../../../core/services/clock/device-clock-skew'
             }
 
             .device-clock-notice {
-                margin: 0;
+                /* The host lays it out; display: contents passes this down. */
+                margin: var(--device-clock-notice-margin, 0);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 color: var(--pmd-warn);

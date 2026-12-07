@@ -123,6 +123,9 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                         <span class="event-countdown">{{ timer.value }}</span>
                         <time class="event-at" [attr.datetime]="timer.iso">{{ timer.at }}</time>
                     </dd>
+                    @if (timer.note) {
+                    <dd class="event-timer-note" data-set-out-timer-note>{{ timer.note }}</dd>
+                    }
                 </div>
                 }
             </dl>
@@ -478,6 +481,13 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                 flex-wrap: wrap;
                 align-items: baseline;
                 gap: 0 var(--ui-space-3);
+            }
+
+            /* Its own line under the countdown: what can bring it sooner. */
+            .event-timer dd.event-timer-note {
+                flex-basis: 100%;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
+                opacity: 0.85;
             }
 
             .event-countdown {

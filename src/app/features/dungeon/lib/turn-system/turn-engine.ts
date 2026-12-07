@@ -147,9 +147,16 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import {
+    felledByRegularOnly,
+    MIXED_DAMAGE,
+    noteRegularHit,
+    type RegularOnlyMark,
+} from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatResult } from './combat-resolver';
+import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -281,6 +288,12 @@ export interface HostStrikeRequest {
     vfx: MoveVfxHit[];
     /** No swing played: the host rolls a confused leader's direction. */
     deferred: boolean;
+    /**
+     * The leader is out of PP and Struggles. `action` is then the regular
+     * attack, which is how the host resolves it; this tells the host it is
+     * still a move for EXP (owner 2026-12-07).
+     */
+    struggle?: boolean;
 }
 
 /** A strike on its way to the floor host (`onHostStrike`). */
@@ -682,6 +695,14 @@ export class TurnEngine implements TurnEngineContext {
      * paid in full and the count never divides anything. Unset (solo) = 1.
      */
     xpParticipantCount?: (enemyId: string) => number;
+    /**
+     * MP: was this enemy felled by regular attacks alone, by the floor
+     * host's ledger (`FloorSimState.enemyRegularOnly`)? Set on a party
+     * floor, where it replaces this engine's own ledger for our own kills:
+     * the host saw every teammate's strike, this engine only ours. Unset
+     * (solo) = this engine's ledger (`regularOnlyMarks`).
+     */
+    partyRegularOnlyKill?: (enemyId: string) => boolean;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -1395,6 +1416,7 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies = enemies;
         // Ids restart at `enemy-0` on a new floor: nothing ended there yet.
         this.endedEnemyStatuses.clear();
+        this.regularOnlyMarks.clear();
         // Enemy ids restart at `enemy-0` on every floor, so a tween chain
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
@@ -3505,6 +3527,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const animDone = adapter.executeAction(playerAction, this);
         let action = playerAction;
+        let struggle = false;
         const moveName = playerAction.moveName;
         if (moveName) {
             const lockRefusal = this.lockRefusalKey(adapter, moveName);
@@ -3516,6 +3539,7 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
+                struggle = true;
                 refused = false;
             } else if (!playerAction.chargedRelease && !this.ppTracker.canUseMove(adapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
@@ -3545,6 +3569,7 @@ export class TurnEngine implements TurnEngineContext {
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
             vfx,
             deferred,
+            ...(struggle ? { struggle } : {}),
         });
         // Paid after the sheet left, so its PP is what the cast left: the
         // host repeats the move only when that was more than nothing.
@@ -3676,6 +3701,9 @@ export class TurnEngine implements TurnEngineContext {
                 const struggleResults = this.resolveMirrored(this.playerAdapter, playerAction, () =>
                     this.applyStruggleDamage(this.playerAdapter, playerAction),
                 );
+                // Struggle is a move for EXP (owner 2026-12-07): what it hurt
+                // pays in full.
+                this.markMixedDamage(struggleResults);
                 await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, this.playerAdapter));
             } else if (
                 !playerAction.chargedRelease &&
@@ -4109,6 +4137,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.swapWalks = [];
                 throw error;
             }
+            this.noteStrikeForExp(attacker, action, results);
             const landed = this.areaHits.endStrike(results);
             this.emitParticleForCombat(
                 results,
@@ -5255,6 +5284,7 @@ export class TurnEngine implements TurnEngineContext {
         // Solo, the faint ends the run, so nothing reads either afterwards.
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
+        this.regularOnlyMarks.delete(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
@@ -8862,15 +8892,78 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The regular-only EXP ledger for this floor's enemies, by id
+     * (`regular-only-exp.ts`, owner 2026-12-07): the HP the latest regular
+     * hit left each on while nothing else has hurt it, or `'mixed'`. Cleared
+     * with the roster (`setEnemies`) and per body as it leaves the board.
+     */
+    private readonly regularOnlyMarks = new Map<string, RegularOnlyMark>();
+
+    /**
+     * One resolved strike, for the regular-only ledger. A regular attack
+     * (no `moveName`) by the leader or a partner, an Extra or Quick Striker
+     * repeat of one included, notes each enemy it hurt; anything else that
+     * landed on an enemy (a move's damage, status or stages, an enemy's own
+     * swing at another) marks it mixed. A miss, a guard and a no-effect hit
+     * leave the mark as it was.
+     */
+    private noteStrikeForExp(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        results: readonly CombatResult[],
+    ): void {
+        const regular =
+            !action.moveName && (attacker.isPlayer || attacker.isAlly) && !attacker.isRemotePeer;
+        if (!regular) {
+            this.markMixedDamage(results);
+            return;
+        }
+        for (const result of results) {
+            if (!result.hit || result.damage <= 0 || !result.targetId) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target || !isEnemy(target)) continue;
+            this.regularOnlyMarks.set(
+                target.id,
+                noteRegularHit(
+                    this.regularOnlyMarks.get(target.id),
+                    result.damage,
+                    target.stats.hp,
+                    target.stats.maxHp,
+                ),
+            );
+        }
+    }
+
+    /** Every enemy these results LANDED on is no longer regular-only. */
+    private markMixedDamage(results: readonly CombatResult[]): void {
+        for (const result of results) {
+            if (!result.targetId || !landedOnTarget(result)) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (target && isEnemy(target)) this.regularOnlyMarks.set(target.id, MIXED_DAMAGE);
+        }
+    }
+
+    /**
+     * Was `defeated` felled by regular attacks alone? On a party floor the
+     * floor host's ledger says (`partyRegularOnlyKill`); alone, ours.
+     */
+    private felledByRegularOnly(defeated: DungeonEntity): boolean {
+        if (this.partyRegularOnlyKill) return this.partyRegularOnlyKill(defeated.id);
+        return felledByRegularOnly(this.regularOnlyMarks.get(defeated.id));
+    }
+
+    /**
      * XP on OUR kill, EoS's share rule: every member of the team takes the
-     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5).
-     * Level-ups recompute stats and learn level-up moves.
+     * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5) —
+     * `BALANCE.regularOnlyExpScale` of it for a foe regular attacks alone
+     * felled. Level-ups recompute stats and learn level-up moves.
      */
     private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
             { speciesName: defeated.speciesName, level: defeated.stats.level },
             this.xpParticipantCount?.(defeated.id) ?? 1,
+            this.felledByRegularOnly(defeated),
         );
     }
 
@@ -8884,23 +8977,29 @@ export class TurnEngine implements TurnEngineContext {
      * the stat gains, the level-up line and the fanfare are the real ones.
      *
      * Our team is paid exactly as on a local kill: every member the whole
-     * award (EoS's rule, doc 01 "EXP").
+     * award (EoS's rule, doc 01 "EXP"). `regularOnly` is the floor host's
+     * frozen verdict on the kill (`enemyDefeated.regularOnly`): true pays
+     * `BALANCE.regularOnlyExpScale` of it.
      */
     async awardSharedExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         if (!this.running) return;
-        await this.grantPartyExperience(defeated, participants);
+        await this.grantPartyExperience(defeated, participants, regularOnly);
     }
 
     /**
      * The one XP payout. `participants` is how many human teams the award is
-     * shared between — read only by BALANCE.multiplayerXpShare.
+     * shared between — read only by BALANCE.multiplayerXpShare. `regularOnly`:
+     * the foe fell to regular attacks alone, which pays
+     * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
         defeated: { speciesName: string; level: number },
         participants = 1,
+        regularOnly = false,
     ): Promise<void> {
         // Dojo bouts award nothing (dojo-config): the party on the mat is a
         // set of level-capped copies that are thrown away at the door, so
@@ -8909,6 +9008,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
+        const scale = regularOnly ? BALANCE.regularOnlyExpScale : 1;
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
             // A body that is down earns nothing, including from a fight it
@@ -8933,7 +9033,7 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((total * xpMult) / shares));
+            const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;

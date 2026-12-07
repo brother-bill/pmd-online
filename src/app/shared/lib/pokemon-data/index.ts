@@ -11,7 +11,13 @@ export type {
     PMDDamageResult,
     PMDSpriteInfo,
 } from './pmd-types';
-export { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from './pmd-types';
+export {
+    DEFAULT_PMD_STAT_STAGES,
+    defenseStageMultiplier,
+    offenseStageMultiplier,
+    stageToMultiplier,
+    statStageMultiplier,
+} from './pmd-types';
 
 // PMD type effectiveness
 export {

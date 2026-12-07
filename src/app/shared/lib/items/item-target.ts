@@ -242,8 +242,9 @@ export function partyTargetRow(
             );
 
         case 'level-change':
-            // A Doom Seed at level 1 has nowhere to push. Every other level
-            // change always moves something.
+            // A Doom Seed at level 1 has nowhere to push. A Joy or Golden
+            // Seed at level 100 stays a choice: it is eaten and raises
+            // nothing, and the dungeon log says so (`dungeon.log.item.level-max`).
             return effect.delta < 0 && member.stats.level <= 1
                 ? row(logLine('story.bag.target.level-min'), true)
                 : row(logLine('story.bag.target.level', { level: member.stats.level }));
