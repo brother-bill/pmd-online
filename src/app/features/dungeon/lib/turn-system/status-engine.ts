@@ -195,10 +195,20 @@ interface StatusMeta {
     duration: [number, number] | null;
     /** Types that can never receive this status. */
     immuneTypes: TypeName[];
-    /** Bosses never receive this status at all (doc 03 §1: "no petrify"). */
+    /**
+     * Bosses never receive this status at all (doc 03 §1: "no petrify"),
+     * unless the boss's own data admits it (`bossAdmits`).
+     */
     bossBlocked?: boolean;
     /** Hard turn cap on bosses, applied after the halved-duration rule. */
     bossMaxTurns?: number;
+    /**
+     * A boss that does receive this status takes its whole length: the
+     * halving and `bossMaxTurns` are skipped. For a countdown whose END is
+     * the harm (Perish Song), where a shorter count would hurt the boss
+     * sooner instead of sparing it.
+     */
+    bossFullDuration?: boolean;
     /**
      * Accuracy stages this state takes off (negative) the HOLDER's own
      * attacks, on the PMD 0–20 scale — the same units as a Sand Attack's
@@ -518,9 +528,13 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [BALANCE.perishSongTurns, BALANCE.perishSongTurns],
         immuneTypes: [],
-        // No boss cap and no boss block, deliberately: a shorter countdown
-        // would make the song LAND SOONER on a boss, which is backwards.
-        // `apply` only ever shortens, so this row opts out by saying nothing.
+        // Bosses resist it (owner 2026-12-07): the boss block, with the one
+        // opt-in a boss's own data can give (`BossDef.hearsPerishSong`, read
+        // by `bossAdmits`). A boss it does reach counts down from the full
+        // three: the boss halving would make the song FAINT it sooner, the
+        // opposite of what the halving is for.
+        bossBlocked: true,
+        bossFullDuration: true,
         applyMsg: msg('dungeon.log.status.perishSong.applied'),
         // The expiry message is the faint itself (see `tick`), so there is
         // nothing to say here — an "it wore off!" would be a lie. `null` is
@@ -1702,6 +1716,15 @@ function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
 }
 
 /**
+ * A boss whose own data lets a `bossBlocked` status through. Perish Song is
+ * the one such status today: bosses resist it, and a boss the owner picks
+ * hears it (`BossDef.hearsPerishSong` → `DungeonEntity.hearsPerishSong`).
+ */
+function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
+    return type === 'perishSong' && entity.hearsPerishSong === true;
+}
+
+/**
  * Would `StatusEngine.apply` refuse `type` on `entity`? The whole of its
  * refusal rule, as a pure read: no RNG, no message, nothing written. `apply`
  * asks it first, and the partner AI asks it before it spends a turn on a
@@ -1741,7 +1764,7 @@ export function statusRefused(
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
     if (isRecovering(entity, type)) return true;
     if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
-    if (entity.isBoss && meta.bossBlocked) return true;
+    if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
     if (abilityBlocksStatus(entity, type)) return true;
     if (iqBlocksStatus(entity, type)) return true;
@@ -1782,7 +1805,8 @@ export class StatusEngine {
      * Whether it is refused is `statusRefused`'s answer, the one rule the
      * partner AI reads too. Bosses take timed statuses
      * at halved duration, further capped per status (doc 03 §1: sleep caps
-     * at 1 turn).
+     * at 1 turn), except a `bossFullDuration` row (Perish Song), which a
+     * boss that takes it at all takes at full length.
      *
      * `source` is whoever inflicted it and `data` is the state's own payload
      * (the Encore'd move name). Both end up in `EntityStatus.data` for the
@@ -1828,7 +1852,7 @@ export class StatusEngine {
         // penalty wearing a cure's name.
         let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
         if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
-        if (entity.isBoss && turnsLeft > 0) {
+        if (entity.isBoss && turnsLeft > 0 && !meta.bossFullDuration) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
             turnsLeft = Math.max(1, Math.ceil(turnsLeft / 2));
             if (meta.bossMaxTurns !== undefined) {

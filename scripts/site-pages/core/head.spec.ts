@@ -53,6 +53,19 @@ test('the head carries the title, description, canonical and every card tag', ()
     }
 });
 
+test('a page script is one empty module element with its src; no script means none', () => {
+    const page = fixturePage();
+    const doc = parseHtml(
+        `<!DOCTYPE html><html>${renderHead(page, { trail, stylesheet: '/static/site.abc.css', script: '/static/x.0123456789ab.js', ownNodes: [] }).value}<body></body></html>`,
+    );
+    const scripts = [...doc.querySelectorAll('script:not([type="application/ld+json"])')];
+    assert.deepEqual(
+        scripts.map(script => [script.getAttribute('type'), script.getAttribute('src'), script.textContent]),
+        [['module', '/static/x.0123456789ab.js', '']],
+    );
+    assert.equal(head(page).doc.querySelectorAll('script:not([type="application/ld+json"])').length, 0);
+});
+
 test("a page's own image replaces the default, without the default's size", () => {
     const { meta } = head(fixturePage({ image: { url: 'https://assets.tahatime.com/x.png', alt: 'X' }, ogType: 'article' }));
     assert.equal(meta('og:image'), 'https://assets.tahatime.com/x.png');

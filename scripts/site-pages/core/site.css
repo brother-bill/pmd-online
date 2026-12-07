@@ -1,5 +1,6 @@
 /*
- * The static site pages' one stylesheet (#5123). No scripts anywhere: this
+ * The static site pages' one stylesheet (#5123). The one script anywhere is
+ * the Story script's Suggest edit (#5818), which only opens a dialog: this
  * file is the whole look. The build writes it as /static/site.<hash>.css,
  * since every .css is served immutable for a year.
  *
@@ -384,4 +385,159 @@ summary {
     padding: 0.6rem 0;
     cursor: pointer;
     color: var(--site-gold);
+}
+
+/*
+ * Buttons: the one kind of control the static pages have besides links (the
+ * Story script's Suggest edit, #5818). The game's primary button, and a
+ * quiet one on the panel for an action repeated down a page. The same gold
+ * ring as a link, on :focus, for every control.
+ */
+.site-button {
+    min-height: 44px;
+    padding: 0.4em 1em;
+    border: 2px solid var(--site-button-border);
+    border-radius: 6px;
+    background: var(--site-button-bg);
+    color: var(--site-button-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.site-button:hover {
+    background: var(--site-button-hover);
+}
+
+.site-button-quiet {
+    background: var(--site-panel);
+    color: var(--site-text);
+    border-color: var(--site-rule);
+}
+
+.site-button-quiet:hover {
+    border-color: var(--site-gold);
+}
+
+.site-button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+button:focus,
+select:focus,
+textarea:focus {
+    outline: 3px solid var(--site-gold);
+    outline-offset: 3px;
+}
+
+select,
+textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4em 0.6em;
+    border: 1px solid var(--site-rule);
+    border-radius: 4px;
+    background: var(--site-bg);
+    color: var(--site-text);
+    font: inherit;
+}
+
+label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+}
+
+/* The Story script (#5818): a scene's rows, indented by the catalog's depth (choices, their answers, conditions). */
+.story-script-rows {
+    margin: 0 0 2rem;
+    padding: 0;
+    list-style: none;
+}
+
+.story-script-rows > li {
+    margin: 0 0 0.75rem calc(var(--depth, 0) * 1.25rem);
+}
+
+.story-script-line {
+    padding: 0.6rem 0.75rem;
+    background: var(--site-panel);
+    color: var(--site-text);
+    border-left: 3px solid var(--site-rule);
+}
+
+.story-script-who {
+    margin: 0 0 0.4rem;
+}
+
+.story-script-who code,
+.story-script-how,
+.story-script-role,
+.story-script-where,
+.story-script-stale {
+    font-size: 0.9rem;
+}
+
+.story-script-who code {
+    overflow-wrap: anywhere;
+}
+
+.story-script-speaker {
+    font-weight: 700;
+}
+
+.story-script-texts {
+    margin: 0 0 0.5rem;
+}
+
+/* A line's own breaks are part of the line (Alakazam's haiku), as the game's box keeps them. */
+.story-script-text {
+    margin: 0 0 0.35rem;
+    white-space: pre-line;
+}
+
+.story-script-lang {
+    display: inline-block;
+    min-width: 5.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.story-script-missing,
+.story-script-stale {
+    font-style: italic;
+}
+
+.story-script-dialog {
+    width: min(40rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--site-gold);
+    border-radius: 6px;
+    background: var(--site-panel);
+    color: var(--site-text);
+}
+
+.story-script-dialog::backdrop {
+    background: var(--site-bg);
+    opacity: 0.85;
+}
+
+.story-script-dialog h2 {
+    margin-top: 0.2em;
+    font-size: 2rem;
+}
+
+.story-script-current {
+    margin: 0 0 1rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--site-gold);
+    white-space: pre-line;
+}
+
+.story-script-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }

@@ -39,6 +39,8 @@ interface SiteOptions {
     written?: string[];
     /** The app's own files to put in the build, by output path (`/index.html`, `/llms.txt`). */
     entry?: Record<string, string>;
+    /** Files the generator wrote besides the pages, by output path under `/static/`; listed as written. */
+    files?: Record<string, string>;
 }
 
 /** Writes pages into a fixture build the way build.ts does, and checks it. */
@@ -51,6 +53,10 @@ function check(pages: SitePage[], options: SiteOptions = {}): { problems: string
     mkdirSync(join(outDir, 'static'));
     writeFileSync(join(outDir, stylesheet), 'body{}');
     const written = [stylesheet, '/sitemap.xml'];
+    for (const [file, text] of Object.entries(options.files ?? {})) {
+        writeFileSync(join(outDir, file), text);
+        written.push(file);
+    }
     for (const page of pages) {
         mkdirSync(join(outDir, page.path), { recursive: true });
         const text = renderPage(page, site, { stylesheet });
@@ -184,6 +190,17 @@ test('no script but ld+json, and no on*= handler', () => {
     has(check([fixturePage({ body: raw('<p onclick="x()">x</p>') })]).problems, /has an onclick= handler/);
 });
 
+test("a page's own module script passes: empty, from /static/<name>.<hash>.js, a file in the output", () => {
+    const script = '/static/suggest.0123456789ab.js';
+    const tag = (body = '', src = script) => raw(`<script type="module" src="${src}">${body}</script>`);
+    assert.deepEqual(check([fixturePage({ body: tag() })], { files: { [script]: 'export {};' } }).problems, []);
+    has(check([fixturePage({ body: tag() })]).problems, /<script> src "\/static\/suggest\.0123456789ab\.js": is not a generated page/);
+    has(check([fixturePage({ body: tag('alert(1)') })], { files: { [script]: '' } }).problems, /type="module" src="\/static\/suggest/);
+    has(check([fixturePage({ body: tag('', '/static/suggest.js') })]).problems, /only application\/ld\+json, or an empty/);
+    has(check([fixturePage({ body: tag('', 'https://example.org/static/suggest.0123456789ab.js') })]).problems, /only application\/ld\+json/);
+    has(check([fixturePage({ body: raw(`<script src="${script}"></script>`) })], { files: { [script]: '' } }).problems, /has a <script src=/);
+});
+
 test('every img has alt, width and height; every th has scope', () => {
     const { problems } = check([fixturePage({ body: raw('<img src="https://assets.tahatime.com/a.png" width="4"><table><tr><th>A</th></tr></table>') })]);
     has(problems, /has no alt/);
@@ -222,7 +239,8 @@ test('two modules emitting one path fail, naming both', () => {
 test("the generator never writes the app's files", () => {
     const table = { '/favicon.ico': 'h' };
     assert.deepEqual(writtenProblems(['/wiki/a/index.html', '/sitemap.xml', '/static/site.1.css'], table), []);
-    for (const file of ['/index.html', '/ngsw.json', '/main-ABC.js', '/static/x.mjs', '/favicon.ico']) {
+    assert.deepEqual(writtenProblems(['/static/suggest-edit.0123456789ab.js'], table), [], "a page's own hashed module script");
+    for (const file of ['/index.html', '/ngsw.json', '/main-ABC.js', '/static/x.mjs', '/static/suggest-edit.js', '/favicon.ico']) {
         assert.equal(writtenProblems([file], table).length, 1, file);
     }
     has(check([fixturePage()], { written: ['/robots.txt'] }).problems, /\/robots.txt: the generator wrote a file in ngsw.json's hashTable/);

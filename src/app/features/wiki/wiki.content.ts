@@ -221,7 +221,9 @@ export const STATUS_TABLE: WikiTable = {
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
         meta.immuneTypes.length > 0 ? `${meta.immuneTypes.join(', ')} types` : 'None',
         meta.bossBlocked
-            ? 'Never lands'
+            ? meta.bossFullDuration
+                ? 'Resisted as a rule, full length if it lands'
+                : 'Never lands'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
@@ -1791,7 +1793,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Sleep, the poisons, burn, paralysis, freeze and petrification are major: only one at a time. Everything else stacks.',
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
-                'Bosses take halved durations, and petrification and holds never land on them.',
+                'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
                 `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
@@ -1802,7 +1804,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
-                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
+                `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. Bosses resist it as a rule, and a boss that does hear it counts down the same ${BALANCE.perishSongTurns} turns as any other foe, never a shorter count. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
             ] },
             { title: 'Not in this game', paragraphs: [
                 `${listAnd(UNMODELLED_STATUSES)} from Explorers of Sky are not here. Moves that cause them are withheld.`,

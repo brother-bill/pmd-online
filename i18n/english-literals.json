@@ -327,8 +327,8 @@
             "reason": "internal 1: GLSL shader source"
         },
         "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
-            "count": 3,
-            "reason": "stays-english 3: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
+            "count": 2,
+            "reason": "stays-english 2: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
         },
         "src/app/features/multiplayer/lib/signaling-clock.ts": {
             "count": 3,
@@ -359,8 +359,8 @@
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {
-            "count": 3,
-            "reason": "internal 3: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); data-known 1: placeholder presence species 'Unknown' before the profile loads (species field)"
+            "count": 5,
+            "reason": "internal 2: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
         },
         "src/app/features/multiplayer/services/party-vote.service.ts": {
             "count": 2,
@@ -551,7 +551,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1143,
+            "count": 1144,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

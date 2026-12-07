@@ -29,6 +29,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
+| `pages/story-script/` | The Story script (#5818): every story line by act and scene, with Suggest edit, the site's one script |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
 | `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |
@@ -65,6 +66,14 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      allowed by the CSP), and `jsonLd` (nodes or `site => nodes`). Use the
      builders in `core/head.ts`. The core already writes the WebPage node
      and, with a parent, the BreadcrumbList.
+   - `script`: the absolute path of a module the page loads, a `.ts` (types
+     stripped) or `.js` file in the page's folder that imports nothing. The
+     build writes it once as `/static/<name>.<hash>.js` and the head loads
+     it with `<script type="module" src>`. Same-origin and external, so the
+     site's CSP (`script-src 'self'`, in the superproject's
+     `deploy/pages/pmd-online/_headers`) runs it with no hash to keep in
+     step; an inline script would need one. Only the Story script has one
+     (Suggest edit). The page must still read whole without it.
 6. Data comes from the game's own modules: import them with a relative
    path and the `.ts` extension
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in
@@ -84,11 +93,12 @@ canonical or `og:url`; JSON-LD that does not parse, lacks `@context` or
 BreadcrumbList, ItemList, CollectionPage) or misses its fields; breadcrumbs
 out of order or over pages that do not exist; an internal link or fragment
 that resolves to nothing; a link that is not https; any script but
-ld+json, or an `on*=` handler; an `<img>` without alt, width and height; a
+ld+json and an empty `<script type="module">` whose src is a page script
+the generator wrote (`/static/<name>.<hash>.js`), or an `on*=` handler; an `<img>` without alt, width and height; a
 `<th>` without scope; a repeated id; a missing footer notice; a page missing
 from the sitemap or a sitemap URL that does not exist; two modules emitting
-one path; the generator writing `index.html`, `ngsw.json`, a script or a
-file in `ngsw.json`'s hashTable; a page path the built service worker
+one path; the generator writing `index.html`, `ngsw.json`, a script other than a page
+script, or a file in `ngsw.json`'s hashTable; a page path the built service worker
 would answer with the game; and a link in the built `index.html` or
 `llms.txt` (the app's own files, #5122) whose path is under a static prefix
 (`static-page-paths.ts`: `/about`, `/guide`, `/es`, `/ja`, and `/wiki/<page>/`
@@ -99,7 +109,8 @@ a fragment the page lacks. `/about` is not `/about/`: link the page itself.
 
 The game's colors (`src/brand.config.json`'s `game` block and
 `ui-colours.config.ts`), headings in the game font with Pixel Operator for
-the glyphs it lacks, body text in the system face, and no scripts at all.
+the glyphs it lacks, body text in the system face, and no scripts but a
+page's own (`script` above), which may add behavior and never the look.
 `core/site.css.spec.ts` holds every color to its source and every declared
 pair to WCAG AA. A new color is a `--site-*` property with a row in that
 spec, and a new text or ring color goes on a `contrast:` line in the

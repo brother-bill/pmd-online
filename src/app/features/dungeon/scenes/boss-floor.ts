@@ -16,7 +16,7 @@ import { crewHpScales, type DescentCrewMember } from '../../story/config/story-d
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -874,6 +874,7 @@ export class BossFloor {
                 hpScale,
                 hp: carried?.hp,
                 position: carried ? carried.position : (changing && this.formeTile) || arena.bossSpawns[i],
+                hearsPerishSong: bossHearsPerishSong(def.boss, { crew: !!crew }),
                 alive: active,
             });
             if (!active()) { boss?.destroy(); return discard(); }
@@ -907,6 +908,8 @@ export class BossFloor {
         hpScale: number;
         hp?: number;
         position: GridPosition;
+        /** Perish Song reaches it (`bossHearsPerishSong`); bosses resist it otherwise. */
+        hearsPerishSong: boolean;
         /** Still this visit? Asked once the sprite has loaded, before a body is built. */
         alive: () => boolean;
     }): Promise<EnemyEntity | null> {
@@ -944,6 +947,7 @@ export class BossFloor {
         boss.isBoss = true;
         boss.isRaidBoss = opts.isRaid;
         boss.isShiny = opts.shiny;
+        boss.hearsPerishSong = opts.hearsPerishSong;
         boss.direction = 'down';
         // A guardian with no sprite on the CDN stands as the Substitute
         // doll: its name goes over it, so the player knows who they
@@ -1045,6 +1049,9 @@ export class BossFloor {
             isRaid,
             hpScale: this.formeHpScale,
             position: tile,
+            // Only a guardian fought as itself has formes (`bossFloorPhases`
+            // never gives a crew any), so no crew is standing here.
+            hearsPerishSong: bossHearsPerishSong(this.host.run.dungeon()?.boss, { crew: false }),
             alive: active,
         });
         if (!boss) return;
