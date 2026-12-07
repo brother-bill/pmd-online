@@ -92,10 +92,10 @@ const PINNED: Record<string, number> = {
     // stayed inside their runs.
     // v14 (owner 2026-12-06): the Huge Apple and the Stamina Band joined
     // FLOOR_LOOT_POOL (pool 487 → 491) and the Golden Apple
-    // BURIED_LOOT_TABLE (202 → 203). All three floors' draws stayed inside
-    // their runs, so no hash moved; the version did, for the floors that do.
+    // BURIED_LOOT_TABLE (202 → 203). On top of v13's pool, Surrounded Sea's
+    // item draws remapped (its hash moved); the other two stayed in their runs.
     'tiny-woods@3#123456789': 2823092979,
-    'surrounded-sea@1#-42': 1101955064,
+    'surrounded-sea@1#-42': 502634378,
     'sky-tower@5#1592594996': 2356151013,
 };
 
