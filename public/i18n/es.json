@@ -6587,7 +6587,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "buyback_qty": "{{count}} para recomprar"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -6742,12 +6743,14 @@
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
-                "emotes": "Gestos"
+                "emotes": "Gestos",
+                "buyback": "Recomprar"
             },
             "list": {
                 "sell": "Objetos que puedes vender",
                 "shelf": "Estante: {{shelf}}",
-                "stock": "Existencias: {{shop}}"
+                "stock": "Existencias: {{shop}}",
+                "buyback": "Objetos que has vendido aquí hoy"
             },
             "emotes": {
                 "empty": "{{keeper}}: «¡Ya me has comprado todos los gestos que tengo! Busca el resto en el dojo, el estanque o tu jardín.»"
@@ -6756,7 +6759,9 @@
             "haggler": "{{keeper}}: «¡Vaya ojo para regatear! ¡Precios especiales, amigo!»",
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
-                "sell_aria": "Vender {{item}} por {{price}} Pokés"
+                "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "buyback": "Recomprar",
+                "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
             "sell_empty": {
                 "tms": "No tienes MT que vender.",
@@ -6766,7 +6771,11 @@
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
-                "sold": "Has vendido: {{item}} por {{price}} Pokés."
+                "sold": "Has vendido: {{item}} por {{price}} Pokés.",
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
             }
         },
         "dungeon": {
