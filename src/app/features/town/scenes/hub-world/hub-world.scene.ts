@@ -4410,6 +4410,9 @@ export class HubWorldScene extends DistrictScene {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         this.run.setResume({
             floor: state.floorNumber,
             belly: state.belly,
@@ -4427,6 +4430,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -4453,14 +4457,28 @@ export class HubWorldScene extends DistrictScene {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        // Fresh contents on the parked floors, as any resume (owner
+        // 2026-12-06, `launchFrozenRun`).
+        this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
+    }
+
+    /**
+     * The run start's word on this visit's contents salt (`floor-contents.ts`),
+     * for the starts that do not go through `startPartyRun`: nothing when
+     * the run replays its contents.
+     */
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
+        const salt = this.run.contentsSalt();
+        return salt === null ? {} : { contentsSalt: salt };
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
