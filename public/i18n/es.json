@@ -7439,7 +7439,8 @@
                 "page": "¿Qué puedo hacer por {{name}}?",
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
                 "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
-                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?"
+                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace."
             },
             "page": {
                 "relearn": "Recordar un movimiento",
@@ -7455,6 +7456,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: ya lo conoce",
                 "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
             },
             "done": {
                 "learn": "¡{{name}} recordó {{move}}!",
