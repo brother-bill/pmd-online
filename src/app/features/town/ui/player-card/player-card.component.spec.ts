@@ -58,7 +58,7 @@ const target = (extra: Partial<PlayerCardTarget> = {}, presence: Partial<PlayerC
     ...extra,
     presence: {
         name: 'Brave Charizard #4821', species: 'Charizard', shiny: false, accessories: [],
-        badge: '', rankTier: 3, level: 24, ...presence,
+        badge: '', rankTier: 3, level: 24, helper: false, ...presence,
     },
 });
 
@@ -199,6 +199,24 @@ describe('PlayerCardComponent', () => {
     it('draws nothing with no card up', async () => {
         const { popover } = await setup();
         expect(popover()).toBeNull();
+    });
+
+    describe('the opt-in Helper badge (#5812)', () => {
+        it('says "Helper" in words for a peer who wears it, under the rank', async () => {
+            const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
+            await h.open(target({}, { helper: true }));
+            const badge = h.popover()!.querySelector('.names .helper');
+            expect(badge).not.toBeNull();
+            expect(badge!.textContent!.trim()).toBe('story.player-card.helper');
+            // The icon is decoration; the word is the name.
+            expect(badge!.querySelector('lib-icon')!.getAttribute('aria-hidden')).toBe('true');
+        });
+
+        it('shows nothing for a peer who has not opted in', async () => {
+            const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
+            await h.open();
+            expect(h.popover()!.querySelector('.helper')).toBeNull();
+        });
     });
 
     describe('a guest peer, or one with no world between us', () => {

@@ -2771,6 +2771,8 @@ const PRESENCE_OPTIONAL: {
     wid: v => (v === '' || WorldPeerIdSchema.safeParse(v).success ? (v as string) : null),
     // The party tag (§7a.3), which only WORLD presence carries.
     pt: v => (typeof v === 'string' && WORLD_PARTY_TAG_RE.test(v) ? v : null),
+    // The opt-in Helper badge (#5812): a flag, shown and never trusted.
+    helper: bit,
 };
 
 /**

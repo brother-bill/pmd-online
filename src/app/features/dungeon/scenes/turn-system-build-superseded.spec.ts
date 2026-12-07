@@ -78,7 +78,7 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
             isPit: () => false,
         },
         dungeonActionService: {},
-        dungeonTurnStore: { floorNumber: () => 2 },
+        dungeonTurnStore: { floorNumber: () => 2, maxBellyRaise: () => 0 },
         dungeonState: {},
         dungeonRenderer: { getDataManager: () => ({}) },
         dungeonGenerationResult: { generationSteps: [{ dungeon_data: { list_tiles: [] } }] },

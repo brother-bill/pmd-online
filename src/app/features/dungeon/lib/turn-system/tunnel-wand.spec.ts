@@ -290,11 +290,13 @@ describe('Tunnel Wand: where it comes from', () => {
         expect(FLOOR_LOOT_POOL).not.toContain('tunnel_wand');
     });
 
-    it('is dug out of a wall: a rare row, last in the buried table', () => {
+    it('is dug out of a wall: a rare row, appended to the buried table', () => {
         const total = BURIED_LOOT_TABLE.reduce((sum, row) => sum + row.weight, 0);
         const row = BURIED_LOOT_TABLE.find(entry => entry.itemId === 'tunnel_wand');
         expect(row).toBeDefined();
         expect(row!.weight / total).toBeLessThanOrEqual(0.01);
-        expect(BURIED_LOOT_TABLE[BURIED_LOOT_TABLE.length - 1]).toBe(row);
+        // Only rows appended later follow it (the Golden Apple, 2026-12-07).
+        const after = BURIED_LOOT_TABLE.slice(BURIED_LOOT_TABLE.indexOf(row!) + 1).map(entry => entry.itemId);
+        expect(after).toEqual(['golden_apple']);
     });
 });

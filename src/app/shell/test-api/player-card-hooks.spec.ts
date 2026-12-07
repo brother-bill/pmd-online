@@ -94,7 +94,7 @@ describe('playerCard', () => {
     const target: PlayerCardTarget = {
         peerId: 'peer-b',
         worldPeerId: 'peer-b',
-        presence: { name: 'Calm Bulbasaur #9002', species: 'Bulbasaur', shiny: false, accessories: [], badge: '', rankTier: 2, level: 5 },
+        presence: { name: 'Calm Bulbasaur #9002', species: 'Bulbasaur', shiny: false, accessories: [], badge: '', rankTier: 2, level: 5, helper: false },
         figure: null,
     };
 

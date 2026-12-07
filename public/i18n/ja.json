@@ -5824,7 +5824,14 @@
                 "guestNumber": "ログインすると、ほかのプレイヤーに表示される プレイヤー名と番号が もらえます。",
                 "keepSaveIos": "iPhone と iPad の Safari は、7日間 訪れなかった サイトの 進行状況を 消すことが あります。ログインするか、ゲームを ホーム画面に 追加すると、進行状況が 守られます。",
                 "timePlayed": "プレイ時間: {{hours}}時間{{minutes}}分",
-                "timePlayedMinutes": "プレイ時間: {{minutes}}分"
+                "timePlayedMinutes": "プレイ時間: {{minutes}}分",
+                "helper": {
+                    "title": "ヘルパーバッジ",
+                    "label": "ヘルパーバッジを表示",
+                    "on": "オン",
+                    "off": "オフ",
+                    "hint": "新しいプレイヤーを手伝えることを他のプレイヤーに伝えます。あなたを見られる全員に、プレイヤーカードとゾスマの名簿の名前の横に「ヘルパー」と表示されます。Discordサーバーのヘルパーロールも同じ意味です。"
+                }
             },
             "interface": {
                 "title": "インターフェース",
@@ -9475,7 +9482,8 @@
                 "home": "いえに いる",
                 "mute": "ミュートして かくす",
                 "mute-aria": "{{name}}を ミュートして かくす",
-                "exploring": "たんけんちゅう"
+                "exploring": "たんけんちゅう",
+                "helper": "ヘルパー"
             },
             "invite": {
                 "button": "さそう",
@@ -16175,7 +16183,8 @@
                 "registered": "登録した ポケモン"
             },
             "stats": "きろく",
-            "team": "救助隊：{{team}}"
+            "team": "救助隊：{{team}}",
+            "helper": "ヘルパー"
         },
         "tradeSummary": {
             "empty": {
@@ -17461,6 +17470,7 @@
                 "catch-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は じめんに おちた。",
                 "heal-hp": "{{name}}は {{item}}を たべた！ HPが {{amount}} かいふくした。",
                 "heal-belly": "{{name}}は {{item}}を たべた！ おなかが {{amount}} ふくれた。",
+                "max-belly-raised": "おなかの さいだいちが {{amount}} ふえた！",
                 "belly-side": "おなかが {{amount}} ふくれた。",
                 "pp-all": "{{name}}は {{item}}を のんだ！ すべての PPが かいふくした！",
                 "pp-one": "{{name}}は {{item}}を のんだ！ {{move}}の PPが かいふくした。",

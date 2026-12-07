@@ -3426,6 +3426,23 @@ export const BALANCE = {
      */
     energySaverBellyDrainScale: 0.75,
     /**
+     * Stamina Band, held by the leader: the drain above, halved (Explorers
+     * of Sky's "slows the Belly's decrease", owner 2026-12-06). Like Energy
+     * Saver and a hearty café meal it is a scale, and the engine takes the
+     * smallest of the three, never their product.
+     */
+    staminaBandBellyDrainScale: 0.5,
+    /**
+     * The highest a run's max belly can be raised by eating an apple with
+     * the belly full (`maxBellyRaise` on the apples' `heal-belly`, owner
+     * 2026-12-06), Explorers of Sky's ceiling of 200. The food raise fills
+     * the room between the run's other max belly (base, Survivalist, Well
+     * rested, a café meal) and this, and never lowers that other max.
+     * The Huge and Golden Apples restore this much, so either fills any
+     * belly there is.
+     */
+    maxBellyCeiling: 200,
+    /**
      * Belly a berry, seed or drink restores when it is eaten from the bag, on
      * top of its own effect (#5509, EoS parity). Explorers of Sky gives every
      * one of them "Fullness: +5" and the line "It also slightly fills the
