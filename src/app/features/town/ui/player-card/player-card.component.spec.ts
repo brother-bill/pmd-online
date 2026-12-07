@@ -3,7 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { PlayerProfileStats, WorldPlayerRelation } from '@singularity/pmd-contracts';
+import { PLAYER_REPORT_REASONS, type PlayerProfileStats, type WorldPlayerRelation } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
@@ -18,6 +18,7 @@ import {
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
 import { OwnLookService } from '../../services/player-card/own-look.service';
+import { PlayerReportService, type PlayerReportOutcome } from '../../services/player-card/player-report.service';
 import {
     PlayerCardService,
     type PlayerCardFigureSource,
@@ -30,6 +31,8 @@ import {
     PLAYER_CARD_FIGURE_MAX_SCALE,
     PLAYER_CARD_FIGURE_MIN_SCALE,
     PLAYER_CARD_STAT_ICONS,
+    REPORT_OUTCOME_KEYS,
+    REPORT_REASON_OPTIONS,
     ownLookSlots,
     playerCardFigureScale,
     playerCardLevel,
@@ -94,6 +97,13 @@ async function setup(options: Setup = {}) {
     const device = signal<InputDevice>('keyboard');
     const dialogsOpen = signal(false);
     const portraitTouch = signal(options.portraitTouch ?? false);
+    const reportedPeers = signal<ReadonlySet<string>>(new Set());
+    const reportOutcomes: PlayerReportOutcome[] = [];
+    const report = vi.fn(async (peer: string, _reason: string): Promise<PlayerReportOutcome> => {
+        const outcome = reportOutcomes.shift() ?? 'sent';
+        if (outcome === 'sent' || outcome === 'already-reported') reportedPeers.update(set => new Set(set).add(peer));
+        return outcome;
+    });
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
@@ -118,6 +128,7 @@ async function setup(options: Setup = {}) {
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
             { provide: OwnLookService, useValue: { owned: ownedRead, wear } },
+            { provide: PlayerReportService, useValue: { report, isReported: (peer: string) => reportedPeers().has(peer) } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(true), user: signal({ id: 1 }) } },
@@ -167,10 +178,15 @@ async function setup(options: Setup = {}) {
     const radios = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.look input[type=radio]') ?? [])];
     const radio = (id: string, slot: string) =>
         radios().find(input => input.value === id && input.name.endsWith(`-${slot}`)) ?? null;
+    const reportToggle = () => popover()?.querySelector<HTMLButtonElement>('button.report-toggle') ?? null;
+    const reasons = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.report input[type=radio]') ?? [])];
+    const sendReport = () => popover()?.querySelector<HTMLButtonElement>('button.send-report') ?? null;
+    const notice = () => popover()?.querySelector('[role="status"]')?.textContent?.trim() ?? '';
     return {
         fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
         editLook, radios, radio,
+        report, reportOutcomes, reportedPeers, reportToggle, reasons, sendReport, notice,
     };
 }
 
@@ -236,7 +252,7 @@ describe('PlayerCardComponent', () => {
                 'story.player-card.stat.joined March 2026',
             ]);
             expect(root.querySelector('app-friend-action')).not.toBeNull();
-            expect(h.buttons()).toEqual(['story.friends.action.add', 'story.player-card.close']);
+            expect(h.buttons()).toEqual(['story.friends.action.add', 'story.player-card.report.open', 'story.player-card.close']);
             // Each record is a tile with its icon, decorative beside the words.
             expect([...root.querySelectorAll('.stat dt lib-icon')].map(icon => icon.getAttribute('aria-hidden'))).toEqual([
                 'true', 'true', 'true',
@@ -255,10 +271,11 @@ describe('PlayerCardComponent', () => {
         });
 
         it.each<[WorldPlayerRelation, number | null, string[], string | null]>([
-            ['none', null, ['story.friends.action.add', 'story.player-card.close'], null],
-            ['friend', null, ['story.player-card.close'], 'story.friends.action.friends'],
-            ['outgoing', 9, ['story.player-card.close'], 'story.friends.action.sent'],
-            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', 'story.player-card.close'], null],
+            ['none', null, ['story.friends.action.add', 'story.player-card.report.open', 'story.player-card.close'], null],
+            ['friend', null, ['story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.friends'],
+            ['outgoing', 9, ['story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.sent'],
+            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', 'story.player-card.report.open', 'story.player-card.close'], null],
+            // Your own account met in a world: nothing to befriend, nobody to report.
             ['self', null, ['story.player-card.close'], null],
         ])('relation %s: offers what that relation allows', async (relation, requestId, expected, status) => {
             const h = await setup({ profile: profile({ relation, requestId }) });
@@ -674,6 +691,185 @@ describe('PlayerCardComponent', () => {
         });
     });
 
+    describe('Report player (#5820)', () => {
+        it('is offered on a stranger\'s card only once the server\'s card is in: never to a guest, a party-mate with no world, or yourself', async () => {
+            const guest = await setup({ profile: { ok: false, reason: 'signed-out' } });
+            await guest.open();
+            expect(guest.reportToggle()).toBeNull();
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+
+            const party = await setup({ profile: profile() });
+            await party.open(target({ peerId: 'party-1', worldPeerId: null }, { name: 'Team Ember' }));
+            expect(party.reportToggle()).toBeNull();
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+
+            const own = await setup();
+            await own.open(target({ own: { rosterId: 'r1' }, worldPeerId: null }));
+            expect(own.reportToggle()).toBeNull();
+        });
+
+        it('opens a short reason picker in the records\' place, focus on its first reason, and sends nothing until one is chosen', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key');
+            const toggle = h.reportToggle()!;
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            expect(toggle.getAttribute('data-variant')).toBe('secondary');
+            toggle.click();
+            await h.settle();
+            expect(toggle.getAttribute('aria-expanded')).toBe('true');
+            expect(toggle.textContent!.trim()).toBe('story.player-card.report.cancel');
+            const panel = h.popover()!.querySelector('.report')!;
+            expect(toggle.getAttribute('aria-controls')).toBe(panel.id);
+            expect(h.popover()!.querySelector('.stats')).toBeNull();
+            // Add friend steps aside while the picker is up.
+            expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
+            expect(panel.querySelector('legend')!.textContent!.trim()).toBe('story.player-card.report.title Brave Charizard #4821');
+            expect(h.reasons().map(input => input.value)).toEqual(['chat', 'name', 'harassment', 'cheating', 'other']);
+            expect(new Set(h.reasons().map(input => input.name)).size).toBe(1);
+            expect(document.activeElement).toBe(h.reasons()[0]);
+
+            expect(h.sendReport()!.getAttribute('aria-disabled')).toBe('true');
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.report).not.toHaveBeenCalled();
+        });
+
+        it('sends the chosen reason for their world id; the outcome is spoken, focus returns to the toggle, and it reads Reported', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key');
+            h.reportToggle()!.click();
+            await h.settle();
+            const cheating = h.reasons().find(input => input.value === 'cheating')!;
+            cheating.click();
+            await h.settle();
+            expect(h.sendReport()!.getAttribute('aria-disabled')).toBeNull();
+            h.sendReport()!.focus();
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.report).toHaveBeenCalledWith('w-stranger', 'cheating');
+            expect(h.notice()).toBe('story.player-card.report.outcome.sent Brave Charizard #4821');
+            expect(h.reasons()).toEqual([]);
+            const toggle = h.reportToggle()!;
+            expect(document.activeElement).toBe(toggle);
+            expect(toggle.textContent!.trim()).toBe('story.player-card.report.reported');
+            expect(toggle.getAttribute('aria-disabled')).toBe('true');
+            expect(toggle.getAttribute('aria-expanded')).toBeNull();
+            expect(toggle.getAttribute('aria-label')).toBe('story.player-card.report.reported-label Brave Charizard #4821');
+            // Reported does nothing when pressed again.
+            toggle.click();
+            await h.settle();
+            expect(h.reasons()).toEqual([]);
+            expect(h.report).toHaveBeenCalledTimes(1);
+        });
+
+        it('already reported today reads as Reported too', async () => {
+            const h = await setup({ profile: profile() });
+            h.reportOutcomes.push('already-reported');
+            await h.open();
+            h.reportToggle()!.click();
+            await h.settle();
+            h.reasons()[0].click();
+            await h.settle();
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.notice()).toBe('story.player-card.report.outcome.already-reported Brave Charizard #4821');
+            expect(h.reportToggle()!.textContent!.trim()).toBe('story.player-card.report.reported');
+        });
+
+        it('a report that did not go through says why and leaves the picker open to try again', async () => {
+            const h = await setup({ profile: profile() });
+            h.reportOutcomes.push('offline');
+            await h.open();
+            h.reportToggle()!.click();
+            await h.settle();
+            h.reasons()[1].click();
+            await h.settle();
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.notice()).toBe('story.player-card.report.outcome.offline Brave Charizard #4821');
+            expect(h.reasons()).toHaveLength(REPORT_REASON_OPTIONS.length);
+            expect(h.reasons()[1].checked).toBe(true);
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.report).toHaveBeenCalledTimes(2);
+            expect(h.report).toHaveBeenLastCalledWith('w-stranger', 'name');
+            expect(h.reportToggle()!.textContent!.trim()).toBe('story.player-card.report.reported');
+        });
+
+        it('one report at a time: Send is inert while one is out', async () => {
+            let answer!: (outcome: PlayerReportOutcome) => void;
+            const h = await setup({ profile: profile() });
+            h.report.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
+            await h.open();
+            h.reportToggle()!.click();
+            await h.settle();
+            h.reasons()[0].click();
+            await h.settle();
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.sendReport()!.textContent!.trim()).toBe('story.player-card.report.sending');
+            expect(h.sendReport()!.getAttribute('aria-disabled')).toBe('true');
+            h.sendReport()!.click();
+            await h.settle();
+            expect(h.report).toHaveBeenCalledTimes(1);
+            answer('unavailable');
+            await h.settle();
+            expect(h.sendReport()!.textContent!.trim()).toBe('story.player-card.report.send');
+            expect(h.notice()).toBe('story.player-card.report.outcome.unavailable Brave Charizard #4821');
+        });
+
+        it('Escape and B leave the picker first, with focus back on Report; then they close the card', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key');
+            h.reportToggle()!.click();
+            await h.settle();
+            const first = h.reasons()[0];
+            first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await h.settle();
+            expect(h.card.isOpen()).toBe(true);
+            expect(h.reasons()).toEqual([]);
+            expect(document.activeElement).toBe(h.reportToggle());
+
+            h.reportToggle()!.click();
+            await h.settle();
+            await h.padB();
+            expect(h.card.isOpen()).toBe(true);
+            expect(document.activeElement).toBe(h.reportToggle());
+            await h.padB();
+            expect(h.card.isOpen()).toBe(false);
+            expect(h.report).not.toHaveBeenCalled();
+        });
+
+        it('names the pad button on Cancel while the picker is open, on Close otherwise', async () => {
+            const h = await setup({ profile: profile() });
+            h.device.set('gamepad');
+            await h.open();
+            expect(h.closeButton()!.querySelector('.glyph')).not.toBeNull();
+            expect(h.reportToggle()!.querySelector('.glyph')).toBeNull();
+            h.reportToggle()!.click();
+            await h.settle();
+            expect(h.closeButton()!.querySelector('.glyph')).toBeNull();
+            expect(h.reportToggle()!.querySelector('.glyph')!.textContent).toBe('Ⓑ');
+        });
+
+        it('a new opening starts with the picker shut and no reason chosen', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open();
+            h.reportToggle()!.click();
+            await h.settle();
+            h.reasons()[2].click();
+            await h.settle();
+            await h.open();
+            expect(h.reportToggle()!.getAttribute('aria-expanded')).toBe('false');
+            expect(h.reasons()).toEqual([]);
+            h.reportToggle()!.click();
+            await h.settle();
+            expect(h.reasons().some(input => input.checked)).toBe(false);
+        });
+    });
+
     describe('where it stands', () => {
         it('at the ghost in client px, and where it was last seen when the ghost leaves the camera', async () => {
             const h = await setup();
@@ -754,6 +950,23 @@ describe('player-card.model', () => {
         // Nothing to measure: the floor.
         expect(playerCardFigureScale(0, 0, 112)).toBe(PLAYER_CARD_FIGURE_MIN_SCALE);
         expect(playerCardFigureScale(24, 32, Number.NaN)).toBe(PLAYER_CARD_FIGURE_MIN_SCALE);
+    });
+
+    describe('Report player (#5820)', () => {
+        it('offers every reason the server takes, in its order, each with its own label', () => {
+            expect(REPORT_REASON_OPTIONS.map(option => option.reason)).toEqual([...PLAYER_REPORT_REASONS]);
+            expect(REPORT_REASON_OPTIONS.map(option => option.key)).toEqual(
+                PLAYER_REPORT_REASONS.map(reason => `story.player-card.report.reason.${reason}`),
+            );
+        });
+
+        it('every outcome has its own line', () => {
+            const keys = Object.values(REPORT_OUTCOME_KEYS);
+            expect(new Set(keys).size).toBe(keys.length);
+            for (const [outcome, key] of Object.entries(REPORT_OUTCOME_KEYS)) {
+                expect(key).toBe(`story.player-card.report.outcome.${outcome}`);
+            }
+        });
     });
 
     describe('Edit look (#4561)', () => {

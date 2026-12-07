@@ -16082,6 +16082,33 @@
                 "save-error": "No se pudo guardar ese aspecto, así que tu Pokémon sigue con el anterior. Inténtalo de nuevo.",
                 "title": "Tu aspecto"
             },
+            "report": {
+                "cancel": "Cancelar",
+                "hint": "Solo los operadores del gremio leen las denuncias, y a {{name}} no se le avisa.",
+                "open": "Denunciar",
+                "outcome": {
+                    "already-reported": "Ya denunciaste a {{name}} hoy.",
+                    "offline": "No se pudo contactar con el gremio. Revisa tu conexión e inténtalo de nuevo.",
+                    "player-gone": "No se pudo denunciar a {{name}}: ya no está aquí.",
+                    "rate-limited": "Demasiadas denuncias seguidas. Inténtalo de nuevo en un momento.",
+                    "report-limit": "Ya has enviado todas las denuncias que puedes hoy. Inténtalo de nuevo mañana.",
+                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al gremio.",
+                    "signed-out": "Inicia sesión para denunciar a un jugador.",
+                    "unavailable": "No se pudo enviar la denuncia ahora. Inténtalo de nuevo."
+                },
+                "reason": {
+                    "chat": "Algo que dijo",
+                    "cheating": "Trampas u objetos duplicados",
+                    "harassment": "Me sigue o hace spam",
+                    "name": "Su nombre",
+                    "other": "Otra cosa"
+                },
+                "reported": "Denunciado",
+                "reported-label": "Has denunciado a {{name}}",
+                "send": "Enviar denuncia",
+                "sending": "Enviando…",
+                "title": "Denunciar a {{name}}"
+            },
             "stat": {
                 "dungeons-cleared": "Mazmorras completadas",
                 "joined": "Desde",
