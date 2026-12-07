@@ -3170,9 +3170,13 @@ export class TurnEngine implements TurnEngineContext {
         const fastEnemies = this.isPuppet()
             ? []
             : this.getSortedEnemies().filter(enemy => fast(enemy) && !enemy.isPassive);
-        const fastAllies = alliesFrontToBack(this.getAllAllies(), this.playerAdapter.position).filter(
-            ally => fast(ally) && !ally.isRemotePeer && !this.swappedAllies.has(ally.id),
+        const fastSquad = alliesFrontToBack(this.getAllAllies(), this.playerAdapter.position).filter(
+            ally => fast(ally) && !ally.isRemotePeer,
         );
+        // A partner the leader swapped with spent its next action on that
+        // walk: this sub-round's, when it is fast enough to have one.
+        const fastAllies = fastSquad.filter(ally => !this.swappedAllies.has(ally.id));
+        for (const ally of fastSquad) this.swappedAllies.delete(ally.id);
         if (fastEnemies.length === 0 && fastAllies.length === 0 && walks.length === 0) return;
 
         const movementPromises = [...walks];
@@ -3209,8 +3213,6 @@ export class TurnEngine implements TurnEngineContext {
                 deferAttack: run => allyAttacks.push(run),
             }));
         }
-        // A swap was that partner's action for this sub-round only.
-        this.swappedAllies.clear();
 
         if (movementPromises.length > 0) {
             await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');

@@ -99,27 +99,11 @@ describe('menu actions across an MP world tick', () => {
         expect(resolved).toBe(false);
     });
 
-    it('a speed sub-round prompt takes a parked ATTACK: it is the turn\'s one act', async () => {
-        const { adapter, actions$, ctx } = makeAdapter();
-        const consumed = adapter.waitForAction(ctx);
-        adapter.tickIdleWait();
-        await consumed;
-
-        actions$.next({ type: 'attack', moveName: 'Thunderbolt' });
-
-        // Owner 2026-12-06: move twice, act once. The engine promotes this
-        // to the main round, so it is not left parked behind a step.
-        await expect(adapter.waitForAction(ctx, true)).resolves.toMatchObject({
-            type: 'attack',
-            moveName: 'Thunderbolt',
-        });
-    });
-
-    it('a speed sub-round prompt takes the attack KEY too, not just the menu', async () => {
-        // Discord "Agility breaks basic attacks": the swing played, the
-        // prompt threw the decision away, and the turn never came.
+    it('the attack KEY resolves the prompt (a sped-up leader\'s too, #5790)', async () => {
+        // Discord "Agility breaks basic attacks": a speed sub-round's prompt
+        // threw this decision away while the swing still played.
         const { adapter, player, ctx } = makeAdapter();
-        const pending = adapter.waitForAction(ctx, true);
+        const pending = adapter.waitForAction(ctx);
         player.onTurnActionDecided?.({ type: 'attack', direction: 'down' });
         await expect(pending).resolves.toMatchObject({ type: 'attack', direction: 'down' });
     });

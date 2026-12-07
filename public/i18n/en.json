@@ -9331,9 +9331,9 @@
                 "level": "Speed level {{level}}",
                 "half": "Acts every other turn.",
                 "normal": "Acts once per turn.",
-                "double": "Acts twice per turn: the extra turn is movement only.",
-                "triple": "Acts three times per turn: the extra turns are movement only.",
-                "quad": "Acts four times per turn: the extra turns are movement only."
+                "double": "Acts twice per turn, and either action can be an attack, an item or a step.",
+                "triple": "Acts three times per turn, and any of them can be an attack, an item or a step.",
+                "quad": "Acts four times per turn, and any of them can be an attack, an item or a step."
             },
             "modifiers": {
                 "none": "Nothing is affecting this Pokémon right now."

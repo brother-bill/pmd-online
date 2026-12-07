@@ -308,8 +308,6 @@ export class PlayerEntityAdapter implements DungeonEntity {
      * why — never spent silently on nothing, never left to fire later.
      */
     private takeQueuedMenuAction(): EntityAction | null {
-        // A speed sub-round's prompt takes it too: the engine turns anything
-        // but a step or a wait into the turn's one act (see `waitForAction`).
         const queued = this.actionService?.takeBuffered();
         if (!queued) return null;
         // The floor cannot answer a swing right now (doc 55 §4.4). A live
@@ -327,17 +325,14 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
-     * `_movementOnly` (a speed sub-round's prompt) changes nothing about
-     * what this prompt TAKES (owner 2026-12-06: "you move twice but can
-     * still only act once"). A step or a wait is the extra step; anything
-     * else is the turn's one act, which the engine promotes to the main
-     * round (`TurnEngine.processSpeedSubRounds`), where it ends the turn.
-     * Until 2026-12-07 a basic attack pressed here was dropped while its
-     * swing still played, so a sped-up leader's attack key did nothing
-     * until they stepped (Discord: "Agility breaks basic attacks"), and a
-     * buffered attack sat parked behind a step nobody had asked for.
+     * The leader's prompt takes any action, the speed sub-round's included:
+     * Explorers of Sky gives a sped-up Pokémon full extra actions (owner
+     * 2026-12-06, #5790). Until then a sub-round prompt was movement only,
+     * and it dropped a basic attack while its swing still played, so a
+     * sped-up leader's attack key did nothing until they stepped (Discord:
+     * "Agility breaks basic attacks").
      */
-    waitForAction(engine: TurnEngineContext, _movementOnly = false): Promise<EntityAction> {
+    waitForAction(engine: TurnEngineContext): Promise<EntityAction> {
         // The engine is asking for a NEW action, so nothing of the last one
         // may still hold input: a swing whose animation another one replaced
         // never fires its completion, and its lock used to outlive the turn
