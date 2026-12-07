@@ -208,7 +208,7 @@ describe('boss encounter scene wiring', () => {
             persistLeader: vi.fn(async () => undefined),
             collectPartySummary: () => [],
             dungeonTurnStore: {
-                endReason: () => 'clear', inventory: () => [], floorNumber: () => 3,
+                endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => 3,
                 shopTheftValue: () => 0, runMoney: () => 0,
             },
             progression: { recordClear: vi.fn() },

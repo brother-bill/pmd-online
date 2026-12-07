@@ -123,6 +123,38 @@ describe('defeat dialog', () => {
         expect(pane().querySelector('h2')?.textContent?.trim()).toBe('You were defeated…');
     });
 
+    it('a co-op party that fell together gets this modal and its Return to town (#5850)', () => {
+        // A downed player whose whole party is down (`checkStrandedDown`,
+        // host or not) ends the run as a defeat with no blow of its own to
+        // name: the faint was earlier, and the run ends on the stranded line.
+        const returned = vi.fn();
+        EventBus.on(AppEvents.RETURN_TO_HUB, returned);
+        try {
+            const store = TestBed.inject(DungeonTurnStore);
+            store.startDungeon();
+            store.addMessage('dungeon.log.party.leader-down');
+            store.addMessage('dungeon.log.party.stranded');
+            store.setEndReason('defeat');
+            store.endDungeon();
+            const fixture = TestBed.createComponent(DungeonResultOverlayComponent);
+            fixture.detectChanges();
+            tick();
+
+            expect(pane().getAttribute('role')).toBe('dialog');
+            expect(pane().querySelector('h2')?.textContent?.trim()).toBe('You were defeated…');
+            const trigger = named('Recent turns');
+            trigger.focus();
+            trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            trigger.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+            tick();
+            expect(pane().querySelector('ol')?.textContent).toContain('Nobody on your team is left standing');
+            named('Return').click();
+            expect(returned).toHaveBeenCalledTimes(1);
+        } finally {
+            EventBus.off(AppEvents.RETURN_TO_HUB, returned);
+        }
+    });
+
     it('returns only on an explicit Return and closes silently on a revive', () => {
         const returned = vi.fn();
         EventBus.on(AppEvents.RETURN_TO_HUB, returned);

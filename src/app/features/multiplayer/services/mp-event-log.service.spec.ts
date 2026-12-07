@@ -13,6 +13,8 @@ import { FloorSyncService } from './floor-sync.service';
 import { MP_LOG_RELAY, MpEventLogService } from './mp-event-log.service';
 import { MESSAGE_KINDS } from '../lib/link-health';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * The multiplayer event log fed by the real `PartySessionService` (doc 51
@@ -107,7 +109,7 @@ function harness() {
     };
 
     TestBed.configureTestingModule({
-        providers: [
+        providers: [{ provide: TurnCredentialsService, useValue: NO_TURN }, 
             {
                 provide: SaveService,
                 useValue: {

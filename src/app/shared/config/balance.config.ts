@@ -831,6 +831,17 @@ export const BALANCE = {
     /** Ballot retries and host/deadline polling, until the host result arrives. */
     partyVoteRetryMs: 250,
     /**
+     * How long past the deadline a guest waits for the floor host's verdict
+     * before it settles the vote itself from the ballots it holds (player
+     * reports 2026-12-06/07: a host that never opened the vote, never got
+     * the scene or counted only itself left its guests on the question
+     * until they reloaded). Every live peer re-broadcasts its ballot until
+     * a verdict, so the stand-in tallies the same ballots the host would.
+     * A host that did open the vote answers well inside this, because a
+     * guest's ballot retry asks it again for a lost verdict.
+     */
+    partyVoteHostGraceMs: 5_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
@@ -853,6 +864,17 @@ export const BALANCE = {
     turnCredentialsFetchTimeoutMs: 8_000,
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
+    /**
+     * A watched party room holding NO usable set (its join's fetch timed out
+     * or failed, or the old set expired while every refresh failed) asks
+     * again after each of these in turn, then every `turnCredentialsRetryMs`
+     * for as long as it stays open: TURN is the fallback a pair with no
+     * direct route needs, so a room is never left STUN-only for its whole
+     * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
+     * out or `turn_unconfigured`, nothing is retried: another answer would
+     * be the same one.
+     */
+    turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
@@ -1075,8 +1097,11 @@ export const BALANCE = {
      * final blow was paid at all).
      *
      * Who is paid is NOT a knob: every peer who was in combat range of that
-     * enemy while it lived (`FloorSimState.enemyParticipants`), and nobody
-     * who never came near it. This is only the AMOUNT each of them gets:
+     * enemy while it lived (`FloorSimState.enemyParticipants`), every peer
+     * who supported its fight from any range (lowered its stats or
+     * afflicted it, or healed, cured or buffed a teammate standing in range
+     * of it: `ReplicatedHit.support`, owner 2026-12-06), and nobody else.
+     * This is only the AMOUNT each of them gets:
      *
      * - 'full'  — PMD canon, and the default: every participant's team is
      *   paid the whole award, exactly as if they had landed the kill
@@ -1175,12 +1200,39 @@ export const BALANCE = {
         rescueStandInItem: 'max_elixir',
     },
     /**
+     * The four vitamins (Protein, Iron, Calcium, Zinc) as floor loot
+     * (Discord pass 2026-12-06, #5821: "far rarer than Golden Seeds").
+     * Before, they came only out of a tier-1 deposit box: 4 of its 9 prizes,
+     * so one vitamin was a third of a Golden Seed's odds per item tile and
+     * needed a walk to Xatu. At weight 1 each is as common on a floor as a
+     * Golden Seed or a Life Seed (the other permanent-stat rows), and the
+     * four together four times as common. Floor loot leaves the tier-1 box
+     * pool by that pool's own rule (`depositBoxPrizes`). Changing it remaps
+     * every floor draw: bump `GENERATOR_VERSION` with it.
+     */
+    vitaminSupply: {
+        floorLootWeight: 1,
+    },
+    /**
      * How long an SOS stays on the board before api-time expires it
      * (`RESCUE_JOB_LIFETIME_MS`, 48 hours). The server does not send the
      * deadline yet, so this mirror is for SHOWING time left only: the
      * server's expiry is what settles the run (`resolveRescueStatus`).
      */
     rescueJobLifetimeMs: 48 * 60 * 60 * 1000,
+    /**
+     * Confirming a rescue the board refused as too soon (`rescue-too-soon`:
+     * api-time confirms a rescue at least a minute after its claim, and
+     * keeps the claim meanwhile). `RescueConfirmService` asks again every
+     * `retryMs`, up to `attempts` times, in the background, so the rescued
+     * team is home without the rescuer doing anything (owner 2026-12-06).
+     * Twelve tries twenty seconds apart outlast the minute with room for a
+     * dropped request or two; after that the next return to town asks again.
+     */
+    rescueConfirm: {
+        retryMs: 20_000,
+        attempts: 12,
+    },
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
@@ -1220,10 +1272,20 @@ export const BALANCE = {
      * the ramp's DL + 5 = Lv 8; EoS's first boss, Team Skull at Beach Cave
      * Pit, is a Lv 6 Koffing and a Lv 3 Zubat (Mystery Dungeon Franchise
      * Wiki, "Explorers of Sky: Bosses and Special Enemies"), so the pair
-     * stands at Koffing's Lv 6. Every other boss keeps `bossLevel`.
+     * stands at Koffing's Lv 6.
+     *
+     * Frosty Forest's Articuno stood at the ramp's Lv 9, two over the Lv 7 a
+     * Tiny Woods clear leaves the team at: EoS's gap (Mt. Bristle's Drowzee),
+     * on a legendary's stats instead of Drowzee's. The opening sim (doc 01,
+     * "Recheck after the deploy", 2026-12-07) had a team from Lv 7 beat it
+     * 5% of the time solo and 36% as a party of two. The owner (2026-12-07)
+     * put it at the team's own Lv 7 and kept its 2.25× HP wall
+     * (`openingBossHpScale`): 38% solo, 83% as a party.
+     * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
         'tiny-woods': 2,
+        'frosty-forest': 2,
     } as Readonly<Record<string, number>>,
     /**
      * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
@@ -2293,6 +2355,22 @@ export const BALANCE = {
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
+    /**
+     * Set Out warns when the wallet carried in is above this many Poké
+     * (owner 2026-12-06, split from #5850): the wallet pays at an in-dungeon
+     * shop now, and a collapse takes all of it (`collapseMoneyLossPct`).
+     *
+     * Sized at about half an hour of mid-game earnings, read off the money
+     * curve below: a DL 12 dungeon of eight floors pays ~0.66 Poké piles a
+     * floor at ~72 Poké each (density 3, `moneyPileChance` 0.22,
+     * `moneyPilePerDL` 6) plus 300 for the clear (`clearMoneyPerDL`), ~680
+     * a run of 20 minutes, so ~1,000 a half hour before mission rewards and
+     * sales. Early dungeons earn a fifth of that and the last ones three
+     * times it; one figure for all of them errs toward warning a new player.
+     */
+    dungeonMoneyWarnThreshold: 1000,
+    /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
+    dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
     /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
@@ -3884,6 +3962,23 @@ export const BALANCE = {
     trapSummonEnemiesSpring: false,
     trapPokemonEnemiesSpring: false,
     trapTriggerEnemiesSpring: false,
+    /**
+     * Does a WILD Pokémon's step spring any OTHER trap (every one but the
+     * three above, whose own flags decide)? `false` (Discord pass dec7,
+     * owner-approved 2026-12-06): Explorers of Sky's `TryTriggerTrap`
+     * (pmdsky-debug overlay29) does nothing when the stepper is on the
+     * trap's own team, and a floor's traps are the wild side's, so a wild
+     * Pokémon walks over every one of them. The Wonder Tile is not a trap
+     * and still works for whoever stands on it.
+     *
+     * Until then every other trap caught a wild Pokémon too (G1,
+     * 2026-09-14), and the Grudge Trap was the one that hurt: a wild
+     * Pokémon tripping it out of sight cursed every enemy on the floor, so
+     * the party's next knockouts emptied their moves' PP. `true` restores
+     * that rule (and `grudgeTrapRelativeToStepper` then decides who a wild
+     * stepper's Grudge curses).
+     */
+    trapEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
@@ -3902,6 +3997,9 @@ export const BALANCE = {
      *
      * `true` switches to the relative reading: the STEPPER's foes are cursed,
      * so an enemy springing it grudges your party instead.
+     *
+     * Only a wild stepper tells the two readings apart, and with
+     * `trapEnemiesSpring` off (shipped) no wild Pokémon springs it at all.
      */
     grudgeTrapRelativeToStepper: false,
     /**
@@ -3990,6 +4088,11 @@ export const BALANCE = {
     throwFallbackRadiusPx: 3,
     /** Chance grimy food poisons, sleeps or muzzles the eater (Survivalist IQ halves it). */
     grimyStatusChance: 0.3,
+    /**
+     * Most food items one Grimy Trap spoils; it rolls 1 to this many (EoS:
+     * "a few at most", owner 2026-12-06). Only `food` is eligible.
+     */
+    grimyTrapMaxItems: 3,
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
@@ -4337,6 +4440,21 @@ export const BALANCE = {
      * two is the pocket a corridor mouth exists to avoid.
      */
     allyCrowdFoes: 2,
+    /**
+     * The leash (owner 2026-12-06, dec7 review). A partner more than
+     * `allyLeashTiles` tiles (Chebyshev) from the leader, or out of its own
+     * sight of him (`corridorSight` / `roomSight` and a clear line), walks
+     * back along the route he took before it does anything else
+     * (`EnemyAI.leashStep`). Before, it fought whatever stood beside it
+     * while he walked on, and a greedy step toward him led it into dead
+     * ends in a winding corridor.
+     *  - `allyLeashTiles`: the distance it may stray with him still in view.
+     *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
+     *    kept as that route (`TurnEngine.leaderRoute`). A partner further
+     *    back than that, or off the route, finds its way by A*.
+     */
+    allyLeashTiles: 4,
+    allyLeaderRouteTiles: 32,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -4967,6 +5085,23 @@ export const BALANCE = {
      * push, so drift and a thumb resting on the stick are not menu moves.
      */
     groundMenuStickThreshold: 0.6,
+    /**
+     * The on-screen stick walking a menu (`TouchControlsComponent`, which
+     * turns it into d-pad steps). A push is one step at once; held, it
+     * steps again after `delayMs`, then every `intervalMs`, until the thumb
+     * eases back. A real pad keeps ngx-ui's hold repeat (250 / 250).
+     * Slower on touch because a thumb on a stick that has no edge to feel
+     * rests on it far longer than it means to: 250 / 250 ran whole lists
+     * past the row the player wanted (player reports 2026-12-05, #5850).
+     */
+    touchMenuRepeat: { delayMs: 600, intervalMs: 300 },
+    /**
+     * How far (CSS px) above and below a scrollbar's thumb a finger still
+     * grabs it (`PmdScrollShellComponent`). The slim touch thumb is a few px
+     * of an 18px-tall minimum, far smaller than a fingertip; outside this
+     * band a tap pages the region toward it instead of jumping there.
+     */
+    scrollbarTouchThumbSlopPx: 12,
     /**
      * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
      *
@@ -6344,19 +6479,16 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long an `anim` emote holds before the sprite returns to idle.
-     * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this
-     * one sits beside; an emote gets a beat longer because it is meant to
-     * be SEEN, where a flourish only has to land before the next turn.
+     * How long a gesture `anim` emote (a nod, a flinch) holds before the
+     * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
+     * and is the gesture this one sits beside; an emote gets a beat longer
+     * because it is meant to be SEEN, where a flourish only has to land
+     * before the next turn. A row that loops (`EmoteDef.anim.loop`: a nap,
+     * a dance) has no hold at all: it goes on until the player moves or
+     * acts (owner 2026-12-06; a nap that stood back up after 3 s still read
+     * as ending by itself).
      */
     emoteAnimHoldMs: 1200,
-    /**
-     * ...and for an emote that RESTS rather than gestures, an animation that
-     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
-     * Pokemon is about a second, and a nap that stood back up after 1.2 s
-     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
-     */
-    emoteAnimRestHoldMs: 3000,
     /**
      * How long past its hold a held emote pose outlives an `endEmote` that
      * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost

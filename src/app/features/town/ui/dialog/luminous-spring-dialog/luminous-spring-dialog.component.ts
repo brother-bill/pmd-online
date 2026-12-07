@@ -10,6 +10,7 @@ import {
     LUMINOUS_RIBBON_ID,
     evolutionNeedsFor,
     evolutionOptionsFor,
+    spendableHeldItem,
 } from '../../../../dungeon/lib/progression';
 import type { EvolutionNeed, EvolutionOption } from '../../../../dungeon/lib/progression';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -29,6 +30,10 @@ interface ItemView {
     name: string;
     inBag: number;
     inStorage: number;
+    /** This Pokémon holds a copy the Spring may spend (`spendableHeldItem`). */
+    heldHere?: boolean;
+    /** Another team member holding a copy it could give up. */
+    heldBy?: string;
 }
 
 /** One evolution the Spring cannot offer yet, in words (`EvolutionNeed`). */
@@ -61,6 +66,11 @@ interface EvolutionRow {
  * them, with nothing saying why). An item need names the item with its
  * icon, how many the player holds and where one comes from (`itemSources`,
  * the published treasure odds' own reading).
+ *
+ * The item or Ribbon the Pokémon itself holds counts as one in the bag, and
+ * evolving spends that held copy first (player reports 2026-12-04: a Gligar
+ * given its Razor Fang to hold, as the main series has it, was told it had
+ * none). A copy another team member holds is named in the need line.
  */
 @Component({
     selector: 'app-luminous-spring-dialog',
@@ -93,7 +103,9 @@ interface EvolutionRow {
                             (click)="evolve(row.member, option)">
                             → {{ option.toSpecies }}
                             <small class="types">{{ option.toTypes.join('/') }}</small>
-                            @if (option.condition === 'ribbon') {
+                            @if (usesHeld(row.member, option)) {
+                            <small class="cost">{{ t('story.spring.cost-held', { item: costItemName(option) }) }}</small>
+                            } @else if (option.condition === 'ribbon') {
                             <small class="cost">{{ t('story.spring.cost-ribbon') }}</small>
                             } @else if (option.condition === 'item') {
                             <small class="cost">
@@ -305,13 +317,13 @@ export class LuminousSpringDialogComponent {
 
     protected async evolve(member: PmdRosterEntry, option: EvolutionOption): Promise<void> {
         if (option.condition === 'ribbon') {
-            const spent = await this.save.removeFromBag(LUMINOUS_RIBBON_ID, 1);
+            const spent = await this.spend(member, LUMINOUS_RIBBON_ID);
             if (!spent) {
                 this.notice.set(this.t('story.spring.need-ribbon'));
                 return;
             }
         } else if (option.condition === 'item' && option.evoItem) {
-            const spent = await this.save.removeFromBag(option.evoItem, 1);
+            const spent = await this.spend(member, option.evoItem);
             if (!spent) {
                 this.notice.set(
                     option.evoItemName
@@ -334,6 +346,32 @@ export class LuminousSpringDialogComponent {
         if (!evolved) return;
         await this.evolutionScene.playRoster(member, evolved);
         afterNextRender(() => this.refocus(), { injector: this.injector });
+    }
+
+    /**
+     * Spend one `itemId` for `member`'s evolution: the copy it holds first
+     * (read fresh, so a copy taken back meanwhile is not spent twice), else
+     * one from the bag.
+     */
+    private async spend(member: PmdRosterEntry, itemId: string): Promise<boolean> {
+        const fresh = (await this.save.getRoster()).find(entry => entry.id === member.id);
+        if (fresh && spendableHeldItem(fresh) === itemId) {
+            await this.save.updateRosterEntry(fresh.id, { heldItem: null });
+            return true;
+        }
+        return this.save.removeFromBag(itemId, 1);
+    }
+
+    /** This option spends the item the member holds rather than a bag copy. */
+    protected usesHeld(member: PmdRosterEntry, option: EvolutionOption): boolean {
+        const item = option.condition === 'ribbon' ? LUMINOUS_RIBBON_ID : option.condition === 'item' ? option.evoItem : undefined;
+        return item !== undefined && spendableHeldItem(member) === item;
+    }
+
+    /** The name of the item an option spends. */
+    protected costItemName(option: EvolutionOption): string {
+        if (option.condition === 'ribbon') return getItemDef(LUMINOUS_RIBBON_ID)?.name ?? LUMINOUS_RIBBON_ID;
+        return option.evoItemName ?? option.evoItem ?? '';
     }
 
     /**
@@ -363,10 +401,12 @@ export class LuminousSpringDialogComponent {
         this.brokenIcons.update(set => new Set([...set, itemId]));
     }
 
-    /** "None in your bag", or where the copies the player does hold are. */
+    /** "You have none", or where the copies the player does have are. */
     protected haveText(item: ItemView): string {
+        if (item.heldHere) return this.t('story.spring.have-held');
         if (item.inBag > 0) return this.t('story.spring.have-bag', { count: item.inBag });
         if (item.inStorage > 0) return this.t('story.spring.have-storage', { count: item.inStorage });
+        if (item.heldBy) return this.t('story.spring.have-held-by', { name: item.heldBy });
         return this.t('story.spring.have-none');
     }
 
@@ -378,27 +418,34 @@ export class LuminousSpringDialogComponent {
         ]);
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
         const bagItemIds = bag.map(e => e.itemId);
-        const held = (itemId: string): Pick<ItemView, 'inBag' | 'inStorage'> => ({
-            inBag: bag.find(e => e.itemId === itemId)?.qty ?? 0,
-            inStorage: storage.find(e => e.itemId === itemId)?.qty ?? 0,
-        });
+        const held = (itemId: string, member: PmdRosterEntry): Omit<ItemView, 'id' | 'name'> => {
+            const holder = roster.find(other => other.id !== member.id && spendableHeldItem(other) === itemId);
+            return {
+                inBag: bag.find(e => e.itemId === itemId)?.qty ?? 0,
+                inStorage: storage.find(e => e.itemId === itemId)?.qty ?? 0,
+                ...(spendableHeldItem(member) === itemId ? { heldHere: true } : {}),
+                ...(holder ? { heldBy: pokemonName(holder) } : {}),
+            };
+        };
         this.ribbons.set(ribbons);
         this.rows.set(
             roster
                 .map(member => {
+                    // Its own held item counts as one in the bag (`spend` takes it first).
+                    const own = spendableHeldItem(member);
                     const args = [
                         member.species,
                         member.level,
-                        ribbons,
+                        ribbons + (own === LUMINOUS_RIBBON_ID ? 1 : 0),
                         member.iq ?? 0,
-                        bagItemIds,
+                        own ? [...bagItemIds, own] : bagItemIds,
                         member.moves,
                         member.gender,
                     ] as const;
                     return {
                         member,
                         options: evolutionOptionsFor(...args),
-                        needs: evolutionNeedsFor(...args).map(need => this.needView(need, member, held)),
+                        needs: evolutionNeedsFor(...args).map(need => this.needView(need, member, id => held(id, member))),
                     };
                 })
                 .filter(row => row.options.length > 0 || row.needs.length > 0),
@@ -409,7 +456,7 @@ export class LuminousSpringDialogComponent {
     private needView(
         need: EvolutionNeed,
         member: PmdRosterEntry,
-        held: (itemId: string) => Pick<ItemView, 'inBag' | 'inStorage'>,
+        held: (itemId: string) => Omit<ItemView, 'id' | 'name'>,
     ): NeedView {
         const into = need.toSpecies;
         const itemView = (id: string): ItemView => ({ id, name: getItemDef(id)?.name ?? id, ...held(id) });
@@ -420,7 +467,7 @@ export class LuminousSpringDialogComponent {
                     toSpecies: into,
                     text: this.t('story.spring.need-item-line', { into }),
                     item,
-                    sources: item.inBag + item.inStorage > 0 ? [] : this.sourceLines(item.id),
+                    sources: item.inBag + item.inStorage > 0 || item.heldHere || item.heldBy ? [] : this.sourceLines(item.id),
                 };
             }
             case 'ribbon': {
@@ -429,7 +476,7 @@ export class LuminousSpringDialogComponent {
                     toSpecies: into,
                     text: this.t('story.spring.need-item-line', { into }),
                     item,
-                    sources: item.inStorage > 0 ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
+                    sources: item.inStorage > 0 || item.heldHere || item.heldBy ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
                 };
             }
             case 'iq': {
@@ -442,7 +489,7 @@ export class LuminousSpringDialogComponent {
                     toSpecies: into,
                     text: this.t('story.spring.need-iq-ribbon-line', params),
                     item,
-                    sources: item.inBag + item.inStorage > 0 ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
+                    sources: item.inBag + item.inStorage > 0 || item.heldHere || item.heldBy ? [] : this.sourceLines(LUMINOUS_RIBBON_ID),
                 };
             }
             case 'move':

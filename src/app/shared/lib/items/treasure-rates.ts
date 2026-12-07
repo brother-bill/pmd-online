@@ -134,8 +134,8 @@ export function chamberPrizeOdds(itemId: string, dungeonLevel: number): number {
 
 /**
  * The odds one floor item tile is a box that, opened, gives `itemId`. Only
- * the floor-loot boxes (tier 1) count: a tier-2 or tier-3 box is never on a
- * floor.
+ * the floor-loot boxes count (`onFloors`: the tier-1 three and the Pretty
+ * Box); the others are never on a floor.
  */
 export function floorBoxPrizeOdds(itemId: string): number {
     return DEPOSIT_BOXES.reduce(
@@ -386,6 +386,7 @@ const DELUXE_BOX_ID = 'box_deluxe';
 
 function computeTreasureRates() {
     const tier1Boxes = DEPOSIT_BOXES.filter(box => box.tier === 1).map(box => box.id);
+    const floorBoxes = DEPOSIT_BOXES.filter(box => floorItemTileOdds(box.id) > 0).map(box => box.id);
     const tier2Boxes = DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => box.id);
     const ribbonTypes = evolutionItemsInBand('treasure');
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
@@ -404,12 +405,12 @@ function computeTreasureRates() {
             moneyPileShare: BALANCE.moneyPileChance,
             /** An item tile holds a Key. */
             keyPerItemTile: floorItemTileOdds(SEALED_KEY_ITEM_ID),
-            /** An item tile holds this tier-1 box. */
+            /** An item tile holds this box, for each box a floor can hold (`onFloors`). */
             boxPerItemTile: Object.fromEntries(
-                tier1Boxes.map(id => [id, floorItemTileOdds(id)]),
+                floorBoxes.map(id => [id, floorItemTileOdds(id)]),
             ) as Readonly<Record<string, number>>,
-            /** An item tile holds any box (tier 1 only; tiers 2 and 3 are never floor loot). */
-            anyBoxPerItemTile: tier1Boxes.reduce((sum, id) => sum + floorItemTileOdds(id), 0),
+            /** An item tile holds any box (the floor-loot boxes; the rest are never on a floor). */
+            anyBoxPerItemTile: floorBoxes.reduce((sum, id) => sum + floorItemTileOdds(id), 0),
         },
         chamberBox: {
             /** The tier, the same at every depth. */
@@ -464,13 +465,15 @@ function computeTreasureRates() {
             /** One tier-2 box from a chamber, by depth. */
             perTier2Box: atEnds(dl => tier2BoxPrizeOdds([WATER_STONE_ID], dl)),
             perChamber: atEnds(dl => chamberPrizeOdds(WATER_STONE_ID, dl)),
+            /** A floor item tile is a Pretty Box that holds one, the same at every depth. */
+            perFloorItemTile: floorBoxPrizeOdds(WATER_STONE_ID),
             /** The dungeons whose evolution stalls can sell one (the common band's). */
             stallDungeons: waterStoneBand ? evolutionStallDungeons(waterStoneBand) : [],
             /** One evolution stall in one of those dungeons stocks one. */
             perEvolutionStall: waterStoneBand ? evolutionStallShelfOdds(WATER_STONE_ID, waterStoneBand) : 0,
             /** One Kecleon stall in one of those dungeons stocks one. */
             perStall: waterStoneBand ? evolutionStallOdds(WATER_STONE_ID, waterStoneBand) : 0,
-            /** Evolution items are on no counter and no floor: tier-2 boxes are the only box find. */
+            /** Evolution items are on no counter and never loose on a floor: tier-2 boxes are the only box find. */
             greenCounter: greenCounterOdds(WATER_STONE_ID, RANK_TIER_NUMBERS)[0],
             importStall: importStallOdds(WATER_STONE_ID),
         },

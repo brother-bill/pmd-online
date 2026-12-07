@@ -24,7 +24,6 @@ import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
-import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -51,6 +50,8 @@ import {
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
+import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
+import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type {
@@ -773,6 +774,8 @@ export class BulletinBoardDialogComponent {
     protected readonly storyQuests = signal<StoryQuestDef[]>([]);
     private readonly db = inject(DatabaseService);
     private readonly rescueService = inject(RescueService);
+    private readonly rescueConfirm = inject(RescueConfirmService);
+    private readonly payout = inject(MissionPayoutService);
     private readonly auth = inject(PmdAuthService);
 
     protected readonly rescueRp = RESCUE_REWARD_RP;
@@ -1622,7 +1625,9 @@ export class BulletinBoardDialogComponent {
         // what the board said when this was claimed.
         let bonusItem = mission.reward.bonusItem ?? null;
         if (jobId !== null) {
-            const result = await this.rescueService.complete(jobId);
+            // Through the confirmer: a too-soon keeps being asked in the
+            // background, and the square turns the job in once it is confirmed.
+            const result = await this.rescueConfirm.confirm(jobId);
             if (this.closed()) return;
             if (result.kind !== 'success') {
                 await this.settleRescueRefusal(doc, jobId, result);
@@ -1632,53 +1637,17 @@ export class BulletinBoardDialogComponent {
             }
             bonusItem = rescueOfferPaid(result.job);
         }
-        // Reward items are OWED before the mission is marked claimed
-        // (2026-09-12). The status flip is the pay-once bound, so a reload
-        // between it and the credit used to lose the reward outright with
-        // the ledger insisting it had been paid; a queued grant survives
-        // that reload, and the deterministic id makes a second press a
-        // no-op rather than a second prize.
-        if (mission.reward.item) {
-            await this.grants.grant({
-                id: `mission:${doc.id}:reward`,
-                itemId: mission.reward.item,
-                source: 'mission',
-            });
-        }
-        // The SOS thank-you offer: the item the fallen player set aside for
-        // whoever rescued them (owner 2026-12-02)
-        if (bonusItem) {
-            await this.grants.grant({
-                id: `mission:${doc.id}:bonus`,
-                itemId: bonusItem,
-                source: 'bonus',
-            });
-        }
-        // A top-rank daily notice's treasure (owner 2026-12-04): the
-        // client's own extra, decided by the notice's id, owed under a fixed
-        // grant id like the reward item above.
+        // A top-rank daily notice's treasure (owner 2026-12-04).
         const treasure = boardTreasure(mission);
-        if (treasure) {
-            await this.grants.grant({
-                id: `mission:${doc.id}:treasure`,
-                itemId: treasure,
-                source: 'mission',
-            });
-        }
-        // The state machine's word is final: only a `completed` doc becomes
-        // `claimed`, once. Refused (already claimed from another board, or
-        // never completed), nothing below is paid — the reward item above
-        // is keyed by its grant id, so a genuine claim later cannot double it.
-        if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) {
+        // Refused by the ledger (already claimed from another board, or
+        // never completed): nothing past the keyed reward items is paid.
+        const payment = await this.payout.pay(doc, mission, { bonusItem, treasure });
+        if (!payment) {
             this.notice.set(this.t('story.board.notice.already-turned-in'));
             await this.refresh();
             return;
         }
-        await this.save.earnMoney(mission.reward.money);
-        const { crossed } = await this.save.awardRp(mission.reward.rp);
-        const itemNames = [mission.reward.item, bonusItem, treasure]
-            .filter((id): id is string => !!id)
-            .map(id => getItemDef(id)?.name ?? id);
+        const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
         this.notice.set(
             (itemNames.length
@@ -1688,8 +1657,6 @@ export class BulletinBoardDialogComponent {
                     ? ` ${this.vaultCreditLine(mission)}`
                     : ''),
         );
-        // A hub checkpoint for the save snapshot
-        this.sync.markDirty();
 
         // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
         // case he hit is a reward handed over inside a cutscene he could not
@@ -1733,31 +1700,7 @@ export class BulletinBoardDialogComponent {
                 .catch(this.crashReports.reportRejection('board/reward-scene'));
         }
 
-        for (const tier of crossed) {
-            this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
-                StoryTextDialogComponent,
-                {
-                    data: {
-                        lines: [
-                            this.t('story.board.rank-up.congrats'),
-                            // The badge is an ELEMENT on this line, not a
-                            // character in it: it is drawn from the one
-                            // definition (doc 04 §Badges), so the day art
-                            // lands the ceremony shows the art. The sentence
-                            // still names the tier, which is what a screen
-                            // reader gets.
-                            {
-                                text: this.t('story.board.rank-up.now', { rank: tier.name }),
-                                badge: rankBadgeView(tier.tier),
-                            },
-                            tier.rewardMoney > 0
-                                ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
-                                : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
-                        ],
-                    },
-                },
-            );
-        }
+        void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
     }
 
     /**

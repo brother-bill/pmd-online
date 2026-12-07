@@ -442,9 +442,11 @@ export class TileInteractionHandler {
      *  - anything airborne floats over ground traps (and notices them);
      *  - Trap Seer and Trap Avoider reveal instead of trigger;
      *  - Trap Buster gets its roll to smash the trap before it fires;
-     *  - a WILD Pokémon does not spring the traps that call more of them
-     *    (Summon, Pokémon, Trigger: `enemySpringsTrap`, owner 2026-12-02).
-     *    Only the player's side does, as in the original games.
+     *  - a WILD Pokémon springs no trap (`enemySpringsTrap`: the Summon,
+     *    Pokémon and Trigger Traps since 2026-12-02, every trap since the
+     *    dec7 pass, owner-approved 2026-12-06). Only the player's side does,
+     *    as in Explorers of Sky, where a trap ignores its own team and the
+     *    floor's traps are the wild side's.
      *
      * Springing a trap does not use it up: a revealed trap is one you can
      * see and walk around, not one that has stopped working (2026-09-22).
@@ -470,12 +472,14 @@ export class TileInteractionHandler {
             return { type: 'trap', trapType: trap.trapType };
         }
 
-        // A wild Pokémon walks straight over the traps that call more wild
-        // Pokémon, as if the plate were not there: no reveal, no log line,
-        // no roll and no use spent. Before this an enemy pacing a corridor
-        // out of sight sprang a Summon Trap on every pass and kept the floor
-        // at its enemy cap (owner 2026-12-02; `summon-trap.spec.ts`
-        // has the numbers).
+        // A wild Pokémon walks straight over a trap, as if the plate were
+        // not there: no reveal, no log line, no roll and no use spent. Before
+        // this an enemy pacing a corridor out of sight sprang a Summon Trap
+        // on every pass and kept the floor at its enemy cap (owner
+        // 2026-12-02; `summon-trap.spec.ts` has the numbers), and one
+        // tripping a Grudge Trap across the map cursed every enemy on the
+        // floor, so the party's next knockouts cost their moves' PP (dec7
+        // pass; `trap-effects.spec.ts`).
         if (isEnemy(entity) && !enemySpringsTrap(trap.trapType)) return { type: 'none' };
 
         // Already seen — but NOT already spent. A trap stays armed until

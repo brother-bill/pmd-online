@@ -6,6 +6,8 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 type Handler = (payload: unknown, context: { peerId: string }) => void;
 
@@ -91,6 +93,7 @@ describe('party session — signaling relays and connection diagnostics', () => 
         vi.useFakeTimers({ now: 1_000_000 });
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

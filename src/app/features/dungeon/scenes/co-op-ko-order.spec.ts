@@ -235,6 +235,29 @@ describe("a teammate's KO whose HP lands before its defeat report (doc 55 §1.3)
         expect(award).toHaveBeenCalledOnce();
     });
 
+    it('a defeat nobody earned (the host\'s empty roster: a status, the weather, a trap) faints, says so, pays nobody', async () => {
+        const { clock, engine, enemy, scene, log, award } = harness({ hosting: false });
+        // The host's world tick felled it (`faintOnFloorClock`): no HP set
+        // came first, so our copy still has the HP it had.
+        call(scene, 'takeTeammateKill', ENEMY, 'aaa-host', []);
+        expect(engine.findEnemyBody(ENEMY)).toBeUndefined();
+        clock.advanceTo(2000);
+        await flush();
+        expect(enemy.stats.hp).toBe(0);
+        expect(enemy.playFaint).toHaveBeenCalledOnce();
+        expect(enemy.destroy).toHaveBeenCalledOnce();
+        // "A teammate defeated…" would be a lie: it just fainted.
+        expect(log).toEqual(['dungeon.log.combat.fainted']);
+        expect(award).not.toHaveBeenCalled();
+    });
+
+    it.each(['status', 'weather', 'aftermath', 'trap'])("'%s' is nobody's kill to the EXP fan-out", defeatedBy => {
+        const { scene } = harness({ hosting: true });
+        Object.assign(scene, { playerAdapter: { id: 'player' }, entityGrid: new EntityGrid() });
+        expect(call(scene, 'wasPlayerKill', defeatedBy)).toBe(false);
+        expect(call(scene, 'wasPlayerKill', 'player')).toBe(true);
+    });
+
     it("never reports a strike's overkill below zero on the wire", () => {
         const { scene, enemy } = harness({ hosting: true });
         const reports: [string, number][] = [];

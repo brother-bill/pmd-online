@@ -100,6 +100,10 @@ const TAG_VALUES: Record<string, RegExp> = {
     relay_candidates: /^\d+$/,
     transports_tried: /^(stun|stun,turn)$/,
     turn_in_room: /^(yes|no|unknown)$/,
+    turn_offered: /^(yes|no|unknown)$/,
+    turn_used: /^(yes|no|none|unknown)$/,
+    party_role: /^(host|guest|unknown)$/,
+    account: /^(signed-in|signed-out|unknown)$/,
     cause: /^graceful$/,
     peers: /^\d$/,
     transport: /^(turn|p2p|turn-not-gathered|stun-only|unknown)$/,
@@ -276,6 +280,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 reason: 'no-peer', peers: '0', transport: 'stun-only', stage: 'announced',
                 local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
+                turn_offered: 'unknown', turn_used: 'none', party_role: 'guest', account: 'unknown',
             }]);
             expectPrivateTags(noPeer()[0]);
             // Telemetry only: the attempt the dialog shows records no failure.
@@ -355,6 +360,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 turn: 'ok', turn_in_room: 'yes', transports_tried: 'stun,turn', transport: 'turn',
                 relay_gathered: 'yes', relay_candidates: '2', local_candidates: 'host:1 srflx:1 relay:2',
                 stage: 'pairing', reason: 'pairing',
+                turn_offered: 'yes', turn_used: 'none', party_role: 'guest', account: 'signed-in',
             });
             expectPrivateTags(tags);
             // The player hears it now, and the session gets its one retry.
@@ -365,7 +371,20 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(log.joinUnanswered()).toBe('no-route');
         });
 
-        it('a guest (signed out) reads as STUN only, with no relay candidate', async () => {
+        it('a guest on a guest TURN set (owner 2026-12-06) reads as signed out with TURN offered', () => {
+            log.turnCredentials('ok ttl=900 guest');
+            log.beginAttempt('join');
+            log.noteTurn(true);
+            openSockets(1);
+            log.pairingFailure('pairing');
+            expect(pairing()[0]).toMatchObject({
+                turn: 'ok', turn_in_room: 'yes', transports_tried: 'stun,turn',
+                turn_offered: 'yes', turn_used: 'none', party_role: 'guest', account: 'signed-out',
+            });
+            expect(log.turnInRoom()).toBe(true);
+        });
+
+        it('an api-time that refused a guest (its 401, logged signed-out) reads as STUN only, with no relay candidate', async () => {
             log.turnCredentials('signed-out');
             log.beginAttempt('join');
             log.noteTurn(false);
@@ -416,6 +435,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(graceful()).toEqual([]);
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             expect(graceful()).toEqual([{
+                turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
                 peers: '0', cause: 'graceful',
             }]);
@@ -437,6 +457,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             const [tags] = dropped('stalled');
             expect(tags).toEqual({
+                turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
                 peers: '1', reason: 'stalled', transport: 'p2p',
             });
@@ -530,6 +551,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(dropped('ice-failed')).toEqual([]);
             vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
             expect(dropped('ice-failed')).toEqual([{
+                turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s', was_host: 'no',
                 peers: '0', reason: 'ice-failed', transport: 'p2p',
             }]);
@@ -590,6 +612,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
                 const [tags] = graceful();
                 expect(tags).toEqual({
+                    turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none',
                     was_host: 'yes', migration_ms: '1-3s', peers: '1', cause: 'graceful',
                 });
@@ -615,6 +638,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 setHost(ALICE);
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
                 expect(graceful()).toEqual([{
+                    turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s',
                     was_host: 'yes', migration_ms: 'none', peers: '0', cause: 'graceful',
                 }]);
@@ -627,6 +651,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 log.system('party', 'peerLeave', { peer: BOB });
                 vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
                 expect(graceful()).toEqual([{
+                    turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
                     peers: '1', cause: 'graceful',
                 }]);

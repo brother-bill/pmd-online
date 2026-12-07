@@ -73,7 +73,11 @@ export class PartyVoteService {
         if (cached) return cached;
         const existing = this.votes.get(run.voteId);
         if (existing || this.cancellations.has(run.voteId)) throw new Error('Party vote already running');
-        if (!this.session.isActive() || (run.voters().length === 1 && run.voters()[0] === this.session.selfId)) {
+        // Untimed only when nobody else could be waiting on this verdict: solo,
+        // or a session in which we are both the one voter and the host.
+        const alone = run.voters().length === 1 && run.voters()[0] === this.session.selfId &&
+            run.hostId() === this.session.selfId;
+        if (!this.session.isActive() || alone) {
             this._progress.set({ deadlineAt: null, voted: 0, expected: 1 });
             return new Promise<VoteResult>((finish, reject) => {
                 const cleanup = () => {
@@ -90,6 +94,13 @@ export class PartyVoteService {
                     cleanup();
                     const result = buildVoteResult(run, [option], 'all-in');
                     this.results.set(run.voteId, result);
+                    if (this.session.isActive()) {
+                        // A host that counted only itself still owes the party
+                        // its verdict: a guest whose list differs waits on it,
+                        // and a late ballot asks for it again (`receive`).
+                        this.completedHosts.set(run.voteId, run.hostId);
+                        this.session.sendVote({ kind: 'result', result });
+                    }
                     finish(result);
                 });
             });
@@ -194,12 +205,20 @@ export class PartyVoteService {
         const voters = vote.run.voters();
         this._progress.set({ deadlineAt: vote.resolver.deadlineAt,
             voted: voters.filter(voter => vote.resolver.ballots.get(voter) != null).length, expected: voters.length });
-        if (vote.run.hostId() !== this.session.selfId) return;
-        const result = vote.resolver.resolve(voters, Date.now());
+        const now = Date.now();
+        const hosting = vote.run.hostId() === this.session.selfId;
+        // A guest whose host has said nothing well past the deadline settles
+        // the vote itself (`BALANCE.partyVoteHostGraceMs`). Without this a
+        // host that never opened the vote held every guest on the question.
+        const standIn = !hosting && vote.resolver.deadlineAt !== null &&
+            now >= vote.resolver.deadlineAt + BALANCE.partyVoteHostGraceMs;
+        if (!hosting && !standIn) return;
+        const result = vote.resolver.resolve(voters, now);
         if (!result) return;
         // Cache before broadcast: an immediate retry may re-enter the handler.
         this.complete(vote, result);
-        this.session.sendVote({ kind: 'result', result });
+        // Only the host speaks for the party; a stand-in's verdict is its own.
+        if (hosting) this.session.sendVote({ kind: 'result', result });
     }
 
     private complete(vote: RunningVote, result: VoteResult): void {

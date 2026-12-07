@@ -29,6 +29,8 @@ import {
     iqTrapBuster,
     iqMapSurveyor,
     iqStairSensor,
+    iqTeamMapSurveyor,
+    iqTeamStairSensor,
     iqAcuteSniffer,
     iqMultitalentBonus,
     iqEfficiencyExpert,
@@ -420,5 +422,39 @@ describe('No-Charger (doc 30 §1.5 — the note that went stale)', () => {
 
     it('charges a second PP, which is the other half of its description', () => {
         expect(NO_CHARGER_EXTRA_PP).toBe(1);
+    });
+});
+
+/**
+ * #5821: Map Surveyor and Stair Sensor were the leader's alone, so a free
+ * leader switch made them a menu trip. Floor entry now reads the local team.
+ */
+describe('Map Surveyor and Stair Sensor work from any team member (#5821)', () => {
+    const none = ent(0, 'B'); // B has neither skill
+    const surveyor = ent(580, 'G');
+    const sensor = ent(480, 'D'); // D has Stair Sensor, not Map Surveyor
+
+    it('a partner carries them for a leader without them', () => {
+        expect(iqTeamMapSurveyor([none, surveyor])).toBe(true);
+        expect(iqTeamStairSensor([none, sensor])).toBe(true);
+        expect(iqTeamMapSurveyor([none, sensor])).toBe(false);
+    });
+
+    it('the leader still carries them alone', () => {
+        expect(iqTeamMapSurveyor([surveyor])).toBe(true);
+        expect(iqTeamStairSensor([sensor])).toBe(true);
+    });
+
+    it('a team without them gets nothing', () => {
+        expect(iqTeamMapSurveyor([none, ent(999, 'B')])).toBe(false);
+        expect(iqTeamStairSensor([none, ent(999, 'B')])).toBe(false);
+        expect(iqTeamMapSurveyor([])).toBe(false);
+    });
+
+    it("a fainted member and a teammate's Pokémon do not count", () => {
+        const fainted = { ...surveyor, stats: { ...surveyor.stats, hp: 0 } } as DungeonEntity;
+        expect(iqTeamMapSurveyor([none, fainted])).toBe(false);
+        const peer = { ...sensor, isRemotePeer: true } as DungeonEntity;
+        expect(iqTeamStairSensor([none, peer])).toBe(false);
     });
 });

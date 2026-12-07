@@ -413,6 +413,15 @@ export interface PeerPresence {
      */
     mvs?: string;
     /**
+     * The weather abilities of this peer's team on its floor (leader and its
+     * own allies): comma-joined `WeatherAbilityVerdict`s, one per ability that
+     * sets or cancels weather ('' = none). Party-only. The floor host reads
+     * every teammate's when it settles the floor's sky (`PartyFloorWeather`),
+     * because no screen but this one knows this team's abilities. Absent on
+     * older peers, which reads as none.
+     */
+    wab?: string;
+    /**
      * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
      * Drives raid reward priority (pickRaidRecruit): every client needs the
      * same claimed/unclaimed picture to agree on who takes the prize home,
@@ -546,6 +555,8 @@ interface PresencePayload {
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
+    /** The team's weather abilities ('' = none) — see PeerPresence.wab. */
+    wab: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
     /** 1 = leader carries the Guild Register seal (see PeerPresence). */
@@ -876,6 +887,7 @@ export class PartySessionService {
         shiny: 0,
         tm: '',
         mvs: '',
+        wab: '',
         rc: 0,
         vf: 0,
         dsv: 1,
@@ -994,6 +1006,8 @@ export class PartySessionService {
      * arrived, and off a join.
      */
     readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
+    /** Whether the party room holds TURN credentials (`MpEventLogService.turnInRoom`); null before any join. */
+    readonly turnInRoom = computed(() => this.eventLog.turnInRoom());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>
@@ -2818,6 +2832,7 @@ export class PartySessionService {
                 | 'spd'
                 | 'mega'
                 | 'mvs'
+                | 'wab'
                 | 'atStairs'
                 | 'level'
                 | 'st'

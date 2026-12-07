@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HubWorldPlayer } from '../../../../core/scenes/hub-props/HubWorldPlayer';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
+import { EMOTE_REGISTRY, emoteLoops } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -169,9 +169,16 @@ describe('every anim() emote on the local walker (owner 2026-12-03)', () => {
                     }
                     expect(bubbles).toEqual([]);
                     expect(player.driver!.shownAnimation, 'the emote survives the walker standing still').toBe(expected);
-                    expect(timers.map(timer => timer.ms)).toEqual([
-                        expected === 'Sleep' ? BALANCE.emoteAnimRestHoldMs : BALANCE.emoteAnimHoldMs,
-                    ]);
+                    if (emoteLoops(def)) {
+                        // Owner 2026-12-06: it goes on until the player moves.
+                        expect(timers, 'nothing ends a looping emote on a timer').toEqual([]);
+                        const body = player.sprite as unknown as FakeSprite;
+                        expect(body.playConfig, 'on repeat, whether or not it loops on its own').toMatchObject({ repeat: -1 });
+                        for (let i = 0; i < 10; i++) frame();
+                        expect(player.driver!.shownAnimation).toBe(expected);
+                        return;
+                    }
+                    expect(timers.map(timer => timer.ms)).toEqual([BALANCE.emoteAnimHoldMs]);
 
                     // The hold ends on the stage's timer, and the body rests.
                     runTimers();
@@ -212,10 +219,11 @@ describe('every anim() emote on the local walker (owner 2026-12-03)', () => {
     it('a one-shot that finishes returns to rest on its own, before the hold is up', async () => {
         const { player, frame } = await walker(SPECIES[0]);
         const { stage, timers } = stageFor(() => player.driver);
-        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.bounce')!, 'Bounce');
+        // Azumarill has no Pose: its Show Off is a Swing.
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.pose')!, 'Pose');
         await settle();
         frame();
-        expect(player.driver!.shownAnimation).toBe('Hop');
+        expect(player.driver!.shownAnimation).toBe('Swing');
 
         // Phaser ends a one-shot by stopping on its last frame; the next
         // frame of standing still rests the body, the hold notwithstanding.
@@ -248,16 +256,35 @@ describe('every anim() emote on the local walker (owner 2026-12-03)', () => {
     it("an older emote's timer does not cut a newer one short", async () => {
         const { player, frame } = await walker(SPECIES[1]);
         const { stage, timers } = stageFor(() => player.driver);
-        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.spin')!, 'Spin');
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.nod')!, 'Nod');
         await settle();
         stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.nap')!, 'Nap');
         await settle();
         frame();
         expect(player.driver!.shownAnimation).toBe('Sleep');
 
-        timers.shift()!.cb(); // the spin's
+        expect(timers, "only the nod's: a nap has none").toHaveLength(1);
+        timers.shift()!.cb();
         frame();
         expect(player.driver!.shownAnimation).toBe('Sleep');
+    });
+
+    it('a looping emote ends when the player acts: any other play wakes the body', async () => {
+        const { player, frame } = await walker(SPECIES[1]);
+        const { stage } = stageFor(() => player.driver);
+        stage.perform('self', ANIM_EMOTES.find(def => def.id === 'anim.dance')!, 'Dance');
+        await settle();
+        frame();
+        // Pikachu has no Dance or Twirl: its dance is a spin, on repeat.
+        expect(player.driver!.shownAnimation).toBe('Rotate');
+
+        // A swing (the town's action key) is a play like any other.
+        player.driver!.playNamed('Attack', 'down');
+        expect(player.driver!.shownAnimation).toBe('Attack');
+        const body = player.sprite as unknown as FakeSprite;
+        body.anims.isPlaying = false;
+        frame();
+        expect(player.driver!.shownAnimation, 'and after it, the body rests: the dance is over').toBe('Idle');
     });
 });
 
@@ -278,6 +305,12 @@ describe("every anim() emote on a peer's ghost (what other players see)", () => 
                     expect(fake.loadedAnimNames(), `${def.id} fetched its own sheet`).toContain(expected);
                 }
                 runTimers();
+                if (emoteLoops(def) && expected !== 'Idle') {
+                    // Other players see it go on until this peer walks off.
+                    expect(driver.shownAnimation, `${def.id} goes on`).toBe(expected);
+                    driver.playWalk('left');
+                    driver.setIdle('left');
+                }
                 expect(driver.shownAnimation, `${def.id} rests after`).toBe('Idle');
             }
         });

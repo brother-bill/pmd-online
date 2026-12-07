@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyResumedVitals } from './resumed-vitals';
+import { applyResumedVitals, resumedFloorClock, thawedByAllClear } from './resumed-vitals';
 
 /**
  * A resumed run lays the quicksaved vitals over the fresh spawn. A run
@@ -41,5 +41,30 @@ describe('applyResumedVitals', () => {
         const high = { hp: 31, maxHp: 31 };
         applyResumedVitals(high, { hp: 99, pp: [] }, false);
         expect(high.hp).toBe(31);
+    });
+});
+
+describe('thawedByAllClear', () => {
+    it('an active run that still carries its SOS code was thawed by an all-clear', () => {
+        expect(thawedByAllClear({ status: 'active', rescueCode: 'H7K2MH7K2MH7K2MH7K2M' })).toBe(true);
+    });
+
+    it('a run still waiting on its SOS is not (the board path decides that one)', () => {
+        expect(thawedByAllClear({ status: 'awaiting-rescue', rescueCode: 'H7K2MH7K2MH7K2MH7K2M' })).toBe(false);
+    });
+
+    it('a plain parked run, which a quicksave writes without a code, is not', () => {
+        expect(thawedByAllClear({ status: 'active' })).toBe(false);
+        expect(thawedByAllClear({ status: 'active', rescueCode: null })).toBe(false);
+    });
+});
+
+describe('resumedFloorClock', () => {
+    it('a parked run keeps the turns it spent on the floor', () => {
+        expect(resumedFloorClock(640, false)).toBe(640);
+    });
+
+    it('a rescued run starts the floor clock again, so the wind that felled it cannot blow it out at once', () => {
+        expect(resumedFloorClock(1000, true)).toBeUndefined();
     });
 });

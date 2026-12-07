@@ -44,8 +44,8 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
             handlers.get(event)!.add(fn);
         }),
         off: vi.fn((event: string, fn: Handler) => handlers.get(event)?.delete(fn)),
-        pointer1: { isDown: false },
-        pointer2: { isDown: false },
+        pointer1: { isDown: false, downElement: canvas as unknown },
+        pointer2: { isDown: false, downElement: canvas as unknown },
     };
     const scene: PointerWalkScene = {
         input,
@@ -381,6 +381,18 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             u.input.pointer2.isDown = true;
             u.walk.tick();
             expect(u.walk.walk.active).toBe(false);
+        });
+
+        it('but not a finger on a DOM control over the field, nor one Phaser never saw lift', () => {
+            // Phaser makes a pointer of a touch on a HUD button too (it
+            // listens on window): a thumb resting there is not a pinch
+            // (Discord 2026-12-04, pinchingOnCanvas).
+            const t = walking();
+            t.input.pointer1.isDown = true;
+            t.input.pointer2.isDown = true;
+            t.input.pointer2.downElement = document.createElement('button');
+            t.walk.tick();
+            expect(t.walk.walk.active).toBe(true);
         });
 
         it.each([['menu'], ['floor']] as const)('the floor or input being taken (%s)', cause => {
