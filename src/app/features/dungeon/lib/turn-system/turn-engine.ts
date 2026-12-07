@@ -788,12 +788,23 @@ export class TurnEngine implements TurnEngineContext {
     private roundGap: string | null = null;
 
     /**
-     * A non-move action entered at the SPEED sub-round prompt (doubled
-     * travel speed). The sub-round is movement-only, but the input must
-     * not vanish — it's promoted to the turn's main action (it used to be
-     * silently swallowed: "the first move is always ignored").
+     * The speed sub-rounds still to run this turn (`SPEED_SUB_ROUNDS`
+     * order), or null between turns. Solo only: a co-op leader's extra
+     * action is the round allowance (doc 10 §3).
      */
-    private pendingSpeedAction: EntityAction | null = null;
+    private speedTurn: number[] | null = null;
+
+    /**
+     * The sub-round the leader's current action belongs to, or null for the
+     * turn's normal round. Explorers of Sky (owner 2026-12-06, #5790): a
+     * sped-up Pokémon gets full actions in its sub-rounds, attacks included,
+     * so the leader's extra action runs down the same player phase as the
+     * normal one and only the phases after it differ (`finishSpeedSubRound`).
+     */
+    private playerSpeedSlot: number | null = null;
+
+    /** The leader attacked in a sub-round this turn (natural healing pauses). */
+    private attackedInSpeedSlot = false;
 
     /**
      * The attack turn in progress, while the player branch runs it: the
@@ -1482,7 +1493,7 @@ export class TurnEngine implements TurnEngineContext {
             // player allowance through intents; enemy speed steps belong to
             // the completed world round, never to a new input prompt.
             this.atStage('speed-sub-rounds');
-            if (!this.mpRoundMode?.()) await this.processSpeedSubRounds();
+            if (!this.mpRoundMode?.()) await this.advanceSpeedTurn();
             if (!this.running) break;
 
             // Player phase (normal round)
@@ -1498,12 +1509,6 @@ export class TurnEngine implements TurnEngineContext {
             let idlingOutOfPlay = false;
             if (this.pendingExternalTicks.length > 0) {
                 playerAction = { type: 'wait', synthetic: true };
-            } else if (this.pendingSpeedAction) {
-                // Attack/item entered at the speed sub-round prompt — it
-                // was already granted there, run it as the main action
-                // (confusion already rolled when the input committed)
-                playerAction = this.pendingSpeedAction;
-                this.pendingSpeedAction = null;
             } else if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) {
                 // MP spectator-down / stairs-wait (doc 10 §5): idle and watch
                 // the world — the round auto-wait (scene presence tick) keeps
@@ -1570,7 +1575,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.activeExternalTick = this.pendingExternalTicks.shift();
                 // Input cancellation is also synthetic; it is not a round.
                 if (!this.activeExternalTick) continue;
-                await this.processSpeedSubRounds(true);
+                await this.processSpeedSubRounds();
                 if (!this.running) break;
             }
 
@@ -1838,6 +1843,17 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
+            // A sub-round action (doubled speed, solo): the rest of that
+            // sub-round runs, then the loop comes back for the next action.
+            // The normal round's ally, enemy and world phases are the turn's
+            // LAST action's; a sub-round never ticks the world.
+            if (this.playerSpeedSlot !== null) {
+                await this.finishSpeedSubRound(playerAction, swapWalk);
+                if (!this.running) break;
+                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                continue;
+            }
+
             // Fallen allies leave the field first — covers death paths that
             // bypass handleDefeatedEntities (status ticks, traps).
             // Remote-peer mirrors are exempt: their owner client resolves
@@ -1997,55 +2013,7 @@ export class TurnEngine implements TurnEngineContext {
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
                 if (enemy.stats.hp <= 0) continue; // felled by an ally just now
-                this.atStage(`enemy-attack:${enemy.id}`);
-
-                // Start attack animation, resolve combat at hitFrame
-                const animDone = enemy.executeAction(action, this);
-                let animationHandled = false;
-                const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
-                if (hitDelay > 0) {
-                    await this.delayMs(hitDelay);
-                }
-
-                const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
-
-                if (action.chargedRelease) {
-                    // Two-turn release: PP was paid on the charge turn, so
-                    // no PP check/deduction — otherwise identical resolve
-                    await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
-                        this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
-                    }));
-                    animationHandled = true;
-                } else if (this.mustStruggle(enemy, action)) {
-                    const struggleResults = this.applyStruggleDamage(enemy, action);
-                    // Replicate AFTER resolution so the event carries the
-                    // authoritative outcome (doc 10 §2) — puppets apply
-                    // these numbers, they never re-roll locally
-                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
-                } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
-                    this.ppTracker.deductPP(enemy.id, moveName);
-                    await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
-                        this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
-                    }));
-                    animationHandled = true;
-                    this.checkWeatherMove(moveName);
-                } else {
-                    // No usable PP variant — still tell puppets the enemy swung
-                    this.onEnemyActed?.(enemy, action, []);
-                }
-
-                // Attackers are deliberately SEQUENTIAL, animation included:
-                // you watch each strike land before the next begins. Batching
-                // these tails to shave wall-clock made every attacker swing
-                // at once, which reads as a single confused blur rather than
-                // a round of combat. The pacing is the feature.
-                if (!animationHandled) await this.awaitAnimation(animDone, 'enemy-attack');
-
-                // Check if player was defeated (faint cascade, doc 03 §4)
-                if (this.playerAdapter.stats.hp <= 0) {
-                    const cascaded = await this.tracked('player-down', this.handlePlayerDown());
-                    if (!cascaded) break;
-                }
+                if (!(await this.runEnemyAttack(enemy, action))) break;
             }
 
             }
@@ -2066,8 +2034,11 @@ export class TurnEngine implements TurnEngineContext {
             // World phase
             this.store.setPhase('world');
             this.atStage('world-phase');
-            // Classic PMD: attacking pauses natural healing for that turn
-            this.playerAttackedThisTurn = playerAction.type === 'attack';
+            // Classic PMD: attacking pauses natural healing for that turn —
+            // an attack in one of its speed sub-rounds included.
+            this.playerAttackedThisTurn = playerAction.type === 'attack' || this.attackedInSpeedSlot;
+            this.attackedInSpeedSlot = false;
+            this.speedTurn = null;
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -2081,6 +2052,65 @@ export class TurnEngine implements TurnEngineContext {
             this.atStage('round-end');
             if (!this.roundSpannedFrame(roundFrame)) await this.tracked('frame', this.yieldFrame());
         }
+    }
+
+    /**
+     * One enemy's attack, from its swing to the faint cascade it may cause:
+     * the normal round's attackers and a speed sub-round's (#5790) both
+     * come through here. False when the leader went down and the round
+     * stops (no cascade took over).
+     */
+    private async runEnemyAttack(enemy: DungeonEntity, action: EntityAction): Promise<boolean> {
+        this.atStage(`enemy-attack:${enemy.id}`);
+
+        // Start attack animation, resolve combat at hitFrame
+        const animDone = enemy.executeAction(action, this);
+        let animationHandled = false;
+        const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+
+        const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
+
+        if (action.chargedRelease) {
+            // Two-turn release: PP was paid on the charge turn, so
+            // no PP check/deduction — otherwise identical resolve
+            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+            }));
+            animationHandled = true;
+        } else if (this.mustStruggle(enemy, action)) {
+            const struggleResults = this.applyStruggleDamage(enemy, action);
+            // Replicate AFTER resolution so the event carries the
+            // authoritative outcome (doc 10 §2) — puppets apply
+            // these numbers, they never re-roll locally
+            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+        } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
+            this.ppTracker.deductPP(enemy.id, moveName);
+            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+            }));
+            animationHandled = true;
+            this.checkWeatherMove(moveName);
+        } else {
+            // No usable PP variant — still tell puppets the enemy swung
+            this.onEnemyActed?.(enemy, action, []);
+        }
+
+        // Attackers are deliberately SEQUENTIAL, animation included:
+        // you watch each strike land before the next begins. Batching
+        // these tails to shave wall-clock made every attacker swing
+        // at once, which reads as a single confused blur rather than
+        // a round of combat. The pacing is the feature.
+        if (!animationHandled) await this.awaitAnimation(animDone, 'enemy-attack');
+
+        // Check if player was defeated (faint cascade, doc 03 §4)
+        if (this.playerAdapter.stats.hp <= 0) {
+            const cascaded = await this.tracked('player-down', this.handlePlayerDown());
+            if (!cascaded) return false;
+        }
+        return true;
     }
 
     /**
@@ -3059,157 +3089,150 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Process speed sub-rounds before the normal round.
-     * PMD round order: Quad (>=4) → Double (>=2) → Triple (>=3).
-     * Only movement actions are allowed in speed sub-rounds.
+     * Speed sub-rounds, Explorers of Sky's rule (owner 2026-12-06, #5790):
+     * a sped-up Pokémon gets a FULL extra action per sub-round it qualifies
+     * for — a swing, an item, a step — and that holds for the leader, the
+     * partners and the enemies alike. Until then a sub-round was movement
+     * only: an attack entered there was put off to the normal round, and
+     * the attack KEY was dropped outright while its swing still played
+     * (Discord, "Agility breaks basic attacks").
+     *
+     * PMD's order, before the normal round: Quad (4x), Double (2x), Triple
+     * (3x). Each sub-round is a small round of its own: the leader's action
+     * (when the leader is that fast), then the fast foes decide and step,
+     * the fast partners take their turns, the walks play together, traps
+     * spring, partner swings land, then foe swings. The world (belly,
+     * status clocks, weather) ticks once a turn, after the normal round.
      */
-    private async processSpeedSubRounds(worldTick = false): Promise<void> {
-        const SPEED_THRESHOLDS = [4, 2, 3]; // PMD order: Quad, Double, Triple
+    private static readonly SPEED_SUB_ROUNDS: readonly number[] = [4, 2, 3];
 
-        for (const threshold of SPEED_THRESHOLDS) {
-            if (!this.running) break;
-
-            const playerSpeed = worldTick ? 1 : this.playerAdapter.stats.travelSpeed ?? 1;
-            const fastEnemies = this.enemies.filter(
-                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0 && !e.isPassive,
-            );
-
-            // Skip if nobody qualifies for this sub-round
-            if (playerSpeed < threshold && fastEnemies.length === 0) continue;
-
-            this.beginPlayerPhase();
-            const movementPromises: Promise<void>[] = [];
-
-            // Player speed sub-round (movement only; skipped while downed)
-            if (
-                playerSpeed >= threshold &&
-                !this.pendingSpeedAction &&
-                this.playerAdapter.stats.hp > 0
-            ) {
-                const action = await this.tracked('speed-prompt', this.playerAdapter.waitForAction(this, true));
-
-                if (action.type === 'move' && action.targetPosition) {
-                    const oldPos = { ...this.playerAdapter.position };
-                    movementPromises.push(this.commitPlayerMove(oldPos, action.targetPosition));
-                    this.markTilesAroundPlayer(action.targetPosition);
-
-                    const tileResult = this.tileHandler.checkTile(
-                        this.playerAdapter,
-                        action.targetPosition,
-                        this,
-                    );
-                    this.recordShopCheckoutBoundary('tile-result', tileResult.type);
-                    if (tileResult.delivery) await this.offerDelivery(tileResult.delivery);
-                    if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                        await this.handleFullBag(
-                            tileResult.itemKey,
-                            action.targetPosition,
-                            tileResult.itemCount ?? 1,
-                            tileResult.missionId,
-                        );
-                    }
-                    if (tileResult.type === 'shop-checkout') {
-                        await this.resolveShopCheckout();
-                    }
-                    if (
-                        tileResult.type === 'bazaar-stall' &&
-                        tileResult.stallKind &&
-                        (await this.visitBazaarStall(tileResult.stallKind))
-                    ) {
-                        return;
-                    }
-                    // The same order as the main step: the item, then the stairs.
-                    if (tileResult.stairs && (await this.resolveStairsStep(tileResult.stairs))) {
-                        this.running = false;
-                        this.store.syncEntities(this.snapshotEntities());
-                        return;
-                    }
-                    if (tileResult.stairs && this.halted) return;
-                    // A doubled-speed step onto a trap sprang it in the log
-                    // and nowhere else — the sub-round never applied the
-                    // effect (the only trap path that didn't).
-                    if (tileResult.type === 'trap' && tileResult.trapType) {
-                        this.queueTrapStep(this.playerAdapter, action.targetPosition, {
-                            trapType: tileResult.trapType,
-                        });
-                    }
-
-                    movementPromises.push(this.playerAdapter.executeAction(action, this));
-                } else if (action.type !== 'wait') {
-                    // Attacks/items entered here must not be swallowed —
-                    // promote to the turn's MAIN action (classic PMD:
-                    // doubled speed doubles movement; attacking ends the
-                    // turn, but the input always registers)
-                    this.pendingSpeedAction = action;
-                }
+    /**
+     * Run this turn's sub-rounds up to the next one the leader acts in, and
+     * leave `playerSpeedSlot` on it; the player phase takes that action.
+     * With none left, the slot is null and the normal round follows.
+     */
+    private async advanceSpeedTurn(): Promise<void> {
+        this.playerSpeedSlot = null;
+        this.speedTurn ??= [...TurnEngine.SPEED_SUB_ROUNDS];
+        while (this.running && this.speedTurn.length > 0) {
+            const threshold = this.speedTurn.shift()!;
+            if (this.leaderTakesSubRound(threshold)) {
+                this.playerSpeedSlot = threshold;
+                return;
             }
-
-            // Ally speed sub-round: All-Mach Orb / Agility'd partners get
-            // their extra movement step too (only the player did before)
-            // Same front-to-back order as the main round (ally-order.ts).
-            const fastAllies = alliesFrontToBack(
-                this.getAllAllies(),
-                this.playerAdapter.position,
-            ).filter(a => (a.stats.travelSpeed ?? 1) >= threshold && !this.swappedAllies.has(a.id));
-            if (fastAllies.length > 0) {
-                const claimed = new Set<string>();
-                for (const ally of fastAllies) {
-                    if (!this.running) break;
-                    const ownKey = `${ally.position.x},${ally.position.y}`;
-                    const claimedContext = this.withClaimedPositions(claimed);
-                    const action = await ally.waitForAction(claimedContext, true);
-                    if (action.type === 'move' && action.targetPosition) {
-                        const swap = this.commitStep(ally, { ...ally.position }, action.targetPosition);
-                        this.announceEscortMove(ally, action.targetPosition, action.direction);
-                        this.reportShopkeeperSwap(swap);
-                        claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
-                        this.queueTrapStep(ally, action.targetPosition);
-                        movementPromises.push(ally.executeAction(action, this));
-                    } else {
-                        claimed.add(ownKey);
-                    }
-                }
-            }
-
-            // Enemy speed sub-round (movement only; puppets replay host events)
-            this.store.setPhase('enemy');
-            if (fastEnemies.length > 0 && !this.isPuppet()) {
-                const claimed = new Set<string>();
-                for (const enemy of this.enemies) {
-                    claimed.add(`${enemy.position.x},${enemy.position.y}`);
-                }
-
-                for (const enemy of fastEnemies) {
-                    if (!this.running) break;
-                    const ownKey = `${enemy.position.x},${enemy.position.y}`;
-                    claimed.delete(ownKey);
-
-                    const claimedContext = this.withClaimedPositions(claimed);
-                    const action = await enemy.waitForAction(claimedContext, true);
-
-                    if (action.type === 'move' && action.targetPosition) {
-                        const oldPos = { ...enemy.position };
-                        this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
-                        claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
-                        this.queueTrapStep(enemy, action.targetPosition);
-                        this.onEnemyActed?.(enemy, action);
-                        movementPromises.push(enemy.executeAction(action, this));
-                    } else {
-                        claimed.add(ownKey);
-                    }
-                }
-            }
-
-            // Animate all speed round movements in parallel
-            if (movementPromises.length > 0) {
-                await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');
-            }
-
-            // Same rule as the main round: traps spring after the tweens
-            await this.drainTrapSteps();
-
-            this.store.syncEntities(this.snapshotEntities());
+            await this.runSpeedSubRound(threshold, []);
         }
+    }
+
+    /** Is the leader fast enough for this sub-round, and able to take it? */
+    private leaderTakesSubRound(threshold: number): boolean {
+        return (
+            (this.playerAdapter.stats.travelSpeed ?? 1) >= threshold &&
+            this.playerAdapter.stats.hp > 0 &&
+            this.pendingExternalTicks.length === 0
+        );
+    }
+
+    /**
+     * The leader's sub-round action is resolved: the rest of that sub-round
+     * runs, the leader's walk (and a swapped partner's) in its batch.
+     */
+    private async finishSpeedSubRound(playerAction: EntityAction, swapWalk?: Promise<void>): Promise<void> {
+        const threshold = this.playerSpeedSlot!;
+        this.playerSpeedSlot = null;
+        if (playerAction.type === 'attack') this.attackedInSpeedSlot = true;
+        const walks: Promise<void>[] = [];
+        if (playerAction.type === 'move') walks.push(this.playerAdapter.executeAction(playerAction, this));
+        if (swapWalk) walks.push(swapWalk);
+        await this.runSpeedSubRound(threshold, walks);
+    }
+
+    /**
+     * A world tick's sub-rounds in co-op (`requestExternalTick`): partners
+     * and, on the floor host, foes. The players' own extra actions are
+     * their round allowance there (doc 10 §3), so none of them is asked.
+     */
+    private async processSpeedSubRounds(): Promise<void> {
+        for (const threshold of TurnEngine.SPEED_SUB_ROUNDS) {
+            if (!this.running) break;
+            await this.runSpeedSubRound(threshold, []);
+        }
+    }
+
+    /**
+     * Everyone but the leader who is fast enough for `threshold`, one full
+     * action each, the normal round's phases in the normal round's order.
+     * `walks` are the leader's own animations to play in the same batch.
+     */
+    private async runSpeedSubRound(threshold: number, walks: Promise<void>[]): Promise<void> {
+        const fast = (entity: DungeonEntity) =>
+            (entity.stats.travelSpeed ?? 1) >= threshold && entity.stats.hp > 0;
+        const fastEnemies = this.isPuppet()
+            ? []
+            : this.getSortedEnemies().filter(enemy => fast(enemy) && !enemy.isPassive);
+        const fastAllies = alliesFrontToBack(this.getAllAllies(), this.playerAdapter.position).filter(
+            ally => fast(ally) && !ally.isRemotePeer && !this.swappedAllies.has(ally.id),
+        );
+        if (fastEnemies.length === 0 && fastAllies.length === 0 && walks.length === 0) return;
+
+        const movementPromises = [...walks];
+
+        // Foes decide on the board as it stands, every other foe's tile
+        // claimed (only the fast ones move), and commit their steps.
+        this.store.setPhase('enemy');
+        const enemyActions = fastEnemies.length > 0
+            ? await this.tracked('speed-enemy-decide', this.decideEnemyActions(fastEnemies, this.enemies))
+            : [];
+        for (const decided of enemyActions) {
+            const release = this.chargedRelease(decided.enemy);
+            if (release) decided.action = release;
+            decided.action = this.applyEncore(decided.enemy, decided.action);
+        }
+        for (const { enemy, action, oldPos } of enemyActions) {
+            if (action.type !== 'move' && action.type !== 'wait') continue;
+            if (action.type === 'move' && action.targetPosition) {
+                this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
+                this.applyTerrainHazard(enemy, action.targetPosition);
+                this.queueTrapStep(enemy, action.targetPosition);
+                this.onEnemyActed?.(enemy, action);
+            }
+            movementPromises.push(enemy.executeAction(action, this));
+        }
+
+        // Partners: a whole turn each, their swings queued behind the walks.
+        const allyAttacks: (() => Promise<void>)[] = [];
+        this.store.setPhase('ally');
+        for (const ally of fastAllies) {
+            if (!this.running) break;
+            await this.tracked(`speed-ally-turn:${ally.id}`, this.processEntity(ally, {
+                deferMoveAnim: anim => movementPromises.push(anim),
+                deferAttack: run => allyAttacks.push(run),
+            }));
+        }
+        // A swap was that partner's action for this sub-round only.
+        this.swappedAllies.clear();
+
+        if (movementPromises.length > 0) {
+            await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');
+        }
+        await this.drainTrapSteps();
+
+        for (const runAttack of allyAttacks) {
+            if (!this.running) break;
+            await this.tracked('speed-ally-attack', runAttack());
+        }
+
+        this.store.setPhase('enemy');
+        for (const { enemy, action } of enemyActions) {
+            if (!this.running) break;
+            if (action.type !== 'attack' || enemy.stats.hp <= 0) continue;
+            if (!(await this.runEnemyAttack(enemy, action))) break;
+        }
+        for (const enemy of fastEnemies) {
+            if (enemy.stats.hp > 0) enemy.returnToIdle?.();
+        }
+
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**
@@ -4234,7 +4257,7 @@ export class TurnEngine implements TurnEngineContext {
             promptOpen: this.playerAdapter.promptOpen, acceptsActions: this.playerAcceptsActions(),
             stage: { label: this.stage.label, ms: Math.round(now - this.stage.since) },
             awaiting: this.awaiting.map(entry => ({ label: entry.label, ms: Math.round(now - entry.since) })),
-            pendingSpeedAction: this.pendingSpeedAction?.type ?? null,
+            speedSlot: this.playerSpeedSlot,
             pendingExternalTicks: this.pendingExternalTicks.length,
             pacing: this.getPacingReport(),
             leader: { ...body(this.playerAdapter), charging: this.playerAdapter.stats.charging ?? null },
@@ -7249,7 +7272,9 @@ export class TurnEngine implements TurnEngineContext {
         stats.lastMoveFailed = undefined;
         this.fatalDamage = null;
         this.mercyEndureUsed = false;
-        this.pendingSpeedAction = null;
+        this.speedTurn = null;
+        this.playerSpeedSlot = null;
+        this.attackedInSpeedSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);
         this.speedBoostCounters.delete(adapter.id);
@@ -8028,13 +8053,19 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * `standing`: bodies that keep their tiles while `enemies` decide (a
+     * speed sub-round's slower foes). Their tiles are claimed like the
+     * deciders' own; the normal round passes none, so nothing changes there.
+     */
     private async decideEnemyActions(
         enemies: DungeonEntity[],
+        standing: readonly DungeonEntity[] = [],
     ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
         const claimed = new Set<string>();
 
         // Pre-claim all current enemy positions
-        for (const enemy of enemies) {
+        for (const enemy of [...standing, ...enemies]) {
             claimed.add(`${enemy.position.x},${enemy.position.y}`);
         }
 
