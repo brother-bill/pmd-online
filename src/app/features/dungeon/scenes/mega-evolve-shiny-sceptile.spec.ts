@@ -187,7 +187,7 @@ describe('a shiny Sceptile holding a Sceptilite (player report 2026-12-03)', () 
             const h = leaderScene(sceptile(), { party: true });
             (h.adapter.stats as EntityStats).travelSpeed = 1;
             method('mirrorActionToParty').call(h.scene, { type: 'megaEvolve' });
-            expect(h.submitIntent).toHaveBeenCalledWith({ kind: 'wait', spd: 1, act: true });
+            expect(h.submitIntent).toHaveBeenCalledWith({ kind: 'wait', spd: 1 });
         });
     });
 });

@@ -36,7 +36,6 @@ import {
     seedShopItems,
     shopTransactionWatermark,
     startSparringMatch,
-    isActIntent,
     stepSpendsAction,
     tileKey,
     teamOf,
@@ -947,14 +946,6 @@ export class FloorSyncService {
      * ordered delivery watermark. They never expire merely because lagged.
      */
     private pendingSpends: number[] = [];
-    /**
-     * The `pendingSpends` that are ACTS (`RoundSpend`): one of them on the
-     * wire spends the rest of the round, so the gate shuts at once instead
-     * of letting a sped-up player send a second action the host refuses.
-     * Pruned to `pendingSpends` on every read (`inFlightSpend`), so the
-     * places that retire a spend need not know it exists.
-     */
-    private readonly pendingActs = new Set<number>();
     /**
      * Optimistic pickups awaiting an `itemClaimed` confirmation, by "x,y".
      *
@@ -2153,9 +2144,6 @@ export class FloorSyncService {
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(seq);
-                // A seq can come round again on a later floor: set it either way.
-                if (isActIntent(intent)) this.pendingActs.add(seq);
-                else this.pendingActs.delete(seq);
                 this.refreshRoundSignals();
             }
             // Mid-handover the number is the old stream's; the host we are
@@ -2251,17 +2239,6 @@ export class FloorSyncService {
     hostReportStrikeHp(enemyId: string, hp: number): void {
         if (!this.host || !this.state) return;
         this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp, this.session.selfId));
-    }
-
-    /**
-     * How much of `allowance` our in-flight intents will spend: one each,
-     * or all of it once any of them is an act.
-     */
-    private inFlightSpend(allowance: number): number {
-        for (const seq of this.pendingActs) {
-            if (!this.pendingSpends.includes(seq)) this.pendingActs.delete(seq);
-        }
-        return this.pendingActs.size > 0 ? allowance : this.pendingSpends.length;
     }
 
     /** Does this intent spend round allowance? (in-place reports don't). */
@@ -4279,7 +4256,7 @@ export class FloorSyncService {
         const canAct =
             !this.isCatchingUp() &&
             !this.reseating &&
-            (!me || !selfEngaged || me.spent + this.inFlightSpend(me.allowance) < me.allowance);
+            (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',

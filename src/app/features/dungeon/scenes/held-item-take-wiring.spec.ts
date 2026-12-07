@@ -83,12 +83,12 @@ describe('Take, in the dungeon scene (ticket #3111)', () => {
         expect(updateRosterEntry).not.toHaveBeenCalled();
     });
 
-    it('mirrors a take to the party as exactly one wait, an act (it ends a sped-up turn)', () => {
+    it('mirrors a take to the party as exactly one wait', () => {
         const { mirror, submitIntent } = standIn();
 
         mirror({ type: 'takeItem' });
 
-        expect(submitIntent).toHaveBeenCalledExactlyOnceWith({ kind: 'wait', spd: 1, act: true });
+        expect(submitIntent).toHaveBeenCalledExactlyOnceWith({ kind: 'wait', spd: 1 });
     });
 
     it('sends nothing outside a party session', () => {
@@ -98,9 +98,6 @@ describe('Take, in the dungeon scene (ticket #3111)', () => {
     });
 
     it('uses a wire shape every host already parses', () => {
-        // An older host's parser keeps `kind` and `spd` and drops `act`,
-        // which spends one action: the rule before 2026-12-07.
         expect(parseFloorIntent({ kind: 'wait', spd: 1 })).toEqual({ kind: 'wait', spd: 1 });
-        expect(parseFloorIntent({ kind: 'wait', spd: 1, act: true })).toEqual({ kind: 'wait', spd: 1, act: true });
     });
 });

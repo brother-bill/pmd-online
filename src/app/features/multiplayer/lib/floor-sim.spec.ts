@@ -16,7 +16,6 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
-    isActIntent,
     floorItemAt,
     floorTrapAt,
     floorTrapLedger,
@@ -40,7 +39,7 @@ import type { EscortLiveState, FloorSimState, SeededEnemy } from './floor-state'
 import type { FloorEvent, FloorEventBody, ReplicatedHit } from './protocol';
 import { planEnemyRosterRepair } from './enemy-roster';
 import type { LocalEnemy } from './enemy-roster';
-import { fitStrikeOutcome, parseFloorEvent, parseFloorIntent, parseFloorSnapshot } from './parse';
+import { fitStrikeOutcome, parseFloorEvent, parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -246,84 +245,6 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(events.map(e => e.body.kind)).toContain('roundAdvanced');
     });
 
-    describe('doubled speed doubles movement, not acts (owner 2026-12-06)', () => {
-        const attack = { kind: 'attack', direction: 'up', moveName: 'Tackle', spd: 2 } as const;
-        const at = (seq: number, body: FloorEventBody): FloorEvent => ({ seq, floor: 2, body });
-
-        it('a step, then an attack: the attack ends the turn', () => {
-            const host = new FloorHost(2);
-            let state = seedCombat(seedState());
-            state = replay(host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd: 2 }), state);
-            expect(state.peers[PEER]).toMatchObject({ spent: 1, allowance: 2 });
-            state = replay(host.validate(state, PEER, attack), state);
-            expect(state.peers[PEER]).toMatchObject({ spent: 2, allowance: 2 });
-        });
-
-        it('an attack first spends the whole round: no second swing, no step after it', () => {
-            const host = new FloorHost(2);
-            let state = seedCombat(seedState());
-            state = replay(host.validate(state, PEER, attack), state);
-            expect(state.peers[PEER]).toMatchObject({ spent: 2, allowance: 2 });
-            expect(roundLaggards(state)).toEqual([HOST]);
-            expect(host.validate(state, PEER, attack)).toEqual([]);
-            // A step after it is a reposition at most: it never buys a turn.
-            state = replay(host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd: 2 }), state);
-            expect(state.peers[PEER].spent).toBe(2);
-            expect(host.validate(state, PEER, attack)).toEqual([]);
-        });
-
-        it('a plain wait is one action; an item, give, take or Mega (an act wait) is the rest', () => {
-            const host = new FloorHost(2);
-            let state = seedCombat(seedState());
-            state = replay(host.validate(state, PEER, { kind: 'wait', spd: 2 }), state);
-            expect(state.peers[PEER].spent).toBe(1);
-            const acted = host.validate(state, PEER, { kind: 'wait', spd: 2, act: true });
-            expect(acted[0].body).toEqual({ kind: 'peerWaited', peerId: PEER, spd: 2, act: true });
-            state = replay(acted, state);
-            expect(state.peers[PEER].spent).toBe(2);
-        });
-
-        it('a throw is an act: its paired spend ends the turn', () => {
-            const host = new FloorHost(2);
-            let state = seedCombat(seedState());
-            state = replay(
-                host.validate(state, PEER, { kind: 'throwItem', direction: 'up', itemKey: 'iron-thorn', spd: 2 }),
-                state,
-            );
-            expect(state.peers[PEER]).toMatchObject({ spent: 2, allowance: 2 });
-        });
-
-        it('a follow-up strike still spends nothing, and normal speed is unchanged', () => {
-            let state = seedCombat(seedState());
-            state = applyEvent(state, at(state.seq + 1, {
-                kind: 'peerActed', peerId: HOST, direction: 'up', moveName: 'Tackle', spd: 1,
-            }));
-            expect(state.peers[HOST]).toMatchObject({ spent: 1, allowance: 1 });
-            state = applyEvent(state, at(state.seq + 1, {
-                kind: 'peerActed', peerId: PEER, direction: 'up', moveName: 'Tackle', spd: 2, followUp: true,
-            }));
-            expect(state.peers[PEER].spent).toBe(0);
-        });
-
-        it('the client gate agrees with the reducer on what an act is', () => {
-            expect(isActIntent(attack)).toBe(true);
-            expect(isActIntent({ ...attack, followUp: true })).toBe(false);
-            expect(isActIntent({ kind: 'wait', act: true })).toBe(true);
-            expect(isActIntent({ kind: 'wait' })).toBe(false);
-            expect(isActIntent({ kind: 'move', to: { x: 1, y: 1 } })).toBe(false);
-            expect(isActIntent({ kind: 'throwItem', direction: 'up', itemKey: 'iron-thorn' })).toBe(true);
-        });
-
-        it('the act flag survives the wire on both the intent and the event', () => {
-            const event = parseFloorEvent({
-                floor: 2, seq: 9, body: { kind: 'peerWaited', peerId: PEER, spd: 2, act: true },
-            });
-            expect(event?.body).toEqual({ kind: 'peerWaited', peerId: PEER, spd: 2, act: true });
-            expect(parseFloorIntent({ kind: 'wait', spd: 2, act: true })).toEqual({ kind: 'wait', spd: 2, act: true });
-            expect(parseFloorIntent({ kind: 'wait', spd: 2 })).toEqual({ kind: 'wait', spd: 2 });
-        });
-    });
-
     it('round timer: laggards are auto-waited but NEVER dropped', () => {
         const host = new FloorHost(2);
         let state = seedCombat(seedState());
@@ -387,7 +308,10 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         let state = seedCombat(seedState());
         state = replay(host.validate(state, HOST, { kind: 'wait' }), state);
         // PEER is fast (allowance 2) and has spent one of its two actions
-        state = replay(host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, spd: 2 }), state);
+        state = replay(
+            host.validate(state, PEER, { kind: 'attack', direction: 'up', moveName: 'Tackle', spd: 2 }),
+            state,
+        );
         expect(state.peers[PEER]).toMatchObject({ spent: 1, allowance: 2 });
         const events = host.timeoutRound(state, [PEER]);
         expect(events.map(e => e.body.kind)).toEqual(['peerWaited', 'roundAdvanced']);

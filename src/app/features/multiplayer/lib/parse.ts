@@ -964,7 +964,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         case 'wait': {
             const spd = optional(raw['spd'], num);
             if (bad(spd)) return null;
-            return { kind: 'wait', spd: spd ?? undefined, ...(raw['act'] === true ? { act: true as const } : {}) };
+            return { kind: 'wait', spd: spd ?? undefined };
         }
         case 'completeMission': {
             const missionId = id(raw['missionId']);
@@ -1226,7 +1226,6 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 peerId,
                 spd: spd ?? undefined,
                 ...(raw['timedOut'] === true ? { timedOut: true as const } : {}),
-                ...(raw['act'] === true ? { act: true as const } : {}),
             };
         }
         case 'roundAdvanced': {

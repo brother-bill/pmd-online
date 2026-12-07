@@ -497,12 +497,7 @@ export class FloorHost {
             case 'wait': {
                 if (this.allowanceSpent(state, from, intent.spd)) return [];
                 return this.spendAndMaybeAdvance(state, [
-                    this.emit({
-                        kind: 'peerWaited',
-                        peerId: from,
-                        spd: intent.spd,
-                        ...(intent.act ? { act: true as const } : {}),
-                    }),
+                    this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
                 ]);
             }
 
@@ -520,9 +515,8 @@ export class FloorHost {
                         ...(intent.hitDelayMs !== undefined ? { hitDelayMs: intent.hitDelayMs } : {}),
                         ...(intent.animMs !== undefined ? { animMs: intent.animMs } : {}),
                     }),
-                    // peerThrew doubles as the action spend via a paired
-                    // wait, and a throw is an act: it ends the round's turn
-                    this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd, act: true }),
+                    // peerThrew doubles as the action spend via a paired wait
+                    this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
                 ]);
             }
 
