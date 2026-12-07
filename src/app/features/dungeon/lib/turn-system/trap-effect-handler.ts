@@ -347,11 +347,16 @@ export class TrapEffectHandler {
      * Trigger), or the Random Trap would be the back door to the corridor
      * that keeps refilling itself (owner 2026-12-02). Still exactly one
      * seeded draw either way.
+     *
+     * A wild stepper only gets here when `trapEnemiesSpring` let it spring
+     * the Random Trap itself, and then the list is never empty. Called
+     * straight for one with every wild flag off, nothing happens and nothing
+     * is drawn, rather than firing `undefined`.
      */
     random(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const choice = pick(
-            isEnemy(entity) ? RANDOM_TRAP_CHOICES.filter(enemySpringsTrap) : RANDOM_TRAP_CHOICES,
-        );
+        const choices = isEnemy(entity) ? RANDOM_TRAP_CHOICES.filter(enemySpringsTrap) : RANDOM_TRAP_CHOICES;
+        if (choices.length === 0) return {};
+        const choice = pick(choices);
         context.addMessage('dungeon.log.trap.random', { trap: indefiniteTrap(choice) });
         return this.applyTrapEffect(choice, entity, context);
     }

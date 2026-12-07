@@ -649,8 +649,9 @@ export function iqItemMaster(entity: DungeonEntity): boolean {
  * Collector — a foe the holder knocks out may leave a deposit box on its
  * tile. Defeated foes drop nothing in this game otherwise, so this is the
  * Explorers of Sky skill's "more boxes from beaten foes" with a base rate of
- * none. Only the TIER-1 boxes, which are the ones floor loot already carries:
- * the better tiers stay behind sealed chambers' Keys (`chamberTreasure`).
+ * none. Only the TIER-1 boxes: floor loot also carries the Pretty Box
+ * (2026-12-07), but Collector stays on the three it always drew, and the
+ * better tiers stay behind sealed chambers' Keys (`chamberTreasure`).
  * Rolled by the KO'ing Pokémon's owner only, so one client draws and the drop
  * replicates as an ordinary floor item.
  */

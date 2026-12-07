@@ -722,6 +722,10 @@
             "count": 1,
             "reason": "internal 1: Sentry sprite-fallback report message"
         },
+        "src/app/shared/lib/rendering/orphaned-frames.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry orphaned-frame report message"
+        },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,
             "reason": "dev-only 4: F3 debug status line (render graph capture refusal)"

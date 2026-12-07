@@ -67,17 +67,19 @@ describe('the eight boxes are real items (doc 30 §1.3.4)', () => {
         expect(isDepositBox('oran_berry')).toBe(false);
     });
 
-    it('drops only its TIER-1 boxes on a floor, and never on a shelf', () => {
+    it('drops only the tier-1 boxes and the Pretty Box on a floor, and never on a shelf', () => {
         for (const box of DEPOSIT_BOXES) {
             const item = getItemDef(box.id)!;
             // The good boxes come out of sealed chambers and nowhere else:
-            // eight in the pool would be a box every second floor.
-            expect(item.floorLoot ?? false, box.id).toBe(box.tier === 1);
+            // eight in the pool would be a box every second floor. The
+            // Pretty Box (common evolution items) is the one tier-2 box a
+            // floor holds (#5821).
+            expect(item.floorLoot ?? false, box.id).toBe(box.onFloors);
             expect(item.shopWeight, box.id).toBe(0);
             expect(
                 FLOOR_LOOT_POOL.filter(id => id === box.id),
                 box.id,
-            ).toHaveLength(box.tier === 1 ? BALANCE.reviverSeedSupply.floorLootPoolResolution : 0);
+            ).toHaveLength(box.onFloors ? BALANCE.reviverSeedSupply.floorLootPoolResolution : 0);
             // One box, one appraisal: a stacked "×3 Nifty Box" would have to
             // be opened three times anyway.
             expect(item.stackable ?? false, box.id).toBe(false);
@@ -87,7 +89,7 @@ describe('the eight boxes are real items (doc 30 §1.3.4)', () => {
         const boxTiles = FLOOR_LOOT_POOL.filter(id => isDepositBox(id)).length;
         // Weight 1 each, at `floorLootPoolResolution` entries per unit.
         expect(boxTiles).toBe(
-            DEPOSIT_BOXES.filter(b => b.tier === 1).length * BALANCE.reviverSeedSupply.floorLootPoolResolution,
+            DEPOSIT_BOXES.filter(b => b.onFloors).length * BALANCE.reviverSeedSupply.floorLootPoolResolution,
         );
         expect(boxTiles / FLOOR_LOOT_POOL.length).toBeLessThan(0.02);
     });

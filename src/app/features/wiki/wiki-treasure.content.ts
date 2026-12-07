@@ -337,6 +337,10 @@ export const CHAMBER_BOX_TABLE: WikiTable = {
     rowArt: DEPOSIT_BOXES.map(box => [item(box.id)]),
 };
 
+/** The boxes a floor can hold (`onFloors`), and the tier-2 ones among them. */
+const FLOOR_BOXES = DEPOSIT_BOXES.filter(box => loot.boxPerItemTile[box.id] !== undefined);
+const FLOOR_TIER2 = FLOOR_BOXES.filter(box => box.tier === 2);
+
 /** The tier-1 pool, by name: the same for all three tier-1 boxes. */
 const TIER1_PRIZES = depositBoxPrizesFor(DEPOSIT_BOXES.find(box => box.tier === 1)?.id ?? '').map(itemName);
 const MEGA_STONE_COUNT = depositBoxPrizesFor(DEPOSIT_BOXES.find(box => box.tier === 3)?.id ?? '').length;
@@ -510,7 +514,7 @@ export const EVOLUTION_SECTION: WikiSection = {
         } : {}) },
         { title: 'Where evolution items come from', bullets: [
             `Kecleon’s evolution stalls. In ${listAnd(stall.dungeonsByBand.common.map(dungeonName))}, ${percent(stall.stallShare)} of Kecleon’s stalls on a floor sell common evolution items instead of the usual goods. In ${listAnd(stall.dungeonsByBand.special.map(dungeonName))} they sell special ones. Which floor has one, and what is on its shelf, is a roll, so a hunt can take more than one trip.`,
-            `A tier-2 deposit box from a sealed chamber. ${sentenceCase(listAnd(DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => `a ${box.name} holds a ${bandWords(TIER2_BANDS[box.id as keyof typeof TIER2_BANDS] ?? [])} item`)))}. Deeper floors hold more Shiny and Deluxe Boxes. See Keys, sealed chambers & deposit boxes.`,
+            `A tier-2 deposit box from a sealed chamber${FLOOR_TIER2.length > 0 ? `, or ${withArticle(listOr(FLOOR_TIER2.map(box => box.name)))} lying on a floor` : ''}. ${sentenceCase(listAnd(DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => `a ${box.name} holds a ${bandWords(TIER2_BANDS[box.id as keyof typeof TIER2_BANDS] ?? [])} item`)))}. Deeper floors hold more Shiny and Deluxe Boxes. See Keys, sealed chambers & deposit boxes.`,
             ...(boardTreasureItems().length > 0 ? [`A daily notice of ${BOARD_TREASURE.boardTreasureMinDifficulty} stars or more pays ${withArticle(listOr(boardTreasureItems().map(itemName)))} on top of its reward ${percent(BOARD_TREASURE.boardTreasureChance)} of the time. The board shows it before you take the job.`] : []),
             ...(TIER2_ON_IMPORT.length > 0 ? [`A deposit box from Pelipper’s Import stall. It stocks each box on ${chanceText(boxImportOdds(TIER2_ON_IMPORT[0].id))} of days, and a ${listOr(TIER2_ON_IMPORT.map(box => box.name))} bought there holds an evolution item like one from a chamber.`] : []),
             'A trade with a friend in your party.',
@@ -562,7 +566,7 @@ export const TREASURE_SECTION: WikiSection = {
             ...DEPOSIT_BOXES.filter(box => box.tier === 2).map(box =>
                 `A ${box.name} holds one of: ${listAnd(depositBoxPrizesFor(box.id).map(itemName))}.`),
             `A tier-3 box holds any of the ${MEGA_STONE_COUNT} Mega stones.`,
-            `On a floor, about ${chanceText(loot.anyBoxPerItemTile)} items is a box; tiers 2 and 3 are never found lying there.`,
+            `On a floor, about ${chanceText(loot.anyBoxPerItemTile)} items is a box: ${withArticle(listOr(FLOOR_BOXES.map(box => box.name)))}. The others are never found lying there.`,
         ] },
         difference: 'Boxes here hold items you cannot find on a floor, not species-only items.' },
     ],
