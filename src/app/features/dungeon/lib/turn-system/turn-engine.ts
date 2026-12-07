@@ -21,7 +21,7 @@ import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import type { DungeonStateManager } from '../dungeon-state';
-import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
+import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -3778,10 +3778,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Where a warp may land (player report 2026-12-04: a Water-type leader
      * stepped on a Warp Trap and came down inside a room walled by water,
-     * with no way out on foot). A warp lands only on plain ground a walker
-     * can reach the stairs from: the flood from the stairs over floor tiles
-     * (`groundRegion`, the check that keeps the stairs reachable from the
-     * spawn). It never reads the warped Pokémon's traversal, for the same
+     * with no way out on foot). A warp (a trap, a seed, an orb, the Teleport
+     * move) lands only on plain ground a walker can reach the stairs from:
+     * the flood from the stairs over floor tiles (`stairsGroundRegion`, the
+     * same flood the generator's spawn-to-stairs check runs, and the one a
+     * floor's mission staging draws from). It never reads the warped Pokémon's traversal, for the same
      * reasons the generator's check does not: the leader can change on the
      * floor, and every peer has to agree on the same set (a switch to a
      * walker must not leave anyone stranded where the swimmer landed). So a
@@ -3796,16 +3797,11 @@ export class TurnEngine implements TurnEngineContext {
      * Pokémon can stand on.
      */
     private warpLandingRegion(width: number): GroundRegion | null {
-        const stairs = this.dungeonState.getStairLocations();
-        const open = stairs.filter(s => !s.hidden && !s.sealed);
-        const starts = open.length > 0 ? open : stairs;
-        if (starts.length === 0) return null;
-        const region = groundRegion(
+        return stairsGroundRegion(
             width,
             (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
-            starts,
+            this.dungeonState.getStairLocations(),
         );
-        return region.size > 0 ? region : null;
     }
 
     /**
