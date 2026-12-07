@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
 // jsdom, so the package is stubbed — from the ONE shared factory, which has
@@ -521,13 +521,14 @@ describe('trap effects (doc 30 §1.2)', () => {
         const draws = [0.05, 0.05, 0.05];
         let i = 0;
         setGameplayRng(() => draws[i++ % draws.length]);
+        // A teammate: a wild Pokémon springs no trap (`trapEnemiesSpring`).
         const first = harness();
-        const firstVictim = entity();
+        const firstVictim = entity({ isAlly: true });
         first.handler.applyTrapEffect(TrapType.Random, firstVictim, first.context);
 
         i = 0;
         const second = harness();
-        second.handler.applyTrapEffect(TrapType.Random, entity(), second.context);
+        second.handler.applyTrapEffect(TrapType.Random, entity({ isAlly: true }), second.context);
         expect(second.messages).toEqual(first.messages);
         expect(first.messages[0]).not.toMatch(/Random/);
     });
@@ -551,7 +552,44 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         return { state, handler, context, messages, store };
     }
 
-    it('an enemy that steps on a Slumber trap falls asleep', () => {
+    it('a wild Pokémon walks over a Slumber trap: no spring, no reveal, no line (EoS)', () => {
+        // Explorers of Sky's TryTriggerTrap ignores a stepper of the trap's
+        // own team, and a floor's traps are the wild side's (dec7 pass).
+        expect(BALANCE.trapEnemiesSpring).toBe(false);
+        const { state, handler, context, messages } = floor(TrapType.Slumber);
+        const enemy = entity({ id: 'enemy-1', speciesName: 'Zubat' });
+        enemy.stats.types = ['Normal'];
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        expect(handler.checkTile(enemy, { x: 2, y: 2 }, context)).toEqual({ type: 'none' });
+        expect(messages).toEqual([]);
+        expect(emit).not.toHaveBeenCalled();
+        expect(state.getTileStateAt(2, 2)?.hasTrap).toEqual({ trapType: TrapType.Slumber, revealed: false });
+        emit.mockRestore();
+    });
+
+    it("a wild Pokémon across the map walks over a Grudge Trap: no curse on the party's PP (dec7 report)", () => {
+        const { state, handler, context, messages } = floor(TrapType.Grudge);
+        const enemy = entity({ id: 'enemy-1', speciesName: 'Machop' });
+        enemy.stats.types = ['Fighting'];
+        expect(handler.checkTile(enemy, { x: 2, y: 2 }, context)).toEqual({ type: 'none' });
+        expect(messages).toEqual([]);
+        expect(state.getTileStateAt(2, 2)?.hasTrap).toEqual({ trapType: TrapType.Grudge, revealed: false });
+    });
+
+    it('the party still springs a Grudge Trap', () => {
+        const { handler, context } = floor(TrapType.Grudge);
+        const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Machop' });
+        ally.stats.types = ['Fighting'];
+        expect(handler.checkTile(ally, { x: 2, y: 2 }, context)).toEqual({ type: 'trap', trapType: TrapType.Grudge });
+    });
+
+    it('with trapEnemiesSpring on, an enemy that steps on a Slumber trap falls asleep', () => {
+        const knobs = BALANCE as unknown as { trapEnemiesSpring: boolean };
+        knobs.trapEnemiesSpring = true;
+        onTestFinished(() => {
+            knobs.trapEnemiesSpring = false;
+        });
         const { handler, context, messages, store } = floor(TrapType.Slumber);
         const enemy = entity({ id: 'enemy-1', speciesName: 'Zubat' });
         // Grounded species: a floater would sail over a ground trap, and
@@ -685,7 +723,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         // The trap fires every time; "sensed"/"floated over" are NEWS, and
         // news said every turn is log spam.
         const { handler, context, messages } = floor(TrapType.Trip);
-        const floater = entity({ id: 'enemy-2', speciesName: 'Zubat' });
+        const floater = entity({ id: 'ally-2', isAlly: true, speciesName: 'Zubat' });
         floater.stats.types = ['Poison', 'Flying'];
 
         handler.checkTile(floater, { x: 2, y: 2 }, context);
@@ -713,7 +751,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
 
     it('a floater sails over a GROUND trap and reveals it instead', () => {
         const { handler, context, messages } = floor(TrapType.Trip);
-        const floater = entity({ id: 'enemy-2', speciesName: 'Zubat' });
+        const floater = entity({ id: 'ally-2', isAlly: true, speciesName: 'Zubat' });
         floater.stats.types = ['Poison', 'Flying'];
         const emit = vi.spyOn(EventBus, 'emit');
 
@@ -727,7 +765,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
 
     it('a floater still trips a gas trap — only GROUND traps are skipped', () => {
         const { handler, context } = floor(TrapType.Slumber);
-        const floater = entity({ id: 'enemy-3', speciesName: 'Zubat' });
+        const floater = entity({ id: 'ally-3', isAlly: true, speciesName: 'Zubat' });
         floater.stats.types = ['Poison', 'Flying'];
         expect(handler.checkTile(floater, { x: 2, y: 2 }, context).type).toBe('trap');
     });
