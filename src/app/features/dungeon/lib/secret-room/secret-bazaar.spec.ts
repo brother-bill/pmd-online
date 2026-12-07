@@ -19,6 +19,7 @@ import { buildSecretBazaar } from './secret-bazaar-builder';
 import { buildSecretRoom } from './secret-room-builder';
 import { DETOUR_WIRE_CODE, detourFromWireCode, hiddenStairsDestination } from '../../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../secret-bazaar';
+import { splitCarriedSpend } from '../carried-money';
 import type { BazaarParty } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
@@ -177,6 +178,10 @@ describe('the five counters — what is on offer', () => {
             earnRunMoney: (amount: number) => {
                 money = Math.max(0, money + amount);
             },
+            // No wallet brought in: what the party carries is its run money.
+            carriedMoney(this: { runMoney(): number }) {
+                return this.runMoney();
+            },
             inventory: () => inventory,
             addToInventory: vi.fn(() => true),
             removeInventorySlot: vi.fn((index: number, count = 1) => {
@@ -286,15 +291,30 @@ describe('the five counters — what is on offer', () => {
 describe('applyBazaarOffer — buying it', () => {
     const DL = 20;
 
-    function harness(money = 5000) {
+    function harness(money = 5000, walletMoney = 0) {
         const inventory: { itemKey: string; count: number; sticky?: boolean }[] = [
             { itemKey: 'oran_berry', count: 2 },
         ];
         let purse = money;
+        let wallet = walletMoney;
+        /** What reached the save: every wallet debit, in order. */
+        const walletDebits: number[] = [];
         const store = {
             runMoney: () => purse,
+            walletMoney: () => wallet,
+            walletDebits,
             earnRunMoney: (amount: number) => {
                 purse = Math.max(0, purse + amount);
+            },
+            carriedMoney: () => purse + wallet,
+            /** The real store's split, run money first (`splitCarriedSpend`). */
+            spendCarriedMoney: (amount: number) => {
+                const spend = splitCarriedSpend(purse, wallet, amount);
+                if (!spend) return false;
+                purse -= spend.fromRun;
+                wallet -= spend.fromWallet;
+                if (spend.fromWallet > 0) walletDebits.push(spend.fromWallet);
+                return true;
             },
             inventory: () => inventory,
             addToInventory: vi.fn(() => true),
@@ -379,6 +399,33 @@ describe('applyBazaarOffer — buying it', () => {
             false,
         );
         expect(purse()).toBe(5000);
+    });
+
+    /**
+     * Owner 2026-12-06 (split from #5850): Poké carried into the dungeon
+     * pays at a keeper as it does at Kecleon's, run money first.
+     */
+    it('a party with only wallet money can buy, and the wallet is debited', () => {
+        const { store, party, purse } = harness(0, 3000);
+        const ware = bazaarWares(SEED, DL)[0];
+        const sheet = bazaarSheet('wares', 'Ursaring', store as never, party, SEED, DL);
+        expect(sheet.money).toBe(3000);
+        expect(sheet.offers.find(o => o.id === `buy:${ware.itemKey}`)?.disabled).toBe(false);
+
+        expect(
+            applyBazaarOffer('wares', `buy:${ware.itemKey}`, store as never, party, SEED, DL).ok,
+        ).toBe(true);
+        expect(purse()).toBe(0);
+        expect(store.walletMoney()).toBe(3000 - ware.buyPrice);
+        expect(store.walletDebits).toEqual([ware.buyPrice]);
+    });
+
+    it('a heal takes run money first and only the rest from the wallet', () => {
+        const price = bazaarServicePrice('heal', DL);
+        const { store, party, purse } = harness(price - 1, 5);
+        expect(applyBazaarOffer('heal', 'heal', store as never, party, SEED, DL).ok).toBe(true);
+        expect(purse()).toBe(0);
+        expect(store.walletDebits).toEqual([1]);
     });
 
     it('Swalot swallows one and brings up the seeded return', () => {

@@ -19011,6 +19011,14 @@
             "label": "Cómo mostrar los lugares",
             "list": "Lista",
             "map": "Mapa"
+        },
+        "carried_money": {
+            "title": "¿Llevar {{money}} Poké a {{place}}?",
+            "body": "Llevas {{money}} Poké, y entran contigo en la mazmorra. Si tu equipo cae, los pierdes todos. Lo que guardes en el banco de Persian está a salvo.",
+            "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
+            "snooze": "No volver a mostrar en 24 horas",
+            "go": "Partir",
+            "back": "Todavía no"
         }
     },
     "devTools": {

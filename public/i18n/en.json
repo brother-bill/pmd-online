@@ -589,6 +589,14 @@
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
             "floors": "Floors: {{floors}}",
             "solo": "A story run is your team alone: no party, and no rescue requests."
+        },
+        "carried_money": {
+            "title": "Take {{money}} Poké into {{place}}?",
+            "body": "You are carrying {{money}} Poké, and it comes into the dungeon with you. If your team is defeated, you lose all of it. Poké in the Persian Bank stays safe.",
+            "shops": "Kecleon shops and Secret Bazaar keepers inside dungeons take it as payment. Poké you pick up on the way is spent first.",
+            "snooze": "Don't show again for 24 hours",
+            "go": "Set out",
+            "back": "Not yet"
         }
     },
     "world_map": {
