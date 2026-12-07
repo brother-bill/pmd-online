@@ -88,15 +88,18 @@ let nextPartyDialogId = 0;
  * A teammate who answered and could not be reached (`no-route`) is a network
  * that blocks a direct path: two devices on one Wi-Fi with no hairpin and no
  * multicast, a school or work network, mobile data. The game's TURN relay
- * gets past most of those, and api-time hands its credentials to signed-in
- * players only (doc 52 §2.4), so a guest is told to sign in before Retry
- * (`no-route-guest`, with a Sign in button) rather than to change networks.
+ * gets past most of those. Since 2026-12-06 api-time hands a guest a relay
+ * set too (owner decision), so a player whose room holds one already has
+ * what signing in would bring, and hears `no-route`. Only a guest whose room
+ * holds none (an api-time from before guests, or no relay configured) is
+ * told to sign in before Retry (`no-route-guest`, with a Sign in button).
+ * `hasRelay` is "signed in, or the room holds TURN".
  */
-export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null, signedIn = true): string {
+export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null, hasRelay = true): string {
     if (linked) return 'story.party.join.connected';
     if (unanswered === 'no-peer') return 'story.party.join.no-peer';
     if (unanswered === 'no-relay') return 'story.party.join.no-relay';
-    if (unanswered === 'no-route') return signedIn ? 'story.party.join.no-route' : 'story.party.join.no-route-guest';
+    if (unanswered === 'no-route') return hasRelay ? 'story.party.join.no-route' : 'story.party.join.no-route-guest';
     return 'story.party.join.waiting';
 }
 
@@ -504,8 +507,12 @@ export class PartyDialogComponent {
         return String(this.trans.instant(this.joinNoticeKey(), { code }));
     });
     private readonly joinNoticeKey = computed(() =>
-        joinNoticeKey(this.session.hasLivePeers(), this.session.joinUnanswered(), this.auth.isSignedIn()));
-    /** A guest whose teammate could not be reached: signing in brings the relay (`no-route-guest`). */
+        joinNoticeKey(
+            this.session.hasLivePeers(),
+            this.session.joinUnanswered(),
+            this.auth.isSignedIn() || this.session.turnInRoom() === true,
+        ));
+    /** A guest with no relay whose teammate could not be reached: signing in brings one (`no-route-guest`). */
     protected readonly offerSignIn = computed(() =>
         this.joinNotice() !== null && this.joinNoticeKey() === 'story.party.join.no-route-guest');
 

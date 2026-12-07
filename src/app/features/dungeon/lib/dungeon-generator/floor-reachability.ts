@@ -43,7 +43,7 @@ const CARDINALS: readonly (readonly [number, number])[] = [
 ];
 
 /** A grounded leader can stand here (generator TerrainType, not DmaType). */
-function isGroundTile(listTiles: Tile[][], x: number, y: number): boolean {
+export function isGroundTile(listTiles: Tile[][], x: number, y: number): boolean {
     const tile = listTiles[x]?.[y];
     return tile?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
 }
@@ -85,8 +85,7 @@ export interface GroundRegion {
 /**
  * Every tile a walker reaches from `starts` by cardinal steps over tiles
  * `isGround` accepts: the one flood behind `isReachableOnFoot` and the
- * warp's landing rule (`TurnEngine.warpEntity`, which floods from the
- * stairs over the live floor's plain ground). A start `isGround` refuses
+ * stairs' region (`stairsGroundRegion`). A start `isGround` refuses
  * is left out, and so is everything only it would have led to. Same
  * conservatism as above: cardinal moves only, so a tile in the region is
  * one a walker can really stand on and walk to the stairs from.
@@ -122,6 +121,40 @@ export function groundRegion(
         has: (x, y) => x >= 0 && y >= 0 && visited.has(key(x, y)),
         size: visited.size,
     };
+}
+
+/** A staircase as the stairs flood reads it (`DungeonStateManager.getStairLocations`). */
+export interface StairStart extends GridPoint {
+    hidden?: boolean;
+    sealed?: boolean;
+}
+
+/**
+ * The ground a walker can reach the stairs from: the one rule for every
+ * placement that must not strand anyone. A warp's landing
+ * (`TurnEngine.warpEntity`: Warp Trap, Warp Seed and Orb, the Teleport move)
+ * and a floor's mission staging (`pickMissionTile`: a rescue's fallen
+ * Pokémon, an outlaw, a mission item) both draw only from it. Plain ground
+ * only, whoever is placed, for the reasons the spawn check above gives: the
+ * same set on every peer, whatever the leader can swim, fly or phase
+ * through. So a tile across water, lava or a chasm, or in a pocket walled
+ * off by one, is never in it.
+ *
+ * The flood starts at the open stairs (not hidden, not sealed), and at any
+ * staircase when none is open. A floor with no stairs at all (a boss arena,
+ * the dojo), or whose stairs stand on no ground `isGround` accepts, returns
+ * null, and the caller keeps its own rule there.
+ */
+export function stairsGroundRegion(
+    width: number,
+    isGround: (x: number, y: number) => boolean,
+    stairs: readonly StairStart[],
+): GroundRegion | null {
+    const open = stairs.filter(s => !s.hidden && !s.sealed);
+    const starts = open.length > 0 ? open : stairs;
+    if (starts.length === 0) return null;
+    const region = groundRegion(width, isGround, starts);
+    return region.size > 0 ? region : null;
 }
 
 /**

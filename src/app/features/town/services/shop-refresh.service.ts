@@ -2,12 +2,15 @@ import { Injectable } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ShopKind } from '../../../shared/types/records/shop-sales';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
+import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 
 interface ShopRefreshRecord {
     dateUtc: string;
     counts: Partial<Record<ShopKind, number>>;
     /** The food delivery after a clear (`food-restock.ts`): carried over a new day untouched. */
     food?: FoodRestockRecord;
+    /** What the player sold each counter today (`shop-buyback.ts`): carries its own day, so kept untouched. */
+    buyback?: ShopBuybackRecord;
 }
 
 /**
@@ -81,7 +84,7 @@ export class ShopRefreshService {
      * rather than rewound. The Wares record nothing: the record comes back
      * as it was (an empty one for `dayKey` when there was none). A new day
      * drops yesterday's counts and keeps the food delivery, which follows
-     * clears rather than days.
+     * clears rather than days, and the buyback record, which dates itself.
      */
     recordRefresh(
         record: ShopRefreshRecord | undefined,
@@ -93,6 +96,7 @@ export class ShopRefreshService {
         if (!record || record.dateUtc !== dayKey) {
             return {
                 ...(record?.food ? { food: record.food } : {}),
+                ...(record?.buyback ? { buyback: record.buyback } : {}),
                 dateUtc: dayKey,
                 counts: { [kind]: 1 },
             };

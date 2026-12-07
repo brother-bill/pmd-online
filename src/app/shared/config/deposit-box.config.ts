@@ -14,15 +14,17 @@
  * this game does not have. Rather than invent one, the prize pools are the
  * three sets of things you otherwise cannot find on a floor at all:
  *
- *  - **tier 1** the curated earn-don't-buy list (`VAULT_KEY_ITEM_IDS`) —
- *    Reviver Seeds, the vitamins, the ribbons, the wonder orbs;
+ *  - **tier 1** the curated earn-don't-buy list (`VAULT_KEY_ITEM_IDS`),
+ *    less whatever on it is floor loot — Max Reviver Seed, the ribbons, the
+ *    bow and the band (the vitamins left it for the floor on 2026-12-07);
  *  - **tier 2** evolution items, one rarity band per box (owner,
  *    2026-12-04, #5498): a Pretty Box holds a common one, a Shiny Box a
  *    special one and a Deluxe Box a special or treasure one
  *    (`BALANCE.evolutionItems.tier2BoxBands`). A sealed chamber's tier-2
  *    box is chosen by depth (`tier2BoxByDepth`): mostly Pretty Boxes on a
  *    shallow floor, more Shiny and Deluxe ones deep down, every box
- *    possible at every depth;
+ *    possible at every depth. The Pretty Box also lies on floors
+ *    (`onFloors`, 2026-12-07);
  *  - **tier 3** mega stones.
  *
  * Derived from the registry's own flags rather than hand-listed, so a new
@@ -47,14 +49,24 @@ export interface DepositBoxDef {
     texture: string;
     tier: DepositBoxTier;
     /**
-     * Weight inside `FLOOR_LOOT_POOL`, for the tier-1 boxes that are in it
-     * at all. 1 each: the pool is a flat bag of ~230 entries, so one weight
-     * is the rarest a floor drop can be.
+     * The box can lie on a dungeon floor (`floorLoot` on its registry row).
+     * The three tier-1 boxes and the Pretty Box are; the others come out of
+     * sealed chambers only. The eight together would put a box on 3.4% of
+     * item tiles, and a Gorgeous Box found lying in a corridor is a Key with
+     * nothing to buy.
      *
-     * Tiers 2 and 3 are NOT floor loot (`item-registry.ts` gates that on the
-     * tier) — the eight together would put a box on 3.4% of item tiles, and
-     * a Gorgeous Box found lying in a corridor is a Key with nothing to buy.
-     * They come out of sealed chambers instead.
+     * The Pretty Box joined the floor on 2026-12-07 (Discord pass, #5821:
+     * "100+ boxes for a few stones", since every box a floor held was tier
+     * 1 and no tier-1 box holds an evolution item). It holds only the
+     * common band, so the special and treasure bands stay behind a Key
+     * (owner, 2026-12-04, #5498), and a quarter of the boxes a floor turns
+     * up are now a common evolution item once Xatu opens them.
+     */
+    onFloors: boolean;
+    /**
+     * Weight inside `FLOOR_LOOT_POOL`, for the boxes that are in it at all
+     * (`onFloors`). 1 each: the pool is a flat bag, so one weight is the
+     * rarest a floor drop can be.
      */
     lootWeight: 1;
 }
@@ -65,14 +77,14 @@ export interface DepositBoxDef {
  * before they were written down — a guessed texture is a red asset audit).
  */
 export const DEPOSIT_BOXES: readonly DepositBoxDef[] = [
-    { id: 'box_nifty', name: 'Nifty Box', texture: 'Box_Blue.None', tier: 1, lootWeight: 1 },
-    { id: 'box_heavy', name: 'Heavy Box', texture: 'Box_Brown.None', tier: 1, lootWeight: 1 },
-    { id: 'box_dainty', name: 'Dainty Box', texture: 'Box_White.None', tier: 1, lootWeight: 1 },
-    { id: 'box_pretty', name: 'Pretty Box', texture: 'Box_Pink.None', tier: 2, lootWeight: 1 },
-    { id: 'box_shiny', name: 'Shiny Box', texture: 'Box_Yellow.None', tier: 2, lootWeight: 1 },
-    { id: 'box_deluxe', name: 'Deluxe Box', texture: 'Box_Green.None', tier: 2, lootWeight: 1 },
-    { id: 'box_glittery', name: 'Glittery Box', texture: 'Box_Red.None', tier: 3, lootWeight: 1 },
-    { id: 'box_gorgeous', name: 'Gorgeous Box', texture: 'Box_Purple.None', tier: 3, lootWeight: 1 },
+    { id: 'box_nifty', name: 'Nifty Box', texture: 'Box_Blue.None', tier: 1, onFloors: true, lootWeight: 1 },
+    { id: 'box_heavy', name: 'Heavy Box', texture: 'Box_Brown.None', tier: 1, onFloors: true, lootWeight: 1 },
+    { id: 'box_dainty', name: 'Dainty Box', texture: 'Box_White.None', tier: 1, onFloors: true, lootWeight: 1 },
+    { id: 'box_pretty', name: 'Pretty Box', texture: 'Box_Pink.None', tier: 2, onFloors: true, lootWeight: 1 },
+    { id: 'box_shiny', name: 'Shiny Box', texture: 'Box_Yellow.None', tier: 2, onFloors: false, lootWeight: 1 },
+    { id: 'box_deluxe', name: 'Deluxe Box', texture: 'Box_Green.None', tier: 2, onFloors: false, lootWeight: 1 },
+    { id: 'box_glittery', name: 'Glittery Box', texture: 'Box_Red.None', tier: 3, onFloors: false, lootWeight: 1 },
+    { id: 'box_gorgeous', name: 'Gorgeous Box', texture: 'Box_Purple.None', tier: 3, onFloors: false, lootWeight: 1 },
 ];
 
 export const DEPOSIT_BOX_IDS: readonly string[] = DEPOSIT_BOXES.map(box => box.id);

@@ -150,7 +150,14 @@ Board rules implemented in `RangeResolver`:
   unless the move cuts corners; projectiles (`front-10*`) always do.
 - **Lines** stop at the first target; `-piercing` continues through.
 - **Room moves in hallways** reach only a 2-tile pocket around the user
-  (canon), instead of flooding the corridor.
+  (canon), instead of flooding the corridor. The pocket is every tile
+  within 2 steps over open ground, room tiles included: Explorers of Sky
+  counts a body in sight from a hallway when it is within the floor's
+  visibility range (2) of the user, so a foe standing just inside a room's
+  mouth hears a Growl from the corridor (2026-12-07). The steps are walked,
+  so a body two tiles away through rock is still out (doc 83 §5.2). From a
+  room it is the other way: the move stays inside the room's own tiles and
+  does not run on into the corridor.
 
 ### Area moves resolve one target at a time (2026-10-30, #3268)
 

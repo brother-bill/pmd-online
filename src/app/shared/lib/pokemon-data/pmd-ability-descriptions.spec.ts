@@ -146,6 +146,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'critBoost':
             out.push(`${Math.round(mechanic.bonus * 100)} percentage points higher`);
             break;
+        case 'critOnPoisoned':
+            out.push(/\bpoisoned\b/, /is a critical hit/);
+            break;
         case 'accuracyBoost':
         case 'weatherEvasion':
         case 'confusedEvasion': {
@@ -156,7 +159,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         }
         case 'weatherDoubleStrike':
-            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /no extra PP/);
+            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /costs its PP again/);
             break;
         case 'weatherCure':
         case 'weatherRegen':

@@ -250,6 +250,15 @@ export interface EmoteDef {
         readonly animation: string;
         /** Tried in order; the last entry must be universal. */
         readonly degradeTo: readonly string[];
+        /**
+         * The body keeps doing it, on repeat, until the player moves or acts
+         * (a nap, a dance, a spin: owner 2026-12-06). Absent, the row is a
+         * one-off gesture (a nod, a flinch) that plays once and rests after
+         * `BALANCE.emoteAnimHoldMs`. Whatever the chain degrades to loops or
+         * not with the row: a Geodude's stand-in Rotate for Dance keeps
+         * spinning.
+         */
+        readonly loop?: boolean;
     };
     /** `portrait` rows: the SpriteCollab emotion (a manifest "trait"). */
     readonly portrait?: { readonly emotion: string };
@@ -281,13 +290,17 @@ function emoji(slug: string, glyph: string, source: EmoteSource, sheet?: string)
     };
 }
 
-/** `anim` row. The chain's last entry must be in `UNIVERSAL_ANIMATIONS`. */
+/**
+ * `anim` row. The chain's last entry must be in `UNIVERSAL_ANIMATIONS`.
+ * `loop` for a row the body keeps doing until the player moves or acts.
+ */
 function anim(
     slug: string,
     animation: string,
     degradeTo: readonly string[],
     glyph: string,
     source: EmoteSource,
+    opts: { readonly loop?: boolean } = {},
 ): EmoteDef {
     const id = `anim.${slug}`;
     return {
@@ -296,9 +309,12 @@ function anim(
         nameKey: emoteNameKey(id),
         glyph,
         source,
-        anim: { animation, degradeTo },
+        anim: { animation, degradeTo, ...(opts.loop ? { loop: true } : {}) },
     };
 }
+
+/** For `anim()`: the body keeps doing it until the player moves or acts. */
+const LOOP = { loop: true } as const;
 
 /** `portrait` row. Degrades to `Normal`, then to the glyph. */
 function portrait(slug: string, emotion: string, glyph: string, source: EmoteSource): EmoteDef {
@@ -368,22 +384,28 @@ export const EMOTE_REGISTRY: readonly EmoteDef[] = [
 
     // ─── animations: the whole-body ones (doc 23 §11.1) ───
     // Sleep, Hop and Rotate are 55/55, so their chains are one deep.
-    anim('nap', 'Sleep', ['Laying', 'Idle'], '😴', shop('performance')),
-    anim('bounce', 'Hop', ['Idle'], '🦘', shop('performance')),
-    anim('spin', 'Rotate', ['Idle'], '🌀', shop('performance')),
+    //
+    // LOOP marks what the body keeps DOING until the player moves or acts —
+    // a nap, a bounce, a spin, a sit, a stargaze, a snack, a dance — and the
+    // rest are gestures, played once (owner 2026-12-06). Play dead is a
+    // gesture on purpose: Faint is a fall, and a fall on repeat is a body
+    // collapsing again and again, not one lying still.
+    anim('nap', 'Sleep', ['Laying', 'Idle'], '😴', shop('performance'), LOOP),
+    anim('bounce', 'Hop', ['Idle'], '🦘', shop('performance'), LOOP),
+    anim('spin', 'Rotate', ['Idle'], '🌀', shop('performance'), LOOP),
     anim('nod', 'Nod', ['Idle'], '🙂', shop('performance')),
     anim('sigh', 'DeepBreath', ['Idle'], '😮‍💨', shop('performance')),
-    anim('sit', 'Sit', ['Laying', 'Idle'], '🪑', shop('performance')),
+    anim('sit', 'Sit', ['Laying', 'Idle'], '🪑', shop('performance'), LOOP),
     anim('flinch', 'Cringe', ['Hurt', 'Idle'], '😬', shop('performance')),
     anim('stumble', 'Trip', ['LostBalance', 'Hurt', 'Idle'], '🤸', shop('performance')),
-    anim('stargaze', 'LookUp', ['Idle'], '🔭', pond(45)),
-    anim('snack', 'Eat', ['Idle'], '🍎', ledger('hibiscus')),
+    anim('stargaze', 'LookUp', ['Idle'], '🔭', pond(45), LOOP),
+    anim('snack', 'Eat', ['Idle'], '🍎', ledger('hibiscus'), LOOP),
     anim('playdead', 'Faint', ['Laying', 'Hurt', 'Idle'], '💀', ledger('lily')),
     // The rare shelf. Dance is 3/55 and Shake 4/55 — the chain is the whole
     // reason these are shippable rows rather than a shelf of blanks.
     anim('showoff', 'Appeal', ['Pose', 'Swing', 'Idle'], '🎭', dojo('white')),
     anim('shake', 'Shake', ['Rotate', 'Idle'], '🙅', dojo('green')),
-    anim('dance', 'Dance', ['Twirl', 'Rotate', 'Idle'], '💃', dojo('brown')),
+    anim('dance', 'Dance', ['Twirl', 'Rotate', 'Idle'], '💃', dojo('brown'), LOOP),
 ];
 
 const BY_ID = new Map<string, EmoteDef>(EMOTE_REGISTRY.map(def => [def.id, def]));
@@ -478,6 +500,11 @@ export function resolveEmoteAnimation(
         if (has(name)) return name;
     }
     return null;
+}
+
+/** Does this `anim` row keep the body doing it until the player moves or acts? */
+export function emoteLoops(def: EmoteDef): boolean {
+    return def.anim?.loop === true;
 }
 
 /** Belts and species, re-exported so a spec can hold the sources to them. */

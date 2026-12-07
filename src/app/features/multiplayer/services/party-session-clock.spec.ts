@@ -7,6 +7,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK, type GameClock } from '../../../core/services/clock/game-clock';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * A party room opens on the corrected clock when it can (doc 52 §8). Its
@@ -67,6 +69,7 @@ describe('party session — the join waits for the server clock', () => {
         };
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 {
                     provide: SaveService,
                     useValue: {

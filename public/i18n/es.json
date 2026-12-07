@@ -420,8 +420,8 @@
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
-            "too-soon": "El tablón confirma un rescate un minuto después de reclamarlo. Vuelve a entregarlo en un momento.",
-            "reclaimed": "¡Reclamado de nuevo! El tablón confirma un rescate un minuto después de reclamarlo, así que vuelve a entregarlo en un momento.",
+            "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
+            "reclaimed": "¡Reclamado de nuevo! El gremio confirma un rescate un minuto después de reclamarlo, y se entregará por ti en cuanto se confirme.",
             "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
             "reclaim-title": "Tu reclamación de rescate caducó",
             "reclaim-body": "Tu reclamación caducó antes de que se confirmara el rescate, pero el SOS de {{team}} sigue abierto. ¿Reclamarlo de nuevo para conservar este rescate?",
@@ -957,7 +957,8 @@
             "raid": {
                 "stale": {
                     "1": "Esa incursión era de la semana pasada. El legendario ya se ha marchado.",
-                    "2": "Esta semana, {{boss}} domina la cumbre."
+                    "2": "Esta semana, {{boss}} domina la cumbre.",
+                    "banked": "Todo lo que llevabas en esa subida te espera en el almacén, y los Poké que encontraste están en tu monedero."
                 },
                 "none": {
                     "1": "Ahora mismo no hay ninguna incursión programada. ¡Vuelve pronto!"
@@ -1802,7 +1803,25 @@
                     },
                     "hint": "Cada historia en la que participa el equipo, y lo avanzada que va.",
                     "more": "Cuando una actualización añada más historia, aparecerá aquí, y el tablón lo anunciará.",
-                    "progress": "{{done}} de {{total}} escenas"
+                    "progress": "{{done}} de {{total}} escenas",
+                    "next": {
+                        "boss": "Siguiente: {{dungeon}}. Una escena te espera en su piso más profundo.",
+                        "boss-again": "Siguiente: vuelve a {{dungeon}}. Una escena te espera en su piso más profundo, aunque ya lo hayas superado.",
+                        "floor": "Siguiente: {{dungeon}}, piso {{floor}}. Allí te espera una escena.",
+                        "square": "Siguiente: una escena te espera en la Plaza Pokémon.",
+                        "landing": "Siguiente: una escena te espera abajo, en el Embarcadero.",
+                        "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
+                        "town": "Siguiente: una escena te espera en el pueblo.",
+                        "festival": "Siguiente: el Festival de los Farolillos. Ve al estanque del Embarcadero.",
+                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
+                        "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "dusk": "Siguiente: la historia sigue al atardecer.",
+                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra."
+                    },
+                    "unlock": {
+                        "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    }
                 }
             },
             "soon": {
@@ -2914,6 +2933,7 @@
                 "pending": "Registro del Gremio: quedan {{count}} por tramitar. Puedes seguir jugando con tus Pokémon igualmente. La próxima sincronización los tramitará.",
                 "pending_retry": "Registro del Gremio: quedan {{count}} por tramitar; próximo intento a las {{time}}. Puedes seguir jugando con tus Pokémon.",
                 "rate_limited": "El Registro del Gremio nos ha pedido que vayamos más despacio. Los sellos y las liberaciones pendientes esperarán su turno; puedes seguir jugando con tus Pokémon.",
+                "already_filed": "El Registro del Gremio ya tiene a otro Pokémon en el lugar de este, así que su registro pendiente se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
@@ -2943,7 +2963,8 @@
             },
             "hint": {
                 "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
-                "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores."
+                "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores.",
+                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
             "empty": "Ningún Pokémon coincide con esta página.",
@@ -2979,7 +3000,11 @@
                 "feed_hint": "Aumenta el CI",
                 "free": "Liberar",
                 "free_hint": "Deja tu equipo para siempre",
-                "free_refused_leader": "Antes, nombra líder a otro Pokémon"
+                "free_refused_leader": "Antes, nombra líder a otro Pokémon",
+                "favorite": "Favorito",
+                "favorite_hint": "Le da una estrella y lo pone primero en la caja",
+                "unfavorite": "Quitar de favoritos",
+                "unfavorite_hint": "Le quita la estrella"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3025,7 +3050,8 @@
                 "clear": "Quitar filtros",
                 "toggle": "Filtros",
                 "toggle_active": "Filtros ({{count}})",
-                "panel_label": "Filtros de la lista"
+                "panel_label": "Filtros de la lista",
+                "favorites": "Favoritos"
             },
             "sort": {
                 "registered-first": "Registrados primero",
@@ -3087,7 +3113,8 @@
                 "unselected": "sin marcar",
                 "open_slot": "Hueco libre del equipo ({{slot}})",
                 "join": ", ",
-                "homeless": "necesita un hogar en {{camp}}"
+                "homeless": "necesita un hogar en {{camp}}",
+                "favorite": "favorito"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -3128,7 +3155,9 @@
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
                 "took": "Has recuperado {{item}}.",
                 "named": "{{species}} ahora se llama {{name}}.",
-                "unnamed": "{{name}} vuelve a llamarse {{species}}."
+                "unnamed": "{{name}} vuelve a llamarse {{species}}.",
+                "favorite_on": "{{name}} ahora es favorito.",
+                "favorite_off": "{{name}} ya no es favorito."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3143,7 +3172,8 @@
                 "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
                 "yes": "Liberar",
                 "no": "Quedármelo"
-            }
+            },
+            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella."
         },
         "yard": {
             "dialog": {
@@ -5472,6 +5502,12 @@
                 "conditions-none": "Sin problemas de estado",
                 "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
                 "host-note": "👑 El anfitrión es el compañero cuyo juego arbitra este piso. En el pueblo no hay anfitrión.",
+                "mesh": {
+                    "heading": "Sin conexión con este dispositivo",
+                    "line": "Está en el equipo a través de {{via}}, pero aún no conecta contigo. Reintentando…",
+                    "gave-up": "Está en el equipo a través de {{via}}, pero este dispositivo no logra alcanzarlo. Envía un informe para que veamos por qué.",
+                    "someone": "un compañero"
+                },
                 "report": {
                     "copy": "Copiar informe de conexión",
                     "preparing": "Preparando informe…",
@@ -5995,6 +6031,10 @@
                     "value": "{{px}} px"
                 },
                 "title": "Vídeo"
+            },
+            "tabs": {
+                "label": "Secciones de ajustes",
+                "help": "Ayuda"
             }
         },
         "issueReport": {
@@ -6422,6 +6462,8 @@
         "storage": {
             "back": "Atrás",
             "slots": "{{count}} huecos",
+            "stacks": "Se apila hasta {{max}}",
+            "no-stack": "No se apila",
             "locked": "Bloqueado",
             "on-loan": "{{count}} prestado(s) en casa de {{team}}",
             "actions-label": "Qué hacer con {{item}}",
@@ -6554,7 +6596,8 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "shortcut": "{{key}} en el estante: {{action}}"
+                "shortcut": "{{key}} en el estante: {{action}}",
+                "buyback_qty": "{{count}} para recomprar"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -6709,12 +6752,14 @@
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
-                "emotes": "Gestos"
+                "emotes": "Gestos",
+                "buyback": "Recomprar"
             },
             "list": {
                 "sell": "Objetos que puedes vender",
                 "shelf": "Estante: {{shelf}}",
-                "stock": "Existencias: {{shop}}"
+                "stock": "Existencias: {{shop}}",
+                "buyback": "Objetos que has vendido aquí hoy"
             },
             "emotes": {
                 "empty": "{{keeper}}: «¡Ya me has comprado todos los gestos que tengo! Busca el resto en el dojo, el estanque o tu jardín.»"
@@ -6723,7 +6768,9 @@
             "haggler": "{{keeper}}: «¡Vaya ojo para regatear! ¡Precios especiales, amigo!»",
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
-                "sell_aria": "Vender {{item}} por {{price}} Pokés"
+                "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "buyback": "Recomprar",
+                "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
             "sell_empty": {
                 "tms": "No tienes MT que vender.",
@@ -6733,7 +6780,11 @@
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
-                "sold": "Has vendido: {{item}} por {{price}} Pokés."
+                "sold": "Has vendido: {{item}} por {{price}} Pokés.",
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
             }
         },
         "dungeon": {
@@ -7442,7 +7493,8 @@
                 "page": "¿Qué puedo hacer por {{name}}?",
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
                 "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
-                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?"
+                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace."
             },
             "page": {
                 "relearn": "Recordar un movimiento",
@@ -7458,6 +7510,10 @@
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: ya lo conoce",
                 "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
             },
             "done": {
                 "learn": "¡{{name}} recordó {{move}}!",
@@ -7508,6 +7564,7 @@
                 "label": "Aprender un movimiento nuevo",
                 "title": "¿Aprender {{move}}?",
                 "body": "{{species}} quiere aprender {{move}}, pero ya conoce 4 movimientos. ¿Cuál olvida?",
+                "body-home": "Fuera de la Sima, {{species}} ya conoce 4 movimientos. Para conservar {{move}} después de la Sima, ¿cuál olvida?",
                 "forget": "Olvidar {{move}}",
                 "forget-aria": "Olvidar {{move}} y aprender {{newMove}}",
                 "skip": "No aprender {{move}}"
@@ -7586,9 +7643,9 @@
                 "level": "Nivel de velocidad {{level}}",
                 "half": "Actúa un turno sí y otro no.",
                 "normal": "Actúa una vez por turno.",
-                "double": "Actúa dos veces por turno: el turno extra es solo para moverse.",
-                "triple": "Actúa tres veces por turno: los turnos extra son solo para moverse.",
-                "quad": "Actúa cuatro veces por turno: los turnos extra son solo para moverse."
+                "double": "Actúa dos veces por turno, y cualquiera de las dos acciones puede ser un ataque, un objeto o un paso.",
+                "triple": "Actúa tres veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso.",
+                "quad": "Actúa cuatro veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso."
             },
             "modifiers": {
                 "none": "Ahora mismo nada afecta a este Pokémon."
@@ -7606,7 +7663,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Bloquea {{status}}.",
                 "recruit": "Probabilidad de reclutar +{{percent}}%.",
-                "xp": "+{{amount}} Exp. por cada punto de daño recibido.",
+                "xp": "Cada golpe que recibe le da tantos puntos de Exp. como el daño.",
+                "xp-times": "Cada golpe que recibe le da {{amount}} puntos de Exp. por cada punto de daño.",
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
@@ -11394,6 +11452,12 @@
                     "festival": "Fwaah… el estanque, esta noche. Farolillos. Id a verlos. Yo estaré allí. Seguramente. Casi seguro.",
                     "grumble": "Hmpf. Fwah. No estoy durmiendo. Estoy esperando. Alguien tiene que subir primero a la torre alta. Yo no. Hmpf.",
                     "home": "Fwaaah… ya es la hora. ¿Me acompañáis a casa? Está en la Cueva Deseo. Al fondo del todo. Todo está al fondo."
+                },
+                "festival_offer": {
+                    "title": "El Festival de los Farolillos",
+                    "body": "Jirachi dice que esta noche se encienden los farolillos sobre el estanque del Embarcadero. ¿Bajas ahora?",
+                    "yes": "Ir al Embarcadero",
+                    "no": "Todavía no"
                 }
             },
             "saltlight": {
@@ -15836,12 +15900,12 @@
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
             "need-special-item": "Necesitas un objeto especial para esa evolución.",
-            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto. Un objeto o un Lazo que lleve el Pokémon cuenta como uno de la bolsa.",
             "need-item-line": "→ {{into}} necesita:",
             "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
             "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
             "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
-            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-none": "(no tienes ninguno)",
             "have-bag": "({{count}} en la bolsa)",
             "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
             "where": "Dónde conseguirlo:",
@@ -15854,7 +15918,10 @@
                 "counter": "La Tienda de Kecleon del pueblo, algunos días",
                 "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
                 "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
-            }
+            },
+            "cost-held": "({{item}} que lleva)",
+            "have-held": "(lleva uno)",
+            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -16090,7 +16157,10 @@
                 "tm": "¿Quién aprende {{move}}? Un Pokémon que ya sabe cuatro movimientos olvida uno."
             },
             "fact": {
-                "iq": "CI {{iq}}, +{{gain}}"
+                "iq": "CI {{iq}}, +{{gain}}",
+                "evolves": "con él, evoluciona a {{into}} en el Manantial Luminoso",
+                "evolves_iq": "con él, evoluciona a {{into}} en el Manantial Luminoso cuando su CI llegue a {{need}} (ahora {{iq}})",
+                "not_its_item": "no evoluciona con él (su evolución pide: {{items}})"
             },
             "done": {
                 "learned": "¡{{name}} aprendió {{move}}!",
@@ -16150,6 +16220,7 @@
         "b": "Botón B: mantener para correr, o cancelar",
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
+        "y_hold_turn": "Mantén: girar",
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú",
@@ -17203,6 +17274,7 @@
                 "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
                 "deliver-left-in-bag": "{{name}} espera un {{item}}, pero tu bolsa iba demasiado llena para llevar el tuyo y se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
                 "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
+                "escort-revived": "¡La persona escoltada vuelve a estar en pie! La misión sigue adelante.",
                 "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
                 "outlaw-here": "Una presencia amenazante acecha en este piso... (SE BUSCA: {{target}})",
                 "complete": "¡Misión cumplida! Recoge tu recompensa en el tablón de anuncios.",
@@ -17308,7 +17380,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en experiencia!",
+                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en {{amount}} puntos de Exp.!",
                 "unknown": "No pasa nada...",
                 "used": "¡{{name}} usó {{item}}!",
                 "ate": "¡{{name}} se comió {{item}}!",
@@ -17357,6 +17429,7 @@
                 "cannot-learn": "{{name}} no puede aprender {{move}}.",
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
+                "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
                 "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
                 "not-held": "¡No tienes ese objeto!",
                 "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
@@ -17822,12 +17895,12 @@
                 "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
-                "too-soon": "El tablón confirma un rescate un minuto después de reclamarlo. Entrégalo en el tablón de anuncios.",
-                "reclaimed": "¡Reclamado de nuevo! Entrega este rescate en el tablón de anuncios para confirmarlo.",
+                "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",
+                "reclaimed": "¡Reclamado de nuevo! El rescate se confirmará y se entregará por ti.",
                 "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
                 "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el tablón para reclamarlo de nuevo. Llega hasta el equipo en otra expedición para intentarlo otra vez.",
                 "sos-failed": "No se pudo enviar el SOS. El derrumbe sigue en pie.",
-                "aok-minted": "Envíales el código de todo despejado. Lo tienes esperando en el tablón de anuncios.",
+                "aok-minted": "Envíales el código de todo despejado. Lo verás al volver al pueblo, y queda el primero en los códigos de rescate del tablón de anuncios.",
                 "offered": "Tu SOS ofrece {{item}} a quien te rescate.",
                 "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después."
             },
@@ -17877,6 +17950,7 @@
             "belly_aria_hungry": "Barriga {{belly}} de {{max}}, con hambre",
             "belly_aria_very_hungry": "Barriga {{belly}} de {{max}}, con muchísima hambre",
             "belly_aria_starving": "Barriga {{belly}} de {{max}}, muriéndote de hambre",
+            "vitals_aria": "Tus PS y tu barriga",
             "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
             "conditions": "Tiempo y estados",
             "weather": {
@@ -17991,12 +18065,7 @@
                 "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
-                "aria": "{{name}}, tú",
-                "exp": "EXP",
-                "exp_next": "Sig.",
-                "exp_max": "MÁX",
-                "exp_aria": "Experiencia: faltan {{remaining}} para el nivel {{next}}, {{percent}}% del camino",
-                "exp_top": "Experiencia: nivel máximo alcanzado"
+                "aria": "{{name}}, tú"
             },
             "level_up": {
                 "announce": "¡{{name}} subió al nivel {{level}}! {{stats}}",
@@ -18062,7 +18131,8 @@
             "party": {
                 "online": "En línea",
                 "status": "Estado",
-                "status_hint": "Características, movimientos y estados de este miembro."
+                "status_hint": "Características, movimientos y estados de este miembro.",
+                "open_menu": "Abrir el menú de {{name}}"
             },
             "requests": {
                 "aria": "Encargos",
@@ -18816,6 +18886,7 @@
             },
             "locked_line": "Bloqueado: {{reason}}",
             "more": "Más abajo",
+            "more_pad": "Más abajo: desplázate con el stick derecho",
             "pick": "Elige un lugar de la lista para ver qué te espera allí.",
             "subtitle": "{{region}} · {{band}}",
             "tile": {
@@ -19007,6 +19078,14 @@
             "label": "Cómo mostrar los lugares",
             "list": "Lista",
             "map": "Mapa"
+        },
+        "carried_money": {
+            "title": "¿Llevar {{money}} Poké a {{place}}?",
+            "body": "Llevas {{money}} Poké, y entran contigo en la mazmorra. Si tu equipo cae, los pierdes todos. Lo que guardes en el banco de Persian está a salvo.",
+            "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
+            "snooze": "No volver a mostrar en 24 horas",
+            "go": "Partir",
+            "back": "Todavía no"
         }
     },
     "devTools": {

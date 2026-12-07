@@ -1454,7 +1454,9 @@ export class SaveService {
      * become a stranger the moment the mint landed.
      *
      * Returns the entry under its new id, or null when it had already gone
-     * (freed while the mint was in flight — the release call settles it).
+     * (freed while the mint was in flight — the release call settles it), or
+     * when another roster entry already holds the register's id: two entries
+     * never share one id, and the one already holding it keeps it.
      *
      * `expect`, when given, is asked about the entry as it is read here and
      * a false answer seals nothing (null again): a wild recruit's grant seals
@@ -1472,6 +1474,11 @@ export class SaveService {
         if (!doc) return null;
         const current = doc.toJSON() as PmdRosterEntry;
         if (expect && !expect(current)) return null;
+        // The register's id is already ANOTHER entry's (a retake answered
+        // with the hero's row). Re-keying this one onto it would remove it
+        // and then fail the insert, losing the Pokémon; this one is not that
+        // row's, so it stays as it is, unsealed.
+        if (serverId !== localId && (await collections.pmdRoster.findOne(serverId).exec())) return null;
         const next: PmdRosterEntry = {
             ...current,
             id: serverId,
@@ -1746,6 +1753,25 @@ export class SaveService {
             return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
         });
         return check;
+    }
+
+    /**
+     * Star one of the team's Pokémon at Chansey, or take the star off (schema
+     * v13). Starring writes `favorite: true`; unstarring DELETES the key, so
+     * the box's favorites-first sort only ever sees `true` or nothing. False
+     * when the member is not on the roster. The caller marks the save dirty
+     * for sync, as every roster write does.
+     */
+    async setFavorite(id: string, favorite: boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        await doc.incrementalModify(current => {
+            const { favorite: _former, ...rest } = current;
+            return favorite ? { ...rest, favorite: true as const } : rest;
+        });
+        return true;
     }
 
     /**

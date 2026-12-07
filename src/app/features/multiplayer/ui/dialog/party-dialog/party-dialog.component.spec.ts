@@ -48,6 +48,8 @@ class FakeSession {
     readonly live = signal(false);
     /** Nobody answered the join in time (`MpEventLogService.joinUnanswered`). */
     readonly joinUnanswered = signal<'no-peer' | 'no-relay' | 'no-route' | null>(null);
+    /** The room holds TURN (`MpEventLogService.turnInRoom`). */
+    readonly turnInRoom = signal<boolean | null>(null);
     joinResult = true;
 
     hasLivePeers(): boolean {
@@ -332,6 +334,16 @@ describe('PartyDialogComponent — joining', () => {
         ui.fixture.detectChanges();
         expect(ui.root.querySelector('.join-notice')).toBe(notice);
         expect(notice.textContent).toContain('story.party.join.no-route {"code":"QK7PW3"}');
+        expect(ui.button('Sign in')).toBeFalsy();
+        expect(ui.button('Retry')).toBeTruthy();
+    });
+
+    it('tells a guest whose room already holds a relay set the plain notice: signing in would add nothing (owner 2026-12-06)', async () => {
+        const ui = await joined({ signedIn: false });
+        ui.session.turnInRoom.set(true);
+        ui.session.joinUnanswered.set('no-route');
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')!.textContent).toContain('story.party.join.no-route {"code":"QK7PW3"}');
         expect(ui.button('Sign in')).toBeFalsy();
         expect(ui.button('Retry')).toBeTruthy();
     });

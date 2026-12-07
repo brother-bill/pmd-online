@@ -5,6 +5,18 @@ import { BALANCE } from '../../config/balance.config';
 const ABILITY_TUNING = BALANCE.abilities;
 
 /**
+ * What a weather ability does to the floor: the sky it brings (Drizzle,
+ * Drought, Sand Stream, Snow Warning), or `'clear'` for the two that cancel
+ * weather (Air Lock, Cloud Nine). A wire value too: a party member's team
+ * verdicts ride its presence (`wab`), so the floor host can resolve the sky
+ * for every team on the floor.
+ */
+export type WeatherAbilityVerdict = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
+
+/** Every `WeatherAbilityVerdict`, for the parsers that read one off the wire. */
+export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain', 'sun', 'sandstorm', 'hail', 'clear'];
+
+/**
  * What each ability does in a dungeon here, as data AND as words. This table
  * is the source of truth for both:
  *
@@ -150,7 +162,7 @@ export type PMDAbilityMechanic =
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
     | { kind: 'critImmunity' }
     /** On floor entry (and every 36 turns) the holder sets the floor weather. */
-    | { kind: 'weatherSetter'; weather: 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear' }
+    | { kind: 'weatherSetter'; weather: WeatherAbilityVerdict }
     /** Survives an otherwise-lethal hit with 1 HP when at full HP (Sturdy). */
     | { kind: 'surviveOHKO' }
     /** On faint, explode for area damage (Aftermath). */
@@ -167,6 +179,12 @@ export type PMDAbilityMechanic =
     | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName }
     /** Additive crit-rate bonus on the holder's own attacks (Super Luck). */
     | { kind: 'critBoost'; bonus: number }
+    /**
+     * The holder's hits on a poisoned (or badly poisoned) target are always
+     * critical hits (Merciless). The crit is still drawn, and the armors,
+     * Critical Dodger and Lucky Chant still turn it away.
+     */
+    | { kind: 'critOnPoisoned' }
     /** Being struck by a crit slams the holder's offenses to max stage (Anger Point). */
     | { kind: 'critMaxOffense' }
     /** The holder's own recoil moves cost it nothing (Rock Head). */
@@ -329,7 +347,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
@@ -548,6 +566,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Marvel Scale',
         description: 'While it has a harmful status, physical hits deal it only two-thirds of their damage.',
         mechanic: { kind: 'smogonDamage' },
+    },
+    Merciless: {
+        name: 'Merciless',
+        description: 'Every hit it lands on a poisoned Pokémon is a critical hit, unless the target is guarded against critical hits.',
+        mechanic: { kind: 'critOnPoisoned' },
     },
     Minus: {
         name: 'Minus',
@@ -775,7 +798,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {

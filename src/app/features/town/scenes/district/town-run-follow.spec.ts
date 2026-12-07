@@ -60,6 +60,9 @@ function standIn(proto: object, options: { runActive?: boolean } = {}) {
         transitionTo: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         followPartyRun: vi.fn(async () => undefined),
+        // The square's entry flow ends on the Lantern Festival push; this
+        // stand-in has no festival due (`festival-push.ts`).
+        maybePushFestival: vi.fn(async () => 'none'),
     }) as Record<string, unknown>;
     const onRunStart = (payload: RunStartPayload) =>
         (proto as Record<string, (p: RunStartPayload) => void>)['onPartyRunStart'].call(

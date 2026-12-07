@@ -56,6 +56,7 @@ import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
+import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HudDividerComponent } from './hud-divider.component';
@@ -127,6 +128,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         CutsceneLoadingCueComponent,
         DungeonFloorBannerComponent,
         DungeonFloorPillComponent,
+        DungeonVitalsComponent,
         DungeonMoveCardsComponent,
         DungeonQuickItemsComponent,
         DungeonHudToolbarComponent,
@@ -175,10 +177,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [attr.aria-label]="t('dungeon.hud.side.aria')">
                         <app-party-sidebar part="rail" />
                         <app-hud-divider />
-                        <app-dungeon-status-panel [compact]="sideCompact()" />
+                        <app-dungeon-status-panel [compact]="sideCompact()" (openMember)="onMemberRow($event)" />
                         @if (hasTeam()) {
                         <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" />
+                        <app-party-sidebar class="team-slot" part="team" (openMember)="onMemberRow($event)" />
                         }
                     </section>
                     <button
@@ -196,7 +198,12 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     </button>
                 </div>
             </div>
+            <!-- The leader's HP and Belly, always on screen, LEFT of the
+                 floor pill and level with the party panel's Exploring /
+                 In combat line (owner, dec7 review 2026-12-06): a player who
+                 keeps the party panel collapsed never found them there. -->
             <div class="hud-region pill-slot">
+                <app-dungeon-vitals />
                 <app-dungeon-floor-pill />
             </div>
             <!-- Floor-clock warnings (doc 30 §1.3), under the pill -->
@@ -355,10 +362,14 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 right: $gutter;
                 bottom: calc(#{$gutter} + #{$dock-reach});
                 display: grid;
-                /* The outer columns share what is left equally, so the pill
-                   stays on the screen's centre line whether the party panel
-                   is open or collapsed. */
-                grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+                /* The outer columns share what is left equally, so the
+                   middle (HP and Belly, then the floor pill) stays on the
+                   screen's center line whether the party panel is open or
+                   collapsed. The middle's floor is its min-content, so it
+                   gets the whole row it asks for: as a bare auto track
+                   Chromium gave it 633 of its 755 design px at 1920x1080
+                   and the pill wrapped under the vitals (2026-12-07). */
+                grid-template-columns: minmax(max-content, 1fr) minmax(min-content, max-content) minmax(max-content, 1fr);
                 grid-template-rows: auto auto minmax(0, 1fr) auto;
                 grid-template-areas:
                     'party pill map'
@@ -453,9 +464,18 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 --hud-icon-size: 16px;
             }
 
+            /* HP and Belly, then the floor pill, on one line. A box too
+               narrow for both (a phone with a wide map) wraps the pill
+               under the vitals rather than overlap the party or the map. */
             .pill-slot {
                 grid-area: pill;
                 justify-self: center;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 8px 10px;
+                min-width: 0;
             }
 
             .banner-slot {
@@ -947,16 +967,38 @@ export class DungeonHudOverlayComponent {
 
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
     private slotReturn(slot: number): () => void {
+        return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
+    }
+
+    /**
+     * A row of the party panel was pressed (owner 2026-12-06): the leader's,
+     * an ally's card or an online teammate's. The ground menu opens that
+     * member's page, and as with a quick slot, backing out of it hands
+     * focus back to the row when the row held it in HUD focus mode.
+     */
+    protected onMemberRow(memberId: string): void {
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturn('party', button => button.matches('.member-hit') && button.dataset['memberId'] === memberId)
+            : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.openMemberFromHud(memberId, { returnFocus });
+    }
+
+    /**
+     * Focus back on the button of `group` that `match` picks, with focus
+     * mode on again as it was, when the floor is still up and the button is
+     * still shown. Looked up when it runs: the row may have been redrawn.
+     */
+    private focusReturn(group: HudFocusGroup, match: (button: HTMLElement) => boolean): () => void {
         const before = this.returnFocus;
         return () => {
             if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
-            const target = this.host.querySelector<HTMLElement>(
-                `[data-hud-group="items"] button[data-quick-slot="${slot + 1}"]`,
-            );
+            const buttons = this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`);
+            const target = Array.from(buttons).find(match);
             if (!target || target.closest('.folded')) return;
             this.returnFocus = before;
             this.store.setHudFocusActive(true);
-            this.focusGroup = 'items';
+            this.focusGroup = group;
             target.focus();
         };
     }

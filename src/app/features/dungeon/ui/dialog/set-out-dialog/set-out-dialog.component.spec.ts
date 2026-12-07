@@ -43,11 +43,12 @@ import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/
  * test the stub.
  *
  * What each describe proves, by input:
- * - **pointer/touch**: a click selects AND chooses, focus stays put; Enter
- *   is a second press, and under-levelled it asks first.
+ * - **pointer/touch**: a click selects AND chooses, focus stays put; a
+ *   second click (a double-click) on the row enters nothing, only Enter!
+ *   does, and under-levelled it asks first.
  * - **keyboard**: arrows move the cursor and the detail follows without
  *   choosing; Escape steps back from a chosen place, then closes.
- * - **pad**: the A that chose cannot enter (`guardConfirm`); B steps back;
+ * - **pad**: A chooses, and no later A on the chosen row enters; B steps back;
  *   X is Play Together; the shoulders cycle the rail.
  * - **screen reader**: the rail is a tablist, the list and the detail are
  *   named, every footer card has its words, Enter names its place.
@@ -70,6 +71,8 @@ describe('SetOutDialogComponent', () => {
     let service: DialogService;
     let now = OPENED;
     let partyLevel = 20;
+    /** The home wallet the save holds (`profile.money`). */
+    let wallet = 0;
     let cleared = true;
     let peers: {
         peerId: string;
@@ -98,6 +101,7 @@ describe('SetOutDialogComponent', () => {
     beforeEach(() => {
         now = OPENED;
         partyLevel = 20;
+        wallet = 0;
         cleared = true;
         peers = [];
         inWorld = false;
@@ -109,6 +113,7 @@ describe('SetOutDialogComponent', () => {
         waitingRuns = [];
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
+        localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
         outcomes.set(new Map());
         spawnTables.set(DUNGEON_SPAWN_TABLES);
         loadSpawnTables = async () => DUNGEON_SPAWN_TABLES;
@@ -152,6 +157,7 @@ describe('SetOutDialogComponent', () => {
                     provide: SaveService,
                     useValue: {
                         getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: storyBeats } }),
+                        findProfile: async () => ({ money: wallet }),
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
@@ -787,6 +793,22 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
         });
 
+        it('a double-click on a place chooses it and enters nothing: Enter! is the only way in', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
+            row(/tiny woods/i).click();
+            row(/tiny woods/i).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+            await settle();
+            // Still chosen, still in the gate, the detail still up to read.
+            expect(closed).not.toHaveBeenCalled();
+            expect(row(/tiny woods/i).classList).toContain('chosen');
+            expect(backButton()).not.toBeNull();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
         it('under the recommended level: Enter asks first, opening on the safe answer', async () => {
             partyLevel = 1;
             expect(dungeonLevel(TINY_WOODS.index) > 1).toBe(true);
@@ -809,6 +831,95 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
         });
 
+        /**
+         * Owner 2026-12-06 (split from #5850): the wallet goes in with the
+         * party, a collapse takes it, and the dungeon's shops take it too.
+         */
+        describe('the carried-Poké warning', () => {
+            function warning(): HTMLElement | null {
+                return document.querySelector('app-carried-money-dialog');
+            }
+            function warningButton(name: string): HTMLButtonElement {
+                const found = Array.from(warning()!.querySelectorAll('button')).find(b =>
+                    b.textContent?.includes(enText(name)),
+                );
+                if (!found) throw new Error(`no ${name}`);
+                return found;
+            }
+            async function chooseAndEnter(): Promise<ReturnType<typeof vi.fn>> {
+                const { closed } = await openFree();
+                row(/tiny woods/i).click();
+                await settle();
+                enterButton().click();
+                await settle();
+                return closed;
+            }
+
+            it('at the threshold it never asks', async () => {
+                wallet = BALANCE.dungeonMoneyWarnThreshold;
+                const closed = await chooseAndEnter();
+                expect(warning()).toBeNull();
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            it('above it, Enter asks first: what is at stake, the shops, a snooze box, focus on Not yet', async () => {
+                wallet = 3000;
+                const closed = await chooseAndEnter();
+                expect(closed).not.toHaveBeenCalled();
+                const dialog = warning()!;
+                expect(dialog).not.toBeNull();
+                expect(dialog.textContent).toContain(enInstant('set_out.carried_money.body', { money: 3000 }));
+                expect(dialog.textContent).toContain(enText('set_out.carried_money.shops'));
+                const box = dialog.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+                expect(box.closest('label')?.textContent).toContain(enText('set_out.carried_money.snooze'));
+                expect(box.checked).toBe(false);
+                // The CDK focuses cdkFocusInitial once the pane is ready, which jsdom does not reach.
+                expect(dialog.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+                expect(warningButton('set_out.carried_money.back').hasAttribute('cdkFocusInitial')).toBe(true);
+
+                warningButton('set_out.carried_money.back').click();
+                await settle();
+                expect(warning()).toBeNull();
+                expect(closed).not.toHaveBeenCalled();
+                expect(localStorage.getItem('pmd:gate-money-warn-snoozed-until')).toBeNull();
+
+                enterButton().click();
+                await settle();
+                warningButton('set_out.carried_money.go').click();
+                await settle();
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            it('"Don\'t show again for 24 hours" keeps it away on this device for that long', async () => {
+                wallet = 3000;
+                const first = await chooseAndEnter();
+                const box = warning()!.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+                box.click();
+                await settle();
+                expect(box.checked).toBe(true);
+                warningButton('set_out.carried_money.go').click();
+                await settle();
+                expect(first).toHaveBeenCalledWith(TINY_WOODS);
+                expect(Number(localStorage.getItem('pmd:gate-money-warn-snoozed-until'))).toBe(
+                    now + BALANCE.dungeonMoneyWarnSnoozeMs,
+                );
+
+                service.closeAll();
+                await settle();
+                now += BALANCE.dungeonMoneyWarnSnoozeMs - 1;
+                const snoozed = await chooseAndEnter();
+                expect(warning()).toBeNull();
+                expect(snoozed).toHaveBeenCalledWith(TINY_WOODS);
+
+                service.closeAll();
+                await settle();
+                now += 1;
+                const due = await chooseAndEnter();
+                expect(warning()).not.toBeNull();
+                expect(due).not.toHaveBeenCalled();
+            });
+        });
+
         it('Enter with nothing enterable selected says so and does nothing', async () => {
             const { closed } = await openFree();
             expect(enterButton().getAttribute('aria-disabled')).toBe('true');
@@ -819,7 +930,7 @@ describe('SetOutDialogComponent', () => {
     });
 
     describe('pad', () => {
-        it('A chooses, focus stays on the row; the A that chose cannot enter, a fresh A on it does', async () => {
+        it('A chooses, focus stays on the row; neither the A that chose nor a fresh A on it enters', async () => {
             const { closed } = await openFree();
             row(/tiny woods/i).focus();
             row(/tiny woods/i).click();
@@ -830,6 +941,14 @@ describe('SetOutDialogComponent', () => {
             expect(closed).not.toHaveBeenCalled();
 
             now += GRACE + 10;
+            pad(CONFIRM, 'up');
+            pad(CONFIRM, 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(row(/tiny woods/i).classList).toContain('chosen');
+
+            // Enter!, reached by the pad's walk, is what sets out.
+            enterButton().focus();
             pad(CONFIRM, 'up');
             pad(CONFIRM, 'down');
             await settle();
@@ -859,6 +978,30 @@ describe('SetOutDialogComponent', () => {
             pad('pmdTabStripNext', 'down');
             await settle();
             expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+        });
+
+        it('the right stick scrolls the detail a line a step, the cursor staying on its row (Discord dec7)', async () => {
+            await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            const title = detailTitle();
+            const scroller = pane().querySelector<HTMLElement>('.detail-shell [aria-labelledby="set-out-detail-label"]')!;
+            // jsdom has no layout: a detail twice as tall as its box.
+            let top = 0;
+            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 400 });
+            Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 800 });
+            Object.defineProperty(scroller, 'scrollTop', {
+                configurable: true,
+                get: () => top,
+                set: (v: number) => (top = v),
+            });
+            pad('pmdSetOutDetailDown', 'down');
+            expect(top).toBe(Math.round(400 * BALANCE.dialogScrollLineFraction));
+            pad('pmdSetOutDetailDown', 'down');
+            pad('pmdSetOutDetailUp', 'down');
+            expect(top).toBe(Math.round(400 * BALANCE.dialogScrollLineFraction));
+            await settle();
+            expect(detailTitle()).toBe(title);
         });
     });
 

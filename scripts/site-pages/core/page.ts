@@ -40,6 +40,16 @@ export interface SitePage {
     jsonLd?: SiteValue<JsonLdNode[]>;
     /** Everything inside `<main>` after the `<h1>`. Build it with `html`; see `html.ts`. */
     body: SiteValue<Html>;
+    /**
+     * A module script the page loads: the absolute path of its source, a
+     * `.ts` (types stripped) or `.js` file in the page's own folder that
+     * imports nothing. The build writes it once as
+     * `/static/<name>.<hash>.js` and the head loads it with
+     * `<script type="module" src>`, a same-origin file the site's CSP allows
+     * as `'self'` (an inline script would need its hash in the policy). The
+     * page must still read whole without it. See `../README.md`.
+     */
+    script?: string;
 }
 
 /** A page module: `pages/<name>/page.ts`. */

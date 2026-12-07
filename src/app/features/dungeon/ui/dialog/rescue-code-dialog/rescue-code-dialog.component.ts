@@ -95,6 +95,45 @@ const KEYS_PER_ROW = 8;
         <app-pmd-dialog-frame [label]="t('story.rescue_code.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.rescue_code.title') }}</h2>
 
+            <!-- First on the screen (#chat 2026-12-06: the all-clear code sat
+                 at the very bottom, under the pad and the mission share, and
+                 a rescued player waited on a code nobody found). -->
+            @if (outbox().length) {
+            <section class="outbox" aria-labelledby="pmd-rescue-outbox-title">
+                <h3 class="section" id="pmd-rescue-outbox-title">{{ t('story.rescue_code.outbox.title') }}</h3>
+                <p class="body">{{ t('story.rescue_code.outbox.body') }}</p>
+                <ul class="rows">
+                    @for (entry of outbox(); track entry.code) {
+                    <li class="row">
+                        <span class="where">{{ outboxWhere(entry) }}</span>
+                        <code class="mono">{{ pretty(entry.code) }}</code>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            class="copy-outbox"
+                            [attr.aria-label]="outboxCopyLabel(entry)"
+                            [libCopy]="pretty(entry.code)"
+                            [libCopyMessage]="t('story.rescue_code.copied')"
+                            [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: pretty(entry.code) })"
+                            #outboxCopy="libCopy"
+                            (click)="lastOutboxCopy.set(outboxCopy)">
+                            {{ t('story.rescue_code.copy') }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            [attr.aria-label]="outboxSentLabel(entry)"
+                            (click)="sent(entry)">
+                            {{ t('story.rescue_code.outbox.sent') }}
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <!-- Not a live region: libCopy has already announced it. -->
+                <p class="status copy-status">{{ lastOutboxCopy()?.message() }}</p>
+            </section>
+            }
+
             @if (data.show; as handout) {
             <section class="handout" aria-labelledby="pmd-rescue-handout-title">
                 <h3 class="section" id="pmd-rescue-handout-title">{{ handout.title }}</h3>
@@ -298,41 +337,6 @@ const KEYS_PER_ROW = 8;
                 }
             </section>
 
-            @if (outbox().length) {
-            <section class="outbox" aria-labelledby="pmd-rescue-outbox-title">
-                <h3 class="section" id="pmd-rescue-outbox-title">{{ t('story.rescue_code.outbox.title') }}</h3>
-                <p class="body">{{ t('story.rescue_code.outbox.body') }}</p>
-                <ul class="rows">
-                    @for (entry of outbox(); track entry.code) {
-                    <li class="row">
-                        <span class="where">{{ outboxWhere(entry) }}</span>
-                        <code class="mono">{{ pretty(entry.code) }}</code>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary"
-                            class="copy-outbox"
-                            [attr.aria-label]="outboxCopyLabel(entry)"
-                            [libCopy]="pretty(entry.code)"
-                            [libCopyMessage]="t('story.rescue_code.copied')"
-                            [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: pretty(entry.code) })"
-                            #outboxCopy="libCopy"
-                            (click)="lastOutboxCopy.set(outboxCopy)">
-                            {{ t('story.rescue_code.copy') }}
-                        </button>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary"
-                            [attr.aria-label]="outboxSentLabel(entry)"
-                            (click)="sent(entry)">
-                            {{ t('story.rescue_code.outbox.sent') }}
-                        </button>
-                    </li>
-                    }
-                </ul>
-                <!-- Not a live region: libCopy has already announced it. -->
-                <p class="status copy-status">{{ lastOutboxCopy()?.message() }}</p>
-            </section>
-            }
         </app-pmd-dialog-frame>
     `,
     styles: [

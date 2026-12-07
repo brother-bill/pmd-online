@@ -13,8 +13,10 @@ import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-
  * item-use-handler executor; textures are CDN-verified (audit-item-assets).
  *
  * TEXTURE NOTE: textures follow PMDODump's own item→sprite assignments
- * (RawAsset/Item, 287 sprites, mirrored to the CDN item/ prefix); berries
- * without a PMDO sprite are color-matched to the closest palette berry.
+ * (RawAsset/Item, 287 sprites, mirrored to the CDN item/ prefix). The five
+ * berries PMDO draws no sprite for (Pecha, Cheri, Chesto, Rawst, Aspear) wear
+ * their own PixelLab icons, styled after Berry_Oran (2026-12-07; they wore
+ * another berry's picture before, berry-seed-icons.spec.ts).
  * scripts/audit-item-assets.ts verifies every referenced texture exists.
  */
 
@@ -879,11 +881,11 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'oran_berry', name: 'Oran Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 15, effect: { kind: 'heal-hp', amount: 100 }, throwable: { applyEffectOnHit: true }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'sitrus_berry', name: 'Sitrus Berry', category: 'berry', texture: 'Berry_Sitrus.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'heal-hp', amount: 200 }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'lum_berry', name: 'Lum Berry', category: 'berry', texture: 'Berry_Lum.None', buyPrice: 250, sellPrice: 70, effect: { kind: 'cure-status', statuses: 'all' }, throwable: { applyEffectOnHit: true }, shopWeight: 3, floorLoot: true, stackable: true }),
-        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Payapa.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Chople.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Ganlon.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rindo.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Charti.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Pecha.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Cheri.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Chesto.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rawst.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Aspear.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         // Leppa Berry: the Elixir's cheap, throwable cousin. PMD's own PP
         // berry, and the only way to top a teammate's PP up from across a
         // room — a thrown Elixir does nothing, because a drink is not
@@ -948,10 +950,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // ─── drinks ───
         def({ id: 'elixir', name: 'Elixir', category: 'drink', texture: 'Medicine_Green.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'restore-pp', amount: 10 }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'max_elixir', name: 'Max Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 350, sellPrice: 100, effect: { kind: 'restore-pp', amount: 'all' }, shopWeight: 2, floorLoot: true, stackable: true }),
-        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
+        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
         // Dream Juice — the Stadium bar's only line (doc 26 §10.4b). NEW on
         // 2026-09-20: the owner asked for a bar "you can drink dream juice"
         // at, and nothing in the game had ever been called that. The closest
@@ -1162,12 +1164,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 sellPrice: 200 * box.tier,
                 effect: { kind: 'deposit-box' },
                 shopWeight: 0,
-                // Only the TIER-1 boxes are floor loot. The eight together
-                // would be 3.4% of every item tile — a box every second
-                // floor — and a Gorgeous Box you can find lying around is
-                // not what a Key is for: tiers 2 and 3 come out of sealed
-                // chambers and nowhere else (`chamberTreasure`).
-                floorLoot: box.tier === 1,
+                // Only the boxes marked `onFloors` are floor loot: the
+                // tier-1 three and the Pretty Box (common evolution items,
+                // 2026-12-07). The eight together would be 3.4% of every
+                // item tile — a box every second floor — and a Gorgeous Box
+                // you can find lying around is not what a Key is for: the
+                // rest come out of sealed chambers and nowhere else
+                // (`chamberTreasure`).
+                floorLoot: box.onFloors,
                 lootWeight: box.lootWeight,
                 // One box, one appraisal — a stacked "×3 Nifty Box" would
                 // have to be opened three times anyway, and the dialog lists
@@ -1527,10 +1531,10 @@ function megaStoneText(species: string): string {
  * evolution that needs no item of its own, never for a stone.
  */
 const LUMINOUS_RIBBON_TEXT =
-    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. The Spring lists what each Pokémon needs.';
+    'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. It works from the bag or held by the Pokémon. The Spring lists what each Pokémon needs.';
 
 const EVOLUTION_ITEM_TEXT =
-    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it. The Spring lists which Pokémon need which item.';
+    'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it, from the bag or held by that Pokémon. The Spring lists which Pokémon need which item.';
 
 export function describeItem(itemId: string): string {
     const def = getItemDef(itemId);

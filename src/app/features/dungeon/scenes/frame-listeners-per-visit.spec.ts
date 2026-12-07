@@ -55,6 +55,9 @@ function fakeScene() {
         spawnLeader: vi.fn(),
         followLeader: vi.fn(),
         input: { on: vi.fn(), off: vi.fn(), pointer1: undefined, pointer2: undefined },
+        // The pinch check asks whether both fingers came down on the canvas
+        // (pinchingOnCanvas), so the frame reads the game's canvas.
+        game: { canvas: document.createElement('canvas') },
         battleSfx: { preload: vi.fn() },
         initTurnSystem: vi.fn(async () => undefined),
         announceFloorEntry: vi.fn(),
@@ -68,6 +71,8 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
+        // The weather's frame asks whether this is a party floor (floor-weather.ts).
+        session: { isActive: () => false },
         // The walk-up prompt's frame keeps the ground menu's Stairs row in step;
         // the buffered-action cancel (owner 2026-12-06) reads the slot.
         dungeonActionService: {

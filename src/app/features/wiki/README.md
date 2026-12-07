@@ -51,7 +51,10 @@ plus the daily notice treasure and a party trade, Eevee's chart the
 Luminous Spring's own edges, and the Post's columns the server's
 `isVaultEligible`, never the client's `ItemDef.vaultEligible`.
 `wiki-treasure.content.spec.ts` holds the claims a table cannot carry, such
-as Sylveon taking a Luminous Ribbon and no move. A new evolution-item source
+as Sylveon taking a Luminous Ribbon and no move. The trade and friendship
+table walks every Spring edge whose target the main series reaches by a
+trade or friendship (@pkmn's `evoType`), beside what the Spring takes
+instead: a Link Cable, the held item, an IQ or a Luminous Ribbon. A new evolution-item source
 belongs in `itemSources` first, so the Spring and this page learn it together.
 
 ## Where Pokémon live
@@ -74,6 +77,23 @@ Spanish and Japanese names are `lib/species-names.generated.ts`
 (`pnpm run generate:species-names`, from PokéAPI at a pinned commit). The
 static section page draws the same index as tables, and the static dungeon
 and Pokémon pages read their "How common" column from it.
+
+Every Pokédex row and card also says how that Pokémon evolves
+(`evolutionShort` in `lib/spawn-words.ts`, over its `evolutionLine`), and
+the static species pages link their Evolution section to the evolution
+section's own page, /wiki/evolution/.
+
+Regional forms (Linoone-Galar) are `lib/regional-forms.ts`: every dex forme
+named for Alola, Galar, Hisui or Paldea, never a Totem or a battle state.
+Each has its own row under its number, is found by the dex's name, the
+way players say it ("Galarian Linoone") and the Spanish and Japanese
+forms of both, and carries the one way in (`travel`: from the Minecraft
+server). `lib/spawn-index.spec.ts` holds that every one travels as itself
+(`catalogueToCobblemon` is exact), that nothing else names one, and that
+the Luminous Spring never evolves a Pokémon into one, so the module needs
+neither the Cobblemon table nor the spawn tables. A row says which of its
+main-series evolutions into a regional form the Spring lacks
+(`evolvesElsewhere`).
 
 The `shiny` section's table (`SHINY_TABLE`) is every roll that can make a
 Pokémon shiny, each read from `BALANCE`; `wiki.content.spec.ts` holds it
@@ -125,6 +145,18 @@ The few things a registry cannot say are named constants in
 comparison and a few English names), and `wiki.content.spec.ts` holds each one
 to its source. When a spec there fails because the game changed, fix the
 page, not the test.
+
+## Claims that only a real strike can check
+
+The Abilities page's "When boosts stack" says two things the calculator's
+inputs cannot show: Aggressor and Defender change the body's stats, which
+damage never reads, and a Pokémon with two abilities that change damage on
+the same side of a hit gets only the first there (`calcAbilityOf` holds one
+for the attacker and one for the Pokémon hit), so a Bronzong's Heatproof
+does nothing yet. Azumarill's Thick Fat and Huge Power act on different
+sides, so both count. `damage-calculator/damage-calculator.engine.spec.ts` strikes for real to hold
+both, and `wiki.content.spec.ts` recomputes `DAMAGE_ABILITY_UNREAD` (a
+named list, so the page never loads the damage code) from `calcAbilityOf`.
 
 ## Items and Explorers of Sky
 

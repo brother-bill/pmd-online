@@ -18,6 +18,7 @@ import { PartyInviteService } from './party-invite.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { TableSessionService } from './table-session.service';
 import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * Party invites in Zosma (doc 50 §7a.2, §10.3), both ends, over the real
@@ -130,6 +131,7 @@ function harness() {
 
     TestBed.configureTestingModule({
         providers: [
+            { provide: TurnCredentialsService, useValue: NO_TURN },
             {
                 provide: SaveService,
                 useValue: {

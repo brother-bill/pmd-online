@@ -147,6 +147,59 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(session.sent.some(event => event.body.kind === 'escortsCarried')).toBe(true);
     });
 
+    it('a host revive of a fallen escort reaches the carry and every puppet (Discord dec7)', () => {
+        session.presence = [dungeonPresence(PEER, 2)];
+        const escort = {
+            escortId: 'escort-daily-escort',
+            missionId: 'daily-escort',
+            species: 'Bidoof',
+            level: 8,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        };
+        sync.startFloor(2, undefined, { missionIds: ['daily-escort'], escorts: [escort] });
+        expect(sync.isHosting()).toBe(true);
+        session.sent = [];
+
+        // The KO is ordered as the hit lands; the seed question comes after.
+        sync.hostDefeatEscort(escort.escortId);
+        sync.hostReviveEscort(escort.escortId, 20);
+        expect(session.sent.map(event => event.body)).toEqual([
+            { kind: 'escortDefeated', escortId: escort.escortId },
+            { kind: 'escortRevived', escortId: escort.escortId, hp: 20 },
+        ]);
+        expect(sync.escortStates()[escort.escortId]).toMatchObject({ hp: 20 });
+        expect(sync.escortStates()[escort.escortId]?.defeated).toBeUndefined();
+
+        sync.hostCarryEscorts();
+        sync.stopFloor(true);
+        expect(sync.carriedEscort(escort.escortId)).toMatchObject({ missionId: 'daily-escort', hp: 20 });
+    });
+
+    it('a revive before any KO was ordered is only the escort\'s new HP', () => {
+        session.presence = [dungeonPresence(PEER, 2)];
+        const escort = {
+            escortId: 'escort-daily-escort',
+            missionId: 'daily-escort',
+            species: 'Bidoof',
+            level: 8,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        };
+        sync.startFloor(2, undefined, { missionIds: ['daily-escort'], escorts: [escort] });
+        session.sent = [];
+
+        sync.hostReviveEscort(escort.escortId, 20);
+
+        expect(session.sent.map(event => event.body)).toEqual([
+            { kind: 'escortHpSet', escortId: escort.escortId, hp: 20 },
+        ]);
+    });
+
     it('does not advance the floor event sequence when there are no living escorts to carry', () => {
         hostFloor();
 
@@ -196,6 +249,21 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(moved).toHaveBeenCalledExactlyOnceWith(escort.escortId, { x: 4, y: 4 }, 'right');
         expect(hpSet).toHaveBeenCalledExactlyOnceWith(escort.escortId, 9);
         expect(defeated).toHaveBeenCalledExactlyOnceWith(escort.escortId);
+
+        // The host's Reviver Seed: the callback runs with the shared state
+        // already alive, which is what the scene stands its copy up from.
+        let aliveWhenTold: boolean | undefined;
+        sync.onEscortRevived = vi.fn(() => {
+            const live = sync.escortStates()[escort.escortId];
+            aliveWhenTold = !live?.defeated && (live?.hp ?? 0) > 0;
+        });
+        session.onFloorEvent!({
+            seq: 4,
+            floor: 2,
+            body: { kind: 'escortRevived', escortId: escort.escortId, hp: 20 },
+        }, SELF);
+        expect(sync.onEscortRevived).toHaveBeenCalledExactlyOnceWith(escort.escortId, 20);
+        expect(aliveWhenTold).toBe(true);
     });
 
     it('orders an enemy escort hit before its HP clamp and defeat event', () => {
