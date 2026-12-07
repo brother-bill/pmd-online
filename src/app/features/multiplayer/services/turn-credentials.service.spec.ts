@@ -7,7 +7,6 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
-import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
 import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
 /**

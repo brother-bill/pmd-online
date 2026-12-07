@@ -188,6 +188,8 @@ export interface MpLogConnectivity {
     relayProtocols?: { peer: string; protocol: RelayProtocol }[];
     /** Whether the party room holds TURN credentials; null before any party join. */
     turn: boolean | null;
+    /** Whether the last TURN fetch was made signed in (`turnReportTags`); null before any. */
+    account?: TurnAccount | null;
     /** The last `rejoin` entry's detail (a status or a follow outcome), or null if none ran. */
     rejoin: string | null;
 }
