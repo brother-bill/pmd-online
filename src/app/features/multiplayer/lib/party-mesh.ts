@@ -18,10 +18,10 @@
  * lists it as not connected to this device) and logged, and the pair is
  * retried.
  *
- * What a retry can do depends on what this client holds for the member:
- *
  * "Linked" means Trystero lists a connection AND presence came through it
  * inside `partyPresenceStaleMs`, on both ends of every report.
+ *
+ * What a retry can do depends on what this client holds for the member:
  *
  * - A connection Trystero still lists (`getPeers`) but no presence through
  *   it (a half-open link: Trystero calls the peer live and ignores its
