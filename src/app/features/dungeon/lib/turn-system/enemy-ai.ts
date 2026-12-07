@@ -418,7 +418,24 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
  * Swallow with nothing stored is a failed turn, so it scores 0.
  */
 function isTeamSupportMove(moveName: string): boolean {
-    return TEAM_CURE_MOVES.has(moveName) || moveName in MOVE_HEALS;
+    return TEAM_CURE_MOVES.has(moveName) || moveName in MOVE_HEALS || isTeamDexHeal(moveName);
+}
+
+/**
+ * A dex heal aimed at the user's side (Life Dew, Soft-Boiled, Heal Pulse):
+ * worth a turn only when someone it reaches is hurt. Filed with the status
+ * moves it was cast at full HP whenever a foe stood unafflicted (#chat
+ * 2026-12-05).
+ */
+function isTeamDexHeal(moveName: string): boolean {
+    if (!isDexHeal(moveName)) return false;
+    let target;
+    try {
+        target = getPMDMove(moveName).target;
+    } catch {
+        return false;
+    }
+    return target === 'party' || target === 'ally' || target === 'allies-only';
 }
 
 function teamSupportShare(
@@ -437,7 +454,7 @@ function teamSupportShare(
     }
     const heal = MOVE_HEALS[moveName];
     if (heal?.kind === 'stockpile' && !(user.stats.stockpile ?? 0)) return 0;
-    if (heal && reach.some(t => t.stats.hp < t.stats.maxHp * BALANCE.aiTeamHealHpFraction)) {
+    if ((heal || isTeamDexHeal(moveName)) && reach.some(t => t.stats.hp < t.stats.maxHp * BALANCE.aiTeamHealHpFraction)) {
         return BALANCE.aiTeamHealScore;
     }
     if (TEAM_CURE_MOVES.has(moveName) && reach.some(t => hasAfflictingStatus(t))) {
@@ -828,18 +845,8 @@ export class EnemyAI {
             ? (pos: GridPosition) => isWalkable(pos) && !lastResortAvoid(pos)
             : null;
         const inRoom = this.isInRoom(entity.position, isWalkable);
-        // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
-        // range, so a foggy floor is one the player can sneak through rather
-        // than one where their own party goes blind too.
-        // The Colosseum's pit is one open room and both sides see all of it
-        // (doc 64 §3.2), so nobody wanders while a foe stands in plain view.
-        const sightRange = context.neutralSides
-            ? BALANCE.colosseum.sight
-            : weatherSightRange(
-                  inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
-                  context.getWeather?.(),
-                  isEnemy(entity),
-              );
+        // Fog, the Colosseum's pit: `sightRangeAt`.
+        const sightRange = this.sightRangeAt(entity, context, inRoom);
 
         // Standing orders (doc 30 §1.5). Enemies carry none, so `orders` is
         // null for them and every gate below reads exactly as it did before
@@ -852,6 +859,16 @@ export class EnemyAI {
                 : null;
         const leader =
             entity.isAlly && !context.neutralSides ? context.getEntitiesById?.('player') : undefined;
+
+        // The leash (owner 2026-12-06): a partner that has lost the leader,
+        // too far off or out of its sight, walks back along his route before
+        // anything else, foes included. "Go after foes" is the order to
+        // leave him, so it keeps its hunt here; once nothing is left to hunt
+        // it finds him the same way (`holdStation`). "Wait there" stays put.
+        if (orders?.roam && !orders.pursue && leader) {
+            const back = this.leashStep(entity, context, leader, moveWalkable, lastResortWalkable);
+            if (back) return back;
+        }
 
         // "Group safety": rejoining the leader outranks everything, foes
         // included — decided before we even look for a target.
@@ -1538,9 +1555,97 @@ export class EnemyAI {
             leader &&
             !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
         ) {
-            return this.pursueTarget(entity, leader.position, context, moveWalkable, lastResortWalkable);
+            return (
+                this.leashStep(entity, context, leader, moveWalkable, lastResortWalkable) ??
+                this.pursueTarget(entity, leader.position, context, moveWalkable, lastResortWalkable)
+            );
         }
         return { type: 'wait' };
+    }
+
+    /**
+     * The leash (owner 2026-12-06, dec7 review): the step back to a leader
+     * this ally has lost, or null when it has not lost him or finds no step.
+     *
+     * Lost is more than `BALANCE.allyLeashTiles` away, or out of the ally's
+     * own sight of him: past its sight range (`corridorSight` in a corridor,
+     * `roomSight` in a room) or with no clear line to him. Before, a
+     * partner closed on him with `pursueTarget`'s greedy step, which in a
+     * winding corridor walks into a dead end that points at him, then out
+     * again by A*, then back in (Discord pass dec7: the partner "loses
+     * track of the leader in corridors"), and under "Let's go together" it fought a foe beside it
+     * while he walked out of sight.
+     *
+     * The way back, first that gives a step:
+     *  1. the newest tile of his route (`leaderRoute`) one legal step away
+     *     and further along it than the ally stands, so it walks where he
+     *     walked and cuts the loops he made;
+     *  2. A* to him (the ally is off his route, or the route is blocked);
+     *  3. both again over `lastResortWalkable`, the overlay without the
+     *     soft seen-trap layer, when every way crosses a trap it can see.
+     * Null leaves the turn to the rest of the ladder (a foe blocking the
+     * corridor is fought, not waited behind).
+     */
+    private static leashStep(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        leader: DungeonEntity,
+        moveWalkable: (pos: GridPosition) => boolean,
+        lastResortWalkable: ((pos: GridPosition) => boolean) | null,
+    ): EntityAction | null {
+        if (leader.id === entity.id || leader.stats.hp <= 0) return null;
+        const from = entity.position;
+        const dist = chebyshev(from, leader.position);
+        if (dist <= 1) return null;
+        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        const inView =
+            dist <= BALANCE.allyLeashTiles &&
+            dist <= this.sightRangeAt(entity, context, this.isInRoom(from, isWalkable)) &&
+            DungeonPathfinder.hasLineOfSight(from, leader.position, isWalkable);
+        if (inView) return null;
+        for (const walkable of lastResortWalkable ? [moveWalkable, lastResortWalkable] : [moveWalkable]) {
+            const step =
+                this.routeStep(entity, context, walkable) ?? this.pathStep(entity, leader.position, context, walkable);
+            if (step && context.canMoveTo(entity, step)) {
+                return {
+                    type: 'move',
+                    direction: directionFromOffset(step.x - from.x, step.y - from.y),
+                    targetPosition: step,
+                };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The newest tile of the leader's route one legal step from this ally
+     * and further along the route than the tile it stands on (if it stands
+     * on one at all), or null.
+     */
+    private static routeStep(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        walkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const route = context.leaderRoute?.();
+        if (!route?.length) return null;
+        const from = entity.position;
+        let own = -1;
+        for (let i = route.length - 1; i >= 0; i--) {
+            if (route[i]!.x === from.x && route[i]!.y === from.y) {
+                own = i;
+                break;
+            }
+        }
+        const blocker = movementWallBlocker(entity, context);
+        for (let i = route.length - 1; i > own; i--) {
+            const tile = route[i]!;
+            if (chebyshev(from, tile) !== 1) continue;
+            if (!walkable(tile) || !context.canMoveTo(entity, tile)) continue;
+            if (!movementCornersClear(from, tile, blocker)) continue;
+            return { x: tile.x, y: tile.y };
+        }
+        return null;
     }
 
     /**
@@ -1605,6 +1710,23 @@ export class EnemyAI {
     }
 
     // ─── Room/Corridor Detection ───
+
+    /**
+     * How far `entity` sees from a room tile or a corridor tile. Fog halves
+     * what the MOBS can see (doc 17); an ally keeps its full range, so a
+     * foggy floor is one the player can sneak through rather than one where
+     * their own party goes blind too. The Colosseum's pit is one open room
+     * and both sides see all of it (doc 64 §3.2), so nobody wanders while a
+     * foe stands in plain view.
+     */
+    private static sightRangeAt(entity: DungeonEntity, context: TurnEngineContext, inRoom: boolean): number {
+        if (context.neutralSides) return BALANCE.colosseum.sight;
+        return weatherSightRange(
+            inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
+            context.getWeather?.(),
+            isEnemy(entity),
+        );
+    }
 
     /**
      * Determine if a position is in a "room" by counting adjacent walkable tiles.
@@ -2906,23 +3028,7 @@ export class EnemyAI {
         }
 
         // Fall back to A* pathfinding
-        const pathWalkable = (pos: GridPosition) => {
-            if (!isWalkable(pos)) return false;
-            const occupant = context.getEntityAt(pos);
-            if (occupant && occupant.id !== entity.id) {
-                if (pos.x === target.x && pos.y === target.y) return true;
-                // An ally walks through the calm shopkeeper by trading places
-                return swapsPastShopkeeper(entity, occupant);
-            }
-            return true;
-        };
-
-        const nextStep = DungeonPathfinder.getNextStep(
-            entity.position,
-            target,
-            pathWalkable,
-            movementWallBlocker(entity, context),
-        );
+        const nextStep = this.pathStep(entity, target, context, isWalkable);
         if (!nextStep && lastResortWalkable) {
             return this.pursueTarget(entity, target, context, lastResortWalkable);
         }
@@ -2950,6 +3056,31 @@ export class EnemyAI {
 
         // Can see target but can't move toward it — wait (PMD behavior)
         return { type: 'wait' };
+    }
+
+    /**
+     * A*'s first step from the entity toward `target` over `isWalkable`,
+     * other bodies in the way (the target's own tile excepted, and the calm
+     * shopkeeper an ally trades places with), or null when none is found.
+     * Not checked against `canMoveTo`: the caller does that.
+     */
+    private static pathStep(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const pathWalkable = (pos: GridPosition) => {
+            if (!isWalkable(pos)) return false;
+            const occupant = context.getEntityAt(pos);
+            if (occupant && occupant.id !== entity.id) {
+                if (pos.x === target.x && pos.y === target.y) return true;
+                // An ally walks through the calm shopkeeper by trading places
+                return swapsPastShopkeeper(entity, occupant);
+            }
+            return true;
+        };
+        return DungeonPathfinder.getNextStep(entity.position, target, pathWalkable, movementWallBlocker(entity, context));
     }
 
     /**

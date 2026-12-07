@@ -18,7 +18,7 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
  * - **Guild seal** — top right, the rosette (`app-registered-seal`,
  *   glyph only). A different SHAPE from nothing, not a tint.
  * - **Party slot** — top left, a word chip (`LEAD`, `P1`), and ✨ beside it
- *   for a shiny.
+ *   for a shiny, then ★ for a favorite (starred at Chansey, schema v13).
  * - **Selected to set free** — a ✓ over the portrait and a dashed frame.
  * - **Cannot be set free** — an ⚓ over the portrait, for the story's two
  *   anchors while the adopter is choosing who to release.
@@ -53,13 +53,16 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
         } @else {
         <span class="art placeholder">?</span>
         }
-        @if (slot() || shiny()) {
+        @if (slot() || shiny() || favorite()) {
         <span class="corner top-left">
             @if (slot()) {
             <span class="slot">{{ slot() }}</span>
             }
             @if (shiny()) {
             <span class="shiny">✨</span>
+            }
+            @if (favorite()) {
+            <span class="favorite">★</span>
             }
         </span>
         }
@@ -153,6 +156,16 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
             }
 
+            /* Gold on a dark halo: the star sits on whatever the portrait
+               has in that corner, light or dark. */
+            .favorite {
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                color: var(--pmd-gold-bright);
+                text-shadow:
+                    0 0 1px #000,
+                    0 0 2px #000;
+            }
+
             .held {
                 font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold-bright);
@@ -215,6 +228,8 @@ export class PokemonIconComponent {
     readonly shiny = input(false);
     readonly held = input<PokemonIconHeld>('none');
     readonly registered = input(false);
+    /** Starred at Chansey (schema v13): a ★ in the top-left corner. */
+    readonly favorite = input(false);
     /** A party chip (`LEAD`, `P1`); empty for a Pokémon in the box. */
     readonly slot = input('');
     /** Marked to be set free (the register's select mode). */

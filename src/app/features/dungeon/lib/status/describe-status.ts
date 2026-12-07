@@ -280,10 +280,12 @@ function stageRows(stats: StatusSubjectStats): StatStageRow[] {
  * Spanish and in Japanese, and a `{{count}}` would force all three languages
  * through one shape none of them wants.
  *
- * The wording above 1 says "movement only" because that is what the engine
- * does: `TurnEngine.processSpeedSubRounds` runs the extra sub-rounds for
- * MOVES, not for attacks. A panel that promised two attacks a turn would be
- * the panel lying about the one number a player would plan around.
+ * The wording above 1 says each extra action can be anything, an attack
+ * included, because that is what the engine does since #5790 (Explorers of
+ * Sky's rule, owner 2026-12-06): `TurnEngine.runSpeedSubRound` gives a FULL
+ * action per sub-round. It said "movement only" while the sub-rounds were;
+ * a panel that promised otherwise would be lying about the one number a
+ * player would plan around.
  */
 const SPEED_RULE_KEY: Record<SpeedLevelName, string> = {
     half: 'story.status.speed.half',
@@ -357,9 +359,16 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
             ),
         );
     }
+    // A RATE, not an amount: at 1 the line says "EXP equal to the damage",
+    // because "+1 XP" read as one EXP a hit (#chat 2026-12-04).
     if (held?.xpFromDamage) {
         rows.push(
-            row('xp', logLine('story.status.item.xp', { amount: held.xpFromDamage })),
+            row(
+                'xp',
+                held.xpFromDamage === 1
+                    ? logLine('story.status.item.xp')
+                    : logLine('story.status.item.xp-times', { amount: held.xpFromDamage }),
+            ),
         );
     }
     for (const family of held?.revealsOnMap ?? []) {

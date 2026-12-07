@@ -48,6 +48,20 @@ interface Spoke {
 }
 
 /**
+ * Whether a key event is the wheel's `V`. `key` alone missed it for a player
+ * whose layout does not type a Latin letter there (Cyrillic, Greek, a
+ * Japanese IME's `Process`): their `V` arrives as `м`, `ω` or `Process`
+ * (#chat 2026-12-06). So a layout that types Latin letters is read by the
+ * letter it types (Dvorak's and AZERTY's `V` stay `V`), and any other is
+ * read by the key's place, `KeyV`, the key Phaser's own `keyCode` reads.
+ */
+export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
+    const key = e.key ?? '';
+    if (/^[a-z]$/i.test(key)) return key.toLowerCase() === 'v';
+    return e.code === 'KeyV';
+}
+
+/**
  * The emote wheel (doc 23 §11.2, W7b).
  *
  * **It is a listbox that happens to be drawn in a circle.** The radial
@@ -568,13 +582,13 @@ export class EmoteWheelComponent {
 
     /** `V` anywhere opens the ring; everything else is handled on the box. */
     private readonly onDocumentKeyDown = (e: KeyboardEvent): void => {
-        if (e.key.toLowerCase() !== 'v' || e.repeat) return;
+        if (!isEmoteKey(e) || e.repeat) return;
         if (this.isTypingTarget(e.target)) return;
         this.tryOpen();
     };
 
     private readonly onDocumentKeyUp = (e: KeyboardEvent): void => {
-        if (e.key.toLowerCase() === 'v' && this.open()) this.releaseHold();
+        if (isEmoteKey(e) && this.open()) this.releaseHold();
     };
 
     /**

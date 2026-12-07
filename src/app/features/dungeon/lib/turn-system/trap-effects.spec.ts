@@ -79,11 +79,18 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
             const dropped = inventory.shift();
             return dropped?.itemKey ?? null;
         },
-        convertRandomItem: (toItemKey: string) => {
-            const victim = inventory.find(i => i.itemKey !== toItemKey);
+        // One unit of the first eligible slot (the real store picks a random
+        // one; `grimy-trap.spec.ts` covers it over the real bag).
+        convertRandomItem: (toItemKey: string, canConvert: (itemKey: string) => boolean = () => true) => {
+            const victim = inventory.find(
+                i => i.itemKey !== toItemKey && i.count > 0 && canConvert(i.itemKey),
+            );
             if (!victim) return null;
-            inventory.splice(inventory.indexOf(victim), 1);
-            inventory.push({ itemKey: toItemKey, count: 1 });
+            victim.count -= 1;
+            if (victim.count === 0) inventory.splice(inventory.indexOf(victim), 1);
+            const pile = inventory.find(i => i.itemKey === toItemKey);
+            if (pile) pile.count += 1;
+            else inventory.push({ itemKey: toItemKey, count: 1 });
             return victim.itemKey;
         },
         // The Sticky Trap's roll spans the bag AND the stepper's held item
@@ -205,12 +212,63 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(hasStatus(victim, 'sleep')).toBe(true);
     });
 
-    it('Grimy turns a bag item into Grimy Food', () => {
-        const inventory = [{ itemKey: 'apple', count: 1 }];
+    it('Grimy turns a bag food item into Grimy Food', () => {
+        const inventory = [{ itemKey: 'apple_red', count: 1 }];
         const { handler, context, messages } = harness({ inventory });
         handler.applyTrapEffect(TrapType.Grimy, entity({ isPlayer: true }), context);
-        expect(inventory.map(i => i.itemKey)).toContain('grimy_food');
-        expect(messages.join(' ')).toMatch(/Grimy Food/);
+        expect(inventory.map(i => i.itemKey)).toEqual(['grimy_food']);
+        expect(messages.join(' ')).toMatch(/Apple turned into Grimy Food/);
+    });
+
+    it('Grimy never spoils a seed, berry, drink or orb (EoS: food only)', () => {
+        const inventory = [
+            { itemKey: 'oran_berry', count: 3 },
+            { itemKey: 'reviver_seed', count: 1 },
+            { itemKey: 'elixir', count: 2 },
+            { itemKey: 'escape_orb', count: 1 },
+        ];
+        const before = structuredClone(inventory);
+        const { handler, context, messages } = harness({ inventory });
+        handler.applyTrapEffect(TrapType.Grimy, entity({ isPlayer: true }), context);
+        expect(inventory).toEqual(before);
+        expect(messages.join(' ')).toMatch(/Nothing in the bag to spoil/);
+    });
+
+    it.each([
+        [0, 1],
+        [0.5, 2],
+        [0.99, 3],
+    ])(`Grimy spoils 1 to BALANCE.grimyTrapMaxItems food items (draw %s → %s)`, (draw, spoiled) => {
+        expect(BALANCE.grimyTrapMaxItems).toBe(3);
+        setGameplayRng(() => draw);
+        const inventory = [
+            { itemKey: 'apple_red', count: 5 },
+            { itemKey: 'oran_berry', count: 5 },
+        ];
+        const { handler, context, messages } = harness({ inventory });
+        handler.applyTrapEffect(TrapType.Grimy, entity({ isPlayer: true }), context);
+        expect(inventory).toEqual([
+            { itemKey: 'apple_red', count: 5 - spoiled },
+            { itemKey: 'oran_berry', count: 5 },
+            { itemKey: 'grimy_food', count: spoiled },
+        ]);
+        expect(messages.filter(m => /Grimy Food/.test(m))).toHaveLength(spoiled);
+    });
+
+    it('Grimy stops early when the bag runs out of food', () => {
+        setGameplayRng(() => 0.99); // rolls 3
+        const inventory = [
+            { itemKey: 'fire_gummi', count: 1 },
+            { itemKey: 'sitrus_berry', count: 2 },
+        ];
+        const { handler, context, messages } = harness({ inventory });
+        handler.applyTrapEffect(TrapType.Grimy, entity({ isPlayer: true }), context);
+        expect(inventory).toEqual([
+            { itemKey: 'sitrus_berry', count: 2 },
+            { itemKey: 'grimy_food', count: 1 },
+        ]);
+        expect(messages.join(' ')).toMatch(/Fire Gummi turned into Grimy Food/);
+        expect(messages.join(' ')).not.toMatch(/Nothing in the bag/);
     });
 
     it('Sticky sticks a bag item', () => {
@@ -406,6 +464,37 @@ describe('trap effects (doc 30 §1.2)', () => {
             expect(foe.heldItem).toBeNull();
             expect(store.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 1 }]);
             expect(messages.join(' ')).toMatch(/Rattata tripped and dropped/i);
+        });
+
+        /**
+         * #5850: the ally's hand is a roster slot, so its drop is announced
+         * the way a take is, or the roster hands the item back next floor
+         * while the copy lies on this one. A mob's hand and the leader's bag
+         * are not roster slots, and a Sticky Hold drop never happens.
+         */
+        it('announces an ally’s dropped held item as ITEM_TAKEN, and nobody else’s', () => {
+            const { handler, context } = harness({ inventory: [{ itemKey: 'apple', count: 1 }] });
+            const emit = vi.spyOn(EventBus, 'emit');
+            const takes = () => emit.mock.calls.filter(([event]) => event === AppEvents.ITEM_TAKEN);
+            try {
+                const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Bulbasaur' });
+                ally.heldItem = 'defense_scarf';
+                handler.applyTrapEffect(TrapType.Trip, ally, context);
+                expect(takes()).toEqual([
+                    [AppEvents.ITEM_TAKEN, { targetId: 'ally-1', itemKey: 'defense_scarf' }],
+                ]);
+
+                emit.mockClear();
+                const foe = entity({ id: 'enemy-1', speciesName: 'Rattata' });
+                foe.heldItem = 'oran_berry';
+                handler.applyTrapEffect(TrapType.Trip, foe, context);
+                handler.applyTrapEffect(TrapType.Trip, entity({ isPlayer: true }), context);
+                const emptyHanded = entity({ id: 'ally-2', isAlly: true });
+                handler.applyTrapEffect(TrapType.Trip, emptyHanded, context);
+                expect(takes()).toEqual([]);
+            } finally {
+                emit.mockRestore();
+            }
         });
 
         it('treats an ally like a mob — only the leader carries the bag', () => {

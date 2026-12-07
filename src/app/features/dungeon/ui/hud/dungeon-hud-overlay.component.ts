@@ -175,10 +175,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [attr.aria-label]="t('dungeon.hud.side.aria')">
                         <app-party-sidebar part="rail" />
                         <app-hud-divider />
-                        <app-dungeon-status-panel [compact]="sideCompact()" />
+                        <app-dungeon-status-panel [compact]="sideCompact()" (openMember)="onMemberRow($event)" />
                         @if (hasTeam()) {
                         <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" />
+                        <app-party-sidebar class="team-slot" part="team" (openMember)="onMemberRow($event)" />
                         }
                     </section>
                     <button
@@ -947,16 +947,38 @@ export class DungeonHudOverlayComponent {
 
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
     private slotReturn(slot: number): () => void {
+        return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
+    }
+
+    /**
+     * A row of the party panel was pressed (owner 2026-12-06): the leader's,
+     * an ally's card or an online teammate's. The ground menu opens that
+     * member's page, and as with a quick slot, backing out of it hands
+     * focus back to the row when the row held it in HUD focus mode.
+     */
+    protected onMemberRow(memberId: string): void {
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturn('party', button => button.matches('.member-hit') && button.dataset['memberId'] === memberId)
+            : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.openMemberFromHud(memberId, { returnFocus });
+    }
+
+    /**
+     * Focus back on the button of `group` that `match` picks, with focus
+     * mode on again as it was, when the floor is still up and the button is
+     * still shown. Looked up when it runs: the row may have been redrawn.
+     */
+    private focusReturn(group: HudFocusGroup, match: (button: HTMLElement) => boolean): () => void {
         const before = this.returnFocus;
         return () => {
             if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
-            const target = this.host.querySelector<HTMLElement>(
-                `[data-hud-group="items"] button[data-quick-slot="${slot + 1}"]`,
-            );
+            const buttons = this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`);
+            const target = Array.from(buttons).find(match);
             if (!target || target.closest('.folded')) return;
             this.returnFocus = before;
             this.store.setHudFocusActive(true);
-            this.focusGroup = 'items';
+            this.focusGroup = group;
             target.focus();
         };
     }

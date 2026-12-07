@@ -59,21 +59,21 @@ describe('grant space — routing per storage limit (doc 57)', () => {
         });
 
         it('sends a chair to home storage when Kangaskhan is full', () => {
-            const full = space([{ itemId: 'oran_berry', qty: 10 }]);
+            const full = space([{ itemId: 'power_band', qty: 10 }]);
             expect(grantDestination(full, CHAIR, 1)).toBe('storage');
-            expect(grantDestination(full, 'reviver_seed', 1)).toBeNull();
+            expect(grantDestination(full, 'tm_dig', 1)).toBeNull();
         });
 
-        it('turns a chair away when home storage is full, and still takes a berry', () => {
+        it('turns a chair away when home storage is full, and still takes a Power Band', () => {
             const full = space([{ itemId: CHAIR, qty: 3 }]);
             expect(grantDestination(full, CHAIR, 1)).toBeNull();
-            expect(grantDestination(full, 'oran_berry', 10)).toBe('storage');
-            expect(grantDestination(full, 'oran_berry', 11)).toBeNull();
+            expect(grantDestination(full, 'power_band', 10)).toBe('storage');
+            expect(grantDestination(full, 'power_band', 11)).toBeNull();
         });
 
         it('charges Gravelerocks by the stack: a partial stack has room at the limit', () => {
             const full = space([
-                { itemId: 'oran_berry', qty: 9 },
+                { itemId: 'power_band', qty: 9 },
                 { itemId: 'gravelerock', qty: 22 },
             ]);
             expect(storageUsed(full, 'kangaskhan')).toBe(10);
@@ -126,10 +126,10 @@ describe('grant space — routing per storage limit (doc 57)', () => {
     describe('storageShortfall', () => {
         it('names each limit\'s shortfall in its own unit, and 0 for a limit nothing needs', () => {
             const full = space([
-                { itemId: 'oran_berry', qty: 10 },
+                { itemId: 'power_band', qty: 10 },
                 { itemId: CHAIR, qty: 3 },
             ]);
-            expect(storageShortfall(full, [{ itemId: 'reviver_seed', qty: 4 }])).toEqual({
+            expect(storageShortfall(full, [{ itemId: 'tm_dig', qty: 4 }])).toEqual({
                 kangaskhan: 4,
                 home: 0,
                 materials: 0,
@@ -142,20 +142,20 @@ describe('grant space — routing per storage limit (doc 57)', () => {
             });
             expect(
                 storageShortfall(full, [
-                    { itemId: 'reviver_seed', qty: 1 },
+                    { itemId: 'tm_dig', qty: 1 },
                     { itemId: CHAIR, qty: 1 },
                 ]),
             ).toEqual({ kangaskhan: 1, home: 1, materials: 0 });
         });
 
         it('counts what the plan already placed in storage', () => {
-            // Room for 2 berries: the first arrival takes it, so the second
-            // (homeless) one needs 3 freed, not 1.
-            const roomy = space([{ itemId: 'oran_berry', qty: 8 }]);
+            // Room for 2 Power Bands: the first arrival takes it, so the
+            // second (homeless) one needs 3 freed, not 1.
+            const roomy = space([{ itemId: 'power_band', qty: 8 }]);
             expect(
                 storageShortfall(roomy, [
-                    { itemId: 'pecha_berry', qty: 2 },
-                    { itemId: 'reviver_seed', qty: 3 },
+                    { itemId: 'iron', qty: 2 },
+                    { itemId: 'tm_dig', qty: 3 },
                 ]),
             ).toEqual({ kangaskhan: 3, home: 0, materials: 0 });
         });

@@ -19,12 +19,15 @@ interface CachedSet {
 /**
  * api-time's short-lived TURN credentials (doc 52 §2.4): `GET
  * /pmd/turn-credentials` (`pmdGetTurnCredentials`) with the player's cookie
- * session, answered with the
+ * session, or with none for a signed-out player, who gets a short guest set
+ * (owner 2026-12-06; asked for only when a party room opens, never by
+ * `prefetch`), answered with the
  * `TurnCredentials` contract. The party room hands them to Trystero as its
  * `turnConfig`, so a pair that no direct route connects (two phones on
  * cellular, doc 52 §1) can still meet through the relay.
  *
- * TURN is an extra, never a gate, so nothing here rejects: signed out, a 503
+ * TURN is an extra, never a gate, so nothing here rejects: a 401 to a
+ * guest (an api-time from before guests got TURN), a 503
  * (`turn_unconfigured`, every deployment until the relay is applied), a body
  * the contract refuses, a network error or a timeout are all `null`, and the
  * caller joins STUN-only exactly as it did before TURN existed. Unlike
@@ -36,11 +39,18 @@ interface CachedSet {
  * that lands after the answer was `null` still reaches every `watch`er — so a
  * slow first fetch on a cold phone costs the room its TURN for a second, not
  * for its whole life. While somebody watches, a set is re-fetched at
- * `turnCredentialsRefreshFraction` of its TTL and handed to them.
+ * `turnCredentialsRefreshFraction` of its TTL and handed to them. A
+ * watched room with NO usable set (its join's fetch timed out or failed,
+ * or the old set expired with every refresh refused) keeps asking, on
+ * `turnCredentialsMissingRetryMs` and then every `turnCredentialsRetryMs`,
+ * so TURN is always the fallback a signed-in player's room ends up holding
+ * (Sentry PMD-ONLINE-1S, 2026-12-07). Signed out or `turn_unconfigured`, it
+ * asks nothing more: the answer would be the same.
  *
  * Every fetch, the join's, a prefetch's and each refresh's, ends in one
  * `turn-creds` entry in the multiplayer event log (doc 52 §4): `ok
- * ttl=3600`, `unconfigured`, `signed-out`, `timeout` or `error`. A set served
+ * ttl=3600` (`ok ttl=900 guest` signed out), `unconfigured`, `signed-out`,
+ * `timeout` or `error`. A set served
  * from the cache is no fetch and logs nothing.
  */
 @Injectable({ providedIn: 'root' })
@@ -54,6 +64,10 @@ export class TurnCredentialsService {
     private inFlight: Promise<TurnCredentials | null> | null = null;
     private readonly listeners = new Set<(credentials: TurnCredentials) => void>();
     private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    /** How the last fetch failed, null after a success: whether asking again can help. */
+    private lastFailure: MpTurnFetchOutcome | null = null;
+    /** Retries spent since the room last held a usable set (`turnCredentialsMissingRetryMs`). */
+    private missingRetries = 0;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.disarmRefresh());
@@ -89,8 +103,10 @@ export class TurnCredentialsService {
      * was the one used).
      *
      * Does nothing while a cached set is short of its refresh point, and
-     * nothing at all while signed out — no request and no `signed-out`
-     * entry, which the join's own `current()` still logs exactly as before.
+     * nothing at all while signed out — no request and no entry. A guest's
+     * set is asked for only by the join's own `current()`: the owner's
+     * condition (2026-12-06) is that a guest is issued one only when a party
+     * connection is actually being set up, not when a dialog opens.
      * Shares the in-flight request with any `current()` or refresh, never
      * rejects, and never arms the refresh timer: that stays `watch()`'s.
      */
@@ -128,7 +144,10 @@ export class TurnCredentialsService {
         this.armRefresh();
         return () => {
             this.listeners.delete(listener);
-            if (this.listeners.size === 0) this.disarmRefresh();
+            if (this.listeners.size > 0) return;
+            this.disarmRefresh();
+            // The next room starts the missing-set schedule from its start.
+            this.missingRetries = 0;
         };
     }
 
@@ -146,33 +165,47 @@ export class TurnCredentialsService {
 
     private async fetchOnce(): Promise<TurnCredentials | null> {
         const fail = (outcome: MpTurnFetchOutcome): null => {
+            this.lastFailure = outcome;
             this.eventLog.turnCredentials(outcome);
+            // A room watching with no usable set asks again (a join's fetch
+            // that failed after the room opened lands here). While an old
+            // set still works, `refresh` owns the retry.
+            if (!this.stillValid()) this.armRefresh();
             return null;
         };
+        let signedIn: boolean;
         try {
-            if (!this.auth.isSignedIn()) return fail('signed-out');
+            signedIn = this.auth.isSignedIn();
         } catch {
             // An auth service that could not be asked: STUN-only too.
             return fail('error');
         }
+        // A guest asks too (owner 2026-12-06): api-time answers a caller with
+        // no session a short set named by its address. Sent with no session,
+        // so a refusal is not answered with a renewal there is none to make.
         const answer = await pmdRoute(pmdWorld.pmdGetTurnCredentials, {}, {
             http: this.http,
             schema: TurnCredentialsSchema,
             timeoutMs: BALANCE.turnCredentialsFetchTimeoutMs,
-            session: this.auth,
+            ...(signedIn ? { session: this.auth } : {}),
         });
         if (!answer.ok) {
             // Offline, too slow, or a body that is not JSON: STUN-only, as
             // before TURN existed.
             if (answer.refusal === 'timeout') return fail('timeout');
+            // An api-time from before guests got TURN refuses one 401: the
+            // same answer every time, so it is never asked again.
+            if (!signedIn && answer.status === 401) return fail('signed-out');
             return fail(answer.status === 503 && isUnconfigured(answer.body) ? 'unconfigured' : 'error');
         }
-        this.eventLog.turnCredentials(`ok ttl=${answer.data.ttlSeconds}`);
+        this.eventLog.turnCredentials(`ok ttl=${answer.data.ttlSeconds}${signedIn ? '' : ' guest'}`);
         this.store(answer.data);
         return answer.data;
     }
 
     private store(credentials: TurnCredentials): void {
+        this.lastFailure = null;
+        this.missingRetries = 0;
         const now = Date.now();
         const ttlMs = credentials.ttlSeconds * 1000;
         this.cached = {
@@ -186,12 +219,28 @@ export class TurnCredentialsService {
     }
 
     private armRefresh(): void {
-        if (this.refreshTimer !== undefined || this.listeners.size === 0 || !this.cached) return;
-        const delay = Math.max(0, this.cached.refreshAt - Date.now());
+        if (this.refreshTimer !== undefined || this.listeners.size === 0) return;
+        const delay = this.stillValid() && this.cached
+            ? Math.max(0, this.cached.refreshAt - Date.now())
+            : this.missingSetDelay();
+        if (delay === null) return;
         this.refreshTimer = setTimeout(() => {
             this.refreshTimer = undefined;
             void this.refresh();
         }, delay);
+    }
+
+    /**
+     * No usable set to hand a watcher: when to ask again, or null when
+     * asking cannot help (signed out, an unconfigured deployment, or no
+     * fetch has failed yet: the join's own is still out, and its answer
+     * reaches the watchers either way).
+     */
+    private missingSetDelay(): number | null {
+        if (this.lastFailure !== 'timeout' && this.lastFailure !== 'error') return null;
+        const delay = BALANCE.turnCredentialsMissingRetryMs[this.missingRetries] ?? BALANCE.turnCredentialsRetryMs;
+        this.missingRetries += 1;
+        return delay;
     }
 
     private disarmRefresh(): void {
@@ -201,12 +250,16 @@ export class TurnCredentialsService {
 
     /**
      * A successful fetch re-arms through `store`. A failed one tries again
-     * every `turnCredentialsRetryMs` while the old set still works, and then
-     * gives up: the next join asks for itself.
+     * every `turnCredentialsRetryMs` while the old set still works; once
+     * there is none, on the missing-set schedule (`missingSetDelay`).
      */
     private async refresh(): Promise<void> {
         if (await this.fetchShared()) return;
-        if (this.listeners.size === 0 || this.refreshTimer !== undefined || !this.stillValid()) return;
+        if (this.listeners.size === 0 || this.refreshTimer !== undefined) return;
+        if (!this.stillValid()) {
+            this.armRefresh();
+            return;
+        }
         this.refreshTimer = setTimeout(() => {
             this.refreshTimer = undefined;
             void this.refresh();

@@ -163,6 +163,12 @@ describe('describeStatus — held item', () => {
         });
     });
 
+    it("words the Joy Ribbon's EXP as equal to the damage, never as '+1 XP' (#chat 2026-12-04)", () => {
+        expect(getItemDef('joy_ribbon')!.held!.xpFromDamage).toBe(1);
+        const row = only(describeStatus(subject({ heldItem: 'joy_ribbon' })), 'item');
+        expect(row.effect).toEqual({ key: 'story.status.item.xp' });
+    });
+
     it('gives a status band ONE row per status it blocks', () => {
         const blocked = getItemDef('pecha_scarf')!.held!.immuneStatuses!;
         const rows = describeStatus(subject({ heldItem: 'pecha_scarf' })).modifiers.filter(

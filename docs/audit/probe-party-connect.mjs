@@ -482,7 +482,9 @@ const diagSource = strip('src/app/features/multiplayer/lib/connection-diagnostic
 const balanceSource = strip('src/app/shared/config/balance.config.ts');
 const observerSource = strip('src/app/features/multiplayer/lib/observed-peer-connection.ts')
     .replace(/from '\.\/connection-diagnostics'/, "from '/diag.js'")
-    .replace(/from '\.\.\/\.\.\/config\/balance\.config'/, "from '/balance.js'");
+    // Any depth: the feature folders moved it (src/app/shared/config since
+    // the restructure), and a stale path left the page never ready.
+    .replace(/from '(?:\.\.\/)+(?:shared\/)?config\/balance\.config'/, "from '/balance.js'");
 const SCRIPTS = { '/diag.js': diagSource, '/balance.js': balanceSource, '/observer.js': observerSource };
 
 const server = createServer((req, res) => {
