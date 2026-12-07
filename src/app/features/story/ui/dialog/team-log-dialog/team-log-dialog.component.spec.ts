@@ -59,7 +59,22 @@ function recordsStub(garden: PmdGardenRecord = emptyGardenRecord()) {
 /** The Story page's rows (doc 68 §3.6), as the director would hand them over. */
 const JOURNAL: StoryJournalRow[] = [
     { id: 'act1', nameKey: 'story.campaign.act1.name', status: 'complete', done: 8, total: 8 },
-    { id: 'act2', nameKey: 'story.campaign.act2.name', status: 'in-progress', done: 3, total: 20 },
+    {
+        id: 'act2',
+        nameKey: 'story.campaign.act2.name',
+        status: 'in-progress',
+        done: 3,
+        total: 20,
+        next: { key: 'story.square.log.story.next.boss-again', dungeonId: 'wish-cave' },
+    },
+    {
+        id: 'act3',
+        nameKey: 'story.campaign.act3.name',
+        status: 'locked',
+        done: 0,
+        total: 30,
+        unlock: { key: 'story.square.log.story.unlock.after', campaignNameKey: 'story.campaign.act2.name' },
+    },
 ];
 
 const dialogOpen = vi.fn();
@@ -159,6 +174,23 @@ describe('TeamLogDialogComponent', () => {
         expect(rows[1].querySelector('.feature-keeper')?.textContent)
             .toMatch(new RegExp(enText('story.square.log.story.progress').replace(/\{\{\w+\}\}/g, '\\d+')));
         expect(rows[0].querySelector('.feature-keeper')).toBeNull();
+    });
+
+    it('the Story tab says where the next scene waits, and what opens a locked act (dec7)', async () => {
+        const { fixture, el } = await render([]);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const rows = el.querySelectorAll('.feature-row');
+        // The dungeon's name and the act's name are resolved in the line.
+        const next = rows[1].querySelector('[data-team-log-next]')?.textContent ?? '';
+        expect(next).toContain(enText('dungeon.name.wish-cave'));
+        expect(next).not.toContain('{{');
+        expect(rows[1].querySelector('[data-team-log-unlock]')).toBeNull();
+        const unlock = rows[2].querySelector('[data-team-log-unlock]')?.textContent ?? '';
+        expect(unlock).toContain(enText('story.campaign.act2.name'));
+        expect(unlock).not.toContain('{{');
+        expect(rows[2].textContent).toContain(enText('story.square.log.story.state.locked'));
+        expect(rows[0].querySelector('[data-team-log-next], [data-team-log-unlock]')).toBeNull();
     });
 
     it('the Town tab reprints overheard chatter as text (the a11y copy)', async () => {

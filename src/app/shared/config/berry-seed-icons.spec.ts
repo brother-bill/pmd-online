@@ -17,15 +17,17 @@ import { itemIconChain } from '../lib/items/item-icon';
  *   - **own**: the picture is this row's alone among berries and seeds.
  *     For a berry it is the sprite of its own name. For a seed it is PMDO's
  *     assignment, or a sprite nothing else on this shelf wears.
- *   - **stand-in**: a berry the dump draws no sprite for, wearing another
- *     berry's (Pecha wears Payapa). The registry's header calls it
- *     color-matched.
  *   - **shared**: a seed wearing another seed's sprite, so the bag shows
  *     two seeds as one picture (Sleep, Doom and Blinker are one dark-blue
  *     seed). PMDO shares some of these too, but a player cannot tell them
  *     apart at a glance.
  *   - **herb**: a seed wearing one of the dump's `Herb_*` leaves, which are
  *     PMDO's White, Mental and Power Herb, not seeds.
+ *
+ * Pecha, Cheri, Chesto, Rawst and Aspear were the order's rows 1 to 5,
+ * berries the dump draws no sprite for, wearing another berry's. Their own
+ * icons were made with PixelLab in the style of `Berry_Oran` and published on
+ * 2026-12-07, so every berry is `own` now.
  *
  * The bag, the shops and the dungeon floor all draw this one sprite: none of
  * these rows has `objects/` art ahead of it in `itemIconChain`, and the
@@ -36,7 +38,7 @@ import { itemIconChain } from '../lib/items/item-icon';
  * spec fails on that row, and the fix is the new texture here with
  * `verdict: 'own'` and no `order`.
  */
-type Verdict = 'own' | 'stand-in' | 'shared' | 'herb';
+type Verdict = 'own' | 'shared' | 'herb';
 
 interface IconAuditRow {
     texture: string;
@@ -50,11 +52,11 @@ const AUDIT: Record<string, IconAuditRow> = {
     sitrus_berry: { texture: 'Berry_Sitrus.None', verdict: 'own' },
     lum_berry: { texture: 'Berry_Lum.None', verdict: 'own' },
     leppa_berry: { texture: 'Berry_Leppa.None', verdict: 'own' },
-    pecha_berry: { texture: 'Berry_Payapa.None', verdict: 'stand-in', order: 1 },
-    cheri_berry: { texture: 'Berry_Chople.None', verdict: 'stand-in', order: 2 },
-    chesto_berry: { texture: 'Berry_Ganlon.None', verdict: 'stand-in', order: 3 },
-    rawst_berry: { texture: 'Berry_Rindo.None', verdict: 'stand-in', order: 4 },
-    aspear_berry: { texture: 'Berry_Charti.None', verdict: 'stand-in', order: 5 },
+    pecha_berry: { texture: 'Berry_Pecha.None', verdict: 'own' },
+    cheri_berry: { texture: 'Berry_Cheri.None', verdict: 'own' },
+    chesto_berry: { texture: 'Berry_Chesto.None', verdict: 'own' },
+    rawst_berry: { texture: 'Berry_Rawst.None', verdict: 'own' },
+    aspear_berry: { texture: 'Berry_Aspear.None', verdict: 'own' },
 
     reviver_seed: { texture: 'Seed_Yellow.None', verdict: 'own' },
     blast_seed: { texture: 'Seed_Red.None', verdict: 'own' },
@@ -107,9 +109,6 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
         for (const [id, row] of rows) {
             const def = ITEM_REGISTRY[id];
             const facts = { id, verdict: row.verdict, texture: row.texture };
-            if (row.verdict === 'stand-in') {
-                expect({ ...facts, ok: def.category === 'berry' && row.texture.startsWith('Berry_') && row.texture !== ownBerrySprite(def.name) && !ownTextures.has(row.texture) }).toEqual({ ...facts, ok: true });
-            }
             if (row.verdict === 'shared') {
                 expect({ ...facts, ok: def.category === 'seed' && ownTextures.has(row.texture) }).toEqual({ ...facts, ok: true });
             }
@@ -122,6 +121,11 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
     it('numbers every bad row once in the art order, and no own row', () => {
         const bad = rows.filter(([, r]) => r.verdict !== 'own');
         expect(rows.filter(([, r]) => r.verdict === 'own' && r.order !== undefined)).toEqual([]);
-        expect(bad.map(([, r]) => r.order).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(bad.map((_, i) => i + 1));
+        // A row keeps the order file's number after the rows ahead of it land
+        // (Pecha to Aspear, 1 to 5, on 2026-12-07), so the numbers left have
+        // gaps; each is still a row of its own.
+        const orders = bad.map(([, r]) => r.order);
+        expect(orders.filter(n => !Number.isInteger(n) || (n ?? 0) < 1)).toEqual([]);
+        expect(new Set(orders).size).toBe(orders.length);
     });
 });

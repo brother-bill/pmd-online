@@ -76,7 +76,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: {
-            endReason: () => endReason, inventory: () => [], floorNumber: () => 99,
+            endReason: () => endReason, endCause: () => null, inventory: () => [], floorNumber: () => 99,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [], endDungeon: vi.fn(), cleanseStickyItems: () => 0,
         },
         grants: { grant: vi.fn(async () => undefined) },

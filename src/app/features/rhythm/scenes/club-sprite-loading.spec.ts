@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
+import { EnterClaimService } from '../../../core/services/input/enter-claim.service';
 import { HubWorldPlayer } from '../../../core/scenes/hub-props/HubWorldPlayer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
@@ -81,6 +82,7 @@ async function stage(initial: string[] = ['Idle', 'Dance', 'Sit']) {
         ghostMirrorSources: new Map(), accessoryIds: [], cones: [],
         scene: { isActive: () => true },
         rhythm: { active: () => false, closeDiscovery: vi.fn() },
+        enterClaim: new EnterClaimService(),
         nameplate: vi.fn(), playDance: vi.fn(),
     });
     Object.assign(fake.scene.add, {

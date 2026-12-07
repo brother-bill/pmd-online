@@ -108,11 +108,15 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
     });
     const fixture = TestBed.createComponent(DungeonStatusPanelComponent);
     fixture.componentRef.setInput('compact', compact);
+    const opened: string[] = [];
+    fixture.componentInstance.openMember.subscribe(id => opened.push(id));
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const all = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)];
     return {
         host,
+        fixture,
+        opened,
         chips: () => all('.status-chip'),
         weatherChip: () => host.querySelector<HTMLElement>('.weather-chip'),
         capTags: () => all('.cap-tag'),
@@ -226,5 +230,36 @@ describe('the HUD level of a first-clear-capped leader (doc 02 §3.1)', () => {
 
     it('draws no tag on an uncapped leader', () => {
         expect(render([]).capTags()).toEqual([]);
+    });
+});
+
+/**
+ * The leader's row is a button (owner 2026-12-06): a click, a tap, or Enter /
+ * Space / Ⓐ on it in HUD focus mode asks for the leader's page of the ground
+ * menu. One ngx-ui button over the row, named in words, in both layouts.
+ */
+describe('the leader’s row opens the leader’s menu (owner 2026-12-06)', () => {
+    const wrap = (w: string) => `«${w}»`;
+
+    for (const compact of [false, true]) {
+        it(`is one named libGameBtn over the row that emits the leader's id${compact ? ' (compact)' : ''}`, () => {
+            const hud = render([], { wrap, compact });
+            const hits = hud.block().querySelectorAll<HTMLButtonElement>('button.member-hit');
+            expect(hits).toHaveLength(1);
+            const [hit] = hits;
+            expect(hit.classList).toContain('lib-game-btn');
+            expect(hit.type).toBe('button');
+            expect(hit.getAttribute('aria-label')).toBe("«Open Charmander's menu»");
+            expect(hit.dataset['memberId']).toBe('player');
+            hit.click();
+            expect(hud.opened).toEqual(['player']);
+        });
+    }
+
+    it('a mouse press never parks focus on it (mousedown is cancelled, as on every HUD button)', () => {
+        const hud = render([]);
+        const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        hud.host.querySelector('button.member-hit')!.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(true);
     });
 });

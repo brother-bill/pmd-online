@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { entityName } from '../../lib/turn-system/log-ref';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -31,16 +32,33 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
  * meter is `role="img"` with one spoken reading, and the row is a region
  * named "{{name}}, you". The element keeps its old name so imports, specs
  * and the cover measure keep theirs.
+ *
+ * The whole row is a button (owner 2026-12-06): it opens the leader's page
+ * of the ground menu (`openMember`, which the overlay hands to
+ * `DungeonGroundMenuComponent.openMemberFromHud`), as the teammates' cards
+ * open theirs.
  */
 @Component({
     selector: 'app-dungeon-status-panel',
     standalone: true,
-    imports: [DungeonHudMeterComponent, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
+    imports: [LibGameButtonDirective, DungeonHudMeterComponent, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.compact]': 'compact()' },
     template: `
         <section class="leader-block" [attr.aria-label]="t('dungeon.hud.leader.aria', { name: name() })">
             @if (player(); as leader) {
+            <!-- The row's own button, over all of it: the leader's page of
+                 the ground menu (Status, Take). mousedown is cancelled, as
+                 on every HUD button, so a click never parks focus here. -->
+            <button
+                type="button"
+                libGameBtn
+                variant="ghost"
+                class="member-hit"
+                [attr.data-member-id]="leader.id"
+                [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: name() })"
+                (mousedown)="$event.preventDefault()"
+                (click)="openMember.emit(leader.id)"></button>
             <app-dungeon-hud-portrait
                 class="face"
                 [species]="leader.speciesName"
@@ -81,10 +99,15 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             }
 
             .leader-block {
+                position: relative;
                 display: flex;
                 align-items: flex-start;
                 gap: chrome.$member-gap;
                 min-width: 0;
+            }
+
+            .member-hit {
+                @include chrome.member-hit;
             }
 
             /* The leader's face: the panel's biggest, in the gold frame */
@@ -148,6 +171,11 @@ export class DungeonStatusPanelComponent {
 
     /** The party panel is collapsed to its compact column. */
     readonly compact = input(false);
+    /**
+     * The row was pressed (a click, a tap, or Enter / Space / Ⓐ in HUD
+     * focus mode): the leader's id, for the ground menu's member page.
+     */
+    readonly openMember = output<string>();
     private readonly trans = inject(TranslationService);
 
     protected t(key: string, params?: object): string {

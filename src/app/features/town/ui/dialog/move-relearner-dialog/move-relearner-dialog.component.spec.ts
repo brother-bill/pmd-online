@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { vi } from 'vitest';
 
@@ -8,7 +9,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
-import { enText } from '../../../../../../testing/en-pack';
+import { EN_PACK, enText } from '../../../../../../testing/en-pack';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -94,6 +95,7 @@ interface Internals {
         option: { label: string; value?: string; disabled?: boolean };
     }): void;
     goBack(): void;
+    activeIndex: { set(index: number): void };
 }
 
 /** Let every already-queued promise continuation run before asserting. */
@@ -103,12 +105,18 @@ function flushMicrotasks(): Promise<void> {
 
 async function open(save: ReturnType<typeof makeSave>) {
     TestBed.configureTestingModule({
+        // The details panel (`app-move-details`) reads its words through the
+        // translate pipe, so the real pack goes there too.
+        imports: [TranslateModule.forRoot()],
         providers: [
             { provide: SaveService, useValue: save },
             { provide: TranslationService, useValue: transStub },
             { provide: DialogRef, useValue: { close: vi.fn() } },
         ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN_PACK as Record<string, string>);
+    translate.use('en');
     const fixture = TestBed.createComponent(MoveRelearnerDialogComponent);
     fixture.detectChanges();
     // The constructor's profile/roster read is a microtask.
@@ -119,6 +127,17 @@ async function open(save: ReturnType<typeof makeSave>) {
         fixture,
         component,
         /** Confirm the row carrying `value`, the way the menu's output does. */
+        /** Pick a move off the stock and pay on the confirm page. */
+        async buy(move: string) {
+            await this.pick(move);
+            await this.pick('teach');
+        },
+        /** The move the details panel is showing, or null with no panel. */
+        shownMove(): string | null {
+            fixture.detectChanges();
+            const root = fixture.nativeElement as HTMLElement;
+            return root.querySelector('.details app-move-details')?.getAttribute('data-move') ?? null;
+        },
         async pick(value: string) {
             const option = component.options().find(row => row.value === value);
             if (!option) throw new Error(`no option '${value}' on step ${component.step()}`);
@@ -186,7 +205,7 @@ describe('the relearn page', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('relearn');
-        await ui.pick('Ember');
+        await ui.buy('Ember');
 
         expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
         expect(save.patches).toHaveLength(1);
@@ -225,7 +244,7 @@ describe('the relearn page', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('relearn');
-        await ui.pick('Ember');
+        await ui.buy('Ember');
 
         expect(ui.component.step()).toBe('forget');
         // Nothing is charged until the swap is answered.
@@ -240,7 +259,9 @@ describe('the relearn page', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('relearn');
-        await ui.pick('Ember');
+        await ui.buy('Ember');
+        ui.component.goBack();
+        expect(ui.component.step()).toBe('confirm');
         ui.component.goBack();
 
         expect(ui.component.step()).toBe('move');
@@ -260,7 +281,7 @@ describe('the relearn page', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('relearn');
-        await ui.pick('Ember');
+        await ui.buy('Ember');
         await ui.pick('Smokescreen');
 
         expect(save.patches[0].patch.moves).toEqual([
@@ -292,7 +313,7 @@ describe('the relearn page', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('relearn');
-        await ui.pick('Ember');
+        await ui.buy('Ember');
         await ui.pick('Dragon Rage');
 
         // The three-move chain over slots 0–2 survives the swap in slot 3,
@@ -325,7 +346,7 @@ describe('the egg page', () => {
         await ui.pick('egg');
         const stock = ui.component.options().map(option => option.value);
         expect(stock.length).toBeGreaterThan(0);
-        await ui.pick(stock[0]!);
+        await ui.buy(stock[0]!);
 
         expect(save.state.money).toBe(10_000 - BALANCE.eggMoveCost);
         expect(save.patches[0].patch.moves).toContain(stock[0]);
@@ -349,5 +370,96 @@ describe('the egg page', () => {
 
         expect(evolvedStock).toEqual(base.component.options().map(option => option.value));
         expect(evolvedStock.length).toBeGreaterThan(0);
+    });
+});
+
+describe('what a move does, before it is paid for (Discord pass dec7)', () => {
+    it('shows the details of the move under the cursor on the stock', async () => {
+        const ui = await open(makeSave());
+        expect(ui.shownMove()).toBeNull();
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const stock = ui.component.options().map(option => option.value!);
+        expect(ui.shownMove()).toBe(stock[0]);
+        const ember = stock.indexOf('Ember');
+        ui.component.activeIndex.set(ember);
+        expect(ui.shownMove()).toBe('Ember');
+
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const panel = root.querySelector<HTMLElement>('.details')!;
+        expect(panel.getAttribute('aria-live')).toBe('polite');
+        // Type, power, PP, range and the effect, in the player's words.
+        const field = (name: string) => panel.querySelector(`[data-field="${name}"]`)?.textContent ?? '';
+        expect(field('type')).toContain('Fire');
+        expect(field('power')).toMatch(/\d/);
+        expect(field('pp')).toMatch(/\d/);
+        expect(field('range')).toContain(enText('story.moveDetails.label.range'));
+        expect(field('description').length).toBeGreaterThan(0);
+    });
+
+    it('a known move can still be read', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Scratch', 'Ember'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        const index = ui.component.options().findIndex(option => option.value === 'Ember');
+        ui.component.activeIndex.set(index);
+
+        expect(ui.shownMove()).toBe('Ember');
+    });
+
+    it('picking a move charges nothing: it asks, under that move\'s details', async () => {
+        const save = makeSave({ money: 10_000 });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+
+        expect(ui.component.step()).toBe('confirm');
+        expect(ui.shownMove()).toBe('Ember');
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toHaveLength(0);
+        expect(ui.component.options().map(option => option.label)).toEqual([
+            enText('story.relearner.confirm.teach').replace('{{cost}}', String(BALANCE.relearnCost)),
+            enText('story.relearner.confirm.other'),
+        ]);
+    });
+
+    it('Choose another goes back to the stock, on the move it was reading, for free', async () => {
+        const save = makeSave();
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        await ui.pick('other');
+
+        expect(ui.component.step()).toBe('move');
+        expect(ui.shownMove()).toBe('Ember');
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toHaveLength(0);
+    });
+
+    it('the keep-4 page shows the details of the move it would forget', async () => {
+        const ui = await open(
+            makeSave({ roster: [member({ moves: ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'] })] }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.buy('Ember');
+
+        expect(ui.component.step()).toBe('forget');
+        expect(ui.shownMove()).toBe('Scratch');
+        ui.component.activeIndex.set(1);
+        expect(ui.shownMove()).toBe('Growl');
+    });
+});
+
+describe('the list owns the arrows', () => {
+    it('is the dialog\'s arrow owner, with the menu\'s own pad actions off (one press, one move)', async () => {
+        const ui = await open(makeSave());
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const owner = root.querySelector('[data-pmd-arrow-owner]');
+        expect(owner).not.toBeNull();
+        expect(owner!.querySelector('lib-game-menu')).not.toBeNull();
     });
 });

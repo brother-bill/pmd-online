@@ -32,7 +32,10 @@ of their own name. Reviver (yellow), Blast (red), Sleep (dark blue), Warp
 (green) and Joy (white) Seed wear PMDO's own sprite. Stun (brown) and Heal
 (blue) Seed are not in PMDO, but nothing else on the shelf wears theirs.
 
-**Bad (15):**
+**Bad (15):** rows 1 to 5 are done. The operator made the five berries with
+PixelLab (style ref `Berry_Oran`, the look approved by the owner) and published
+them on 2026-12-07, and the registry wears them the same day. Rows 6 to 15
+are still open.
 
 | # | Item | Wears today | What is wrong |
 |---|---|---|---|
@@ -72,11 +75,11 @@ from one seed to another. Each one needs a new 16×16 icon.
 
 | # | Id | Style ref | What to draw |
 |---|---|---|---|
-| 1 | `item/Berry_Pecha.None.png` | `Berry_Oran` | A soft pink, heart-shaped berry with two small green leaves at the top |
-| 2 | `item/Berry_Cheri.None.png` | `Berry_Oran` | Two small round red berries hanging from one forked green stem |
-| 3 | `item/Berry_Chesto.None.png` | `Berry_Oran` | A hard, round, dark blue-purple berry with a short green leaf cap |
-| 4 | `item/Berry_Rawst.None.png` | `Berry_Oran` | A pale teal-green berry with long, curling leaves flaring from its top |
-| 5 | `item/Berry_Aspear.None.png` | `Berry_Oran` | A yellow, pear-shaped berry with a hard skin and a short stem |
+| 1 | `item/Berry_Pecha.None.png` | `Berry_Oran` | **Published 2026-12-07.** A soft pink, heart-shaped berry with two small green leaves at the top |
+| 2 | `item/Berry_Cheri.None.png` | `Berry_Oran` | **Published 2026-12-07.** Two small round red berries hanging from one forked green stem |
+| 3 | `item/Berry_Chesto.None.png` | `Berry_Oran` | **Published 2026-12-07.** A hard, round, dark blue-purple berry with a short green leaf cap |
+| 4 | `item/Berry_Rawst.None.png` | `Berry_Oran` | **Published 2026-12-07.** A pale teal-green berry with long, curling leaves flaring from its top |
+| 5 | `item/Berry_Aspear.None.png` | `Berry_Oran` | **Published 2026-12-07.** A yellow, pear-shaped berry with a hard skin and a short stem |
 | 6 | `item/Seed_Doom.None.png` | `Seed_Red` | The seed in charcoal black with a dull purple shine |
 | 7 | `item/Seed_Blinker.None.png` | `Seed_Red` | The seed in pale gray |
 | 8 | `item/Seed_Eyedrop.None.png` | `Seed_Red` | The seed in bright cyan, clearly lighter than `Seed_Blue` |
