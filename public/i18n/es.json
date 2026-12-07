@@ -15833,12 +15833,12 @@
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
             "need-special-item": "Necesitas un objeto especial para esa evolución.",
-            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto. Un objeto o un Lazo que lleve el Pokémon cuenta como uno de la bolsa.",
             "need-item-line": "→ {{into}} necesita:",
             "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
             "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
             "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
-            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-none": "(no tienes ninguno)",
             "have-bag": "({{count}} en la bolsa)",
             "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
             "where": "Dónde conseguirlo:",
@@ -15851,7 +15851,10 @@
                 "counter": "La Tienda de Kecleon del pueblo, algunos días",
                 "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
                 "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
-            }
+            },
+            "cost-held": "({{item}} que lleva)",
+            "have-held": "(lleva uno)",
+            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -16087,7 +16090,10 @@
                 "tm": "¿Quién aprende {{move}}? Un Pokémon que ya sabe cuatro movimientos olvida uno."
             },
             "fact": {
-                "iq": "CI {{iq}}, +{{gain}}"
+                "iq": "CI {{iq}}, +{{gain}}",
+                "evolves": "con él, evoluciona a {{into}} en el Manantial Luminoso",
+                "evolves_iq": "con él, evoluciona a {{into}} en el Manantial Luminoso cuando su CI llegue a {{need}} (ahora {{iq}})",
+                "not_its_item": "no evoluciona con él (su evolución pide: {{items}})"
             },
             "done": {
                 "learned": "¡{{name}} aprendió {{move}}!",
