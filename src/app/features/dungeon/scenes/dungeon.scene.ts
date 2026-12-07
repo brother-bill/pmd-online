@@ -12,7 +12,7 @@ import {
     tutorialFloorProperties,
     type TutorialFloorPlan,
 } from '../lib/tutorial/tutorial-floor';
-import { TutorialCoach, tipFocus, tutorialTipLine } from '../lib/tutorial/tutorial-coach';
+import { TutorialCoach, tipFocus, tutorialTipLine, type TipSprintBinding } from '../lib/tutorial/tutorial-coach';
 import type { TipFocus, TutorialSnapshot } from '../lib/tutorial/tutorial-coach';
 import { spotBody, TutorialTipStaging } from './tutorial-tip-staging';
 import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
@@ -7538,12 +7538,14 @@ export class DungeonScene extends BaseScene {
                 if (!live()) return;
             }
             // The device is read as the line opens, so it names what is in the player's hands now.
-            // The wait tip names the player's own Sprint binding, remapped or not.
-            const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
-            const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily(), {
-                key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
-                button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
-            });
+            // The wait tip names the player's own Sprint binding, remapped or
+            // not; no other tip reads it.
+            const { key, params } = tutorialTipLine(
+                tip,
+                this.inputDevice.device(),
+                this.inputDevice.padFamily(),
+                tip === 'wait' ? this.sprintBindingForTip() : {},
+            );
             const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
@@ -11703,6 +11705,15 @@ export class DungeonScene extends BaseScene {
         return animationsForMoves(
             this.carryOver?.moves ?? this.playerAdapter?.moves ?? this.leaderEntry?.moves,
         );
+    }
+
+    /** The player's Sprint binding as the tutorial's wait tip names it (`TipSprintBinding`). */
+    private sprintBindingForTip(): TipSprintBinding {
+        const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
+        return {
+            key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
+            button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
+        };
     }
 
     /**
