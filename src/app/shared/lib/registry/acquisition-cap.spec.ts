@@ -101,11 +101,13 @@ describe('roster cap coverage (doc 28 §4)', () => {
 
     it('files the quiz starter and the partner with the register', () => {
         const quiz = read(QUIZ_SCENE);
-        // The mint names the starter's OWN nature, and a starter its nature
-        // does not suit (a free pick, #2171) is not filed: the register
-        // would refuse it (player report 2026-12-02).
-        expect(quiz).toContain("register(starter, 'quiz', { nature: starter.quizNature })");
-        expect(quiz).toContain('if (!starter.quizNature) return;');
+        // The mint names the starter's OWN nature when it has one, and a free
+        // pick outside the pair (#2171) is filed all the same, with no nature:
+        // the register picks one that suits it (#5850, `starterMintNatures`).
+        expect(quiz).toContain(
+            "register(starter, 'quiz', starter.quizNature ? { nature: starter.quizNature } : {})",
+        );
+        expect(quiz).not.toContain('if (!starter.quizNature) return;');
         expect(quiz).toContain("register(entry, 'partner')");
         // Fire-and-queue: the quiz must not await the network mid-reveal
         expect(quiz).toMatch(/void this\.guildRegistry\.register\(starter, 'quiz',/);
