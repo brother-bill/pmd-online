@@ -62,7 +62,7 @@ export function calculatePMDDamage(
 /** A PMD multiplier the formula applied after the type swap, by name. */
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
-    | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin'
+    | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
     | 'attack-bonus' | 'defense-bonus' | 'move-rule';
 
@@ -178,16 +178,23 @@ function computePMDDamage(
     const attackerHas = (id: string) => attackerAbilities.some(a => normalizeAbility(a) === id);
     const defenderHas = (id: string) => defenderAbilities.some(a => normalizeAbility(a) === id);
 
+    // A side whose abilities the caller GAVE and none of which the calc
+    // applies holds 'No Ability': left empty, the calc's Pokemon takes its
+    // species' first ability, so a body under Gastro Acid or a Mold Breaker
+    // still had (say) a Walrein's Thick Fat in the roll (ability audit,
+    // 2026-12-07). A caller that names no ability keeps the species default.
+    const gaveAttacker = context.attackerAbilities !== undefined || context.attackerAbility !== undefined;
+    const gaveDefender = context.defenderAbilities !== undefined || context.defenderAbility !== undefined;
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityOf(attackerAbilities)),
+        ability: calcAbility(calcAbilityOf(attackerAbilities) ?? (gaveAttacker ? NO_ABILITY : undefined)),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityOf(defenderAbilities)),
+        ability: calcAbility(calcAbilityOf(defenderAbilities) ?? (gaveDefender ? NO_ABILITY : undefined)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
     });
@@ -489,6 +496,14 @@ function computePMDDamage(
             penalizedDamage *= ABILITY_TUNING.drySkinFireScalar;
             traced('dry-skin', ABILITY_TUNING.drySkinFireScalar);
         }
+        // Thick Fat is applied here only so the calc's one ability slot is
+        // free: Marill's line holds Thick Fat AND Huge Power, and the calc,
+        // given the first, never applied the second (ability audit,
+        // 2026-12-07). Same number as the calc's own rule.
+        if (defenderHas('thickfat') && (attackType === 'Fire' || attackType === 'Ice')) {
+            penalizedDamage *= ABILITY_TUNING.thickFatScalar;
+            traced('thick-fat', ABILITY_TUNING.thickFatScalar);
+        }
     }
     if (attackerHas('sniper') && (context.isCritical ?? false)) {
         const sniper = ABILITY_TUNING.sniperCritScalar / CALC_CRIT_SCALAR;
@@ -711,6 +726,9 @@ function abilityList(list: readonly string[] | undefined, single: string | undef
     return single ? [single] : [];
 }
 
+/** The dex's own placeholder ability: the calc reads no rule off it. */
+const NO_ABILITY = 'No Ability';
+
 /**
  * Abilities this file applies by hand, off the whole list: the calc never
  * needs to hold one of them, so the one ability it holds is another.
@@ -721,18 +739,28 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // EoS's numbers differ from the calc's own rule for these, so the calc
     // must never hold one (it would stack its rule under this file's).
     'ironfist', 'reckless', 'sniper', 'dryskin', 'normalize',
+    // Applied here to keep the calc's one slot for a partner ability
+    // (Marill's Huge Power).
+    'thickfat',
 ]);
 
 /**
  * The one ability handed to @smogon/calc's Pokemon: the first in slot order
- * that the calc applies itself (a `smogonDamage` row not applied here, or
- * an ability the table does not list, whose damage effect only the calc
- * knows), else the first this file does not apply, else none. A body has two abilities at once, the calc's
- * Pokemon one, and no Explorers of Sky species holds two the calc applies
- * (`pmd-ability-effects.spec.ts` holds that).
+ * that the calc applies itself and the table describes (a `smogonDamage` row
+ * not applied here), then the first the calc applies that the table does not
+ * list (whose damage effect only the calc knows), else the first this file
+ * does not apply, else none. A body has two abilities at once and the calc's
+ * Pokemon one, so a described ability wins the slot over an undescribed one
+ * (Bruxish's Strong Jaw over its Dazzling). A body holding two described
+ * ones loses the second's damage: `pnpm run audit:abilities` lists those
+ * (Porygon-Z's Download, behind Adaptability, on 2026-12-07).
  */
 export function calcAbilityOf(abilities: readonly string[]): string | undefined {
-    return abilities.find(isCalcAbility) ?? abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)));
+    return (
+        abilities.find(name => isCalcAbility(name) && getPMDAbilityMechanic(name) !== undefined) ??
+        abilities.find(isCalcAbility) ??
+        abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)))
+    );
 }
 
 /** An ability whose damage effect only @smogon/calc applies. */

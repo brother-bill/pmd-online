@@ -541,3 +541,122 @@ describe('ability behaviour: traps and held items', () => {
         expect(messages.join(' ')).toMatch(/Unburden/);
     });
 });
+
+/**
+ * The ability coverage audit's first pass (docs/audit/ability-coverage.md,
+ * 2026-12-07): each ability it built, through the real resolver. The damage
+ * halves are `pmd-ability-coverage.spec.ts`'s.
+ */
+describe('ability behaviour: the coverage audit’s first pass', () => {
+    beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
+    afterEach(() => resetGameplayRng());
+
+    it('Sheer Force lands no extra effect, and draws the same rolls', () => {
+        const poisoned = (ability: string) => {
+            const attacker = hero('Nidoran-M', ability);
+            const target = foe('Bidoof');
+            const ctx = makeContext([attacker, target]);
+            let draws = 0;
+            setGameplayRng(() => (draws++, 0.01)); // every secondary would land
+            strike(attacker, target, 'Poison Sting', ctx);
+            return { poisoned: hasStatus(target, 'poison'), draws };
+        };
+        const plain = poisoned('Rivalry');
+        expect(plain.poisoned).toBe(true);
+        const sheer = poisoned('Sheer Force');
+        expect(sheer.poisoned).toBe(false);
+        expect(sheer.draws).toBe(plain.draws);
+    });
+
+    it('Water Bubble cannot be burned, and Purifying Salt cannot be poisoned', () => {
+        const after = (moveName: string, ability: string, status: 'burn' | 'poison') => {
+            const attacker = hero('Charmander');
+            const target = foe('Dewpider', ability);
+            const ctx = makeContext([attacker, target]);
+            setGameplayRng(() => 0.01);
+            strike(attacker, target, moveName, ctx);
+            return hasStatus(target, status);
+        };
+        expect(after('Ember', 'Sturdy', 'burn')).toBe(true);
+        expect(after('Ember', 'Water Bubble', 'burn')).toBe(false);
+        expect(after('Poison Sting', 'Sturdy', 'poison')).toBe(true);
+        expect(after('Poison Sting', 'Purifying Salt', 'poison')).toBe(false);
+    });
+
+    it('Sap Sipper drinks a Grass move for an Attack stage, Well-Baked Body a Fire one for two of Defense', () => {
+        const absorbed = (moveName: string, ability: string) => {
+            const attacker = hero('Bulbasaur');
+            const target = foe('Deerling', ability);
+            const ctx = makeContext([attacker, target]);
+            const [result] = strike(attacker, target, moveName, ctx);
+            return { damage: result.damage, stages: target.stats.statStages, messages: ctx.messages.join(' ') };
+        };
+        const sipped = absorbed('Vine Whip', 'Sap Sipper');
+        expect(sipped.damage).toBe(0);
+        expect(sipped.stages.atk).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+        expect(sipped.messages).toMatch(/Sap Sipper/);
+        const baked = absorbed('Ember', 'Well-Baked Body');
+        expect(baked.damage).toBe(0);
+        expect(baked.stages.def).toBe(10 + 2 * BALANCE.pmdStagesPerMainlineStage);
+        expect(absorbed('Vine Whip', 'Sturdy').damage).toBeGreaterThan(0);
+    });
+
+    it('Earth Eater heals off a Ground move', () => {
+        const attacker = hero('Diglett');
+        const target = foe('Orthworm', 'Earth Eater');
+        target.stats.hp = Math.floor(target.stats.maxHp / 2);
+        const before = target.stats.hp;
+        const ctx = makeContext([attacker, target]);
+        const [result] = strike(attacker, target, 'Mud-Slap', ctx);
+        expect(result.damage).toBe(0);
+        expect(target.stats.hp).toBeGreaterThan(before);
+    });
+
+    it('Bulletproof refuses a bullet move and takes any other', () => {
+        const hitWith = (moveName: string) => {
+            const attacker = hero('Gastly');
+            const target = foe('Chespin', 'Bulletproof');
+            const ctx = makeContext([attacker, target]);
+            const [result] = strike(attacker, target, moveName, ctx);
+            return { damage: result.damage, messages: ctx.messages.join(' ') };
+        };
+        const refused = hitWith('Sludge Bomb');
+        expect(refused.damage).toBe(0);
+        expect(refused.messages).toMatch(/Bulletproof/);
+        expect(hitWith('Lick').damage).toBeGreaterThan(0);
+    });
+
+    it('Iron Barbs hurts whoever hits it, as Rough Skin does', () => {
+        const recoil = (ability: string) => {
+            const attacker = hero('Rattata');
+            const target = foe('Ferroseed', ability);
+            const ctx = makeContext([attacker, target]);
+            const before = attacker.stats.hp;
+            strike(attacker, target, 'Tackle', ctx);
+            return before - attacker.stats.hp;
+        };
+        expect(recoil('Sturdy')).toBe(0);
+        expect(recoil('Iron Barbs')).toBeGreaterThan(0);
+    });
+
+    it('Big Pecks keeps its Defense, and only its Defense', () => {
+        const attacker = hero('Rattata');
+        const target = foe('Pidove', 'Big Pecks');
+        const ctx = makeContext([attacker, target]);
+        strike(attacker, target, 'Leer', ctx);
+        expect(target.stats.statStages.def).toBe(10);
+        expect(ctx.messages.join(' ')).toMatch(/Big Pecks/);
+        strike(attacker, target, 'Growl', ctx);
+        expect(target.stats.statStages.atk).toBe(9);
+    });
+
+    it('Contrary turns a drop into a raise, and the log says it rose', () => {
+        const attacker = hero('Rattata');
+        const target = foe('Snivy', 'Contrary');
+        const ctx = makeContext([attacker, target]);
+        strike(attacker, target, 'Growl', ctx);
+        expect(target.stats.statStages.atk).toBe(11);
+        expect(ctx.messages.join(' ')).toMatch(/rose/);
+        expect(ctx.messages.join(' ')).not.toMatch(/fell/);
+    });
+});

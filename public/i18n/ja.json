@@ -7893,6 +7893,7 @@
                         "reckless": "はんどうわざの すてみ：×{{factor}} = {{value}}。",
                         "sniper": "きゅうしょの スナイパー：×{{factor}} = {{value}}。",
                         "dry-skin": "ほのおに たいする かんそうはだ：×{{factor}} = {{value}}。",
+                        "thick-fat": "ほのおや こおりに たいする あついしぼう：×{{factor}} = {{value}}。",
                         "weather": "{{weather}}：×{{factor}} = {{value}}。",
                         "intimidate": "いかくで ぶつりわざが よわまる：×{{factor}} = {{value}}。",
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",

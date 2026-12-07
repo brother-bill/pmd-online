@@ -2623,6 +2623,8 @@ export const BALANCE = {
         /** Iron Fist (punching moves) and Reckless (recoil moves): EoS's ×1.5. */
         ironFistScalar: 1.5,
         recklessScalar: 1.5,
+        /** Thick Fat: Fire- and Ice-type damage taken, the main series' half. */
+        thickFatScalar: 0.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
         /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
@@ -2637,6 +2639,15 @@ export const BALANCE = {
         plusMinusSpecialScalar: 1.5,
         /** Steadfast / Unburden: movement-speed levels gained per trigger. */
         speedLevelsPerBoost: 1,
+        /**
+         * Gluttony: scale on the team's belly drain while the leader holds it.
+         * EoS's double rate ("empties twice as fast", Bulbapedia's Mystery
+         * Dungeon section; the Mystery Dungeon wiki's list: "Speeds up the
+         * Belly's food consumption").
+         */
+        gluttonyBellyDrainScalar: 2,
+        /** Contrary: every stat-stage change on the holder is reversed. */
+        contraryStatScalar: -1,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

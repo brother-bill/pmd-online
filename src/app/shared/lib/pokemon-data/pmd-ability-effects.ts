@@ -36,9 +36,11 @@ const ABILITY_TUNING = BALANCE.abilities;
  *
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
- *   - State-FREE modifiers (Thick Fat, Filter, Solid Rock, Tinted Lens,
- *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download)
- *     flow straight through @smogon/calc from the ability name.
+ *   - State-FREE modifiers (Filter, Solid Rock, Tinted Lens, Huge/Pure
+ *     Power, Hustle, Flower Gift, Solar Power, Download, and the coverage
+ *     audit's Strong Jaw and its kin) flow straight through @smogon/calc
+ *     from the ability name. Thick Fat is an explicit one, only so the
+ *     calc's single ability slot is free for Marill's Huge Power.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
  *     bug): pinch quartet (Blaze/Torrent/Overgrow/Swarm ×2 under 25% HP),
@@ -83,12 +85,14 @@ const ABILITY_TUNING = BALANCE.abilities;
  *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. Seven of them are Explorers of
- * Sky's (Gluttony, Honey Gather, Klutz, Leaf Guard, Quick Feet, Slow Start,
- * Stall): each needs a piece this engine lacks (a weather read where a
- * status lands, a timed or conditional travel speed on floor entry, a held
- * item switch, the AI's ranged-move choice, Treasure Box contents). The rest
- * came after Explorers of Sky.
+ * lists them by name as not implemented yet. Six of them are Explorers of
+ * Sky's (Honey Gather, Klutz, Leaf Guard, Quick Feet, Slow Start, Stall):
+ * each needs a piece this engine lacks (a weather read where a status
+ * lands, a timed or conditional travel speed on floor entry, a held item
+ * switch, the AI's ranged-move choice, Treasure Box contents). The rest
+ * came after Explorers of Sky. `docs/audit/ability-coverage.md`
+ * (`pnpm run audit:abilities`) lists every one, most common first, with the
+ * species that hold it.
  */
 
 export type PMDAbilityMechanic =
@@ -138,15 +142,16 @@ export type PMDAbilityMechanic =
           kind: 'typeAbsorb';
           moveType: TypeName;
           heal?: boolean;
-          boostStat?: 'spa';
+          /** Flash Fire's Special Attack, Sap Sipper's Attack, Well-Baked Body's Defense. */
+          boostStat?: 'atk' | 'def' | 'spa';
           boostStages?: number;
           /** Motor Drive: the absorbed hit makes the holder move one level faster. */
           boostSpeed?: boolean;
       }
     /** The holder can never be afflicted by these statuses (Limber, Insomnia…). */
     | { kind: 'statusImmunity'; statuses: StatusType[] }
-    /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…). */
-    | { kind: 'statDropImmunity'; only?: 'atk' | 'accuracy' }
+    /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…; Big Pecks: Defense only). */
+    | { kind: 'statDropImmunity'; only?: 'atk' | 'def' | 'accuracy' }
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
     | { kind: 'critImmunity' }
     /** On floor entry (and every 36 turns) the holder sets the floor weather. */
@@ -177,12 +182,12 @@ export type PMDAbilityMechanic =
     | { kind: 'secondaryImmunity' }
     /** The holder's own move secondaries roll at `scalar`× their chance (Serene Grace). */
     | { kind: 'secondaryChanceScalar'; scalar: number }
-    /** Every stat-stage change ON the holder is multiplied (Simple). */
+    /** Every stat-stage change ON the holder is multiplied (Simple ×2, Contrary ×−1). */
     | { kind: 'statChangeScalar'; scalar: number }
     /** Only super-effective (or typeless) damage reaches the holder (Wonder Guard). */
     | { kind: 'superEffectiveOnly' }
-    /** Moves carrying this dex flag cannot touch the holder (Soundproof). */
-    | { kind: 'moveFlagImmunity'; flag: 'sound' }
+    /** Moves carrying this dex flag cannot touch the holder (Soundproof; Bulletproof's `bullet`). */
+    | { kind: 'moveFlagImmunity'; flag: 'sound' | 'bullet' }
     /** Sleep-family durations rolled on the holder are scaled (Early Bird). */
     | { kind: 'sleepDurationScalar'; scalar: number }
     /** No affliction on the holder outlasts `turns` (Natural Cure). */
@@ -245,7 +250,16 @@ export type PMDAbilityMechanic =
     /** The target's abilities do nothing against the holder's moves (Mold Breaker). */
     | { kind: 'moldBreaker' }
     /** Every move the holder uses is Normal-type (Normalize). */
-    | { kind: 'normalize' };
+    | { kind: 'normalize' }
+    /**
+     * Sheer Force: the holder's moves never roll their extra effects. The
+     * damage half (×1.3 on a move that has any) is @smogon/calc's, so the row
+     * is `smogonDamage` with this in `also`. The rolls are still drawn, so
+     * the seeded stream does not move.
+     */
+    | { kind: 'noSecondaries' }
+    /** Gluttony: while the LEADER holds it, the team's belly drains `scalar`× as fast. */
+    | { kind: 'bellyDrainScalar'; scalar: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -977,6 +991,146 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Technician',
         description: 'Its weaker moves, those with a power of 60 or less, deal 1.5 times their damage.',
         mechanic: { kind: 'smogonDamage' },
+    },
+    // ─── The ability coverage audit's first pass (2026-12-07) ───
+    //
+    // Player reports (Discord, 2026-12-04 to 12-06): "Water Bubble, Strong
+    // Jaw do nothing". `docs/audit/ability-coverage.md` lists every ability a
+    // Pokémon holds with what the engine does with it, most common first
+    // (`pnpm run audit:abilities`). Two groups are here:
+    //
+    //   - Abilities whose damage half the calculator already applied, with no
+    //     row, so the game showed the main-series text and the wiki called
+    //     them not built. Each multiplier below was read off
+    //     `calculatePMDDamage` (`pmd-ability-coverage.spec.ts` holds them),
+    //     and what the calc cannot do (Water Bubble's burn, Purifying Salt's
+    //     statuses, Sheer Force's lost effects) is an `also` mechanic.
+    //   - Abilities that did nothing at all, built on the kinds above where
+    //     one fits. None came after generation 4 in Explorers of Sky, so their
+    //     dungeon rule is this game's reading of the main-series one, as
+    //     Defeatist's is; Gluttony is Explorers of Sky's own.
+    'Strong Jaw': {
+        name: 'Strong Jaw',
+        description: 'Its biting moves deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Tough Claws': {
+        name: 'Tough Claws',
+        description: 'Its moves that make contact deal 1.3 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Mega Launcher': {
+        name: 'Mega Launcher',
+        description: 'Its pulse moves, such as Dark Pulse and Aura Sphere, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Sheer Force': {
+        name: 'Sheer Force',
+        description: 'Its moves never cause their extra effects, such as a burn or a stat drop, and a move that has one deals 1.3 times its damage instead.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'noSecondaries' }],
+    },
+    'Water Bubble': {
+        name: 'Water Bubble',
+        description: 'Its Water-type moves deal double damage, Fire-type moves deal it half damage, and it cannot be burned.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'statusImmunity', statuses: ['burn'] }],
+    },
+    Fluffy: {
+        name: 'Fluffy',
+        description: 'Moves that make contact deal it half damage, and Fire-type moves deal it double damage. A Fire-type move that makes contact deals its usual damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Fur Coat': {
+        name: 'Fur Coat',
+        description: 'Physical moves deal it half damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Punk Rock': {
+        name: 'Punk Rock',
+        description: 'Its sound-based moves deal 1.3 times their damage, and sound-based moves deal it half damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    Steelworker: {
+        name: 'Steelworker',
+        description: 'Its Steel-type moves deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    Transistor: {
+        name: 'Transistor',
+        description: 'Its Electric-type moves deal 1.3 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    "Dragon's Maw": {
+        name: "Dragon's Maw",
+        description: 'Its Dragon-type moves deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Sand Force': {
+        name: 'Sand Force',
+        description: 'In a sandstorm, its Rock-, Ground- and Steel-type moves deal 1.3 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Purifying Salt': {
+        name: 'Purifying Salt',
+        description: 'Ghost-type moves deal it half damage. It cannot be burned, frozen, paralyzed, poisoned or badly poisoned, and it cannot be put to sleep or made drowsy.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'statusImmunity', statuses: ['burn', 'freeze', 'paralysis', 'poison', 'badPoison', 'sleep', 'yawn'] }],
+    },
+    'Sap Sipper': {
+        name: 'Sap Sipper',
+        description: 'A Grass-type attack aimed at it deals no damage and raises its Attack by one stage instead.',
+        mechanic: { kind: 'typeAbsorb', moveType: 'Grass', boostStat: 'atk', boostStages: 1 },
+    },
+    'Earth Eater': {
+        name: 'Earth Eater',
+        description: 'A Ground-type attack aimed at it deals no damage and heals it by that much instead.',
+        mechanic: { kind: 'typeAbsorb', moveType: 'Ground', heal: true },
+    },
+    'Well-Baked Body': {
+        name: 'Well-Baked Body',
+        description: 'A Fire-type attack aimed at it deals no damage and raises its Defense by two stages instead.',
+        mechanic: { kind: 'typeAbsorb', moveType: 'Fire', boostStat: 'def', boostStages: 2 },
+    },
+    Bulletproof: {
+        name: 'Bulletproof',
+        description: 'Ball and bomb moves, such as Shadow Ball, Sludge Bomb and Bullet Seed, have no effect on it.',
+        mechanic: { kind: 'moveFlagImmunity', flag: 'bullet' },
+    },
+    'Iron Barbs': {
+        name: 'Iron Barbs',
+        description: 'When another Pokémon damages it and it survives, the attacker loses HP equal to half the damage it dealt.',
+        // Rough Skin's row: the two are the same ability in the main series.
+        mechanic: { kind: 'contactRecoil', fraction: 0.5 },
+    },
+    'Big Pecks': {
+        name: 'Big Pecks',
+        description: 'Other Pokémon cannot lower its Defense.',
+        mechanic: { kind: 'statDropImmunity', only: 'def' },
+    },
+    Contrary: {
+        name: 'Contrary',
+        description: 'Every raise or drop to its Attack, Defense, Special Attack, Special Defense, accuracy or evasion goes the other way: a raise lowers it and a drop raises it. Changes to its movement speed do not.',
+        mechanic: { kind: 'statChangeScalar', scalar: ABILITY_TUNING.contraryStatScalar },
+    },
+    'Sand Rush': {
+        name: 'Sand Rush',
+        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        // Swift Swim's and Chlorophyll's rule, in its own weather: a speed
+        // ability's extra action, as this engine reads those two.
+        mechanic: { kind: 'weatherDoubleStrike', weather: 'sandstorm' },
+    },
+    'Slush Rush': {
+        name: 'Slush Rush',
+        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
+    },
+    Gluttony: {
+        name: 'Gluttony',
+        description: "While it leads the team, the team's Belly empties twice as fast.",
+        // Explorers of Sky's rule, a cost and not a gift (header). The belly
+        // is the team's and its clock is the leader's, as Energy Saver's is.
+        mechanic: { kind: 'bellyDrainScalar', scalar: ABILITY_TUNING.gluttonyBellyDrainScalar },
     },
 };
 

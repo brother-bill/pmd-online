@@ -54,6 +54,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     reckless: 'story.wiki.calculator.step.mod.reckless',
     sniper: 'story.wiki.calculator.step.mod.sniper',
     'dry-skin': 'story.wiki.calculator.step.mod.dry-skin',
+    'thick-fat': 'story.wiki.calculator.step.mod.thick-fat',
     weather: 'story.wiki.calculator.step.mod.weather',
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',

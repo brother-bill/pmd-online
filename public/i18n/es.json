@@ -7893,6 +7893,7 @@
                         "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
                         "sniper": "Francotirador con un golpe crítico: ×{{factor}} = {{value}}.",
                         "dry-skin": "Piel Seca contra Fuego: ×{{factor}} = {{value}}.",
+                        "thick-fat": "Sebo contra Fuego o Hielo: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
