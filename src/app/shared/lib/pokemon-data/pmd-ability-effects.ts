@@ -34,7 +34,7 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * descriptions' rule, pmd-move-descriptions.ts). Each line says what THIS
  * engine does with the ability, read off the code that applies it
  * (ability-engine.ts, pmd-damage.ts and the callers they name), including
- * where that differs from Explorers of Sky: Huge Power doubles Attack, the
+ * where that differs from Explorers of Sky: the
  * weather setters work on solo floors only, Pickup is a teammate's. When a
  * mechanic changes, its line changes with it. A new line is written fresh:
  * never paste one from elsewhere. A count or chance the engine reads from
@@ -49,7 +49,7 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
  *   - State-FREE modifiers (Thick Fat, Filter, Solid Rock, Tinted Lens,
- *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download)
+ *     Hustle, Flower Gift, Solar Power, Download)
  *     flow straight through @smogon/calc from the ability name.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
@@ -58,6 +58,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
+ *     Huge Power and Pure Power are Explorers of Sky's roll, not the calc's
+ *     ×2: the resolver draws `hugePowerChance` for a holder's physical hit
+ *     and pmd-damage applies `hugePowerScalar` when it lands.
  *   Three more are explicit modifiers rather than by-name ones, because the
  *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
  *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
@@ -476,7 +479,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Huge Power': {
         name: 'Huge Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     Hustle: {
@@ -627,7 +630,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Pure Power': {
         name: 'Pure Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     'Rain Dish': {

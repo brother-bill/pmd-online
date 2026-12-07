@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "Your device's clock is {{minutes}} min behind.",
         "fast": "Your device's clock is {{minutes}} min ahead.",
-        "fix": "Parties can fail to connect while it is off. Turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
+        "conflict": "The times above are on the game's clock, so they may not match the time your device shows.",
+        "fix": "To set your clock right, turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
     },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
+        "host_failed": "Still loading: no answer from {{host}}, the server the game's files come from",
+        "host_hint": "Your connection may be fine: something may be blocking that one server, such as a network filter or a firewall, or the server may be down. Another network may get through.",
         "progress": "{{step}} {{percent}}%",
         "stuck": "This is taking much longer than it should.",
         "retry": "Try again",
@@ -534,7 +537,8 @@
         "event": {
             "jirachi-week": {
                 "title": "Jirachi's Week",
-                "blurb": "Day {{day}} of {{total}}"
+                "blurb": "Day {{day}} of {{total}}",
+                "blurb_festival": "Day {{day}} of {{total}} · Lantern Festival ready at the Landing"
             }
         },
         "event_panel": {
@@ -551,11 +555,11 @@
                 "heading": "About Jirachi's Week",
                 "status": "Day {{day}} of {{total}} played · {{left}} to go",
                 "what": "Jirachi is a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. The song from the sea woke it early, and it has picked the crossroads stone in Pokémon Square for its nap.",
-                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes, one per game day. A new day starts at 2:00 AM New York time, when the daily board changes too.",
+                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes. Each new day comes on the next game day, or sooner, once you clear a dungeon all the way through. Day {{festival}}, the Lantern Festival, always waits for the next game day. A new game day starts at 2:00 AM New York time, when the daily board changes too.",
                 "reward": "Each day Jirachi grants a small wish for someone in town. Day 4 is the Lantern Festival at the Landing, and on the last day you walk Jirachi home through Wish Cave, with Jirachi along to heal the team.",
-                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, so if you are away, the next one waits for you.",
+                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, and one clear brings only the next day forward, so if you are away, the next one waits for you.",
                 "next_day": "Day {{day}} starts in",
-                "last_day": "Day {{day}}, at the earliest, in",
+                "next_day_clear": "Or sooner, once you clear a dungeon all the way through.",
                 "ready": "Day {{day}} is ready now: {{place}}.",
                 "place_square": "visit Pokémon Square",
                 "place_landing": "head to the pond at the Landing",
@@ -575,6 +579,7 @@
                 "offline": "Offline: these times come from your device's clock until the server answers."
             }
         },
+        "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
             "blurb_open": "Walk its roads, or set out for one of its places.",
             "band_map": "Map open",
@@ -9730,6 +9735,7 @@
                         "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
+                        "huge-power": "Huge Power or Pure Power lands on this hit: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
                         "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
@@ -17842,6 +17848,7 @@
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
                 "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",
                 "level-down-banked": "{{name}} ate the {{item}}... Its real level fell to {{level}}.",
+                "level-max": "{{name}} ate the {{item}}... But it can't grow any higher than level {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { DEFAULT_PMD_STAT_STAGES, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, statStageMultiplier, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { StatusPanelDialogComponent } from './status-panel-dialog.component';
 import type { StatusPanelData } from './status-panel-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
@@ -70,8 +70,11 @@ describe('the Status panel', () => {
         const { fixture, text } = render(LEADER);
         try {
             expect(text()).toContain('Attack');
-            // +2 stages and what that is actually worth, from the PMD table.
-            expect(text()).toContain('+2 (x1.25)');
+            // +2 stages and what that is actually worth, from the stage table
+            // the damage reads (Attack: EoS's offensive table, 332/256).
+            const worth = Math.round(statStageMultiplier('atk', DEFAULT_PMD_STAT_STAGES.atk + 2) * 100) / 100;
+            expect(worth).toBe(1.3);
+            expect(text()).toContain(`+2 (x${worth})`);
             // The five neutral stats still have rows, and read as neutral.
             expect(text()).toContain('normal');
         } finally {

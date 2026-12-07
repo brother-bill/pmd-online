@@ -366,7 +366,7 @@ export function eventItems(ctx: SetOutListContext): SetOutItem[] {
             item(ctx, row, {
                 id: `event:${event.def.id}`,
                 kicker: kicker(ctx, 'event'),
-                note: `${ctx.t(event.def.titleKey)} · ${ctx.t(event.def.blurbKey, event.params)}`,
+                note: `${ctx.t(event.def.titleKey)} · ${ctx.t(event.blurbKey, event.params)}`,
                 depth: 0,
                 eventKind: 'event',
             }),

@@ -1149,6 +1149,16 @@ export const BALANCE = {
      * a Lv 5 in Beach Cave takes eight.
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS
+     * ALONE (owner 2026-12-07): every point of damage it took came from the
+     * regular attack (the leader's, a partner's, an Extra or Quick Striker
+     * repeat of one). Anything else that hurt it (a move, Struggle, a thrown
+     * item, a trap, a status tick) pays the whole award, and so does a
+     * landed status move. Applied once, in `TurnEngine.grantPartyExperience`,
+     * with its minimum of 1. The ledger is `regular-only-exp.ts`.
+     */
+    regularOnlyExpScale: 0.5,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /**
@@ -2718,6 +2728,14 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
+        /**
+         * Huge Power and Pure Power (EoS's `CalcDamage`): the chance a
+         * physical hit's roll lands (`DungeonRandInt(100) < 33`), and the
+         * Attack factor it lands with (×3/2). Not the main series' ×2 on
+         * every hit. The resolver draws it only for a holder's physical hit.
+         */
+        hugePowerChance: 0.33,
+        hugePowerScalar: 1.5,
         /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
         sniperCritScalar: 2,
         /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
@@ -8209,11 +8227,10 @@ export const DAILY = {
     clockResyncIntervalMs: 30 * 60_000,
     /**
      * How far this device's own clock may be from the server's before the
-     * game says so (`deviceClockSkew`, the clock notice in Settings and in
-     * Play Together; doc 52 §8). Two minutes: well above what a sync's round
-     * trip can mis-measure, and past the 60 s strfry relays allow an
-     * ephemeral signaling event, which is where an uncorrected clock first
-     * stops a party from pairing.
+     * game says so (`deviceClockSkew`, the clock notice in the save conflict
+     * dialog; doc 52 §8). Two minutes: well above what a sync's round trip
+     * can mis-measure, and a gap a player can see between the dialog's Last
+     * played times and the clock on their own screen.
      */
     deviceClockSkewNoticeMs: 2 * 60_000,
 } as const;

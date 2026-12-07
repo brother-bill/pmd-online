@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { GATE_EVENTS, activeGateEvents, isDayWithin, type GateEventDef } from './gate-events';
+import { enInstant } from '../../../../testing/en-pack';
+import { GATE_EVENTS, JIRACHI_FESTIVAL_BLURB_KEY, activeGateEvents, isDayWithin, type GateEventDef } from './gate-events';
 
 describe('GATE_EVENTS (G6)', () => {
     it('every event names a real dungeon', () => {
@@ -13,6 +14,18 @@ describe('GATE_EVENTS (G6)', () => {
         expect(at(1).map(e => e.def.id)).toEqual(['jirachi-week']);
         expect(at(3)[0].params).toEqual({ day: 3, total: 7 });
         expect(at(7)).toEqual([]);
+    });
+
+    it("Jirachi's week: while the Lantern Festival is due, the row note names the Landing", () => {
+        const at = (jirachiFestivalDue: boolean) =>
+            activeGateEvents({ gameDay: '2026-11-03', jirachiDay: 3, jirachiWeekLength: 7, jirachiFestivalDue })[0];
+        expect(at(false).blurbKey).toBe('set_out.event.jirachi-week.blurb');
+        const due = at(true);
+        expect(due.blurbKey).toBe(JIRACHI_FESTIVAL_BLURB_KEY);
+        expect(due.params).toEqual({ day: 3, total: 7 });
+        expect(enInstant(due.blurbKey, due.params)).toBe('Day 3 of 7 · Lantern Festival ready at the Landing');
+        // The default line, as the row writes it today.
+        expect(enInstant(at(false).blurbKey, at(false).params)).toBe('Day 3 of 7');
     });
 
     it('a dated event is on inside its days, inclusive', () => {

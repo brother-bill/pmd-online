@@ -263,7 +263,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
-import { participantsFor } from '../../multiplayer/lib/floor-state';
+import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
@@ -2087,6 +2087,9 @@ export class DungeonScene extends BaseScene {
         }
         this.floorSync.submitHostStrike({
             moveName: strike.action.moveName ?? 'Tackle',
+            // Our own Struggle mirrors as the move we tried (`mirror.action`),
+            // so a strike with no move name is the regular attack.
+            regular: strike.action.moveName === undefined,
             direction: strike.action.direction ?? adapter.direction,
             at: { ...adapter.position },
             spd,
@@ -4238,6 +4241,11 @@ export class DungeonScene extends BaseScene {
             // Only BALANCE.multiplayerXpShare 'split' reads this.
             this.turnEngine.xpParticipantCount = enemyId =>
                 Math.max(1, this.floorSync.defeatParticipants(enemyId).length);
+            // Half EXP for a foe regular attacks alone felled (owner
+            // 2026-12-07) is the floor host's call: its ledger saw every
+            // teammate's strike, ours only our own. Our own kill reads its
+            // verdict too (already frozen: a host's own strike orders inline).
+            this.turnEngine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
@@ -9464,7 +9472,11 @@ export class DungeonScene extends BaseScene {
             // in, permanently. The snapshot carries the frozen roster, so
             // the kills we slept through still pay here — exactly once,
             // `creditedDefeats` sees to that.
-            this.creditSharedDefeat(enemyId, participantsFor(state, enemyId));
+            this.creditSharedDefeat(
+                enemyId,
+                participantsFor(state, enemyId),
+                regularOnlyKill(state.enemyRegularOnly, enemyId),
+            );
             enemy.stats.hp = 0;
             this.turnEngine?.removeEntity(enemy);
         }
@@ -10189,6 +10201,7 @@ export class DungeonScene extends BaseScene {
         const seq = this.floorSync.submitStrike({
             kind: 'strike',
             ...(action.moveName ? { moveName: action.moveName } : {}),
+            ...(request.struggle ? { struggle: true as const } : {}),
             direction: action.direction ?? adapter.direction,
             spd: adapter.stats.travelSpeed ?? 1,
             sheet: request.sheet,
@@ -10460,7 +10473,7 @@ export class DungeonScene extends BaseScene {
         byPeerId: string | undefined,
         participants: readonly string[],
     ): void {
-        this.creditSharedDefeat(enemyId, participants);
+        this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
         this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
@@ -10480,8 +10493,15 @@ export class DungeonScene extends BaseScene {
      *  - a kill we are not in the roster of pays nothing at all,
      *  - and it needs our own live copy of the enemy for the species/level,
      *    so it has to run before that copy is removed.
+     *
+     * `regularOnly` is the host's frozen verdict (`enemyDefeated.regularOnly`):
+     * the foe fell to regular attacks alone, which pays the reduced share.
      */
-    private creditSharedDefeat(enemyId: string, participants: readonly string[]): void {
+    private creditSharedDefeat(
+        enemyId: string,
+        participants: readonly string[],
+        regularOnly: boolean,
+    ): void {
         if (!participants.includes(this.session.selfId)) return;
         if (this.creditedDefeats.has(enemyId)) return;
         // By id at any HP: the KO's HP reached us first (doc 55 §1.3)
@@ -10491,6 +10511,7 @@ export class DungeonScene extends BaseScene {
         void this.turnEngine?.awardSharedExperience(
             { speciesName: enemy.speciesName, level: enemy.stats.level },
             participants.length,
+            regularOnly,
         );
     }
 

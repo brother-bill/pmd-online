@@ -78,6 +78,7 @@ describe('resolveHostedStrike (doc 55 ticket 6)', () => {
         const expected = resolvePartyStrike(direct.ctx, direct.mirror, { direction: 'right' }, { floorSeed: FLOOR_SEED, seq: 3 });
         expect(outcome).toEqual({
             moveName: 'Tackle',
+            regular: true,
             direction: expected.direction,
             at: { x: 2, y: 2 },
             spd: undefined,
@@ -90,6 +91,14 @@ describe('resolveHostedStrike (doc 55 ticket 6)', () => {
         });
         // Nothing reached the host's own log.
         expect(world.hostLog).toEqual([]);
+    });
+
+    it('calls a move, and Struggle sent as the regular attack, not regular (regular-only EXP)', () => {
+        const move = resolveHostedStrike(hosted(partyStrikeWorld()).host, PEER_ID, 1, strike({ moveName: 'Ember' }));
+        const struggle = resolveHostedStrike(hosted(partyStrikeWorld()).host, PEER_ID, 1, strike({ struggle: true }));
+        expect(typeof move !== 'string' && move.regular).toBe(false);
+        expect(typeof struggle !== 'string' && struggle.regular).toBe(false);
+        expect(typeof struggle !== 'string' && struggle.moveName).toBe('Tackle');
     });
 
     it('resolves an uncapped sheet at the run cap, and says so on the mp log', () => {

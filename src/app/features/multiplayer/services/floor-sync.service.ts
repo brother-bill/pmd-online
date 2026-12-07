@@ -27,6 +27,7 @@ import {
     isWallBroken,
     participantsFor,
     peersInDanger,
+    regularOnlyKill,
     roundLaggards,
     roundShouldAdvance,
     turnClockPeers,
@@ -1613,6 +1614,16 @@ export class FloorSyncService {
      */
     defeatParticipants(enemyId: string): string[] {
         return this.state ? participantsFor(this.state, enemyId) : [];
+    }
+
+    /**
+     * Was this enemy felled by regular attacks alone (owner 2026-12-07)?
+     * Once the host has ordered the kill, its frozen verdict
+     * (`enemyDefeated.regularOnly`); before, the shared ledger as it stands.
+     * False with no floor, and for a kill an older host ordered.
+     */
+    regularOnlyKill(enemyId: string): boolean {
+        return regularOnlyKill(this.state?.enemyRegularOnly, enemyId);
     }
 
     /** Our own position in the SHARED state — the self-drift check reads it. */

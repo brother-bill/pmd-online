@@ -16,6 +16,7 @@ import {
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
+import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -649,6 +650,21 @@ export class SyncService {
         };
         // Validate locally with the exact schema the server enforces
         return PmdSaveBlobSchema.parse(blob);
+    }
+
+    /**
+     * Once the save is open: a save its open mended (`DatabaseService.levelCapRepair`,
+     * a Pokémon above level 100 brought down to it) is marked dirty, so the
+     * save that could not upload goes up. Called once at boot by
+     * `AppComponent`. The push still waits for the session's reconcile like
+     * every other (`pushSnapshot`), and that reconcile already reads the
+     * mended save: the repair finishes before `ready`.
+     */
+    uploadRepairsAtOpen(): void {
+        void this.db.ready.then(() => {
+            const repair = this.db.levelCapRepair();
+            if (repair && repairedAny(repair)) this.markDirty();
+        });
     }
 
     /**
@@ -1578,7 +1594,11 @@ export class SyncService {
 
         // The local save, for every branch that weighs it against the cloud's.
         // One that cannot be assembled (over a size bound) is weighed by
-        // nothing here: a push of it says why (`refusedTooLarge`).
+        // nothing here: a push of it says why (`refusedTooLarge`). Nor is it
+        // replaced: with no local blob, an `in-sync` or `offer-restore`
+        // ends below as `offline`, never as a restore of the server's older
+        // copy. A Pokémon above level 100 used to be such a save; the open
+        // mends it before this runs (`level-cap-repair.ts`).
         const local = serverBlob && action !== 'restore-silent' ? await this.buildSaveBlob().catch(() => null) : null;
         if (session !== this.session) return null;
         if (serverBlob && local) {

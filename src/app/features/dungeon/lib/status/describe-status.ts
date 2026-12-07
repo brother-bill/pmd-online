@@ -20,6 +20,7 @@ import {
     getPMDAbilityDesc,
     hasIqSkill,
     stageToMultiplier,
+    statStageMultiplier,
     unlockedIqSkills,
 } from '../../../../shared/lib/pokemon-data';
 
@@ -44,7 +45,8 @@ import {
  * ## Where each number comes from, and why none of them live here
  *
  * Nothing in this file invents a magnitude. Stage multipliers come from
- * `stageToMultiplier` (the same table the damage calc indexes), DoT and
+ * `statStageMultiplier` (the tables the damage calc and the hit roll
+ * index), DoT and
  * weather chip from `BALANCE`, held bonuses from the item registry's own
  * `held` block, the IQ trades from the constants `applyIqStatSkills` applies,
  * and an ability's text from `getPMDAbilityDesc`. If a row here is wrong, the
@@ -263,7 +265,7 @@ function stageRows(stats: StatusSubjectStats): StatStageRow[] {
             label: statLabel(stat),
             stage: raw - neutralRaw,
             raw,
-            multiplier: round2(stageToMultiplier(raw)),
+            multiplier: round2(statStageMultiplier(stat, raw)),
             neutral: raw === neutralRaw,
         });
     }

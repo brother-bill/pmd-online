@@ -892,10 +892,16 @@ is its own. Only the skewed device can correct itself.
   last answer) and `deviceClockSkew` say when the device is off by at least
   `DAILY.deviceClockSkewNoticeMs` (2 min). `DeviceClockNoticeComponent` then
   says "Your device's clock is 47 min behind" (or ahead) and how to set it
-  automatically (`device_clock.*`, en/es/ja), in Settings and in Play
-  Together while nobody is connected. It asks the clock to sync when it
-  renders (`ensureSynced`, a no-op once synced), since Settings opens from
-  the main menu before the hub entry's first sync.
+  automatically (`device_clock.*`, en/es/ja). It asks the clock to sync
+  when it renders (`ensureSynced`, a no-op once synced).
+  - **Where (owner, 2026-12-06, #5824).** It shipped in Settings and in Play
+    Together. With the party on the server clock a slow device pairs, so
+    the notice told those players to fix something that no longer broke
+    anything. It now shows in one place: the save conflict dialog, under
+    the comparison, because the device column's Last played is this
+    device's own stamp moved onto the server's clock
+    (`SyncService.onServerClock`) and can disagree with the clock on the
+    player's screen. The notice says so (`device_clock.conflict`).
 - **e2e.** `helpers/nostr-relay.ts` now checks time as strfry does (refuses an
   ephemeral event over 60 s old or over 15 min ahead, and filters `since` /
   `until`), against the real clock. `party-clock-skew.spec.ts` skews one page
