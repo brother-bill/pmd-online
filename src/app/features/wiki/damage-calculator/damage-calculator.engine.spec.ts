@@ -231,7 +231,9 @@ describe('the wiki’s ability stacking, struck for real', () => {
     });
 
     it('multiplies Huge Power, an Attack stage and a Power Band together', () => {
-        const plain = strike(azumarill('Sap Sipper'), r, hp);
+        // Sap Sipper alone: the body's own second ability (Huge Power) is
+        // taken off, so nothing doubles the plain hit.
+        const plain = strike(azumarill('Sap Sipper'), r, hp, body => { delete body.stats.secondAbility; });
         const huge = strike(azumarill('Huge Power'), r, hp);
         expect(huge / plain).toBeGreaterThan(1.9);
         const staged = strike(azumarill('Huge Power', '', 2), r, hp);
@@ -250,10 +252,27 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(strike(inputs, r, hp, aggressor)).toBe(plain);
     });
 
-    it('reads only the first of two damage abilities, as the page says for Azumarill', () => {
-        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Huge Power')?.species).toContain('Azumarill');
+    it('reads both of Azumarill’s abilities: Thick Fat is applied outside the formula', () => {
+        expect(DAMAGE_ABILITY_UNREAD.some(row => row.ability === 'Huge Power')).toBe(false);
         const both = strike(azumarill('Thick Fat'), r, hp, body => { body.stats.secondAbility = 'Huge Power'; });
-        expect(both).toBe(strike(azumarill('Thick Fat'), r, hp));
-        expect(both).toBeLessThan(strike(azumarill('Huge Power'), r, hp));
+        const thickFatAlone = strike(azumarill('Thick Fat'), r, hp, body => { delete body.stats.secondAbility; });
+        expect(both / thickFatAlone).toBeGreaterThan(1.9);
+    });
+
+    it('reads only the first of two damage abilities, as the page says for Porygon-Z', () => {
+        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Download')?.species).toContain('Porygon-Z');
+        // Ice Beam is not Porygon-Z's type, so Adaptability adds nothing to it,
+        // and Download would raise Special Attack against a Geodude.
+        const porygon = (ability: string, second?: string) => strike(matchup(c => {
+            c.attacker = { species: 'Porygon-Z', level: 40, ability, item: '', stage: 0 };
+            c.defender = { species: 'Geodude', level: 40, ability: 'Rock Head', item: '', stage: 0 };
+            c.move = 'Ice Beam';
+        }), r, hp, body => {
+            if (second) body.stats.secondAbility = second;
+            else delete body.stats.secondAbility;
+        });
+        const both = porygon('Adaptability', 'Download');
+        expect(both).toBe(porygon('Adaptability'));
+        expect(both).toBeLessThan(porygon('Download'));
     });
 });

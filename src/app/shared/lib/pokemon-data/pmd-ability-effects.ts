@@ -1127,14 +1127,14 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sand Rush': {
         name: 'Sand Rush',
-        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         // Swift Swim's and Chlorophyll's rule, in its own weather: a speed
         // ability's extra action, as this engine reads those two.
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sandstorm' },
     },
     'Slush Rush': {
         name: 'Slush Rush',
-        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
+        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
     },
     Gluttony: {

@@ -556,14 +556,14 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
 /**
  * Pokémon whose second damage ability the damage formula never reads: the
  * formula holds one main-series ability per Pokémon (`calcAbilityOf`), and
- * these hold two, so the first one wins. Named here because the page must not
+ * these hold two, so the first one wins (one the ability table describes before
+ * one it does not; Marill's line left this list when Thick Fat moved out of the
+ * formula, ability audit 2026-12-07). Named here because the page must not
  * load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Huge Power', first: 'Thick Fat', species: ['Azurill', 'Marill', 'Azumarill'] },
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
-    { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
 ];
 
