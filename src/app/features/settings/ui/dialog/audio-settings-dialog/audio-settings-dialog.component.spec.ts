@@ -35,6 +35,8 @@ import { provideCommunityLinksStub } from '../../../services/community-links/com
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { HomeEditorStore } from '../../../../home/services/home-editor.store';
+import { SettingsTabMemory } from '../../../services/settings-tab-memory';
+import { SETTINGS_TABS, settingsLayoutFor, type SettingsTab } from '../../../lib/settings-tabs';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
@@ -117,6 +119,26 @@ function nameFromLabel(input: HTMLInputElement): string | undefined {
     return label?.textContent?.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Settings opens on the tab the player last left it on this session
+ * (`SettingsTabMemory`), so a spec starts on its rows' tab the same way.
+ * Call it after any `overrideProvider`: it injects.
+ */
+function onTab(tab: SettingsTab): void {
+    TestBed.inject(SettingsTabMemory).last.set(tab);
+}
+
+/** The strip's tab for `tab`, in the open Settings. */
+function tabButton(tab: SettingsTab): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(`app-audio-settings-dialog [role="tab"][id$="-tab-${tab}"]`)!;
+}
+
+/** Click a tab in the open Settings, as a pointer would, and let it render. */
+async function showTab(tab: SettingsTab): Promise<void> {
+    tabButton(tab).click();
+    await TestBed.inject(ApplicationRef).whenStable();
+}
+
 describe('Settings Always daytime', () => {
     let events: Subject<{ type: string; action: string }>;
     let registerAction: ReturnType<typeof vi.fn>;
@@ -130,6 +152,7 @@ describe('Settings Always daytime', () => {
         configureSettings(registerAction, events);
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
+        onTab('interface');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#always-daytime-toggle')!;
@@ -230,6 +253,7 @@ describe('Settings Quick slots use instantly', () => {
         configureSettings(vi.fn(), events);
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
+        onTab('controls');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#quick-slots-instant-toggle')!;
@@ -244,7 +268,7 @@ describe('Settings Quick slots use instantly', () => {
         vi.restoreAllMocks();
     });
 
-    it('is a native checkbox under Controls, off by default, named and described in shipped English', () => {
+    it('is a native checkbox on the Controls tab, off by default, named and described in shipped English', () => {
         expect(box).not.toBeNull();
         expect(box.type).toBe('checkbox');
         expect(box.classList).toContain('lib-game-checkbox');
@@ -252,7 +276,7 @@ describe('Settings Quick slots use instantly', () => {
         expect(nameFromLabel(box)).toBe(enText('story.settings.controls.quickSlotsInstant.label'));
         expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
             .toBe(enText('story.settings.controls.quickSlotsInstant.hint'));
-        // In the Controls section, after its heading
+        // On the Controls tab, after its heading
         const headings = [...document.querySelectorAll('h2.controls-title')];
         const controls = headings.find(h => h.textContent?.trim() === enText('story.settings.controls.title'))!;
         expect(controls.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -289,6 +313,7 @@ describe('Settings Chat Show / Hide', () => {
         } });
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
+        onTab('interface');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
@@ -301,7 +326,7 @@ describe('Settings Chat Show / Hide', () => {
         vi.restoreAllMocks();
     });
 
-    it('is under the Chat heading before chat unlocks: a labelled, described native radio group, Show by default', async () => {
+    it('is on the Interface tab, under the Chat heading before chat unlocks: a labelled, described native radio group, Show by default', async () => {
         await open(false);
         expect(choices().map(radio => radio.value)).toEqual(['show', 'hide']);
         expect(choices().find(radio => radio.checked)?.value).toBe('show');
@@ -348,12 +373,13 @@ describe('Settings screen options', () => {
         toggle: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
     };
 
+    /** Full screen is an Interface row, the deck's group a Controls one. */
     async function open(device: {
         touch: boolean;
         fullscreen?: boolean;
         installedFullScreen?: boolean;
         installedStandalone?: boolean;
-    }): Promise<void> {
+    }, tab: SettingsTab = 'interface'): Promise<void> {
         configureSettings(vi.fn(), new Subject());
         fullscreen = {
             supported: device.fullscreen ?? true,
@@ -367,6 +393,7 @@ describe('Settings screen options', () => {
         TestBed.overrideProvider(FullscreenService, { useValue: fullscreen });
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
+        onTab(tab);
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
@@ -385,14 +412,17 @@ describe('Settings screen options', () => {
     });
 
     it('offers neither screen row on a desktop', async () => {
-        await open({ touch: false });
+        await open({ touch: false }, 'controls');
+        expect(document.querySelector('#quick-slots-instant-toggle')).not.toBeNull();
         expect(controlsRadios()).toEqual([]);
+        await showTab('interface');
+        expect(document.querySelector('#always-daytime-toggle')).not.toBeNull();
         expect(fullScreenBox()).toBeNull();
         expect(fullScreenHint()).toBeUndefined();
     });
 
     it('picks Auto or Always for the touch deck from a named, described group', async () => {
-        await open({ touch: true });
+        await open({ touch: true }, 'controls');
         const group = document.querySelector('.on-screen-controls-row [role="radiogroup"]')!;
         expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(controls.label);
         expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(controls.hint);
@@ -479,10 +509,15 @@ describe('Settings has no developer section', () => {
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
-        expect(document.body.textContent).not.toContain(devStrings['title']);
-        for (const id of ['dev-time-of-day', 'dev-save-slot-unlock']) expect(document.getElementById(id), id).toBeNull();
-        for (const id of ['open-dev-tools', 'open-map-browser', 'open-story-browser', 'open-sprite-viewer']) {
-            expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+        // On no tab: each is built only while it is up, so each is looked at.
+        for (const tab of SETTINGS_TABS) {
+            await showTab(tab);
+            expect(document.querySelector('[role="tabpanel"]')?.getAttribute('data-settings-tab')).toBe(tab);
+            expect(document.body.textContent, tab).not.toContain(devStrings['title']);
+            for (const id of ['dev-time-of-day', 'dev-save-slot-unlock']) expect(document.getElementById(id), id).toBeNull();
+            for (const id of ['open-dev-tools', 'open-map-browser', 'open-story-browser', 'open-sprite-viewer']) {
+                expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+            }
         }
     });
 });
@@ -503,6 +538,7 @@ describe('Settings Language', () => {
         TestBed.overrideProvider(PAGE_RELOAD, { useValue: reload });
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
+        onTab('interface');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
@@ -538,7 +574,7 @@ describe('Settings Language', () => {
 
     it('is one labelled, described native radio group beneath Always daytime', async () => {
         await open();
-        const group = document.querySelector<HTMLElement>('[role="radiogroup"]')!;
+        const group = document.querySelector<HTMLElement>('.language-options[role="radiogroup"]')!;
         expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim())
             .toBe(languageStrings['label']);
         expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim())
@@ -658,6 +694,7 @@ describe('Settings rows: Up/Down walk, Left/Right adjust', () => {
             setMaster, setMusic: vi.fn(), setSfx: vi.fn(),
         } });
         dialogs = TestBed.inject(DialogService);
+        onTab('audio');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     });
@@ -713,6 +750,7 @@ describe('Settings Change controls', () => {
         registerAction = vi.fn();
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
+        onTab('controls');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         button = document.querySelector<HTMLButtonElement>('button.change-controls')!;
@@ -775,6 +813,7 @@ describe('Settings Credits', () => {
         registerAction = vi.fn();
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
+        onTab('help');
         dialogs.open(AudioSettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         button = document.querySelector<HTMLButtonElement>('button.credits-open')!;
@@ -788,8 +827,9 @@ describe('Settings Credits', () => {
         vi.restoreAllMocks();
     });
 
-    it('is a keyed button in Settings', () => {
+    it('is a keyed button on the Help tab, after Report an issue', () => {
         expect(button).not.toBeNull();
+        expect(button.closest('.report-row')?.previousElementSibling?.querySelector('button')?.classList).toContain('issue-report');
         expect(button.type).toBe('button');
         expect(button.classList).toContain('lib-game-btn');
         expect(button.textContent?.trim()).toBe('story.settings.credits.open');
@@ -1098,9 +1138,9 @@ describe('Settings private sign-in methods', () => {
             if (node.matches('h2')) before.push(node.textContent!.trim());
         }
         expect(before[0]).toBe('transfer.settings.title');
-        let after = row.nextElementSibling;
-        while (after && !after.matches('h2')) after = after.nextElementSibling;
-        expect(after?.textContent?.trim()).toBe('Controls');
+        // …and Discord straight after it, then the save slots: the Account tab's end.
+        expect(row.nextElementSibling?.tagName).toBe('APP-DISCORD-LINK-ROW');
+        expect(row.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-SAVE-SLOTS-SECTION');
     });
 
     it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
@@ -1213,11 +1253,14 @@ describe('Settings private sign-in methods', () => {
 });
 
 /**
- * Owner, 2026-11-10: account state at a glance in Settings, as its first
- * section and first in focus order. The section's own states are
- * `account-settings-section.component.spec.ts`; this is its place in the dialog.
+ * Settings' tabs (owner 2026-12-06: "organize the settings menu options into
+ * tabs (Video, Audio, etc.); easier to navigate than scrolling one long
+ * list"). Account stays first (owner, 2026-11-10: account state at a glance,
+ * first in focus order); the section's own states are
+ * `account-settings-section.component.spec.ts`, this is its place in the
+ * dialog. The strip itself (roles, arrows, the cue) is `pmd-tab-strip.spec.ts`.
  */
-describe('Settings opens on the account', () => {
+describe('Settings tabs', () => {
     let events: Subject<{ type: string; action: string }>;
     let registerAction: ReturnType<typeof vi.fn>;
     let dialogs: DialogService;
@@ -1227,14 +1270,20 @@ describe('Settings opens on the account', () => {
         expect(registration).toBeDefined();
         events.next({ type: 'down', action: registration![0] });
     };
+    const panel = (): HTMLElement => document.querySelector<HTMLElement>('app-audio-settings-dialog [role="tabpanel"]')!;
+    const selected = (): string | undefined =>
+        document.querySelector('app-audio-settings-dialog [role="tab"][aria-selected="true"]')?.id.replace(/^.*-tab-/, '');
+    const open = async (): Promise<void> => {
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    };
 
     beforeEach(async () => {
         events = new Subject();
         registerAction = vi.fn();
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
-        await TestBed.inject(ApplicationRef).whenStable();
+        await open();
     });
 
     afterEach(() => {
@@ -1245,17 +1294,110 @@ describe('Settings opens on the account', () => {
         vi.restoreAllMocks();
     });
 
-    it('puts the Account heading above Audio, and its action first among the controls', () => {
-        const body = document.querySelector('app-audio-settings-dialog')!;
-        const headings = [...body.querySelectorAll('h2.title')].filter(h => !h.classList.contains('frame-title'));
-        expect(headings[0].id).toBe('account-section-title');
-        expect(headings[1].textContent?.trim()).toBe('Audio');
-        const controls = [...body.querySelectorAll<HTMLElement>('button:not([data-pmd-frame-close]), input')];
+    it('is one labelled tablist of six, Account first, and opens on it', () => {
+        const list = document.querySelector('app-audio-settings-dialog [role="tablist"]')!;
+        expect(list.getAttribute('aria-label')).toBe('story.settings.tabs.label');
+        const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        expect(tabs.map(tab => tab.id.replace(/^.*-tab-/, ''))).toEqual([...SETTINGS_TABS]);
+        expect(tabs.map(tab => tab.textContent?.trim())).toEqual([
+            'story.settings.account.title', 'story.settings.video.title', 'Audio', 'Interface', 'Controls', 'story.settings.tabs.help',
+        ]);
+        // One tab stop: the selected tab.
+        expect(tabs.map(tab => tab.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+        expect(selected()).toBe('account');
+        expect(panel().getAttribute('aria-labelledby')).toBe(tabs[0].id);
+        expect(tabs[0].getAttribute('aria-controls')).toBe(panel().id);
+        // The panel is the one scroller, keyboard and pad included.
+        expect(panel().hasAttribute('data-pmd-scroll-region')).toBe(true);
+    });
+
+    it('builds only the selected tab, each row on its own tab', async () => {
+        const rows: Record<SettingsTab, string> = {
+            account: '[data-testid="settings-account-action"]',
+            video: 'app-video-settings-section',
+            audio: '#vol-master',
+            interface: '#ui-scale',
+            controls: 'ul.controls',
+            help: 'button.issue-report',
+        };
+        for (const tab of SETTINGS_TABS) {
+            await showTab(tab);
+            expect(selected()).toBe(tab);
+            for (const [other, selector] of Object.entries(rows)) {
+                expect(!!panel().querySelector(selector), `${selector} on ${tab}`).toBe(other === tab);
+            }
+        }
+        // The build line is Help's, beside the report it is for.
+        expect(panel().querySelector('[data-testid="settings-build-version"]')).not.toBeNull();
+    });
+
+    it("puts the account's action first among the panel's controls", () => {
+        const controls = [...panel().querySelectorAll<HTMLElement>('button, input')];
         expect(controls[0].dataset['testid']).toBe('settings-account-action');
-        expect(controls[1].id).toBe('vol-master');
+        expect(document.querySelector('#account-section-title')).not.toBeNull();
+    });
+
+    it('cycles on the shoulders from inside the panel, lands focus in the new one, and wraps', async () => {
+        document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!.focus();
+        pad(LibGamepadButton.RB);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(selected()).toBe('video');
+        expect(panel().contains(document.activeElement)).toBe(true);
+        pad(LibGamepadButton.LB);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(selected()).toBe('account');
+        pad(LibGamepadButton.LB);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(selected()).toBe('help');
+        expect(panel().querySelector('button.issue-report')).not.toBeNull();
+    });
+
+    it('cycles on the keyboard shoulders too, and the panel starts at its top', async () => {
+        panel().scrollTop = 120;
+        const next = new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true, cancelable: true });
+        document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!.dispatchEvent(next);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(next.defaultPrevented).toBe(true);
+        expect(selected()).toBe('video');
+        expect(panel().scrollTop).toBe(0);
+    });
+
+    it('opens again on the tab left this session', async () => {
+        await showTab('controls');
+        dialogs.closeAll();
+        await TestBed.inject(ApplicationRef).whenStable();
+        await open();
+        expect(selected()).toBe('controls');
+        expect(panel().querySelector('ul.controls')).not.toBeNull();
+    });
+
+    it('walks from the rail into the panel and back on the d-pad, and A on the account action opens sign-in', async () => {
+        const open = vi.spyOn(dialogs, 'open').mockReturnValue(undefined as never);
+        const action = document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
+        // jsdom measures no frame, so the dialog keeps its wide layout: the rail.
+        expect(document.querySelector('app-audio-settings-dialog [role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
+        tabButton('account').focus();
+        // Right leaves the rail for the panel beside it; Up comes back.
+        pad(LibGamepadButton.DPAD_RIGHT);
+        expect(document.activeElement).toBe(action);
+        pad(LibGamepadButton.DPAD_UP);
+        expect(document.activeElement).toBe(tabButton('account'));
+        // Down on the rail is the next tab, as Up/Down are on any rail.
+        pad(LibGamepadButton.DPAD_DOWN);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(selected()).toBe('video');
+        expect(document.activeElement).toBe(tabButton('video'));
+        pad(LibGamepadButton.DPAD_UP);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(selected()).toBe('account');
+        document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!.focus();
+        pad(LibGamepadButton.A);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(open.mock.calls[0]?.[0]).toBe(SignInDialogComponent);
     });
 
     it('reads the Controls reference from the pack, bindings for the device in hand', async () => {
+        await showTab('controls');
         const list = document.querySelector('app-audio-settings-dialog ul.controls')!;
         expect(list.getAttribute('aria-label')).toBe('Control reference');
         const rows = () =>
@@ -1290,18 +1432,15 @@ describe('Settings opens on the account', () => {
             '',
         ]);
     });
+});
 
-    it('is in the d-pad walk, and A on it opens the sign-in dialog', async () => {
-        const open = vi.spyOn(dialogs, 'open').mockReturnValue(undefined as never);
-        const action = document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
-        document.querySelector<HTMLInputElement>('#vol-master')!.focus();
-        pad(LibGamepadButton.DPAD_UP);
-        expect(document.activeElement).toBe(action);
-        pad(LibGamepadButton.DPAD_DOWN);
-        expect(document.activeElement?.id).toBe('vol-master');
-        pad(LibGamepadButton.DPAD_UP);
-        pad(LibGamepadButton.A);
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(open.mock.calls[0]?.[0]).toBe(SignInDialogComponent);
+describe('settingsLayoutFor', () => {
+    it('is a rail with the width and the height for it, a strip on a phone either way up', () => {
+        expect(settingsLayoutFor(560, 1080)).toBe('wide');
+        expect(settingsLayoutFor(480, 520)).toBe('wide');
+        // A phone held upright: the frame is capped near the screen's width.
+        expect(settingsLayoutFor(360, 844)).toBe('narrow');
+        // A phone held sideways: the width, but not the height for six tabs.
+        expect(settingsLayoutFor(560, 390)).toBe('narrow');
     });
 });
