@@ -294,6 +294,30 @@ re-make). Evidence: `records/audit/2026-09-30-turn-allocations.json`.
   strand players on networks that block UDP. Neither is worth it at this
   size.
 
+**Re-measured 2026-12-07 under Trystero 0.26: the pool is gone.** 0.26
+builds an offer when a peer turns up (`@trystero-p2p/core`'s
+`OfferManager`), and it reads the room's live `turnConfig` each time. So a
+client holds allocations only on connections to actual teammates: one per
+TURN URL on each connection that gathered relay. Measured with the same
+probe and local coturn 4.6.1 (two URLs, UDP and TCP; 60 s hold;
+`probe-party-connect.mjs --allocations --coturn`):
+
+| Party | Allocations per client, peak (0.25.2, 2026-09-30) | Allocations per client, peak (0.26, 2026-12-07) | Open peer connections per client (0.26) |
+|---|---|---|---|
+| 1 (idle) | 40 | 0 | 0 |
+| 2 | 40, both clients | 0 and 2 | 1 |
+| 4 | 40, all four clients | 6, 6, 4 and 2 | 3 |
+
+So the worst case is 2 per teammate (3 with phase B's `turns:` URL): 6 in a
+four-player party, 9 with phase B, down from 40 and 60. The 2026-11-12
+relay sizing (INFRA-02: `total-quota` 750 as 12 to 18 clients) was made from
+the 0.25.2 figure. Re-size it from this one (the 2026-12-07 party failure
+record has the numbers). None of the three ways to cut further keeps
+pairing success. Fewer pooled offers is what 0.26 already did. One TURN URL
+per connection drops the TCP fallback that UDP-blocked players use. TURN
+added only after a direct attempt fails delays exactly the pairs that need
+the relay. The client therefore keeps 0.26's behavior.
+
 Denying private peers is what stops a relay from being used as a proxy INTO
 the cluster or the node's private network. It is the one setting whose
 absence is a security bug rather than a cost one. The phase A acceptance
