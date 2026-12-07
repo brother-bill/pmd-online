@@ -8409,21 +8409,24 @@ export class DungeonScene extends BaseScene {
     private drawShopCarpet(): void {
         const size = DungeonConfig.TILE.TILE_SIZE;
         const hasMarker = this.textures.exists(SHOP_CARPET_TEXTURE);
-        for (const tile of this.dungeonState.getShopTiles()) {
-            const x = (tile.x + 0.5) * size;
-            const y = (tile.y + 0.5) * size;
-            const wash = this.add
-                .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
-                .setDepth(0);
+        const tiles = this.dungeonState.getShopTiles();
+        const middle = (tile: { x: number; y: number }) => ({ x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size });
+        // Every wash first, then every marker. At one depth the draw order is
+        // the creation order, and Phaser 4 draws a rectangle and a sprite
+        // through different batch handlers, flushing at each switch: made
+        // in pairs, a shop of N tiles cost about 2N draw calls every frame
+        // (phones slowed on shop floors, #chat 2026-12-06). Grouped, it is two.
+        const washes = tiles.map(tile => {
+            const at = middle(tile);
+            return this.add.rectangle(at.x, at.y, size, size, SHOP_CARPET_TINT, 0.22).setDepth(0);
+        });
+        tiles.forEach((tile, index) => {
+            const at = middle(tile);
             const marker = hasMarker
-                ? this.add
-                      .sprite(x, y, SHOP_CARPET_TEXTURE)
-                      .setOrigin(0.5)
-                      .setAlpha(0.85)
-                      .setDepth(0)
+                ? this.add.sprite(at.x, at.y, SHOP_CARPET_TEXTURE).setOrigin(0.5).setAlpha(0.85).setDepth(0)
                 : undefined;
-            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash, marker });
-        }
+            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash: washes[index], marker });
+        });
     }
 
     private clearShopCarpet(): void {
