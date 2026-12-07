@@ -14,11 +14,13 @@
  * fields, breadcrumbs in order over real pages, every internal link and
  * fragment resolving (a generated page or one of its ids, a file in the
  * output, or one of the game's allowed URLs), https links only, no script but
- * ld+json and no `on*=` handler, every `<img>` with alt, width and height,
+ * ld+json and a page's own module file (`PAGE_SCRIPT`, empty, from a file in
+ * the output), no `on*=` handler, every `<img>` with alt, width and height,
  * every `<th>` with scope, and the footer notice. Site-wide: every page in the
  * sitemap and every sitemap URL real, no page with the root page's title or
  * description (the app's own `index.html`, which the sitemap lists first), no path emitted twice, nothing written
- * over the game's own files (index.html, ngsw.json, a script, anything in
+ * over the game's own files (index.html, ngsw.json, a script other than a
+ * `PAGE_SCRIPT`, anything in
  * ngsw.json's hashTable), and no page the service worker would answer with
  * the game (the BUILT ngsw.json's `navigationUrls`). And the way in from
  * the app's own files: every link in the built `index.html` and `llms.txt`
@@ -33,6 +35,14 @@ export const LIMITS = Object.freeze({
     title: Object.freeze({ min: 10, max: 60 }),
     description: Object.freeze({ min: 70, max: 160 }),
 });
+
+/**
+ * The one script a page may load besides its JSON-LD: a module the generator
+ * wrote, `/static/<name>.<hash>.js`, hashed because every .js is served
+ * immutable. Same-origin and external, so a `script-src 'self'` policy runs
+ * it with no hash to keep in step; an inline script is never allowed.
+ */
+export const PAGE_SCRIPT = /^\/static\/[a-z0-9-]+\.[0-9a-f]{12}\.js$/;
 
 /** The top-level JSON-LD types a page may carry, and the fields each needs. */
 export const JSON_LD_TYPES: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -155,7 +165,7 @@ export function writtenProblems(written: readonly string[], hashTable: Readonly<
     for (const file of written) {
         if (file === '/index.html') problems.push(`${file}: the generator wrote the app's index.html`);
         else if (file === '/ngsw.json') problems.push(`${file}: the generator wrote the service worker's manifest`);
-        else if (/\.[cm]?js$/.test(file)) problems.push(`${file}: the generator wrote a script`);
+        else if (/\.[cm]?js$/.test(file) && !PAGE_SCRIPT.test(file)) problems.push(`${file}: the generator wrote a script`);
         else if (hashTable && Object.hasOwn(hashTable, file)) problems.push(`${file}: the generator wrote a file in ngsw.json's hashTable`);
     }
     return problems;
@@ -375,9 +385,19 @@ export function pageProblems(
     const ogUrl = doc.querySelector('meta[property="og:url"]')?.getAttribute('content');
     if (ogUrl !== pageUrl) problems.push(`og:url is ${JSON.stringify(ogUrl ?? null)}, expected "${pageUrl}"`);
 
+    const scriptSources: string[] = [];
     for (const script of doc.querySelectorAll('script')) {
         const type = clean(script.getAttribute('type')).toLowerCase();
-        if (type !== 'application/ld+json') problems.push(`has a <script${type ? ` type="${type}"` : ''}>; only application/ld+json is allowed`);
+        if (type === 'application/ld+json') continue;
+        const src = script.getAttribute('src');
+        if (type === 'module' && src !== null && PAGE_SCRIPT.test(src) && !script.textContent?.trim()) {
+            scriptSources.push(src);
+            continue;
+        }
+        problems.push(
+            `has a <script${type ? ` type="${type}"` : ''}${src === null ? '' : ` src="${src}"`}>; only application/ld+json, ` +
+                'or an empty <script type="module"> whose src is a page script (/static/<name>.<hash>.js), is allowed',
+        );
     }
     const ids = new Set<string>();
     for (const element of doc.querySelectorAll('*')) {
@@ -406,6 +426,7 @@ export function pageProblems(
         const rel = clean(element.getAttribute('rel'));
         urls.push({ raw: element.getAttribute('href')!, what: `<${element.localName}${rel ? ` rel="${rel}"` : ''}> href`, checkTarget: rel !== 'canonical' });
     }
+    for (const src of scriptSources) urls.push({ raw: src, what: '<script> src', checkTarget: true });
     for (const element of doc.querySelectorAll('img[src], source[src], iframe[src]')) {
         urls.push({ raw: element.getAttribute('src')!, what: `<${element.localName}> src`, checkTarget: true });
     }
