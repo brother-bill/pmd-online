@@ -418,7 +418,24 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
  * Swallow with nothing stored is a failed turn, so it scores 0.
  */
 function isTeamSupportMove(moveName: string): boolean {
-    return TEAM_CURE_MOVES.has(moveName) || moveName in MOVE_HEALS;
+    return TEAM_CURE_MOVES.has(moveName) || moveName in MOVE_HEALS || isTeamDexHeal(moveName);
+}
+
+/**
+ * A dex heal aimed at the user's side (Life Dew, Soft-Boiled, Heal Pulse):
+ * worth a turn only when someone it reaches is hurt. Filed with the status
+ * moves it was cast at full HP whenever a foe stood unafflicted (#chat
+ * 2026-12-05).
+ */
+function isTeamDexHeal(moveName: string): boolean {
+    if (!isDexHeal(moveName)) return false;
+    let target;
+    try {
+        target = getPMDMove(moveName).target;
+    } catch {
+        return false;
+    }
+    return target === 'party' || target === 'ally' || target === 'allies-only';
 }
 
 function teamSupportShare(
@@ -437,7 +454,7 @@ function teamSupportShare(
     }
     const heal = MOVE_HEALS[moveName];
     if (heal?.kind === 'stockpile' && !(user.stats.stockpile ?? 0)) return 0;
-    if (heal && reach.some(t => t.stats.hp < t.stats.maxHp * BALANCE.aiTeamHealHpFraction)) {
+    if ((heal || isTeamDexHeal(moveName)) && reach.some(t => t.stats.hp < t.stats.maxHp * BALANCE.aiTeamHealHpFraction)) {
         return BALANCE.aiTeamHealScore;
     }
     if (TEAM_CURE_MOVES.has(moveName) && reach.some(t => hasAfflictingStatus(t))) {

@@ -492,6 +492,15 @@ export interface DungeonEntity {
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
+    /**
+     * Stand on `pos` at once, grid position and sprite together: a warp, a
+     * placement, a drift resync. A body that draws something has one, and
+     * `TurnEngine.relocateEntity` calls it. Without it a warped foe's sprite
+     * stayed on the tile it left while the grid had it somewhere else, the
+     * "invisible enemy" of the 2026-12-05 and 2026-12-06 player reports.
+     * A body with nothing to draw (a teammate's mirror) leaves it out.
+     */
+    warpTo?(pos: GridPosition, direction?: Direction8): void;
     playFaint?(): Promise<void>;
     playDamageFlash?(): Promise<void>;
     /** Play the "Double" speed-up animation if available. */

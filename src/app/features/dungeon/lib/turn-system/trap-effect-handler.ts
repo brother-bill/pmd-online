@@ -379,6 +379,16 @@ export class TrapEffectHandler {
                 name: who(entity),
                 item: indefiniteItem(droppedKey),
             });
+            // An ally's hand is a roster slot: the scene saves the emptied
+            // slot on `ITEM_TAKEN`, the event a take and an Item Master meal
+            // raise (`TurnEngine.useHeldItemIfNeeded`). Without it the roster
+            // entry still named the item, so the ally came back holding it on
+            // the next floor or reload while the copy on the floor could be
+            // picked up: a dupe (#5850, in-game report 2026-12-06). A mob's
+            // hand is no roster slot, and the leader dropped from the bag.
+            if (entity.isAlly && !entity.isPlayer) {
+                EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: entity.id, itemKey: droppedKey });
+            }
             // Unburden: empty hands, quicker feet. Held items only — the
             // leader shed a BAG item, and a bag is not what Unburden is about
             // (and the leader is still carrying the other nineteen things).

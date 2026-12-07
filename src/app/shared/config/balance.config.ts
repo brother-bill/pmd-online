@@ -865,6 +865,17 @@ export const BALANCE = {
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
     /**
+     * A watched party room holding NO usable set (its join's fetch timed out
+     * or failed, or the old set expired while every refresh failed) asks
+     * again after each of these in turn, then every `turnCredentialsRetryMs`
+     * for as long as it stays open: TURN is the fallback a pair with no
+     * direct route needs, so a room is never left STUN-only for its whole
+     * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
+     * out or `turn_unconfigured`, nothing is retried: another answer would
+     * be the same one.
+     */
+    turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -2294,6 +2305,22 @@ export const BALANCE = {
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
+    /**
+     * Set Out warns when the wallet carried in is above this many Poké
+     * (owner 2026-12-06, split from #5850): the wallet pays at an in-dungeon
+     * shop now, and a collapse takes all of it (`collapseMoneyLossPct`).
+     *
+     * Sized at about half an hour of mid-game earnings, read off the money
+     * curve below: a DL 12 dungeon of eight floors pays ~0.66 Poké piles a
+     * floor at ~72 Poké each (density 3, `moneyPileChance` 0.22,
+     * `moneyPilePerDL` 6) plus 300 for the clear (`clearMoneyPerDL`), ~680
+     * a run of 20 minutes, so ~1,000 a half hour before mission rewards and
+     * sales. Early dungeons earn a fifth of that and the last ones three
+     * times it; one figure for all of them errs toward warning a new player.
+     */
+    dungeonMoneyWarnThreshold: 1000,
+    /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
+    dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
     /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
@@ -6382,19 +6409,16 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long an `anim` emote holds before the sprite returns to idle.
-     * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this
-     * one sits beside; an emote gets a beat longer because it is meant to
-     * be SEEN, where a flourish only has to land before the next turn.
+     * How long a gesture `anim` emote (a nod, a flinch) holds before the
+     * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
+     * and is the gesture this one sits beside; an emote gets a beat longer
+     * because it is meant to be SEEN, where a flourish only has to land
+     * before the next turn. A row that loops (`EmoteDef.anim.loop`: a nap,
+     * a dance) has no hold at all: it goes on until the player moves or
+     * acts (owner 2026-12-06; a nap that stood back up after 3 s still read
+     * as ending by itself).
      */
     emoteAnimHoldMs: 1200,
-    /**
-     * ...and for an emote that RESTS rather than gestures, an animation that
-     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
-     * Pokemon is about a second, and a nap that stood back up after 1.2 s
-     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
-     */
-    emoteAnimRestHoldMs: 3000,
     /**
      * How long past its hold a held emote pose outlives an `endEmote` that
      * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost

@@ -994,6 +994,8 @@ export class PartySessionService {
      * arrived, and off a join.
      */
     readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
+    /** Whether the party room holds TURN credentials (`MpEventLogService.turnInRoom`); null before any join. */
+    readonly turnInRoom = computed(() => this.eventLog.turnInRoom());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>

@@ -276,7 +276,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
@@ -435,6 +435,7 @@ import {
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
+import { pickMissionTile } from '../lib/missions/mission-tile';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -5567,24 +5568,32 @@ export class DungeonScene extends BaseScene {
         });
 
         // A take empties the held slot (ticket #3111), and so does an Item
-        // Master ally eating what it held (IQ), persisted at once like the
-        // equip above. Load-bearing: the item is in the bag or eaten now, and
-        // a roster entry still naming it would hand it out again on every
-        // floor rebuild and collapse. Nothing goes on the wire here (see
-        // `mirrorActionToParty`).
+        // Master ally eating what it held (IQ) and a Trip Trap shaking an
+        // ally's item onto the floor (#5850), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag, eaten or on the
+        // floor now, and a roster entry still naming it would hand it out
+        // again on every floor rebuild and collapse. Nothing goes on the wire
+        // here (see `mirrorActionToParty`).
+        //
+        // Not written in a dojo bout (doc 25 §5), for the reason the sticky
+        // flag below is not: the entrants are copies, the bag is never
+        // written back, and the arena lays its own Trip Traps, so a write
+        // here would take a real item off the roster for a bout that
+        // promised to cost nothing. The copy's own slot still empties.
         this.onBus(AppEvents.ITEM_TAKEN, data => {
             const emptied = { heldItem: null, heldItemSticky: false };
+            const persist = !this.run.isDojo();
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
                     this.leaderEntry = { ...this.leaderEntry, ...emptied };
-                    void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
+                    if (persist) void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                void this.saveService.updateRosterEntry(data.targetId, emptied);
+                if (persist) void this.saveService.updateRosterEntry(data.targetId, emptied);
                 this.endMegaIfStoneGone(data.targetId);
             }
         });
@@ -8420,21 +8429,24 @@ export class DungeonScene extends BaseScene {
     private drawShopCarpet(): void {
         const size = DungeonConfig.TILE.TILE_SIZE;
         const hasMarker = this.textures.exists(SHOP_CARPET_TEXTURE);
-        for (const tile of this.dungeonState.getShopTiles()) {
-            const x = (tile.x + 0.5) * size;
-            const y = (tile.y + 0.5) * size;
-            const wash = this.add
-                .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
-                .setDepth(0);
+        const tiles = this.dungeonState.getShopTiles();
+        const middle = (tile: { x: number; y: number }) => ({ x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size });
+        // Every wash first, then every marker. At one depth the draw order is
+        // the creation order, and Phaser 4 draws a rectangle and a sprite
+        // through different batch handlers, flushing at each switch: made
+        // in pairs, a shop of N tiles cost about 2N draw calls every frame
+        // (phones slowed on shop floors, #chat 2026-12-06). Grouped, it is two.
+        const washes = tiles.map(tile => {
+            const at = middle(tile);
+            return this.add.rectangle(at.x, at.y, size, size, SHOP_CARPET_TINT, 0.22).setDepth(0);
+        });
+        tiles.forEach((tile, index) => {
+            const at = middle(tile);
             const marker = hasMarker
-                ? this.add
-                      .sprite(x, y, SHOP_CARPET_TEXTURE)
-                      .setOrigin(0.5)
-                      .setAlpha(0.85)
-                      .setDepth(0)
+                ? this.add.sprite(at.x, at.y, SHOP_CARPET_TEXTURE).setOrigin(0.5).setAlpha(0.85).setDepth(0)
                 : undefined;
-            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash, marker });
-        }
+            this.shopCarpetSprites.push({ at: { x: tile.x, y: tile.y }, wash: washes[index], marker });
+        });
     }
 
     private clearShopCarpet(): void {
@@ -10307,11 +10319,12 @@ export class DungeonScene extends BaseScene {
     /**
      * A host-resolved item moved an enemy (a thrown Warp Seed): its body is
      * drawn on the new tile at the landing, between the warp's two columns
-     * where it was one. The floor host's own copy moved — and its columns
-     * played — when it resolved; this lands its sprite with the throw.
+     * where it was one. The floor host's own copy moved, sprite and columns
+     * with it, when it resolved (`TurnEngine.relocateEntity`), so there this
+     * finds the sprite already on the tile.
      */
     private drawDisplacement(enemyId: string, displaced: PeerDisplacement, columns: boolean): void {
-        const enemy = this.turnEngine?.findEnemyBody(enemyId) as (DungeonEntity & { warpTo?(pos: GridPosition): void }) | undefined;
+        const enemy = this.turnEngine?.findEnemyBody(enemyId);
         if (!enemy || enemy.position.x !== displaced.to.x || enemy.position.y !== displaced.to.y) return;
         if (columns) {
             emitColumn('warp-departure', { at: displaced.from });
@@ -12785,24 +12798,15 @@ export class DungeonScene extends BaseScene {
      * client picks the IDENTICAL tile for each objective (doc 10 §2) —
      * Math.random here was why teammates never saw each other's outlaws.
      */
+    /** `pickMissionTile` on this floor: ground the team can walk to from the stairs. */
     private findFreeMissionTile(reserved?: ReadonlySet<string>): GridPosition | null {
-        const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
-            .list_tiles;
-        const anchor = this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 };
-        for (let attempt = 0; attempt < 200; attempt++) {
-            const x = randInt(tiles.length);
-            const y = randInt(tiles[0].length);
-            const tile = tiles[x]?.[y];
-            if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-            if (manhattan({ x, y }, anchor) < 8) continue;
-            if (reserved?.has(`${x},${y}`)) continue;
-            const state = this.dungeonState.getTileStateAt(x, y);
-            if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
-                continue;
-            }
-            return { x, y };
-        }
-        return null;
+        return pickMissionTile({
+            tiles: this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles,
+            anchor: this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 },
+            stairs: this.dungeonState.getStairLocations(),
+            tileState: (x, y) => this.dungeonState.getTileStateAt(x, y),
+            reserved,
+        });
     }
 
     /**

@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -115,7 +116,18 @@ import {
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
-import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
+import {
+    readGateNoticesOnly,
+    readMoneyWarnSnoozedUntil,
+    shouldWarnCarriedMoney,
+    snoozeMoneyWarn,
+    writeGateNoticesOnly,
+} from './gate-prefs';
+import {
+    CarriedMoneyDialogComponent,
+    type CarriedMoneyWarningAnswer,
+    type CarriedMoneyWarningData,
+} from '../carried-money-dialog/carried-money-dialog.component';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
@@ -1837,7 +1849,35 @@ export class SetOutDialogComponent {
             });
             if (!go || this.info()?.result !== info.result) return;
         }
+        if (!(await this.carriedMoneyCleared(info.title))) return;
+        if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
+    }
+
+    /**
+     * The carried-Poké warning (owner 2026-12-06, split from #5850): above
+     * `BALANCE.dungeonMoneyWarnThreshold` the wallet goes in with the party
+     * and a collapse takes it, so Set Out says so, and that the dungeon's
+     * shops take it, unless "Don't show again for 24 hours" was ticked on
+     * this device. True to set out; a wallet that cannot be read is no
+     * reason to stop anyone.
+     */
+    private async carriedMoneyCleared(place: string): Promise<boolean> {
+        let money = 0;
+        try {
+            money = (await this.save.findProfile())?.money ?? 0;
+        } catch {
+            return true;
+        }
+        if (!shouldWarnCarriedMoney(money, Date.now(), readMoneyWarnSnoozedUntil())) return true;
+        const ref = this.dialogs.open<CarriedMoneyDialogComponent, CarriedMoneyWarningData, CarriedMoneyWarningAnswer>(
+            CarriedMoneyDialogComponent,
+            { data: { place, money }, role: 'alertdialog' },
+            { prompt: true },
+        );
+        const answer = await firstValueFrom(ref.closed);
+        if (answer?.snooze) snoozeMoneyWarn(Date.now());
+        return answer?.go === true;
     }
 
     /** Visit [region] (R2): only a region that has a map and is open gets here. */

@@ -1800,7 +1800,25 @@
                     },
                     "hint": "Cada historia en la que participa el equipo, y lo avanzada que va.",
                     "more": "Cuando una actualización añada más historia, aparecerá aquí, y el tablón lo anunciará.",
-                    "progress": "{{done}} de {{total}} escenas"
+                    "progress": "{{done}} de {{total}} escenas",
+                    "next": {
+                        "boss": "Siguiente: {{dungeon}}. Una escena te espera en su piso más profundo.",
+                        "boss-again": "Siguiente: vuelve a {{dungeon}}. Una escena te espera en su piso más profundo, aunque ya lo hayas superado.",
+                        "floor": "Siguiente: {{dungeon}}, piso {{floor}}. Allí te espera una escena.",
+                        "square": "Siguiente: una escena te espera en la Plaza Pokémon.",
+                        "landing": "Siguiente: una escena te espera abajo, en el Embarcadero.",
+                        "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
+                        "town": "Siguiente: una escena te espera en el pueblo.",
+                        "festival": "Siguiente: el Festival de los Farolillos. Ve al estanque del Embarcadero.",
+                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
+                        "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
+                        "dusk": "Siguiente: la historia sigue al atardecer.",
+                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra."
+                    },
+                    "unlock": {
+                        "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    }
                 }
             },
             "soon": {
@@ -7608,7 +7626,8 @@
                 "stat": "{{stat}} +{{amount}}",
                 "immune": "Bloquea {{status}}.",
                 "recruit": "Probabilidad de reclutar +{{percent}}%.",
-                "xp": "+{{amount}} Exp. por cada punto de daño recibido.",
+                "xp": "Cada golpe que recibe le da tantos puntos de Exp. como el daño.",
+                "xp-times": "Cada golpe que recibe le da {{amount}} puntos de Exp. por cada punto de daño.",
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
@@ -15838,12 +15857,12 @@
             "need-ribbon": "Necesitas un Lazo Luminoso para esa evolución.",
             "need-item": "Necesitas {{item}} para esa evolución.",
             "need-special-item": "Necesitas un objeto especial para esa evolución.",
-            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto.",
+            "ribbon-covers": "Un Lazo Luminoso hace evolucionar a un Pokémon cuya evolución no pide un objeto propio, como una evolución por intercambio o por amistad. Nunca sustituye a una piedra ni a otro objeto evolutivo: esas evoluciones piden el propio objeto. Un objeto o un Lazo que lleve el Pokémon cuenta como uno de la bolsa.",
             "need-item-line": "→ {{into}} necesita:",
             "need-iq-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}). Dale Gominolas para subir su CI.",
             "need-iq-ribbon-line": "→ {{into}} necesita {{need}} de CI (ahora {{iq}}) y:",
             "need-move-line": "→ {{into}} necesita conocer {{move}}, a partir del Nv. {{level}}.",
-            "have-none": "(no tienes ninguno en la bolsa)",
+            "have-none": "(no tienes ninguno)",
             "have-bag": "({{count}} en la bolsa)",
             "have-storage": "({{count}} en el almacén: saca uno a la bolsa)",
             "where": "Dónde conseguirlo:",
@@ -15856,7 +15875,10 @@
                 "counter": "La Tienda de Kecleon del pueblo, algunos días",
                 "import": "Importaciones Kecleon, en la Oficina de trueque, algunos días",
                 "none": "Todavía no lo da ninguna mazmorra, caja ni tienda."
-            }
+            },
+            "cost-held": "({{item}} que lleva)",
+            "have-held": "(lleva uno)",
+            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -16092,7 +16114,10 @@
                 "tm": "¿Quién aprende {{move}}? Un Pokémon que ya sabe cuatro movimientos olvida uno."
             },
             "fact": {
-                "iq": "CI {{iq}}, +{{gain}}"
+                "iq": "CI {{iq}}, +{{gain}}",
+                "evolves": "con él, evoluciona a {{into}} en el Manantial Luminoso",
+                "evolves_iq": "con él, evoluciona a {{into}} en el Manantial Luminoso cuando su CI llegue a {{need}} (ahora {{iq}})",
+                "not_its_item": "no evoluciona con él (su evolución pide: {{items}})"
             },
             "done": {
                 "learned": "¡{{name}} aprendió {{move}}!",
@@ -17311,7 +17336,7 @@
                 }
             },
             "item": {
-                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en experiencia!",
+                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en {{amount}} puntos de Exp.!",
                 "unknown": "No pasa nada...",
                 "used": "¡{{name}} usó {{item}}!",
                 "ate": "¡{{name}} se comió {{item}}!",
@@ -19011,6 +19036,14 @@
             "label": "Cómo mostrar los lugares",
             "list": "Lista",
             "map": "Mapa"
+        },
+        "carried_money": {
+            "title": "¿Llevar {{money}} Poké a {{place}}?",
+            "body": "Llevas {{money}} Poké, y entran contigo en la mazmorra. Si tu equipo cae, los pierdes todos. Lo que guardes en el banco de Persian está a salvo.",
+            "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
+            "snooze": "No volver a mostrar en 24 horas",
+            "go": "Partir",
+            "back": "Todavía no"
         }
     },
     "devTools": {

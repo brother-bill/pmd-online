@@ -21,7 +21,7 @@ import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import type { DungeonStateManager } from '../dungeon-state';
-import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
+import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -1768,33 +1768,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.attackMirror = { action: playerAction, sent: false };
                 await this.tracked('player-strike', this.executeLinkedChain(playerAction));
 
-                // Extra/Quick Striker IQ: a bonus regular attack this turn. The
-                // roll is gated behind the skill (chance 0 → no RNG drawn), so a
-                // holder-less party keeps the seeded stream stable. The extra
-                // strike costs no PP and mirrors no second intent — its enemy
-                // damage reconciles through the normal ENTITY_DAMAGED report.
-                if (this.isDamagingAttack(playerAction)) {
-                    const strikeChance = iqExtraStrikeChance(this.playerAdapter);
-                    if (strikeChance > 0 && chance(strikeChance)) {
-                        this.addMessage('dungeon.log.iq.extra-strike', {
-                            name: who(this.playerAdapter),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
-                        // Chlorophyll / Swift Swim: a second strike at no
-                        // extra PP, as their lines in pmd-ability-effects.ts
-                        // say — the same free repeat Extra Striker already models,
-                        // so it rides the same call. Deterministic (weather,
-                        // not a roll) and checked only when the IQ roll did
-                        // not already fire, so the two never stack into three
-                        // swings in one turn.
-                        this.addMessage('dungeon.log.ability.strike-again', {
-                            name: who(this.playerAdapter),
-                            ability: abilityNamed(this.playerAdapter, 'weatherDoubleStrike'),
-                        });
-                        await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
-                    }
-                }
+                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction));
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -2260,6 +2234,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
+        // A step of our own goes to the floor host as an intent, so from
+        // here its strikes are aimed at where we really are.
+        this.leaderWarped = false;
         this.leaderVacated = { ...oldPos };
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
@@ -3458,6 +3435,9 @@ export class TurnEngine implements TurnEngineContext {
             vfx,
             deferred,
         });
+        // Paid after the sheet left, so its PP is what the cast left: the
+        // host repeats the move only when that was more than nothing.
+        if (ticket) this.payWeatherRepeatPp(action);
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -3500,15 +3480,38 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The PP of a weather double-strike's second cast on a host-combat floor
+     * (#5821), spent here at decision time like the cast's own. The floor
+     * host repeats a move under Chlorophyll / Swift Swim only when the sheet
+     * it was sent still had PP for it (`party-strike-resolver.ts`,
+     * `extraSwing`), which is exactly when this pays.
+     */
+    private payWeatherRepeatPp(action: EntityAction): void {
+        const adapter = this.playerAdapter;
+        const moveName = action.moveName;
+        if (!moveName || !strikesOnCast(moveName)) return;
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (!this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(adapter.id, moveName);
+        }
+    }
+
+    /**
      * Resolve one player attack strike (animation → hit-frame → damage/effects).
-     * Factored out of the player-attack branch so Extra/Quick Striker can replay
-     * it for a bonus hit. `deductPp` is false on the bonus strike (it's free);
-     * the caller mirrors the intent to peers only once (the extra hit's enemy
-     * damage reconciles through the ENTITY_DAMAGED → reportEnemyDamage path).
+     * Factored out of the player-attack branch so `executeExtraSwing` can
+     * replay it for a bonus hit. `deductPp` is false on Extra/Quick Striker's
+     * repeat of the regular attack (which costs nothing anyway). `repeat`
+     * marks a weather double-strike's second cast, which pays its PP even
+     * when the first was a charged release: only the charge turn paid for the
+     * first. The caller mirrors the intent to peers only once (the extra
+     * hit's enemy damage reconciles through the ENTITY_DAMAGED →
+     * reportEnemyDamage path).
      */
     private async executeAttackStrike(
         playerAction: EntityAction,
         deductPp: boolean,
+        repeat = false,
     ): Promise<void> {
         // Start attack animation (don't await — resolve combat at hitFrame)
         const animDone = this.playerAdapter.executeAction(playerAction, this);
@@ -3569,12 +3572,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
-                // drawn when the skill is active (owner-local). Skipped entirely
-                // on a bonus strike, which never costs PP. A charged release
-                // paid its PP on the charge turn.
+                // drawn when the skill is active (owner-local). A charged
+                // release paid its PP on the charge turn; a weather
+                // double-strike's repeat of it is a second cast and pays.
                 if (
                     deductPp &&
-                    !playerAction.chargedRelease &&
+                    (repeat || !playerAction.chargedRelease) &&
                     (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
@@ -3599,6 +3602,47 @@ export class TurnEngine implements TurnEngineContext {
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
+    }
+
+    /**
+     * The leader's second swing in one turn (#5821), as Explorers of Sky has it.
+     *
+     * Extra Striker (a third of the time) and Quick Striker (always) repeat
+     * the REGULAR attack only: "two regular attacks in one turn". A move gets
+     * no IQ repeat. The roll is gated behind the skill and the regular attack
+     * (chance 0 → no RNG drawn), so a holder-less party keeps the seeded
+     * stream stable.
+     *
+     * Chlorophyll / Swift Swim stand for EoS's doubled speed in their
+     * weather, which is two actions, each paid for. So their repeat of a move
+     * costs that move's PP like a second cast (PP Saver included), and a move
+     * with no PP left is not repeated at all: Double Hit lands four hits in
+     * the sun for 2 PP, not 1. Their repeat of the regular attack is free, as
+     * the regular attack always is. They are checked only when the IQ roll
+     * did not fire, so the two never stack into three swings in one turn.
+     *
+     * The repeat mirrors no second intent: its enemy damage reconciles
+     * through the normal ENTITY_DAMAGED report.
+     */
+    private async executeExtraSwing(playerAction: EntityAction): Promise<void> {
+        const adapter = this.playerAdapter;
+        if (adapter.stats.hp <= 0 || !this.isDamagingAttack(playerAction)) return;
+        const moveName = playerAction.moveName;
+        if (!moveName) {
+            const strikeChance = iqExtraStrikeChance(adapter);
+            if (strikeChance > 0 && chance(strikeChance)) {
+                this.addMessage('dungeon.log.iq.extra-strike', { name: who(adapter) });
+                await this.executeAttackStrike(playerAction, false);
+                return;
+            }
+        }
+        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (moveName && !this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        this.addMessage('dungeon.log.ability.strike-again', {
+            name: who(adapter),
+            ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+        });
+        await this.executeAttackStrike(playerAction, true, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -3803,10 +3847,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Where a warp may land (player report 2026-12-04: a Water-type leader
      * stepped on a Warp Trap and came down inside a room walled by water,
-     * with no way out on foot). A warp lands only on plain ground a walker
-     * can reach the stairs from: the flood from the stairs over floor tiles
-     * (`groundRegion`, the check that keeps the stairs reachable from the
-     * spawn). It never reads the warped Pokémon's traversal, for the same
+     * with no way out on foot). A warp (a trap, a seed, an orb, the Teleport
+     * move) lands only on plain ground a walker can reach the stairs from:
+     * the flood from the stairs over floor tiles (`stairsGroundRegion`, the
+     * same flood the generator's spawn-to-stairs check runs, and the one a
+     * floor's mission staging draws from). It never reads the warped Pokémon's traversal, for the same
      * reasons the generator's check does not: the leader can change on the
      * floor, and every peer has to agree on the same set (a switch to a
      * walker must not leave anyone stranded where the swimmer landed). So a
@@ -3821,16 +3866,11 @@ export class TurnEngine implements TurnEngineContext {
      * Pokémon can stand on.
      */
     private warpLandingRegion(width: number): GroundRegion | null {
-        const stairs = this.dungeonState.getStairLocations();
-        const open = stairs.filter(s => !s.hidden && !s.sealed);
-        const starts = open.length > 0 ? open : stairs;
-        if (starts.length === 0) return null;
-        const region = groundRegion(
+        return stairsGroundRegion(
             width,
             (x, y) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR,
-            starts,
+            this.dungeonState.getStairLocations(),
         );
-        return region.size > 0 ? region : null;
     }
 
     /**
@@ -3843,8 +3883,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async performEntityAttack(
         entity: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
     ): Promise<void> {
+        const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
         const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
@@ -3855,6 +3896,31 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+    }
+
+    /**
+     * A partner's move costs PP, as in EoS (#5821): one per cast, with its
+     * own PP Saver chance, exactly as the leader's local branch pays. The
+     * AI already leaves a dry move alone (`canEntityUseMove`) and swings a
+     * regular attack instead, which costs nothing; this is the payment the
+     * ally path never made, so a partner used Drain Punch forever.
+     *
+     * Free, as for everyone: the regular attack (no move name) and a
+     * two-turn release, paid on its charge turn. A move that ran dry between
+     * the decision and the swing (a teammate's Grudge trap drains the whole
+     * team's PP) becomes the regular attack the AI would have picked, rather
+     * than a free cast or a lost turn.
+     */
+    private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
+        const moveName = action.moveName;
+        if (action.type !== 'attack' || !moveName || action.chargedRelease) return action;
+        if (!this.ppTracker.canUseMove(entity.id, moveName)) {
+            return { ...action, moveName: undefined };
+        }
+        if (!iqPpSaver(entity) || gameplayRng() >= PP_SAVER_CHANCE) {
+            this.ppTracker.deductPP(entity.id, moveName);
+        }
+        return action;
     }
 
     /**
@@ -6219,6 +6285,17 @@ export class TurnEngine implements TurnEngineContext {
             // The player's sprite/camera must snap with the grid position
             this.playerAdapter.warpTo(pos);
             this.markTilesAroundPlayer(pos);
+            // A floor host may still strike the tile we left (`leaderWarped`).
+            this.leaderWarped = true;
+        } else if (entity.warpTo) {
+            // Every other body's sprite lands with it too. Setting only
+            // `position` left a warped foe's sprite on the tile it left while
+            // the grid had it somewhere else: an enemy you could not see
+            // hitting you, and one you could see that was not there (player
+            // reports 2026-12-05 and 2026-12-06). On a floor host a thrown
+            // seed's displacement is drawn again at the landing
+            // (`drawDisplacement`), which finds the sprite already there.
+            entity.warpTo(pos);
         } else {
             entity.position = pos;
         }
@@ -6476,6 +6553,29 @@ export class TurnEngine implements TurnEngineContext {
     private replicatedEnemyAttackQueue: Promise<void> = Promise.resolve();
 
     /**
+     * Our leader was warped (or placed) and has not stepped since. On a
+     * shared floor our own warp's tile is picked on OUR board: a Warp Seed or
+     * a Teleport the host resolved comes back as `self.warp`
+     * (`applyOwnStrikeSelf`), and the host learns where we landed only from
+     * our next presence. Until then it can resolve a foe's strike against
+     * its copy of us on the tile we left (player report 2026-12-06: the
+     * enemy's move still hit after a Warp Seed). `replayEnemyAttack` reads
+     * this to re-check such a hit against where we stand.
+     */
+    private leaderWarped = false;
+
+    /**
+     * A host-resolved foe's hit on our own leader, aimed at a tile we have
+     * warped off: by our board the move cannot reach where we stand now.
+     * Only asked after a warp, so an ordinary hit is never second-guessed
+     * over a lagging copy of the board.
+     */
+    private aimedAtTileWeLeft(enemy: DungeonEntity, moveName: string): boolean {
+        if (!this.leaderWarped) return false;
+        return !RangeResolver.findTargetsInRange(enemy, moveName, this).includes(this.playerAdapter);
+    }
+
+    /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy attack by
      * applying the HOST-resolved hits verbatim — no local targeting,
      * accuracy, damage, or crit rolls. Real damage/status/boosts land only
@@ -6527,9 +6627,13 @@ export class TurnEngine implements TurnEngineContext {
             // The host resolved an area move's targets in this order, so they
             // land one at a time here as on its screen (doc 55 §4.5): the
             // state now, what each later hit shows at its stagger.
+            // Facing is the host's order; the re-check reads it, and a strike
+            // with no move named is the regular attack, not the first move.
+            enemy.direction = direction;
+            const missesUs = this.aimedAtTileWeLeft(enemy, moveName ?? REGULAR_ATTACK_MOVE);
             this.areaHits.beginStrike();
             try {
-                results = this.applyReplicatedHits(enemy, resolvedMove, hits);
+                results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;
@@ -6563,15 +6667,22 @@ export class TurnEngine implements TurnEngineContext {
         enemy: DungeonEntity,
         moveName: string,
         hits: ReplicatedHit[],
+        /** The strike was aimed at a tile our leader warped off (`aimedAtTileWeLeft`). */
+        missesUs = false,
     ): CombatResult[] {
         const selfPeerId = this.localPeerId?.();
         const results: CombatResult[] = [];
-        for (const [hitIndex, hit] of hits.entries()) {
+        for (const [hitIndex, wireHit] of hits.entries()) {
+            let hit = wireHit;
             let target: DungeonEntity | undefined;
             let real = false;
             if (hit.targetPeerId && hit.targetPeerId === selfPeerId) {
                 target = this.playerAdapter;
                 real = true;
+                // Our body is ours to apply (doc 10 §2 owner authority): a
+                // hit on a tile we are no longer on lands as a miss, and our
+                // next presence puts the host's copy of us right.
+                if (missesUs) hit = { ...hit, miss: true, damage: 0 };
             } else if (hit.targetPeerId) {
                 target = this.entityGrid
                     .getAllAllies()

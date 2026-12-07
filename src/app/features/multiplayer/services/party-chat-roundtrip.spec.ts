@@ -8,6 +8,8 @@ import { ProgressService } from '../../../core/services/progress/progress.servic
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ChatPayload } from '../lib/chat/chat-protocol';
 import type { Mission } from '@singularity/pmd-contracts';
+import { TurnCredentialsService } from './turn-credentials.service';
+import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * Party chat over the wire, both directions (doc 23 §1, doc 10 §2).
@@ -154,6 +156,7 @@ describe('party chat round trip', () => {
         guestSilent = false;
         TestBed.configureTestingModule({
             providers: [
+                { provide: TurnCredentialsService, useValue: NO_TURN },
                 // As the app wires it: answers come from this save.
                 provideMissionPlanAnswers(),
                 {
