@@ -253,6 +253,7 @@ import {
     jirachiWeekDexNos,
     playJirachiDay,
 } from './jirachi-week-cutscene';
+import { FESTIVAL_PUSH_CHOICE_ID, shouldPushFestival } from './festival-push';
 import { jirachiDayOf } from '../../../story/lib/jirachi-week';
 import type { SquareSleeperReport } from './square-sleeper';
 import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
@@ -540,6 +541,8 @@ export class HubWorldScene extends DistrictScene {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
+    /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
+    private festivalPushVisit = -1;
     /**
      * Movement 3's weather over the square (`square-weather.ts`, drawn by
      * `square-weather-look.ts`), when it is running, and what takes its
@@ -3213,8 +3216,103 @@ export class HubWorldScene extends DistrictScene {
         // prompt keeps until the next one.
         if (!alive()) return;
         if (beat === null) {
+            // Jirachi's Week day 4 plays only at the Landing: while it is due,
+            // the square says so and offers the walk (`festival-push.ts`). It
+            // takes this quiet entry's attention like a beat would, so the
+            // team-name prompt and the camp plea keep until the next one.
+            const festival = await this.maybePushFestival();
+            if (festival !== 'none' || !alive()) return;
             await this.maybeAskTeamName();
             if (alive()) await this.maybeAskForHome();
+        }
+    }
+
+    /**
+     * The Lantern Festival push (#5705): while Jirachi's Week day 4 is due,
+     * the first square entry of a game day, and every entry back from a
+     * dungeon, Jirachi says the festival is tonight from the stone, and the
+     * player is offered the walk to the Landing, where day 4 plays on
+     * arrival. Yes takes the south road's own hand-off (`departTo`); No stays.
+     * Only on an entry no story beat had (`performHubEntryFlow`), and never
+     * twice in one visit.
+     *
+     * Resolves with 'none' when nothing was pushed, 'stayed' after a No (or a
+     * push the visit lost mid-way), and 'left' when the square is leaving.
+     */
+    private async maybePushFestival(): Promise<'none' | 'stayed' | 'left'> {
+        const visitId = this.hubVisitId;
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive() &&
+            this.db.saveGeneration === generation && this.auth.accountVersion === account;
+        try {
+            if (this.cutsceneActive || this.dialogService.hasOpenDialogs() || this.run.isActive()) return 'none';
+            const week = await this.storyDirector.jirachiWeek();
+            if (!alive()) return 'none';
+            const today = this.storyDirector.clockReading().today;
+            const lastPushedDay = await this.storyState.getChoice(FESTIVAL_PUSH_CHOICE_ID);
+            if (!alive()) return 'none';
+            const push = shouldPushFestival({
+                week,
+                today,
+                lastPushedDay,
+                fromDungeon: this.arrivedFrom === 'dungeon',
+                pushedThisVisit: this.festivalPushVisit === visitId,
+                otherBeat: false,
+            });
+            if (!push) return 'none';
+            this.festivalPushVisit = visitId;
+            // Recorded before anything shows: a reload mid-offer is not the
+            // day's first entry again.
+            if (!(await this.storyState.setChoiceOwned(FESTIVAL_PUSH_CHOICE_ID, today, alive))) return 'none';
+            if (!alive()) return 'none';
+            const script = (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+            if (!alive()) return 'stayed';
+            if (script) {
+                // Its own chunk, fetched only on an entry that pushes: none of
+                // the pop-up is on the boot path (`scripts/boot-js.mjs`).
+                const { FESTIVAL_PUSH_ANIMATIONS, FESTIVAL_PUSH_DEX_NOS, playFestivalPush } = await import('./festival-push-cutscene');
+                if (!alive()) return 'stayed';
+                await this.runStoryScene(
+                    script,
+                    [...FESTIVAL_PUSH_DEX_NOS],
+                    () =>
+                        playFestivalPush({
+                            stage: this.sceneStage!,
+                            director: this.sceneDirector!,
+                            script,
+                            speciesName: s => this.storyState.speciesName(s),
+                            say: lines => this.sayStory(lines),
+                            stone: () => ({ ...this.layout.jirachiStone }),
+                            playerSprite: this.player.sprite,
+                            reducedMotion: () => this.effectiveReducedMotion(),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                    FESTIVAL_PUSH_ANIMATIONS,
+                );
+                if (!alive()) return 'stayed';
+            }
+            if (this.dialogService.hasOpenDialogs()) return 'stayed';
+            this.dialogBusy = true;
+            let go: boolean;
+            try {
+                go = await this.dialogService.confirm({
+                    title: this.storyText('story.act2.jirachi.festival_offer.title'),
+                    body: this.storyText('story.act2.jirachi.festival_offer.body'),
+                    confirmLabel: this.storyText('story.act2.jirachi.festival_offer.yes'),
+                    cancelLabel: this.storyText('story.act2.jirachi.festival_offer.no'),
+                });
+            } finally {
+                this.dialogBusy = false;
+            }
+            if (!go || !alive() || this.run.isActive()) return 'stayed';
+            const south = SQUARE_ROADS.find(road => road.exit.to === Scenes.DistrictSouth);
+            if (!south) return 'stayed';
+            await this.departTo(south.exit);
+            return 'left';
+        } catch (error) {
+            this.crashReports.reportRejection('hub/festival-push')(error);
+            return 'none';
         }
     }
 
