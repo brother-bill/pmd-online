@@ -19,6 +19,7 @@ import { DOCUMENT } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { townLookIdOf } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -171,7 +172,7 @@ interface FeedOption {
 }
 
 /** The seven actions a cell's menu offers, in the order the menu lists them. */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'free';
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'look' | 'free';
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -365,6 +366,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'fre
                     </button>
                     }
                     <p class="hint">{{ tabHint() }}</p>
+                    <!-- The Town look (owner 2026-12-06): said up here, on
+                         every tab and page, because the Pokémon it names may
+                         be pages away, and it must read as cosmetic. -->
+                    @if (townLook(); as look) {
+                    <p class="town-look-note" data-testid="town-look-note">
+                        {{ t('story.register.town_look.note', { name: nameOf(look) }) }}
+                    </p>
+                    }
                     @if (travelOpen()) {
                     <!-- The pane says signed out and offline in its own words. -->
                     } @else if (sealTab() && !online) {
@@ -813,6 +822,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'fre
                     @if (cursorReport(); as report) {
                     <app-status-sheet class="detail-stats" part="stats" [report]="report" />
                     }
+                    @if (townLook()?.id === m.id) {
+                    <p class="detail-row town-look" appAutoScrollLine data-testid="town-look">
+                        {{ t('story.register.detail.town_look') }}
+                    </p>
+                    }
                     @if (homeNeeded(m); as camp) {
                     <p class="detail-row needs-home" appAutoScrollLine data-testid="needs-home">
                         🏕 {{ needsHomeLine(camp) }}
@@ -967,6 +981,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'fre
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-warn);
+            }
+
+            .town-look-note {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                color: var(--pmd-info);
             }
 
             /* Wraps rather than truncates (1.4.4). */
@@ -1716,6 +1736,13 @@ export class TeamManagementDialogComponent {
     private readonly capUsed = signal(0);
     /** The two roster ids the story is anchored to — never freeable. */
     private readonly anchors = signal<ReadonlySet<string>>(new Set());
+
+    /**
+     * The Pokémon the save names as the Town look, or null with none set
+     * (the town draws the leader). Read on every refresh, so a look set
+     * free or renamed is never shown stale.
+     */
+    protected readonly townLook = signal<PmdRosterEntry | null>(null);
     /** Owned camps (doc 65): who may join the party. Null until the first read. */
     private readonly housing = signal<HousingContext | null>(null);
 
@@ -1835,9 +1862,9 @@ export class TeamManagementDialogComponent {
     });
 
     /**
-     * The seven actions: the five buttons the row used to carry, the
-     * favorite star, and Set free (owner 2026-12-06), which used to hide
-     * behind the footer's Select.
+     * The eight actions: the five buttons the row used to carry, the
+     * favorite star, the Town look, and Set free (owner 2026-12-06), which
+     * used to hide behind the footer's Select.
      *
      * The leader's two impossible ones (it can neither promote nor rest
      * itself) are `disabled` rather than absent, the same call the ground
@@ -1930,6 +1957,23 @@ export class TeamManagementDialogComponent {
                     member.favorite === true
                         ? 'story.register.menu.unfavorite_hint'
                         : 'story.register.menu.favorite_hint',
+                ),
+            },
+            {
+                // The Town look (owner 2026-12-06, dec7 review): cosmetic,
+                // and the hint says so, because a player who picks it must
+                // not think the dungeon team changed. Never refused: any
+                // Pokémon on the team may be the look, the leader included.
+                id: 'look' satisfies RowAction,
+                label: this.t(
+                    this.townLook()?.id === member.id
+                        ? 'story.register.menu.town_look_end'
+                        : 'story.register.menu.town_look',
+                ),
+                hint: this.t(
+                    this.townLook()?.id === member.id
+                        ? 'story.register.menu.town_look_end_hint'
+                        : 'story.register.menu.town_look_hint',
                 ),
             },
             {
@@ -2727,6 +2771,7 @@ export class TeamManagementDialogComponent {
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
         if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
+        if (this.townLook()?.id === member.id) parts.push(this.t('story.register.cell.town_look'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
         else if (member.partySlot > 0) parts.push(this.t('story.register.cell.party'));
         parts.push(
@@ -2821,7 +2866,7 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the seven, on the cell the menu was opened from. The menu has
+     * One of the eight, on the cell the menu was opened from. The menu has
      * already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
@@ -2849,6 +2894,9 @@ export class TeamManagementDialogComponent {
             case 'favorite':
                 void this.toggleFavorite(member);
                 break;
+            case 'look':
+                void this.toggleTownLook(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
@@ -2869,6 +2917,24 @@ export class TeamManagementDialogComponent {
                 { name: this.nameOf(member) },
             ),
         );
+        await this.refresh();
+    }
+
+    /**
+     * Make this Pokémon the Town look, or end it (the town draws the leader
+     * again). Presence is re-derived at once, so the party's ghost of us
+     * changes body without waiting for a heartbeat; the walker itself is
+     * redrawn when the dialog closes, as after a leader swap.
+     */
+    protected async toggleTownLook(member: PmdRosterEntry): Promise<void> {
+        const on = this.townLook()?.id !== member.id;
+        if (!(await this.save.setTownLook(on ? member.id : null))) return;
+        this.notice.set(
+            on
+                ? this.t('story.register.notice.town_look_on', { name: this.nameOf(member) })
+                : this.t('story.register.notice.town_look_off'),
+        );
+        await this.session.reannounceIdentity();
         await this.refresh();
     }
 
@@ -3003,6 +3069,9 @@ export class TeamManagementDialogComponent {
                 ),
             ),
         );
+        const lookId = townLookIdOf(profile);
+        const look = lookId ? (await this.save.getTownLook()).look : undefined;
+        this.townLook.set(look && look.id === lookId ? look : null);
         this.capUsed.set(await this.save.getRosterCount());
         this.housing.set(await this.save.campHousing());
         const [party] = await Promise.all([

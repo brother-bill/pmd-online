@@ -87,7 +87,7 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
         providers: [
             { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
-            { provide: SaveService, useValue: { getLeader: () => Promise.resolve(undefined) } },
+            { provide: SaveService, useValue: { getTownLook: () => Promise.resolve({ leader: undefined, look: undefined }) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },

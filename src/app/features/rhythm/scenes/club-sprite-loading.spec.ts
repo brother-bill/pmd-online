@@ -248,7 +248,7 @@ describe('club actors use intended frames within one visit', () => {
         const create = vi.fn((_kind: unknown, args: ConstructorParameters<typeof HubWorldPlayer>) =>
             TestBed.runInInjectionContext(() => new HubWorldPlayer(...args)));
         Object.assign(scene, {
-            save: { getLeader: () => Promise.resolve({ id: 'leader', dexNo: 25 }) },
+            save: { getTownLook: () => Promise.resolve({ look: { id: 'leader', dexNo: 25 } }) },
             bindWardrobe: () => Promise.resolve(),
             injectableService: { createInjectableClass: create },
         });
@@ -332,7 +332,7 @@ describe('club actors use intended frames within one visit', () => {
         const status = vi.fn();
         let wardrobe!: (ids: string[]) => void;
         Object.assign(scene, {
-            save: { getLeader: () => leader.promise }, injectableService: { createInjectableClass: create },
+            save: { getTownLook: () => leader.promise.then(look => ({ look })) }, injectableService: { createInjectableClass: create },
             session: { updateLocalStatus: status },
             appearance: { bind: (_scene: unknown, _id: string, callback: typeof wardrobe) => { wardrobe = callback; return Promise.resolve(); } },
         });

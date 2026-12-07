@@ -4756,7 +4756,11 @@
                 "favorite": "Favorite",
                 "favorite_hint": "Stars it and puts it first in the box",
                 "unfavorite": "Remove favorite",
-                "unfavorite_hint": "Takes the star off"
+                "unfavorite_hint": "Takes the star off",
+                "town_look": "Town look",
+                "town_look_hint": "Look like this Pokémon in town. Dungeons still use your leader",
+                "town_look_end": "End town look",
+                "town_look_end_hint": "Look like your leader in town again"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4866,7 +4870,8 @@
                 "open_slot": "Open party slot ({{slot}})",
                 "join": ", ",
                 "homeless": "needs a home in {{camp}}",
-                "favorite": "favorite"
+                "favorite": "favorite",
+                "town_look": "town look"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -4887,7 +4892,8 @@
                 "iq-group": "{{iq}} · Group {{group}}",
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
-                "footer-boss": "boss recruit"
+                "footer-boss": "boss recruit",
+                "town_look": "Town look: how you and other players see you in town. Dungeons use your leader."
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -4909,7 +4915,9 @@
                 "named": "{{species}} is now called {{name}}.",
                 "unnamed": "{{name}} is called {{species}} again.",
                 "favorite_on": "{{name}} is a favorite now.",
-                "favorite_off": "{{name}} is no longer a favorite."
+                "favorite_off": "{{name}} is no longer a favorite.",
+                "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
+                "town_look_off": "In town you look like your leader again."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4933,7 +4941,10 @@
                 "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
                 "go": "Feed {{count}}"
             },
-            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it."
+            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
+            "town_look": {
+                "note": "Town look: {{name}} (town only; dungeons use your leader)"
+            }
         },
         "yard": {
             "dialog": {
@@ -8406,8 +8417,9 @@
                 "done": "{{keeper}}: “Fresh stock just arrived!”"
             },
             "food": {
-                "delivered": "{{keeper}}: “Fresh food came in after your last dungeon: {{items}}.”",
-                "empty": "{{keeper}}: “No fresh food came in after your last dungeon, friend. Better luck after the next one!”",
+                "delivered": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}.”",
+                "deliveredMarkup": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}. Another delivery today, so it costs {{percent}}% more. Prices go back down with tomorrow’s restock!”",
+                "markup": "{{percent}}% over the usual price until tomorrow’s restock",
                 "row": "Delivered after your last dungeon"
             },
             "wardrobe": {
