@@ -590,8 +590,11 @@ export function uiMagnificationFloor(containerWidth: number): number {
  *   whatever the phone is (1000x1500 on a 320x480 container, 1000x562 on a
  *   360x202 one) — the budget is the width, by construction.
  * - **The bottom.** 0.75x is a real want on a large monitor (more of the
- *   dungeon visible per screen), and it cannot cost legibility because the
- *   floor is re-applied AFTER the multiplication — see `computeUiScaleVars`.
+ *   dungeon visible per screen) and on a phone (more of the field; the
+ *   battle log took a quarter of one, Discord 2026-12-05). On a phone the
+ *   automatic size IS the floor, so a reduction there takes the floor down
+ *   with it (owner, dec7 review 2026-12-06) — see `computeUiScaleVars`;
+ *   the real-px text and target floors still hold.
  */
 export const UI_SCALE_PREF_DEFAULT = 1;
 export const UI_SCALE_PREF_MIN = 0.75;
@@ -801,14 +804,27 @@ export function computeUiScaleVars(
     // inner application is what makes the preference meaningful on a small
     // screen: multiply the RAW fit instead and a phone (raw 0.5) would sit
     // at the floor from 1x all the way to 2.6x, so the player's setting
-    // would do nothing at exactly the size where they most need it. The
-    // outer one is what keeps a REDUCTION honest: 0.75x of a floored 1.3 is
-    // 0.975, which is back under the floor the model exists to defend.
+    // would do nothing at exactly the size where they most need it.
+    //
+    // The outer one moves WITH a reduction. It used to be the bare floor,
+    // and that made every step under 100% dead on a phone: the automatic
+    // size there IS the floor, so 0.75x of it was floored straight back
+    // (Discord 2026-12-05, a controller player whose battle log took a
+    // quarter of the screen). The player asking for less is the player
+    // deciding the size, so below 1x the floor is the floor times what they
+    // asked for (owner, dec7 review 2026-12-06): a 390px phone at 75% gets
+    // 0.88, 75% of its 1.17. What the floor protects stays protected
+    // elsewhere: pane text under 12 real px is held by `--ui-text-floor`
+    // and HUD text by `--pmd-hud-text-floor`, both in real px, and every
+    // touch target by its own real-px floor. A reduction only ever ADDS
+    // reflow room (fewer px of zoom per authored px). At 1x and above this
+    // is the bare floor, so those properties are byte-identical to before.
     //
     // The CEILING is deliberately not re-applied out here: `scalePref` is
     // SC 1.4.4's resize control and must still reach 200% of the automatic
     // size on exactly the large monitors the ceiling engages on.
-    const magnification = Math.max(automatic * clampUiScalePref(scalePref), floor);
+    const pref = clampUiScalePref(scalePref);
+    const magnification = Math.max(automatic * pref, floor * Math.min(1, pref));
     // Design space's geometric half, derived — never floored a second time.
     const scale = magnification / UI_DESIGN_FONT_SCALE;
 

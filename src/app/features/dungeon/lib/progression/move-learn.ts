@@ -253,7 +253,7 @@ export interface LevelUpMoveDeps {
      * to keep the four it has.
      */
     promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null>;
-    /** A move went into a NEW slot (the engine keeps the leader's links). */
+    /** A move went into a NEW slot (the engine keeps each party member's links). */
     onMoveAppended?(entity: DungeonEntity): void;
 }
 

@@ -23,6 +23,8 @@ import { playCharterScene } from './charter-cutscene';
 import type { CharterContext } from './charter-cutscene';
 import { playJirachiDay } from './jirachi-week-cutscene';
 import type { JirachiWeekContext } from './jirachi-week-cutscene';
+import { playFestivalPush } from './festival-push-cutscene';
+import type { FestivalPushContext } from './festival-push-cutscene';
 import { playVignetteBell } from './vignette-bell-cutscene';
 import type { VignetteBellContext } from './vignette-bell-cutscene';
 import { gateTriggerHolds } from './square-layout';
@@ -83,6 +85,12 @@ const SCENES: Record<string, { stages: boolean; still?: true; play: (ctx: Record
     'Jirachi day 3 (Chime)': { stages: true, play: ctx => playJirachiDay(3, ctx as unknown as JirachiWeekContext) },
     'Jirachi day 5 (Whiscash)': { stages: true, play: ctx => playJirachiDay(5, ctx as unknown as JirachiWeekContext) },
     'Jirachi day 6': { stages: true, play: ctx => playJirachiDay(6, ctx as unknown as JirachiWeekContext) },
+    // Jirachi stirs on the stone where the sleeper lay, and never walks.
+    'Jirachi day 4 due: the festival push': {
+        stages: true,
+        still: true,
+        play: ctx => playFestivalPush(ctx as unknown as FestivalPushContext),
+    },
     'A1-6 the bell vignette': { stages: true, play: ctx => playVignetteBell(ctx as unknown as VignetteBellContext) },
 };
 
@@ -267,6 +275,7 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/act3-square-cutscenes.ts',
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
+        'features/town/scenes/hub-world/festival-push-cutscene.ts',
         'features/town/scenes/hub-world/vignette-bell-cutscene.ts',
         'features/story/lib/reward-scene.ts',
         // On every plot map.
