@@ -597,6 +597,12 @@ export interface PmdRunState {
      */
     restedBellyBonus?: number;
     /**
+     * Max belly the run's apples raised, eaten with the belly full (v16,
+     * owner 2026-12-06), so a resume keeps the bigger belly. Absent on older
+     * saves = 0.
+     */
+    maxBellyRaise?: number;
+    /**
      * The Zosma café meal the run took (v14, doc 75 §4.3): the dish and its
      * buff's floors left on the parked floor, so a resume keeps both the
      * bigger belly and the floors. Absent = no meal (every older save).
@@ -982,6 +988,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v15 added optional trapUses (a Summon Trap's spent uses on the
             // parked floor — absent means none was sprung, which is what a
             // floor resumed from those saves has always assumed)
+            // v16 added optional maxBellyRaise (the apples' max-belly raise,
+            // owner 2026-12-06 — absent means none, which no older run had)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -998,6 +1006,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 13: (d: unknown) => d,
                 14: (d: unknown) => d,
                 15: (d: unknown) => d,
+                16: (d: unknown) => d,
             },
         },
     };

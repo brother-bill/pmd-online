@@ -17846,6 +17846,7 @@
                 "catch-bag-full": "The bag is full ({{used}}/{{max}})! The {{item}} fell to the ground.",
                 "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
                 "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
+                "max-belly-raised": "Max Belly rose by {{amount}}!",
                 "belly-side": "Belly restored by {{amount}}.",
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
                 "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",

@@ -1,3 +1,4 @@
+import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
@@ -1522,9 +1523,16 @@ export class TurnEngine implements TurnEngineContext {
         // never feeds the belly; runs AFTER a resume so saved belly survives.
         // Well rested (doc 58 §4.2) and a café meal (doc 75 §4.3) add their
         // bonuses on top (sleep is not food, so they stack), and only a fresh
-        // run's first floor fills the belly up to that ceiling.
+        // run's first floor fills the belly up to that ceiling. Apples eaten
+        // with the belly full raised it for the run (`maxBellyRaise`), up to
+        // `BALANCE.maxBellyCeiling` (`floorMaxBelly`).
         const bellyBonus = this.restedBellyBonus + (this.cafeMeal?.bellyBonus ?? 0);
-        this.store.setMaxBelly(Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)) + bellyBonus);
+        this.store.setMaxBelly(
+            floorMaxBelly(
+                Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)) + bellyBonus,
+                this.maxBellyRaise,
+            ),
+        );
         if (this.fillBellyOnEntry) {
             this.fillBellyOnEntry = false;
             if (bellyBonus > 0) this.store.restoreBelly(this.store.maxBelly());
@@ -2620,14 +2628,15 @@ export class TurnEngine implements TurnEngineContext {
     private async processPersonalWorldPhase(): Promise<boolean> {
         // Belly drain: Explorers of Sky's 0.1 a turn
         // (`BALANCE.bellyDrainPerTurnThousandths`), scaled by the leader's
-        // Energy Saver or a hearty café meal: the larger slow-down, never
-        // both, doc 75 §4.3. Carried in thousandths so the store's belly
-        // stays whole. Dojo bouts have no belly clock: a hunger timer in a
-        // bagless room is a loss condition with no counterplay, not a resource.
+        // Energy Saver, a hearty café meal or a held Stamina Band: the
+        // largest slow-down, never a product, doc 75 §4.3. Carried in
+        // thousandths so the store's belly stays whole. Dojo bouts have no
+        // belly clock: a hunger timer in a bagless room is a loss condition
+        // with no counterplay, not a resource.
         if (!this.bellyDisabled) {
-            const scale = cafeMealBellyDrainScale(
-                iqBellyDrainScale(this.playerAdapter),
-                this.cafeMeal?.buff ?? null,
+            const scale = leaderBellyDrainScale(
+                cafeMealBellyDrainScale(iqBellyDrainScale(this.playerAdapter), this.cafeMeal?.buff ?? null),
+                this.playerAdapter.heldItem,
             );
             this.bellyDrainThousandths += Math.round(BALANCE.bellyDrainPerTurnThousandths * scale);
             const points = Math.floor(this.bellyDrainThousandths / 1000);
@@ -5852,6 +5861,17 @@ export class TurnEngine implements TurnEngineContext {
     setRestedBellyBonus(bonus: number, fillBelly = false): void {
         this.restedBellyBonus = bonus;
         this.fillBellyOnEntry = fillBelly;
+    }
+
+    /**
+     * Max belly the run's apples raised so far (the run store's
+     * `maxBellyRaise`, owner 2026-12-06), set on every floor's engine as
+     * Well rested is. 0 by default, which is what the combat goldens run.
+     */
+    private maxBellyRaise = 0;
+
+    setMaxBellyRaise(raise: number): void {
+        this.maxBellyRaise = raise;
     }
 
     /**
