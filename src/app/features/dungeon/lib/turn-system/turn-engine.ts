@@ -140,6 +140,7 @@ import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
+import { extendLeaderRoute } from './leader-route';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
@@ -2231,6 +2232,7 @@ export class TurnEngine implements TurnEngineContext {
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
         this.leaderVacated = { ...oldPos };
+        extendLeaderRoute(this.leaderRouteTiles, oldPos);
         this.breakWallUnder(this.playerAdapter, target);
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
@@ -7452,6 +7454,21 @@ export class TurnEngine implements TurnEngineContext {
         return this.leaderVacated;
     }
 
+    /** The leader's walked route on this floor (`leaderRoute`), oldest first. */
+    private readonly leaderRouteTiles: GridPosition[] = [];
+
+    /**
+     * The tiles the leader walked off on this floor, oldest first, for the
+     * partner that lost him (`EnemyAI.leashStep`). Unlike
+     * `leaderVacatedTile` it is kept on a co-op floor too: it is a route to
+     * walk, not a tile this round's step frees, and where he stood some
+     * rounds ago still leads to him. An engine is built per floor, so a new
+     * floor starts with none.
+     */
+    leaderRoute(): readonly GridPosition[] {
+        return this.leaderRouteTiles;
+    }
+
     leaderStep(): LeaderStep | null {
         if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.playerAdapter.currentStep?.() ?? null;
@@ -8082,6 +8099,7 @@ export class TurnEngine implements TurnEngineContext {
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
         return {
             leaderVacatedTile: () => this.leaderVacatedTile(),
+            leaderRoute: () => this.leaderRoute(),
             getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;

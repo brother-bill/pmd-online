@@ -668,6 +668,14 @@ export interface TurnEngineContext {
      * (`EnemyAI.trailLeader`).
      */
     leaderVacatedTile?(): GridPosition | null;
+    /**
+     * The tiles the leader walked off on this floor, oldest first, the last
+     * one the tile he most recently left: the route a partner that lost him
+     * walks back along (`EnemyAI.leashStep`). At most
+     * `BALANCE.allyLeaderRouteTiles` long, and contiguous (each tile one
+     * step from the next): a warp or a knockback starts it over.
+     */
+    leaderRoute?(): readonly GridPosition[];
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
