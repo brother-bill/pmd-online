@@ -17424,6 +17424,7 @@
                 "level-down": "{{name}} se comió {{item}}... ¡Bajó al nivel {{level}}!",
                 "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",
                 "level-down-banked": "{{name}} se comió {{item}}... Su nivel real bajó a {{level}}.",
+                "level-max": "{{name}} se comió {{item}}... Pero no puede subir más allá del nivel {{level}}.",
                 "revive-passive": "No puedes usar {{item}} directamente. Se activa sola cuando un miembro del equipo se debilita.",
                 "escape": "¡{{name}} usó {{item}}! Escapando de la mazmorra...",
                 "gummi": "¡{{name}} se comió {{item}}! Su barriga se llenó un poco.",

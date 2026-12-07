@@ -17834,6 +17834,7 @@
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
                 "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",
                 "level-down-banked": "{{name}} ate the {{item}}... Its real level fell to {{level}}.",
+                "level-max": "{{name}} ate the {{item}}... But it can't grow any higher than level {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
