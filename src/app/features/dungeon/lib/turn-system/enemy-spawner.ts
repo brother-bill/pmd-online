@@ -272,7 +272,9 @@ export class EnemySpawner {
      * was also an enemy location held ONE client's own player — that client
      * alone skipped the slot, every later `enemy-N` and draw shifted, and it
      * saw a roster nobody else did. Absent (solo) → today's occupancy filter,
-     * byte for byte, which seeded solo runs and rescue replays depend on.
+     * byte for byte, which seeded solo runs depend on. A rescue run or a
+     * resume rolls on the floor's contents seed and its rerolled tiles
+     * instead (`floor-contents.ts`), so it no longer replays the roster.
      */
     static async spawnEnemies(
         scene: Scene,

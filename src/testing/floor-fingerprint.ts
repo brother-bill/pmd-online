@@ -24,6 +24,11 @@
  * `stream`, the next draws off the floor's stream once the floor's own
  * rolls are spent, pin the enemy layout without dragging a scene, a
  * texture registry or a sprite loader into a determinism test.
+ *
+ * `contentsSalt` is a rescue run's or a resume's (`floor-contents.ts`): the
+ * layout fields must not move with it, and the contents fields (items,
+ * buried, spawn tiles, stream) do. Omitted or null is the unsalted floor,
+ * the one `floor-purity.spec.ts` pins.
  */
 import {
     DungeonGenerator,
@@ -32,6 +37,7 @@ import {
 import type { Tile } from '../app/shared/lib/floor-generator';
 import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
 import { layBonusWonderTile } from '../app/features/dungeon/lib/floor-dressing';
+import { floorContentsSeed, rerollMonsterSpawnTiles } from '../app/features/dungeon/lib/floor-contents';
 import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
@@ -109,12 +115,14 @@ export function fingerprintFloor(
     dungeonId: string,
     floor: number,
     runSeed: number,
+    contentsSalt: number | null = null,
 ): FloorFingerprint {
     const def = getDungeonById(dungeonId);
     if (!def) throw new Error(`fingerprintFloor: no dungeon "${dungeonId}" in the registry`);
     const dl = dungeonLevel(def.index);
 
     const floorSeed = floorSeedFrom(runSeed, floor);
+    const contentsSeed = floorContentsSeed(floorSeed, contentsSalt);
     const hiddenStairs = floorHasHiddenStairs(floorSeed);
     // Scene order: the trap salt is armed before the layout, because the
     // generator's way-out pass asks it which traps would warp the walker.
@@ -140,7 +148,7 @@ export function fingerprintFloor(
     const info = step.dungeon_generation_info;
 
     // Then the stream, then the pass that spends it on items and money piles.
-    seedGameplayRng(gameplaySeedForFloor(floorSeed));
+    seedGameplayRng(gameplaySeedForFloor(contentsSeed));
     state.setMoneyLevel(dl, floor);
     state.processGenerationResult(
         tiles,
@@ -148,7 +156,12 @@ export function fingerprintFloor(
             ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y }
             : undefined,
     );
-    state.buryItems(tiles, floorSeed);
+    state.buryItems(tiles, contentsSeed);
+    // A salted visit deals its wild Pokémon onto fresh tiles, as the scene
+    // does right after the burial.
+    if (contentsSalt !== null) {
+        rerollMonsterSpawnTiles(tiles, contentsSeed, { x: info.player_spawn_x, y: info.player_spawn_y });
+    }
     // The bonus Wonder Tile, which the scene lays next (before the stall and
     // the seal, neither of which this fingerprint builds). It reads only the
     // generator's flags, so it is part of what a rescue code promises.

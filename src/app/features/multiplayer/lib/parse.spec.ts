@@ -864,6 +864,15 @@ describe('parse gate — runStart', () => {
         });
     });
 
+    it('passes a rescue run\'s contents salt and refuses one that is not a positive int32', () => {
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 12345 })?.contentsSalt).toBe(12345);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 0x7fffffff })?.contentsSalt).toBe(0x7fffffff);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1 })).not.toHaveProperty('contentsSalt');
+        for (const bad of [0, -5, 1.5, 0x80000000, '7', null, Number.NaN]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: bad })).toBeNull();
+        }
+    });
+
     it('passes the starter’s story beat, including the empty "none" (doc 68 §3.8)', () => {
         expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 'act2.uxie' })?.storyBeat).toBe('act2.uxie');
         expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: '' })?.storyBeat).toBe('');

@@ -284,6 +284,7 @@ import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
 import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
+import { rerollMonsterSpawnTiles } from '../lib/floor-contents';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
@@ -7638,12 +7639,16 @@ export class DungeonScene extends BaseScene {
             return;
         }
 
-        // Seeded runs are fully deterministic per floor (doc 10 §2):
-        // layout AND every gameplay roll replay from the same run seed
+        // Seeded runs are fully deterministic per floor (doc 10 §2): the
+        // layout replays from the run seed, and so does every gameplay roll,
+        // off the floor's CONTENTS seed (`floor-contents.ts`). That is the
+        // floor seed itself unless this visit is a rescue run or a resume,
+        // whose contents reroll on the same layout (owner 2026-12-06).
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
-        if (floorSeed !== undefined) {
-            seedGameplayRng(gameplaySeedForFloor(floorSeed));
+        const contentsSeed = seeded ? this.run.floorContentsSeed(floorNumber) : undefined;
+        if (contentsSeed !== undefined) {
+            seedGameplayRng(gameplaySeedForFloor(contentsSeed));
         } else {
             resetGameplayRng();
         }
@@ -7738,12 +7743,22 @@ export class DungeonScene extends BaseScene {
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
         );
-        // Buried items (in walls), on their own stream off the floor seed, so
-        // the gameplay stream above is spent exactly as before. Regular seeded
-        // floors only: the tutorial buries nothing, and free roam has no seed
-        // every peer shares.
-        if (seeded && !tutorial && floorSeed !== undefined) {
-            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, floorSeed);
+        // Buried items (in walls), on their own stream off the contents seed,
+        // so the gameplay stream above is spent exactly as before. Regular
+        // seeded floors only: the tutorial buries nothing, and free roam has
+        // no seed every peer shares.
+        if (seeded && !tutorial && contentsSeed !== undefined) {
+            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, contentsSeed);
+        }
+        // A visit with fresh contents deals its wild Pokémon onto fresh
+        // tiles too, on a stream of its own; a replayed floor keeps the
+        // generator's. No layout pass reads the enemy flags after this (the
+        // generator's trap move already ran), so the layout stays put.
+        if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
+            rerollMonsterSpawnTiles(lastStep.dungeon_data.list_tiles, contentsSeed, {
+                x: hiddenAt.player_spawn_x,
+                y: hiddenAt.player_spawn_y,
+            });
         }
 
         // Kecleon's stall (doc 30 §1.3): the generator has been marking the
@@ -7823,13 +7838,15 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The seed a detour rolls from: this floor's, or the floor NUMBER in
-     * free-roam (which has no run seed at all — the same fallback
-     * `stockKecleonShop` uses, and for the same reason).
+     * The seed a detour rolls from: this floor's contents seed (a rescue
+     * run or a resume rerolls where the hidden stairs lead and what lies in
+     * the room, `floor-contents.ts`), or the floor NUMBER in free-roam
+     * (which has no run seed at all — the same fallback `stockKecleonShop`
+     * uses, and for the same reason).
      */
     private detourSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
-        return this.run.isActive() ? this.run.floorSeed(floor) : floor;
+        return this.run.isActive() ? this.run.floorContentsSeed(floor) : floor;
     }
 
     /**
@@ -7904,7 +7921,9 @@ export class DungeonScene extends BaseScene {
     ): Promise<void> {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
-        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        // A detour room is all contents: its size is fixed and the rolls
+        // place what is in it, so the whole room follows the contents seed.
+        const seed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         if (this.run.isTutorial?.()) {
             this.tutorialMemoryLayout = buildMemoryRoom(seed);
             this.secretRoom = this.tutorialMemoryLayout;
@@ -7922,7 +7941,7 @@ export class DungeonScene extends BaseScene {
             this.bazaarStalls = [];
         }
 
-        const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
+        const floorSeed = this.run.floorContentsSeed(floorNumber) ^ 0x53c7e7;
         seedGameplayRng(gameplaySeedForFloor(floorSeed));
         this.dungeonState.setTrapSalt(floorSeed);
 
@@ -8371,10 +8390,11 @@ export class DungeonScene extends BaseScene {
      * Stock the floor's shop, if it has one: clear the free loot the
      * generator dropped on the carpet, lay 4–8 priced wares on it (3–5
      * evolution items on an evolution stall), and draw the carpet. Stock,
-     * prices and placement are pure functions of the floor seed
-     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`) — no rng draws
-     * here, so a party whose clients rebuild the floor at different moments
-     * still reads one shelf, and a mid-floor rebuild doesn't reroll the shop.
+     * prices and placement are pure functions of the floor's contents seed
+     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`; a rescue run or
+     * a resume restocks, `floor-contents.ts`) — no rng draws here, so a
+     * party whose clients rebuild the floor at different moments still reads
+     * one shelf, and a mid-floor rebuild doesn't reroll the shop.
      */
     private stockKecleonShop(floorNumber: number): void {
         this.clearShopCarpet();
@@ -8386,7 +8406,7 @@ export class DungeonScene extends BaseScene {
 
         // Free-roam has no run seed to speak of — the floor number is a
         // stable enough shelf for a debug floor nobody replays.
-        const floorSeed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        const floorSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         this.shopIsPurple = isPurpleStall(floorSeed);
 

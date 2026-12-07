@@ -4466,6 +4466,11 @@ export class HubWorldScene extends DistrictScene {
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
         this.run.startRun(def, state.runSeed);
+        // The parked floors keep their layout and roll fresh contents
+        // (owner 2026-12-06): a rescued team, or one that parked beside a
+        // shiny, does not find the same Pokémon and items waiting. Looted
+        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
         // full-depth run parked at B77F stays full depth when the Keeper's
@@ -4696,6 +4701,9 @@ export class HubWorldScene extends DistrictScene {
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
+        // The starter's contents salt: every member rolls the same Pokémon
+        // and items on the seed's layout. No field: the run replays them.
+        this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -4792,9 +4800,12 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         // A claimed player-rescue replays the fallen team's exact seed
-        // (doc 05 §4) so the rescuer walks the identical floors
+        // (doc 05 §4) so the rescuer walks the identical floors, with fresh
+        // Pokémon, shinies and items on them every visit (owner 2026-12-06):
+        // the same seed's contents were farmed by fainting on purpose.
         const rescueSeed = await this.claimedRescueSeed(def.id);
         this.run.startRun(def, rescueSeed ?? undefined);
+        if (rescueSeed !== null) this.run.rerollFloorContents();
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).

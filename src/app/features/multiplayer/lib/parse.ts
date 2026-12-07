@@ -2172,6 +2172,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  *
  * `hostFirstClear` must be a real boolean when present; a payload without
  * it (a host on an older build) parses exactly as it always did.
+ * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
+ * anything else refuses the run start, because a follower that rolled
+ * other contents than the party's would play a different floor.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;
@@ -2180,6 +2183,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const runId = optional(raw['runId'], v => id(v));
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
+    const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2187,12 +2191,13 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const storyBeat = optional(raw['storyBeat'], v => text(v));
     const storyFloors = optional(raw['storyFloors'], v => list(v, MAX_STORY_FLOORS, entry => id(entry)));
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
+    if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
