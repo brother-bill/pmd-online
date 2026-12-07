@@ -20,7 +20,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
-import type { DungeonStateManager } from '../dungeon-state';
+import { tileRefusesFloorItem, type DungeonStateManager } from '../dungeon-state';
 import { groundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
@@ -1205,8 +1205,10 @@ export class TurnEngine implements TurnEngineContext {
      * Put an item onto a floor tile — the ONE path for scatter onto the floor
      * (the Trip trap, Collector's box, the debug drop). Walks outward for
      * a free tile so a drop onto an occupied tile isn't silently swallowed,
-     * and emits ITEM_DROPPED, which the scene both re-renders and replicates
-     * to the party. False when every tile around was taken.
+     * and never lands on the stairs (#5850: a drop there could only be
+     * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
+     * scene both re-renders and replicates to the party. False when every
+     * tile around was taken.
      */
     private scatterItem(itemKey: string, from: GridPosition): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
@@ -1215,8 +1217,7 @@ export class TurnEngine implements TurnEngineContext {
         }))];
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
-            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
-            if (existing && !existing.pickedUp) continue;
+            if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
             this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
             EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
             return true;

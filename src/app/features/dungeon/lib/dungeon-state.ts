@@ -9,6 +9,23 @@ import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
+/**
+ * A tile that cannot take a NEW floor item: it holds the stairs (any kind,
+ * hidden and sealed included), or an item nobody has picked up yet. Every
+ * path that puts an item onto the floor at run time (a scatter, a throw's
+ * landing) walks past such a tile, because an item on the stairs is one the
+ * leader can only take by stepping onto the way down (#5850, report
+ * 2026-12-06). Generation keeps items off the stairs on its own
+ * (`SpawnNonEnemies`, `ResolveInvalidSpawns`, `processGenerationResult`).
+ */
+export function tileRefusesFloorItem(
+    state: { hasItem?: { pickedUp: boolean }; hasStairs?: object } | undefined,
+): boolean {
+    if (!state) return false;
+    if (state.hasStairs) return true;
+    return !!state.hasItem && !state.hasItem.pickedUp;
+}
+
 export interface TileState {
     hasItem?: {
         itemKey: string;
@@ -180,8 +197,13 @@ export class DungeonStateManager {
                 const state: TileState = {};
 
                 // Skip walls (terrain_type 0): a wall's f_item is a BURIED
-                // item, rolled on its own stream by `buryItems`, never here
-                if (tile.terrain_flags.terrain_type !== 0) {
+                // item, rolled on its own stream by `buryItems`, never here.
+                // Skip the stairs too: the generator already keeps an item
+                // off them, and this covers a tile handed in from elsewhere.
+                if (
+                    tile.terrain_flags.terrain_type !== 0 &&
+                    !tile.spawn_or_visibility_flags.f_stairs
+                ) {
                     // Check for items — a share of item tiles spawn as
                     // Poké piles instead (one pile = the whole DL-scaled
                     // amount, stored in count; pickup credits run money)

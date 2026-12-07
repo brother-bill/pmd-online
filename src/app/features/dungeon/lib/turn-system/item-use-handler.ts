@@ -40,6 +40,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { digTunnel } from './wall-dig';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
@@ -326,7 +327,10 @@ export class ItemUseHandler {
         private statusEngine?: StatusEngine,
         /** Missed throws land as floor items (doc 06 §3.6). */
         private dungeonState?: {
-            getTileStateAt(x: number, y: number): { hasItem?: { pickedUp: boolean } } | undefined;
+            getTileStateAt(
+                x: number,
+                y: number,
+            ): { hasItem?: { pickedUp: boolean }; hasStairs?: object } | undefined;
             setItemAt(x: number, y: number, itemKey: string, count?: number): void;
         },
     ) {}
@@ -594,10 +598,9 @@ export class ItemUseHandler {
             def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
         );
         const rest = targets.length === 0 && this.dungeonState
-            ? thrownItemRest(path, pos => {
-                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
-                return !!item && !item.pickedUp;
-            })
+            ? thrownItemRest(path, pos =>
+                tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
+            )
             : undefined;
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
@@ -819,10 +822,9 @@ export class ItemUseHandler {
         });
         if (targets.length === 0) {
             const rest = this.dungeonState
-                ? thrownItemRest(path, pos => {
-                    const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
-                    return !!item && !item.pickedUp;
-                })
+                ? thrownItemRest(path, pos =>
+                    tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
+                )
                 : undefined;
             context.addMessage(rest
                 ? logLine('dungeon.log.item.throw-landed', { item: def.name })
@@ -892,10 +894,9 @@ export class ItemUseHandler {
         );
         const flight = reach < 0 ? path : path.slice(0, reach + 1);
         const rest = this.dungeonState
-            ? thrownItemRest(flight, pos => {
-                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
-                return !!item && !item.pickedUp;
-            })
+            ? thrownItemRest(flight, pos =>
+                tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
+            )
             : undefined;
         this.store.removeFromInventory(itemKey);
         if (!rest) {
