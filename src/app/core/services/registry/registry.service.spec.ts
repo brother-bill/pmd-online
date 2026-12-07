@@ -1,4 +1,4 @@
-import { attestationBytes, fromBase64, pmdMarket, pmdRegister, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
+import { attestationBytes, fromBase64, pmdMarket, pmdRegister, registerDexNo, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
@@ -16,6 +16,7 @@ import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import { SavePushedEvents } from '../sync/save-pushed';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
+import { REGISTER_OWED_MINTS_FLAG } from './registry.service';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-local',
@@ -94,6 +95,7 @@ function pokemon(id: string, overrides: Partial<RegisteredPokemon> = {}): Regist
 function fakeRegister() {
     const calls: ServerCall[] = [];
     const minted = new Map<string, string>();
+    const rows = new Map<string, { id: string; species: string }>();
     let online = true;
     let nextId = 1;
 
@@ -118,19 +120,18 @@ function fakeRegister() {
                 ? 'partner'
                 : 'raid';
             const mintKey = `${origin}:${body['nature'] ?? body['weekKey'] ?? 'partner'}`;
-            const existing = minted.get(mintKey);
-            const id = existing ?? `uuid-${nextId++}`;
-            minted.set(mintKey, id);
+            // A repeat answers with the row as it was FIRST minted, whatever
+            // species this ask names (the route's "whichever of the pair").
+            const existing = rows.get(mintKey);
+            const row = existing ?? { id: `uuid-${nextId++}`, species: String(body['species']) };
+            rows.set(mintKey, row);
+            minted.set(mintKey, row.id);
             return json({
                 pokemon: pokemon(
-                    id,
+                    row.id,
                     origin === 'raid'
                         ? { origin, species: 'Rayquaza', dexNo: 384, shiny: true }
-                        : {
-                              origin,
-                              species: String(body['species']),
-                              dexNo: body['species'] === 'Eevee' ? 133 : 25,
-                          },
+                        : { origin, species: row.species, dexNo: registerDexNo(row.species) ?? 0 },
                 ),
                 alreadyMinted: !!existing,
             });
@@ -145,6 +146,12 @@ function fakeRegister() {
     return {
         calls,
         minted,
+        handler,
+        /** A row the register already holds, as an earlier mint left it. */
+        seed: (mintKey: string, id: string, species: string) => {
+            rows.set(mintKey, { id, species });
+            minted.set(mintKey, id);
+        },
         goOffline: () => (online = false),
         goOnline: () => (online = true),
         install: () => {
@@ -964,7 +971,7 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
     });
 
-    it('does not POST legacy run reports or generic recruits and does not guess missing mint context', async () => {
+    it('does not POST legacy run reports or generic recruits and does not guess a missing raid week', async () => {
         const server = fakeRegister();
         server.install();
         const { registry, save } = setup([entry()]);
@@ -1015,21 +1022,26 @@ describe('RegistryService — shipped route contracts', () => {
             pendingRunReports,
         });
         await registry.syncPending();
+        // The quiz starter without a nature is filed under one that suits it
+        // (#5850); the raid claim without its week still cannot be.
         expect(server.calls.map(c => c.path.split('/registry/')[1])).toEqual([
+            'starter',
             'partner',
             'uuid-old/release',
         ]);
+        expect(server.registrationCalls()[0].body).toEqual({ nature: 'Brave', species: 'Pikachu' });
         const next = await save.getTownRecords();
-        expect(next.pendingRegistrations.map(q => q.body.origin)).toEqual(['quiz', 'raid']);
+        expect(next.pendingRegistrations.map(q => q.body.origin)).toEqual(['raid']);
         expect(next.pendingRunReports).toEqual(pendingRunReports);
         expect(next.pendingReleases).toEqual(records.pendingReleases);
     });
 
-    it('surfaces missing legacy context without making a request', async () => {
+    it('surfaces a raid claim missing its week without making a request', async () => {
         const server = fakeRegister();
         server.install();
-        const { registry, save } = setup([entry()]);
-        await registry.register(entry(), 'quiz');
+        const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+        const { registry, save } = setup([raid]);
+        await registry.register(raid, 'raid');
         expect(server.calls).toEqual([]);
         expect(registry.failure()?.key).toBe('story.register.sync.missing_context');
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
@@ -1060,10 +1072,7 @@ describe('RegistryService — shipped route contracts', () => {
         null,
         false,
         { id: 'uuid-1' },
-        { pokemon: pokemon('uuid-1', { species: 'Eevee' }), alreadyMinted: true },
-        { pokemon: pokemon('uuid-1', { shiny: true }), alreadyMinted: true },
-        { pokemon: pokemon('uuid-1', { status: 'released' }), alreadyMinted: true },
-        { pokemon: pokemon('uuid-1', { holder: 'listing' }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { species: 'Eevee' }), alreadyMinted: false },
     ])(
         'keeps the local entry unsealed for an invalid or incompatible mint response %#',
         async response => {
@@ -1076,17 +1085,47 @@ describe('RegistryService — shipped route contracts', () => {
         },
     );
 
-    it('does not replace an existing registered entry when a repeated quiz returns the same server id', async () => {
+    // The register's row for this acquisition is some OTHER Pokémon, and it
+    // answers every repeat with that row: asking again is the forever-retry
+    // of #5850. Never sealed, and the drain retires it.
+    it.each([
+        { pokemon: pokemon('uuid-1', { species: 'Eevee', dexNo: 133 }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { shiny: true }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { status: 'released' }), alreadyMinted: true },
+        { pokemon: pokemon('uuid-1', { holder: 'listing' }), alreadyMinted: true },
+    ])('retires a Partner the register already holds another row for %#', async response => {
+        const api = serve(apiMock(async () => ({ body: response })));
+        const { registry, save, collections } = setup([entry()]);
+        await registry.register(entry(), 'partner');
+        expect(collections.pmdRoster.rows[0]).toEqual(entry());
+        expect(registry.failure()?.key).toBe('story.register.sync.already_filed');
+        // Queued on the direct path, as every refusal is; the drain retires it.
+        expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+        await registry.syncPending();
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+        expect(api).toHaveBeenCalledTimes(2);
+        await registry.syncPending();
+        expect(api).toHaveBeenCalledTimes(2);
+    });
+
+    it('files a retake answered with the hero\'s own row under the next nature, never over the hero', async () => {
         const server = fakeRegister();
         server.install();
         const { registry, collections } = setup([entry(), entry({ id: 'quiz-retake' })]);
         await registry.register(entry(), 'quiz', { nature: 'Brave' });
         await registry.register(entry({ id: 'quiz-retake' }), 'quiz', { nature: 'Brave' });
-        expect(collections.pmdRoster.rows.map(row => row.id).sort()).toEqual([
-            'quiz-retake',
-            'uuid-1',
+        // Brave's row is the hero (uuid-1, already on the roster), so the
+        // retake's Pikachu is filed under Hasty, the other nature it suits.
+        expect(server.registrationCalls().map(c => c.body)).toEqual([
+            { nature: 'Brave', species: 'Pikachu' },
+            { nature: 'Brave', species: 'Pikachu' },
+            { nature: 'Hasty', species: 'Pikachu' },
         ]);
-        expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
+        expect(collections.pmdRoster.rows.map(row => [row.id, row.registered])).toEqual([
+            ['uuid-1', true],
+            ['uuid-2', true],
+        ]);
+        expect(registry.failure()).toBeNull();
     });
 
     it('safely replays a partially completed legacy release batch, clearing the failure only on success', async () => {
@@ -1605,5 +1644,157 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
         await registry.refreshAttestation();
         expect(registry.attestationPayload()?.user).toBe(42);
         expect(read).toHaveBeenCalledTimes(2);
+    });
+});
+
+/**
+ * #5850's "Registered fairness" split (2026-12-07): the starter was left
+ * unregistered while the Partner beside it was sealed. A free pick outside
+ * the verdict's pair was never filed, and a starter whose nature the register
+ * held for another Pokémon was asked about forever.
+ */
+describe('RegistryService — every starter is filed (#5850)', () => {
+    const quizBody = (overrides: Record<string, unknown> = {}) => ({
+        localId: 'treecko-local',
+        species: 'Treecko',
+        dexNo: 252,
+        level: 5,
+        shiny: false,
+        origin: 'quiz' as const,
+        recruitedAt: '2026-12-06T03:48:00.000Z',
+        ...overrides,
+    });
+
+    it('files a free pick with no nature of its own under one that suits it', async () => {
+        const server = fakeRegister();
+        server.install();
+        const riolu = entry({ id: 'riolu-local', species: 'Riolu', dexNo: 447, origin: 'quiz' });
+        const { registry, collections } = setup([riolu]);
+
+        const sealed = await registry.register(riolu, 'quiz');
+
+        // Riolu is only Sassy's.
+        expect(server.registrationCalls()[0].body).toEqual({ nature: 'Sassy', species: 'Riolu' });
+        expect(sealed).toMatchObject({ id: 'uuid-1', registered: true });
+        expect(collections.pmdRoster.rows.map(r => r.id)).toEqual(['uuid-1']);
+    });
+
+    it('takes a legacy queue entry\'s missing nature from the profile when it suits', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save } = setup([entry()]);
+        await save.mutateProfile(() => ({ patch: { quizNature: 'Hasty' }, result: null }));
+        await save.updateTownRecords({
+            pendingRegistrations: [{ idempotencyKey: 'legacy', queuedAt: '2026-09-01T00:00:00.000Z',
+                body: quizBody({ localId: 'pikachu-local', species: 'Pikachu', dexNo: 25 }) }],
+        });
+
+        await registry.syncPending();
+
+        expect(server.registrationCalls().map(c => c.body)).toEqual([{ nature: 'Hasty', species: 'Pikachu' }]);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+    });
+
+    it('moves on when a replay returns a different Pokémon, and keeps the nature it reached', async () => {
+        const server = fakeRegister();
+        server.install();
+        // Hardy's row is a Torchic from a first pick the save no longer holds.
+        server.seed('starter:Hardy', 'uuid-torchic', 'Torchic');
+        let calls = 0;
+        serve(async request => (++calls === 1 ? server.handler(request) : 'offline'));
+        const { registry, save, collections } = setup([
+            entry({ id: 'treecko-local', species: 'Treecko', dexNo: 252, origin: 'quiz' }),
+        ]);
+        await save.updateTownRecords({
+            pendingRegistrations: [{ idempotencyKey: 'q', queuedAt: '2026-12-06T03:48:00.000Z',
+                body: quizBody({ nature: 'Hardy' }) }],
+        });
+
+        await registry.syncPending();
+
+        // Hardy answered with uuid-torchic, not this Treecko: never adopted.
+        expect(collections.pmdRoster.rows.map(r => r.id)).toEqual(['treecko-local']);
+        expect((await save.getTownRecords()).pendingRegistrations.map(q => q.body)).toEqual([
+            quizBody({ nature: 'Quiet', takenNatures: ['Hardy'] }),
+        ]);
+
+        server.install();
+        await registry.syncPending();
+
+        expect(server.registrationCalls().map(c => c.body)).toEqual([
+            { nature: 'Hardy', species: 'Treecko' },
+            { nature: 'Quiet', species: 'Treecko' },
+        ]);
+        expect(collections.pmdRoster.rows.map(r => [r.id, r.registered])).toEqual([['uuid-1', true]]);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+    });
+
+    it('retires a starter once every nature it suits holds another Pokémon, and never asks again', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save, collections } = setup([
+            entry({ id: 'uuid-brave', registered: true }),
+            entry({ id: 'uuid-hasty', registered: true }),
+            entry({ id: 'third-local' }),
+        ]);
+        server.seed('starter:Brave', 'uuid-brave', 'Pikachu');
+        server.seed('starter:Hasty', 'uuid-hasty', 'Pikachu');
+
+        await registry.register(entry({ id: 'third-local' }), 'quiz', { nature: 'Brave' });
+
+        expect(registry.failure()?.key).toBe('story.register.sync.already_filed');
+        expect(server.registrationCalls()).toHaveLength(2);
+        await registry.syncPending();
+        expect(server.registrationCalls()).toHaveLength(2);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+        expect(collections.pmdRoster.rows.map(r => r.id)).toEqual(['uuid-brave', 'uuid-hasty', 'third-local']);
+    });
+
+    it('files an unsealed hero once, beside a sealed Partner, on the next sync', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save, collections } = setup([
+            entry({ id: 'riolu-local', species: 'Riolu', dexNo: 447, origin: 'quiz', partySlot: 0 }),
+            entry({ id: 'uuid-partner', species: 'Eevee', dexNo: 133, origin: 'partner', partySlot: 1,
+                registered: true }),
+        ]);
+        await save.mutateProfile(() => ({
+            patch: { heroRosterId: 'riolu-local', partnerRosterId: 'uuid-partner' }, result: null,
+        }));
+
+        await registry.syncPending();
+
+        expect(server.registrationCalls().map(c => c.body)).toEqual([{ nature: 'Sassy', species: 'Riolu' }]);
+        expect(collections.pmdRoster.rows.map(r => [r.id, r.partySlot, r.registered])).toEqual([
+            ['uuid-partner', 1, true],
+            ['uuid-1', 0, true],
+        ]);
+        const profile = await save.getProfile();
+        expect(profile.heroRosterId).toBe('uuid-1');
+        expect(profile.storyFlags[REGISTER_OWED_MINTS_FLAG]).toBe(true);
+
+        // Once per save: an entry unsealed later is not swept again.
+        await collections.pmdRoster.insert(entry({ id: 'later-local', origin: 'quiz' }) as PmdRosterEntry & Record<string, unknown>);
+        await registry.syncPending();
+        expect(server.registrationCalls()).toHaveLength(1);
+    });
+
+    it('files an evolved hero as its line\'s starter, and passes over Klefki', async () => {
+        const server = fakeRegister();
+        server.install();
+        const { registry, save, collections } = setup([
+            entry({ id: 'raichu-local', species: 'Raichu', dexNo: 26, origin: 'quiz', partySlot: 0 }),
+            entry({ id: 'klefki-local', species: 'Klefki', dexNo: 707, origin: 'quiz' }),
+        ]);
+        await save.mutateProfile(() => ({ patch: { heroRosterId: 'raichu-local' }, result: null }));
+
+        await registry.syncPending();
+
+        expect(server.registrationCalls().map(c => c.body)).toEqual([{ nature: 'Brave', species: 'Pikachu' }]);
+        expect(collections.pmdRoster.rows.map(r => [r.id, r.species, r.registered])).toEqual([
+            ['klefki-local', 'Klefki', undefined],
+            ['uuid-1', 'Raichu', true],
+        ]);
+        expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
     });
 });
