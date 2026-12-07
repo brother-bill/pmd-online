@@ -122,6 +122,8 @@ export interface HeadOptions {
     trail: readonly Crumb[];
     /** The stylesheet's site path (`/static/site.<hash>.css`). */
     stylesheet: string;
+    /** The page's module script's site path (`/static/<name>.<hash>.js`), when it has one. */
+    script?: string;
     /** The page's own nodes, already resolved. */
     ownNodes: readonly JsonLdNode[];
     origin?: string;
@@ -167,6 +169,7 @@ ${size && html`<meta property="og:image:width" content="${size.width}">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="${options.stylesheet}">
-${pageNodes(page, options).map(node => html`${jsonLdScript(node)}
+${options.script && html`<script type="module" src="${options.script}"></script>
+`}${pageNodes(page, options).map(node => html`${jsonLdScript(node)}
 `)}</head>`;
 }
