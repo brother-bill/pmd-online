@@ -275,7 +275,9 @@ export function iqIntimidator(defender: DungeonEntity): boolean {
  * Extra/Quick Striker — a bonus regular attack in the same turn. Quick Striker
  * (always, ×1.0) supersedes Extra Striker (33%). Returns the proc chance so the
  * caller can `chance > 0 && rng() < chance` — gating the RNG behind the skill so
- * a holder-less party leaves the seeded stream untouched.
+ * a holder-less party leaves the seeded stream untouched. The caller asks only
+ * after the REGULAR attack: in Explorers of Sky both skills repeat that and
+ * never a move (#5821), so a move is never cast twice for one PP here.
  */
 export function iqExtraStrikeChance(attacker: DungeonEntity): number {
     if (active(attacker, 'Quick Striker')) return 1;

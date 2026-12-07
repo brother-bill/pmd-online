@@ -15,6 +15,8 @@ import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { splitCarriedSpend } from '../carried-money';
+import { CARRIED_WALLET } from '../carried-wallet';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -315,6 +317,15 @@ export interface DungeonTurnState {
      * lost with the collapse.
      */
     runMoney: number;
+    /**
+     * The home wallet (`profile.money`) as this floor last read it, less
+     * what the run has spent from it since (owner 2026-12-06: Poké CAN be
+     * carried into a dungeon). A collapse already takes it, so a Kecleon
+     * shop or a bazaar keeper takes it too, run money first
+     * (`spendCarriedMoney`). The scene reads it on each floor and writes
+     * every debit back to the save; 0 wherever nothing bound it.
+     */
+    walletMoney: number;
     /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
     unpaidItems: UnpaidItem[];
     /** The shop brothers have turned on the party (theft, this floor). */
@@ -390,6 +401,7 @@ const initialState: DungeonTurnState = {
     cutsceneActive: false,
     missionObjectives: [],
     runMoney: 0,
+    walletMoney: 0,
     unpaidItems: [],
     shopHostile: false,
     onShopCarpet: false,
@@ -410,6 +422,8 @@ export const DungeonTurnStore = signalStore(
     withState(initialState),
 
     withComputed(store => ({
+        /** Everything spendable down here: run money plus the wallet brought in. */
+        carriedMoney: computed(() => store.runMoney() + store.walletMoney()),
         playerEntity: computed(() => store.entities().find(e => e.isPlayer)),
         allyEntities: computed(() => store.entities().filter(e => e.isAlly && !e.isPlayer)),
         enemyCount: computed(() => store.entities().filter(isEnemy).length),
@@ -454,6 +468,58 @@ export const DungeonTurnStore = signalStore(
         }),
     })),
 
+    // The wallet brought in (owner 2026-12-06): read through the
+    // CARRIED_WALLET seam when a run starts, spent after run money, and
+    // every debit handed back to it. Before the run's own methods, so
+    // `startDungeon` can ask for the read.
+    withMethods((store, wallet = inject(CARRIED_WALLET)) => {
+        let walletDebit: ((amount: number) => void) | null = null;
+        const bindWallet = (walletMoney: number, debit: ((amount: number) => void) | null) => {
+            walletDebit = debit;
+            patchState(store, { walletMoney: debit ? Math.max(0, Math.floor(walletMoney)) : 0 });
+        };
+        return {
+            /**
+             * The wallet as the save holds it now, and where a debit from it
+             * goes; with no debit the wallet is never spent, whatever it
+             * says. `refreshWallet` is the live caller; a spec may bind one.
+             */
+            bindWallet,
+            /**
+             * Read the wallet for the run that is starting (a dojo bout
+             * reads 0: `CarriedWallet.read`). A read that answers after
+             * another run has started, or this one has closed, binds nothing.
+             */
+            refreshWallet(): Promise<void> {
+                bindWallet(0, null);
+                const run = store.runStarts();
+                return wallet.read().then(
+                    money => {
+                        if (store.runStarts() !== run || !store.dungeonActive()) return;
+                        bindWallet(money, amount => wallet.debit(amount));
+                    },
+                    () => undefined,
+                );
+            },
+            /**
+             * Pay `amount` out of what the party carries, run money first and
+             * then the wallet (`splitCarriedSpend`). False, and nothing
+             * changed, when the two together fall short.
+             */
+            spendCarriedMoney(amount: number): boolean {
+                const spend = splitCarriedSpend(store.runMoney(), store.walletMoney(), amount);
+                if (!spend) return false;
+                if (spend.fromWallet > 0 && !walletDebit) return false;
+                patchState(store, s => ({
+                    runMoney: s.runMoney - spend.fromRun,
+                    walletMoney: s.walletMoney - spend.fromWallet,
+                }));
+                if (spend.fromWallet > 0) walletDebit?.(spend.fromWallet);
+                return true;
+            },
+        };
+    }),
+
     withMethods((store, runs = inject(DungeonRunService)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
@@ -489,6 +555,7 @@ export const DungeonTurnStore = signalStore(
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
+                walletMoney: 0,
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
@@ -503,6 +570,8 @@ export const DungeonTurnStore = signalStore(
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
             });
+            // The wallet the party brings in, read once the run is live.
+            void store.refreshWallet();
         },
         /** This ally's standing order, or the default when none was given. */
         allyTacticFor(allyId: string): AllyTactic {

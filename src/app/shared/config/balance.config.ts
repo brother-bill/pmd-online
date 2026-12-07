@@ -2295,6 +2295,22 @@ export const BALANCE = {
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
     /**
+     * Set Out warns when the wallet carried in is above this many Poké
+     * (owner 2026-12-06, split from #5850): the wallet pays at an in-dungeon
+     * shop now, and a collapse takes all of it (`collapseMoneyLossPct`).
+     *
+     * Sized at about half an hour of mid-game earnings, read off the money
+     * curve below: a DL 12 dungeon of eight floors pays ~0.66 Poké piles a
+     * floor at ~72 Poké each (density 3, `moneyPileChance` 0.22,
+     * `moneyPilePerDL` 6) plus 300 for the clear (`clearMoneyPerDL`), ~680
+     * a run of 20 minutes, so ~1,000 a half hour before mission rewards and
+     * sales. Early dungeons earn a fifth of that and the last ones three
+     * times it; one figure for all of them errs toward warning a new player.
+     */
+    dungeonMoneyWarnThreshold: 1000,
+    /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
+    dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
+    /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
      * expedition-settlement.ts). The live collapse folds stacks into one row
@@ -4968,6 +4984,23 @@ export const BALANCE = {
      * push, so drift and a thumb resting on the stick are not menu moves.
      */
     groundMenuStickThreshold: 0.6,
+    /**
+     * The on-screen stick walking a menu (`TouchControlsComponent`, which
+     * turns it into d-pad steps). A push is one step at once; held, it
+     * steps again after `delayMs`, then every `intervalMs`, until the thumb
+     * eases back. A real pad keeps ngx-ui's hold repeat (250 / 250).
+     * Slower on touch because a thumb on a stick that has no edge to feel
+     * rests on it far longer than it means to: 250 / 250 ran whole lists
+     * past the row the player wanted (player reports 2026-12-05, #5850).
+     */
+    touchMenuRepeat: { delayMs: 600, intervalMs: 300 },
+    /**
+     * How far (CSS px) above and below a scrollbar's thumb a finger still
+     * grabs it (`PmdScrollShellComponent`). The slim touch thumb is a few px
+     * of an 18px-tall minimum, far smaller than a fingertip; outside this
+     * band a tap pages the region toward it instead of jumping there.
+     */
+    scrollbarTouchThumbSlopPx: 12,
     /**
      * The `appPmdIconGrid` fallback window, columns × rows (doc 29 §6c).
      *

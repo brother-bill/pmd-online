@@ -7588,9 +7588,9 @@
                 "level": "Nivel de velocidad {{level}}",
                 "half": "Actúa un turno sí y otro no.",
                 "normal": "Actúa una vez por turno.",
-                "double": "Actúa dos veces por turno: el turno extra es solo para moverse.",
-                "triple": "Actúa tres veces por turno: los turnos extra son solo para moverse.",
-                "quad": "Actúa cuatro veces por turno: los turnos extra son solo para moverse."
+                "double": "Actúa dos veces por turno, y cualquiera de las dos acciones puede ser un ataque, un objeto o un paso.",
+                "triple": "Actúa tres veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso.",
+                "quad": "Actúa cuatro veces por turno, y cualquiera de ellas puede ser un ataque, un objeto o un paso."
             },
             "modifiers": {
                 "none": "Ahora mismo nada afecta a este Pokémon."
@@ -16152,6 +16152,7 @@
         "b": "Botón B: mantener para correr, o cancelar",
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
+        "y_hold_turn": "Mantén: girar",
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú",
@@ -18064,7 +18065,8 @@
             "party": {
                 "online": "En línea",
                 "status": "Estado",
-                "status_hint": "Características, movimientos y estados de este miembro."
+                "status_hint": "Características, movimientos y estados de este miembro.",
+                "open_menu": "Abrir el menú de {{name}}"
             },
             "requests": {
                 "aria": "Encargos",
@@ -19009,6 +19011,14 @@
             "label": "Cómo mostrar los lugares",
             "list": "Lista",
             "map": "Mapa"
+        },
+        "carried_money": {
+            "title": "¿Llevar {{money}} Poké a {{place}}?",
+            "body": "Llevas {{money}} Poké, y entran contigo en la mazmorra. Si tu equipo cae, los pierdes todos. Lo que guardes en el banco de Persian está a salvo.",
+            "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
+            "snooze": "No volver a mostrar en 24 horas",
+            "go": "Partir",
+            "back": "Todavía no"
         }
     },
     "devTools": {
