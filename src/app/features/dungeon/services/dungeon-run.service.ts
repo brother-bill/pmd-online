@@ -304,8 +304,9 @@ export class DungeonRunService {
     /**
      * This visit's contents salt (`floor-contents.ts`): null for a run whose
      * floors replay their contents with their layout, a fresh number for a
-     * rescue run or a resume, so neither brings the same Pokémon, shinies
-     * and items back. Every run start clears it.
+     * rescue run or a resume, so neither brings the same items or shiny
+     * coats back (the Pokémon themselves are the seed's). Every run start
+     * clears it.
      */
     private _contentsSalt: number | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */

@@ -10,13 +10,13 @@
  * would walk a floor that merely LOOKS like the right one, with the fallen
  * team's marker somewhere that no longer exists.
  *
- * Since 2026-12-06 the promise is the floor's LAYOUT: a rescuer, and the
- * rescued team on its resume, walk it with fresh contents rolled on a
- * per-visit salt (`features/dungeon/lib/floor-contents.ts`), so a fainted
- * team's shiny or box is not there again. The list below still pins the
- * unsalted floor, which is the one every run without a salt plays and the
- * one the salted contents are rolled the same way on, so it still bumps
- * this version.
+ * Since 2026-12-06 a rescuer, and the rescued team on its resume, walk the
+ * same layout and meet the same wild Pokémon, with the floor's items and
+ * shiny coats rolled again on a per-visit salt
+ * (`features/dungeon/lib/floor-contents.ts`), so a fainted team's shiny or
+ * box is not there again. The salt touches nothing the list below pins:
+ * those are the unsalted floor every other run plays, so this version
+ * moves exactly as it did before.
  *
  * ## When to bump
  *

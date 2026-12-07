@@ -4694,9 +4694,10 @@ export class HubWorldScene extends DistrictScene {
         // board or the gate): it comes back rested all the same.
         rescued ||= thawedByAllClear(state);
         this.run.startRun(def, state.runSeed);
-        // The parked floors keep their layout and roll fresh contents
-        // (owner 2026-12-06): a rescued team, or one that parked beside a
-        // shiny, does not find the same Pokémon and items waiting. Looted
+        // The parked floors keep their layout and their Pokémon and roll
+        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
+        // one that parked beside a shiny, does not find the same box or the
+        // same shiny waiting. Looted
         // tiles stay looted (`lootedTiles`), so nothing taken comes back.
         this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
@@ -4929,8 +4930,8 @@ export class HubWorldScene extends DistrictScene {
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
-        // The starter's contents salt: every member rolls the same Pokémon
-        // and items on the seed's layout. No field: the run replays them.
+        // The starter's contents salt: every member rolls the same items and
+        // shiny coats on the seed's floors. No field: the run replays them.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
@@ -5028,9 +5029,10 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         // A claimed player-rescue replays the fallen team's exact seed
-        // (doc 05 §4) so the rescuer walks the identical floors, with fresh
-        // Pokémon, shinies and items on them every visit (owner 2026-12-06):
-        // the same seed's contents were farmed by fainting on purpose.
+        // (doc 05 §4) so the rescuer walks the identical floors and meets the
+        // same Pokémon, with fresh items and shiny coats every visit (owner
+        // 2026-12-06): the same seed's items and shinies were farmed by
+        // fainting on purpose.
         const rescueSeed = await this.claimedRescueSeed(def.id);
         this.run.startRun(def, rescueSeed ?? undefined);
         if (rescueSeed !== null) this.run.rerollFloorContents();
