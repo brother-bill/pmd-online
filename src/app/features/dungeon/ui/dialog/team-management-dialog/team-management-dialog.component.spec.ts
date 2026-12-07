@@ -34,6 +34,9 @@ import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
+import { GummiFeedService, type GummiFeedOutcome } from '../../../services/gummi-feed/gummi-feed.service';
+import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
+import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confirm-dialog.component';
 
 /**
@@ -225,10 +228,14 @@ describe('team & guild register — the party as the first cells of one box of i
         setLeader: ReturnType<typeof vi.fn>;
         moveToParty: ReturnType<typeof vi.fn>;
         moveToStorage: ReturnType<typeof vi.fn>;
-        feedGummi: ReturnType<typeof vi.fn>;
         releaseFromRoster: ReturnType<typeof vi.fn>;
         [key: string]: unknown;
     }
+
+    /** The Feed panel's service, recorded: its rules are `gummi-feed.service`'s own spec. */
+    let gummiFeed: { gainFor: (member: PmdRosterEntry, itemId: string) => number; feed: ReturnType<typeof vi.fn> };
+    /** What api-time says about Minecraft travel when the travel tab opens. */
+    let minecraftList: ReturnType<typeof vi.fn<() => Promise<MinecraftListState>>>;
 
     beforeEach(async () => {
         registryFailure.set(null);
@@ -249,7 +256,14 @@ describe('team & guild register — the party as the first cells of one box of i
             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
-            getBag: () => Promise.resolve([]),
+            // Two Gummis to pick between in the Feed panel.
+            getBag: () =>
+                Promise.resolve([
+                    { itemId: 'grass_gummi', qty: 2 },
+                    { itemId: 'water_gummi', qty: 7, stickyQty: 1 },
+                ]),
+            // Give and Take read the member fresh (HeldItemService).
+            getRoster: () => Promise.resolve(entries),
             setLeader: vi.fn(() => Promise.resolve()),
             moveToParty: vi.fn(() => Promise.resolve(true)),
             // Writes through, so the refresh that follows sees an open slot.
@@ -257,9 +271,6 @@ describe('team & guild register — the party as the first cells of one box of i
                 entry(id).partySlot = -1;
                 return Promise.resolve();
             }),
-            feedableGummis: () =>
-                Promise.resolve([{ itemId: 'gummi-blue', name: 'Blue Gummi' }]),
-            feedGummi: vi.fn(() => Promise.resolve(2)),
             // Reports ids as freed (what the register's release is checked
             // against below) and the holders' items as stored.
             releaseFromRoster: vi.fn((ids: string[]) =>
@@ -284,6 +295,22 @@ describe('team & guild register — the party as the first cells of one box of i
                 return Promise.resolve(check);
             }),
         };
+        gummiFeed = {
+            gainFor: (_member: PmdRosterEntry, itemId: string) => (itemId === 'water_gummi' ? 4 : 2),
+            feed: vi.fn(
+                async (): Promise<GummiFeedOutcome> => ({
+                    kind: 'fed',
+                    name: 'Psyduck',
+                    eaten: 6,
+                    asked: 6,
+                    gain: 24,
+                    iq: 24,
+                    atCap: false,
+                    skills: ['Status Checker'],
+                }),
+            ),
+        };
+        minecraftList = vi.fn(async (): Promise<MinecraftListState> => ({ kind: 'signed-out' }));
         session = {
             isActive: () => false,
             updateLocalStatus: vi.fn(),
@@ -310,6 +337,8 @@ describe('team & guild register — the party as the first cells of one box of i
                 },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
+                { provide: GummiFeedService, useValue: gummiFeed },
+                { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
                 {
                     provide: PortraitLoaderService,
                     // Every species has its base portrait, as on the CDN.
@@ -383,7 +412,12 @@ describe('team & guild register — the party as the first cells of one box of i
         await component.store.nextPage();
         await settle();
         const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-        expect(tabs().map(tab => tab.textContent!.trim())).toEqual(['All', 'Registered', 'Unregistered']);
+        expect(tabs().map(tab => tab.textContent!.trim())).toEqual([
+            'All',
+            'Registered',
+            'Unregistered',
+            'Traveling Pokémon',
+        ]);
         tabs()[0].focus();
         tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
         await settle();
@@ -1081,6 +1115,77 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.box-grid')).not.toBeNull();
     });
 
+    /**
+     * Feed (owner, 2026-12-06): which Gummi and how many, one press for the
+     * lot, one line for what it did. The best Gummi for this Pokémon is
+     * picked first; stuck copies are not offered.
+     */
+    it('feeds the picked Gummi by the count, in one go and one line', async () => {
+        await chooseFromMenu(cell('mon-0012'), 'Feed a Gummi');
+        expect(dialog.panel()).toBe('feed');
+        const options = () => [...pane().querySelectorAll<HTMLButtonElement>('.panel button.gummi')];
+        expect(options().map(b => b.textContent!.trim())).toEqual([
+            'Water Gummi ×6, +4 IQ each',
+            'Grass Gummi ×2, +2 IQ each',
+        ]);
+        expect(options()[0].getAttribute('aria-pressed')).toBe('true');
+        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 1: IQ 0 to 4.');
+
+        pane().querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
+        await settle();
+        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 6: IQ 0 to 24.');
+        pane().querySelector<HTMLButtonElement>('.panel .feed-go')!.click();
+        await settle();
+        expect(gummiFeed.feed).toHaveBeenCalledTimes(1);
+        expect(gummiFeed.feed).toHaveBeenCalledWith('mon-0012', 'water_gummi', 'bag', 6);
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            'Psyduck ate 6 × Water Gummi. IQ +24 (now 24). New IQ skill: Status Checker.',
+        );
+
+        // Picking another Gummi starts its count over.
+        options()[1].click();
+        await settle();
+        expect(options()[1].getAttribute('aria-pressed')).toBe('true');
+        expect(pane().querySelector('.panel .feed-go')!.textContent).toContain('Feed 1');
+    });
+
+    /**
+     * Traveling Pokémon (doc 46) moved here from Kangaskhan's counter
+     * (owner, 2026-12-06): a page of its own, not a filter over the box.
+     */
+    it('puts the traveling Pokémon on their own tab, in place of the box', async () => {
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        // Opening the register asks nothing about Minecraft.
+        expect(minecraftList).not.toHaveBeenCalled();
+        tabs()[3].click();
+        await settle();
+        const panel = pane().querySelector('[role="tabpanel"]')!;
+        expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
+        expect(pane().querySelector('.box-grid')).toBeNull();
+        // The box's controls are about the box.
+        expect(pane().querySelector('.filter-toggle')).toBeNull();
+        expect(pane().querySelector('.select-toggle')).toBeNull();
+        expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+        expect(minecraftList).toHaveBeenCalledTimes(1);
+
+        tabs()[0].click();
+        await settle();
+        expect(pane().querySelector('app-travelling-pokemon-pane')).toBeNull();
+        expect(pane().querySelector('.box-grid')).not.toBeNull();
+        // Back again: the first answer stands.
+        tabs()[3].click();
+        await settle();
+        expect(minecraftList).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
+        minecraftList.mockResolvedValue({ kind: 'unlinked' });
+        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[3].click();
+        await settle();
+        const travel = pane().querySelector('app-travelling-pokemon-pane')!;
+        expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));
+    });
+
     it('runs Info, Lead, Join, Give and Feed on the cell the menu was opened from', async () => {
         const resting = () => cell('mon-0012');
 
@@ -1094,7 +1199,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
 
         await chooseFromMenu(resting(), 'Feed a Gummi');
-        expect(save.feedGummi).toHaveBeenCalledWith('mon-0012', 'gummi-blue');
+        expect(dialog.panel()).toBe('feed');
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
 
         await chooseFromMenu(resting(), 'Give a held item');
         expect(dialog.panel()).toBe('give');

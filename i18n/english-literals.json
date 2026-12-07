@@ -254,6 +254,10 @@
             "count": 16,
             "reason": "dev-only: dungeon generator dialog"
         },
+        "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
+        },
         "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
             "count": 1,
             "reason": "data-known 1: Link Box item name fallback (registry)"

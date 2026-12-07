@@ -12,6 +12,8 @@ import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialo
 import { getItemDef, tmItemId } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { TownItemUseService } from './town-item-use.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 
 /**
  * Gummis and TMs used in town (owner-approved request, 2026-12-04), over the
@@ -51,6 +53,8 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
         townRecords: [{ id: 'main' }],
     });
     const markDirty = vi.fn();
+    const reannounceIdentity = vi.fn(async () => undefined);
+    const offerRoomFor = vi.fn(async () => false);
     const forgetAnswer = { value: null as string | null };
     const opened: unknown[] = [];
     TestBed.configureTestingModule({
@@ -58,6 +62,8 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
             { provide: DatabaseService, useValue: fake.service },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: SyncService, useValue: { markDirty } },
+            { provide: PartySessionService, useValue: { reannounceIdentity } },
+            { provide: ItemGrantService, useValue: { offerRoomFor } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             {
                 provide: DialogService,
@@ -74,7 +80,7 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
     const rosterRow = (id: string) => fake.collections.pmdRoster.rows.find(r => r['id'] === id) as unknown as PmdRosterEntry;
     const qty = (collection: 'pmdBag' | 'pmdStorage', itemId: string, field = 'qty') =>
         (fake.collections[collection].rows.find(r => r['itemId'] === itemId)?.[field] as number | undefined) ?? 0;
-    return { use, fake, markDirty, forgetAnswer, opened, rosterRow, qty };
+    return { use, fake, markDirty, reannounceIdentity, offerRoomFor, forgetAnswer, opened, rosterRow, qty };
 }
 
 describe('TownItemUseService — Gummis', () => {
@@ -82,7 +88,16 @@ describe('TownItemUseService — Gummis', () => {
         const h = setup({ bag: [{ itemId: 'grass_gummi', qty: 3 }] });
         // Bulbasaur is Grass: its favourite, +5 (pmd-gummi.ts).
         const outcome = await h.use.use('grass_gummi', 'bag', 'partner');
-        expect(outcome).toEqual({ kind: 'iq', name: 'Bulbasaur', gain: 5, iq: 45 });
+        expect(outcome).toEqual({
+            kind: 'fed',
+            name: 'Bulbasaur',
+            eaten: 1,
+            asked: 1,
+            gain: 5,
+            iq: 45,
+            atCap: false,
+            skills: [],
+        });
         expect(h.rosterRow('partner').iq).toBe(45);
         expect(h.qty('pmdBag', 'grass_gummi')).toBe(2);
         expect(h.markDirty).toHaveBeenCalledTimes(1);
@@ -93,13 +108,13 @@ describe('TownItemUseService — Gummis', () => {
         const partner = h.rosterRow('partner');
         const expected = h.use.gainFor(partner, 'water_gummi');
         const outcome = await h.use.use('water_gummi', 'bag', 'partner');
-        expect(outcome).toMatchObject({ kind: 'iq', gain: expected });
+        expect(outcome).toMatchObject({ kind: 'fed', gain: expected });
     });
 
     it('any roster member, not only the party: a boxed Pokémon eats from storage', async () => {
         const h = setup({ storage: [{ itemId: 'wonder_gummi', qty: 2, lockedQty: 0 }] });
         const outcome = await h.use.use('wonder_gummi', 'storage', 'boxed');
-        expect(outcome).toMatchObject({ kind: 'iq', gain: 15, iq: 15 });
+        expect(outcome).toMatchObject({ kind: 'fed', gain: 15, iq: 15 });
         expect(h.qty('pmdStorage', 'wonder_gummi')).toBe(1);
     });
 
@@ -124,6 +139,43 @@ describe('TownItemUseService — Gummis', () => {
         const h = setup({ bag: [{ itemId: 'grass_gummi', qty: 1 }] });
         expect(await h.use.use('grass_gummi', 'bag', 'gone')).toEqual({ kind: 'refused', reason: 'no-member' });
         expect(h.qty('pmdBag', 'grass_gummi')).toBe(1);
+    });
+
+    /** Gummis by the handful (owner, 2026-12-06): one spend, one roster write, one outcome. */
+    it('feeds a count in one go and names the IQ skills it unlocked', async () => {
+        const h = setup({ bag: [{ itemId: 'grass_gummi', qty: 30 }] });
+        const outcome = await h.use.use('grass_gummi', 'bag', 'partner', undefined, 12);
+        // Bulbasaur (group F) from IQ 40: +5 a Gummi, twelve of them.
+        expect(outcome).toEqual({
+            kind: 'fed',
+            name: 'Bulbasaur',
+            eaten: 12,
+            asked: 12,
+            gain: 60,
+            iq: 100,
+            atCap: false,
+            skills: ['PP Saver', 'Self-Curer'],
+        });
+        expect(h.rosterRow('partner').iq).toBe(100);
+        expect(h.qty('pmdBag', 'grass_gummi')).toBe(18);
+        expect(h.markDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops at the IQ cap and spends only what it ate', async () => {
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { iq: 990 })],
+            storage: [{ itemId: 'grass_gummi', qty: 40, lockedQty: 0 }],
+        });
+        const outcome = await h.use.use('grass_gummi', 'storage', 'partner', undefined, 40);
+        expect(outcome).toMatchObject({ kind: 'fed', eaten: 2, asked: 40, gain: 9, iq: 999, atCap: true });
+        expect(h.qty('pmdStorage', 'grass_gummi')).toBe(38);
+    });
+
+    it('a count above the copies on hand spends nothing', async () => {
+        const h = setup({ bag: [{ itemId: 'grass_gummi', qty: 3 }] });
+        expect(await h.use.use('grass_gummi', 'bag', 'partner', undefined, 5)).toEqual({ kind: 'refused', reason: 'missing' });
+        expect(h.rosterRow('partner').iq).toBe(40);
+        expect(h.qty('pmdBag', 'grass_gummi')).toBe(3);
     });
 
     it('an item with no town use is refused and spent nowhere', async () => {
@@ -223,5 +275,64 @@ describe('TownItemUseService — TMs', () => {
         if (!def) throw new Error('no TM');
         const answers = await h.use.learnability(def, await save.getRoster());
         expect(answers).toEqual({ a: true, b: true, c: false });
+    });
+});
+
+/** Give from the Bag and from Kangaskhan's counter (owner, 2026-12-06): Chansey's swap. */
+describe('TownItemUseService — held items', () => {
+    it('gives one from the bag to a Pokémon holding nothing', async () => {
+        const h = setup({ bag: [{ itemId: 'power_band', qty: 2 }] });
+        expect(await h.use.use('power_band', 'bag', 'boxed')).toEqual({
+            kind: 'given',
+            name: 'Geodude',
+            itemId: 'power_band',
+            swapped: null,
+        });
+        expect(h.rosterRow('boxed').heldItem).toBe('power_band');
+        expect(h.qty('pmdBag', 'power_band')).toBe(1);
+        expect(h.markDirty).toHaveBeenCalled();
+        // Not the leader: presence is untouched.
+        expect(h.reannounceIdentity).not.toHaveBeenCalled();
+    });
+
+    it('swaps from storage: what it held goes into the bag, and the leader re-announces', async () => {
+        const h = setup({
+            roster: [member('leader', 'Charmander', 0, { heldItem: 'power_band' })],
+            storage: [{ itemId: 'special_band', qty: 1, lockedQty: 0 }],
+        });
+        expect(await h.use.use('special_band', 'storage', 'leader')).toMatchObject({
+            kind: 'given',
+            swapped: 'power_band',
+        });
+        expect(h.rosterRow('leader').heldItem).toBe('special_band');
+        expect(h.qty('pmdStorage', 'special_band')).toBe(0);
+        expect(h.qty('pmdBag', 'power_band')).toBe(1);
+        expect(h.reannounceIdentity).toHaveBeenCalledTimes(1);
+    });
+
+    it('a stuck held item does not come off: nothing moves', async () => {
+        const h = setup({
+            roster: [member('boxed', 'Geodude', -1, { heldItem: 'power_band', heldItemSticky: true })],
+            bag: [{ itemId: 'special_band', qty: 1 }],
+        });
+        expect(await h.use.use('special_band', 'bag', 'boxed')).toMatchObject({ kind: 'refused', reason: 'stuck', held: 'power_band' });
+        expect(h.rosterRow('boxed').heldItem).toBe('power_band');
+        expect(h.qty('pmdBag', 'special_band')).toBe(1);
+    });
+
+    it('the same item it already holds is refused, and nothing is spent', async () => {
+        const h = setup({
+            roster: [member('boxed', 'Geodude', -1, { heldItem: 'power_band' })],
+            bag: [{ itemId: 'power_band', qty: 1 }],
+        });
+        expect(await h.use.use('power_band', 'bag', 'boxed')).toMatchObject({ kind: 'refused', reason: 'same' });
+        expect(h.qty('pmdBag', 'power_band')).toBe(1);
+    });
+
+    it('no copy left in storage spends nothing and puts nothing in the bag', async () => {
+        const h = setup({ roster: [member('boxed', 'Geodude', -1, { heldItem: 'power_band' })] });
+        expect(await h.use.use('special_band', 'storage', 'boxed')).toMatchObject({ kind: 'refused', reason: 'missing' });
+        expect(h.rosterRow('boxed').heldItem).toBe('power_band');
+        expect(h.qty('pmdBag', 'power_band')).toBe(0);
     });
 });

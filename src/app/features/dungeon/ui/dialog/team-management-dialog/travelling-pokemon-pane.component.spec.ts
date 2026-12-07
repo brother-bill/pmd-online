@@ -193,7 +193,7 @@ describe('TravellingPokemonPaneComponent', () => {
         }
     }
 
-    /** `minecraft` is the storage dialog's answer: null when travel is not available. */
+    /** `minecraft` is the register's answer: null when travel is not available. */
     async function render(minecraftAnswer: MinecraftListState | null): Promise<HTMLElement> {
         fixture = TestBed.createComponent(TravellingPokemonPaneComponent);
         fixture.componentRef.setInput('minecraft', minecraftAnswer);

@@ -63,10 +63,16 @@ interface Candidate {
 }
 
 /**
- * Kangaskhan Storage's third tab, "Travelling Pokémon": every Pokémon
- * travelling between PMD and another game — brobot, the Twitch bot (doc 46
- * §3), and the Minecraft (Cobblemon) server (`minecraft-travel.ts`) — in ONE
- * list, each row badged with where it is from.
+ * The Team Register's "Traveling Pokémon" tab (Chansey's desk): every
+ * Pokémon traveling between PMD and another game — brobot, the Twitch bot
+ * (doc 46 §3), and the Minecraft (Cobblemon) server (`minecraft-travel.ts`)
+ * — in ONE list, each row badged with where it is from.
+ *
+ * ## At Chansey's, not Kangaskhan's (owner, 2026-12-06)
+ *
+ * It was Kangaskhan Storage's third tab until then, beside two item tabs.
+ * These are Pokémon, so they check in and out where every other Pokémon is
+ * managed: a Pokémon brought here is in the register's box one tab away.
  *
  * ## One tab, not two (owner, 2026-10-20)
  *
@@ -82,8 +88,8 @@ interface Candidate {
  * above the list, in its own words. The merge and the filter are
  * `travelling-rows.ts`.
  *
- * The chip row (All · brobot · Minecraft) appears only when the storage
- * dialog's first answer said Minecraft travel is available (`minecraft`
+ * The chip row (All · brobot · Minecraft) appears only when the register's
+ * first answer said Minecraft travel is available (`minecraft`
  * non-null): without it the list is brobot's alone, exactly as before, and
  * a stored Minecraft choice is not obeyed (nor overwritten). The chips are
  * plain toggle buttons in DOM order before the list, so the dialog's focus
@@ -91,7 +97,7 @@ interface Candidate {
  *
  * One action per row is the cursor list's shape (doc 29 §7a), so it is an
  * `appPmdCursorList` with a rail, measured (`pageSize="auto"`) against the
- * pane the storage dialog's full-size frame gives it.
+ * pane the register's full-size frame gives it.
  *
  * Nothing here is load-bearing for the rest of the game (the offline rule):
  * brobot's list is fetched when the tab opens, Minecraft's comes with the
@@ -625,7 +631,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     private readonly trans = inject(TranslateService);
 
     /**
-     * The storage dialog's first answer about Minecraft travel, or null when
+     * The register's first answer about Minecraft travel, or null when
      * it is not available here (no server, signed out, a failed read) — in
      * which case the list is brobot's alone and there is no chip row.
      */
