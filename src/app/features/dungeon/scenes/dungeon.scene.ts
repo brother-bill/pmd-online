@@ -180,8 +180,10 @@ import {
     firstClearRp,
     normalizeMoveLinks,
     pitCopyOf as makePitCopy,
+    ppAfterTm,
     rankForRp,
     runCopyMoveLinks,
+    teachMoveFromTm,
     type CappedRosterEntry,
 } from '../lib/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
@@ -530,6 +532,17 @@ type PeerThrewEvent = Extract<FloorEventBody, { kind: 'peerThrew' }>;
 
 /** What a roster write from the floor may change (`SaveService.updateRosterEntry`). */
 type RosterPatch = Parameters<SaveService['updateRosterEntry']>[1];
+
+/**
+ * A Pit copy's TM, as its roster member agreed to it (`stageRosterTeach`):
+ * the moves it had when asked, the moves it will have, and the one forgotten.
+ */
+interface StagedRosterTeach {
+    move: string;
+    from: readonly string[];
+    moves: string[];
+    forgot: string | null;
+}
 
 /**
  * The floor's weather, in the log. Keyed off the weather id so a pool entry
@@ -911,6 +924,12 @@ export class DungeonScene extends BaseScene {
     private firstClearCap: number | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
+    /**
+     * What a TM spent on a Pit copy teaches the roster member it copies,
+     * by roster id: asked before the disc goes (`stageRosterTeach`),
+     * written once it has (`persistPitTaughtMove`).
+     */
+    private readonly stagedRosterTeach = new Map<string, StagedRosterTeach>();
     /**
      * Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume);
      * `rescued` when another team rescued the run (`RunResume.rescued`).
@@ -3869,25 +3888,8 @@ export class DungeonScene extends BaseScene {
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
-        this.turnEngine.onMoveReplacePrompt = async (entity, newMove) => {
-            const ref = this.dialogService.open<
-                MoveReplaceDialogComponent,
-                MoveReplaceData,
-                string | null
-            >(MoveReplaceDialogComponent, {
-                data: {
-                    // The dialog's words name the Pokémon: its nickname, else the species.
-                    speciesName: entityName(entity),
-                    newMove,
-                    currentMoves: [...entity.moves],
-                },
-                // The role lives on the CDK container, not the frame
-                role: 'alertdialog',
-                disableClose: true,
-            });
-            const forgotten = await firstValueFrom(ref.closed);
-            return forgotten ?? null;
-        };
+        this.turnEngine.onMoveReplacePrompt = (entity, newMove) =>
+            this.promptMoveReplace(entity, newMove, entity.moves);
 
         // A TM's move is the roster's the moment the disc is spent
         this.turnEngine.onMoveTaught = entity => {
@@ -3895,6 +3897,9 @@ export class DungeonScene extends BaseScene {
                 this.crashReports.reportRejection('dungeon/persist-taught-move'),
             );
         };
+        // …and in the Pit, where the body is a copy, its roster member is
+        // asked too, before the disc is spent
+        this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
 
         // Full-bag swap/leave prompt (doc 06 §3.1)
         this.turnEngine.onFullBagPrompt = async itemKey => {
@@ -12971,11 +12976,14 @@ export class DungeonScene extends BaseScene {
      * reload would otherwise resume a bag that still held the TM over a
      * roster that already knew its move.
      *
-     * Pit and dojo bodies are copies and write nothing (`persistLeader`).
+     * A dojo body is a copy and writes nothing (`persistLeader`). A Pit
+     * body is a copy too, and writes what its roster member agreed to
+     * before the disc went (`persistPitTaughtMove`).
      * Everything is read before the first await: the floor can go meanwhile.
      */
     private async persistTaughtMove(entity: DungeonEntity): Promise<void> {
-        if (this.run.isPit() || this.run.isDojo()) return;
+        if (this.run.isDojo()) return;
+        if (this.run.isPit()) return this.persistPitTaughtMove(entity);
         const rosterId = this.rosterIdFor(entity.id);
         if (!rosterId) return;
         const moves = [...entity.moves];
@@ -12992,6 +13000,106 @@ export class DungeonScene extends BaseScene {
             ...(pp ? { pp } : {}),
         });
         if (this.run.isActive() && !this.run.isTutorial?.()) await this.quicksaveRun();
+    }
+
+    /**
+     * The keep-4 prompt (doc 03 §5) over `currentMoves`: the body's own, or
+     * (`home`) the roster member's a Pit copy stands in for. Resolves with
+     * the move to forget, or null to learn nothing.
+     */
+    private async promptMoveReplace(
+        entity: DungeonEntity,
+        newMove: string,
+        currentMoves: readonly string[],
+        home = false,
+    ): Promise<string | null> {
+        const ref = this.dialogService.open<
+            MoveReplaceDialogComponent,
+            MoveReplaceData,
+            string | null
+        >(MoveReplaceDialogComponent, {
+            data: {
+                // The dialog's words name the Pokémon: its nickname, else the species.
+                speciesName: entityName(entity),
+                newMove,
+                currentMoves: [...currentMoves],
+                ...(home ? { home } : {}),
+            },
+            // The role lives on the CDK container, not the frame
+            role: 'alertdialog',
+            disableClose: true,
+        });
+        const forgotten = await firstValueFrom(ref.closed);
+        return forgotten ?? null;
+    }
+
+    /**
+     * The roster's side of a TM taught to a Pit copy (player report
+     * 2026-12-05: "TM Rock Slide vanished from Mudkip"). A Pit copy is
+     * thrown away at the door and nothing writes it back (`persistLeader`),
+     * so a disc spent on one used to teach the run and nothing else.
+     *
+     * Now the roster member the copy stands in for learns the move too, by
+     * the town's rule (`teachMoveFromTm`): if it already knows the move, or
+     * cannot learn it, nothing is asked; a free slot takes it; a full set
+     * asks which of its OWN moves to forget, in the keep-4 prompt saying so
+     * (`home`). Keeping them all keeps the disc too, since nothing has been
+     * spent yet (false). The answer is staged here and written once the
+     * disc is gone (`persistPitTaughtMove`).
+     *
+     * Outside the Pit this asks nothing: the body is the roster member
+     * itself, or a dojo copy, which keeps nothing by design.
+     */
+    private async stageRosterTeach(entity: DungeonEntity, move: string): Promise<boolean> {
+        if (!this.run.isPit()) return true;
+        const rosterId = this.rosterIdFor(entity.id);
+        if (!rosterId) return true;
+        this.stagedRosterTeach.delete(rosterId);
+        const home = (await this.saveService.getRoster()).find(entry => entry.id === rosterId);
+        if (!home) return true;
+        const from = [...home.moves];
+        const outcome = await teachMoveFromTm(
+            { speciesName: home.species, moves: from },
+            move,
+            () => this.promptMoveReplace(entity, move, from, true),
+        );
+        if (outcome.kind === 'kept') return false;
+        if (outcome.kind === 'learned') {
+            this.stagedRosterTeach.set(rosterId, { move, from, moves: outcome.moves, forgot: outcome.forgot });
+        }
+        return true;
+    }
+
+    /**
+     * A TM taught a Pit copy, its disc spent: what `stageRosterTeach`
+     * staged goes to the roster member the way the town's item use writes a
+     * TM (the moves, the links kept on their gaps, the PP via `ppAfterTm`),
+     * unless that member's moves changed in between. The run is then
+     * quicksaved, as `persistTaughtMove` does, so a parked Pit run resumes
+     * over the spent bag and the copy's new moveset.
+     */
+    private async persistPitTaughtMove(entity: DungeonEntity): Promise<void> {
+        const name = who(entity);
+        const rosterId = this.rosterIdFor(entity.id);
+        const staged = rosterId ? this.stagedRosterTeach.get(rosterId) : undefined;
+        if (rosterId) this.stagedRosterTeach.delete(rosterId);
+        if (rosterId && staged) {
+            const home = (await this.saveService.getRoster()).find(entry => entry.id === rosterId);
+            const unchanged = home !== undefined
+                && home.moves.length === staged.from.length
+                && home.moves.every((m, i) => m === staged.from[i]);
+            if (home && unchanged) {
+                const forgotIndex = staged.forgot ? home.moves.indexOf(staged.forgot) : -1;
+                const pp = ppAfterTm(home.pp, forgotIndex, getPMDMove(staged.move).pp);
+                await this.saveService.updateRosterEntry(rosterId, {
+                    moves: staged.moves,
+                    moveLinks: normalizeMoveLinks(staged.moves, home.moveLinks),
+                    ...(pp ? { pp } : {}),
+                });
+                this.dungeonTurnStore.addMessage('dungeon.log.item.tm-kept-home', { name, move: staged.move });
+            }
+        }
+        if (this.run.isActive()) await this.quicksaveRun();
     }
 
     /** Advance to the next floor (same tileset, new layout) */

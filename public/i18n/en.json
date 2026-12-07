@@ -9253,6 +9253,7 @@
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",
                 "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
                 "skip": "Don't learn {{move}}"
@@ -17755,6 +17756,7 @@
                 "cannot-learn": "{{name}} can't learn {{move}}.",
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
+                "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
                 "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
                 "not-held": "You don't have that item!",
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
