@@ -408,6 +408,37 @@ describe('trap effects (doc 30 §1.2)', () => {
             expect(messages.join(' ')).toMatch(/Rattata tripped and dropped/i);
         });
 
+        /**
+         * #5850: the ally's hand is a roster slot, so its drop is announced
+         * the way a take is, or the roster hands the item back next floor
+         * while the copy lies on this one. A mob's hand and the leader's bag
+         * are not roster slots, and a Sticky Hold drop never happens.
+         */
+        it('announces an ally’s dropped held item as ITEM_TAKEN, and nobody else’s', () => {
+            const { handler, context } = harness({ inventory: [{ itemKey: 'apple', count: 1 }] });
+            const emit = vi.spyOn(EventBus, 'emit');
+            const takes = () => emit.mock.calls.filter(([event]) => event === AppEvents.ITEM_TAKEN);
+            try {
+                const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Bulbasaur' });
+                ally.heldItem = 'defense_scarf';
+                handler.applyTrapEffect(TrapType.Trip, ally, context);
+                expect(takes()).toEqual([
+                    [AppEvents.ITEM_TAKEN, { targetId: 'ally-1', itemKey: 'defense_scarf' }],
+                ]);
+
+                emit.mockClear();
+                const foe = entity({ id: 'enemy-1', speciesName: 'Rattata' });
+                foe.heldItem = 'oran_berry';
+                handler.applyTrapEffect(TrapType.Trip, foe, context);
+                handler.applyTrapEffect(TrapType.Trip, entity({ isPlayer: true }), context);
+                const emptyHanded = entity({ id: 'ally-2', isAlly: true });
+                handler.applyTrapEffect(TrapType.Trip, emptyHanded, context);
+                expect(takes()).toEqual([]);
+            } finally {
+                emit.mockRestore();
+            }
+        });
+
         it('treats an ally like a mob — only the leader carries the bag', () => {
             const { handler, context, store } = harness({
                 inventory: [{ itemKey: 'apple', count: 2 }],

@@ -865,6 +865,17 @@ export const BALANCE = {
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
     /**
+     * A watched party room holding NO usable set (its join's fetch timed out
+     * or failed, or the old set expired while every refresh failed) asks
+     * again after each of these in turn, then every `turnCredentialsRetryMs`
+     * for as long as it stays open: TURN is the fallback a pair with no
+     * direct route needs, so a room is never left STUN-only for its whole
+     * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
+     * out or `turn_unconfigured`, nothing is retried: another answer would
+     * be the same one.
+     */
+    turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -6378,19 +6389,16 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long an `anim` emote holds before the sprite returns to idle.
-     * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this
-     * one sits beside; an emote gets a beat longer because it is meant to
-     * be SEEN, where a flourish only has to land before the next turn.
+     * How long a gesture `anim` emote (a nod, a flinch) holds before the
+     * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
+     * and is the gesture this one sits beside; an emote gets a beat longer
+     * because it is meant to be SEEN, where a flourish only has to land
+     * before the next turn. A row that loops (`EmoteDef.anim.loop`: a nap,
+     * a dance) has no hold at all: it goes on until the player moves or
+     * acts (owner 2026-12-06; a nap that stood back up after 3 s still read
+     * as ending by itself).
      */
     emoteAnimHoldMs: 1200,
-    /**
-     * ...and for an emote that RESTS rather than gestures, an animation that
-     * loops (`isLoopingAnimation`: the nap's Sleep): one loop of a sleeping
-     * Pokemon is about a second, and a nap that stood back up after 1.2 s
-     * read as a twitch, not a nap (owner 2026-12-03). Walking ends it early.
-     */
-    emoteAnimRestHoldMs: 3000,
     /**
      * How long past its hold a held emote pose outlives an `endEmote` that
      * never came (`PMDAnimationDriver.playEmote`): a backstop for a lost

@@ -2165,7 +2165,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                         ? {
                               playNamed: (anim, dir) => driver.playNamed(anim, dir as Direction8),
                               setIdle: dir => driver.setIdle(dir as Direction8),
-                              playEmote: (anim, dir, holdMs) => driver.playEmote(anim, dir as Direction8, holdMs),
+                              playEmote: (anim, dir, hold) => driver.playEmote(anim, dir as Direction8, hold),
                               endEmote: dir => driver.endEmote(dir as Direction8),
                               hasAnimation: (anim, dir) => driver.hasAnimation(anim, dir as Direction8),
                               preloadAnimations: names => driver.preloadAnimations(names),
