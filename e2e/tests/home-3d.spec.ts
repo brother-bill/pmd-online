@@ -1295,6 +1295,8 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     // camp a click's actionability checks cost ~3.5s each, a key press ~1s.
     await openHubMenu(page);
     await hubMenuRow(page, 'Settings').click();
+    // Settings reopens on the tab it was left on this session: Video's tab.
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('tab', { name: 'Video', exact: true }).press('Enter');
     const quality = page.getByRole('radiogroup', { name: 'Quality' });
     // High builds the desktop model library, which on a software rasteriser
     // (CI's --disable-gpu) blocks the page for minutes under four workers —

@@ -13,9 +13,10 @@
  *    authority model as the in-dungeon shop;
  *  - a purchase is resolved on the BUYER's own client and nowhere else,
  *    because everything a keeper sells acts on the buyer's own party, bag
- *    and run money. That is not a weaker guarantee than the shop's: the
- *    shop's host authority exists for the theft WAVE (entities), and nothing
- *    in the bazaar spawns anything;
+ *    and carried Poké (run money, then the wallet brought in). That is not
+ *    a weaker guarantee than the shop's: the shop's host authority exists
+ *    for the theft WAVE (entities), and nothing in the bazaar spawns
+ *    anything;
  *  - paying is the only side effect that cannot be undone, so it happens
  *    last and never before the service is known to have applied.
  *
@@ -106,7 +107,8 @@ export function bazaarSheet(
     floorSeed: number,
     dungeonLevel: number,
 ): BazaarSheet {
-    const money = store.runMoney();
+    // What the party carries: run money and the wallet brought in.
+    const money = store.carriedMoney();
     const price = bazaarServicePrice(kind, dungeonLevel);
     const sheet: BazaarSheet = { kind, species, money, offers: [] };
 
@@ -218,7 +220,7 @@ export function applyBazaarOffer(
     dungeonLevel: number,
 ): BazaarPurchase {
     const price = bazaarServicePrice(kind, dungeonLevel);
-    const afford = (cost: number) => store.runMoney() >= cost;
+    const afford = (cost: number) => store.carriedMoney() >= cost;
 
     switch (offerId) {
         case 'heal': {
@@ -228,7 +230,7 @@ export function applyBazaarOffer(
                 return { ok: false, messages: [logLine('dungeon.log.bazaar.nobody-hurt')] };
             }
             for (const member of healed) member.stats.hp = member.stats.maxHp;
-            store.earnRunMoney(-price);
+            store.spendCarriedMoney(price);
             return {
                 ok: true,
                 messages: [
@@ -243,7 +245,7 @@ export function applyBazaarOffer(
                 return { ok: false, messages: [logLine('dungeon.log.bazaar.belly-full')] };
             }
             store.restoreBelly(party.maxBelly);
-            store.earnRunMoney(-price);
+            store.spendCarriedMoney(price);
             return {
                 ok: true,
                 messages: [
@@ -254,7 +256,7 @@ export function applyBazaarOffer(
         }
         case 'escape': {
             if (!afford(price)) return { ok: false, messages: [BROKE] };
-            store.earnRunMoney(-price);
+            store.spendCarriedMoney(price);
             return {
                 ok: true,
                 escaped: true,
@@ -276,7 +278,7 @@ export function applyBazaarOffer(
         if (!store.addToInventory(ware.itemKey, ware.count)) {
             return { ok: false, messages: [logLine('dungeon.log.bazaar.bag-full')] };
         }
-        store.earnRunMoney(-ware.buyPrice);
+        store.spendCarriedMoney(ware.buyPrice);
         return {
             ok: true,
             messages: [

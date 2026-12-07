@@ -64,13 +64,38 @@ export interface WalkPointer {
 
 type PointerHandler = (pointer: WalkPointer) => void;
 
+/** A touch pointer as the pinch check reads it. */
+export interface PinchPointer {
+    readonly isDown: boolean;
+    readonly downElement?: unknown;
+}
+
+/**
+ * Two fingers down ON THE FIELD: the dungeon's one pinch test, read by the
+ * zoom (its refusal included) and by the click walk.
+ *
+ * Both pointers have to have come down on the game canvas. Phaser also
+ * makes a pointer of a finger on a DOM control over the game (it listens on
+ * window), so "two pointers down" alone counted a thumb held on a HUD
+ * button, and a touch whose end was lost (release-lost-touches.ts), as a
+ * pinch: the zoom refusal on every move by tap, Discord 2026-12-04.
+ */
+export function pinchingOnCanvas(
+    input: { readonly pointer1?: PinchPointer | null; readonly pointer2?: PinchPointer | null },
+    canvas: unknown,
+): boolean {
+    const onField = (p: PinchPointer | null | undefined): boolean =>
+        !!p?.isDown && canvas != null && p.downElement === canvas;
+    return onField(input.pointer1) && onField(input.pointer2);
+}
+
 /** The bits of the scene this reads. */
 export interface PointerWalkScene {
     readonly input: {
         on(event: string, fn: PointerHandler): unknown;
         off(event: string, fn: PointerHandler): unknown;
-        readonly pointer1?: { readonly isDown: boolean } | null;
-        readonly pointer2?: { readonly isDown: boolean } | null;
+        readonly pointer1?: PinchPointer | null;
+        readonly pointer2?: PinchPointer | null;
     };
     readonly cameras: { readonly main: { getWorldPoint(x: number, y: number): { x: number; y: number } } };
     readonly game?: { readonly canvas?: HTMLCanvasElement | null } | null;
@@ -352,7 +377,7 @@ export class DungeonPointerWalk {
     }
 
     private pinching(): boolean {
-        return !!this.scene.input.pointer1?.isDown && !!this.scene.input.pointer2?.isDown;
+        return pinchingOnCanvas(this.scene.input, this.scene.game?.canvas);
     }
 
     private readonly onPointerDown = (pointer: WalkPointer): void => {

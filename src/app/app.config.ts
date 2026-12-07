@@ -55,6 +55,7 @@ import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-de
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
+import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
@@ -181,6 +182,8 @@ export const appConfig: ApplicationConfig = {
         provideArrivalMoves(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
+        // The wallet a dungeon run can spend from (owner 2026-12-06).
+        provideCarriedWallet(),
         provideRunRest(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
         provideAllyOrdersSave(),

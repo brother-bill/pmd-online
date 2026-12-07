@@ -1934,6 +1934,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Item icons for five berries (2026-12-07): Pecha, Cheri, Chesto, Rawst and Aspear, which PMDO draws no sprite for"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled after PMDO's Oran Berry"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "5"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/Berry_Pecha, Berry_Cheri, Berry_Chesto, Berry_Rawst, Berry_Aspear on the CDN, listed in docs/art/orders/2026-12-04-berry-seed-icons.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Furniture for the Hearthside Kitchen set (2026-11-24): a chimney hood, a sink, counter modules, a work table, cupboards, shelves, a pot rack, a chair, a lamp, a rag rug, a cutting board and a crock set"
                                 }
                             ],

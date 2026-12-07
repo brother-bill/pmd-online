@@ -223,6 +223,17 @@ export interface PmdRosterEntry {
      */
     nickname?: string;
     /**
+     * Starred at Chansey (schema v13, owner 2026-12-06): sorts first in the
+     * box under every sort and fills the Favorites tab. `true` or absent,
+     * never `false` (`SaveService.setFavorite` deletes the key to unstar).
+     *
+     * Meant to travel with the cloud save (owner), and waiting on the
+     * contract for it: until `PmdRosterEntrySchema` declares `favorite`, a
+     * cloud push strips it and a cloud restore arrives unstarred, the same
+     * as `nickname` today.
+     */
+    favorite?: true;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out

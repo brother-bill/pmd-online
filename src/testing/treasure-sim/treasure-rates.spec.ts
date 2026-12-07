@@ -7,7 +7,6 @@ import {
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { DEPOSIT_BOXES, depositBox, isDepositBox } from '../../app/shared/config/deposit-box.config';
-import type { DepositBoxTier } from '../../app/shared/config/deposit-box.config';
 import {
     FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
@@ -41,6 +40,7 @@ import {
     evolutionStallDungeons,
     evolutionStallOdds,
     evolutionStallShelfOdds,
+    floorBoxPrizeOdds,
     floorItemTileOdds,
     greenCounterOdds,
     importStallOdds,
@@ -68,7 +68,7 @@ import { simulateChamber, simulateFloor } from './treasure-floor-sim';
  * roll and shelf, both counters. Real floor
  * generation is sampled only for what only it can show: that the sealed
  * staircase always finds a tile, what a built floor and chamber hold, and
- * that no tier-2 or tier-3 box lies on one.
+ * that no box a floor cannot hold (`onFloors`) lies on one.
  *
  * Tolerances: a rate observed over n independent seeded trials must sit
  * within Z standard errors of the configured rate, Z = 4.5. Seeded, so a
@@ -123,7 +123,8 @@ function tally<T>(values: Iterable<T>): Map<T, number> {
     return out;
 }
 
-const tierOf = (id: string): DepositBoxTier | undefined => depositBox(id)?.tier;
+/** A box that is never floor loot: tiers 2 and 3, less the Pretty Box (`onFloors`). */
+const chamberOnly = (id: string): boolean => depositBox(id)?.onFloors === false;
 
 /**
  * Run `i` of a sample's runs: a random-looking 32-bit run seed, as
@@ -201,7 +202,7 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
         expect(floors().some(f => f.sealed), 'the sample placed no seal at all').toBe(true);
     });
 
-    it('lays only floor-table items, and never a tier-2 or tier-3 box, on a built floor or its stall', () => {
+    it('lays only floor-table items, and never a chamber-only box, on a built floor or its stall', () => {
         const pool = new Set(FLOOR_LOOT_POOL);
         const wrong: string[] = [];
         let stalls = 0;
@@ -213,7 +214,7 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
                 }
             }
             for (const item of f.ground) {
-                if ((tierOf(item.itemKey) ?? 1) > 1) wrong.push(`${where}: ${item.itemKey} on the ground`);
+                if (chamberOnly(item.itemKey)) wrong.push(`${where}: ${item.itemKey} on the ground`);
             }
             if (f.wares.length > 0) stalls++;
             // None of these five sells evolution items, so every stall is
@@ -262,32 +263,53 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
         const expected = new Map<string, number>([[POKE_MONEY_ITEM_ID, rolled.length * BALANCE.moneyPileChance]]);
         for (const id of pool) expected.set(id, rolled.length * floorItemTileOdds(id));
         expectFit(tally(rolled), expected, 'items strewn in a chamber');
-        // …so a chamber can hold a SECOND box, always a tier-1 one, at the
-        // floor-loot rate.
+        // …so a chamber can hold a SECOND box, always one a floor holds
+        // (tier 1 or the Pretty Box), at the floor-loot rate.
         const extraBoxes = rolled.filter(id => isDepositBox(id));
-        expect(extraBoxes.filter(id => tierOf(id) !== 1)).toEqual([]);
+        expect(extraBoxes.filter(chamberOnly)).toEqual([]);
         expectRate(
             extraBoxes.length,
             rolled.length,
             TREASURE_RATES.floorLoot.anyBoxPerItemTile,
-            'a tier-1 box among the strewn items of a chamber',
+            'a floor box among the strewn items of a chamber',
         );
     });
 });
 
-describe('floor loot: the Key and the tier-1 boxes', () => {
-    it('puts exactly each row weight in FLOOR_LOOT_POOL, and no tier-2 or tier-3 box', () => {
+describe('floor loot: the Key and the floor boxes', () => {
+    it('puts exactly each row weight in FLOOR_LOOT_POOL, and no chamber-only box', () => {
         const counts = tally(FLOOR_LOOT_POOL);
         const nonMoney = 1 - BALANCE.moneyPileChance;
         for (const [id, n] of counts) {
             expect(n / FLOOR_LOOT_POOL.length, id).toBeCloseTo(floorItemTileOdds(id) / nonMoney, 12);
         }
         for (const box of DEPOSIT_BOXES) {
-            if (box.tier === 1) continue;
+            if (box.onFloors) continue;
             expect(counts.has(box.id), box.id).toBe(false);
             expect(floorItemTileOdds(box.id), box.id).toBe(0);
         }
         for (const id of [...EVOLUTION_ITEMS, ...MEGA_STONES]) expect(counts.has(id), id).toBe(false);
+    });
+
+    it('finds a vitamin as often as a Golden Seed, and a common evolution item in a Pretty Box as often again (#5821)', () => {
+        // Discord pass 2026-12-06: "far rarer than Golden Seeds", "100+
+        // boxes for a few stones". Each vitamin is its own floor row at a
+        // Golden Seed's weight, and the Pretty Box lies on a floor at the
+        // same weight, so some common evolution item turns up per item tile
+        // as often as a Golden Seed does.
+        const golden = floorItemTileOdds('golden_seed');
+        expect(golden).toBeGreaterThan(0);
+        for (const id of ['protein', 'iron', 'calcium', 'zinc']) {
+            expect(floorItemTileOdds(id), id).toBe(golden);
+        }
+        const common = evolutionItemsInBand('common');
+        const anyCommon = common.reduce((sum, id) => sum + floorBoxPrizeOdds(id), 0);
+        expect(anyCommon).toBeCloseTo(golden, 12);
+        expect(TREASURE_RATES.waterStone.perFloorItemTile).toBeCloseTo(golden / common.length, 12);
+        // The special and treasure bands stay behind a Key (#5498).
+        for (const id of [...evolutionItemsInBand('special'), ...evolutionItemsInBand('treasure')]) {
+            expect(floorBoxPrizeOdds(id), id).toBe(0);
+        }
     });
 
     it('rolls each item tile from that bag: 120,000 tiles through the real loot roll', () => {
@@ -509,10 +531,10 @@ describe('what a box holds: openDepositBox', () => {
         expect(pool).toContain('luminous_ribbon');
         expect(TREASURE_RATES.luminousRibbon.perTier1Box).toBe(1 / pool.length);
         expect(TREASURE_RATES.luminousRibbon.perChamber).toBeCloseTo(chamberTierOdds(1) / pool.length, 12);
-        expect(TREASURE_RATES.luminousRibbon.perFloorItemTile).toBeCloseTo(
-            TREASURE_RATES.floorLoot.anyBoxPerItemTile / pool.length,
-            12,
-        );
+        // Only the tier-1 boxes among the floor boxes hold one.
+        const tier1PerItemTile = DEPOSIT_BOXES.filter(box => box.tier === 1)
+            .reduce((sum, box) => sum + floorItemTileOdds(box.id), 0);
+        expect(TREASURE_RATES.luminousRibbon.perFloorItemTile).toBeCloseTo(tier1PerItemTile / pool.length, 12);
     });
 });
 

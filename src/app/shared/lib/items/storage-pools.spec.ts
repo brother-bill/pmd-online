@@ -2,10 +2,10 @@ import EN from '../../../../../public/i18n/en.json';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
+import { isStackable, slotsForQty } from './item-stacking';
 import {
     balanceStorage,
     copiesFreeing,
-    countsByStack,
     HOME_CHEST_POOLS,
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
@@ -68,7 +68,6 @@ describe('storage pools (doc 57)', () => {
 
     describe('storageCost', () => {
         it('counts 22 Gravelerocks as one stack and 100 as two', () => {
-            expect(countsByStack('gravelerock')).toBe(true);
             expect(storageCost('gravelerock', 22)).toBe(1);
             expect(storageCost('gravelerock', 100)).toBe(2);
         });
@@ -80,12 +79,28 @@ describe('storage pools (doc 57)', () => {
             }
         });
 
-        it('counts berries, seeds, held items and TMs per copy', () => {
-            expect(storageCost('oran_berry', 22)).toBe(22);
-            expect(storageCost('reviver_seed', 100)).toBe(100);
+        it('counts berries, seeds and food by the stack, as the bag does (owner 2026-12-06)', () => {
+            // 18 Apples were one bag slot and eighteen of Kangaskhan's
+            expect(storageCost('apple_red', 18)).toBe(1);
+            expect(storageCost('oran_berry', 22)).toBe(1);
+            expect(storageCost('reviver_seed', 100)).toBe(2);
+        });
+
+        it('counts each copy of an item that does not stack: held items, TMs, vitamins, boxes', () => {
             expect(storageCost('power_band', 3)).toBe(3);
             expect(storageCost('tm_dig', 2)).toBe(2);
+            expect(storageCost('iron', 3)).toBe(3);
+            expect(storageCost('calcium', 2)).toBe(2);
             expect(storageCost(BOX, 4)).toBe(4);
+        });
+
+        it('costs every item exactly its bag slots, in every pool', () => {
+            for (const def of Object.values(ITEM_REGISTRY)) {
+                for (const qty of [1, 2, CAP, CAP + 1]) {
+                    expect(storageCost(def.id, qty), `${def.id} ×${qty}`).toBe(slotsForQty(def.id, qty));
+                }
+                expect(storageCost(def.id, CAP), def.id).toBe(isStackable(def.id) ? 1 : CAP);
+            }
         });
 
         it('counts home and shelf items in stacks: a pile of up to 99 is one, a piece is one', () => {
@@ -109,8 +124,8 @@ describe('storage pools (doc 57)', () => {
             { itemId: FURNITURE, qty: 2 },
         ];
 
-        it('sums each pool in its own unit and leaves locked copies out', () => {
-            expect(poolUsage(rows, 'kangaskhan')).toBe(10 + 2);
+        it('sums each pool in stacks and leaves locked copies out', () => {
+            expect(poolUsage(rows, 'kangaskhan')).toBe(1 + 2);
             expect(poolUsage(rows, 'home')).toBe(2);
             expect(poolUsage(rows, 'materials')).toBe(2);
         });
@@ -147,18 +162,18 @@ describe('storage pools (doc 57)', () => {
         const caps = { kangaskhan: 10, home: 3, materials: 3 };
 
         it('gives the room in a partial throwable stack for free', () => {
-            // 9 berries + one Gravelerock stack of 22 = the whole limit of 10
+            // 9 Power Bands + one Gravelerock stack of 22 = the whole limit of 10
             const rows = [
-                { itemId: 'oran_berry', qty: 9 },
+                { itemId: 'power_band', qty: 9 },
                 { itemId: 'gravelerock', qty: 22 },
             ];
             expect(poolUsage(rows, 'kangaskhan')).toBe(10);
             expect(storageRoomFor(rows, 'gravelerock', caps)).toBe(CAP - 22);
-            expect(storageRoomFor(rows, 'oran_berry', caps)).toBe(0);
+            expect(storageRoomFor(rows, 'power_band', caps)).toBe(0);
             // A free unit of the limit is a whole stack more
             const roomier = { kangaskhan: 11, home: 3, materials: 3 };
             expect(storageRoomFor(rows, 'gravelerock', roomier)).toBe(CAP - 22 + CAP);
-            expect(storageRoomFor(rows, 'oran_berry', roomier)).toBe(1);
+            expect(storageRoomFor(rows, 'power_band', roomier)).toBe(1);
         });
 
         it('opens a new stack per free unit when the pile is a full stack', () => {
@@ -168,7 +183,7 @@ describe('storage pools (doc 57)', () => {
 
         it('gives nothing in a pool already over its limit', () => {
             const rows = [
-                { itemId: 'oran_berry', qty: 10 },
+                { itemId: 'power_band', qty: 10 },
                 { itemId: 'gravelerock', qty: 22 },
             ];
             expect(storageRoomFor(rows, 'gravelerock', caps)).toBe(0);
@@ -176,11 +191,11 @@ describe('storage pools (doc 57)', () => {
 
         it('measures each item against its own pool', () => {
             const rows = [
-                { itemId: 'oran_berry', qty: 10 },
+                { itemId: 'power_band', qty: 10 },
                 { itemId: 'wood', qty: 50 },
                 { itemId: FURNITURE, qty: 1 },
             ];
-            expect(storageRoomFor(rows, 'oran_berry', caps)).toBe(0);
+            expect(storageRoomFor(rows, 'power_band', caps)).toBe(0);
             // 49 into the wood pile, then two free shelf stacks
             expect(storageRoomFor(rows, 'wood', caps)).toBe(49 + 2 * CAP);
             expect(storageRoomFor(rows, FURNITURE, caps)).toBe(2);
@@ -206,7 +221,7 @@ describe('storage pools (doc 57)', () => {
             ];
             const bag = [
                 { itemId: 'wood', qty: 120 },
-                { itemId: 'oran_berry', qty: 4 },
+                { itemId: 'power_band', qty: 4 },
                 { itemId: FURNITURE, qty: 1 },
                 { itemId: 'gravelerock', qty: 30 },
                 { itemId: 'reviver_seed', qty: 3, stickyQty: 1 },
@@ -215,7 +230,7 @@ describe('storage pools (doc 57)', () => {
             expect(plan.moves).toEqual([
                 // Wood takes the last shelf stack; the full home does not stop it
                 { itemId: 'wood', qty: CAP },
-                { itemId: 'oran_berry', qty: 4 },
+                { itemId: 'power_band', qty: 4 },
                 // Gravelerocks take the last Kangaskhan unit as one stack
                 { itemId: 'gravelerock', qty: 30 },
             ]);
@@ -227,13 +242,13 @@ describe('storage pools (doc 57)', () => {
             const caps = { kangaskhan: 3, home: 500, materials: 500 };
             const stored = [
                 { itemId: 'gravelerock', qty: 90 },
-                { itemId: 'oran_berry', qty: 2, lockedQty: 7 },
+                { itemId: 'power_band', qty: 2, lockedQty: 7 },
             ];
-            // Storage is full (one Gravelerock stack + 2 berries; locked ones
+            // Storage is full (one Gravelerock stack + 2 Power Bands; locked ones
             // do not count), but the Gravelerock stack has 9 spare
             const bag = [
                 { itemId: 'gravelerock', qty: 12 },
-                { itemId: 'oran_berry', qty: 5 },
+                { itemId: 'power_band', qty: 5 },
             ];
             const plan = planPoolDeposit(bag, stored, caps);
             expect(plan.moves).toEqual([{ itemId: 'gravelerock', qty: CAP - 90 }]);
@@ -242,7 +257,7 @@ describe('storage pools (doc 57)', () => {
 
         it('leaves stuck copies in the bag and moves nothing when none are loose', () => {
             const plan = planPoolDeposit(
-                [{ itemId: 'oran_berry', qty: 3, stickyQty: 3 }],
+                [{ itemId: 'power_band', qty: 3, stickyQty: 3 }],
                 [],
                 { kangaskhan: 64, home: 500, materials: 500 },
             );
@@ -258,7 +273,7 @@ describe('storage pools (doc 57)', () => {
                 { itemId: 'wood', qty: 150, lockedQty: 40 },
             ];
             expect(storageUsage(rows, { kangaskhan: 64, home: 500, materials: 999 })).toEqual({
-                kangaskhan: { used: 10 + 2, cap: 64, locked: 5 },
+                kangaskhan: { used: 1 + 2, cap: 64, locked: 5 },
                 home: { used: 0, cap: 500, locked: 0 },
                 materials: { used: 2, cap: 999, locked: 40 },
             });
@@ -266,9 +281,9 @@ describe('storage pools (doc 57)', () => {
     });
 
     describe('copiesFreeing', () => {
-        it('frees a unit per copy for an item counted per copy', () => {
-            expect(copiesFreeing('oran_berry', 10, 3)).toBe(3);
-            expect(copiesFreeing('oran_berry', 2, 3)).toBe(2);
+        it('frees a unit per copy for an item that does not stack', () => {
+            expect(copiesFreeing('power_band', 10, 3)).toBe(3);
+            expect(copiesFreeing('power_band', 2, 3)).toBe(2);
         });
 
         it('frees down to a whole number of stacks for a pile counted by stack', () => {
@@ -291,15 +306,15 @@ describe('storage pools (doc 57)', () => {
 
         it('locks each limit\'s overflow by itemId and keeps every total', () => {
             const rows = [
-                { itemId: 'reviver_seed', qty: 6 },
-                { itemId: 'oran_berry', qty: 8 },
+                { itemId: 'tm_dig', qty: 6 },
+                { itemId: 'power_band', qty: 8 },
                 { itemId: 'wood', qty: 2 * CAP + 1 },
             ];
             const out = balanceStorage(rows, caps);
-            // 14 against 10: oran_berry sorts first, so it gives up the 4
+            // 14 against 10: power_band sorts first, so it gives up the 4
             expect(out).toEqual([
-                { itemId: 'reviver_seed', qty: 6, lockedQty: 0 },
-                { itemId: 'oran_berry', qty: 4, lockedQty: 4 },
+                { itemId: 'tm_dig', qty: 6, lockedQty: 0 },
+                { itemId: 'power_band', qty: 4, lockedQty: 4 },
                 { itemId: 'wood', qty: 2 * CAP, lockedQty: 1 },
             ]);
             expect(owned(out)).toEqual(owned(rows));
@@ -307,12 +322,12 @@ describe('storage pools (doc 57)', () => {
 
         it('promotes waiting copies into each limit\'s room, partial stacks first-come', () => {
             const rows = [
-                { itemId: 'oran_berry', qty: 4, lockedQty: 20 },
+                { itemId: 'power_band', qty: 4, lockedQty: 20 },
                 { itemId: 'wood', qty: 50, lockedQty: CAP * 3 },
             ];
             const out = balanceStorage(rows, caps);
             expect(out).toEqual([
-                { itemId: 'oran_berry', qty: 10, lockedQty: 14 },
+                { itemId: 'power_band', qty: 10, lockedQty: 14 },
                 { itemId: 'wood', qty: 2 * CAP, lockedQty: CAP * 3 + 50 - 2 * CAP },
             ]);
             expect(owned(out)).toEqual(owned(rows));
@@ -372,7 +387,7 @@ describe('storage UI views keep the capacity pools intact', () => {
         expect(matchesStorageKind('watering_can', 'crafting')).toBe(true);
         const rows = [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'wood', qty: 12 }];
         expect(storageUsage(rows, { kangaskhan: 200, home: 500, materials: 999 })).toEqual({
-            kangaskhan: { used: 2, cap: 200, locked: 0 },
+            kangaskhan: { used: 1, cap: 200, locked: 0 },
             home: { used: 0, cap: 500, locked: 0 },
             materials: { used: 1, cap: 999, locked: 0 },
         });

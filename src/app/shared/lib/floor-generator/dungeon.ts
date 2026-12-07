@@ -4695,6 +4695,24 @@ function ShuffleSpawnPositions(spawn_x: number[], spawn_y: number[]) {
 }
 
 /**
+ * The first slot from `index` on (wrapping) whose tile does not hold the
+ * stairs, or -1 when none is left. Not upstream: the item loops below pick
+ * from lists built without looking at the stairs, so an item could spawn on
+ * the way down (#5850, report 2026-12-06). Stepping past the slot keeps the
+ * item and draws no extra random numbers, so every floor without that
+ * collision generates exactly as before.
+ */
+function SkipStairsSlot(spawn_x: number[], spawn_y: number[], index: number): number {
+    for (let tried = 0; tried < spawn_x.length; tried++) {
+        const at = (index + tried) % spawn_x.length;
+        if (!dungeonData.list_tiles[spawn_x[at]][spawn_y[at]].spawn_or_visibility_flags.f_stairs) {
+            return at;
+        }
+    }
+    return -1;
+}
+
+/**
  * NA: 02340D4C
  * SpawnNonEnemies - Spawns all non-enemy entities: Stairs, Items, Traps, and the player.
  *
@@ -4823,6 +4841,8 @@ function SpawnNonEnemies(floor_props: FloorProperties, is_empty_monster_house: b
             let cur_index = dungeonRand.RandInt(valid_spawns_x.length);
             num_items += 1;
             for (let i = 0; i < num_items; i++) {
+                cur_index = SkipStairsSlot(valid_spawns_x, valid_spawns_y, cur_index);
+                if (cur_index < 0) break;
                 const pos_x = valid_spawns_x[cur_index];
                 const pos_y = valid_spawns_y[cur_index];
 
@@ -4936,6 +4956,8 @@ function SpawnNonEnemies(floor_props: FloorProperties, is_empty_monster_house: b
         ShuffleSpawnPositions(valid_spawns_x, valid_spawns_y);
         let cur_index = dungeonRand.RandInt(valid_spawns_x.length);
         for (let i = 0; i < num_items; i++) {
+            cur_index = SkipStairsSlot(valid_spawns_x, valid_spawns_y, cur_index);
+            if (cur_index < 0) break;
             const pos_x = valid_spawns_x[cur_index];
             const pos_y = valid_spawns_y[cur_index];
 
@@ -5323,6 +5345,10 @@ function ResolveInvalidSpawns() {
                 //make sure no traps spawn here
                 dungeonData.list_tiles[x][y].terrain_flags.f_stairs = true;
                 dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap = false;
+                //Nor items (PMD Online, #5850): the item loops step past the
+                //stairs, and this catches any other path (a secondary
+                //structure's items, stairs set before SpawnNonEnemies)
+                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item = false;
             }
 
             if (dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item) {

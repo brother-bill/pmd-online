@@ -158,6 +158,10 @@
             "count": 1,
             "reason": "data-known 1: species name (registry)"
         },
+        "src/app/features/dungeon/lib/carried-wallet.provider.ts": {
+            "count": 1,
+            "reason": "internal 1: crash-report degradation message (Sentry)"
+        },
         "src/app/features/dungeon/lib/cutscene/scene-covers.ts": {
             "count": 1,
             "reason": "internal 1: CSS selector"
@@ -519,11 +523,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 32,
+            "count": 34,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
-            "count": 2,
+            "count": 3,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/species-names.generated.ts": {
@@ -535,7 +539,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/spawn-finder/spawn-finder.component.ts": {
-            "count": 15,
+            "count": 16,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
@@ -543,11 +547,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 131,
+            "count": 144,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1012,
+            "count": 1145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -635,7 +639,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 307,
+            "count": 312,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -717,6 +721,10 @@
         "src/app/shared/lib/pokemon-sprite/sprite-fallback.ts": {
             "count": 1,
             "reason": "internal 1: Sentry sprite-fallback report message"
+        },
+        "src/app/shared/lib/rendering/orphaned-frames.ts": {
+            "count": 1,
+            "reason": "internal 1: Sentry orphaned-frame report message"
         },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,
