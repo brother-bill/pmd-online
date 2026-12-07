@@ -250,10 +250,13 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(strike(inputs, r, hp, aggressor)).toBe(plain);
     });
 
-    it('reads only the first of two damage abilities, as the page says for Azumarill', () => {
-        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Huge Power')?.species).toContain('Azumarill');
+    it("reads Azumarill's Huge Power behind Thick Fat, so the page does not list it", () => {
+        // One ability per side of a hit: Thick Fat guards, Huge Power strikes
+        // (player report 2026-12-05, "Azumarill lacks Huge Power").
+        expect(DAMAGE_ABILITY_UNREAD.some(row => row.species.includes('Azumarill'))).toBe(false);
         const both = strike(azumarill('Thick Fat'), r, hp, body => { body.stats.secondAbility = 'Huge Power'; });
-        expect(both).toBe(strike(azumarill('Thick Fat'), r, hp));
-        expect(both).toBeLessThan(strike(azumarill('Huge Power'), r, hp));
+        expect(both).toBe(strike(azumarill('Huge Power'), r, hp));
+        // Sap Sipper (the plain body above) is an Azumarill without Huge Power
+        expect(both / strike(azumarill('Sap Sipper'), r, hp)).toBeGreaterThan(1.9);
     });
 });
