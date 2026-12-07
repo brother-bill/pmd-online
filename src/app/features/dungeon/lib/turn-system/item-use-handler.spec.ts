@@ -901,7 +901,7 @@ describe('host item outcomes', () => {
             ctx.reportEnemyItemEffect = report;
             const outcome = resolvePartyItem(handler, ctx, user, 'slumber_orb', { floorSeed: 37, seq: 9 });
             expect(enemy.statuses?.filter(status => status.type === 'sleep')).toHaveLength(1);
-            expect(outcome.hits).toEqual([{ targetEnemyId: enemy.id, damage: 0, status: ['sleep'], hpAfter: enemy.stats.hp }]);
+            expect(outcome.hits).toEqual([{ targetEnemyId: enemy.id, damage: 0, status: ['sleep'], hpAfter: enemy.stats.hp, support: true }]);
             expect(report).not.toHaveBeenCalled();
             return { outcome, statuses: enemy.statuses };
         };

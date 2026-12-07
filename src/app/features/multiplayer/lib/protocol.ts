@@ -899,7 +899,8 @@ export type FloorEventBody =
     /**
      * An enemy is dead, ordered (first claim wins). `participants` is the
      * host's frozen EXP roster for that enemy — every peer who was ever in
-     * combat range of it while it lived, plus the killer. Each client pays
+     * combat range of it while it lived or supported its fight from any
+     * range (`ReplicatedHit.support`), plus the killer. Each client pays
      * its OWN leader (and that leader's allies) when it finds itself in the
      * list; nobody else's XP crosses the wire. Optional only for a peer on
      * an older build, whose events read as "the killer, and whoever this
@@ -1319,6 +1320,17 @@ export interface ReplicatedHit {
      * an older client does with it anyway.
      */
     logTo?: number;
+    /**
+     * This hit HELPED the actor's side (owner 2026-12-06, the supporters'
+     * EXP share): it lowered an enemy's stats or gave it an affliction, or
+     * it healed, cured or buffed a player. Set by the resolver
+     * (`markSupport`, which knows which statuses are afflictions), read by
+     * the reducer on a `strikeResolved` / `itemUsed`: the actor joins that
+     * enemy's EXP roster, or the roster of every enemy the helped player is
+     * fighting, at any range. Only on an event that carries a `log`, like
+     * `logTo`; an older client ignores it.
+     */
+    support?: true;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

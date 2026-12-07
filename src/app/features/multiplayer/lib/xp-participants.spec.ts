@@ -11,6 +11,7 @@ import {
 } from './floor-state';
 import type { FloorSimState } from './floor-state';
 import { parseFloorEvent, parseFloorSnapshot } from './parse';
+import type { FloorEventBody, ReplicatedHit } from './protocol';
 
 /**
  * EXP participation (owner report 2026-09-21: "Exp is not shared among
@@ -232,5 +233,143 @@ describe('EXP participation ledger (doc 10 §2, owner 2026-09-21)', () => {
             body: { kind: 'enemyDefeated', enemyId: 'enemy-9', byPeerId: PEER },
         });
         expect(participantsFor(state, 'enemy-9')).toEqual([PEER]);
+    });
+});
+
+/**
+ * The supporters' EXP share (owner 2026-12-06, dec7 review): lowering an
+ * enemy's stats or afflicting it, or healing / buffing a teammate who is in
+ * its fight, puts the supporter on that enemy's roster at ANY range. Which
+ * hit counts as support is the resolver's call (`isSupportHit`, in the
+ * dungeon's `replicated-hits.ts`); this half is what the ledger does with
+ * the `support` flag once it is ordered.
+ */
+describe('EXP participation: supporters from any range (owner 2026-12-06)', () => {
+    function apply(state: FloorSimState, body: FloorEventBody): FloorSimState {
+        return applyEvent(state, { floor: 2, seq: state.seq + 1, body });
+    }
+
+    function strike(peerId: string, hits: ReplicatedHit[]): FloorEventBody {
+        return {
+            kind: 'strikeResolved',
+            peerId,
+            seq: 1,
+            moveName: 'Growl',
+            direction: 'left',
+            at: { x: 30, y: 30 },
+            strikes: [{ vfx: [], hits }],
+            log: [],
+        };
+    }
+
+    /**
+     * HOST toe to toe with enemy-9; PEER and BYSTANDER far from it. One
+     * floor host per test: a second one would number its events from 1
+     * again, and the reducer drops those as stale.
+     */
+    let host: FloorHost;
+    function engaged(): FloorSimState {
+        host = new FloorHost(2);
+        let state = seedState();
+        state = step(host, state, HOST, { x: 6, y: 6 });
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+        return state;
+    }
+
+    it('a debuff on the enemy joins its fight from across the floor', () => {
+        const state = apply(engaged(), strike(PEER, [
+            { targetEnemyId: 'enemy-9', damage: 0, boosts: { atk: -1 }, hpAfter: 20, support: true },
+        ]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST, PEER]);
+    });
+
+    it('a hit that did not help does not: plain damage, or a miss', () => {
+        let state = engaged();
+        state = apply(state, strike(PEER, [{ targetEnemyId: 'enemy-9', damage: 12, hpAfter: 8 }]));
+        state = apply(state, strike(PEER, [
+            { targetEnemyId: 'enemy-9', damage: 0, miss: true, status: ['sleep'], support: true },
+        ]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+    });
+
+    it('healing a teammate who is in the fight joins it', () => {
+        const state = apply(engaged(), strike(PEER, [
+            { targetPeerId: HOST, damage: 0, heal: 15, support: true },
+        ]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST, PEER]);
+    });
+
+    it('buffing a teammate nowhere near an enemy joins nothing', () => {
+        const state = apply(engaged(), strike(PEER, [
+            { targetPeerId: BYSTANDER, damage: 0, boosts: { atk: 2 }, support: true },
+        ]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+    });
+
+    it('the teammate\'s fight is where they stand NOW, not a fight they once passed', () => {
+        let state = engaged();
+        state = upsertPeer(state, HOST, { x: 40, y: 40 }, 3); // fled the room
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+        state = apply(state, strike(PEER, [{ targetPeerId: HOST, damage: 0, heal: 15, support: true }]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+    });
+
+    it('a room-wide orb that puts the enemy to sleep counts too (itemUsed)', () => {
+        const state = apply(engaged(), {
+            kind: 'itemUsed',
+            peerId: PEER,
+            seq: 1,
+            itemKey: 'sleep-orb',
+            hits: [{ targetEnemyId: 'enemy-9', damage: 0, status: ['sleep'], hpAfter: 20, support: true }],
+            log: [],
+        });
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST, PEER]);
+    });
+
+    it('a defeated enemy\'s roster stays frozen', () => {
+        let state = engaged();
+        for (const event of host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: 'enemy-9' })) {
+            state = applyEvent(state, event);
+        }
+        state = apply(state, strike(PEER, [
+            { targetEnemyId: 'enemy-9', damage: 0, boosts: { def: -1 }, support: true },
+        ]));
+        expect(participantsFor(state, 'enemy-9')).toEqual([HOST]);
+    });
+
+    it('end to end: the flag survives the wire and the host pays the supporter at the kill', () => {
+        let state = engaged();
+        const events = host.resolvedStrike(state, PEER, 1, {
+            moveName: 'Screech',
+            direction: 'left',
+            at: { x: 30, y: 30 },
+            strikes: [{ vfx: [], hits: [
+                { targetEnemyId: 'enemy-9', damage: 0, boosts: { def: -2 }, hpAfter: 20, support: true },
+            ] }],
+            log: [],
+            defeats: [],
+        });
+        for (const event of events) {
+            const parsed = parseFloorEvent(JSON.parse(JSON.stringify(event)));
+            expect(parsed).toEqual(event);
+            state = applyEvent(state, parsed!);
+        }
+        const [kill] = host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: 'enemy-9' });
+        expect(kill.body).toMatchObject({ kind: 'enemyDefeated', participants: [HOST, PEER] });
+        expect(participantsFor(state, 'enemy-9')).not.toContain(BYSTANDER);
+    });
+
+    it('the parse keeps only `support: true`, and only on an actor\'s own logged event', () => {
+        const wire = (body: FloorEventBody) => parseFloorEvent(JSON.parse(JSON.stringify({ seq: 5, floor: 2, body })));
+        const odd = wire(strike(PEER, [{ targetEnemyId: 'enemy-9', damage: 0, support: 'yes' } as unknown as ReplicatedHit]));
+        expect(odd?.body.kind === 'strikeResolved' && odd.body.strikes[0].hits[0]).toEqual({ targetEnemyId: 'enemy-9', damage: 0 });
+        const enemyTurn = wire({
+            kind: 'enemyActed',
+            enemyId: 'enemy-9',
+            action: 'attack',
+            direction: 'left',
+            hits: [{ targetPeerId: HOST, damage: 0, heal: 4, support: true }],
+        });
+        expect(enemyTurn?.body.kind === 'enemyActed' && enemyTurn.body.hits?.[0].support).toBeUndefined();
     });
 });
