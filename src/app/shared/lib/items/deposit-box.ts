@@ -24,12 +24,13 @@ import { evolutionItemsInBand } from './evolution-bands';
  *  - through the registry, because that list is doc 24 §5's, maintained for
  *    the Trade Post, and a row it names that no longer exists must not
  *    become an `undefined` prize;
- *  - and past anything with `floorLoot`. Four of its rows (the three orbs
- *    and Max Elixir) are ordinary floor drops, and a box you carried out of
- *    a dungeon to have Xatu hand you a Luminous Orb is a box that was worth
- *    less than the tile it was sitting on. What is left is the half of that
- *    list you can only buy or earn — Max Reviver Seed, the four vitamins,
- *    the ribbons, the bow, the band — which is the honest reading of
+ *  - and past anything with `floorLoot`. Eight of its rows (the three orbs,
+ *    Max Elixir and, since 2026-12-07, the four vitamins:
+ *    `BALANCE.vitaminSupply`) are ordinary floor drops, and a box you
+ *    carried out of a dungeon to have Xatu hand you a Luminous Orb is a box
+ *    that was worth less than the tile it was sitting on. What is left is
+ *    the part of that list you can only buy or earn — Max Reviver Seed, the
+ *    ribbons, the bow, the band — which is the honest reading of
  *    "exclusive item" this game can offer (see the config header).
  *
  * Tier 2 here is every evolution item: the union of the three tier-2 boxes'

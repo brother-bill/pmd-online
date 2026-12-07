@@ -948,10 +948,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // ─── drinks ───
         def({ id: 'elixir', name: 'Elixir', category: 'drink', texture: 'Medicine_Green.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'restore-pp', amount: 10 }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'max_elixir', name: 'Max Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 350, sellPrice: 100, effect: { kind: 'restore-pp', amount: 'all' }, shopWeight: 2, floorLoot: true, stackable: true }),
-        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1 }),
-        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
+        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
         // Dream Juice — the Stadium bar's only line (doc 26 §10.4b). NEW on
         // 2026-09-20: the owner asked for a bar "you can drink dream juice"
         // at, and nothing in the game had ever been called that. The closest
@@ -1162,12 +1162,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 sellPrice: 200 * box.tier,
                 effect: { kind: 'deposit-box' },
                 shopWeight: 0,
-                // Only the TIER-1 boxes are floor loot. The eight together
-                // would be 3.4% of every item tile — a box every second
-                // floor — and a Gorgeous Box you can find lying around is
-                // not what a Key is for: tiers 2 and 3 come out of sealed
-                // chambers and nowhere else (`chamberTreasure`).
-                floorLoot: box.tier === 1,
+                // Only the boxes marked `onFloors` are floor loot: the
+                // tier-1 three and the Pretty Box (common evolution items,
+                // 2026-12-07). The eight together would be 3.4% of every
+                // item tile — a box every second floor — and a Gorgeous Box
+                // you can find lying around is not what a Key is for: the
+                // rest come out of sealed chambers and nowhere else
+                // (`chamberTreasure`).
+                floorLoot: box.onFloors,
                 lootWeight: box.lootWeight,
                 // One box, one appraisal — a stacked "×3 Nifty Box" would
                 // have to be opened three times anyway, and the dialog lists
