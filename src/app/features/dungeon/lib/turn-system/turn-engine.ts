@@ -5635,7 +5635,9 @@ export class TurnEngine implements TurnEngineContext {
      * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
      * then the wind, which ends the run as a COLLAPSE — the same ending a
      * leader faint produces, so the money/item cut, `settleCollapse` and SOS
-     * eligibility all apply unchanged. Returns false when the run ended.
+     * eligibility all apply unchanged, except in a raid: the end carries the
+     * cause `'wind'`, and a raid kicked out by it settles as a walk-out
+     * (`isRaidKick`, owner dec7 2026-12-06). Returns false when the run ended.
      *
      * Thresholds are tested for EQUALITY, not `<=`: the clock moves by
      * exactly one per shared world phase, so each warning is crossed exactly
@@ -5673,7 +5675,9 @@ export class TurnEngine implements TurnEngineContext {
     applyWindEject(): void {
         if (!this.running) return;
         this.announceFloorClock('story.dungeon.wind.blew-out');
-        this.store.setEndReason('defeat');
+        // A collapse, marked as the wind's: the settlement tells a kick from
+        // a faint by it (a raid's kick pays no faint penalty).
+        this.store.setEndReason('defeat', null, 'wind');
         this.stop();
     }
 

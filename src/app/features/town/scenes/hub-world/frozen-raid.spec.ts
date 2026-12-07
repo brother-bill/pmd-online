@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { resumeFrozenRaid } from './frozen-raid';
+import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
-import { RAID_FLOORS, RAID_ID } from '../../../../shared/config/raid-config';
+import { RAID_FLOORS, RAID_ID, raidForWeekKey } from '../../../../shared/config/raid-config';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
@@ -27,16 +27,18 @@ const parkedRaid = (overrides: Partial<PmdRunState> = {}): PmdRunState => ({
 
 describe('resumeFrozenRaid', () => {
     let run: DungeonRunService;
-    let cleared: string[];
-    const clearRunState = (id: string) => {
-        cleared.push(id);
+    /** Each park the week gate retired, whole: the hub banks its bag from it. */
+    let retired: PmdRunState[];
+    const retireStale = (state: PmdRunState) => {
+        retired.push(state);
         return Promise.resolve();
     };
+    const cleared = () => retired.map(state => state.dungeonId);
 
     beforeEach(() => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
-        cleared = [];
+        retired = [];
     });
 
     it('declines a raid parked in a previous week WITHOUT starting a run', async () => {
@@ -44,15 +46,18 @@ describe('resumeFrozenRaid', () => {
             run,
             weekOf('2026-W02'),
             parkedRaid({ raidWeekKey: '2026-W01' }),
-            clearRunState,
+            retireStale,
         );
         expect(outcome).toBe('stale-week');
         // The whole bug: the decline must leave DungeonRunService untouched
         expect(run.isActive()).toBe(false);
         expect(run.isRaid()).toBe(false);
         expect(run.raidWeekKey()).toBeNull();
-        // ...and the stale park is gone, so it can't re-offer next hub entry
-        expect(cleared).toEqual([RAID_ID]);
+        // ...and the stale park is retired, so it can't re-offer next hub
+        // entry — handed over WHOLE, bag included, so the hub can bank it
+        // (a bare clear lost the bag, dec7 2026-12-06)
+        expect(cleared()).toEqual([RAID_ID]);
+        expect(retired[0].inventory).toEqual([{ itemKey: 'oran-berry', count: 2 }]);
     });
 
     it('resumes a same-week park with the quicksave payload armed', async () => {
@@ -60,7 +65,7 @@ describe('resumeFrozenRaid', () => {
             run,
             weekOf('2026-W01'),
             parkedRaid({ raidWeekKey: '2026-W01', floorNumber: 7 }),
-            clearRunState,
+            retireStale,
         );
         expect(outcome).toBe('resumed');
         expect(run.isActive()).toBe(true);
@@ -68,7 +73,7 @@ describe('resumeFrozenRaid', () => {
         expect(run.raidWeekKey()).toBe('2026-W01');
         expect(run.runSeed()).toBe(1234);
         expect(run.peekResumeFloor()).toBe(7);
-        expect(cleared).toEqual([]);
+        expect(cleared()).toEqual([]);
     });
 
     it('clamps the resume floor to the raid depth', async () => {
@@ -76,7 +81,7 @@ describe('resumeFrozenRaid', () => {
             run,
             weekOf('2026-W01'),
             parkedRaid({ raidWeekKey: '2026-W01', floorNumber: RAID_FLOORS + 5 }),
-            clearRunState,
+            retireStale,
         );
         expect(run.peekResumeFloor()).toBe(RAID_FLOORS);
     });
@@ -86,7 +91,7 @@ describe('resumeFrozenRaid', () => {
             run,
             weekOf('2026-W02'),
             parkedRaid({ raidWeekKey: undefined }),
-            clearRunState,
+            retireStale,
         );
         expect(outcome).toBe('resumed');
         expect(run.isRaid()).toBe(true);
@@ -97,10 +102,22 @@ describe('resumeFrozenRaid', () => {
             run,
             weekOf('2026-W01', 'no-such-dungeon'),
             parkedRaid({ raidWeekKey: '2026-W01' }),
-            clearRunState,
+            retireStale,
         );
         expect(outcome).toBe('unavailable');
         expect(run.isActive()).toBe(false);
         expect(run.isRaid()).toBe(false);
+    });
+});
+
+describe('parkedRaidBoss (the raid row on the expedition board)', () => {
+    it("names this week's park, and a park with no week key, for the live week's boss", () => {
+        const week = weekOf('2026-W01');
+        expect(parkedRaidBoss({ raidWeekKey: '2026-W01' }, week)).toBe('Rayquaza');
+        expect(parkedRaidBoss({}, week)).toBe('Rayquaza');
+    });
+
+    it("names a past week's park for that week's boss, not this one's", () => {
+        expect(parkedRaidBoss({ raidWeekKey: '2026-W01' }, weekOf('2026-W02'))).toBe(raidForWeekKey('2026-W01')!.boss);
     });
 });

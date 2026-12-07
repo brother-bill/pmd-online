@@ -222,6 +222,52 @@ describe('PartyVoteService broadcast mesh', () => {
         const results = await Promise.all(promises.slice(1));
         expect(results.every(result => result.option === 'fight' && result.reason === 'left' && result.tally['fight'] === 7)).toBe(true);
     });
+    // Player reports 2026-12-06/07: the floor host never opened the vote
+    // (it never got the scene), so nobody settled it and every guest sat on
+    // the question until a reload.
+    it('settles on each guest when the host never opens the vote and one voter never answers', async () => {
+        const { run, services } = await mesh(3);
+        const promises = [run(1, Promise.resolve('leave')), run(2, new Promise(() => {}))];
+        let settled = 0;
+        for (const promise of promises) void promise.then(() => settled++);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs - BALANCE.partyVoteRetryMs);
+        expect(settled).toBe(0);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
+        const results = await Promise.all(promises);
+        expect(results[0]).toMatchObject({ option: 'leave', reason: 'timeout', tally: { fight: 0, leave: 1 } });
+        expect(results[1]).toEqual(results[0]);
+        // A host that opens it late reaches the same verdict from the same ballots.
+        expect(await run(0, new Promise(() => {}))).toEqual(results[0]);
+        expect(services[1].progress().deadlineAt).not.toBeNull();
+    });
+    it('a host that counts only itself still sends the party its verdict', async () => {
+        const { services } = await mesh(2);
+        const guest = services[1].run({
+            voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'fight',
+            voters: () => ['peer-0', 'peer-1'], hostId: () => 'peer-0', choose: new Promise(() => {}),
+        });
+        const host = await services[0].run({
+            voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'fight',
+            voters: () => ['peer-0'], hostId: () => 'peer-0', choose: Promise.resolve('leave'),
+        });
+        expect(host).toMatchObject({ option: 'leave', reason: 'all-in' });
+        expect(await guest).toEqual(host);
+    });
+    it('a guest that counts only itself still waits on the host, not on its own pick alone', async () => {
+        const { services } = await mesh(2);
+        const guest = services[1].run({
+            voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'fight',
+            voters: () => ['peer-1'], hostId: () => 'peer-0', choose: new Promise(() => {}),
+        });
+        expect(services[1].progress().deadlineAt).not.toBeNull();
+        const host = services[0].run({
+            voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'fight',
+            voters: () => ['peer-0', 'peer-1'], hostId: () => 'peer-0', choose: Promise.resolve('leave'),
+        });
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+        expect(await host).toMatchObject({ option: 'leave', reason: 'timeout' });
+        expect(await guest).toEqual(await host);
+    });
     it('re-broadcasts a cached host result to a late arrival', async () => {
         const { run } = await mesh();
         const initial = Array.from({ length: 7 }, (_, i) => run(i, Promise.resolve('fight')));

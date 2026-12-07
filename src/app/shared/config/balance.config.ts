@@ -831,6 +831,17 @@ export const BALANCE = {
     /** Ballot retries and host/deadline polling, until the host result arrives. */
     partyVoteRetryMs: 250,
     /**
+     * How long past the deadline a guest waits for the floor host's verdict
+     * before it settles the vote itself from the ballots it holds (player
+     * reports 2026-12-06/07: a host that never opened the vote, never got
+     * the scene or counted only itself left its guests on the question
+     * until they reloaded). Every live peer re-broadcasts its ballot until
+     * a verdict, so the stand-in tallies the same ballots the host would.
+     * A host that did open the vote answers well inside this, because a
+     * guest's ballot retry asks it again for a lost verdict.
+     */
+    partyVoteHostGraceMs: 5_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly

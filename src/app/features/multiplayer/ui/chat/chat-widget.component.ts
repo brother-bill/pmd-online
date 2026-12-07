@@ -34,6 +34,7 @@ import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../config/quick-chat.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -56,7 +57,8 @@ import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
  * question this widget has to ask about a scene: whether ENTER is already
  * spoken for there (the club's "use it"; the hub's dungeon gate until
  * 2026-11-01, when the gate became position-only and Enter in the square
- * came back to chat).
+ * came back to chat). On a scene that says yes, `EnterClaimService` says
+ * whether it holds the key RIGHT NOW (the club: only at a walk-up).
  */
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -1749,6 +1751,7 @@ export class ChatWidgetComponent {
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly hubMenu = inject(HubMenuService);
+    private readonly enterClaim = inject(EnterClaimService);
     protected readonly draft = signal('');
     protected readonly keyboardOpen = signal(false);
     protected readonly pickerBlocked = computed(() =>
@@ -1982,11 +1985,15 @@ export class ChatWidgetComponent {
      *    with SELECT about whether a menu is open.
      * 2. **The scene has not claimed Enter.** The club uses what is in
      *    front of you with it (the hub's gate did too until 2026-11-01);
-     *    that ownership is declared once, in `scene-registry.ts`, because
-     *    the alternative is every call site guessing. On a claiming scene chat
-     *    ignores the key entirely — it does not preventDefault and it does
-     *    not stopPropagation — so the keystroke reaches Phaser's
-     *    window-level listener exactly as it did before.
+     *    that a scene CAN claim it is declared once, in `scene-registry.ts`,
+     *    because the alternative is every call site guessing, and whether it
+     *    holds the claim right now is `EnterClaimService` (the club holds it
+     *    only while a walk-up is in range; player report 2026-12-06: away
+     *    from one, Enter did nothing and only T opened chat). While the claim
+     *    is held chat ignores the key entirely — it does not preventDefault
+     *    and it does not stopPropagation — so the keystroke reaches Phaser's
+     *    window-level listener exactly as it did before. When it is not,
+     *    chat takes the press and Phaser never hears it.
      * 3. **The widget is up at all** (`visible()`).
      *
      * What is NOT in here, because the keydown handler decides it per
@@ -2001,13 +2008,13 @@ export class ChatWidgetComponent {
             this.visible() &&
             !this.logOnly() &&
             !this.pickerBlocked() &&
-            !sceneClaimsEnter(this.sceneKey() ?? ''),
+            !(sceneClaimsEnter(this.sceneKey() ?? '') && this.enterClaim.held()),
     );
 
     /**
      * `aria-keyshortcuts` for the way in. Space-separated per the spec, and
-     * derived from the same gate the handler uses so a scene that claims
-     * Enter never advertises it.
+     * derived from the same gate the handler uses so a scene holding its
+     * Enter claim never advertises it.
      */
     protected readonly shortcutLabel = computed(() =>
         this.enterOpensComposer() ? `${CHAT_KEY_LABEL} ${CHAT_OPEN_KEY}` : CHAT_KEY_LABEL,
