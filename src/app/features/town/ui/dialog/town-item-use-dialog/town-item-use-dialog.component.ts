@@ -14,6 +14,7 @@ import { TownItemUseService, type TownUseOutcome } from '../../../services/item-
 import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
 import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
 import { describeGummiFeed } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { megaHoldHintForEntry, megaHoldTownLine } from '../../../../dungeon/lib/mega-floor-hint';
 
 /** What the dialog uses, and where the copy comes from. */
 export interface TownItemUseData {
@@ -241,7 +242,7 @@ export class TownItemUseDialogComponent {
             await this.reload();
             // A smaller pile holds the stepper to what is left.
             if (this.qty() > (this.left() ?? 1)) this.qty.set(Math.max(1, this.left() ?? 1));
-            const said = this.say(outcome);
+            const said = this.withMegaNote(this.say(outcome), outcome, memberId);
             this.notice.set(
                 outcome.kind !== 'refused' && this.left() === 0
                     ? `${said} ${this.t('story.town_use.none-left', { item: this.itemName })}`
@@ -294,6 +295,20 @@ export class TownItemUseDialogComponent {
             case 'same':
                 return this.t('story.town_use.refused.same', { name: outcome.name ?? '', item });
         }
+    }
+
+    /**
+     * A Mega Stone given: what holding it means, after the "now holding"
+     * line (Discord, 2026-12-04/06: holding the stone does nothing, the
+     * dungeon menu's Mega Evolve row does). Read off the roster as reloaded.
+     */
+    private withMegaNote(said: string, outcome: TownUseOutcome, memberId: string): string {
+        if (outcome.kind !== 'given') return said;
+        const entry = this.roster().find(member => member.id === memberId);
+        const hint = megaHoldHintForEntry(entry, this.data.itemId);
+        if (!hint) return said;
+        const note = translateLine(megaHoldTownLine(hint, outcome.name), (key, params) => this.t(key, params));
+        return `${said} ${note}`;
     }
 
     private nameOf(itemId: string): string {

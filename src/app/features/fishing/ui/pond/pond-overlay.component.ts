@@ -31,7 +31,7 @@ import {
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
-import { emptyFishingRecord } from '../../../../shared/lib/fishing-records/fishing-records';
+import { emptyFishingRecord, ticketsEarnedOn } from '../../../../shared/lib/fishing-records/fishing-records';
 import type { PmdFishingRecord } from '../../../../shared/types/records/fishing';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -97,6 +97,9 @@ export type PondPanel = 'log' | 'rods';
                     <h2 id="pond-title" class="title">{{ t('story.fishing.ui.title') }}</h2>
                     <p class="tickets" role="status">
                         🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}
+                        <span class="tickets-today">{{
+                            t('story.fishing.ui.ticketsToday', { n: ticketsToday(), cap: ticketCap })
+                        }}</span>
                     </p>
                 </div>
                 <div class="bar-tools">
@@ -234,7 +237,9 @@ export type PondPanel = 'log' | 'rods';
                                 }
                             </ul>
                             <h4 class="section">{{ t('story.fishing.ui.prizes') }}</h4>
-                            <p class="setting-hint">{{ t('story.fishing.ui.prizesHelp') }}</p>
+                            <!-- How tickets are earned, the daily cap included
+                                 (Discord, 2026-12-06: the cap was said nowhere). -->
+                            <p class="setting-hint">{{ t('story.fishing.ui.ticketsHelp', ticketsHelpParams) }}</p>
                             <ul class="rows">
                                 @for (prize of prizes; track prize.id) {
                                     <li class="row">
@@ -301,6 +306,10 @@ export type PondPanel = 'log' | 'rods';
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 color: var(--pmd-gold-bright);
+            }
+            .tickets-today {
+                margin-left: 6px;
+                white-space: nowrap;
             }
             .bar-tools {
                 display: flex;
@@ -491,6 +500,14 @@ export class PondOverlayComponent {
     protected readonly rods = FISHING_RODS;
     protected readonly prizes = FISHING_PRIZES;
     protected readonly linesTotal = BALANCE.fishLinesTotal;
+    protected readonly ticketCap = BALANCE.fishTicketCapPerDay;
+    protected readonly ticketsHelpParams = {
+        perCatch: BALANCE.fishTicketsPerCatch,
+        cap: BALANCE.fishTicketCapPerDay,
+        bonus: BALANCE.fishContestBonus,
+    };
+    /** Tickets the daily cap has counted today, against `ticketCap` in the bar. */
+    protected readonly ticketsToday = computed(() => ticketsEarnedOn(this.record(), this.fishing.gameDay()));
 
     private readonly gate = signal<RodGateContext | null>(null);
 

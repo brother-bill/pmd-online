@@ -2217,6 +2217,11 @@
                         "keyboard": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and a direction key points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
                         "gamepad": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and the stick or D-pad points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
                         "touch": "Hold the {{button}} button on screen to turn without taking a step: you'll face the nearest enemy, and sliding the stick points you anywhere. Turning doesn't use up a turn, so face a foe before you attack."
+                    },
+                    "wait": {
+                        "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
                     }
                 },
                 "room": {
@@ -6808,7 +6813,9 @@
                     "hit": "Hit.",
                     "miss": "Missed."
                 },
-                "hooked": "Hooked! Keep it inside the green band until the meter fills."
+                "hooked": "Hooked! Keep it inside the green band until the meter fills.",
+                "ticketCapReached": "No ticket for this one: Whiscash hands out {{cap}} a day for catches, and today's are all yours already. More tomorrow.",
+                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -6864,7 +6871,6 @@
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
                 "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
-                "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
                 "boughtFurniture": "Whiscash wraps it in wet leaves. It is in your bag, ready to place at home.",
@@ -6960,7 +6966,8 @@
                     "log": "Log",
                     "rods": "Rods & Prizes"
                 },
-                "panelClose": "Close"
+                "panelClose": "Close",
+                "ticketsToday": "({{n}}/{{cap}} today)"
             }
         },
         "quickchat": {
@@ -7117,7 +7124,8 @@
                 "show": "Show",
                 "hide": "Hide",
                 "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
-            }
+            },
+            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",
@@ -8820,8 +8828,8 @@
                 },
                 "ampharos": {
                     "greeting": {
-                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. The board on the left wall keeps your Team Log. Read it, then go and keep things lit.",
-                        "2": "A lamp for every name. The ones written on that board are the names that need you most. Go and have a look.",
+                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. Of the two boards on the back wall, the one on the LEFT keeps your Team Log. Walk up to it and read it, then go and keep things lit.",
+                        "2": "A lamp for every name. When you are ready to go back out, walk straight down off the front of the hall, past the cobbles, and you are on the Guild Grounds again.",
                         "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
                     }
                 }
@@ -17386,7 +17394,11 @@
             "give": "Give…",
             "give-aria": "Give the {{item}} to a Pokémon to hold",
             "give_title": "Give the {{item}} to…",
-            "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold."
+            "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold.",
+            "mega": {
+                "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Mega Evolve.",
+                "other": "Only {{species}} can Mega Evolve with the {{stone}}, from the dungeon menu."
+            }
         },
         "boss-reward": {
             "given": "Its gift went to your first clear. Nothing glints here this time."
@@ -17668,8 +17680,8 @@
                 "nothing-to-spoil": "Nothing in the bag to spoil!",
                 "nothing-to-stick": "Nothing in the bag to stick!",
                 "grimy": "The {{item}} turned into Grimy Food!",
-                "sticky-bag": "The {{item}} became sticky!",
-                "sticky-held": "The {{item}} stuck to {{name}}!",
+                "sticky-bag": "The {{item}} became sticky! A sticky item can't be used, given or dropped until a Cleanse Orb cleans it or you leave the dungeon.",
+                "sticky-held": "The {{item}} stuck to {{name}}! It won't come off until a Cleanse Orb cleans it or you leave the dungeon.",
                 "nothing-to-seal": "{{name}} has nothing left to seal!",
                 "sealed": "{{name}}'s {{move}} was sealed!",
                 "no-pp-to-lose": "{{name}} had no PP to lose!",
@@ -17867,9 +17879,9 @@
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
                 "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
-                "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
+                "stuck-in-bag": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it.",
                 "not-held": "You don't have that item!",
-                "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
+                "stuck-held": "The {{item}} is stuck to {{name}}! A Cleanse Orb or leaving the dungeon frees it.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
                 "took-held": "Took the {{item}} back from {{name}}.",
@@ -17879,7 +17891,8 @@
                 "target-gone": "That Pokémon isn't here to use it on!",
                 "tunnel-one": "A tunnel opened through 1 wall!",
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
-                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through."
+                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
+                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}."
             },
             "status": {
                 "poison": {
@@ -18161,7 +18174,7 @@
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
-                "sticky": "The {{item}} is stuck to your bag!"
+                "sticky": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it."
             },
             "belly": {
                 "very-hungry": "You're getting very hungry...",
