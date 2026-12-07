@@ -158,6 +158,12 @@ export const INPUT_ACTIONS = {
      */
     ISSUE_REPORT: 'issue.report',
     /**
+     * Anywhere: mute every sound in the game, or turn it back on
+     * (`MuteShortcutComponent`, mounted once in the game shell; owner
+     * 2026-12-06). Global like the report, so see `GLOBAL_ACTIONS`.
+     */
+    AUDIO_MUTE: 'audio.mute',
+    /**
      * Walking: HOLD to sprint — the district walker's run pace in town
      * (`BALANCE.walkerRunPxPerSecond`), PMD's run in a dungeon
      * (`BALANCE.dungeonRunSpeedMultiplier`). Polled every frame rather than
@@ -372,6 +378,14 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // live, and the game shell tells the shortcut so (`padClaimed`). A
     // finger reports through the deck's own Report button instead.
     [INPUT_ACTIONS.ISSUE_REPORT]: { keys: ['F8'], buttons: [LibGamepadButton.SELECT] },
+    // Ctrl+M, which is Cmd+M on a Mac too: `eventToken` reads Cmd as Ctrl
+    // (owner 2026-12-06). Not a bare M, which is the dungeon minimap's
+    // (DUNGEON_MINIMAP), and Ctrl never falls back to the bare key
+    // (`unshiftedToken`), so the two cannot both answer one press. No pad
+    // button: every button is something somewhere, and a global action
+    // competes with all of them. A pad can bind one in Change controls; a
+    // finger turns sound back on with the HUD dock's speaker button.
+    [INPUT_ACTIONS.AUDIO_MUTE]: { keys: ['ctrl+m'], buttons: [] },
     // Shift is the PC convention (owner 2026-10-05: "should be able to
     // sprint with Shift"). B stays beside it because it was the dungeon's
     // run key before there was a binding, and pad B was already the run in
@@ -566,7 +580,7 @@ export const DUNGEON_ACTIONS: readonly InputAction[] = [
  * section, and a remap is checked against every group, both ways: neither
  * a global action nor a surface's action may take a route the other holds.
  */
-export const GLOBAL_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.ISSUE_REPORT];
+export const GLOBAL_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.ISSUE_REPORT, INPUT_ACTIONS.AUDIO_MUTE];
 
 /** The walker's own actions — live in every town, on the plot and in a dungeon. */
 export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];

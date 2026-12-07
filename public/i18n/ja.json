@@ -5894,6 +5894,12 @@
                         "keyboard": "Shiftキー / B",
                         "label": "ダッシュ",
                         "touch": "B"
+                    },
+                    "mute": {
+                        "label": "ミュート",
+                        "keyboard": "Ctrl + M（Macは ⌘ Cmd + M）",
+                        "gamepad": "「そうさ設定を変える」でボタンを決めるまでなし",
+                        "touch": "ミュート中は、スピーカーのボタンをタップすると音がもどります"
                     }
                 },
                 "change": "そうさ設定を変える…",
@@ -5942,7 +5948,14 @@
                 "master": "マスター",
                 "music": "音楽",
                 "sfx": "効果音",
-                "title": "サウンド"
+                "title": "サウンド",
+                "mute": {
+                    "indicator": "ミュート中",
+                    "unmute": "ミュート中：音をもどす",
+                    "unmuteKey": "ミュート中：音をもどす（{{key}}）",
+                    "off": "ミュートしました",
+                    "on": "音をもどしました"
+                }
             },
             "navHint": "↑↓ 設定をえらぶ · ←→ 変更する",
             "video": {
@@ -9235,7 +9248,8 @@
                 "dungeonMove3": "わざ3を使う",
                 "dungeonMove4": "わざ4を使う",
                 "dungeonMapWalk": "マップの地点まで歩く",
-                "bagSort": "バッグを整理する"
+                "bagSort": "バッグを整理する",
+                "audioMute": "すべての音をミュート／ミュート解除"
             },
             "key": {
                 "arrowUp": "上矢印",

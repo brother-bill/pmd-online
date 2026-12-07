@@ -128,6 +128,24 @@ describe('MusicService: the mixer', () => {
         expect(gain().events.length).toBe(before);
     });
 
+    it('lets a mute cut a fade-in short, rather than land on the level from before it', async () => {
+        vi.useFakeTimers();
+        const playing = music.play('explorers_of_sky/theme', { fadeInMs: 400 });
+        await vi.advanceTimersByTimeAsync(0);
+        await playing;
+
+        settings.setMuted(true);
+        TestBed.tick();
+        expect(gain().value).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(400);
+        expect(gain().value).toBe(0);
+
+        settings.setMuted(false);
+        TestBed.tick();
+        expect(gain().value).toBeCloseTo(expected(0.3, 0.7), 5);
+    });
+
     it('fades out to zero and stops the element', async () => {
         vi.useFakeTimers();
         await music.play('explorers_of_sky/theme');

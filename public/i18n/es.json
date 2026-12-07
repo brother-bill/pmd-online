@@ -5894,6 +5894,12 @@
                         "keyboard": "Mayús / B",
                         "label": "Correr",
                         "touch": "B"
+                    },
+                    "mute": {
+                        "label": "Silenciar",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
+                        "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
+                        "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -5942,7 +5948,14 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
-                "title": "Audio"
+                "title": "Audio",
+                "mute": {
+                    "indicator": "Silenciado",
+                    "unmute": "Silenciado: volver a activar el sonido",
+                    "unmuteKey": "Silenciado: volver a activar el sonido ({{key}})",
+                    "off": "Sonido silenciado",
+                    "on": "Sonido activado"
+                }
             },
             "navHint": "↑↓ elige un ajuste · ←→ cámbialo",
             "video": {
@@ -9235,7 +9248,8 @@
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
-                "bagSort": "Ordenar la bolsa"
+                "bagSort": "Ordenar la bolsa",
+                "audioMute": "Silenciar o activar todo el sonido"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
