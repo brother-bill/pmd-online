@@ -89,6 +89,9 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *    the heading, and the server card's team name under it when it differs.
  *  - The rank badge, in words, and the level (presence first, else the
  *    server's leader level).
+ *  - "Helper", when they wear the opt-in Helper badge (presence `helper`,
+ *    #5812, Settings → Account): text, so a screen reader reads it with
+ *    the rest of the heading block.
  *  - The server's records, a null one left out.
  *  - `app-friend-action` for the world target, only when a card came back:
  *    never for a guest (no account session) or a peer with no world between
@@ -209,6 +212,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                         @if (level(); as lv) {
                         <span class="level">{{ t('story.player-card.level', { level: lv }) }}</span>
                         }
+                    </p>
+                    }
+                    @if (card.target.presence.helper) {
+                    <!-- The opt-in Helper badge (#5812): words, the icon beside them only decoration. -->
+                    <p class="helper">
+                        <lib-icon class="helper-icon" name="handyman" />
+                        <span>{{ t('story.player-card.helper') }}</span>
                     </p>
                     }
                 </div>
@@ -454,6 +464,24 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
             .level {
                 color: var(--dhud-level-text, var(--pmd-gold));
+            }
+
+            /* The Helper badge: a quiet pill under the rank, in the info accent. */
+            .helper {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.3em;
+                margin: 0 0 0.25em;
+                padding: 0.1em 0.5em;
+                border-radius: 999px;
+                box-shadow: inset 0 0 0 1px var(--pmd-info);
+                color: var(--pmd-info);
+                font-size: 0.85em;
+                line-height: 1.3;
+            }
+
+            .helper-icon {
+                font-size: 1.1em;
             }
 
             /* The records as tiles: icon and label over the value. */

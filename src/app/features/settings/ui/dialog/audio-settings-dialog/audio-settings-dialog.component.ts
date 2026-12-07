@@ -18,6 +18,7 @@ import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { UnstuckRowComponent } from '../../../../dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
+import { HelperBadgeRowComponent } from './helper-badge-row.component';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -114,6 +115,7 @@ import type { Provider } from '@angular/core';
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
         AccountSettingsSectionComponent,
+        HelperBadgeRowComponent,
     ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
@@ -209,6 +211,11 @@ import type { Provider } from '@angular/core';
                         <app-minecraft-link-row />
                         <app-discord-link-row />
                         }
+
+                        <!-- The opt-in Helper badge (#5812): after Discord, whose Helper
+                             role it mirrors, and outside the online block, since a
+                             party-mate sees it over P2P with no server at all. -->
+                        <app-helper-badge-row />
 
                         <app-save-slots-section />
                         }
