@@ -10,6 +10,7 @@ import {
     UNIVERSAL_ANIMATIONS,
     beltEmoteIds,
     emoteIdForPrize,
+    emoteLoops,
     emoteNameKey,
     emotePrice,
     emotePrizeId,
@@ -87,6 +88,34 @@ describe('EMOTE_REGISTRY (doc 23 §11)', () => {
                 const chain = [def.anim!.animation, ...def.anim!.degradeTo];
                 expect(new Set(chain).size, def.id).toBe(chain.length);
             }
+        });
+
+        it('loops what the body keeps doing, and plays a gesture once (owner 2026-12-06)', () => {
+            // The owner's rule: an emote that animates the body (a nap, a
+            // dance, a spin) keeps going until the player moves or acts; a
+            // one-off gesture stays one-shot. This is the whole table, so a
+            // new row has to take a side here.
+            const choice = Object.fromEntries(animRows.map(def => [def.id, emoteLoops(def) ? 'loop' : 'once']));
+            expect(choice).toEqual({
+                'anim.pose': 'once',
+                'anim.nap': 'loop',
+                'anim.bounce': 'loop',
+                'anim.spin': 'loop',
+                'anim.nod': 'once',
+                'anim.sigh': 'once',
+                'anim.sit': 'loop',
+                'anim.flinch': 'once',
+                'anim.stumble': 'once',
+                'anim.stargaze': 'loop',
+                'anim.snack': 'loop',
+                // Faint is a fall: on repeat it collapses again and again.
+                'anim.playdead': 'once',
+                'anim.showoff': 'once',
+                'anim.shake': 'once',
+                'anim.dance': 'loop',
+            });
+            // A bubble is never a body animation.
+            for (const def of EMOTE_REGISTRY.filter(row => row.kind !== 'anim')) expect(emoteLoops(def), def.id).toBe(false);
         });
 
         it('degrades to the first name the sprite holds', () => {

@@ -10,6 +10,7 @@ import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
@@ -1941,12 +1942,15 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
-    it('leaves Enter to the Stadium, which uses what is in front of you with it', async () => {
+    it('leaves Enter to the Stadium at a walk-up, which uses what is in front of you with it', async () => {
         // The collision the owner's "when no menu is open" is doing
-        // load-bearing work around, decided once in scene-registry.ts. On a
-        // claiming scene chat must not even preventDefault, or the club
-        // never hears the press.
+        // load-bearing work around, decided once in scene-registry.ts. While
+        // the club holds its claim (a walk-up in range) chat must not even
+        // preventDefault, or the club never hears the press.
         const ui = await setup(Scenes.Club);
+        const claimant = {};
+        TestBed.inject(EnterClaimService).set(claimant, true);
+        ui.detect();
         const reachedPhaser = vi.fn();
         window.addEventListener('keydown', reachedPhaser);
         try {
@@ -1962,9 +1966,61 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             expect(reachedPhaser).toHaveBeenCalledTimes(1);
         } finally {
             window.removeEventListener('keydown', reachedPhaser);
+            TestBed.inject(EnterClaimService).set(claimant, false);
         }
-        // ...and it does not advertise a key it does not take.
+    });
+
+    it('advertises Enter in the Stadium only while it opens chat there', async () => {
+        const ui = await setup(Scenes.Club);
+        const claim = TestBed.inject(EnterClaimService);
+        const claimant = {};
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+        claim.set(claimant, true);
+        ui.detect();
+        // ...it does not advertise a key it does not take.
         expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T');
+        claim.set(claimant, false);
+        ui.detect();
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+    });
+
+    it('opens the composer on Enter in the Stadium away from a walk-up (player report 2026-12-06)', async () => {
+        // "In the stadium Enter does not open chat, only T." With no walk-up
+        // in range the club holds no claim, so Enter is chat's as in the
+        // square: TAKEN, so the club's own Enter handler never hears it.
+        const ui = await setup(Scenes.Club);
+        ui.canvas.tabIndex = -1;
+        ui.canvas.focus();
+        const reachedPhaser = vi.fn();
+        window.addEventListener('keydown', reachedPhaser);
+        try {
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            ui.canvas.dispatchEvent(enter);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            expect(enter.defaultPrevented).toBe(true);
+            expect(reachedPhaser).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('keydown', reachedPhaser);
+        }
+    });
+
+    it('ignores a claim held by a scene that does not claim Enter', async () => {
+        // A claim the club failed to let go of (or one taken by the incoming
+        // scene a frame early) must not take Enter away from the square.
+        const ui = await setup(Scenes.HubWorld);
+        const claimant = {};
+        TestBed.inject(EnterClaimService).set(claimant, true);
+        try {
+            ui.detect();
+            expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+        } finally {
+            TestBed.inject(EnterClaimService).set(claimant, false);
+        }
     });
 
     it('advertises Enter exactly where it works', async () => {

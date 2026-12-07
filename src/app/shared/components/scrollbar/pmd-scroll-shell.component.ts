@@ -7,6 +7,7 @@ import {
     input,
 } from '@angular/core';
 
+import { BALANCE } from '../../config/balance.config';
 import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 
 /**
@@ -224,6 +225,20 @@ export class PmdScrollShellComponent {
         thumbOffset: number;
     } | null = null;
 
+    /**
+     * A mouse press on the track jumps there and drags from there; a press
+     * on the thumb drags it from where it was taken.
+     *
+     * A finger (or a pen) is different (player reports 2026-12-05, #5850):
+     * the slim touch thumb is a few px wide and its hit column 24, so the
+     * old "jump to the tapped spot" threw the list to wherever a fingertip
+     * that meant to take the thumb happened to land. So a touch takes the
+     * thumb anywhere in its own height, plus `BALANCE.scrollbarTouchThumbSlopPx`
+     * above and below, and drags it from there; a touch elsewhere on the
+     * track turns ONE page toward itself (the triggers' page,
+     * `BALANCE.dialogScrollPageFraction`), as a native track does, and
+     * drags nothing.
+     */
     protected pointerDown(event: PointerEvent, region: PmdDialogScrollDirective): void {
         if (!event.isPrimary || event.button !== 0 || !region.overflowing()) return;
         const host = event.currentTarget as HTMLElement;
@@ -235,16 +250,38 @@ export class PmdScrollShellComponent {
         event.stopPropagation();
         const trackRect = track.getBoundingClientRect();
         const thumbRect = thumb.getBoundingClientRect();
+        const thumbHeight = thumbRect.height || region.thumbHeightPx();
+        host.focus();
+        if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+            const slop = BALANCE.scrollbarTouchThumbSlopPx;
+            const thumbTop = thumbRect.height ? thumbRect.top : trackRect.top + region.thumbTopPx();
+            if (event.clientY < thumbTop - slop || event.clientY > thumbTop + thumbHeight + slop) {
+                const page = Math.max(1, region.element.clientHeight * BALANCE.dialogScrollPageFraction);
+                region.setScrollTop(region.scrollTop() + (event.clientY < thumbTop ? -page : page));
+                return;
+            }
+            this.pointer = {
+                id: event.pointerId,
+                region,
+                top: trackRect.top,
+                height: trackRect.height,
+                thumbHeight,
+                // Measured from the thumb even when the finger sits in the
+                // slop just off it, so taking the thumb never moves the list.
+                thumbOffset: event.clientY - thumbTop,
+            };
+            host.setPointerCapture?.(event.pointerId);
+            return;
+        }
         const onThumb = !!(event.target as Element | null)?.closest('.pmd-scrollbar-thumb');
         this.pointer = {
             id: event.pointerId,
             region,
             top: trackRect.top,
             height: trackRect.height,
-            thumbHeight: thumbRect.height || region.thumbHeightPx(),
+            thumbHeight,
             thumbOffset: onThumb ? event.clientY - thumbRect.top : (thumbRect.height || 0) / 2,
         };
-        host.focus();
         host.setPointerCapture?.(event.pointerId);
         this.setScrollFromPointer(event.clientY);
     }

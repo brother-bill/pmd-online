@@ -22,6 +22,12 @@ export interface ExpeditionRow {
     rescueStatus?: 'waiting' | 'rescued';
     mayWithdraw?: boolean;
     rescueJob?: Pick<RescueJob, 'status' | 'claimedByName' | 'claimExpiresAt'> & Partial<Pick<RescueJob, 'createdAt'>>;
+    /**
+     * The row's name, when the id alone cannot give it: a parked raid
+     * ('weekly-raid') is named for its boss, which only the raid schedule
+     * knows. Without it the row falls back to the run's own name.
+     */
+    name?: string;
 }
 
 export interface ExpeditionBoardData {
@@ -34,7 +40,7 @@ export type ExpeditionBoardResult =
 
 /**
  * Hub expedition board (doc 05 §4 extension): every parked run — story
- * dungeons and the pit — waits here. Resume any of them, abandon one
+ * dungeons, the pit and the weekly raid — waits here. Resume any of them, abandon one
  * (loot returns to the bag), or "Later" keeps them all parked so the
  * player can go do something else for a change of pace.
  */
@@ -50,7 +56,7 @@ export type ExpeditionBoardResult =
                 @for (row of data.rows; track row.state.id) {
                 <li class="row">
                     <span class="name">
-                        {{ displayName(row.state) }}
+                        {{ displayName(row) }}
                         <small class="detail">{{ detailText(row) }}</small>
                         @if (offerText(row); as offer) {
                         <small class="detail offer">{{ offer }}</small>
@@ -64,14 +70,14 @@ export type ExpeditionBoardResult =
                             type="button"
                             libGameBtn variant="secondary" class="action resume"
                             [disabled]="row.rescueStatus === 'waiting'"
-                            [attr.aria-label]="t('story.expeditions.aria.resume', { name: displayName(row.state) })"
+                            [attr.aria-label]="t('story.expeditions.aria.resume', { name: displayName(row) })"
                             (click)="pick('resume', row.state)">
                             {{ t(row.rescueStatus === 'rescued' ? 'story.expeditions.accept' : 'story.expeditions.resume') }}
                         </button>
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action"
-                            [attr.aria-label]="t(row.rescueStatus === 'waiting' ? 'story.expeditions.aria.give-up' : 'story.expeditions.aria.abandon', { name: displayName(row.state) })"
+                            [attr.aria-label]="t(row.rescueStatus === 'waiting' ? 'story.expeditions.aria.give-up' : 'story.expeditions.aria.abandon', { name: displayName(row) })"
                             [disabled]="busy() || row.mayWithdraw === false"
                             (click)="pick('abandon', row.state)">
                             {{ t(row.rescueStatus === 'waiting' ? 'story.expeditions.give-up' : 'story.expeditions.abandon') }}
@@ -158,7 +164,9 @@ export class ExpeditionBoardDialogComponent {
         inject<DialogRef<ExpeditionBoardResult>>(DialogRef);
     protected readonly data = inject<ExpeditionBoardData>(DIALOG_DATA);
 
-    protected displayName(state: PmdRunState): string {
+    protected displayName(row: ExpeditionRow): string {
+        if (row.name) return row.name;
+        const { state } = row;
         const translate = (key: string) => String(this.trans.instant(key));
         if (state.dungeonId === PIT_ID) return pitName(translate);
         return storyRunDisplayName(state.dungeonId, translate) ?? dungeonNameById(translate, state.dungeonId) ?? state.dungeonId;

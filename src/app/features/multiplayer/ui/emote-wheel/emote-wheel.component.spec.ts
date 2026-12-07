@@ -15,7 +15,7 @@ import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.
 import { Scenes } from '../../../../shared/enums/scenes';
 import { getEmoteDef, starterEmoteIds } from '../../../../shared/config/emotes/emote-registry';
 import { EMOTE_SLOT_COUNT, defaultSlots } from '../../lib/emote/emote-slots';
-import { EmoteWheelComponent } from './emote-wheel.component';
+import { EmoteWheelComponent, isEmoteKey } from './emote-wheel.component';
 
 /**
  * The wheel's keyboard loop (doc 23 §11.2/§11.5), driven with NO POINTER AT
@@ -253,6 +253,31 @@ describe('EmoteWheelComponent — opening (doc 23 §11.2)', () => {
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
         h.fixture.detectChanges();
         expect(h.box()).toBeNull();
+    });
+});
+
+describe('EmoteWheelComponent — V on any keyboard layout (#chat 2026-12-06)', () => {
+    it("opens and closes on V where the layout types no Latin letter there", () => {
+        const h = setup();
+        // A Russian layout's V key types м; a Japanese IME reports Process.
+        for (const key of ['м', 'Process']) {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key, code: 'KeyV', bubbles: true }));
+            h.fixture.detectChanges();
+            expect(h.box()).not.toBeNull();
+            document.dispatchEvent(new KeyboardEvent('keyup', { key, code: 'KeyV', bubbles: true }));
+            h.fixture.detectChanges();
+            expect(h.box()).toBeNull();
+        }
+    });
+
+    it('reads a Latin layout by the letter it types, not the key it sits on', () => {
+        // Dvorak: the V-labeled key sits where QWERTY has the period, and the
+        // key in QWERTY's V place types k.
+        expect(isEmoteKey({ key: 'v', code: 'Period' })).toBe(true);
+        expect(isEmoteKey({ key: 'V', code: 'KeyV' })).toBe(true);
+        expect(isEmoteKey({ key: 'k', code: 'KeyV' })).toBe(false);
+        expect(isEmoteKey({ key: 'м', code: 'KeyV' })).toBe(true);
+        expect(isEmoteKey({ key: 'м', code: 'KeyM' })).toBe(false);
     });
 });
 

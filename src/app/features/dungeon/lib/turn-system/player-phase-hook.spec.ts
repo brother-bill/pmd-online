@@ -108,8 +108,10 @@ describe('TurnEngine.onPlayerPhase', () => {
 
         await engine.run();
 
+        // Two full prompts in turn 0 (#5790): the sub-round's, then the
+        // normal round's, each behind its own player phase.
         expect(events).toEqual([
-            'phase:0:player', 'prompt:0:speed',
+            'phase:0:player', 'prompt:0',
             'phase:0:player', 'prompt:0',
         ]);
     });

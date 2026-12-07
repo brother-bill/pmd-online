@@ -42,12 +42,23 @@ function onScreenControls(settings: Locator): Locator {
     return settings.getByRole('radiogroup', { name: /on-screen controls/i });
 }
 
-/** Settings from the town menu, the way a player gets there mid-game. */
+/**
+ * Settings' tab by name. Settings reopens on the tab it was left on this
+ * session, so a test picks the one its row is on.
+ */
+async function showSettingsTab(settings: Locator, name: 'Interface' | 'Controls'): Promise<void> {
+    const tab = settings.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Settings → Controls from the town menu, the way a player gets there mid-game. */
 async function openSettingsInTown(page: Page): Promise<Locator> {
     const menu = await openHubMenu(page);
     await menu.getByRole('button', { name: /^settings$/i }).click();
     const settings = page.locator('app-audio-settings-dialog');
     await expect(settings).toBeVisible();
+    await showSettingsTab(settings, 'Controls');
     return settings;
 }
 
@@ -119,6 +130,7 @@ test.describe('screen options, landscape phone 844x390', () => {
         await page.getByRole('option', { name: /^settings$/i }).click();
         const settings = page.locator('app-audio-settings-dialog');
         await expect(settings).toBeVisible();
+        await showSettingsTab(settings, 'Interface');
 
         const full = settings.getByRole('checkbox', { name: /full screen/i });
         await expect(full).not.toBeChecked();
@@ -167,7 +179,11 @@ test.describe('screen options, landscape phone 844x390', () => {
         await page.getByRole('option', { name: /^settings$/i }).click();
         const settings = page.locator('app-audio-settings-dialog');
         await expect(settings).toBeVisible();
+        await showSettingsTab(settings, 'Controls');
         await expect(onScreenControls(settings).getByRole('radio', { name: /^auto$/i })).toBeVisible();
+        // Full screen is an Interface row: that tab is up, and it has none.
+        await showSettingsTab(settings, 'Interface');
+        await expect(settings.getByRole('checkbox', { name: /always daytime/i })).toBeVisible();
         await expect(settings.getByRole('checkbox', { name: /full screen/i })).toHaveCount(0);
     });
 });

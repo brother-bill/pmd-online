@@ -197,6 +197,31 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
+     * Owner, 2026-12-06 (Discord: Iron and Calcium do not stack, 18 Apples
+     * are one bag slot): the bag and every storage limit count a stack of
+     * up to 99 as one and each copy of anything else as one, so the label
+     * and the pane say which an item is. The tile does not: it would say it
+     * on every one.
+     */
+    it('says whether a pile stacks, in its label and the pane, never on the tile', async () => {
+        vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
+            { itemId: 'apple_red', qty: 18, stickyQty: 0 },
+            { itemId: 'iron', qty: 3, stickyQty: 0 },
+        ]);
+        const el = await render();
+        const [apple, iron] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        expect(apple.getAttribute('aria-label')).toContain('story.storage.stacks');
+        expect(apple.getAttribute('aria-label')).not.toContain('story.storage.no-stack');
+        expect(iron.getAttribute('aria-label')).toContain('story.storage.no-stack');
+        // Three Irons are three slots, and the label says why.
+        expect(iron.getAttribute('aria-label')).toContain('story.storage.slots');
+        for (const tile of [apple, iron]) {
+            expect(tile.querySelector('.detail')?.textContent ?? '').not.toMatch(/story\.storage\.(stacks|no-stack)/);
+        }
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.storage.stacks');
+    });
+
+    /**
      * Owner, 2026-11-20: "kangaskhan storage UI should be similar to the
      * kecleon shop. having the name next to the icon and quantity is helpful
      * without having to click on individual items." Every cell is the
