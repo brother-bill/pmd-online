@@ -288,6 +288,7 @@ import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
 import { GraypatchRoom } from './graypatch-room';
 import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
+import { contentsShinyRoll } from '../lib/floor-contents';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
@@ -3509,6 +3510,11 @@ export class DungeonScene extends BaseScene {
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
                   secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  // A rescue visit or a resume rolls fresh shiny coats on the
+                  // seed's roster (`floor-contents.ts`, owner 2026-12-06).
+                  ...(this.run.contentsSalt() !== null
+                      ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
+                      : {}),
               }
             : undefined;
 
@@ -7728,9 +7734,13 @@ export class DungeonScene extends BaseScene {
         }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
-        // layout AND every gameplay roll replay from the same run seed
+        // layout AND every gameplay roll replay from the same run seed. A
+        // rescue run or a resume rerolls only the floor's items and shiny
+        // coats, off its CONTENTS seed (`floor-contents.ts`, owner
+        // 2026-12-06); without a salt that is the floor seed itself.
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
+        const contentsSeed = seeded ? this.run.floorContentsSeed(floorNumber) : undefined;
         if (floorSeed !== undefined) {
             seedGameplayRng(gameplaySeedForFloor(floorSeed));
         } else {
@@ -7827,12 +7837,19 @@ export class DungeonScene extends BaseScene {
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
         );
-        // Buried items (in walls), on their own stream off the floor seed, so
-        // the gameplay stream above is spent exactly as before. Regular seeded
-        // floors only: the tutorial buries nothing, and free roam has no seed
-        // every peer shares.
-        if (seeded && !tutorial && floorSeed !== undefined) {
-            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, floorSeed);
+        // A visit with fresh contents rolls new items onto the same tiles,
+        // on a stream of its own: the pass above has already spent the
+        // gameplay stream on the seed's items, so the wild Pokémon rolled
+        // on it next are the seed's (owner 2026-12-06).
+        if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
+            this.dungeonState.rerollFloorItems(contentsSeed);
+        }
+        // Buried items (in walls), on their own stream off the contents seed,
+        // so the gameplay stream above is spent exactly as before. Regular
+        // seeded floors only: the tutorial buries nothing, and free roam has
+        // no seed every peer shares.
+        if (seeded && !tutorial && contentsSeed !== undefined) {
+            this.dungeonState.buryItems(lastStep.dungeon_data.list_tiles, contentsSeed);
         }
 
         // Kecleon's stall (doc 30 §1.3): the generator has been marking the
@@ -7912,13 +7929,25 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The seed a detour rolls from: this floor's, or the floor NUMBER in
+     * The seed a detour is built from: this floor's, or the floor NUMBER in
      * free-roam (which has no run seed at all — the same fallback
-     * `stockKecleonShop` uses, and for the same reason).
+     * `stockKecleonShop` uses, and for the same reason). Where the hidden
+     * stairs lead and the room's shape stay the seed's on a rescue visit or
+     * a resume; what lies in it rolls on `detourContentsSeed`.
      */
     private detourSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
         return this.run.isActive() ? this.run.floorSeed(floor) : floor;
+    }
+
+    /**
+     * The seed a detour's items, chamber box and Secret Bazaar shelves roll
+     * from: `detourSeed` unless this visit is a rescue run or a resume,
+     * whose items reroll (`floor-contents.ts`, owner 2026-12-06).
+     */
+    private detourContentsSeed(): number {
+        const floor = this.dungeonTurnStore.floorNumber();
+        return this.run.isActive() ? this.run.floorContentsSeed(floor) : floor;
     }
 
     /**
@@ -7994,6 +8023,9 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        // What lies in the room rerolls on a rescue visit or a resume
+        // (`floor-contents.ts`); its shape and its tiles are the seed's.
+        const contentsSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         if (this.run.isTutorial?.()) {
             this.tutorialMemoryLayout = buildMemoryRoom(seed);
             this.secretRoom = this.tutorialMemoryLayout;
@@ -8029,6 +8061,9 @@ export class DungeonScene extends BaseScene {
         // are worth that floor's.
         this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
+        if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
+            this.dungeonState.rerollFloorItems(contentsSeed);
+        }
 
         // The chamber's whole point: one deposit box, always, on the tile
         // the builder set aside for it (doc 30 §1.3.4). Named rather than
@@ -8036,7 +8071,7 @@ export class DungeonScene extends BaseScene {
         // would be the feature not working. The dungeon level picks which
         // tier-2 box it is (the box cannot remember its floor once bagged).
         if (detour === 'chamber' && this.secretRoom.treasure) {
-            const box = chamberTreasure(seed, dungeonLevel);
+            const box = chamberTreasure(contentsSeed, dungeonLevel);
             this.dungeonState.setItemAt(
                 this.secretRoom.treasure.x,
                 this.secretRoom.treasure.y,
@@ -8131,12 +8166,13 @@ export class DungeonScene extends BaseScene {
      * Resolved entirely on the buyer's client, even in a party. Nothing here
      * spawns an entity or writes shared floor state: a heal touches the
      * buyer's own party, a purchase their own bag and run money, and the
-     * shelf every peer sees comes from the floor seed either way.
+     * shelf every peer sees comes from the floor's contents seed either way
+     * (the floor seed, unless a rescue visit or a resume restocked it).
      */
     private async openBazaarStall(kind: string): Promise<void> {
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return;
-        const seed = this.detourSeed();
+        const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
         // Leader first, then the allies who are still standing — a paid heal
         // must not spend itself on a fainted ally the Reviver Seed prompt
@@ -8460,10 +8496,11 @@ export class DungeonScene extends BaseScene {
      * Stock the floor's shop, if it has one: clear the free loot the
      * generator dropped on the carpet, lay 4–8 priced wares on it (3–5
      * evolution items on an evolution stall), and draw the carpet. Stock,
-     * prices and placement are pure functions of the floor seed
-     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`) — no rng draws
-     * here, so a party whose clients rebuild the floor at different moments
-     * still reads one shelf, and a mid-floor rebuild doesn't reroll the shop.
+     * prices and placement are pure functions of the floor's contents seed
+     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`; a rescue run or
+     * a resume restocks, `floor-contents.ts`) — no rng draws here, so a
+     * party whose clients rebuild the floor at different moments still reads
+     * one shelf, and a mid-floor rebuild doesn't reroll the shop.
      */
     private stockKecleonShop(floorNumber: number): void {
         this.clearShopCarpet();
@@ -8475,7 +8512,7 @@ export class DungeonScene extends BaseScene {
 
         // Free-roam has no run seed to speak of — the floor number is a
         // stable enough shelf for a debug floor nobody replays.
-        const floorSeed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        const floorSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         this.shopIsPurple = isPurpleStall(floorSeed);
 

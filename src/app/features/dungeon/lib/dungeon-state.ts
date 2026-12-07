@@ -133,6 +133,19 @@ export interface BuriedItemLocation extends BuriedItem {
  */
 export const BURIED_ITEM_STREAM_SALT = 0x6b0e1ed5;
 
+/**
+ * Salt for the stream a rescue visit or a resume rerolls the floor's items
+ * on (`rerollFloorItems`), `mulberry32(mixSeed(contentsSeed, salt))`.
+ */
+export const FLOOR_ITEM_REROLL_SALT = 0x17e3a11;
+
+/** `"x,y"` keys in the floor's scan order: x first, then y. */
+function byScanOrder(a: string, b: string): number {
+    const [ax, ay] = a.split(',').map(Number);
+    const [bx, by] = b.split(',').map(Number);
+    return ax - bx || ay - by;
+}
+
 export interface StairLocation {
     x: number;
     y: number;
@@ -209,20 +222,7 @@ export class DungeonStateManager {
                         tile.spawn_or_visibility_flags.f_item &&
                         !tile.spawn_or_visibility_flags.f_stairs
                     ) {
-                        if (gameplayRng() < MONEY_PILE_CHANCE) {
-                            state.hasItem = {
-                                itemKey: POKE_MONEY_ITEM_ID,
-                                count: this.rollMoneyAmount(),
-                                pickedUp: false,
-                            };
-                        } else {
-                            const itemKey = this.getRandomItemKey();
-                            state.hasItem = {
-                                itemKey,
-                                count: this.rollItemCount(itemKey),
-                                pickedUp: false,
-                            };
-                        }
+                        state.hasItem = this.rollFloorItem(gameplayRng);
                     }
                 }
 
@@ -270,6 +270,40 @@ export class DungeonStateManager {
         }
 
         this.mapShopDoors(listTiles);
+    }
+
+    /**
+     * One floor item off `rng`: a Poké pile on `MONEY_PILE_CHANCE`, else a
+     * draw of the floor loot pool and its count. The draws, in order, are
+     * the ones `processGenerationResult` has always taken per item tile.
+     */
+    private rollFloorItem(rng: () => number): NonNullable<TileState['hasItem']> {
+        if (rng() < MONEY_PILE_CHANCE) {
+            return { itemKey: POKE_MONEY_ITEM_ID, count: this.rollMoneyAmount(rng), pickedUp: false };
+        }
+        const itemKey = FLOOR_LOOT_POOL[Math.floor(rng() * FLOOR_LOOT_POOL.length)];
+        return { itemKey, count: this.rollItemCount(itemKey, rng), pickedUp: false };
+    }
+
+    /**
+     * Roll fresh contents for every item already lying on the floor (a
+     * rescue visit or a resume, `floor-contents.ts`): the same tiles, each
+     * rolled again from `mulberry32(mixSeed(contentsSeed,
+     * FLOOR_ITEM_REROLL_SALT))` in scan order. Call it right after
+     * `processGenerationResult`, which has already spent the gameplay
+     * stream on the seed's items exactly as an unsalted floor does, so
+     * everything rolled after it (the wild Pokémon) is the seed's.
+     * Returns how many it rolled.
+     */
+    rerollFloorItems(contentsSeed: number): number {
+        const rng = mulberry32(mixSeed(contentsSeed, FLOOR_ITEM_REROLL_SALT));
+        const keys = [...this.tileStates.keys()]
+            .filter(key => this.tileStates.get(key)?.hasItem)
+            .sort(byScanOrder);
+        for (const key of keys) {
+            this.tileStates.get(key)!.hasItem = this.rollFloorItem(rng);
+        }
+        return keys.length;
     }
 
     /**
@@ -421,12 +455,6 @@ export class DungeonStateManager {
         }
         // Sorted so every peer walks the candidates in one order (doc 10 §2).
         this.shopDoorTiles = [...ring].sort();
-    }
-    // Floor loot rolls from the weighted registry pool (doc 06 §2).
-    // gameplayRng, not Math.random: seeded MP runs must place identical
-    // items on every peer's copy of the floor (doc 10 §2)
-    private getRandomItemKey(): string {
-        return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
     }
 
     /** Dungeon level and floor driving money-pile amounts; the scene sets them per floor. */

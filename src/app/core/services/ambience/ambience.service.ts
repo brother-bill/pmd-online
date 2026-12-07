@@ -332,8 +332,10 @@ export class AmbienceService implements OnDestroy {
             }
             return;
         }
-        // A fade owns the level while it runs; its own end lands on the slider.
-        if (row && bed && !bed.level.fading) bed.level.set(this.target(row));
+        // A fade owns the level while it runs; its own end lands on the
+        // slider. A mute does not wait for it (it would land on the level
+        // from before the mute).
+        if (row && bed && (!bed.level.fading || this.settings.silenced())) bed.level.set(this.target(row));
     }
 
     /** The loop's gain: a track's base × its row's level × master × music, ducked under other music. */
