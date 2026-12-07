@@ -1,4 +1,4 @@
-import type { FloorEvent, GridPos, ReplicatedHit } from './protocol';
+import type { FloorEvent, FloorIntent, GridPos, ReplicatedHit } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
@@ -697,10 +697,48 @@ export function clampAllowance(spd: number | undefined, fallback: number): numbe
     return Math.max(1, Math.min(2, Math.floor(spd)));
 }
 
+/**
+ * How much of the round one action spends. A STEP or a plain wait is one
+ * action; an ACT (an attack, a strike, an item used, thrown, given or
+ * taken, a Mega Evolution) is the rest of the round. Owner 2026-12-06,
+ * from the Discord pass ("if you get a speed up you can still only act
+ * once, but move twice"): doubled speed doubles movement, not attacks, the
+ * same rule the solo engine's speed sub-rounds keep. Before it, a sped-up
+ * player spent an allowance of two "in any order" and swung twice a round.
+ */
+export type RoundSpend = 'step' | 'act';
+
+/**
+ * Is this intent an ACT once the host orders it (`RoundSpend`)? The
+ * client's turn gate asks before the echo; the reducer's cases below are
+ * the answer it has to agree with (`peerActed`, `strikeResolved`,
+ * `itemUsed`, an `act` wait and the wait paired with `peerThrew`).
+ */
+export function isActIntent(intent: FloorIntent): boolean {
+    switch (intent.kind) {
+        case 'attack':
+            return !intent.followUp;
+        case 'strike':
+        case 'useItem':
+        case 'throwItem':
+            return true;
+        case 'wait':
+            return intent.act === true;
+        default:
+            return false;
+    }
+}
+
 /** One action spent by a peer this round (move/attack/throw/wait).
  *  Capped at the allowance: an over-allowance move is an involuntary
- *  reposition (trap/warp/knockback) — it syncs position, never turns. */
-function spendAction(state: FloorSimState, peerId: string, spd?: number): FloorSimState {
+ *  reposition (trap/warp/knockback) — it syncs position, never turns.
+ *  An `act` spends what is left (`RoundSpend`). */
+function spendAction(
+    state: FloorSimState,
+    peerId: string,
+    spd?: number,
+    spend: RoundSpend = 'step',
+): FloorSimState {
     const prev = state.peers[peerId];
     if (!prev) return state;
     const allowance = clampAllowance(spd, prev.allowance);
@@ -710,7 +748,7 @@ function spendAction(state: FloorSimState, peerId: string, spd?: number): FloorS
             ...state.peers,
             [peerId]: {
                 ...prev,
-                spent: Math.min(prev.spent + 1, allowance),
+                spent: spend === 'act' ? Math.max(prev.spent, allowance) : Math.min(prev.spent + 1, allowance),
                 allowance,
             },
         },
@@ -1141,10 +1179,10 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'peerActed':
             // combat resolution is local-deterministic; position unchanged.
             // A follow-up strike belongs to a turn already spent.
-            return body.followUp ? next : spendAction(next, body.peerId, body.spd);
+            return body.followUp ? next : spendAction(next, body.peerId, body.spd, 'act');
 
         case 'peerWaited':
-            return spendAction(next, body.peerId, body.spd);
+            return spendAction(next, body.peerId, body.spd, body.act ? 'act' : 'step');
 
         // Host-resolved combat (doc 55 §4.2): the outcome's HP lands in shared
         // state, and the action is spent the way the `peerActed` /
@@ -1152,11 +1190,11 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         // of a turn already spent, like `peerActed`'s, spends nothing.
         case 'strikeResolved': {
             const hit = applyHitsHp(next, body.strikes.flatMap(strike => strike.hits));
-            return body.followUp ? hit : spendAction(hit, body.peerId, body.spd);
+            return body.followUp ? hit : spendAction(hit, body.peerId, body.spd, 'act');
         }
 
         case 'itemUsed':
-            return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd);
+            return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd, 'act');
 
         case 'scenePhase': {
             const scene = advanceScene(next.scene, {

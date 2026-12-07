@@ -717,7 +717,14 @@ export type FloorIntent =
      * answers a repeat for a key already broken with nothing.
      */
     | { kind: 'breakWall'; at: GridPos }
-    | { kind: 'wait'; spd?: number }
+    /**
+     * A turn passed, or (`act`) spent on something the wire carries no
+     * intent of its own for: a bag item, a give, a take, a Mega Evolution,
+     * a throw that never left the bag. An act ends the round's turn
+     * (`RoundSpend` in floor-state.ts); a plain wait spends one action. An
+     * older host drops `act` and spends one.
+     */
+    | { kind: 'wait'; spd?: number; act?: true }
     /**
      * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
      * DECISION (swing start), for the floor host to resolve. The envelope's
@@ -813,8 +820,10 @@ export type FloorEventBody =
     /**
      * A peer passed their action: an explicit wait, or — `timedOut` — the
      * host resolved a turn they sat on past `BALANCE.coopTurnTimeoutMs`.
+     * `act`: the wait stood for an act (the `wait` intent's `act`, or the
+     * spend paired with `peerThrew`), which ends the peer's round.
      */
-    | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true }
+    | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true; act?: true }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
     | { kind: 'roundAdvanced'; round: number; decoys?: DecoyState[] }
     /**

@@ -1935,18 +1935,21 @@ export class DungeonScene extends BaseScene {
             // (`announceOwnThrow`, or `sendOwnThrow` for the host's to
             // resolve). One that never left the bag (an Embargo) still
             // spent the turn, and there is nothing for peers to replay.
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, act: true });
         } else if (action.type === 'wait') {
+            // A pass is one action, like a step; everything else here is
+            // the round's one act (`act`: owner 2026-12-06, move twice, act
+            // once — `RoundSpend` in floor-state.ts).
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'useItem' || action.type === 'giveItem') {
             // Items consume the turn — represent them as a wait on the wire
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, act: true });
         } else if (action.type === 'megaEvolve') {
             // Mega Evolving costs the turn (`turn-engine.ts`), so it spends
             // the round as a plain wait, as a take does. The transform itself
             // goes out beside it as the `megaEvolve` cue (`megaEvolveLeader`),
             // which spends nothing: without this a peer got a free turn.
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, act: true });
         } else if (action.type === 'takeItem') {
             // A take spends the turn the same way, and goes out as the same
             // plain wait — deliberately NOT a new `peerCue` (ticket #3111).
@@ -1954,7 +1957,7 @@ export class DungeonScene extends BaseScene {
             // `parseIntentEnvelope` drops a cue it does not know without
             // acking it, which would stall every later action of ours.
             // Teammates see the emptied held slot through the combat sheet.
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, act: true });
         } else if (action.type === 'move' && action.targetPosition) {
             // Per committed STEP — the presence tick (100ms, latest-pos only)
             // used to swallow held movement into one intent, so 3 fast steps

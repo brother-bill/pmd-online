@@ -99,7 +99,7 @@ describe('menu actions across an MP world tick', () => {
         expect(resolved).toBe(false);
     });
 
-    it('a speed sub-round (movement only) leaves a parked ATTACK for the full prompt', async () => {
+    it('a speed sub-round prompt takes a parked ATTACK: it is the turn\'s one act', async () => {
         const { adapter, actions$, ctx } = makeAdapter();
         const consumed = adapter.waitForAction(ctx);
         adapter.tickIdleWait();
@@ -107,17 +107,21 @@ describe('menu actions across an MP world tick', () => {
 
         actions$.next({ type: 'attack', moveName: 'Thunderbolt' });
 
-        // Movement-only prompt must not swallow (and drop) the attack
-        let movementResolved = false;
-        void adapter.waitForAction(ctx, true).then(() => (movementResolved = true));
-        await Promise.resolve();
-        expect(movementResolved).toBe(false);
-
-        // The next full prompt gets it
-        await expect(adapter.waitForAction(ctx)).resolves.toMatchObject({
+        // Owner 2026-12-06: move twice, act once. The engine promotes this
+        // to the main round, so it is not left parked behind a step.
+        await expect(adapter.waitForAction(ctx, true)).resolves.toMatchObject({
             type: 'attack',
             moveName: 'Thunderbolt',
         });
+    });
+
+    it('a speed sub-round prompt takes the attack KEY too, not just the menu', async () => {
+        // Discord "Agility breaks basic attacks": the swing played, the
+        // prompt threw the decision away, and the turn never came.
+        const { adapter, player, ctx } = makeAdapter();
+        const pending = adapter.waitForAction(ctx, true);
+        player.onTurnActionDecided?.({ type: 'attack', direction: 'down' });
+        await expect(pending).resolves.toMatchObject({ type: 'attack', direction: 'down' });
     });
 
     it('a parked pick does not survive an input lock (floor change / run end)', async () => {
