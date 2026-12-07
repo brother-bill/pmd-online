@@ -811,6 +811,11 @@ const ACT1_OPENING: ScriptSection = {
                 partner(TUTORIAL_TIPS.oran),
                 partner(TUTORIAL_TIPS.reviver),
                 partner(TUTORIAL_TIPS.coop),
+                when('by input device; {{sprint}} and {{attack}} are the real controls', [
+                    partner(TUTORIAL_TIPS.wait.keyboard),
+                    partner(TUTORIAL_TIPS.wait.gamepad),
+                    partner(TUTORIAL_TIPS.wait.touch),
+                ]),
                 {
                     choiceId: 'tutorial-journal',
                     promptKey: TUTORIAL_TIPS.journal,

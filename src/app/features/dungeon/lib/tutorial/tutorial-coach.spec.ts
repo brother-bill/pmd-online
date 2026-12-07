@@ -26,7 +26,8 @@ describe('TutorialCoach', () => {
         coach.pickedUp('apple_red');
         coach.observe(snapshot({ enemiesNear: 1, unfacedEnemyBeside: true }));
         coach.observe(snapshot({ enemiesNear: 0, leaderLevel: 6, onStairsRoom: true }));
-        const expected: TutorialTipId[] = ['turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal'];
+        // The floor changes every turn from turn 1, which queues the wait lesson behind coop.
+        const expected: TutorialTipId[] = ['turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'wait', 'journal'];
         for (let turn = 0; turn < expected.length; turn++) {
             coach.observe(snapshot({ turn, leaderLevel: 6, floor: turn + 1 }));
             expect(coach.next()).toBe(expected[turn]);
@@ -48,7 +49,8 @@ describe('TutorialCoach', () => {
         expect(coach.next()).toBeNull();
         coach.observe(snapshot());
         expect(coach.next()).toBe('turns');
-        coach.observe(snapshot({ turn: 1, belly: 0, hpRatio: 0.1 }));
+        // Starving at full HP: an empty belly is no lesson until an Apple is picked up.
+        coach.observe(snapshot({ turn: 1, belly: 0 }));
         expect(coach.next()).toBeNull();
         coach.pickedUp('apple_red');
         expect(coach.next()).toBe('belly');
@@ -103,6 +105,8 @@ describe('TutorialCoach', () => {
                 }
                 for (let extra = 0; extra < 9; extra++) {
                     state.turn++;
+                    // The next floor: the wait lesson's other way in, for a walk never hurt.
+                    if (extra === 0) state.floor++;
                     coach.observe(state);
                     coach.next();
                     expect(coach.next()).toBeNull();
@@ -168,6 +172,67 @@ describe('TutorialCoach', () => {
         expect(tutorialTipLine('facing', 'keyboard', 'nintendo').params).toEqual({ button: 'Z' });
     });
 
+    it('teaches waiting a turn when the leader is hurt with nothing near, never mid-fight', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot());
+        expect(coach.next()).toBe('turns');
+        // Hurt with an enemy in range: resting is not the lesson yet.
+        coach.observe(snapshot({ turn: 1, enemiesNear: 1, hpRatio: 0.5 }));
+        expect(coach.next()).toBe('enemy-near');
+        coach.observe(snapshot({ turn: 2, enemiesNear: 1, hpRatio: 0.4 }));
+        expect(coach.next()).toBeNull();
+        // The fight is over and the leader is still hurt: coop has the slot first, then wait.
+        coach.observe(snapshot({ turn: 3, hpRatio: 0.4 }));
+        expect(coach.next()).toBe('coop');
+        coach.observe(snapshot({ turn: 4, hpRatio: 0.5 }));
+        expect(coach.next()).toBe('wait');
+        for (let turn = 5; turn < 9; turn++) {
+            coach.observe(snapshot({ turn, hpRatio: 0.5, floor: turn }));
+            expect(coach.next()).toBeNull();
+        }
+        expect(coach.firedTips().filter(tip => tip === 'wait')).toHaveLength(1);
+    });
+
+    it('teaches waiting on the next floor when the first was walked unhurt', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot());
+        expect(coach.next()).toBe('turns');
+        coach.observe(snapshot({ turn: 1 }));
+        expect(coach.next()).toBeNull();
+        coach.observe(snapshot({ turn: 2, floor: 2 }));
+        expect(coach.next()).toBe('wait');
+    });
+
+    it('names the wait\'s two controls, Sprint and the attack, on the device in hand', () => {
+        expect(tutorialTipLine('wait', 'keyboard')).toEqual({
+            key: TUTORIAL_TIPS.wait.keyboard,
+            params: { sprint: 'Shift', attack: 'Space' },
+        });
+        expect(tutorialTipLine('wait', 'gamepad')).toEqual({
+            key: TUTORIAL_TIPS.wait.gamepad,
+            params: { sprint: 'Ⓑ', attack: 'Ⓐ' },
+        });
+        expect(tutorialTipLine('wait', 'gamepad', 'playstation').params).toEqual({ sprint: '○', attack: '✕' });
+        // The touch deck prints the Xbox letters it shows, whatever pad was last seen.
+        expect(tutorialTipLine('wait', 'touch', 'playstation')).toEqual({
+            key: TUTORIAL_TIPS.wait.touch,
+            params: { sprint: 'Ⓑ', attack: 'Ⓐ' },
+        });
+        expect(new Set(Object.values(TUTORIAL_TIPS.wait)).size).toBe(3);
+    });
+
+    it('names the player\'s own Sprint binding when it was remapped', () => {
+        expect(tutorialTipLine('wait', 'keyboard', 'xbox', { key: 'Q', button: 7 }).params).toEqual({
+            sprint: 'Q',
+            attack: 'Space',
+        });
+        // Index 7 is the right trigger in the standard mapping.
+        expect(tutorialTipLine('wait', 'gamepad', 'xbox', { key: 'Q', button: 7 }).params).toEqual({
+            sprint: 'RT',
+            attack: 'Ⓐ',
+        });
+    });
+
     it('returns a detached fired record and keeps runs independent', () => {
         const coach = new TutorialCoach();
         coach.observe(snapshot());
@@ -199,6 +264,7 @@ describe('tipFocus', () => {
         oran: { subject: 'pickup', tile: { x: 5, y: 6 }, glyph: null },
         reviver: { subject: 'pickup', tile: { x: 8, y: 1 }, glyph: null },
         coop: { subject: 'leader', tile: null, glyph: '♪' },
+        wait: { subject: 'leader', tile: null, glyph: null },
         journal: { subject: 'stairs', tile: { x: 12, y: 9 }, glyph: '?' },
     };
 
