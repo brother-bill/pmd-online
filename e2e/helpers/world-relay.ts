@@ -8,7 +8,7 @@ import type { BrowserContext } from '@playwright/test';
 import { relayEnv } from './world-relay-env';
 
 /**
- * A local Zosma relay (`apps/pmd-world`) for the spec that needs two players
+ * A local Zosma relay (`apps/pmd-world`) for the specs that need players
  * to meet in the public world (doc 50) — built from the superproject checkout
  * and started as its own process, with test secrets nobody else holds.
  *
@@ -44,6 +44,12 @@ const START_TIMEOUT_MS = 30_000;
 export interface WorldRelay {
     /** The socket URL the app is pointed at (`ws://localhost:<port>`). */
     readonly url: string;
+    /**
+     * The relay's ticket secret, for a harness of the relay's own that signs
+     * its own tickets (`startRelayBots` hands it to `load-sweep.mjs
+     * --secret`). Random per relay and never written anywhere.
+     */
+    readonly ticketSecret: string;
     /** A signed world ticket for one player, exactly as api-time would mint it. */
     mint(sub: string, alias: string): Promise<string>;
     stop(): Promise<void>;
@@ -52,7 +58,17 @@ export interface WorldRelay {
 /** The relay, or why this checkout cannot run one. */
 export type WorldRelayStart = { relay: WorldRelay } | { unavailable: string };
 
-export async function startWorldRelay(): Promise<WorldRelayStart> {
+export interface WorldRelayOptions {
+    /**
+     * `WORLD_CAPACITY`, the seats in one world. Left out, the relay's own
+     * default (50), which is what `zosma-party` runs against. The crowd probe
+     * (`perf/zosma-crowd.spec.ts`) asks for `WORLD_CAPACITY_MAX` so its bots
+     * and its one client share a world.
+     */
+    capacity?: number;
+}
+
+export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<WorldRelayStart> {
     const tsc = path.join(WORLD_DIR, 'node_modules/.bin/tsc');
     if (!existsSync(path.join(WORLD_DIR, 'package.json'))) {
         return { unavailable: `no apps/pmd-world beside this app (${WORLD_DIR}): a bare pmd-online checkout` };
@@ -97,6 +113,7 @@ export async function startWorldRelay(): Promise<WorldRelayStart> {
             // two pods behind one hostname, and its default, spelled out so
             // the suite never tests a standby.
             WORLD_LEASE: 'off',
+            ...(options.capacity === undefined ? {} : { WORLD_CAPACITY: String(options.capacity) }),
         }),
         stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -106,6 +123,7 @@ export async function startWorldRelay(): Promise<WorldRelayStart> {
     return {
         relay: {
             url: `ws://localhost:${port}`,
+            ticketSecret,
             async mint(sub, alias) {
                 const { stdout } = await run(
                     process.execPath,
@@ -133,6 +151,91 @@ export async function routeTickets(
         const ticket = await relay.mint(player.sub, player.alias);
         await route.fulfill({ json: { ticket, expiresIn: 60 } });
     });
+}
+
+export interface RelayBotsOptions {
+    /** The bot counts to sweep, in order (`--walkers`): each from 1 to 200. */
+    walkers: readonly number[];
+    /** Seconds the harness measures each N after its own 10 s warm-up (`--seconds`). */
+    seconds: number;
+    /** `--rooms`; the harness's default is everyone in `hub`, the Square. */
+    rooms?: string;
+}
+
+/** A `load-sweep.mjs` run against a relay started here. */
+export interface RelayBots {
+    /** Each N the harness has finished (connected, measured, left, waited), in order. */
+    readonly done: number[];
+    /** Resolves when it exits: its code, its table (stdout) and its log (stderr). */
+    readonly exited: Promise<{ code: number | null; stdout: string; stderr: string }>;
+    /** Resolves when the harness says N is done, or rejects with its log if it exits first. */
+    whenDone(n: number): Promise<void>;
+    stop(): Promise<void>;
+}
+
+/**
+ * The relay's own load harness, `apps/pmd-world/scripts/load-sweep.mjs`, in
+ * `--url` mode against `relay`: realistic walkers that sign their tickets
+ * with the relay's secret. For each N it dials N walkers (it exits non-zero
+ * when one cannot get in), lets them walk 10 s, measures `seconds`, sends
+ * them home and waits for the relay to empty — which, with a client of ours
+ * still seated, is its 15 s ceiling — then says `load-sweep: N=<n> done` on
+ * stderr and goes on to the next N. With `--url` its table has the walkers'
+ * columns only; the relay's are measured by its standalone run.
+ */
+export function startRelayBots(relay: WorldRelay, options: RelayBotsOptions): RelayBots {
+    const args = [
+        path.join(WORLD_DIR, 'scripts/load-sweep.mjs'),
+        '--url',
+        relay.url,
+        '--secret',
+        relay.ticketSecret,
+        '--walkers',
+        options.walkers.join(','),
+        '--seconds',
+        String(options.seconds),
+        ...(options.rooms === undefined ? [] : ['--rooms', options.rooms]),
+    ];
+    const child = spawn(process.execPath, args, { cwd: WORLD_DIR, stdio: ['ignore', 'pipe', 'pipe'] });
+    const done: number[] = [];
+    let stdout = '';
+    let stderr = '';
+    const waiters: { n: number; resolve: () => void; reject: (error: Error) => void }[] = [];
+    child.stdout?.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString();
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString();
+        for (const match of stderr.matchAll(/^load-sweep: N=(\d+) done$/gm)) {
+            const n = Number(match[1]);
+            if (!done.includes(n)) done.push(n);
+        }
+        for (const waiter of waiters.splice(0)) {
+            if (done.includes(waiter.n)) waiter.resolve();
+            else waiters.push(waiter);
+        }
+    });
+    const exited = new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
+        child.once('exit', code => {
+            for (const waiter of waiters.splice(0)) {
+                if (done.includes(waiter.n)) waiter.resolve();
+                else waiter.reject(new Error(`load-sweep exited (${code}) before N=${waiter.n} was done:\n${stderr.trim()}`));
+            }
+            resolve({ code, stdout, stderr });
+        });
+    });
+    return {
+        done,
+        exited,
+        whenDone(n) {
+            if (done.includes(n)) return Promise.resolve();
+            if (child.exitCode !== null || child.signalCode !== null) {
+                return Promise.reject(new Error(`load-sweep exited (${child.exitCode}) before N=${n} was done:\n${stderr.trim()}`));
+            }
+            return new Promise((resolve, reject) => waiters.push({ n, resolve, reject }));
+        },
+        stop: () => stopChild(child),
+    };
 }
 
 /**
