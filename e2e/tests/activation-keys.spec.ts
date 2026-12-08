@@ -212,7 +212,8 @@ test.describe('Enter and Space press every button-like control', () => {
         const { page } = game;
         const menu = await openHubMenu(page);
         const title = menu.locator('.menu-title');
-        await page.keyboard.press('ArrowDown');
+        // The cursor opens on Bag, and Team is the next row (MAIN_ROWS in
+        // hub-menu.component.ts; Moves left the main page for Team, #2406).
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('Space');
         await expect(title).toHaveText('Team');

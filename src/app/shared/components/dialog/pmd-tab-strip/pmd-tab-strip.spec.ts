@@ -429,6 +429,37 @@ describe('PmdTabStripComponent', () => {
         expect(host.querySelector('lib-game-scroll-strip')).toBeNull();
     });
 
+    it('keeps focus on the selected tab when the strip changes shape under it (nightly e2e 2026-12-08)', async () => {
+        // Settings opens as a rail, the CDK focuses its first tab, and only
+        // then does the frame's measured width make it a phone's scrolling
+        // strip: that move rebuilt every tab and left focus on <body>.
+        const host = fixture.componentInstance;
+        host.vertical.set(true);
+        host.tab.set('sell');
+        await settle();
+        selected().focus();
+        expect(document.activeElement).toBe(selected());
+
+        host.vertical.set(false);
+        host.overflow.set('scroll');
+        await settle();
+        expect(root().querySelector('lib-game-scroll-strip')).not.toBeNull();
+        expect(document.activeElement).toBe(selected());
+        expect(selected().textContent).toContain('Sell');
+
+        // And back to the rail (a phone turned upright to sideways and back).
+        host.vertical.set(true);
+        await settle();
+        expect(root().querySelector('lib-game-scroll-strip')).toBeNull();
+        expect(document.activeElement).toBe(selected());
+
+        // Focus elsewhere is left alone: the switch is not a reason to take it.
+        root().querySelector<HTMLButtonElement>('.in-panel')!.focus();
+        host.vertical.set(false);
+        await settle();
+        expect(document.activeElement).toBe(root().querySelector('.in-panel'));
+    });
+
     it('labels the cue for the device in hand, and flips it live', async () => {
         expect(cues()).toEqual(['Q', 'E']);
         const hint = root().querySelector('.sr-only')!.textContent!;
