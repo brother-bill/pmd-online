@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { RxStorage } from 'rxdb';
+import { OPEN_COLLECTIONS, type RxStorage } from 'rxdb';
 import { DatabaseService } from './database.service';
 import { STORAGE_DELETED_CODE, type SaveDatabaseOpenError } from './open-save-database';
 import type { SaveClosedDetail, SaveClosedVia } from './save-database-closed';
@@ -11,6 +11,7 @@ import {
 } from './save-database-deleted';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
  * The browser deleting the save while the game opens it (PMD-ONLINE-14 and
@@ -193,6 +194,89 @@ describe('DatabaseService: the save deleted while it opens', () => {
             'save_db.collection': 'pmdProfile',
         }));
         expect(db.openFailure()?.storageDeleted).toBe(true);
+    });
+
+    describe('when the deleted storage never answers (deploy run 48169425582)', () => {
+        const bounds = BALANCE.saveDeletedMidOpen as { openGraceMs: number; closeTimeoutMs: number };
+        const shipped = { ...bounds };
+        beforeEach(() => Object.assign(bounds, { openGraceMs: 20, closeTimeoutMs: 20 }));
+        afterEach(() => Object.assign(bounds, shipped));
+
+        it('an open whose query never answers after the deletion is given up as deleted, and the dialog is told', async () => {
+            const { db, internals, exception, degradation, deleted } = await make();
+            const storage = saveTestStorage();
+            const openBefore = OPEN_COLLECTIONS.size;
+            let answer!: () => void;
+            const answered = new Promise<void>(resolve => (answer = resolve));
+            internals.storage = {
+                ...storage,
+                createStorageInstance: async params => {
+                    if (params.collectionName === 'pmdProfile') {
+                        // The browser force-closes a connection, and this one does not come up.
+                        internals.saveConnectionClosed('close', { collection: 'pmdProfile' });
+                        await answered;
+                    }
+                    return storage.createStorageInstance(params);
+                },
+            };
+
+            expect(await internals.initDatabase()).toBe(false);
+
+            expect(internals.database).toBeNull();
+            expect(deleted.openState()).toBe('failed');
+            expect(exception).not.toHaveBeenCalled();
+            expect(degradation).toHaveBeenCalledOnce();
+            expect(degradation).toHaveBeenCalledWith(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, expect.objectContaining({
+                cause: 'storage-deleted',
+                via: 'close',
+                'save_db.code': STORAGE_DELETED_CODE,
+            }));
+            expect(db.openFailure()?.storageDeleted).toBe(true);
+
+            // An open given up on that ends after all is closed behind, never played on.
+            answer();
+            await vi.waitFor(() => expect(OPEN_COLLECTIONS.size).toBe(openBefore));
+            expect(internals.database).toBeNull();
+        });
+
+        it('an open that went through is failed even when closing it never settles, and its name is free again', async () => {
+            const { db, internals, degradation } = await make();
+            // This open does end: what is bounded here is its close.
+            bounds.openGraceMs = 10_000;
+            const storage = saveTestStorage();
+            const broken: RxStorage<unknown, unknown> = {
+                ...storage,
+                createStorageInstance: async params => {
+                    const instance = await storage.createStorageInstance(params);
+                    if (params.collectionName !== 'pmdProfile') return instance;
+                    internals.saveConnectionClosed('close', { collection: 'pmdProfile' });
+                    // RxDB's close then rejects inside its detached teardown,
+                    // and the promise `close()` handed back never settles.
+                    instance.close = () => Promise.reject(new Error('Database deleted by request of the user'));
+                    return instance;
+                },
+            };
+            internals.storage = broken;
+            // That teardown's rejection is unhandled in RxDB itself; the
+            // app's crash reporter absorbs it as the deletion's noise.
+            const unhandled = () => undefined;
+            process.on('unhandledRejection', unhandled);
+            try {
+                expect(await internals.initDatabase()).toBe(false);
+            } finally {
+                process.off('unhandledRejection', unhandled);
+            }
+
+            expect(degradation).toHaveBeenCalledWith(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, expect.objectContaining({
+                cause: 'storage-deleted',
+                'save_db.code': STORAGE_DELETED_CODE,
+            }));
+            expect(db.openFailure()?.storageDeleted).toBe(true);
+            // The name was released: the same storage opens it again (RxDB's DB8 otherwise).
+            internals.storage = { ...storage, name: broken.name };
+            expect(await internals.initDatabase()).toBe(true);
+            await (internals.database as { close(): Promise<unknown> }).close();
+        });
     });
 
     it('any other failed open is still an error', async () => {

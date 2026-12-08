@@ -1870,6 +1870,29 @@ export const BALANCE = {
         timeoutMs: 15_000,
     },
 
+    /**
+     * The save deleted by the browser while the game opens it
+     * (`save-database-deleted.ts`). Its queries and its close may never
+     * settle once the storage is gone, so the open bounds both rather than
+     * leave the player on a dead title screen with no dialog (deploy run
+     * 48169425582, `save-deleted-mid-open.spec.ts`'s `during` case).
+     */
+    saveDeletedMidOpen: {
+        /**
+         * Once the deletion is heard, how long the open may still take to
+         * end by itself (failing with the browser's own error, or finishing
+         * on storage that is no longer the save) before it is given up as
+         * deleted.
+         */
+        openGraceMs: 3_000,
+        /**
+         * How long closing a database the open will not play on may take.
+         * RxDB's `close()` never settles when a step of its teardown rejects
+         * (`closeSaveDatabase`); past this its name is released by hand.
+         */
+        closeTimeoutMs: 5_000,
+    },
+
     bootWatch: {
         /** "Still loading: your connection to our servers is slow", with progress. */
         slowAfterMs: 8_000,

@@ -1,5 +1,6 @@
 import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
 import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
     INTERNAL_CONTEXT_MIGRATION_STATUS,
@@ -348,6 +349,41 @@ async function closeOrRelease(database: RxDatabase): Promise<boolean> {
         (database as unknown as { onClosed?: () => void }).onClosed?.();
         return true;
     }
-    await database.close().catch(() => undefined);
+    await closeSaveDatabase(database);
     return false;
+}
+
+/**
+ * Close a database the game will not play on, waiting at most `ms`.
+ * Resolves true when the close finished, false when it was given up.
+ *
+ * Once the browser has deleted the storage under it (`save-database-deleted.ts`)
+ * a close may never settle: `close()` waits for RxDB's idle queue, whose
+ * writes may never answer, and any rejection in its detached teardown is
+ * unhandled and leaves its promise pending (see `closeOrRelease`). The open
+ * awaited it twice, and with the site's data cleared mid-open under a loaded
+ * runner the failed-open dialog never came (deploy run 48169425582). So it
+ * is bounded, and a close given up releases the database's name by hand, as
+ * `closeOrRelease` does, so a restore can open the name again. Its teardown
+ * goes on behind and calls the same callback if it ends.
+ */
+export async function closeSaveDatabase(
+    database: Pick<RxDatabase, 'close'>,
+    ms: number = BALANCE.saveDeletedMidOpen.closeTimeoutMs,
+): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const givenUp = new Promise<false>(resolve => {
+        timer = setTimeout(() => resolve(false), ms);
+    });
+    const closed = database.close().then(
+        () => true as const,
+        () => true as const,
+    );
+    try {
+        const done = await Promise.race([closed, givenUp]);
+        if (!done) (database as unknown as { onClosed?: () => void }).onClosed?.();
+        return done;
+    } finally {
+        clearTimeout(timer);
+    }
 }
