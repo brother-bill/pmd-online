@@ -47,7 +47,7 @@ function snapshot(
     id: string,
     species: string,
     pos: { x: number; y: number },
-    flags: { isPlayer?: boolean; isAlly?: boolean; moves?: string[] } = {},
+    flags: { isPlayer?: boolean; isAlly?: boolean; moves?: string[]; pp?: [number, number][] } = {},
 ): DungeonEntitySnapshot {
     return {
         id,
@@ -57,6 +57,15 @@ function snapshot(
         direction: 'down',
         stats: createEntityStats(species, 5),
         moves: flags.moves ?? ['Tackle'],
+        ...(flags.pp
+            ? {
+                  moveSlots: (flags.moves ?? ['Tackle']).map((name, i) => ({
+                      name,
+                      currentPp: flags.pp![i][0],
+                      maxPp: flags.pp![i][1],
+                  })),
+              }
+            : {}),
         isPlayer: flags.isPlayer ?? false,
         isAlly: flags.isAlly ?? false,
     };
@@ -68,6 +77,8 @@ function render(
     opts: {
         peers?: { peerId: string; name: string; species: string }[];
         allyMoves?: string[];
+        /** [current, max] per ally move; left out, the ally sends no move slots. */
+        allyPp?: [number, number][];
         allyId?: string;
     } = {},
 ) {
@@ -97,6 +108,7 @@ function render(
         snapshot(opts.allyId ?? PARTNER, 'Charmander', { x: 6, y: 5 }, {
             isAlly: true,
             moves: opts.allyMoves,
+            pp: opts.allyPp,
         }),
     ]);
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
@@ -255,6 +267,11 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
  */
 describe('ground menu — Party → Moves switches a partner move off and on', () => {
     const MOVES = ['Ember', 'Scratch', 'Growl'];
+    const PP: [number, number][] = [
+        [22, 25],
+        [35, 35],
+        [40, 40],
+    ];
     const openMoves = (view: ReturnType<typeof render>) => {
         view.key('Escape');
         view.click('Party');
@@ -265,29 +282,30 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
         view.host().querySelector<HTMLElement>('[role="listbox"][aria-label^="Moves"]');
 
     it('lists every move, all On, in a listbox named for the partner, with the hint', async () => {
-        const view = render({ allyMoves: MOVES });
+        const view = render({ allyMoves: MOVES, allyPp: PP });
         openMoves(view);
         await view.fixture.whenStable();
 
         expect(movesList(view)!.getAttribute('aria-label')).toBe('Moves Charmander may use');
-        expect(view.rowLabels()).toEqual(MOVES);
+        // The Link / Reorder rows under them are dungeon-ground-menu-partner-links.spec's.
+        expect(view.rowLabels().slice(0, MOVES.length)).toEqual(MOVES);
         // The state is in WORDS, in the row's accessible name too.
-        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On, 22 of 25 PP');
         expect(view.host().querySelector('.menu-info')!.textContent).toContain(
             'Charmander never uses a move you switch off',
         );
     });
 
     it('Enter flips the cursor row Off, a click flips it back On, and the log says so', async () => {
-        const view = render({ allyMoves: MOVES });
+        const view = render({ allyMoves: MOVES, allyPp: PP });
         openMoves(view);
         await view.fixture.whenStable();
 
         view.key('Enter');
         expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(true);
         expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Ember']);
-        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Off');
-        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('Off');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Off, 22 of 25 PP');
+        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('22/25 Off');
         expect(view.store.messages().at(-1)?.key).toBe('story.party.moves.set_off');
 
         // The page stays open, so several can be switched in one visit.
@@ -307,6 +325,49 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
         view.key('Escape');
         expect(movesList(view)).toBeNull();
         expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Scratch']);
+    });
+
+    it('shows each move PP before its state, as on the Reorder page (#6037)', async () => {
+        const view = render({ allyMoves: MOVES, allyPp: PP });
+        openMoves(view);
+        await view.fixture.whenStable();
+
+        const facts = MOVES.map(m => view.option(new RegExp(m))!.querySelector('.move-pp')!.textContent!.trim());
+        expect(facts).toEqual(['22/25 On', '35/35 On', '40/40 On']);
+        expect(view.option(/Scratch/)!.getAttribute('aria-label')).toBe('Scratch, On, 35 of 35 PP');
+        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')).toBeNull();
+    });
+
+    it('marks a dry move empty while it is still On, and still lets it be switched', async () => {
+        const view = render({
+            allyMoves: MOVES,
+            allyPp: [
+                [0, 25],
+                [35, 35],
+                [40, 40],
+            ],
+        });
+        openMoves(view);
+        await view.fixture.whenStable();
+
+        const ember = view.option(/Ember/)!;
+        expect(ember.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('0/25 On');
+        expect(ember.getAttribute('aria-label')).toBe('Ember, On, 0 of 25 PP');
+        expect(view.option(/Scratch/)!.querySelector('.move-pp.empty')).toBeNull();
+
+        // Never refused: Enter switches the dry move Off.
+        view.key('Enter');
+        expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(true);
+        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('0/25 Off');
+    });
+
+    it('shows the word alone when the partner sends no PP for its moves', async () => {
+        const view = render({ allyMoves: MOVES });
+        openMoves(view);
+        await view.fixture.whenStable();
+
+        expect(view.option(/Ember/)!.querySelector('.move-pp')!.textContent!.trim()).toBe('On');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On');
     });
 
     it('an escort takes no switches: no Moves row', () => {
