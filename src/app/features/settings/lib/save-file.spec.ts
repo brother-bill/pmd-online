@@ -54,7 +54,12 @@ describe('save file', () => {
     it('writes the envelope pmd-contracts defines, which the admin import reads as the same save', () => {
         const text = serializeSaveFile(blob(), new Date(STAMP));
         expect(PmdSaveFileSchema.safeParse(JSON.parse(text)).success).toBe(true);
-        expect(readSaveImport(JSON.parse(text))).toEqual({ ok: true, blob: blob(), source: 'file' });
+        expect(readSaveImport(JSON.parse(text))).toEqual({
+            ok: true,
+            blob: blob(),
+            source: 'file',
+            envelope: { formatVersion: PMD_SAVE_FILE_FORMAT_VERSION, exportedAt: STAMP },
+        });
     });
 
     it('reads back what it wrote, with the team and the day for the confirm', () => {
