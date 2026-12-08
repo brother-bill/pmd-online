@@ -128,6 +128,9 @@ export const EOS_STAT_STAGES: Readonly<Record<string, EosStageRow>> = {
     dracometeor: { selfBoosts: { spa: -2 } }, // DoMoveDracoMeteor
     leafstorm: { selfBoosts: { spa: -2 } }, // DoMoveLeafStorm
     psychoboost: { selfBoosts: { spa: -2 } }, // DoMovePsychoBoost
+    // DoMoveOverheat sets `overheat_special_attack_drop_flag` on a hit, and
+    // ExecuteMoveEffect spends it after the move: LowerOffensiveStat(user, 2)
+    overheat: { selfBoosts: { spa: -2 } },
     hammerarm: { selfBoosts: { spe: -1 } }, // DoMoveHammerArm
     // ── Side effects of damaging moves ──
     crunch: { effect: { percent: 20, boosts: { def: -1 } } }, // CRUNCH_LOWER_DEFENSE_CHANCE
@@ -183,7 +186,6 @@ export const EOS_NOT_STAGES: Readonly<Record<string, string>> = {
     aurorabeam: 'a 60% chance to halve Attack, a multiplier no body here carries',
     smokescreen: 'Whiffer, which MOVE_INFLICTED_STATUSES lays in place of the stage',
     rocksmash: 'breaking the wall in front; the dungeon plays the mainline attack',
-    overheat: 'a deferred Sp. Atk drop through a flag whose count the symbols do not name',
 };
 
 /**

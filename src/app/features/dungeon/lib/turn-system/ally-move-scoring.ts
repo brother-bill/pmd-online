@@ -180,7 +180,8 @@ export function estimateStrike(
     }
 
     // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
-    const ownAccuracy = typeless ? (move.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+    const weather = context.getWeather?.();
+    const ownAccuracy = typeless ? (move.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target, weather);
     if (ownAccuracy === null) return immune;
 
     const flat = rule === 'fixed' || rule === 'ohko';
@@ -221,7 +222,7 @@ export function estimateStrike(
     }
     const perStrike = weights > 0 ? total / weights : 0;
     const landed = perStrike * expectedStrikes(moveName);
-    const hitChance = strikeHitChance(ownAccuracy, attacker, target, context.getWeather?.());
+    const hitChance = strikeHitChance(ownAccuracy, attacker, target, weather, typeless ? undefined : move.id);
     return { landed, hitChance, expected: landed * hitChance, effectiveness };
 }
 

@@ -101,6 +101,7 @@ export type { PMDDamageExplanation, PMDDamageModifierId, PMDDamageTrace } from '
 export {
     MovePowerError,
     hiddenPowerFor,
+    weatherBallFor,
     moveDamageRule,
     naturalGiftFor,
     rollMagnitude,
