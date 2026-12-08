@@ -363,8 +363,8 @@
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {
-            "count": 5,
-            "reason": "internal 2: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
+            "count": 6,
+            "reason": "internal 2: Error context label (trystero call); internal 1: WebRtcUnavailableError.message, caught by instanceof in joinParty, never rendered (the dialog shows story.party.dialog.no-webrtc); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
         },
         "src/app/features/multiplayer/services/party-vote.service.ts": {
             "count": 2,

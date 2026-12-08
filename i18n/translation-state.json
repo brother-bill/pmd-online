@@ -8975,6 +8975,7 @@
         "story.party.dialog.leave": ["faf1e1717047f587","faf1e1717047f587"],
         "story.party.dialog.left": ["c93e44eb13666a1d","c93e44eb13666a1d"],
         "story.party.dialog.no-signaling": ["1851c7084375a36f","1851c7084375a36f"],
+        "story.party.dialog.no-webrtc": ["e564e2e9017d5590","e564e2e9017d5590"],
         "story.party.dialog.retry": ["942087cc2d41e013","942087cc2d41e013"],
         "story.party.dialog.share-hint": ["cba08bda68b5dd39","cba08bda68b5dd39"],
         "story.party.dialog.sign-in": ["bfd402b2f6f38125","bfd402b2f6f38125"],

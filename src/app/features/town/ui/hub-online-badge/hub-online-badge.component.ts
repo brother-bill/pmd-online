@@ -9,6 +9,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { POPULATION_KEYS, onlineBadgeText } from '../../../../shared/lib/population/population';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
  * Where a visit's badge is: `waiting` for the square to be seen and a count
@@ -150,7 +151,7 @@ export class HubOnlineBadgeComponent {
         return curtain === null || curtain.revealing;
     });
     private readonly text = computed(() =>
-        onlineBadgeText(this.population.population(), (key, params) => this.t(key, params), document.documentElement.lang),
+        onlineBadgeText(this.population.population(), (key, params) => this.t(key, params), documentLocale(document)),
     );
 
     /** "Each in their own town. Talk to Chimecho to team up.": shown with the count, never alone. */

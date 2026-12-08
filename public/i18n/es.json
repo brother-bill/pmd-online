@@ -5834,6 +5834,7 @@
                 "tabs-aria": "Secciones de Jugar juntos",
                 "title": "Jugar juntos",
                 "unavailable": "El multijugador no está disponible ahora mismo. El juego se puede jugar entero en solitario.",
+                "no-webrtc": "El multijugador no está disponible en este navegador, porque tiene WebRTC desactivado. El juego se puede jugar entero en solitario.",
                 "waiting-teammates": "Esperando a los compañeros…",
                 "you": "Tú"
             },

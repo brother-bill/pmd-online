@@ -7553,6 +7553,7 @@
                 "tab-party": "Party",
                 "tab-spar": "Spar",
                 "unavailable": "Multiplayer is unavailable right now. The game is fully playable solo.",
+                "no-webrtc": "Multiplayer is unavailable in this browser, because WebRTC is turned off in it. The game is fully playable solo.",
                 "code-label": "Party code:",
                 "share-hint": "Share it with up to {{count}} friends, then enter any dungeon through the gate.",
                 "you": "You",
