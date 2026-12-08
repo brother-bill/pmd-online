@@ -1169,18 +1169,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     chained in `validate:content`, and `src/app/i18n-keys.spec.ts` asserts
     the same two things in the unit suite, so the deploy's test job runs it
     twice. Both fixes are `pnpm run i18n:state`, then commit.
-- **The catalogs merge by key** (2026-12-08). `.gitattributes` sends
-  `public/i18n/*.json` and `i18n/translation-state.json` through the fleet
-  runner's `json-keys` merge driver, so two branches that each add a key
-  merge cleanly however close the keys sit. The same key given two different
-  values is still a conflict, and you resolve it by hand: pick the value,
-  then `pnpm run i18n:state`. A merge without the driver (GitHub's merge
-  button, a clone without `merge.json-keys.driver` configured) can leave one
-  key in two places. `JSON.parse` would then keep the last value without a
-  word, so `pnpm run i18n:state -- --check` fails naming both lines, and
-  every write mode refuses to run until one is gone. The state file does
-  not merge by key yet: its compact rows (`"key": ["…","…"]`) are not a
-  layout the driver can reproduce, so it falls back to git's line merge.
 - The packs load as `i18n/<lang>.json?v=<version.json version>`
   (`build-stamped-translate-loader.ts`, listed after `provideTranslation`
   in `app.config.ts`). The host sends no Cache-Control for them, and a pack
