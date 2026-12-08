@@ -1,5 +1,11 @@
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { SAVE_SYNC } from '../../../shared/config/balance.config';
+import {
+    SAVE_ERRORS,
+    SAVE_TUTORIAL_STORY_BEATS,
+    SaveFreshOverProgressResponseSchema,
+    hasRealSaveProgress,
+    type PmdSaveBlob,
+    type SaveFreshOverProgressResponse,
+} from '@singularity/pmd-contracts';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -12,74 +18,45 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * the last cloud push looks newer to a clock. Clocks say which save was
  * touched last, not which one holds the player's game. This says the second.
  *
- * Real progress is any one of:
+ * The rule is `hasRealSaveProgress` in `@singularity/pmd-contracts`, the one
+ * api-time refuses a fresh-over-progress PUT with (409
+ * `save.freshOverProgress`, api-time #773). The client keeps no copy and no
+ * thresholds of its own: a rule the client and the server each hold is one
+ * that will eventually disagree with itself, and a disagreement here is a
+ * push the client thinks is fine and the server refuses (`isFreshOverProgress`
+ * is how the sync service recognizes that refusal when it comes anyway).
  *
- * - a story beat past the tutorial (`TUTORIAL_BEATS` are the two a skip
- *   marks, and the full tutorial marks too);
- * - a dungeon cleared other than the tutorial floor;
- * - a roster above the starting grant (the quiz starter and the partner);
- * - Poké (on hand plus banked) or rank points above what the tutorial pays.
- *
- * The thresholds are `SAVE_SYNC.freshSave`. Erring towards "progress" is the
- * safe side: two saves with progress are put to the player, never pushed
- * over each other by a clock.
- *
- * TODO(api-time): api-time's ticket refusing a fresh-over-mature PUT defines
- * the same rule in `@singularity/pmd-contracts`. When it lands, this file
- * re-exports that helper rather than keep its own copy: a rule the client and
- * the server each hold is one that will eventually disagree with itself
- * (`save-content.ts` says the same about `canonicalJson`).
+ * In short (the contract's docblock is the definition): a story beat past the
+ * tutorial in a campaign behind the first dungeon, any dungeon cleared, a
+ * roster above the starting grant's two, or Poké on hand plus banked above
+ * the tutorial's 300.
  */
 
 /** The beats the tutorial marks, played or skipped (`TutorialSkipService`): not progress. */
-export const TUTORIAL_BEATS: ReadonlySet<string> = new Set(['spine.act1.awakening', 'spine.act1.tutorial']);
-
-/** The tutorial floor's dungeon id (`TUTORIAL_DUNGEON_ID`, pinned equal by `tutorial.config.spec.ts`). */
-export const TUTORIAL_DUNGEON_IDS: ReadonlySet<string> = new Set(['tiny-woods-tutorial']);
-
-/** A save's progress, counted: what `hasRealProgress` weighs, and what a spec can read. */
-export interface SaveProgress {
-    /** Story beats set, other than the tutorial's. */
-    readonly beatsPastTutorial: number;
-    /** Dungeons cleared, other than the tutorial floor. */
-    readonly dungeonsCleared: number;
-    /** Pokémon on the roster. */
-    readonly roster: number;
-    /** Poké on hand plus banked. */
-    readonly poke: number;
-    readonly rankPoints: number;
-}
-
-/** Count `blob`'s progress. Read defensively: the story record is loose on the wire. */
-export function saveProgress(blob: PmdSaveBlob): SaveProgress {
-    const beats = isRecord(blob.profile.story) && isRecord(blob.profile.story.beats) ? blob.profile.story.beats : {};
-    return {
-        beatsPastTutorial: Object.entries(beats).filter(([beat, set]) => set === true && !TUTORIAL_BEATS.has(beat)).length,
-        dungeonsCleared: new Set(blob.progress.clearedIds.filter(id => !TUTORIAL_DUNGEON_IDS.has(id))).size,
-        roster: blob.roster.length,
-        poke: blob.profile.money + (blob.profile.bankMoney ?? 0),
-        rankPoints: blob.profile.rankPoints,
-    };
-}
+export const TUTORIAL_BEATS: ReadonlySet<string> = new Set(SAVE_TUTORIAL_STORY_BEATS);
 
 /** True when `blob` holds anything a new game does not: see the file's doc. */
 export function hasRealProgress(blob: PmdSaveBlob): boolean {
-    const progress = saveProgress(blob);
-    const fresh = SAVE_SYNC.freshSave;
-    return (
-        progress.beatsPastTutorial > 0 ||
-        progress.dungeonsCleared > 0 ||
-        progress.roster > fresh.rosterMax ||
-        progress.poke > fresh.pokeMax ||
-        progress.rankPoints > fresh.rankPointsMax
-    );
+    return hasRealSaveProgress(blob);
 }
 
 /**
  * Would pushing (or keeping) `local` silently throw `other` away? True when
  * `other` has real progress and `local` has none: a fresh save, whatever its
  * clock says, never replaces a save with progress without the player's say.
+ * The client's side of api-time's 409 `save.freshOverProgress`.
  */
 export function freshOverMature(local: PmdSaveBlob, other: PmdSaveBlob): boolean {
     return hasRealProgress(other) && !hasRealProgress(local);
+}
+
+/** Is a 409's body api-time's `save.freshOverProgress` refusal, whether or not the rest of it reads? */
+export function isFreshOverProgress(body: unknown): boolean {
+    return isRecord(body) && (body['code'] === SAVE_ERRORS.freshOverProgress || body['message'] === SAVE_ERRORS.freshOverProgress);
+}
+
+/** The refusal's body, read whole (the stored save, its revision, both summaries), or null. */
+export function readFreshOverProgress(body: unknown): SaveFreshOverProgressResponse | null {
+    const parsed = SaveFreshOverProgressResponseSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
 }
