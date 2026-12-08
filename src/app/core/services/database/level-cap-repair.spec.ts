@@ -229,4 +229,49 @@ describe('DatabaseService: the open mends the save before `ready`', () => {
         expect(db.levelCapRepair()).toBeNull();
         await internals.database!.close();
     });
+
+    it('a save that closes under the repair still resolves `ready`, and the repair records what it found if it ends later', async () => {
+        // Nightly 48027259741: the site's data cleared just after the open,
+        // and the roster's query never answered, so neither did `ready`.
+        const crashReports = TestBed.inject(CrashReportService);
+        const reportRejection = vi.spyOn(crashReports, 'reportRejection');
+        const reportSaveClosed = vi.spyOn(crashReports, 'reportSaveClosed').mockImplementation(() => undefined);
+        const { db, internals } = await make(uniqueDbName('level-cap-repair-closed'));
+        const storage = internals.storage;
+        const closeUnderTheTab = () =>
+            (db as unknown as { saveConnectionClosed(via: string, detail: object): void }).saveConnectionClosed('collection', {
+                collection: 'pmdRoster',
+            });
+        // The repair's roster query, held unanswered until the test lets it go.
+        let answer: (() => void) | null = null;
+        internals.storage = {
+            ...storage,
+            createStorageInstance: async params => {
+                const instance = await storage.createStorageInstance(params);
+                if (params.collectionName === 'pmdRoster') {
+                    const query = instance.query.bind(instance);
+                    instance.query = preparedQuery => {
+                        // The open's own reads answer; the repair's, after it, waits.
+                        if (!internals.database || answer) return query(preparedQuery);
+                        // The close is heard on a later task, as the browser's is.
+                        setTimeout(closeUnderTheTab, 0);
+                        return new Promise(resolve => (answer = () => resolve(query(preparedQuery))));
+                    };
+                }
+                return instance;
+            },
+        };
+
+        expect(await internals.initDatabase()).toBe(true);
+        await db.ready;
+
+        expect(answer).not.toBeNull();
+        expect(reportSaveClosed).toHaveBeenCalledWith('collection', { collection: 'pmdRoster' });
+        expect(db.levelCapRepair()).toBeNull();
+
+        answer!();
+        await vi.waitFor(() => expect(db.levelCapRepair()).toEqual({ roster: 0, pitCopies: 0 }));
+        expect(reportRejection).not.toHaveBeenCalledWith('database/level-cap-repair');
+        await internals.database!.close();
+    });
 });
