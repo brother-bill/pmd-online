@@ -193,7 +193,7 @@ describe('heal-hp (Oran Berry, Sitrus Berry, Berry Snack)', () => {
 
 describe('heal-belly (Apple, Big Apple, Grimy Food, Rainbow Gummi)', () => {
     it('Info text "Restores 50 belly." (describeItem): fills 50, never past the run’s max belly', async () => {
-        expect(describeItem('apple_red')).toBe('Restores 50 belly.');
+        expect(describeItem('apple_red')).toBe('Restores 50 belly. Eaten with a full belly, it raises max belly by 5 for the rest of the expedition (up to 200).');
         const h = harness(['apple_red', 'apple_red'], { belly: 10, maxBelly: 100 });
         await h.handler.useItem('apple_red', body('player'), h.context);
         expect(h.belly.now).toBe(60);

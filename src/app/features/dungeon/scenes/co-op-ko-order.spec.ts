@@ -123,6 +123,8 @@ function harness(options: { hosting: boolean }) {
             isHosting: () => options.hosting,
             hostSetEnemyHp,
             reportMove: vi.fn(),
+            // The host's regular-only EXP verdict: not what this file is about.
+            regularOnlyKill: () => false,
         },
         turnEngine: engine,
         enemies: engine.getAllEnemies(),
@@ -185,7 +187,7 @@ describe("a teammate's KO whose HP lands before its defeat report (doc 55 §1.3)
         expect(enemy.destroy).toHaveBeenCalledOnce();
         expect(log).toEqual(['dungeon.log.party.peer-defeated']);
         expect(award).toHaveBeenCalledOnce();
-        expect(award).toHaveBeenCalledWith({ speciesName: 'Rattata', level: 5 }, 2);
+        expect(award).toHaveBeenCalledWith({ speciesName: 'Rattata', level: 5 }, 2, false);
         expect(playerAdapter.stats.xp).toBeGreaterThan(xpBefore ?? 0);
     });
 

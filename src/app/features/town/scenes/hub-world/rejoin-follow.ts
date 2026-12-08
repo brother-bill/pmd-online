@@ -43,8 +43,8 @@ export function classifyRejoinFollow(
  *
  * Everything that belongs to the RUN comes back — belly, bag, team vitals,
  * the turn count, run-locked money, theft so far, the pit's level-5 copies,
- * Well rested's belly bonus, a café meal (its buff's floors counted from the
- * party's floor).
+ * Well rested's belly bonus, the apples' max-belly raise, a café meal (its
+ * buff's floors counted from the party's floor).
  * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
  * shop's hostility) only comes back when that is still the party's floor;
  * a different floor is new ground to us, and its state is the host's.
@@ -60,6 +60,7 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
         shopTheftValue: parked.shopTheftValue,
         money: parked.money,
         ...(parked.restedBellyBonus ? { restedBellyBonus: parked.restedBellyBonus } : {}),
+        ...(parked.maxBellyRaise ? { maxBellyRaise: parked.maxBellyRaise } : {}),
         // A café meal's buff counts the floors the party went down meanwhile
         ...(parked.cafeMeal
             ? {

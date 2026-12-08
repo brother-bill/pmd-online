@@ -1323,6 +1323,22 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
+    it('says in the footer\'s place when chat unlocks (Discord, 2026-12-06)', async () => {
+        const ui = await lockedFloor();
+        const notice = ui.root.querySelector('.unlock-notice');
+        expect(notice?.textContent).toContain('story.chat.unlockNotice');
+        // A line of text, not a control: the fold arrow is still the only button.
+        expect(notice?.closest('button')).toBeNull();
+        expect(ui.buttonLabels()).toHaveLength(1);
+    });
+
+    it('drops that line once chat is unlocked', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.root.querySelector('.unlock-notice')).toBeNull();
+    });
+
     it('takes no T, Enter or SELECT: those stay the game\'s', async () => {
         const ui = await lockedFloor();
         for (const key of ['t', 'Enter', 'y', '/']) {

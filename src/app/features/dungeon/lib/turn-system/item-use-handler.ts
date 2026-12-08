@@ -1106,12 +1106,23 @@ export class ItemUseHandler {
             }
 
             case 'heal-belly': {
-                this.store.restoreBelly(effect.amount);
+                const gained = this.store.restoreBelly(effect.amount);
                 context.addMessage('dungeon.log.item.heal-belly', {
                     name: who(target),
                     item: name,
                     amount: effect.amount,
                 });
+                // An apple eaten with the belly already full raises the run's
+                // max belly (Explorers of Sky, owner 2026-12-06). Full is read
+                // off the refill itself: a positive amount that gained nothing
+                // met a belly at its cap. Nothing past the ceiling, and the
+                // log says only a raise that happened.
+                if (effect.maxBellyRaise && effect.amount > 0 && gained === 0) {
+                    const raised = this.store.raiseMaxBelly(effect.maxBellyRaise);
+                    if (raised > 0) {
+                        context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
+                    }
+                }
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired
                 // AND the eater has the skill, so non-holders keep the stream.
@@ -1272,6 +1283,19 @@ export class ItemUseHandler {
             }
 
             case 'level-change': {
+                // Already at MAX_LEVEL (its real level, under a first-clear
+                // cap): a Joy or Golden Seed raises nothing. It is still
+                // eaten, and the log says why nothing happened rather than
+                // claiming a level-up (Discord report 2026-12-07: a Golden
+                // Seed at 100 went on raising the level with no limit).
+                if (effect.delta > 0 && bankedLevel(target.stats) >= MAX_LEVEL) {
+                    context.addMessage('dungeon.log.item.level-max', {
+                        name: who(target),
+                        item: name,
+                        level: MAX_LEVEL,
+                    });
+                    return true;
+                }
                 if (isLevelCapped(target.stats)) {
                     // First-clear cap (doc 02 §3.1): the seed moves the REAL
                     // level, which lives in the banked XP; the body keeps
@@ -1297,6 +1321,8 @@ export class ItemUseHandler {
                     return true;
                 }
                 if (effect.delta > 0) {
+                    // `applyLevelUps` stops at MAX_LEVEL, so a Golden Seed
+                    // at 98 gives 100 and the XP matches the level reached.
                     const { result, summary } = applyLevelUpsWithSummary(
                         target,
                         target.stats.level + effect.delta,

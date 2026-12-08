@@ -102,6 +102,8 @@ export interface RunResume {
     pitParty?: PmdPitPartyMember[];
     /** Well rested's max-belly bonus the run started with; absent = 0. */
     restedBellyBonus?: number;
+    /** Max belly the run's apples raised (the store's `maxBellyRaise`); absent = 0. */
+    maxBellyRaise?: number;
     /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
     cafeMeal?: CafeMealRun;
     /**

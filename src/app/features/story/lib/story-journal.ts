@@ -35,7 +35,7 @@ import {
     isCampaignComplete,
     requiredBeats,
 } from './campaign';
-import { jirachiDayOf } from './jirachi-week';
+import { JIRACHI_FESTIVAL_DAY, jirachiDayOf } from './jirachi-week';
 
 export type StoryJournalStatus = 'complete' | 'in-progress' | 'locked' | 'coming-soon';
 
@@ -64,9 +64,6 @@ export interface StoryJournalLine {
     campaignNameKey?: string;
     params?: Readonly<Record<string, number>>;
 }
-
-/** The Lantern Festival is Jirachi's day 4 (`act2.campaign.ts`). */
-const FESTIVAL_DAY = 4;
 
 export function storyJournalRows(
     campaigns: readonly StoryCampaign[],
@@ -126,7 +123,7 @@ export function nextStep(campaign: StoryCampaign, snapshot: StorySnapshot): Stor
 }
 
 function whereBeatWaits(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJournalLine {
-    if (jirachiDayOf(beat.id) === FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival' };
+    if (jirachiDayOf(beat.id) === JIRACHI_FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival' };
     const home = beat.home;
     switch (home.kind) {
         case 'boss':
@@ -152,7 +149,7 @@ function whereBeatWaits(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJourn
 /** A required scene whose gate is open and only its clock holds it. */
 function clockWait(beat: StoryBeatDef): StoryJournalLine {
     const day = jirachiDayOf(beat.id);
-    if (day === FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival-tomorrow' };
+    if (day === JIRACHI_FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival-tomorrow' };
     if (day !== null) {
         return beat.clock?.orAfterClear
             ? { key: 'story.square.log.story.next.jirachi-tomorrow', params: { day } }

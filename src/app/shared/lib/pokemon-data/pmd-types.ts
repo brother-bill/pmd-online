@@ -165,6 +165,13 @@ export interface PMDDamageContext {
     weather?: string;
     isTeamMember: boolean; // affects Y divisor
     isCritical: boolean;
+    /**
+     * Huge Power or Pure Power fired on this hit: the resolver's roll
+     * (`BALANCE.abilities.hugePowerChance`, Explorers of Sky's 33 in 100),
+     * drawn only for a holder's physical hit. Absent or false: it did not,
+     * so an estimate (the AI's, the wiki calculator's) counts the plain hit.
+     */
+    powerAbilityFired?: boolean;
     attackerAbility?: string;
     defenderAbility?: string;
     /**
@@ -300,10 +307,84 @@ export const DEFAULT_PMD_STAT_STAGES: PMDStatStages = {
     speed: 1,
 };
 
-/** Convert PMD stage (-10 to +10, stored as 0-20) to a multiplier */
+/**
+ * Explorers of Sky's `OFFENSIVE_STAT_STAGE_MULTIPLIERS` (overlay 10, NA
+ * 0x22C4D98; pret/pmd-sky `asm/overlay_10_rodata_022C490C.s`), in 256ths:
+ * the Attack or Sp. Atk stage's factor, stages 0–20 with 10 neutral. −10 is
+ * ×0.5 and +10 is ×473/256 (about ×1.85).
+ */
+export const EOS_OFFENSIVE_STAGE_MULTIPLIERS: readonly number[] = Object.freeze([
+    0x80, 0x85, 0x8a, 0x8f, 0x94, 0x99, 0xa1, 0xab, 0xb3, 0xcc, 0x100,
+    0x133, 0x14c, 0x166, 0x180, 0x199, 0x1a6, 0x1b3, 0x1c0, 0x1cc, 0x1d9,
+].map(raw => raw / 256));
+
+const clampStage = (stage: number): number =>
+    Math.max(0, Math.min(20, Number.isFinite(stage) ? Math.trunc(stage) : 10));
+
+/**
+ * An Attack or Sp. Atk stage (0–20, 10 neutral) as the factor it puts on
+ * the damage: Explorers of Sky's own offensive table, read straight.
+ *
+ * EoS multiplies the stat (and the move's power) by this inside its additive
+ * formula, where the attacker's level and the defender's stat take part too.
+ * The formula here is the main series' (doc 01, row 1), where damage follows
+ * Attack ÷ Defense, so the table is a factor on the damage. Measured over
+ * EoS's formula with main-series stats at Lv 5–100, an Attack stage moves
+ * EoS's damage a little MORE than the table's own number on an even
+ * match-up (+1 about ×1.25, +10 ×1.9–2.4, against the table's ×1.2 and
+ * ×1.85). The table is kept as it stands: it errs on the gentle side.
+ */
+export function offenseStageMultiplier(stage: number): number {
+    return EOS_OFFENSIVE_STAGE_MULTIPLIERS[clampStage(stage)];
+}
+
+/**
+ * A Defense or Sp. Def stage (0–20, 10 neutral) as the factor its HOLDER's
+ * stat carries: the hit is divided by it. It is the offensive table read
+ * from the other end (`1 / offenseStageMultiplier(20 − stage)`), so −10
+ * Defense lets a hit through at about ×1.85 and +10 Defense halves it.
+ *
+ * Explorers of Sky's own `DEFENSIVE_STAT_STAGE_MULTIPLIERS` (×7/256 at −10,
+ * ×844/256 at +10) cannot be used as a divisor: in EoS the Defense only
+ * subtracts half of itself from an additive sum, so the stat at ×0.03 gives
+ * about ×1.8–2.2 damage, which would be ×37 here. The mirror is what that
+ * table does to EoS's damage, measured the same way (drops: −1 about ×1.25,
+ * −4 ×1.35–1.75, −10 ×1.5–2.4; the mirror ×1.2, ×1.5, ×1.85). Raises are
+ * the one place it is gentler than EoS: there two raises halve a hit and
+ * four leave about 1 damage; here +10 halves it (balance pass, 2026-12-07).
+ */
+export function defenseStageMultiplier(stage: number): number {
+    return 1 / EOS_OFFENSIVE_STAGE_MULTIPLIERS[20 - clampStage(stage)];
+}
+
+/**
+ * The multiplier a stat carries at a stage, the one the status panel prints:
+ * Attack and Sp. Atk on the offensive table, Defense and Sp. Def on its
+ * mirror (the damage calc's two), accuracy and evasion on the hit-chance
+ * table (`stageToMultiplier`). Speed is a travel level, not a stage here.
+ */
+export function statStageMultiplier(stat: keyof PMDStatStages, stage: number): number {
+    switch (stat) {
+        case 'atk':
+        case 'spAtk':
+            return offenseStageMultiplier(stage);
+        case 'def':
+        case 'spDef':
+            return defenseStageMultiplier(stage);
+        default:
+            return stageToMultiplier(stage);
+    }
+}
+
+/**
+ * The accuracy and evasion stage table (0–20, 10 neutral; ×0.25 at −10,
+ * ×2.25 at +10, eighths of the neutral 256). It is this game's own, not
+ * Explorers of Sky's: EoS keeps separate accuracy and evasion tables
+ * (`MALE_ACCURACY_STAGE_MULTIPLIERS` and the rest). Damage does NOT read it
+ * since 2026-12-07: stat stages reach a hit through `offenseStageMultiplier`
+ * and `defenseStageMultiplier`.
+ */
 export function stageToMultiplier(stage: number): number {
-    // PMD EoS stage multipliers from 0 to 20 (neutral = 10)
-    // These are the 256-based multipliers divided by 256
     const stageMultipliers = [
         64 / 256, // stage 0 (-10)
         72 / 256, // stage 1 (-9)

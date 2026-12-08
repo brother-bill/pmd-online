@@ -1,4 +1,6 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
+import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
 import { padGlyph } from '../../../../core/services/input/input-device.service';
@@ -87,13 +89,14 @@ export function tipFocus(tip: TutorialTipId, snapshot: Pick<TutorialSnapshot, 'n
         case 'turns':
         case 'levels':
         case 'coop':
+        case 'wait':
             return at('leader', null);
     }
 }
 
 /** Simultaneous candidates always use this order, regardless of callback order. */
 const TIP_PRIORITY = [
-    'turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal',
+    'turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'wait', 'journal',
 ] as const satisfies readonly TutorialTipId[];
 
 /** One instance per run. No scene, event bus, clock or gameplay state is mutated. */
@@ -109,8 +112,16 @@ export class TutorialCoach {
 
     observe(snapshot: TutorialSnapshot): void {
         this.turn = snapshot.turn;
-        if (this.floor !== snapshot.floor) this.queue('turns');
+        if (this.floor !== snapshot.floor) {
+            this.queue('turns');
+            // Waiting a turn (Sprint + attack) was taught nowhere (Discord,
+            // 2026-12-04 and 12-05). It is taught when it pays: hurt with
+            // nothing near, when resting turn after turn heals. A floor
+            // walked unhurt still hears it on the next floor's first turn.
+            if (this.floor !== null) this.queue('wait');
+        }
         this.floor = snapshot.floor;
+        if (snapshot.hpRatio < 1 && snapshot.enemiesNear === 0) this.queue('wait');
 
         if (this.leaderLevel !== null && snapshot.leaderLevel > this.leaderLevel) this.queue('levels');
         this.leaderLevel = snapshot.leaderLevel;
@@ -157,6 +168,49 @@ export class TutorialCoach {
 }
 
 /**
+ * The player's Sprint binding, as the wait tip names it: the key's printed
+ * name (`keyName` of the first bound key) and the first bound pad button.
+ * Either one absent is the shipped default (Shift, pad Ⓑ), so a caller with
+ * no bindings service still names the control the game ships.
+ */
+export interface TipSprintBinding {
+    key?: string;
+    button?: number;
+}
+
+/** Sprint's first shipped key as `keyName` prints it (`DEFAULT_INPUT_BINDINGS` holds the token, `shift`). */
+const SHIPPED_SPRINT_KEY = 'Shift';
+
+/** The attack the wait rides on: Space on a keyboard (`DungeonPlayer`'s own key), Ⓐ on a pad. */
+const WAIT_ATTACK_KEY = 'Space';
+const WAIT_ATTACK_BUTTON = LibGamepadButton.A;
+
+/**
+ * The wait tip: hold Sprint and press the attack (`DungeonPlayer`'s rest
+ * hold). Two controls, so two params, `{{sprint}}` and `{{attack}}`, on the
+ * device the line opens on; the touch deck prints the Xbox letters it shows.
+ */
+function waitTipLine(
+    device: InputDevice,
+    family: PadFamily,
+    sprint: TipSprintBinding,
+): { key: string; params: Record<string, string> } {
+    const shipped = DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.SPRINT];
+    if (device === 'keyboard') {
+        return {
+            key: TUTORIAL_TIPS.wait.keyboard,
+            params: { sprint: sprint.key ?? SHIPPED_SPRINT_KEY, attack: WAIT_ATTACK_KEY },
+        };
+    }
+    const printing = device === 'gamepad' ? family : 'xbox';
+    const button = sprint.button ?? shipped.buttons[0] ?? LibGamepadButton.B;
+    return {
+        key: TUTORIAL_TIPS.wait[device],
+        params: { sprint: padGlyph(button, printing), attack: padGlyph(WAIT_ATTACK_BUTTON, printing) },
+    };
+}
+
+/**
  * A tip as the player reads it, on the device they last used
  * (`InputDeviceService.device()`). A line that names a control gets its
  * glyph as `{{button}}`: the first key `DungeonPlayer` binds, or the pad
@@ -169,7 +223,9 @@ export function tutorialTipLine(
     tip: TutorialTipId,
     device: InputDevice,
     family: PadFamily = 'xbox',
+    sprint: TipSprintBinding = {},
 ): { key: string; params: Record<string, string> } {
+    if (tip === 'wait') return waitTipLine(device, family, sprint);
     if (tip !== 'facing') return { key: TUTORIAL_TIPS[tip], params: {} };
     const button =
         device === 'keyboard'

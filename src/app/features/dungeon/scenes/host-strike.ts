@@ -111,6 +111,8 @@ export function resolveHostedStrike(
     }
     return {
         moveName: intent.moveName ?? REGULAR_ATTACK_MOVE,
+        // Struggle goes as the regular attack, but is a move for EXP.
+        regular: intent.moveName === undefined && intent.struggle !== true,
         direction: resolution.direction,
         at: { ...at },
         spd: intent.spd,

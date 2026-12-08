@@ -58,6 +58,10 @@
             "count": 2,
             "reason": "internal 2: crash-report daily summary message parts (Sentry)"
         },
+        "src/app/core/services/database/level-cap-repair.ts": {
+            "count": 1,
+            "reason": "internal 1: message of the info event a level-cap save repair sends (Sentry)"
+        },
         "src/app/core/services/database/open-save-database.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
@@ -435,7 +439,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 626,
+            "count": 627,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -551,7 +555,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1145,
+            "count": 1147,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -587,8 +591,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 201,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line included: #5348"
+            "count": 203,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,

@@ -196,5 +196,14 @@
  *     Reviver Seed turned Blast Seed at Sky Tower). Tiny Woods' draws stayed
  *     inside their runs. A v12 code's floor promised other items on the same
  *     tiles.
+ * 14 — bigger stomachs (owner, 2026-12-06): the Huge Apple and the Stamina
+ *     Band joined the registry with `floorLoot: true` at weight 1, so
+ *     `FLOOR_LOOT_POOL` grew by four entries (487 → 491, on v13's pool) and every
+ *     `FLOOR_LOOT_POOL[floor(rng * length)]` draw remapped; the Golden Apple
+ *     joined `BURIED_LOOT_TABLE` as its rarest row (weight 1, total 202 →
+ *     203), so buried rolls remapped too. None of the three pinned floors
+ *     moved: their floor and buried draws stayed inside their runs. The
+ *     version moved for the floors that did, which carry other items on
+ *     the same squares than a v13 code promised.
  */
-export const GENERATOR_VERSION = 13;
+export const GENERATOR_VERSION = 14;

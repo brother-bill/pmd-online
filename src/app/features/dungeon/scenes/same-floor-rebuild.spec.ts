@@ -191,6 +191,7 @@ function expeditionFloor() {
         },
         dungeonActionService: {},
         dungeonTurnStore: {
+            maxBellyRaise: () => 0,
             floorNumber: () => 2,
             setLeaderSwitchLocked: vi.fn(),
             setTerrainData: vi.fn(),

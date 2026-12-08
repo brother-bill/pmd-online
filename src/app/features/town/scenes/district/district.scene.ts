@@ -543,6 +543,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * The roster entry the walker is drawn as, kept as each arrival and each
      * leader swap applies it (`applyLeaderAppearance`): its species and coat
      * are what a second renderer of this map (the home's 3D view) draws.
+     * That is the Town look (`SaveService.getTownLook`), which is the leader
+     * unless the player picked another Pokémon for town at Chansey; the
+     * seal, level and moves stay the real leader's.
      */
     protected leader?: PmdRosterEntry;
     private leaderRefresh?: Promise<void>;
@@ -965,18 +968,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
             installDistrictPhysics(this);
 
-            const leader = await this.save.getLeader();
+            // The walker is the Town look (Chansey, owner 2026-12-06), which
+            // is the leader unless the player picked another body for town.
+            const { leader, look } = await this.save.getTownLook();
             if (!alive()) return;
-            const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
-            this.onLeaderResolved(leaderDexId, leader);
+            const walkerDexId = String(look?.dexNo ?? 0).padStart(4, '0');
+            this.onLeaderResolved(walkerDexId, look, leader);
             this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
                 this,
                 this.spawnPoint.x,
                 this.spawnPoint.y,
-                leaderDexId,
+                walkerDexId,
+                // The LEADER's moves: the Tab menu flourishes those.
                 this.playerAnimations(leader),
                 // Its own held stone shows in town (owner 2026-12-04, `MegaRule`).
-                spriteVariantFor(leader, 'held-stone'),
+                spriteVariantFor(look, 'held-stone'),
             ]);
             await this.waitForPlayerInitialization(alive);
             if (!alive()) return;
@@ -984,11 +990,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Resolve the arrival before building the walker: sprite, shadow and
             // Arcade body start together, then the camera follows that position.
             // Outdoor walkers have no dungeon grid to warp after construction.
-            await this.applyLeaderAppearance(leader);
+            await this.applyLeaderAppearance(look);
             if (!alive()) return;
             this.rosterIdentitySubscription?.unsubscribe();
             this.rosterIdentitySubscription = this.rosterIdentity.changes.subscribe(({ after }) => {
-                if (after.partySlot === 0) void this.refreshLeaderSprite();
+                // The leader evolving, or the Town look (whoever it is) doing so.
+                if (after.partySlot === 0 || after.id === this.leader?.id) void this.refreshLeaderSprite();
             });
             this.player.face(mounted.facing);
             this.attachPlayerCollider();
@@ -1181,8 +1188,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * moment a map can sweep the sprite cache (the square does: a run's whole
      * cast is still in it and the square's own is not in yet) or broadcast
      * something read off the leader. Nothing is on screen at this point.
+     *
+     * `walkerDexId` and `walker` are the body the town draws (the Town look,
+     * the leader unless one is set); `leader` is the real one, for anything
+     * that is not a look (the seal).
      */
-    protected onLeaderResolved(_leaderDexId: string, _leader?: PmdRosterEntry): void {}
+    protected onLeaderResolved(_walkerDexId: string, _walker?: PmdRosterEntry, _leader?: PmdRosterEntry): void {}
 
     /**
      * The animation set the walker loads (see `sprite-animation-sets`).
@@ -2266,11 +2277,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private async drainLeaderRefreshes(): Promise<void> {
         while (this.leaderRefreshQueued) {
             this.leaderRefreshQueued = false;
-            const leader = await this.save.getLeader();
-            if (!leader || !this.scene.isActive() || !this.player) return;
-            const dexId = String(leader.dexNo).padStart(4, '0');
+            // A Town look picked or ended at Chansey lands here too.
+            const { leader, look } = await this.save.getTownLook();
+            if (!look || !this.scene.isActive() || !this.player) return;
+            const dexId = String(look.dexNo).padStart(4, '0');
             // A stone given or taken in a dialog repaints the walker here.
-            const variant = spriteVariantFor(leader, 'held-stone');
+            const variant = spriteVariantFor(look, 'held-stone');
             if (
                 dexId !== this.player.currentPokemonId ||
                 spriteVariantKey(variant) !== this.player.currentCoat
@@ -2279,7 +2291,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 if (!this.scene.isActive() || !this.player?.sprite) return;
                 this.reattachToPlayerSprite();
             }
-            await this.applyLeaderAppearance(leader);
+            await this.applyLeaderAppearance(look);
         }
     }
 

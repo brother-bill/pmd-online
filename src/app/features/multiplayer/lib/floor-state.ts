@@ -7,6 +7,12 @@ import { teamsForSeats } from './dojo-ruleset';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { advanceScene, type FloorSceneState } from './scene-sync';
+import {
+    felledByRegularOnly,
+    MIXED_DAMAGE,
+    noteRegularHit,
+    type RegularOnlyMark,
+} from '../../../shared/lib/xp-engine/regular-only-exp';
 
 /**
  * Shared floor state — the part of the simulation every peer must agree on.
@@ -330,6 +336,22 @@ export interface FloorSimState {
      */
     enemyParticipants?: Record<string, string[]>;
     /**
+     * The regular-only EXP ledger, enemyId → mark (`regular-only-exp.ts`,
+     * owner 2026-12-07): the HP the latest REGULAR-ATTACK hit left the enemy
+     * on while nothing else has hurt it, or `'mixed'` once a move landed on
+     * it or anything else took HP off it. Kept by the reducer from the
+     * host-ordered events on every client alike (`strikeResolved` names a
+     * regular attack with `regular`; an `itemUsed` hit, a dropping
+     * `enemyHpSet` and an enemy's hit on another enemy are mixed), so it is
+     * in every snapshot and a migrated host carries on from it. At the kill
+     * the host freezes its verdict onto `enemyDefeated.regularOnly`, and the
+     * reducer writes that back here (0 for regular-only, `'mixed'` for
+     * anything else, a missing field included), so everyone is paid off the
+     * host's word. Out of `floorStateHash`, like `enemyParticipants`: the
+     * part that pays rides the ordered event.
+     */
+    enemyRegularOnly?: Record<string, RegularOnlyMark>;
+    /**
      * Sparring seats, peerId → teamId (doc 25 §4). PRESENT means this floor
      * is an arena; ABSENT means co-op, and every rule below then behaves
      * byte-for-byte as it did before sparring existed (there is a regression
@@ -646,6 +668,78 @@ export function defeatRoster(
 ): string[] {
     const roster = participantsFor(state, enemyId);
     return roster.includes(killerId) ? [...roster] : [...roster, killerId];
+}
+
+/**
+ * The regular-only ledger after `hits` land (`FloorSimState.enemyRegularOnly`).
+ * `regular`: the hits are a REGULAR ATTACK's (`strikeResolved.regular`).
+ * Read against the enemy HP in `state` from before the hits, so call it
+ * before `applyHitsHp`. Returns the same record when nothing changed.
+ *
+ * A regular hit with damage notes its `hpAfter` (`noteRegularHit`, which
+ * marks mixed when the enemy came in lower than the last mark allows); one
+ * with no `hpAfter` cannot be checked and is mixed. Any other hit that
+ * LANDED on an enemy (damage, a status, a stage) is mixed. Misses, and
+ * hits on players and escorts, leave the ledger alone.
+ */
+export function regularOnlyAfterHits(
+    state: FloorSimState,
+    hits: readonly ReplicatedHit[],
+    regular: boolean,
+): Record<string, RegularOnlyMark> | undefined {
+    let ledger = state.enemyRegularOnly;
+    const set = (enemyId: string, mark: RegularOnlyMark) => {
+        if (ledger?.[enemyId] === mark) return;
+        ledger = { ...(ledger ?? {}), [enemyId]: mark };
+    };
+    for (const hit of hits) {
+        const enemyId = hit.targetEnemyId;
+        if (enemyId === undefined || hit.miss || state.defeatedEnemies.includes(enemyId)) continue;
+        if (!regular) {
+            if (hitLanded(hit)) set(enemyId, MIXED_DAMAGE);
+            continue;
+        }
+        if (hit.damage <= 0) continue;
+        if (hit.hpAfter === undefined) {
+            set(enemyId, MIXED_DAMAGE);
+            continue;
+        }
+        // The first regular hit checks against the shared HP: a body the
+        // ledger has never heard of was hurt by nothing it was told of.
+        const before = state.enemies?.[enemyId]?.hp;
+        set(enemyId, noteRegularHit(ledger?.[enemyId], hit.damage, hit.hpAfter,
+            before !== undefined && before >= 0 ? before : undefined));
+    }
+    return ledger;
+}
+
+/** Did a replicated hit land: damage, a status, or a stage that moved? */
+function hitLanded(hit: ReplicatedHit): boolean {
+    if (hit.miss) return false;
+    if (hit.damage > 0) return true;
+    if ((hit.status?.length ?? 0) > 0) return true;
+    return Object.values(hit.boosts ?? {}).some(delta => delta !== 0);
+}
+
+/** `state` with the regular-only ledger after `hits` (`regularOnlyAfterHits`). */
+function trackRegularOnly(
+    state: FloorSimState,
+    hits: readonly ReplicatedHit[],
+    regular: boolean,
+): FloorSimState {
+    const ledger = regularOnlyAfterHits(state, hits, regular);
+    return ledger === state.enemyRegularOnly ? state : { ...state, enemyRegularOnly: ledger };
+}
+
+/**
+ * Was this enemy felled by regular attacks alone, by this ledger? Once its
+ * `enemyDefeated` is applied, the host's frozen verdict.
+ */
+export function regularOnlyKill(
+    ledger: Record<string, RegularOnlyMark> | undefined,
+    enemyId: string,
+): boolean {
+    return felledByRegularOnly(ledger?.[enemyId]);
 }
 
 /**
@@ -1228,13 +1322,23 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         // of a turn already spent, like `peerActed`'s, spends nothing.
         case 'strikeResolved': {
             const hits = body.strikes.flatMap(strike => strike.hits);
-            const hit = trackSupport(applyHitsHp(next, hits), body.peerId, hits);
+            // The regular-only ledger reads the HP from before these hits.
+            const hit = trackSupport(
+                applyHitsHp(trackRegularOnly(next, hits, body.regular === true), hits),
+                body.peerId,
+                hits,
+            );
             return body.followUp ? hit : spendAction(hit, body.peerId, body.spd);
         }
 
         case 'itemUsed': {
             const hits = body.hits ?? [];
-            return spendAction(trackSupport(applyHitsHp(next, hits), body.peerId, hits), body.peerId, body.spd);
+            // An item is never a regular attack: what it hurt pays in full.
+            return spendAction(
+                trackSupport(applyHitsHp(trackRegularOnly(next, hits, false), hits), body.peerId, hits),
+                body.peerId,
+                body.spd,
+            );
         }
 
         // A supportive item thrown at a teammate (a berry, a heal seed, doc
@@ -1557,6 +1661,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     ...(next.enemyParticipants ?? {}),
                     [body.enemyId]: participants,
                 },
+                // The host's verdict freezes too. A host that sends none (an
+                // older build) is read as "pays in full".
+                enemyRegularOnly: {
+                    ...(next.enemyRegularOnly ?? {}),
+                    [body.enemyId]: body.regularOnly === true ? 0 : MIXED_DAMAGE,
+                },
             };
         }
         case 'missionCompleted': {
@@ -1579,10 +1689,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                       ? { ...body.at }
                       : prev?.pos ?? { x: -1, y: -1 };
             // A step of the enemy's own can close the range — the pairs it
-            // just came near join its fight (EXP participation).
+            // just came near join its fight (EXP participation). Its swing
+            // at another enemy (confusion, a spread move) is not a regular
+            // attack of the team's: whatever it hurt pays in full.
             return trackParticipation(
                 {
-                    ...next,
+                    ...trackRegularOnly(next, body.hits ?? [], false),
                     enemies: {
                         ...(next.enemies ?? {}),
                         [body.enemyId]: {
@@ -1599,8 +1711,23 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
         case 'enemyHpSet': {
             const prev = (next.enemies ?? {})[body.enemyId];
+            // On a host-combat floor a strike's HP rides its own event, so an
+            // `enemyHpSet` that takes HP off is damage from something else (a
+            // tick, a trap, the weather, a legacy report): no longer
+            // regular-only. A heal, or a first report, changes nothing.
+            const hurt =
+                prev !== undefined && prev.hp >= 0 && body.hp < prev.hp &&
+                !next.defeatedEnemies.includes(body.enemyId);
             return {
                 ...next,
+                ...(hurt
+                    ? {
+                          enemyRegularOnly: {
+                              ...(next.enemyRegularOnly ?? {}),
+                              [body.enemyId]: MIXED_DAMAGE,
+                          },
+                      }
+                    : {}),
                 enemies: {
                     ...(next.enemies ?? {}),
                     [body.enemyId]: {
@@ -2030,6 +2157,8 @@ export function floorStateHash(
         mix(r.at.x);
         mix(r.at.y);
     }
+    // `enemyRegularOnly` is left out for the same reason, and its paying
+    // half (the frozen verdict) rides `enemyDefeated.regularOnly`.
     // `enemyParticipants` is deliberately absent: the live half of that
     // ledger is accumulated against locally-seeded enemy positions, so two
     // honest clients can hold it a tick apart and a mismatch here would

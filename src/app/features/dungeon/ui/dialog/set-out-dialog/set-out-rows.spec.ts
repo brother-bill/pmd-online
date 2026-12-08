@@ -145,7 +145,7 @@ describe('set out rows', () => {
     });
 
     it('Events: dated events, then Trials and the raid, each with its type; the chips narrow it', () => {
-        const event = { def: GATE_EVENTS[0], params: { day: 2, total: 7 } };
+        const event = { def: GATE_EVENTS[0], blurbKey: GATE_EVENTS[0].blurbKey, params: { day: 2, total: 7 } };
         const ctx = context({ events: [event], rows: { ...context().rows, isUnlocked: () => true } });
         const items = eventItems(ctx);
         expect(items.map(entry => entry.eventKind)).toEqual(['event', 'trials', 'raid']);

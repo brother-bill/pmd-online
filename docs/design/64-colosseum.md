@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` since Normal and Fighting moves into a Ghost are halved and fixed damage reads no type, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` since stat stages are on EoS's offensive table and Huge Power is EoS's roll, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,17 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `f69027f0` today. Explorers of Sky's type immunities (2026-12-06,
+- It is `8355b65e` today. Stat stages on Explorers of Sky's offensive table
+  and Huge Power as EoS's roll (2026-12-07, #5821, doc 01 row 12) moved it
+  from `f69027f0`: an Attack stage is EoS's offensive table (+10 ×1.85, was
+  ×2.25), a Defense stage the same table read from the other end (−10 lets a
+  hit through at ×1.85, was ×4; +10 halves it), and Huge Power and Pure Power
+  are ×1.5 on a third of physical hits instead of ×2 on every one. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  8355b65e: 118 rows, 88064 sims, 321 candidates"; exhibition cards 99.6%
+  repeat-free, army cards 100%, 49 minutes on three shards), and
+  `bank.vf69027f0.json` is gone. §9.5's curve was not re-measured on it.
+- It was `f69027f0` before that. Explorers of Sky's type immunities (2026-12-06,
   #5647, owner's Option A) moved it from `ecd95fd8`: a Normal or Fighting
   move into a Ghost is half damage ("It had little effect") where it did
   nothing, every other main-series immunity but Ghost on Normal and

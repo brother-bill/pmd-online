@@ -5,7 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 import { DungeonScene } from '../scenes/dungeon.scene';
-import { MEGA_HINT_KEYS, megaFloorHint, type MegaHintKind, type MegaHintLeader } from './mega-floor-hint';
+import {
+    MEGA_HINT_KEYS,
+    megaFloorHint,
+    megaHoldHint,
+    megaHoldHintForEntry,
+    megaHoldLogLine,
+    megaHoldTownLine,
+    type MegaHintKind,
+    type MegaHintLeader,
+} from './mega-floor-hint';
 import { toneOf } from '../../../shared/lib/log-tone/log-tone';
 import { logLineSpoken } from '../ui/hud/hud-focus';
 import { READ_LOG_ALOUD_DEFAULT } from '../../../core/services/ui-settings/ui-settings.service';
@@ -117,6 +126,76 @@ describe('megaFloorHint', () => {
             expect(logLineSpoken(line, toneOf(line), 'off')).toBe(false);
         }
     });
+});
+
+/**
+ * The hint when a stone is GIVEN (Discord, 2026-12-04 and 12-06: "holding
+ * the Mega Stone does nothing"): in the dungeon log on a give, and after the
+ * "now holding" line in town.
+ */
+describe('megaHoldHint', () => {
+    it('a stone its holder can use: fits, naming the stone and its species', () => {
+        expect(megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')).toEqual({
+            kind: 'fits',
+            stone: 'Sceptilite',
+            species: 'Sceptile',
+        });
+    });
+
+    it('another species\' stone: whose it is', () => {
+        expect(megaHoldHint({ speciesName: 'Grovyle' }, 'sceptilite')?.kind).toBe('other-species');
+        expect(megaHoldHint({ speciesName: 'Blastoise' }, 'charizardite_y')).toEqual({
+            kind: 'other-species',
+            stone: 'Charizardite Y',
+            species: 'Charizard',
+        });
+    });
+
+    it('nothing for an item that is not a stone', () => {
+        expect(megaHoldHint({ speciesName: 'Sceptile' }, 'power_band')).toBeNull();
+        expect(megaHoldHint({ speciesName: 'Sceptile' }, null)).toBeNull();
+        expect(megaHoldHintForEntry(undefined, 'sceptilite')).toBeNull();
+    });
+
+    it('reads a roster entry by its species', () => {
+        expect(megaHoldHintForEntry({ species: 'Sceptile', moves: [] }, 'sceptilite')?.kind).toBe('fits');
+    });
+
+    it('in the dungeon log: the leader hears the ready hint, a teammate is told to lead', () => {
+        const fits = megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')!;
+        expect(megaHoldLogLine(fits, { name: 'Sceptile', isLeader: true })).toEqual({
+            key: MEGA_HINT_KEYS.ready,
+            params: { name: 'Sceptile' },
+        });
+        expect(megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false })).toEqual({
+            key: 'dungeon.log.item.mega-not-leader',
+            params: { name: 'Sceptile', stone: 'Sceptilite' },
+        });
+        const other = megaHoldHint({ speciesName: 'Grovyle' }, 'sceptilite')!;
+        expect(megaHoldLogLine(other, { name: 'Grovyle', isLeader: true })).toEqual({
+            key: MEGA_HINT_KEYS['wrong-stone'],
+            params: { name: 'Grovyle', stone: 'Sceptilite', species: 'Sceptile' },
+        });
+    });
+
+    for (const lang of ['en', 'es', 'ja']) {
+        it(`${lang}: every hold line is written and names what it is about`, () => {
+            const p = pack(lang);
+            const row = String(node(p, 'dungeon.hud.buffer.kind.mega'));
+            const fits = megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')!;
+            const other = megaHoldHint({ speciesName: 'Grovyle' }, 'sceptilite')!;
+            const town = render(p, megaHoldTownLine(fits, 'Sceptile'));
+            expect(town).toContain('Sceptile');
+            expect(town).toContain(row);
+            const townOther = render(p, megaHoldTownLine(other, 'Grovyle'));
+            for (const word of ['Sceptilite', 'Sceptile']) expect(townOther).toContain(word);
+            const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false }));
+            for (const word of ['Sceptile', 'Sceptilite']) expect(teammate).toContain(word);
+            for (const text of [town, townOther, teammate]) {
+                expect(text).not.toMatch(/\{\{|undefined/);
+            }
+        });
+    }
 });
 
 describe('the scene gives it at most once of each kind per run', () => {

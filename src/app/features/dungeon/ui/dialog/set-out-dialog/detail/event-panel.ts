@@ -1,7 +1,7 @@
 import { RAID_FLOORS, gameWeekKey, nextGameDayRollover, raidForWeekKey, type RaidWeek } from '@singularity/pmd-contracts';
 import { nextGameWeekRollover } from '../../../../../../shared/lib/time/game-week';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
-import type { JirachiWait } from '../../../../../story/lib/jirachi-week';
+import { JIRACHI_FESTIVAL_DAY, type JirachiWait } from '../../../../../story/lib/jirachi-week';
 
 /**
  * The selected event, explained (owner playtest 2026-11-21: "as a new
@@ -21,7 +21,7 @@ export const EVENTS_WIKI_SECTION = 'events';
 
 /** One countdown: what it counts to, how long, and when that is on the player's clock. */
 export interface EventPanelTimer {
-    readonly key: 'next-day' | 'last-day' | 'raid-rotates';
+    readonly key: 'next-day' | 'raid-rotates';
     readonly label: string;
     /** "2d 5h 12m". */
     readonly value: string;
@@ -29,6 +29,8 @@ export interface EventPanelTimer {
     readonly at: string;
     /** The same instant for `<time datetime>`. */
     readonly iso: string;
+    /** A line under the countdown when something else can beat it (a full clear), or null. */
+    readonly note: string | null;
 }
 
 export interface EventPanel {
@@ -92,6 +94,7 @@ function timer(t: GateTranslate, clock: EventPanelClock, key: EventPanelTimer['k
         value: formatCountdown(t, at.getTime() - clock.now.getTime()),
         at: formatLocalTime(clock, at),
         iso: at.toISOString(),
+        note: null,
     };
 }
 
@@ -177,6 +180,12 @@ export interface JirachiPanelInput {
     readonly length: number;
     /** Why the next day is not playing now (`jirachiWeekState`), null when it is due. */
     readonly waiting: JirachiWait | null;
+    /**
+     * A full dungeon clear would bring the next day forward
+     * (`JirachiWeekState.clearBringsForward`): never for the Lantern
+     * Festival, which keeps the game day.
+     */
+    readonly clearBringsForward: boolean;
     /** Sky Tower's story is done (day 7 needs it). */
     readonly skyTowerDone: boolean;
 }
@@ -184,23 +193,18 @@ export interface JirachiPanelInput {
 /** Where each day's scene is found (doc 68 §2.6): the square, day 4 the Landing, day 7 Wish Cave. */
 function dayPlace(t: GateTranslate, day: number, length: number): string {
     if (day === length) return t('set_out.event_panel.jirachi.place_cave');
-    if (day === 4) return t('set_out.event_panel.jirachi.place_landing');
+    if (day === JIRACHI_FESTIVAL_DAY) return t('set_out.event_panel.jirachi.place_landing');
     return t('set_out.event_panel.jirachi.place_square');
 }
 
-/** `count` game-day rollovers on from `from` (0 is `from` itself). */
-function rolloversAfter(from: Date, count: number): Date {
-    let at = from;
-    for (let i = 0; i < count; i++) at = nextGameDayRollover(at);
-    return at;
-}
-
 /**
- * Jirachi's Week: which day it is, when the next day's scene comes (the
- * next 02:00 New York, the game day every daily system uses), and the
- * earliest the week can end, which is one more game day per scene still
- * to play. Days never skip and never expire, so the end is "at the
- * earliest": a player who is away simply finds the next day waiting.
+ * Jirachi's Week: which day it is, and when the next day's scene comes:
+ * the next 02:00 New York (the game day every daily system uses), or
+ * sooner after a full dungeon clear on every day but the Lantern Festival
+ * (#5705). No countdown to the last day: with clears able to bring days
+ * forward, the calendar's "at the earliest" overstated the wait, and days
+ * never skip or expire, so a player who is away simply finds the next day
+ * waiting.
  */
 export function jirachiEventPanel(input: JirachiPanelInput): EventPanel {
     const { t, clock, length } = input;
@@ -209,21 +213,13 @@ export function jirachiEventPanel(input: JirachiPanelInput): EventPanel {
     const remaining = length - played;
     const timers: EventPanelTimer[] = [];
     const notes: string[] = [];
-    // The game day the next scene can play on: today when it is due, tomorrow when today's has played.
-    const firstRollovers = input.waiting === 'tomorrow' ? 1 : 0;
-    // Only a day that is due or due tomorrow has a time; Sky Tower (or a week
-    // not read yet) has none that would come true.
-    const counting = input.waiting === null || input.waiting === 'tomorrow';
+    // Only a day due tomorrow has a time; Sky Tower (or a week not read yet)
+    // has none that would come true.
     if (input.waiting === 'tomorrow') {
-        timers.push(timer(t, clock, 'next-day', t('set_out.event_panel.jirachi.next_day', { day: next }), rolloversAfter(clock.now, 1)));
+        const nextDay = timer(t, clock, 'next-day', t('set_out.event_panel.jirachi.next_day', { day: next }), nextGameDayRollover(clock.now));
+        timers.push(input.clearBringsForward ? { ...nextDay, note: t('set_out.event_panel.jirachi.next_day_clear') } : nextDay);
     } else if (input.waiting === null) {
         notes.push(t('set_out.event_panel.jirachi.ready', { day: next, place: dayPlace(t, next, length) }));
-    }
-    // The last day (day 7) opens `remaining - 1` game days after the next
-    // one; when the next one IS the last, its own countdown already says so.
-    const lastRollovers = firstRollovers + remaining - 1;
-    if (counting && lastRollovers > firstRollovers) {
-        timers.push(timer(t, clock, 'last-day', t('set_out.event_panel.jirachi.last_day', { day: length }), rolloversAfter(clock.now, lastRollovers)));
     }
     if (!input.skyTowerDone) notes.push(t('set_out.event_panel.jirachi.sky_tower', { day: length }));
     const name = t('set_out.event.jirachi-week.title');
@@ -235,7 +231,7 @@ export function jirachiEventPanel(input: JirachiPanelInput): EventPanel {
         next: null,
         paragraphs: [
             t('set_out.event_panel.jirachi.what'),
-            t('set_out.event_panel.jirachi.why', { total: length }),
+            t('set_out.event_panel.jirachi.why', { total: length, festival: JIRACHI_FESTIVAL_DAY }),
             t('set_out.event_panel.jirachi.reward'),
             t('set_out.event_panel.jirachi.end'),
         ],

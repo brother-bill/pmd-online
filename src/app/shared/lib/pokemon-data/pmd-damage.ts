@@ -20,7 +20,7 @@ import { getBaseDamage, getStabMod } from '@smogon/calc/dist/mechanics/util.js';
 import { BALANCE } from '../../config/balance.config';
 
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
-import { stageToMultiplier } from './pmd-types';
+import { defenseStageMultiplier, offenseStageMultiplier } from './pmd-types';
 import { isHalvedImmunity, toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
@@ -62,7 +62,7 @@ export function calculatePMDDamage(
 /** A PMD multiplier the formula applied after the type swap, by name. */
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
-    | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin'
+    | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
     | 'attack-bonus' | 'defense-bonus' | 'move-rule';
 
@@ -87,7 +87,8 @@ export interface PMDDamageTrace {
     /**
      * Which stat attacked and which defended, and their values (abilities
      * and items included). Stat stages are NOT in these: they are the
-     * `attack-stage` / `defense-stage` modifiers, on the EoS table.
+     * `attack-stage` / `defense-stage` modifiers, on EoS's offensive table
+     * and its mirror (`offenseStageMultiplier`, `defenseStageMultiplier`).
      */
     attackStat?: 'atk' | 'spa' | 'def';
     attack?: number;
@@ -178,26 +179,16 @@ function computePMDDamage(
     const attackerHas = (id: string) => attackerAbilities.some(a => normalizeAbility(a) === id);
     const defenderHas = (id: string) => defenderAbilities.some(a => normalizeAbility(a) === id);
 
-    // A side whose abilities the caller named holds exactly the calc's share
-    // of them, which can be none: an undefined ability makes the calc's
-    // Pokemon fall back to the species' first one, which put a Shedinja's
-    // Wonder Guard back in the calc after it was kept out (it zeroed the
-    // typeless regular attack, which then dealt 1).
-    const named = (list: readonly string[] | undefined, single: string | undefined) =>
-        list !== undefined || single !== undefined;
-    const heldByCalc = (abilities: readonly string[], isNamed: boolean, side: 'attacker' | 'defender') =>
-        calcAbility(calcAbilityOf(abilities, side) ?? (isNamed ? NO_CALC_ABILITY : undefined));
-
     const attacker = new Pokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
-        ability: heldByCalc(attackerAbilities, named(context.attackerAbilities, context.attackerAbility), 'attacker'),
+        ability: calcAbility(calcAbilityFor(attackerAbilities, 'attacker', context.attackerAbilities, context.attackerAbility)),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
     });
 
     const defender = new Pokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: heldByCalc(defenderAbilities, named(context.defenderAbilities, context.defenderAbility), 'defender'),
+        ability: calcAbility(calcAbilityFor(defenderAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
     });
@@ -474,6 +465,18 @@ function computePMDDamage(
         penalizedDamage *= GUTS_MULTIPLIER;
         traced('guts', GUTS_MULTIPLIER);
     }
+    // Huge Power and Pure Power, Explorers of Sky's rule (`CalcDamage`):
+    // a physical hit's Attack ×1.5 when the 33-in-100 roll lands, which the
+    // resolver draws (`powerAbilityFired`). Not the calc's main-series ×2 on
+    // every hit, which is why the calc never holds either (`APPLIED_HERE`).
+    if (
+        isPhysical &&
+        context.powerAbilityFired === true &&
+        (attackerHas('hugepower') || attackerHas('purepower'))
+    ) {
+        penalizedDamage *= ABILITY_TUNING.hugePowerScalar;
+        traced('huge-power', ABILITY_TUNING.hugePowerScalar);
+    }
     if (
         isPhysical &&
         context.defenderHasStatus &&
@@ -538,8 +541,15 @@ function computePMDDamage(
         traced('plus-minus', context.pairSpecialScalar ?? 1);
     }
 
-    // 5c. Stat stages, on the EoS table (`stageToMultiplier`: +10 is ×2.25,
-    // −10 is ×0.25), the same numbers the status panel and the wiki show.
+    // 5c. Stat stages, on Explorers of Sky's offensive table: the attacking
+    // stage read straight (`offenseStageMultiplier`: +10 is ×1.85, −10 ×0.5)
+    // and the defending stage read from the other end
+    // (`defenseStageMultiplier`: −10 lets a hit through at ×1.85, +10
+    // halves it), the same numbers the status panel and the wiki show. So
+    // the most stages can do to one hit, a +10 attacker into a −10
+    // defender, is ×3.4 (EoS's own formula gives ×2.4–3.9 on the match-ups
+    // measured, more only where the defending stat dwarfs the attacking
+    // one), where the table before 2026-12-07 gave ×9 (×2.25 ÷ 0.25).
     // The calc is built with NO boosts, so its mainline table (+6 is ×4)
     // never touches the damage; the two stages are folded in here as a
     // ratio instead, which scales the damage by exactly the table's factor.
@@ -738,7 +748,7 @@ function abilityList(list: readonly string[] | undefined, single: string | undef
  */
 const APPLIED_HERE: ReadonlySet<string> = new Set([
     'blaze', 'torrent', 'overgrow', 'swarm', 'guts', 'marvelscale', 'intimidate',
-    'scrappy', 'unaware', 'plus', 'minus',
+    'scrappy', 'unaware', 'plus', 'minus', 'hugepower', 'purepower',
     // EoS's numbers differ from the calc's own rule for these, so the calc
     // must never hold one (it would stack its rule under this file's).
     'ironfist', 'reckless', 'sniper', 'dryskin', 'normalize',
@@ -748,14 +758,6 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // attack included, so Shedinja took 1 from it (owner report, 2026-12-07).
     'wonderguard',
 ]);
-
-/**
- * What the calc's Pokemon holds when none of a body's abilities is the
- * calc's: a name no ability has, so every one of the calc's ability checks
- * (`hasAbility`, by name) is false, where an undefined ability would be the
- * species' first.
- */
-const NO_CALC_ABILITY = 'No Ability';
 
 /**
  * The calc abilities that act on ONE side of a hit only: the holder's own
@@ -778,9 +780,12 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
  * the calc applies, else the first this file does not apply, else none.
  *
  * A body has two abilities at once, the calc's Pokemon one, so the side
- * decides which: Azumarill is Thick Fat and Huge Power, and the first in
- * slot order alone handed its attacks Thick Fat, so Huge Power never
- * doubled anything (player report, 2026-12-05). Two calc abilities on the
+ * decides which: the first in slot order alone handed an Azumarill's
+ * attacks Thick Fat over Huge Power (player report, 2026-12-05). Huge Power
+ * and Pure Power have since left the calc (`APPLIED_HERE`: Explorers of
+ * Sky's 33% roll at ×1.5, applied by hand off the whole list), so their
+ * rows below are never consulted; the side rule still decides between any
+ * other calc pair. Two calc abilities on the
  * SAME side still lose the second (Porygon-Z's Download behind
  * Adaptability, Bronzong's Heatproof behind Levitate);
  * `pmd-damage-abilities.spec.ts` lists every such species.
@@ -801,6 +806,29 @@ export function calcAbilityOf(
 export function calcAbilityActsOn(name: string, side: 'attacker' | 'defender'): boolean {
     return (CALC_ABILITY_SIDE[normalizeAbility(name)] ?? side) === side;
 }
+
+/**
+ * What the calc's Pokemon holds: `calcAbilityOf` the side's abilities, and
+ * when none is the calc's, the dex's effect-free "No Ability". Left empty,
+ * @smogon/calc fills in the species' FIRST ability (`options.ability ||
+ * species.abilities[0]`), so a Mega Mawile (Huge Power alone) would have
+ * hit with the main series' ×2 on top of the rule above, and a Gastro
+ * Acid'd Wooloo kept Fluffy (doc 01, row 15). A caller that names no
+ * abilities at all still gets the calc's species default.
+ */
+function calcAbilityFor(
+    abilities: readonly string[],
+    side: 'attacker' | 'defender',
+    list: readonly string[] | undefined,
+    single: string | undefined,
+): string | undefined {
+    const held = calcAbilityOf(abilities, side);
+    if (held !== undefined) return held;
+    return list !== undefined || single !== undefined ? NO_ABILITY : undefined;
+}
+
+/** The dex's ability with no effect, which the calc holds as a real name. */
+const NO_ABILITY = 'No Ability';
 
 /** An ability whose damage effect only @smogon/calc applies. */
 export function isCalcAbility(name: string): boolean {
@@ -830,8 +858,10 @@ function generatePMDRolls(baseDamage: number): number[] {
 }
 
 /**
- * The attacker's and the defender's stat-stage multipliers for one hit, off
- * the EoS table (`stageToMultiplier`, stages 0–20 with 10 neutral). Which
+ * The attacker's and the defender's stat-stage multipliers for one hit:
+ * EoS's offensive table for the attacking stage, its mirror for the
+ * defending one (`offenseStageMultiplier`, `defenseStageMultiplier`, stages
+ * 0–20 with 10 neutral; the hit is divided by the defending one). Which
  * stage counts, and when one is ignored, is what the main-series calculator
  * decided while it was handed the stages (before 2026-12-03, as mainline
  * boosts), kept rule for rule:
@@ -874,7 +904,7 @@ function pmdStageFactors(
     if (critical || resolved.ignoreDefenseBoosts) defenseStage = Math.min(neutral, defenseStage);
     if (move.ignoreDefensive || attackerUnaware) defenseStage = neutral;
 
-    return { attack: stageToMultiplier(attackStage), defense: stageToMultiplier(defenseStage) };
+    return { attack: offenseStageMultiplier(attackStage), defense: defenseStageMultiplier(defenseStage) };
 }
 
 function getEffectivenessLabel(eff: number): string {

@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 13;
+const PINNED_GENERATOR_VERSION = 14;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -90,8 +90,12 @@ const PINNED: Record<string, number> = {
     // FLOOR_LOOT_POOL (477 → 487 entries), so floor item draws remapped.
     // Only `items` moved: Surrounded Sea and Sky Tower; Tiny Woods' draws
     // stayed inside their runs.
+    // v14 (owner 2026-12-06): the Huge Apple and the Stamina Band joined
+    // FLOOR_LOOT_POOL (pool 487 → 491) and the Golden Apple
+    // BURIED_LOOT_TABLE (202 → 203). On top of v13's pool, Surrounded Sea's
+    // item draws remapped (its hash moved); the other two stayed in their runs.
     'tiny-woods@3#123456789': 2823092979,
-    'surrounded-sea@1#-42': 1101955064,
+    'surrounded-sea@1#-42': 502634378,
     'sky-tower@5#1592594996': 2356151013,
 };
 
