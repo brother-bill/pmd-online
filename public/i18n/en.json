@@ -12614,10 +12614,12 @@
                 "loading": "Loading…",
                 "slow": "The connection is slow. Still loading…",
                 "offline": "No connection. Waiting for it to come back…",
-                "stalled": "This is taking too long."
+                "stalled": "This is taking too long.",
+                "stopped": "The game stopped responding. Reload to keep playing."
             },
             "retry": "Try again",
             "exit": "Main menu",
+            "reload": "Reload",
             "progress": "Loading progress"
         },
         "keeper": {

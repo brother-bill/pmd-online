@@ -358,7 +358,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
     'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
-    'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
+    'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled', 'stopped'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),
     'story.party.tactics.*.hint': one(ALLY_TACTICS),
     'story.party.switch.refuse.*': one(
