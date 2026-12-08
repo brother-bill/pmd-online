@@ -7,9 +7,11 @@ import {
     type OnInit,
     afterNextRender,
     computed,
+    effect,
     inject,
     input,
     output,
+    untracked,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
@@ -531,6 +533,38 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
 
     /** Public: the cue reads it, and so does every adopter's own hint row. */
     readonly inputDevice = inject(InputDeviceService);
+
+    /**
+     * Wrap and scroll put the ONE tablist in two different places (straight
+     * in the row, or inside ngx-ui's scroll strip), so a switch between them
+     * rebuilds every tab, and a focused tab goes with it. Settings starts as
+     * a rail and becomes a phone's strip once its frame is measured, which
+     * is just after the CDK's autofocus put focus on the Account tab: focus
+     * fell to <body>, and the pad and the arrows had nothing to walk from
+     * (nightly e2e, 2026-12-08). When focus was in the strip before the
+     * switch, the selected tab takes it back after the rebuild. A view
+     * effect runs before this view's template is refreshed, so focus is
+     * read off the old tabs.
+     */
+    constructor() {
+        this.keepFocusAcrossShape();
+    }
+
+    private keepFocusAcrossShape(): void {
+        let shape: boolean | undefined;
+        effect(() => {
+            const scrolls = this.scrolls();
+            const changed = shape !== undefined && shape !== scrolls;
+            shape = scrolls;
+            if (!changed || !untracked(() => this.holdsFocus())) return;
+            afterNextRender(
+                () => {
+                    if (!this.holdsFocus()) this.focusSelectedTab();
+                },
+                { injector: this.injector },
+            );
+        });
+    }
 
     private readonly seq = ++stripSeq;
     protected readonly hintId = `pmd-tabs-${this.seq}-hint`;
