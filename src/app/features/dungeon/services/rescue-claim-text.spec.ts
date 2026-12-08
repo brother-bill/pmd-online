@@ -1,0 +1,34 @@
+import { posterClaimText, rescuerClaimText } from './rescue-claim-text';
+
+/** Renders the key and its params, so a test reads which line was chosen. */
+const t = (key: string, params?: Record<string, string | null | undefined>) =>
+    `${key}${params ? JSON.stringify(Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))) : ''}`;
+
+describe('a claimed rescue, read from the server fields', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const waiting = { claimedByName: 'Bree', claimExpiresAt: '2026-12-08T12:18:00Z', startedAt: null };
+    const started = { claimedByName: 'Bree', claimExpiresAt: '2026-12-08T17:59:00Z', startedAt: '2026-12-08T11:59:00Z' };
+
+    it('tells the poster who they are waiting on and how long the claim has to set out', () => {
+        expect(posterClaimText(waiting, now, t)).toBe('story.rescue.waiting-set-out{"name":"Bree"} · story.rescue.time-left{"time":"18m"}');
+        expect(posterClaimText({ ...waiting, claimedByName: null }, now, t))
+            .toBe('story.rescue.waiting-set-out-unnamed{} · story.rescue.time-left{"time":"18m"}');
+    });
+
+    it('tells the poster their rescuer is on the way once the server stamps startedAt', () => {
+        expect(posterClaimText(started, now, t)).toBe('story.rescue.on-the-way{"name":"Bree"}');
+        expect(posterClaimText({ ...started, claimedByName: undefined }, now, t)).toBe('story.rescue.on-the-way-unnamed{}');
+    });
+
+    it('tells the rescuer how long they have to enter, then how long the claim lasts', () => {
+        expect(rescuerClaimText(waiting, now, t)).toBe('story.rescue.set-out-within{"time":"18m"}');
+        expect(rescuerClaimText(started, now, t)).toBe('story.rescue.you-on-the-way · story.rescue.time-left{"time":"5h 59m"}');
+    });
+
+    it('never invents a deadline: a passed one asks for a refresh, a missing one says so', () => {
+        const passed = { ...waiting, claimExpiresAt: '2026-12-08T11:00:00Z' };
+        expect(posterClaimText(passed, now, t)).toContain('story.rescue.revalidate');
+        expect(rescuerClaimText(passed, now, t)).toBe('story.rescue.revalidate{"time":"0m"}');
+        expect(rescuerClaimText({ ...waiting, claimExpiresAt: null }, now, t)).toBe('story.rescue.time-unavailable{}');
+    });
+});

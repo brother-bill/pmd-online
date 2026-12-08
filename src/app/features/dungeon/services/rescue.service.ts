@@ -74,12 +74,47 @@ export type RescuePostResult =
 
 /**
  * Claiming a job. `gone` is the server's word that this caller cannot have
- * it (not open any more, beyond their unlocks, no such job); `unavailable`
- * is offline, signed out, throttled or a server fault, worth trying again.
+ * it (not open any more, beyond their unlocks, no such job); `barred` on it
+ * is api-time's `claim-barred`: the caller gave this SOS up before
+ * (`drop`), and its last claimer may never take it again. `unavailable` is
+ * offline, signed out, throttled or a server fault, worth trying again.
  */
 export type RescueClaimResult =
     | { kind: 'claimed'; job: RescueJob }
-    | { kind: 'gone' }
+    | { kind: 'gone'; barred?: true }
+    | { kind: 'unavailable' };
+
+/**
+ * Setting out on a claimed rescue (`POST /pmd/rescues/:id/start`).
+ * `unsupported` is a 404: an api-time without the route yet (or no such
+ * job). Nothing waits on any of these: the run goes on whatever the answer.
+ */
+export type RescueStartResult =
+    | { kind: 'started'; job: RescueJob }
+    | { kind: 'refused'; code: 'rescue-withdrawn' | 'claim-expired' | null }
+    | { kind: 'unsupported' }
+    | { kind: 'unavailable' };
+
+/**
+ * The rescuer giving up a claim (`POST /pmd/rescues/:id/drop`). `dropped`
+ * puts the SOS back on the board and bars the caller from it; `claim-expired`
+ * is the server's word that the caller held no live claim to give up.
+ */
+export type RescueDropResult =
+    | { kind: 'dropped'; job: RescueJob }
+    | { kind: 'claim-expired' }
+    | { kind: 'unavailable' };
+
+/**
+ * The poster releasing their SOS's claimer (`POST /pmd/rescues/:id/release`).
+ * `too-soon` is the 409 `release-too-soon`: the claimer set out too recently
+ * and nothing changed (the row's `releasableAt` says when it opens).
+ * `refused` is a 403 `not-your-job` or a 404.
+ */
+export type RescueReleaseResult =
+    | { kind: 'released'; job: RescueJob }
+    | { kind: 'too-soon' }
+    | { kind: 'refused' }
     | { kind: 'unavailable' };
 
 /**
@@ -289,7 +324,62 @@ export class RescueService {
             RescueJobSchema,
         );
         if (answer?.ok) return answer.data.status === 'claimed' ? { kind: 'claimed', job: answer.data } : { kind: 'unavailable' };
-        if (answer && (answer.status === 400 || answer.status === 403 || answer.status === 404)) return { kind: 'gone' };
+        if (answer && (answer.status === 400 || answer.status === 403 || answer.status === 404)) {
+            return refusalCode(answer.body, ['claim-barred'] as const) ? { kind: 'gone', barred: true } : { kind: 'gone' };
+        }
+        return { kind: 'unavailable' };
+    }
+
+    /**
+     * Tell the server the claimer has set out (entered the SOS dungeon on its
+     * seed). It stamps `startedAt` once and moves `claimExpiresAt` to the
+     * claim's cap; a replay is harmless. Fire and forget: a 404 is an
+     * api-time without the route yet, and nothing here blocks the run.
+     */
+    async start(jobId: number): Promise<RescueStartResult> {
+        const answer = await this.call(
+            pmdRouteSend(this.http, pmdRescue.pmdStartRescue, { params: { id: String(jobId) } }),
+            RescueJobSchema,
+        );
+        if (answer?.ok) return { kind: 'started', job: answer.data };
+        if (!answer || answer.refusal === 'malformed') return { kind: 'unavailable' };
+        if (answer.status === 404) return { kind: 'unsupported' };
+        if (answer.status === 400) {
+            return { kind: 'refused', code: refusalCode(answer.body, ['rescue-withdrawn', 'claim-expired'] as const) };
+        }
+        return { kind: 'unavailable' };
+    }
+
+    /**
+     * Give up a rescue I claimed: the SOS goes back on the board with no
+     * penalty, and I become its barred last claimer (`claim-barred`).
+     */
+    async drop(jobId: number): Promise<RescueDropResult> {
+        const answer = await this.call(
+            pmdRouteSend(this.http, pmdRescue.pmdDropRescue, { params: { id: String(jobId) } }),
+            RescueJobSchema,
+        );
+        if (answer?.ok) return { kind: 'dropped', job: answer.data };
+        if (answer && answer.refusal !== 'malformed' && answer.status === 400 &&
+            refusalCode(answer.body, ['claim-expired'] as const)) {
+            return { kind: 'claim-expired' };
+        }
+        return { kind: 'unavailable' };
+    }
+
+    /**
+     * Release the player who claimed my SOS: back on the board, and never
+     * the collapse penalty (Withdraw, `cancel`, is the one that applies it).
+     */
+    async release(jobId: number): Promise<RescueReleaseResult> {
+        const answer = await this.call(
+            pmdRouteSend(this.http, pmdRescue.pmdReleaseRescue, { params: { id: String(jobId) } }),
+            RescueJobSchema,
+        );
+        if (answer?.ok) return { kind: 'released', job: answer.data };
+        if (!answer || answer.refusal === 'malformed') return { kind: 'unavailable' };
+        if (answer.status === 409 && refusalCode(answer.body, ['release-too-soon'] as const)) return { kind: 'too-soon' };
+        if (answer.status === 403 || answer.status === 404) return { kind: 'refused' };
         return { kind: 'unavailable' };
     }
 
