@@ -1,6 +1,5 @@
 import { pmdXpForLevel } from '@singularity/pmd-contracts';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
-import type { DatabaseCollections, PmdRunState } from './database.service';
 
 /**
  * Saves holding a Pokémon above `MAX_LEVEL` (Discord report, relayed by the
@@ -67,12 +66,29 @@ export function cappedPitParty<T extends { level: number; xp: number }>(party: r
     return party.map(copy => (overLevelCap(copy.level) ? { ...copy, ...levelCapPatch() } : copy));
 }
 
+/** A stored document, as far as the repair reads and writes it. */
+interface LevelCapDoc<T> {
+    toJSON(): T;
+    incrementalPatch(patch: Partial<T>): Promise<unknown>;
+}
+
+/** A collection, as far as the repair reads it: every document, once. */
+interface LevelCapCollection<T> {
+    find(): { exec(): Promise<LevelCapDoc<T>[]> };
+}
+
 /**
- * The two collections the repair reads: the roster and the parked runs.
- * A type-only import, so `DatabaseService` (which runs this) is no import
- * cycle at run time.
+ * The two collections the repair reads: the roster and the parked runs,
+ * described by the fields it touches. `DatabaseService` passes its own
+ * `pmdRoster` and `pmdRunState`, which fit this shape; the type is written
+ * here rather than picked from `DatabaseCollections` so this file imports
+ * nothing from `database.service.ts`, which imports it (the type-cycle
+ * ceiling in `scripts/check-import-cycles.mjs`).
  */
-export type LevelCapCollections = Pick<DatabaseCollections, 'pmdRoster' | 'pmdRunState'>;
+export interface LevelCapCollections {
+    readonly pmdRoster: LevelCapCollection<{ level: number; xp: number }>;
+    readonly pmdRunState: LevelCapCollection<{ pitParty?: readonly { level: number; xp: number }[] }>;
+}
 
 /** What one pass mended: roster rows, and Pit copies across the parked runs. */
 export interface LevelCapRepair {
@@ -90,7 +106,7 @@ export async function repairLevelsOverCap(collections: LevelCapCollections): Pro
     }
     let pitCopies = 0;
     for (const doc of await collections.pmdRunState.find().exec()) {
-        const before = (doc.toJSON() as PmdRunState).pitParty;
+        const before = doc.toJSON().pitParty;
         const pitParty = cappedPitParty(before);
         if (!pitParty) continue;
         await doc.incrementalPatch({ pitParty });
