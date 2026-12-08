@@ -168,6 +168,17 @@ describe('TradeLedgerService — escrow (requester, doc 54 §4.2)', () => {
 
         expect(bag(h)).toEqual({ oran_berry: 2 });
     });
+
+    it('a partner row under the same id is refused, and nothing moves', async () => {
+        const partner = row({ role: 'partner', phase: 'committed', out: [['apple', 1]], outTaken: true });
+        const h = setup({ bag: [{ itemId: 'oran_berry', qty: 5 }], trades: [{ ...partner }] });
+
+        await expect(h.ledger.escrow(requesterDraft([['oran_berry', 3]]))).resolves.toBe('escrowRefused');
+
+        expect(bag(h)).toEqual({ oran_berry: 5 });
+        expect(stored(h)).toEqual(partner);
+        expect(h.ledger.pending()).toEqual([]);
+    });
 });
 
 describe('TradeLedgerService — commit (partner, doc 54 §4.2)', () => {
@@ -206,6 +217,26 @@ describe('TradeLedgerService — commit (partner, doc 54 §4.2)', () => {
         await h.ledger.apply({ c: 'grant', grants: [{ id: `trade:${ID}:apple`, itemId: 'apple', qty: 2 }] });
 
         expect(bag(h)).toEqual({ oran_berry: 3, apple: 2 });
+    });
+
+    it('two tabs of one save (Sentry PMD-ONLINE-AV): the requester row is refused, not thrown on, and left as it was', async () => {
+        // The other tab escrowed an apple from this same bag, then sent give.
+        const escrow = row({
+            role: 'requester', phase: 'escrowed', out: [['apple', 1]], in: [['oran_berry', 1]],
+            expectOut: { apple: 0 }, outTaken: true,
+        });
+        const h = setup({ bag: [{ itemId: 'oran_berry', qty: 4 }], trades: [{ ...escrow }] });
+
+        await expect(h.ledger.commit(partnerDraft([['oran_berry', 1]], [['apple', 1]]))).resolves.toBe('commitRefused');
+        await expect(h.ledger.commit(partnerDraft([['oran_berry', 1]], [['apple', 1]]))).resolves.toBe('commitRefused');
+
+        expect(bag(h)).toEqual({ oran_berry: 4 });
+        expect(stored(h)).toEqual(escrow);
+        expect(grantRows(h)).toEqual([]);
+        // The void that refusal answers refunds the escrow: the apple comes back once.
+        await expect(h.ledger.refund(ID)).resolves.toBe(true);
+        expect(bag(h)).toEqual({ oran_berry: 4, apple: 1 });
+        expect(stored(h)).toMatchObject({ role: 'requester', phase: 'refunded', settledAt: NOW });
     });
 });
 
