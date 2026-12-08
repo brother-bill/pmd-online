@@ -111,11 +111,28 @@ export class SaveDatabaseDeletedService {
     private readonly _deletion = signal<SaveDeletion | null>(null);
     /** The deletion seen during the current (or last failed) open, or null. */
     readonly deletion = this._deletion.asReadonly();
+    private heard = SaveDatabaseDeletedService.heardSignal();
 
     /** An open starts: whatever the last one saw is forgotten. */
     beginOpen(): void {
         this.state = 'opening';
         this._deletion.set(null);
+        this.heard = SaveDatabaseDeletedService.heardSignal();
+    }
+
+    /**
+     * Resolves when the current open hears its storage deleted, and never
+     * if it does not. `DatabaseService` gives that open a short grace from
+     * then on, because its queries may never answer.
+     */
+    whenDeleted(): Promise<void> {
+        return this.heard.promise;
+    }
+
+    private static heardSignal(): { promise: Promise<void>; resolve: () => void } {
+        let resolve!: () => void;
+        const promise = new Promise<void>(done => (resolve = done));
+        return { promise, resolve };
     }
 
     /** The open ended, either way. */
@@ -131,6 +148,7 @@ export class SaveDatabaseDeletedService {
     markDeleted(deletion: SaveDeletion): void {
         if (this.state === 'open' || this._deletion() !== null) return;
         this._deletion.set(deletion);
+        this.heard.resolve();
     }
 
     /**
