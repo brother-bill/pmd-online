@@ -30,6 +30,19 @@
  * A live scene losing art it shows is still a bug in whatever freed it, so
  * each one is reported (`onOrphan`) with the texture, the scene and the
  * object's type: that is the lead to the sweep at fault.
+ *
+ * The removal event alone did not hold the floor. PMD-ONLINE-M went on in
+ * Chrome's words ("Cannot read properties of null (reading 'resolution') at
+ * initialize.run", 171 events, 2026-12-07 to -08): `initialize.run` is the
+ * WebGL `TexturerImage.run`, whose first read is `frame.source.resolution`.
+ * Two paths destroy frames without the event: `Texture.destroy()` called on
+ * its own (a `RenderTexture` or `DynamicTexture` going, a baked canvas
+ * freed) only takes its key off the manager (`removeKey`), and
+ * `Texture.remove(frame)` drops one frame. And an object no list holds
+ * (drawn into a dynamic texture, stamped) is never found by a sweep. So the
+ * guard also listens to `removeKey`, and repairs on the draw itself: the
+ * game's one `TexturerImage` node checks each object's frame before it
+ * reads it.
  */
 
 /** Phaser's blank texture (`TextureManager.boot`), what a repaired object shows. */
@@ -40,6 +53,12 @@ const TEXTURE_REMOVED = 'removetexture';
 
 /** `Phaser.Scenes.RUNNING`: a scene the player is looking at. */
 const SCENE_RUNNING = 5;
+
+/** `Phaser.Core.Events.READY`: the renderer has booted (its render nodes exist). */
+const GAME_READY = 'ready';
+
+/** The WebGL render node that resolves an Image's or Sprite's frame (`DefaultImageNodes`, `DefaultStampNodes`). */
+export const IMAGE_TEXTURER_NODE = 'TexturerImage';
 
 /** The slice of a `Phaser.Textures.Frame` that tells a destroyed one. */
 interface FrameLike {
@@ -57,6 +76,11 @@ interface ObjectLike {
     anims?: { stop?: () => unknown } | null;
     setTexture?: (key: string) => unknown;
     setVisible?: (visible: boolean) => unknown;
+}
+
+/** The slice of a game object's scene that says which one it is. */
+interface ObjectSceneLike {
+    scene?: { sys?: { settings?: { key?: string; status?: number } } } | null;
 }
 
 interface SceneLike {
@@ -143,6 +167,69 @@ export function repairOrphanedObjects(scenes: readonly SceneLike[], texture?: st
         for (const object of stepped) visit(object, 0);
     }
     return found;
+}
+
+/** The texture key an object still names after its frames died (`Texture.destroy` keeps `key`). */
+function textureKeyOf(object: ObjectLike): string | undefined {
+    try {
+        const key = object.texture?.key;
+        return typeof key === 'string' && key ? key : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** What one object, repaired outside any sweep, is reported as. */
+function orphanOf(object: ObjectLike & ObjectSceneLike, texture: string | undefined): OrphanedObject {
+    let scene = '';
+    let live = false;
+    try {
+        const settings = object.scene?.sys?.settings;
+        scene = settings?.key ?? '';
+        live = settings?.status === SCENE_RUNNING;
+    } catch { /* a scene torn down under it: nameless */ }
+    return { scene, live, type: object.type ?? 'unknown', ...(texture ? { texture } : {}) };
+}
+
+/** The slice of a WebGL render node this wraps (`RenderNode#run`). */
+interface RenderNodeLike {
+    run?: (drawingContext: unknown, gameObject: unknown, ...rest: unknown[]) => unknown;
+}
+
+/**
+ * Wrap a texturer node's `run` so an object holding a dead frame is
+ * repaired before the node reads `frame.source.resolution`. One that cannot
+ * be re-textured is drawn from `blankFrame` this once rather than throw.
+ * `onRepair` hears each object fixed here, with the texture it had lost.
+ * Returns the release.
+ */
+export function guardTexturerNode(
+    node: RenderNodeLike,
+    onRepair: (orphan: OrphanedObject) => void,
+    blankFrame?: () => unknown,
+): () => void {
+    const original = node.run;
+    if (typeof original !== 'function') return () => undefined;
+    const wrapped: NonNullable<RenderNodeLike['run']> = function (this: unknown, drawingContext, gameObject, ...rest) {
+        const object = gameObject as (ObjectLike & ObjectSceneLike) | null | undefined;
+        if (object && typeof object === 'object' && 'frame' in object && frameIsGone(object.frame)) {
+            // Read before the repair: `setTexture` replaces the texture it names.
+            const orphan = orphanOf(object, textureKeyOf(object));
+            repairOrphanedObject(object);
+            if (frameIsGone(object.frame)) {
+                try {
+                    const blank = blankFrame?.();
+                    if (blank) object.frame = blank as FrameLike;
+                } catch { /* nothing to draw it from: the node throws as it always did */ }
+            }
+            try { onRepair(orphan); } catch { /* a report never stops a draw */ }
+        }
+        return original.call(this, drawingContext, gameObject, ...rest);
+    };
+    node.run = wrapped;
+    return () => {
+        if (node.run === wrapped) node.run = original;
+    };
 }
 
 /** Where an orphaned frame is reported (`CrashReportService.captureDegradation`). */
