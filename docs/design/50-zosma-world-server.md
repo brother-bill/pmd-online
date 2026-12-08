@@ -180,9 +180,11 @@ Dockerfile, and JSON logs.
 - **Ingress:** Cloudflare Tunnel → the cluster's gateway → a route for
   `world.pmd-online.com` → Service `pmd-world:8080`. Cloudflare closes a
   WebSocket that is idle for 100 s, so the server pings every 30 s.
-- **Cost: no new server.** Worst-case egress, with 50 players walking
-  non-stop in one room, is about 1 MB/s (§5.3), well inside the EU node's
-  included traffic.
+- **Cost: no new server.** Measured egress with every player walking in
+  one room is about 190 KB/s at 50 players and 2.9 MB/s at 200 (§5.3). The
+  200 figure held all month would be about 7.5 TB, which is the number to
+  read against the EU node's included traffic; a real town is spread over
+  rooms and mostly standing still.
 
 ### §3.4 How far one process goes
 
@@ -261,19 +263,91 @@ sees whole records and does not change. The "everyone re-broadcasts on
 `onPeerJoin`" behavior costs nothing either, because the server coalesces
 it.
 
-### §5.3 The numbers after the tick (estimates)
+### §5.3 The numbers after the tick (measured 2026-12-08)
 
-With 50 players walking non-stop in one room, a motion delta (`x, y, dir,
-mv`) is about 40 B:
+_Rewritten 2026-12-08 for #5460 step 1 (measure first). The estimates this
+section held (49 × 10 Hz × ~40 B ≈ 20 KB/s per client down, ≈ 1 MB/s out of
+the relay, with 50 players walking non-stop) are replaced by two measured
+tables: the relay's, from its own harness, and one client's, from the crowd
+probe. Both are one run on one box; re-run them rather than trust a row._
 
-- **Per client, down:** 49 × 10 Hz × ~40 B ≈ **20 KB/s**.
-- **Server, out:** ≈ **1 MB/s** in that worst case.
-- **Server, in:** 50 × 20 Hz × ~60 B ≈ 60 KB/s.
+**The crowd.** `apps/pmd-world/scripts/load-sweep.mjs` (#1901): N walkers,
+all in `hub` (the worst case), each walking at the client's 160 px/s between
+random points of the Square with 1–8 s pauses, sending presence as the
+client's pacer does (changed keys at most every 200 ms, a full record every
+3 s, quarter-pixel `x`/`y` and whole-degree `hd`), and a Quick Chat line
+every 15–45 s. A town spread over five rooms and mostly standing still
+costs less than this.
 
-A normal town is spread across five rooms and mostly standing still, so it
-runs well under this. Ticket 2's load script measures the real figures, and
-its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
-50 synthetic walkers.
+**The bars** (#5460's plan): at N = 200 in `hub`, relay tick p99 ≤ 20 ms,
+CPU ≤ 1 core, RSS < 150 MB, no `slowDropped` and ≤ 25 KB/s per client
+(p99); and one client's frame p99 with up to 100 ghosts drawn ≤ 1.25× the
+empty Square's.
+
+#### The relay
+
+`node apps/pmd-world/scripts/load-sweep.mjs --walkers 30,50,100,200`, the
+relay started by the harness with stats every second, 20 s measured per N
+after a 10 s warm-up. Fleet box: 4 cores visible, cgroup CPU quota 4,
+8.0 GiB (cgroup limit), Node 22.
+
+| N | relay CPU % | RSS MB | bytes out/s | tick p50 ms | tick p99 ms | event-loop p99 ms | slowDropped | per client KB/s p50 / p99 | disconnects |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 3.2 | 113.7 | 69.4 KB | 0.36 | 0.93 | 1.01 | 0 | 2.3 / 2.3 | 0 |
+| 50 | 3.6 | 116.5 | 185.5 KB | 0.49 | 1.04 | 1.07 | 0 | 3.8 / 3.8 | 0 |
+| 100 | 6.5 | 122.1 | 780.8 KB | 0.86 | 2.14 | 1.90 | 0 | 7.8 / 7.8 | 0 |
+| 200 | 9.3 | 134.3 | 2933.7 KB | 1.50 | 3.13 | 2.46 | 0 | 14.5 / 14.6 | 0 |
+
+Every relay bar passes at N = 200, most by a wide margin: tick p99 3.1 ms
+against 20, a tenth of a core against one, 14.6 KB/s per client against 25.
+RSS (134 MB against 150) is the closest. Egress grows with N² as the tick
+fans every mover out to everyone in the room, about 2.9 MB/s at 200.
+
+#### One client
+
+`cd e2e && npx playwright test --config=perf.config.ts
+perf/zosma-crowd.spec.ts` (pmd-online, `e2e/perf/`): one guest in the
+Square of the e2e build, joined to a local relay with 200 seats, while the
+same harness fills `hub` in `--url` mode. Each row is an 8 s window, opened
+2 s after the client draws the crowd: frame time from an in-page
+`requestAnimationFrame` sampler, Phaser's fps and `simSecondsPerSecond` from
+`frameStats()`, the ghosts drawn (`worldGhosts()`), the JS heap in use and
+the long tasks (50 ms and over) in the window. N = 200 draws 199: the world's
+200 seats are the client's and 199 walkers', and the 200th opens the next
+world. Renderer: SwiftShader (ANGLE on Vulkan, software), 1280×720, same box.
+
+| N walkers | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | Phaser fps | sim s/s | JS heap MiB | long tasks |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 66.7 | 83.4 | 100.0 | 1.00× | 19 | 1 | 61.3 | 80 |
+| 30 | 30 | 83.3 | 83.4 | 83.4 | 0.83× | 17 | 1.01 | 77.8 | 81 |
+| 50 | 50 | 83.3 | 100.0 | 100.0 | 1.00× | 15 | 0.93 | 73.7 | 81 |
+| 100 | 100 | 83.3 | 100.0 | 100.1 | 1.00× | 14 | 1.07 | 65.0 | 81 |
+| 200 | 199 | 100.0 | 100.1 | 183.3 | 1.83× | 12 | 1.16 | 90.1 | 76 |
+
+How to read it:
+
+- **Software GL sets the floor, so only the ratios mean anything.** The
+  empty Square already runs at 19 fps here, and nearly every frame is a long
+  task. A player's GPU starts far lower, and a row is never an absolute
+  number for a phone.
+- **On this box the client bar holds:** frame p99 at 100 ghosts is 1.00×
+  the empty Square's. The bar is coarse at this floor, though. Frame times
+  land on whole vsync steps of 16.7 ms, and an 8 s window of ~100–140
+  frames makes p99 nearly its worst frame. The steadier columns still move:
+  Phaser's fps falls 19 → 14 by 100 ghosts and p50 rises one step
+  (66.7 → 83.3 ms, 1.25×).
+- **Past 100 the client is what gives first.** At 199 ghosts p99 is 1.83×
+  the empty Square and fps 12, while the relay at 200 is nowhere near a bar.
+  The heap stays under 100 MiB throughout.
+- `simSecondsPerSecond` holds near 1 in every row, so the game clock keeps
+  real time under the crowd: a frame is slower, a walk is not.
+
+What the numbers call for: the relay needs neither a shared tick nor the
+view contract to carry 200 in one room; per-client bytes are inside the bar
+at 200. The cost that grows is the client's drawing of ghosts, so the next
+measurement worth having is this probe on a real GPU (a phone among them)
+before deciding whether a client-side draw cap or the view contract comes
+first.
 
 ## §6 Authority: a relay, with an allow-list per phase
 
