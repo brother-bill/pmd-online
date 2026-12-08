@@ -5859,14 +5859,7 @@
                 "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
                 "keepSaveIos": "En iPhone y iPad, Safari puede borrar el progreso tras 7 días sin visitar el juego. Iniciar sesión, o añadir el juego a tu pantalla de inicio, lo mantiene a salvo.",
                 "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min",
-                "helper": {
-                    "title": "Insignia de ayudante",
-                    "label": "Mostrar la insignia de ayudante",
-                    "on": "Sí",
-                    "off": "No",
-                    "hint": "Indica a los demás jugadores que te gusta ayudar a los nuevos: «Ayudante» aparece en tu tarjeta de jugador y junto a tu nombre en la lista de Zosma, para todos los que te ven. En el servidor de Discord, el rol de ayudante es la misma oferta."
-                }
+                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
             },
             "interface": {
                 "title": "Interfaz",

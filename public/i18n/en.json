@@ -7614,14 +7614,7 @@
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
                 "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Time played: {{minutes}} min",
-                "helper": {
-                    "title": "Helper badge",
-                    "label": "Show the Helper badge",
-                    "on": "On",
-                    "off": "Off",
-                    "hint": "Tells other players you are happy to help newer players: \"Helper\" shows on your player card and beside your name in the Zosma roster, to everyone who can see you. On the Discord server, the Helper role is the same offer."
-                }
+                "timePlayedMinutes": "Time played: {{minutes}} min"
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
