@@ -20,8 +20,19 @@ import { SignInDialogComponent } from '../../../../../shared/components/dialog/s
 import { PopulationService } from '../../../../multiplayer/services/population.service';
 import { POPULATION_KEYS, populationStats } from '../../../../../shared/lib/population/population';
 import { NgTemplateOutlet } from '@angular/common';
-import { worldCountTone, zosmaRowView, type WorldCountTone, type ZosmaRowView } from './zosma-row-view';
+import {
+    worldCountTone,
+    worldLobby,
+    zosmaRowView,
+    type WorldCountTone,
+    type ZosmaRowInput,
+    type ZosmaRowView,
+} from './zosma-row-view';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+
+/** Gives each row's lobby heading its own id, for the list's `aria-labelledby`. */
+let nextLobbyId = 0;
 
 /** One world's head count as the row draws it: "In Zosma: 23 of 50", or "In Zosma: 50 of 50, full". */
 interface WorldCount {
@@ -68,6 +79,23 @@ interface WorldCount {
  * reader hears one phrase for it instead ("23 players in Zosma, 50 at
  * most"). The head line's short gloss replaced the "What is Zosma?"
  * disclosure on 2026-11-22, at the owner's call.
+ *
+ * With two or more worlds listed, a lobby follows (owner 2026-12-06: Zosma
+ * filled and some players saw Chertan appear while others did not). Every
+ * listed world gets an entry: its count in the same words as the head line,
+ * "You're here" on the world the player is in, and Join on a world with
+ * room, or Switch to it from inside another world. Switching is
+ * `joinWorld(id)`, which drops the world held and opens the named one, and
+ * never touches the party (doc 50 §7). A full world's button says it is full
+ * and is `aria-disabled`, so a keyboard or pad still lands on it and hears
+ * why. It replaces the next world's row a refusal used to show. With one
+ * world listed nothing is added. While the row is up the directory is asked
+ * again every `BALANCE.worldAvailability.lobbyRefreshMs`, so a world that
+ * opens or fills while the dialog is open shows up.
+ *
+ * Which friends are in each world is not shown: the roster carries only
+ * pseudonyms and the directory only counts, so nothing on the client ties a
+ * friend's account to a world. That would need the relay and the contracts.
  *
  * Every control is a native button inside the dialog frame, so keyboard,
  * pad (the dialog service drives focus) and touch all reach it. The status
@@ -153,7 +181,42 @@ interface WorldCount {
                 }
                 }
             </div>
-            @if (v.kind === 'full' && v.next; as next) {
+            @if (lobby(); as worlds) {
+            <!-- Every listed world, once there are two (owner 2026-12-06). -->
+            <div class="lobby">
+                <p class="lobby-head" [id]="lobbyHeadId">{{ t('story.zosma.lobby.heading') }}</p>
+                <ul class="worlds" [attr.aria-labelledby]="lobbyHeadId">
+                    @for (w of worlds; track w.id) {
+                    <li class="world" [class.here]="w.action === 'here'" [attr.data-world]="w.id">
+                        <span class="world-count">
+                            <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(w.population, w.capacity, w.name) }" />
+                        </span>
+                        @switch (w.action) {
+                        @case ('here') {
+                        <span class="here-tag">{{ t('story.zosma.lobby.here') }}</span>
+                        }
+                        @case ('join') {
+                        <button type="button" libGameBtn variant="secondary" class="join" (click)="join(w.id)">
+                            {{ t('story.zosma.row.join-world', { world: w.name }) }}
+                        </button>
+                        }
+                        @case ('switch') {
+                        <button type="button" libGameBtn variant="secondary" class="switch" (click)="join(w.id)">
+                            {{ t('story.zosma.lobby.switch', { world: w.name }) }}
+                        </button>
+                        }
+                        @case ('full') {
+                        <!-- aria-disabled, not disabled: a keyboard or pad still reaches it and hears why. -->
+                        <button type="button" libGameBtn variant="secondary" class="full" aria-disabled="true">
+                            {{ t('story.zosma.row.full', { world: w.name }) }}
+                        </button>
+                        }
+                        }
+                    </li>
+                    }
+                </ul>
+            </div>
+            } @else if (v.kind === 'full' && v.next; as next) {
             <!-- The next world's own row: the overflow a full Zosma opens (§4). -->
             <div class="next">
                 <p class="status">
@@ -253,9 +316,39 @@ interface WorldCount {
                 gap: 6px;
             }
 
-            .next {
+            .next,
+            .lobby {
                 padding-top: 6px;
                 border-top: 1px dashed rgba(255, 255, 255, 0.25);
+            }
+
+            /* The lobby: one line per world, its count then its button. */
+            .lobby-head {
+                margin: 0 0 4px;
+                font-size: 12px;
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .worlds {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .world {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 4px 8px;
+                font-size: 12px;
+            }
+
+            .here-tag {
+                color: var(--pmd-gold, #ffd76a);
             }
 
             .actions:empty {
@@ -308,19 +401,23 @@ export class ZosmaRowComponent {
     /** What the last Join asked for, so a refusal names that world and Retry asks again. */
     protected readonly requested = signal('auto');
 
-    protected readonly view = computed<ZosmaRowView>(() =>
-        zosmaRowView({
-            configured: this.configured,
-            // A test relay's tickets need no session, so nobody is asked to sign in for one.
-            signedIn: this.auth.isSignedIn() || this.config.ticketsWithoutSession(),
-            state: this.session.worldState(),
-            worldId: this.session.worldId(),
-            rosterSize: this.session.worldRoster().length,
-            directory: this.worlds(),
-            stale: this.directory.stale(),
-            requested: this.requested(),
-        }),
-    );
+    private readonly rowInput = computed<ZosmaRowInput>(() => ({
+        configured: this.configured,
+        // A test relay's tickets need no session, so nobody is asked to sign in for one.
+        signedIn: this.auth.isSignedIn() || this.config.ticketsWithoutSession(),
+        state: this.session.worldState(),
+        worldId: this.session.worldId(),
+        rosterSize: this.session.worldRoster().length,
+        directory: this.worlds(),
+        stale: this.directory.stale(),
+        requested: this.requested(),
+    }));
+
+    protected readonly view = computed<ZosmaRowView>(() => zosmaRowView(this.rowInput()));
+
+    /** Every listed world once there are two or more (`worldLobby`), else null. */
+    protected readonly lobby = computed(() => worldLobby(this.rowInput(), this.view()));
+    protected readonly lobbyHeadId = `zosma-lobby-${++nextLobbyId}`;
 
     /** The line under the counts outside a world: how to meet anyone at all. */
     protected readonly soloHintKey = POPULATION_KEYS.soloHint;
@@ -337,6 +434,13 @@ export class ZosmaRowComponent {
         effect(onCleanup => {
             if (!shown()) return;
             onCleanup(this.population.watch());
+        });
+        // And the directory, again and again while the row is up: a world
+        // that opens or fills while the dialog is open reaches the lobby.
+        effect(onCleanup => {
+            if (!shown()) return;
+            const timer = setInterval(() => this.refresh(), BALANCE.worldAvailability.lobbyRefreshMs);
+            onCleanup(() => clearInterval(timer));
         });
         // Fresh on open, and again whenever a join lands, is refused or is
         // lost: "full, plus the next world" needs the population as it is

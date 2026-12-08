@@ -760,6 +760,43 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.session.hasCompany()).toBe(true);
         });
 
+        it('switches world in one joinWorld: the old socket closes, the new world opens, the party is untouched', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            h.deliver('presence', MATE, 'p-bob');
+            const epoch = h.session.connectionEpoch();
+            const zosmaSocket = h.socket();
+            expect(h.session.worldId()).toBe('zosma');
+
+            // The lobby's Switch (owner 2026-12-06).
+            expect(h.session.joinWorld('chertan')).toBe(true);
+            expect(zosmaSocket.closedWith).toBe(1000);
+            expect(h.session.worldState()).toEqual({ state: 'connecting' });
+            expect(h.session.worldId()).toBeNull();
+            expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['p-bob']);
+            await vi.advanceTimersByTimeAsync(0);
+            const chertanSocket = h.socket();
+            expect(chertanSocket).not.toBe(zosmaSocket);
+            chertanSocket.open();
+            chertanSocket.frame({ ...WELCOME, self: 'w-me2', world: { id: 'chertan', name: 'Chertan', capacity: 50 } });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(h.opened).toEqual(['party:ABCDEF', 'world:auto', 'world:chertan']);
+            expect(h.session.worldState()).toEqual({ state: 'in' });
+            expect(h.session.worldId()).toBe('chertan');
+            expect(h.session.worldSelfId()).toBe('w-me2');
+            expect(recallWorld()?.id).toBe('chertan');
+            // The party: same room, same epoch, same code, same mate, never left.
+            expect(h.session.connectionEpoch()).toBe(epoch);
+            expect(h.session.shareCode()).toBe('ABCDEF');
+            expect(h.party.leaves).toBe(0);
+            expect(h.session.peers().map(p => p.peerId)).toEqual(['p-bob']);
+            // And the party hears our new world id (§7.2 `wid`).
+            const lastPresence = h.party.sent.filter(m => m.name === 'presence').at(-1)?.payload as { wid?: string };
+            expect(lastPresence.wid).toBe('w-me2');
+        });
+
         it('has company in a world alone, and reports a refusal without touching the party', async () => {
             const h = harness();
             expect(h.session.hasCompany()).toBe(false);

@@ -9501,6 +9501,11 @@
                 "sign-in": "Iniciar sesión",
                 "stats": "En todo el juego"
             },
+            "lobby": {
+                "heading": "Mundos",
+                "here": "Estás aquí",
+                "switch": "Cambiar a {{world}}"
+            },
             "roster": {
                 "title": "Quién está aquí",
                 "list": "Jugadores en este mundo",
