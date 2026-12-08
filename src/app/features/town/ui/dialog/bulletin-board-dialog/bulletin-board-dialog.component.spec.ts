@@ -541,20 +541,37 @@ describe('BulletinBoardDialogComponent', () => {
         const complete = vi.fn().mockResolvedValue({ kind: 'unavailable' });
         const lapsedClaimState = vi.fn().mockResolvedValue('gone');
         const claimOutcome = vi.fn().mockResolvedValue({ kind: 'gone' });
+        const release = vi.fn().mockResolvedValue({ kind: 'unavailable' });
+        const drop = vi.fn().mockResolvedValue({ kind: 'unavailable' });
+        const listMine = vi.fn(async () => jobs);
         const confirm = vi.fn().mockResolvedValue(true);
         const closed = new Subject<void>();
         TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn(), closed } });
         TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
-        TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => [], listMine: async () => jobs, cancel, complete, lapsedClaimState, claimOutcome } });
+        TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => openJobs, listMine, cancel, complete, lapsedClaimState, claimOutcome, release, drop } });
         TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
-        TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string }) =>
-            key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
-                key === 'story.rescue.time-left' ? `${params?.time} left` : boardInstant(key, params) } });
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string; team?: string; title?: string }) =>
+            key === 'story.rescue.waiting-set-out' ? `Waiting for ${params?.name} to set out` :
+                key === 'story.rescue.set-out-within' ? `Enter the dungeon within ${params?.time}` :
+                    key === 'story.rescue.time-left' ? `${params?.time} left` :
+                        /^story\.rescue\.(release|give-up|given-up|on-the-way)/.test(key) && params
+                            ? `${key}(${Object.values(params).filter(value => value != null).join(',')})`
+                            : boardInstant(key, params) } });
         const clearRunState = vi.fn();
         TestBed.overrideProvider(DatabaseService, { useValue: { listRunStates: async () => states, clearRunState,
             getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }) } });
-        return { cancel, complete, confirm, closed, clearRunState, lapsedClaimState, claimOutcome };
+        return { cancel, complete, confirm, closed, clearRunState, lapsedClaimState, claimOutcome, release, drop, listMine };
     }
+    /** What the board's open list answers, for the claim tests; empty unless a test seeds it. */
+    let openJobs: RescueJob[] = [];
+    beforeEach(() => { openJobs = []; });
+    const buttonNamed = (el: HTMLElement, text: string) =>
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')].find(button => button.textContent?.trim() === text);
+    const noticeOf = () => (fixture.componentInstance as unknown as { notice: () => string }).notice();
+    const settle = async () => {
+        for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+    };
 
     it.each([
         [true, false, true], [false, true, false], [undefined, true, true], [undefined, false, false],
@@ -574,8 +591,7 @@ describe('BulletinBoardDialogComponent', () => {
         missionDocs = [{ id: 'player-rescue-42', status: 'accepted', missionJson: rescueJobToMission(rescueJob()), progress: {} }];
         const el = await render();
         clickTab(el, 'Accepted');
-        expect(el.textContent).toContain('Claimed by Brave Badge');
-        expect(el.textContent).toContain('0h 1m left');
+        expect(el.textContent).toContain('Enter the dungeon within 1m');
         expect(el.querySelector('.mission-detail')!.closest('[role="status"], [aria-live]')).toBeNull();
         await vi.advanceTimersByTimeAsync(60_000);
         fixture.detectChanges();
@@ -593,9 +609,9 @@ describe('BulletinBoardDialogComponent', () => {
         rescueProviders([rescueJob({ postedByMe: true, claimedAt: '2026-10-14T12:00:00Z' })]);
         const el = await render();
         clickTab(el, 'Rescues');
-        expect(el.textContent).toContain('story.rescue.claimed');
+        expect(el.textContent).toContain('story.rescue.waiting-set-out-unnamed');
         expect(el.textContent).toContain('story.rescue.time-unavailable');
-        expect(el.textContent).not.toContain('Claimed by Public team');
+        expect(el.textContent).not.toContain('Public team');
     });
 
     it('awaits cancellation and leaves local frozen loot untouched on unavailable or refused cancellation', async () => {
@@ -837,5 +853,170 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
         expect(h.claimOutcome).not.toHaveBeenCalled();
         expect(h.setMissionStatus).not.toHaveBeenCalled();
+    });
+
+    // ─── Parent #5694: set-out, Give up, Release, claim-barred ───
+
+    it('tells the poster their rescuer is on the way once the server stamps startedAt', async () => {
+        rescueProviders([rescueJob({ postedByMe: true, claimedByName: 'Badge', startedAt: '2026-10-14T12:00:00Z', claimExpiresAt: '2099-01-01T00:00:00Z' })]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(el.textContent).toContain('story.rescue.on-the-way(Badge)');
+        expect(el.textContent).not.toContain('to set out');
+    });
+
+    it("puts a Release row under my claimed SOS, aria-disabled until the server's releasableAt, saying when it opens", async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+        onTestFinished(() => { vi.useRealTimers(); });
+        const h = rescueProviders([rescueJob({ postedByMe: true, claimedByName: 'Badge', startedAt: '2026-12-08T11:30:00Z',
+            claimExpiresAt: '2026-12-08T17:30:00Z', releasableAt: '2026-12-08T12:30:00Z' })]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        // Withdraw keeps its row and its penalty; Release is a row of its own.
+        expect(buttonNamed(el, 'story.rescue.withdraw')).toBeDefined();
+        const release = buttonNamed(el, 'story.rescue.release')!;
+        expect(release.getAttribute('aria-disabled')).toBe('true');
+        expect(release.disabled).toBe(false); // focusable, like every board row
+        expect(release.getAttribute('aria-label')).toBe('story.rescue.release-name(Badge): story.rescue.release-locked(30m)');
+        expect(el.textContent).toContain('story.rescue.release-name(Badge)');
+        release.click();
+        await settle();
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.release).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
+        fixture.detectChanges();
+        const open = buttonNamed(el, 'story.rescue.release')!;
+        expect(open.getAttribute('aria-disabled')).toBeNull();
+        expect(open.getAttribute('aria-label')).toBe('story.rescue.release-name(Badge)');
+        expect(el.textContent).toContain('story.rescue.release-ready');
+        fixture.destroy();
+    });
+
+    it('offers no Release on an open SOS, nor on a rescue I claimed', async () => {
+        rescueProviders([rescueJob({ id: 41, postedByMe: true, status: 'open' }), rescueJob({ id: 42, postedByMe: false })]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(buttonNamed(el, 'story.rescue.release')).toBeUndefined();
+    });
+
+    it('releases after a confirm that sets it apart from Withdraw, then re-reads the board', async () => {
+        const jobs = [rescueJob({ postedByMe: true, claimedByName: 'Badge', releasableAt: null })];
+        const h = rescueProviders(jobs);
+        h.release.mockImplementation(async () => {
+            jobs[0] = rescueJob({ postedByMe: true, status: 'open', claimedByName: null });
+            return { kind: 'released', job: rescueJob({ status: 'open' }) };
+        });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const reads = h.listMine.mock.calls.length;
+        buttonNamed(el, 'story.rescue.release')!.click();
+        await settle();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.rescue.release-title(Badge)', body: 'story.rescue.release-body',
+            confirmLabel: 'story.rescue.release', defaultTo: 'cancel' }));
+        expect(h.release).toHaveBeenCalledExactlyOnceWith(42);
+        expect(h.cancel).not.toHaveBeenCalled();
+        expect(h.clearRunState).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe('story.rescue.released');
+        expect(h.listMine.mock.calls.length).toBeGreaterThan(reads);
+        expect(buttonNamed(el, 'story.rescue.release')).toBeUndefined();
+        expect(el.textContent).toContain('story.rescue.status-open');
+    });
+
+    it.each([
+        [{ kind: 'too-soon' }, 'story.rescue.release-too-soon'],
+        [{ kind: 'refused' }, 'story.rescue.release-refused'],
+        [{ kind: 'unavailable' }, 'story.rescue.release-unavailable'],
+    ] as const)('says what a refused release (%o) means, and changes nothing', async (answer, notice) => {
+        const h = rescueProviders([rescueJob({ postedByMe: true, claimedByName: 'Badge' })]);
+        h.release.mockResolvedValue(answer);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        buttonNamed(el, 'story.rescue.release')!.click();
+        await settle();
+        expect(noticeOf()).toBe(notice);
+        expect(h.cancel).not.toHaveBeenCalled();
+        expect(buttonNamed(el, 'story.rescue.release')).toBeDefined();
+    });
+
+    function claimedRescueDoc(extra: Partial<RescueJob> = {}) {
+        const abandonMission = vi.fn().mockResolvedValue(undefined);
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], abandonMission } });
+        missionDocs = [{ id: 'player-rescue-42', status: 'accepted', missionJson: rescueJobToMission(rescueJob({ teamName: 'Team Fallen', ...extra })), progress: {} }];
+        return abandonMission;
+    }
+
+    it('gives up a claimed rescue on the server, then says the SOS is back and cannot be taken again', async () => {
+        const h = rescueProviders([rescueJob({ postedByMe: false })]);
+        const abandonMission = claimedRescueDoc();
+        h.drop.mockResolvedValue({ kind: 'dropped', job: rescueJob({ status: 'open' }) });
+        const el = await render();
+        clickTab(el, 'Accepted');
+        const giveUp = buttonNamed(el, 'story.rescue.give-up')!;
+        expect(giveUp.getAttribute('aria-label')).toMatch(/^story\.rescue\.give-up-aria\(/);
+        giveUp.click();
+        await settle();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.rescue.give-up-title', body: 'story.rescue.give-up-body(Team Fallen)', defaultTo: 'cancel' }));
+        expect(h.drop).toHaveBeenCalledExactlyOnceWith(42);
+        expect(abandonMission).toHaveBeenCalledExactlyOnceWith('player-rescue-42');
+        expect(noticeOf()).toBe('story.rescue.given-up(Team Fallen)');
+    });
+
+    it('keeps the rescue when the player backs out, or the guild cannot be reached', async () => {
+        const h = rescueProviders([]);
+        const abandonMission = claimedRescueDoc();
+        h.confirm.mockResolvedValueOnce(false);
+        const el = await render();
+        clickTab(el, 'Accepted');
+        buttonNamed(el, 'story.rescue.give-up')!.click();
+        await settle();
+        expect(h.drop).not.toHaveBeenCalled();
+        buttonNamed(el, 'story.rescue.give-up')!.click();
+        await settle();
+        expect(h.drop).toHaveBeenCalledOnce();
+        expect(abandonMission).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe('story.rescue.give-up-unavailable');
+    });
+
+    it('takes a rescue whose claim had already ended off the list, saying so', async () => {
+        const h = rescueProviders([]);
+        const abandonMission = claimedRescueDoc();
+        h.drop.mockResolvedValue({ kind: 'claim-expired' });
+        const el = await render();
+        clickTab(el, 'Accepted');
+        buttonNamed(el, 'story.rescue.give-up')!.click();
+        await settle();
+        expect(abandonMission).toHaveBeenCalledExactlyOnceWith('player-rescue-42');
+        expect(noticeOf()).toBe('story.rescue.give-up-ended');
+    });
+
+    it('keeps plain Abandon on a claimed rescue when signed out: there is no server to tell', async () => {
+        claimedRescueDoc();
+        const el = await render();
+        clickTab(el, 'Accepted');
+        expect(buttonNamed(el, 'story.rescue.give-up')).toBeUndefined();
+        expect(el.querySelector('.missions button')!.textContent!.trim()).not.toBe('');
+    });
+
+    it('says a barred last claimer cannot take the SOS again', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'gone', barred: true });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const claim = [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!;
+        claim.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
+        expect(noticeOf()).toBe('story.rescue.claim-barred');
+        h.claimOutcome.mockResolvedValue({ kind: 'gone' });
+        claim.click();
+        await settle();
+        expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 });

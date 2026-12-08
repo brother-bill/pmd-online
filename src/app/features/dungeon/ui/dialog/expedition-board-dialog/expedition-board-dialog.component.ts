@@ -8,7 +8,8 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { RescueService } from '../../../services/rescue.service';
 import type { RescueJob } from '../../../services/rescue.service';
-import { rescueClaimTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
+import { rescueShortTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
+import { posterClaimText } from '../../../services/rescue-claim-text';
 import { rescueSosTimeLeft } from '../../../services/rescue-board-order';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
@@ -21,7 +22,13 @@ export interface ExpeditionRow {
     /** 'waiting' = SOS still open (resume disabled), 'rescued' = continue OK. */
     rescueStatus?: 'waiting' | 'rescued';
     mayWithdraw?: boolean;
-    rescueJob?: Pick<RescueJob, 'status' | 'claimedByName' | 'claimExpiresAt'> & Partial<Pick<RescueJob, 'createdAt'>>;
+    /**
+     * The SOS as `GET /pmd/rescues/mine` gave it. `startedAt` says whether
+     * the claimer has set out, and `releasableAt` when the poster may
+     * release them: both the server's, never worked out here.
+     */
+    rescueJob?: Pick<RescueJob, 'status' | 'claimedByName' | 'claimExpiresAt'> &
+        Partial<Pick<RescueJob, 'createdAt' | 'startedAt' | 'releasableAt'>>;
     /**
      * The row's name, when the id alone cannot give it: a parked raid
      * ('weekly-raid') is named for its boss, which only the raid schedule
@@ -65,7 +72,24 @@ export type ExpeditionBoardResult =
                     @if (sosText(row); as sos) {
                         <span class="detail">{{ sos }}</span>
                     }
+                    @if (releaseLockText(row); as locked) {
+                        <span class="detail" [id]="releaseHintId(row)">{{ locked }}</span>
+                    }
                     <span class="actions">
+                        @if (mayRelease(row)) {
+                        <!-- Release, never Withdraw's penalty: the SOS goes
+                             back on the board. Disabled until the server's
+                             releasableAt, and the line beside it says when. -->
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="action release"
+                            [disabled]="busy() || releaseLocked(row)"
+                            [attr.aria-label]="releaseName(row)"
+                            [attr.aria-describedby]="releaseLocked(row) ? releaseHintId(row) : null"
+                            (click)="release(row)">
+                            {{ t('story.rescue.release') }}
+                        </button>
+                        }
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action resume"
@@ -76,7 +100,7 @@ export type ExpeditionBoardResult =
                         </button>
                         <button
                             type="button"
-                            libGameBtn variant="secondary" class="action"
+                            libGameBtn variant="secondary" class="action withdraw"
                             [attr.aria-label]="t(row.rescueStatus === 'waiting' ? 'story.expeditions.aria.give-up' : 'story.expeditions.aria.abandon', { name: displayName(row) })"
                             [disabled]="busy() || row.mayWithdraw === false"
                             (click)="pick('abandon', row.state)">
@@ -185,14 +209,25 @@ export class ExpeditionBoardDialogComponent {
     protected readonly busy = signal(false);
     protected readonly notice = signal('');
     private readonly closed = signal(false);
+    /**
+     * A row's SOS as this visit changed it (a release puts it back on the
+     * board), keyed by the run's id. The rows themselves are the opener's
+     * data and are never written.
+     */
+    private readonly jobUpdates = signal<ReadonlyMap<string, NonNullable<ExpeditionRow['rescueJob']>>>(new Map());
 
     constructor() {
         const subscription = this.dialogRef.closed?.subscribe(() => this.closed.set(true));
         this.destroyRef.onDestroy(() => subscription?.unsubscribe());
         this.destroyRef.onDestroy(() => this.closed.set(true));
         effect(onCleanup => {
-            const live = () => this.data.rows.some(row => row.rescueJob?.status === 'claimed' &&
-                hasLiveRescueDeadline(row.rescueJob.claimExpiresAt, this.clock.now().getTime()));
+            const live = () => this.data.rows.some(row => {
+                const job = this.jobOf(row);
+                const now = this.clock.now().getTime();
+                return job?.status === 'claimed' &&
+                    (hasLiveRescueDeadline(job.claimExpiresAt, now) || hasLiveRescueDeadline(job.releasableAt, now));
+            });
+            this.jobUpdates();
             if (this.closed() || !live()) return;
             const timer = setInterval(() => {
                 if (this.closed()) return;
@@ -236,15 +271,99 @@ export class ExpeditionBoardDialogComponent {
      * how long the SOS has left on the board. '' for anything else.
      */
     protected sosText(row: ExpeditionRow): string {
-        const job = row.rescueJob;
+        const job = this.jobOf(row);
         if (row.rescueStatus !== 'waiting' || !job) return '';
-        if (job.status === 'claimed') {
-            const time = rescueClaimTime(job.claimExpiresAt, this.now());
-            return `${this.t(job.claimedByName ? 'story.rescue.claimed-by' : 'story.rescue.claimed', { name: job.claimedByName })} ` +
-                this.t(time === '0h 0m' ? 'story.rescue.revalidate' : time ? 'story.rescue.time-left' : 'story.rescue.time-unavailable', { time });
-        }
+        if (job.status === 'claimed') return posterClaimText(job, this.now(), (key, params) => this.t(key, params));
         const left = job.createdAt ? rescueSosTimeLeft({ createdAt: job.createdAt }, this.now()) : null;
         return left ? this.t('story.expeditions.sos-left', { time: left }) : '';
+    }
+
+    /** The row's SOS: this visit's copy after a release, the opener's otherwise. */
+    protected jobOf(row: ExpeditionRow): ExpeditionRow['rescueJob'] {
+        return this.jobUpdates().get(row.state.id) ?? row.rescueJob;
+    }
+
+    /** Release is the poster's, on their SOS while someone holds its claim. */
+    protected mayRelease(row: ExpeditionRow): boolean {
+        return row.rescueStatus === 'waiting' && row.mayWithdraw !== false &&
+            row.state.rescueJobId != null && this.jobOf(row)?.status === 'claimed';
+    }
+
+    /** Until the server's `releasableAt`; a row without one leaves the call to the server. */
+    protected releaseLocked(row: ExpeditionRow): boolean {
+        return hasLiveRescueDeadline(this.jobOf(row)?.releasableAt, this.now());
+    }
+
+    /** `Release opens in 42m · no collapse penalty`, or '' when Release is open. */
+    protected releaseLockText(row: ExpeditionRow): string {
+        if (!this.mayRelease(row) || !this.releaseLocked(row)) return '';
+        return this.t('story.rescue.release-locked', { time: rescueShortTime(this.jobOf(row)?.releasableAt, this.now()) });
+    }
+
+    protected releaseHintId(row: ExpeditionRow): string {
+        return `expedition-release-${row.state.id}`;
+    }
+
+    protected releaseName(row: ExpeditionRow): string {
+        const name = this.jobOf(row)?.claimedByName;
+        return name ? this.t('story.rescue.release-name', { name }) : this.t('story.rescue.release-name-unnamed');
+    }
+
+    /**
+     * Release the claimer: the SOS goes back on the board, the run stays
+     * parked, and no penalty applies (Withdraw is the one that applies it).
+     */
+    protected async release(row: ExpeditionRow): Promise<void> {
+        const jobId = row.state.rescueJobId;
+        if (this.busy() || !this.mayRelease(row) || this.releaseLocked(row) || jobId == null) return;
+        const name = this.jobOf(row)?.claimedByName;
+        const confirmed = await this.dialogs.confirm({
+            title: name ? this.t('story.rescue.release-title', { name }) : this.t('story.rescue.release-title-unnamed'),
+            body: this.t('story.rescue.release-body'),
+            confirmLabel: this.t('story.rescue.release'),
+            cancelLabel: this.t('story.rescue.keep-waiting'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed || this.closed()) return;
+        this.busy.set(true);
+        try {
+            const result = await this.rescue.release(jobId);
+            if (this.closed()) return;
+            if (result.kind === 'released') {
+                // An SOS that was no longer claimed is answered as it is:
+                // rescued in the meantime is the good news, anything else
+                // (expired, withdrawn) is no longer the player's to release.
+                this.updateJob(row, result.job);
+                this.notice.set(this.t(result.job.status === 'open' ? 'story.rescue.released'
+                    : result.job.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.release-refused'));
+                return;
+            }
+            if (result.kind === 'too-soon') {
+                // Nothing changed: read when Release does open, so the row says it.
+                const job = (await this.rescue.listMine()).find(candidate => candidate.id === jobId);
+                if (this.closed()) return;
+                if (job) this.updateJob(row, job);
+            }
+            this.notice.set(this.t({
+                'too-soon': 'story.rescue.release-too-soon',
+                refused: 'story.rescue.release-refused',
+                unavailable: 'story.rescue.release-unavailable',
+            }[result.kind]));
+        } finally {
+            if (!this.closed()) this.busy.set(false);
+        }
+    }
+
+    private updateJob(row: ExpeditionRow, job: RescueJob): void {
+        this.now.set(this.clock.now().getTime());
+        this.jobUpdates.update(map => new Map(map).set(row.state.id, {
+            status: job.status,
+            claimedByName: job.claimedByName,
+            claimExpiresAt: job.claimExpiresAt,
+            createdAt: job.createdAt,
+            startedAt: job.startedAt,
+            releasableAt: job.releasableAt,
+        }));
     }
 
     protected async pick(action: 'resume' | 'abandon', state: PmdRunState): Promise<void> {
@@ -258,7 +377,8 @@ export class ExpeditionBoardDialogComponent {
                 this.notice.set(this.t('story.expeditions.already-rescued'));
                 return;
             }
-            const name = row?.rescueJob?.status === 'claimed' ? row.rescueJob.claimedByName : null;
+            const job = row && this.jobOf(row);
+            const name = job?.status === 'claimed' ? job.claimedByName : null;
             const confirmed = await this.dialogs.confirm({
                 title: String(this.trans.instant('story.rescue.withdraw-title')),
                 body: String(this.trans.instant(name ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name })) +

@@ -4429,7 +4429,8 @@ export class HubWorldScene extends DistrictScene {
                     if (rescueStatus === 'expired') continue; // penalty applied
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
-                        rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt, createdAt: job.createdAt } });
+                        rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt,
+                            createdAt: job.createdAt, startedAt: job.startedAt, releasableAt: job.releasableAt } });
                 } else if (state.dungeonId === RAID_ID) {
                     rows.push({ state, name: this.parkedRaidName(state) });
                 } else {
@@ -5036,9 +5037,18 @@ export class HubWorldScene extends DistrictScene {
         // same Pokémon, with fresh items and shiny coats every visit (owner
         // 2026-12-06): the same seed's items and shinies were farmed by
         // fainting on purpose.
-        const rescueSeed = await this.claimedRescueSeed(def.id);
+        const rescue = await this.claimedRescueSeed(def.id);
+        const rescueSeed = rescue?.seed ?? null;
         this.run.startRun(def, rescueSeed ?? undefined);
         if (rescueSeed !== null) this.run.rerollFloorContents();
+        // Setting out on a board rescue we hold the live claim on: the server
+        // moves its deadline from the start-by time to the claim's cap, and
+        // the poster's board reads "on the way". Once per claim (a claim
+        // already started says so in `startedAt`); the run never waits on
+        // it, and an api-time without the route (404) is simply ignored.
+        if (rescue?.startJobId != null) {
+            void this.rescue.start(rescue.startJobId).catch(this.crashReports.reportRejection('hub/rescue-start'));
+        }
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
@@ -5095,8 +5105,12 @@ export class HubWorldScene extends DistrictScene {
         );
     }
 
-    /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
-    private async claimedRescueSeed(dungeonId: string): Promise<number | null> {
+    /**
+     * Seed of my claimed rescue job in this dungeon, if I carry its mission,
+     * and the job to signal set-out for (`startJobId`): only a board job
+     * whose live claim is mine and has not started yet.
+     */
+    private async claimedRescueSeed(dungeonId: string): Promise<{ seed: number; startJobId: number | null } | null> {
         const missions = await this.save.getMissions();
         // A CODE rescue (doc 16 tier 3) carries its own seed in the mission
         // id, so this resolves with no network at all — which is the whole
@@ -5106,7 +5120,7 @@ export class HubWorldScene extends DistrictScene {
             const code = rescueCodeFrom(mission.id);
             if (!code) continue;
             const reading = this.rescueCodes.read(code);
-            if (reading.ok && reading.dungeon.id === dungeonId) return reading.seed;
+            if (reading.ok && reading.dungeon.id === dungeonId) return { seed: reading.seed, startJobId: null };
         }
         const carried = new Set(missions
             .filter(m =>
@@ -5120,11 +5134,13 @@ export class HubWorldScene extends DistrictScene {
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
-        const job = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId) ??
-            (await this.rescue.listOpen()).find(j => carried.has(j.id));
+        const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
+        const job = claimed ?? (await this.rescue.listOpen()).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
-        return Number.isFinite(seed) ? seed | 0 : null;
+        if (!Number.isFinite(seed)) return null;
+        const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
+        return { seed: seed | 0, startJobId };
     }
 
     /**

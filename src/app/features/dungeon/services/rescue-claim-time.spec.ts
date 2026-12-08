@@ -1,4 +1,4 @@
-import { rescueClaimTime, hasLiveRescueDeadline } from './rescue-claim-time';
+import { rescueClaimTime, hasLiveRescueDeadline, rescueShortTime } from './rescue-claim-time';
 
 describe('server rescue deadline', () => {
     const now = Date.parse('2026-10-14T12:00:00Z');
@@ -18,5 +18,11 @@ describe('server rescue deadline', () => {
             expect(rescueClaimTime(value, now)).toBeNull();
             expect(hasLiveRescueDeadline(value, now)).toBe(false);
         }
+    });
+    it('drops the zero hour in the short form, and keeps the rest', () => {
+        expect(rescueShortTime('2026-10-14T12:20:00Z', now)).toBe('20m');
+        expect(rescueShortTime('2026-10-14T12:00:00Z', now)).toBe('0m');
+        expect(rescueShortTime('2026-10-14T17:59:00Z', now)).toBe('5h 59m');
+        expect(rescueShortTime(null, now)).toBeNull();
     });
 });

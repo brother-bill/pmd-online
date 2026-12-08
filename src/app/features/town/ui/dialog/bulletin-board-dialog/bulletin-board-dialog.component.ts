@@ -52,7 +52,8 @@ import { rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
-import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
+import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
+import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
 import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type {
     RescueCodeDialogData,
@@ -788,17 +789,131 @@ export class BulletinBoardDialogComponent {
     private readonly closed = signal(false);
     protected readonly now = signal(this.serverClock.now().getTime());
     private readonly cancelling = new Set<number>();
+    private readonly releasing = new Set<number>();
+    /** Rescue mission ids being given up right now: the double-press guard. */
+    private readonly givingUp = new Set<string>();
 
     private ownsSos(job: RescueJob): boolean {
         return job.postedByMe === true || (job.postedByMe === undefined &&
             this.runStates().some(state => state.status === 'awaiting-rescue' && state.rescueJobId === job.id));
     }
 
-    private claimDetail(job: RescueJob | undefined): string {
+    /**
+     * ` · Waiting for Bree to set out · 18m left` on my SOS, or ` · Enter the
+     * dungeon within 18m` on a rescue I claimed: the server's `startedAt` and
+     * `claimExpiresAt`, never a window worked out here (`rescue-claim-text.ts`).
+     */
+    private claimDetail(job: RescueJob | undefined, as: 'poster' | 'rescuer'): string {
         if (job?.status !== 'claimed') return '';
-        const claimed = String(this.trans.instant(job.claimedByName ? 'story.rescue.claimed-by' : 'story.rescue.claimed', { name: job.claimedByName }));
-        const time = rescueClaimTime(job.claimExpiresAt, this.now());
-        return ` · ${claimed} · ${String(this.trans.instant(time === '0h 0m' ? 'story.rescue.revalidate' : time ? 'story.rescue.time-left' : 'story.rescue.time-unavailable', { time }))}`;
+        const t = (key: string, params?: Record<string, string | null | undefined>) => String(this.trans.instant(key, params));
+        return ` · ${(as === 'poster' ? posterClaimText : rescuerClaimText)(job, this.now(), t)}`;
+    }
+
+    /** Release waits for the server's `releasableAt`; a row without one leaves the call to the server. */
+    private releaseLocked(job: RescueJob): boolean {
+        return hasLiveRescueDeadline(job.releasableAt, this.now());
+    }
+
+    /**
+     * The Release row under my claimed SOS: its own row and button, because
+     * a posting has ONE control (see `BoardRow`). Withdraw stays on the SOS
+     * row with its penalty; this one never applies it, and says so.
+     */
+    private releaseRow(job: RescueJob): BoardRow {
+        const title = job.claimedByName
+            ? this.t('story.rescue.release-name', { name: job.claimedByName })
+            : this.t('story.rescue.release-name-unnamed');
+        const locked = this.releaseLocked(job);
+        const detail = locked
+            ? this.t('story.rescue.release-locked', { time: rescueShortTime(job.releasableAt, this.now()) ?? '' })
+            : this.t('story.rescue.release-ready');
+        return {
+            id: `release-sos-${job.id}`,
+            title,
+            detail,
+            bonus: '',
+            action: this.t('story.rescue.release'),
+            // A locked button is aria-disabled and still focusable, so its
+            // name carries when it opens rather than leaving that to the row.
+            actionAria: locked ? `${title}: ${detail}` : title,
+            claim: false,
+            disabled: locked,
+            run: () => this.releaseSos(job),
+        };
+    }
+
+    private async releaseSos(job: RescueJob): Promise<void> {
+        if (!this.ownsSos(job) || this.releasing.has(job.id) || this.releaseLocked(job)) return;
+        const account = this.auth.accountVersion;
+        const ownsVisit = () => !this.closed() && this.auth.accountVersion === account;
+        this.releasing.add(job.id);
+        try {
+            const confirmed = await this.dialogService.confirm({
+                title: job.claimedByName
+                    ? this.t('story.rescue.release-title', { name: job.claimedByName })
+                    : this.t('story.rescue.release-title-unnamed'),
+                body: this.t('story.rescue.release-body'),
+                confirmLabel: this.t('story.rescue.release'),
+                cancelLabel: this.t('story.rescue.keep-waiting'),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed || !ownsVisit()) return;
+            const result = await this.rescueService.release(job.id);
+            if (!ownsVisit()) return;
+            this.notice.set(this.t(
+                result.kind === 'released'
+                    ? result.job.status === 'open' ? 'story.rescue.released'
+                        : result.job.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.release-refused'
+                    : {
+                        'too-soon': 'story.rescue.release-too-soon',
+                        refused: 'story.rescue.release-refused',
+                        unavailable: 'story.rescue.release-unavailable',
+                    }[result.kind],
+            ));
+            // Re-read either way: a too-soon answer brings the row the time
+            // Release really opens, and a release puts the SOS back as open.
+            if (result.kind !== 'unavailable') await this.loadRescues();
+        } finally {
+            this.releasing.delete(job.id);
+        }
+    }
+
+    /**
+     * Give up a rescue I claimed: the SOS goes back on the board for someone
+     * else, with no penalty, and I may never take it again (`claim-barred`).
+     * The mission leaves my list once the server has dropped the claim, or
+     * said it was no longer mine; an unreachable server keeps both.
+     */
+    private async giveUpRescue(doc: PmdMissionDoc, jobId: number): Promise<void> {
+        if (this.givingUp.has(doc.id)) return;
+        const account = this.auth.accountVersion;
+        const ownsVisit = () => !this.closed() && this.auth.accountVersion === account;
+        const team = this.clientName(this.asMission(doc));
+        this.givingUp.add(doc.id);
+        try {
+            const confirmed = await this.dialogService.confirm({
+                title: this.t('story.rescue.give-up-title'),
+                body: this.t('story.rescue.give-up-body', { team }),
+                confirmLabel: this.t('story.rescue.give-up'),
+                cancelLabel: this.t('story.rescue.give-up-keep'),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed || !ownsVisit()) return;
+            const result = await this.rescueService.drop(jobId);
+            if (!ownsVisit()) return;
+            if (result.kind === 'unavailable') {
+                this.notice.set(this.t('story.rescue.give-up-unavailable'));
+                return;
+            }
+            await this.save.abandonMission(doc.id);
+            if (!ownsVisit()) return;
+            this.notice.set(result.kind === 'dropped'
+                ? this.t('story.rescue.given-up', { team })
+                : this.t('story.rescue.give-up-ended'));
+            await Promise.all([this.refresh(), this.loadRescues()]);
+        } finally {
+            this.givingUp.delete(doc.id);
+        }
     }
 
     /** ` · 31h 5m left` on an SOS, by its post time; '' when that is unreadable. */
@@ -921,6 +1036,11 @@ export class BulletinBoardDialogComponent {
                     // A turn-in in flight keeps its row and its focus, says
                     // so on the button, and refuses a second press.
                     const pending = done && this.claiming().has(doc.id);
+                    // A board rescue I hold is given up on the server, so the
+                    // SOS goes back for someone else (parent #5694); signed
+                    // out there is no server to tell, and Abandon stays.
+                    const jobId = rescueJobIdFrom(doc.id);
+                    const giveUp = !done && jobId !== null && this.signedIn() && this.online;
                     return {
                         id: doc.id,
                         title,
@@ -931,17 +1051,20 @@ export class BulletinBoardDialogComponent {
                                 money: mission.reward.money,
                                 rp: mission.reward.rp,
                             }) +
-                            this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
+                            this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
                         bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
                         action: pending
                             ? this.t('story.board.turn-in.pending-action')
-                            : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
-                        actionAria: this.t(pending
-                            ? 'story.board.turn-in.pending-aria'
-                            : done ? 'story.board.aria.claim-reward' : 'story.board.aria.abandon', { title }),
+                            : giveUp ? this.t('story.rescue.give-up')
+                                : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
+                        actionAria: giveUp
+                            ? this.t('story.rescue.give-up-aria', { title })
+                            : this.t(pending
+                                ? 'story.board.turn-in.pending-aria'
+                                : done ? 'story.board.aria.claim-reward' : 'story.board.aria.abandon', { title }),
                         claim: done,
                         disabled: pending,
-                        run: () => (done ? this.claim(doc) : this.abandon(doc)),
+                        run: () => (done ? this.claim(doc) : giveUp ? this.giveUpRescue(doc, jobId) : this.abandon(doc)),
                     };
                 });
             case 'expeditions':
@@ -1000,6 +1123,7 @@ export class BulletinBoardDialogComponent {
                 if (!this.signedIn()) return codes;
                 // Only a LIVE SOS (open or claimed) is listed: Withdraw is
                 // its one action, and it means nothing once the call ended.
+                // A claimed one is followed by its Release row.
                 // `/pmd/rescues/mine` also returns the account's finished
                 // history (up to 50 rows, with no way to delete one), and
                 // listing that here left every expired, rescued or withdrawn
@@ -1010,14 +1134,14 @@ export class BulletinBoardDialogComponent {
                 const owned: BoardRow[] = this.mineJobs()
                     .filter((job): job is RescueJob & { status: 'open' | 'claimed' } =>
                         (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
-                    .map(job => ({
+                    .flatMap(job => [{
                         id: `my-sos-${job.id}`,
                         title: this.t('story.board.my-sos-title', {
                             label: this.t('story.rescue.my-sos'),
                             dungeon: this.dungeonName(job.dungeonId),
                         }),
                         detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed' }[job.status])) +
-                            (job.status === 'claimed' ? this.claimDetail(job) : this.expiryDetail(job)),
+                            (job.status === 'claimed' ? this.claimDetail(job, 'poster') : this.expiryDetail(job)),
                         // The thank-you this SOS offers, as rescuers see it
                         bonus: this.bonusLabel(this.runStates().find(state =>
                             state.status === 'awaiting-rescue' && state.rescueJobId === job.id)?.rescueRewardItem ?? job.rewardItemId),
@@ -1026,7 +1150,7 @@ export class BulletinBoardDialogComponent {
                         claim: false,
                         disabled: false,
                         run: () => this.withdrawSos(job),
-                    }));
+                    }, ...(job.status === 'claimed' ? [this.releaseRow(job)] : [])]);
                 // An offer first, then the shallower floor, then the soonest
                 // to expire (`sortRescueJobs`), each row saying its time left.
                 return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => ({
@@ -1196,8 +1320,11 @@ export class BulletinBoardDialogComponent {
         this.destroyRef.onDestroy(() => this.closed.set(true));
         effect(onCleanup => {
             const jobs = this.mineJobs();
-            const live = () => jobs.some(job => job.status === 'claimed' &&
-                hasLiveRescueDeadline(job.claimExpiresAt, this.serverClock.now().getTime()));
+            const live = () => jobs.some(job => {
+                const now = this.serverClock.now().getTime();
+                return job.status === 'claimed' &&
+                    (hasLiveRescueDeadline(job.claimExpiresAt, now) || hasLiveRescueDeadline(job.releasableAt, now));
+            });
             if (this.closed() || !live()) return;
             const timer = setInterval(() => {
                 if (this.closed()) return;
@@ -1487,13 +1614,14 @@ export class BulletinBoardDialogComponent {
             this.notice.set(this.fullNotice());
             return;
         }
-        const claimed = await this.rescueService.claim(job.id);
-        if (!claimed) {
-            this.notice.set(this.t('story.board.notice.claim-failed'));
+        const outcome = await this.rescueService.claimOutcome(job.id);
+        if (outcome.kind !== 'claimed') {
+            // A rescuer who gave this SOS up is its barred last claimer.
+            this.notice.set(this.t(outcome.kind === 'gone' && outcome.barred ? 'story.rescue.claim-barred' : 'story.board.notice.claim-failed'));
             await this.loadRescues();
             return;
         }
-        const result = await this.save.acceptMission(rescueJobToMission(claimed));
+        const result = await this.save.acceptMission(rescueJobToMission(outcome.job));
         if (result === 'full' || result === 'expedition') {
             this.notice.set(result === 'expedition' ? this.expeditionNotice() : this.fullNotice());
             return;

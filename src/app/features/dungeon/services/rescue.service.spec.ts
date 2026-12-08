@@ -217,6 +217,9 @@ describe('rescue transport boundary', () => {
         expect(await service.post(job())).toEqual({ kind: 'unavailable' });
         expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
         expect(await service.lapsedClaimState(42)).toBe('unreachable');
+        expect(await service.start(42)).toEqual({ kind: 'unavailable' });
+        expect(await service.drop(42)).toEqual({ kind: 'unavailable' });
+        expect(await service.release(42)).toEqual({ kind: 'unavailable' });
         expect(http.match(() => true)).toEqual([]);
     });
 
@@ -246,6 +249,51 @@ describe('rescue transport boundary', () => {
             expect(await answered(service.claimOutcome(42), 'POST', CLAIM, refusal(status))).toEqual({ kind: 'unavailable' });
         }
         expect(await offline(service.claimOutcome(42), 'POST', CLAIM)).toEqual({ kind: 'unavailable' });
+    });
+
+    // claim-barred: the caller gave this SOS up (drop) and may not take it again.
+    it.each(['code', 'message'])('tells claim-barred (read from %s) from any other refusal of a claim', async field => {
+        const CLAIM = '/api/pmd/rescues/42/claim';
+        expect(await answered(service.claimOutcome(42), 'POST', CLAIM, { status: 400, body: { [field]: 'claim-barred' } }))
+            .toEqual({ kind: 'gone', barred: true });
+        expect(await answered(service.claimOutcome(42), 'POST', CLAIM, { status: 400, body: { [field]: 'not open' } }))
+            .toEqual({ kind: 'gone' });
+    });
+
+    it('signals set-out once, and reads a 404 as a route not deployed rather than a failure', async () => {
+        const START = '/api/pmd/rescues/42/start';
+        const started = job({ status: 'claimed', startedAt: '2026-07-04T01:00:00.000Z', claimExpiresAt: '2026-07-04T07:00:00.000Z' });
+        const sending = service.start(42);
+        const request = answerPmdApi(http, 'POST', START, { body: started });
+        expect(await sending).toEqual({ kind: 'started', job: started });
+        expect(request.request.withCredentials).toBe(true);
+        expect(await answered(service.start(42), 'POST', START, { status: 404, body: { message: 'Cannot POST' } })).toEqual({ kind: 'unsupported' });
+        for (const code of ['rescue-withdrawn', 'claim-expired'] as const) {
+            expect(await answered(service.start(42), 'POST', START, { status: 400, body: { code } })).toEqual({ kind: 'refused', code });
+        }
+        expect(await answered(service.start(42), 'POST', START, { status: 429, body: {} })).toEqual({ kind: 'unavailable' });
+        expect(await answered(service.start(42), 'POST', START, { body: { not: 'a job' } })).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.start(42), 'POST', START)).toEqual({ kind: 'unavailable' });
+    });
+
+    it('gives up a claim, telling a claim already gone from a board that is down', async () => {
+        const DROP = '/api/pmd/rescues/42/drop';
+        expect(await answered(service.drop(42), 'POST', DROP, { body: job() })).toEqual({ kind: 'dropped', job: job() });
+        expect(await answered(service.drop(42), 'POST', DROP, { status: 400, body: { code: 'claim-expired' } })).toEqual({ kind: 'claim-expired' });
+        expect(await answered(service.drop(42), 'POST', DROP, { status: 400, body: { message: 'something else' } })).toEqual({ kind: 'unavailable' });
+        expect(await answered(service.drop(42), 'POST', DROP, { status: 503, body: {} })).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.drop(42), 'POST', DROP)).toEqual({ kind: 'unavailable' });
+    });
+
+    it('releases a claimer, and reads release-too-soon as nothing changed', async () => {
+        const RELEASE = '/api/pmd/rescues/42/release';
+        expect(await answered(service.release(42), 'POST', RELEASE, { body: job() })).toEqual({ kind: 'released', job: job() });
+        expect(await answered(service.release(42), 'POST', RELEASE, { status: 409, body: { code: 'release-too-soon' } })).toEqual({ kind: 'too-soon' });
+        expect(await answered(service.release(42), 'POST', RELEASE, { status: 409, body: { statusCode: 409, message: 'release-too-soon' } })).toEqual({ kind: 'too-soon' });
+        expect(await answered(service.release(42), 'POST', RELEASE, { status: 403, body: { code: 'not-your-job' } })).toEqual({ kind: 'refused' });
+        expect(await answered(service.release(42), 'POST', RELEASE, { status: 404, body: {} })).toEqual({ kind: 'refused' });
+        expect(await answered(service.release(42), 'POST', RELEASE, { status: 500, body: {} })).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.release(42), 'POST', RELEASE)).toEqual({ kind: 'unavailable' });
     });
 
     it('finds a lapsed claim still open on the board, and proves it gone only from a short page', async () => {

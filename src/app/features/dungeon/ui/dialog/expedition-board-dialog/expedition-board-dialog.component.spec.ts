@@ -13,7 +13,7 @@ import type { PmdRunState } from '../../../../../core/services/database/database
 const state = { id: 'run', dungeonId: 'tiny-woods', floorNumber: 2, belly: 80,
     status: 'awaiting-rescue', rescueJobId: 42 } as PmdRunState;
 const translate = (key: string, params?: { name?: string; time?: string; item?: string }) =>
-    key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
+    key === 'story.rescue.waiting-set-out' ? `Waiting for ${params?.name} to set out` :
         key === 'story.rescue.time-left' ? `${params?.time} left` :
             params?.item ? `${key}(${params.item})` : params?.time ? `${key}(${params.time})` : params?.name ? `${key}(${params.name})` : key;
 
@@ -23,18 +23,20 @@ describe('live expedition rescue summary', () => {
         const close = vi.fn();
         const confirm = vi.fn().mockResolvedValue(true);
         const cancel = vi.fn().mockResolvedValue(null);
+        const release = vi.fn().mockResolvedValue({ kind: 'unavailable' });
+        const listMine = vi.fn().mockResolvedValue([]);
         TestBed.configureTestingModule({ imports: [ExpeditionBoardDialogComponent], providers: [
             { provide: DIALOG_DATA, useValue: { rows: [{ state, rescueStatus: 'waiting', rescueJob: job, ...row }] } },
             { provide: DialogRef, useValue: { close, closed } },
             { provide: DialogService, useValue: { confirm } },
-            { provide: RescueService, useValue: { cancel } },
+            { provide: RescueService, useValue: { cancel, release, listMine } },
             { provide: TranslationService, useValue: { instant: translate } },
             { provide: ServerClock, useValue: { now: () => new Date() } },
         ] });
         const fixture = TestBed.createComponent(ExpeditionBoardDialogComponent);
         fixture.detectChanges();
         TestBed.tick();
-        return { fixture, el: fixture.nativeElement as HTMLElement, closed, close, confirm, cancel };
+        return { fixture, el: fixture.nativeElement as HTMLElement, closed, close, confirm, cancel, release, listMine };
     }
     afterEach(() => vi.useRealTimers());
 
@@ -42,8 +44,7 @@ describe('live expedition rescue summary', () => {
         vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
         vi.setSystemTime(new Date('2026-10-14T12:00:00Z'));
         const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: '2026-10-14T12:01:00Z' });
-        expect(h.el.textContent).toContain('Claimed by Badge');
-        expect(h.el.textContent).toContain('0h 1m left');
+        expect(h.el.textContent).toContain('Waiting for Badge to set out · 1m left');
         expect(h.el.querySelector('[role="status"], [aria-live]')).toBeNull();
         await vi.advanceTimersByTimeAsync(60_000);
         h.fixture.detectChanges();
@@ -59,7 +60,7 @@ describe('live expedition rescue summary', () => {
     it('runs no interval without a live server deadline', () => {
         const interval = vi.spyOn(globalThis, 'setInterval');
         const h = render({ status: 'claimed', claimedByName: null, claimExpiresAt: null });
-        expect(h.el.textContent).toContain('story.rescue.claimed');
+        expect(h.el.textContent).toContain('story.rescue.waiting-set-out-unnamed');
         expect(h.el.textContent).toContain('story.rescue.time-unavailable');
         expect(interval.mock.calls.some(call => call[1] === 1000)).toBe(false);
         h.fixture.destroy();
@@ -67,13 +68,13 @@ describe('live expedition rescue summary', () => {
     });
     it('awaits the server, keeping the dialog and frozen run for retry when unavailable', async () => {
         const h = render({ status: 'claimed', claimedByName: 'Badge' });
-        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        h.el.querySelector<HTMLButtonElement>('.actions button.withdraw')!.click();
         await h.fixture.whenStable();
         expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel' }));
         expect(h.cancel).toHaveBeenCalledWith(42);
         expect(h.close).not.toHaveBeenCalled();
         h.cancel.mockResolvedValue({ status: 'cancelled' });
-        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        h.el.querySelector<HTMLButtonElement>('.actions button.withdraw')!.click();
         await h.fixture.whenStable();
         expect(h.close).toHaveBeenCalledExactlyOnceWith({ action: 'abandon', state });
         h.fixture.destroy();
@@ -93,7 +94,7 @@ describe('live expedition rescue summary', () => {
             { rescueStatus: 'rescued', state: { ...state, rescueRewardItem: 'joy_seed' } });
         expect(h.el.textContent).toContain('story.expeditions.rescued-by(Badge)');
         expect(h.el.textContent).toContain('story.expeditions.offer-given(Joy Seed)');
-        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        h.el.querySelector<HTMLButtonElement>('.actions button.withdraw')!.click();
         await h.fixture.whenStable();
         h.fixture.detectChanges();
         expect(h.cancel).not.toHaveBeenCalled();
@@ -104,11 +105,87 @@ describe('live expedition rescue summary', () => {
     it('says a withdrawal that found the SOS already rescued, not "try again"', async () => {
         const h = render({ status: 'open', claimedByName: null });
         h.cancel.mockResolvedValue({ status: 'rescued' });
-        h.el.querySelector<HTMLButtonElement>('.actions button:not(.resume)')!.click();
+        h.el.querySelector<HTMLButtonElement>('.actions button.withdraw')!.click();
         await h.fixture.whenStable();
         h.fixture.detectChanges();
         expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.expeditions.already-rescued');
         expect(h.close).not.toHaveBeenCalled();
+        h.fixture.destroy();
+    });
+
+    // Parent #5694: the poster sees set-out, and may release the claimer
+    // without the collapse penalty once the server's releasableAt passes.
+    it('says the rescuer is on the way once they set out', () => {
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: '2099-01-01T00:00:00Z', startedAt: '2026-10-14T12:00:00Z' });
+        expect(h.el.textContent).toContain('story.rescue.on-the-way(Badge)');
+        expect(h.el.textContent).not.toContain('set out');
+        h.fixture.destroy();
+    });
+    it('offers Release only on a claimed SOS, locked until releasableAt and saying when it opens', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: '2026-12-08T17:30:00Z',
+            startedAt: '2026-12-08T11:30:00Z', releasableAt: '2026-12-08T12:30:00Z' });
+        const release = h.el.querySelector<HTMLButtonElement>('button.release')!;
+        expect(release.disabled).toBe(true);
+        expect(release.getAttribute('aria-label')).toBe('story.rescue.release-name(Badge)');
+        const hint = h.el.querySelector(`#${release.getAttribute('aria-describedby')}`);
+        expect(hint?.textContent).toBe('story.rescue.release-locked(30m)');
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
+        h.fixture.detectChanges();
+        expect(release.disabled).toBe(false);
+        expect(release.hasAttribute('aria-describedby')).toBe(false);
+        h.fixture.destroy();
+        TestBed.resetTestingModule();
+        const open = render({ status: 'open', claimedByName: null, claimExpiresAt: null });
+        expect(open.el.querySelector('button.release')).toBeNull();
+        open.fixture.destroy();
+    });
+    it('releases after a confirm that names the difference from Withdraw, and keeps the run parked', async () => {
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: null, releasableAt: null });
+        h.release.mockResolvedValue({ kind: 'released', job: { id: 42, status: 'open', claimedByName: null, claimExpiresAt: null, createdAt: '2026-12-08T00:00:00Z' } });
+        h.el.querySelector<HTMLButtonElement>('button.release')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.rescue.release-title(Badge)', body: 'story.rescue.release-body', defaultTo: 'cancel' }));
+        expect(h.release).toHaveBeenCalledExactlyOnceWith(42);
+        expect(h.cancel).not.toHaveBeenCalled();
+        expect(h.close).not.toHaveBeenCalled();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.rescue.released');
+        // Back on the board: no claimer, so no Release.
+        expect(h.el.querySelector('button.release')).toBeNull();
+        h.fixture.destroy();
+    });
+    it('reads release-too-soon as nothing changed, and rereads when Release opens', async () => {
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: null, startedAt: '2099-01-01T00:00:00Z', releasableAt: null });
+        h.release.mockResolvedValue({ kind: 'too-soon' });
+        h.listMine.mockResolvedValue([{ id: 42, status: 'claimed', claimedByName: 'Badge', releasableAt: '2099-01-01T01:00:00Z', createdAt: '2026-12-08T00:00:00Z' }]);
+        h.el.querySelector<HTMLButtonElement>('button.release')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.rescue.release-too-soon');
+        expect(h.el.querySelector<HTMLButtonElement>('button.release')!.disabled).toBe(true);
+        expect(h.el.textContent).toContain('story.rescue.release-locked');
+        h.fixture.destroy();
+    });
+    it('releases nothing when the poster keeps waiting, and says so when the guild is unreachable', async () => {
+        const h = render({ status: 'claimed', claimedByName: null, claimExpiresAt: null });
+        h.confirm.mockResolvedValueOnce(false);
+        h.el.querySelector<HTMLButtonElement>('button.release')!.click();
+        await h.fixture.whenStable();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'story.rescue.release-title-unnamed' }));
+        expect(h.release).not.toHaveBeenCalled();
+        h.el.querySelector<HTMLButtonElement>('button.release')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.rescue.release-unavailable');
+        expect(h.el.querySelector('button.release')).not.toBeNull();
+        h.fixture.destroy();
+    });
+    it("offers no Release on a rescue the player claimed rather than posted", () => {
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: null }, { mayWithdraw: false });
+        expect(h.el.querySelector('button.release')).toBeNull();
         h.fixture.destroy();
     });
 });
@@ -135,7 +212,7 @@ describe('expedition withdrawal uses the real confirmation keyboard and focus li
             ref.closed.subscribe(result);
             const flush = async () => { TestBed.tick(); await new Promise(resolve => setTimeout(resolve, 0)); TestBed.tick(); };
             await flush();
-            const giveUp = document.querySelector<HTMLButtonElement>('app-expedition-board-dialog .actions button:not(.resume)')!;
+            const giveUp = document.querySelector<HTMLButtonElement>('app-expedition-board-dialog .actions button.withdraw')!;
             giveUp.focus();
             giveUp.click();
             await flush();
