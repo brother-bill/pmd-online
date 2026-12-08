@@ -16,7 +16,9 @@ import { calcPMDTypeEffectiveness } from './pmd-type-effectiveness';
  *   immune / doubly resisted                          → +1  (best of the two for dual types)
  *
  * Plus flat sources: Wonder Gummi +15, Nectar +10 (their `iq-gain` `flat` in
- * `item-registry.ts`).
+ * `item-registry.ts`), and the Rainbow Gummi (`allTypes`), a Gummi of every
+ * type: the best of the 18 gains, which is the favourite's +5 for any mon
+ * with a type.
  *
  * IQ is a static per-mon progression value (0–999); feeding is a deliberate
  * hub/roster action on an owned member, so there is no netcode/RNG concern —
@@ -52,15 +54,18 @@ export function gummiIqGain(gummiType: TypeName, monTypes: TypeName[]): number {
 
 /**
  * The IQ an `iq-gain` item grants a mon of `monTypes`: its `flat` amount
- * (Wonder Gummi, Nectar), else the type-derived gain, else 0. The one rule
- * for a Gummi eaten in a dungeon, fed at the team desk, and used from the
- * bag or storage in town.
+ * (Wonder Gummi, Nectar), else the type-derived gain (for `allTypes`, the
+ * Rainbow Gummi, the best over every Gummi type), else 0. The one rule for
+ * a Gummi eaten in a dungeon, fed at the team desk, and used from the bag
+ * or storage in town.
  */
 export function iqGainFor(
-    effect: { gummiType?: TypeName; flat?: number },
+    effect: { gummiType?: TypeName; flat?: number; allTypes?: true },
     monTypes: TypeName[],
 ): number {
-    return effect.flat ?? (effect.gummiType ? gummiIqGain(effect.gummiType, monTypes) : 0);
+    if (effect.flat !== undefined) return effect.flat;
+    if (effect.allTypes) return Math.max(...GUMMI_TYPES.map(type => gummiIqGain(type, monTypes)));
+    return effect.gummiType ? gummiIqGain(effect.gummiType, monTypes) : 0;
 }
 
 /** Clamp an IQ total to the valid range. */

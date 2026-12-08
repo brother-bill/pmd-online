@@ -3492,6 +3492,7 @@ export const BALANCE = {
     /**
      * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
      * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * The Rainbow Gummi keeps its own 30 (its effect's `belly`).
      * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
      * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
      * one flat amount, unchanged since Gummis shipped. Read through
