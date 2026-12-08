@@ -3262,9 +3262,9 @@ export const BALANCE = {
      * scale. EoS adds a move's count straight onto that scale (Swords Dance
      * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
      * and no EoS stat move raises one stat by more than 2 or each of
-     * several stats by more than 1. Shell Smash, Quiver Dance, No Retreat,
-     * Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy
-     * Up are held to that; a drop on the user itself (Shell Smash's
+     * several stats by more than 1. Quiver Dance, No Retreat, Clangorous
+     * Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy Up are
+     * held to that (Shell Smash: `perStatCapMoves`); a drop on the user itself (Shell Smash's
      * defenses) is the move's price and is converted but not capped.
      */
     nonEosStages: {
@@ -3274,6 +3274,14 @@ export const BALANCE = {
         singleStatCap: 2,
         /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
         multiStatCap: 1,
+        /**
+         * Moves whose raises are each held to `singleStatCap` instead of
+         * `multiStatCap`: Shell Smash is +2 Attack and +2 Sp. Atk (and one
+         * speed level) for its −1 Defense and Sp. Def, the price that buys
+         * the "sharply" in its name (player reports 2026-12-08). Every other
+         * multi-stat booster keeps the +1 each of doc 83 §4.9.
+         */
+        perStatCapMoves: ['shellsmash'] as readonly string[],
     },
     /**
      * The most a drain move Explorers of Sky never had (Draining Kiss,

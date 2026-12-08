@@ -675,8 +675,8 @@
             "reason": "internal 10: move-name key of a lookup table (moves stay English, owner 2026-12-03)"
         },
         "src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts": {
-            "count": 7,
-            "reason": "internal 7: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
+            "count": 6,
+            "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
             "count": 313,
