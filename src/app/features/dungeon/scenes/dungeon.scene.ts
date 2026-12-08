@@ -590,7 +590,7 @@ export class DungeonScene extends BaseScene {
         const tiles = renderer?.renderedTiles();
         if (!renderer || !tiles) return;
         if (!applyWallBreak({ tiles, renderer, store: this.dungeonTurnStore }, at)) return;
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
         if (this.session.isActive()) this.floorSync.reportWallBreak(at);
     }
 
@@ -612,9 +612,24 @@ export class DungeonScene extends BaseScene {
             if (applyPartyWallBreak(targets, at)) changed = true;
         }
         if (!changed) return;
-        this.itemManager?.clear();
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
     }
+
+    /**
+     * Bring the floor's item sprites and the minimap's item markers to the
+     * tile state after any item change: the sprites diff against it
+     * (`DungeonItemManager.renderItems`), and the minimap is re-read at once
+     * rather than at the leader's next step, which a teammate's drop or
+     * claim never is. Item sprites are a function of the state; nothing
+     * takes one down by tile, or an item could show that the minimap and
+     * pickup (both reading the state) know nothing of (Discord report,
+     * 2026-12-07; `floor-item-sprites.spec.ts`).
+     */
+    private redrawFloorItems(): void {
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.turnEngine?.refreshMinimap();
+    }
+
     /** Dev-only tile-grid overlay — created only behind the debug-tools gate. */
     private dungeonDebugger?: DungeonDebugger;
     private dungeonGenerationResult!: DungeonGenerationResult;
@@ -2272,8 +2287,7 @@ export class DungeonScene extends BaseScene {
      */
     private retireClaimedTile(x: number, y: number): void {
         if (!this.dungeonState.retireClaimedItem(x, y)) return;
-        this.itemManager?.clear();
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
     }
 
     /**
@@ -3301,8 +3315,7 @@ export class DungeonScene extends BaseScene {
                 // re-mark what this run already looted so nothing respawns
                 if (resume.lootedTiles?.length) {
                     this.dungeonState.markLooted(resume.lootedTiles);
-                    this.itemManager?.clear();
-                    this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                    this.redrawFloorItems();
                 }
                 // …and it laid every trap again with all its uses. A Summon
                 // Trap this run already spent stays spent, and one sprung
@@ -5597,7 +5610,10 @@ export class DungeonScene extends BaseScene {
 
         // Dungeon mechanic events
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
-            this.itemManager?.removeItem(data.x, data.y);
+            // From state, never by tile: the state is what the minimap and
+            // the next pickup read, and a swap has already laid the dropped
+            // stack on this tile.
+            this.redrawFloorItems();
             if (this.tutorialCoach) {
                 this.tutorialPickupAt[data.itemKey] = { x: data.x, y: data.y };
                 this.tutorialCoach.pickedUp(data.itemKey);
@@ -5746,8 +5762,7 @@ export class DungeonScene extends BaseScene {
         // in a party tell everyone else, or the stack would exist on our
         // client alone and nobody could pick it up (doc 10 §2)
         this.onBus(AppEvents.ITEM_DROPPED, data => {
-            this.itemManager?.clear();
-            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            this.redrawFloorItems();
             if (this.session.isActive() && !data.replicated && !data.shopReturn) {
                 const catcher = data.catcherEntityId?.replace(/^peer-/, '');
                 this.floorSync.reportItemDropped(
@@ -5823,8 +5838,7 @@ export class DungeonScene extends BaseScene {
         // for everyone (doc 10 §2). Only a pickup sounds like one, here and
         // on every teammate's screen (`consumed` rides the claim).
         this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
-            this.itemManager?.clear();
-            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            this.redrawFloorItems();
             const consumed = data.cause !== 'pickup';
             if (!consumed && data.tiles[0]) this.pickupSfx.pickedUp(data.tiles[0].itemKey);
             if (this.session.isActive()) {
@@ -7852,6 +7866,10 @@ export class DungeonScene extends BaseScene {
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
         );
+        // The state is the new floor's from here, so the last floor's item
+        // sprites go now, not after the item art below has loaded: drawn
+        // over the new floor, they were items nothing could pick up or map.
+        this.itemManager?.clear();
         // A visit with fresh contents rolls new items onto the same tiles,
         // on a stream of its own: the pass above has already spent the
         // gameplay stream on the seed's items, so the wild Pokémon rolled
@@ -8076,6 +8094,8 @@ export class DungeonScene extends BaseScene {
         // are worth that floor's.
         this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles);
+        // The last floor's item sprites go with its state, before the art wait.
+        this.itemManager?.clear();
         if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
             this.dungeonState.rerollFloorItems(contentsSeed);
         }
@@ -8679,8 +8699,7 @@ export class DungeonScene extends BaseScene {
 
         this.dungeonState.markShopRoom(carpet, listTiles);
         this.stockKecleonShop(this.dungeonTurnStore.floorNumber());
-        this.itemManager?.clear();
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
         await this.spawnShopkeeper();
 
         const wares = this.dungeonState
@@ -10986,8 +11005,7 @@ export class DungeonScene extends BaseScene {
      */
     private removeFloorItemAt(tileX: number, tileY: number): void {
         if (!this.dungeonState.retireClaimedItem(tileX, tileY)) return;
-        this.itemManager?.clear();
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
     }
 
     /**
@@ -11051,8 +11069,7 @@ export class DungeonScene extends BaseScene {
                 );
             }
         }
-        this.itemManager?.clear();
-        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        this.redrawFloorItems();
     }
 
     /**
@@ -12505,8 +12522,7 @@ export class DungeonScene extends BaseScene {
                             ownerPeerIds: [...ownerPeerIds],
                         });
                     }
-                    this.itemManager?.clear();
-                    this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                    this.redrawFloorItems();
                 }
             }
         }
