@@ -1406,12 +1406,24 @@ test.describe('small phone, 360x640, every station', () => {
         await page.getByRole('option', { name: /^settings$/i }).click();
         await expect(frame, 'settings').toBeVisible({ timeout: 15_000 });
         // It opens on the account (owner 2026-11-28): the player card, then
-        // the one account button, which is where focus lands, as it did
-        // before the card moved here from the main menu's Account dialog.
+        // the one account button. Since the tabs (#2428) the strip comes
+        // before the panel, so the dialog's first-tabbable focus is the
+        // selected tab, Account; the account button is the panel's first
+        // control.
+        const settingsTabs = frame.getByRole('tab');
         await expect(page.getByTestId('settings-player-card')).toBeVisible();
         await expect(page.getByTestId('settings-player-name')).not.toBeEmpty();
-        await expect(page.getByTestId('settings-account-action')).toBeFocused();
-        faults.push(...(await phoneFloorFaultLines(page, 'settings')));
+        await expect(settingsTabs.filter({ hasText: /^\s*Account\s*$/ })).toBeFocused();
+        // A tab draws only its own panel, so each tab is measured on its own.
+        const tabCount = await settingsTabs.count();
+        expect(tabCount, 'the Settings tabs').toBeGreaterThanOrEqual(6);
+        for (let index = 0; index < tabCount; index++) {
+            const tab = settingsTabs.nth(index);
+            const name = (await tab.textContent())?.trim() ?? `tab ${index}`;
+            await tab.click();
+            await expect(tab, `settings, ${name}`).toHaveAttribute('aria-selected', 'true');
+            faults.push(...(await phoneFloorFaultLines(page, `settings, ${name}`)));
+        }
 
         expect(faults, 'under the phone floors (styles.scss "Phone floors")').toEqual([]);
     });
