@@ -284,7 +284,8 @@ describe('DatabaseService: the save deleted while it opens', () => {
         const storage = saveTestStorage();
         internals.storage = {
             ...storage,
-            createStorageInstance: () => Promise.reject(Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' })),
+            // A storage full is the browser's state (save-storage-unavailable.spec.ts); a transaction is not.
+            createStorageInstance: () => Promise.reject(Object.assign(new Error('Transaction committed too early'), { name: 'PrematureCommitError' })),
         };
         expect(await internals.initDatabase()).toBe(false);
         expect(exception).toHaveBeenCalledOnce();

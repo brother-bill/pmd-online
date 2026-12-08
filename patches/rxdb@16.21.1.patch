@@ -1,0 +1,308 @@
+diff --git a/dist/cjs/plugins/storage-dexie/dexie-query.js b/dist/cjs/plugins/storage-dexie/dexie-query.js
+index 834abfc3a8c8cfbcd24cdaea95706bc84957e123..02e710649d2f4813009016d91a0ffe77cce4b383 100644
+--- a/dist/cjs/plugins/storage-dexie/dexie-query.js
++++ b/dist/cjs/plugins/storage-dexie/dexie-query.js
+@@ -62,7 +62,9 @@ async function dexieQuery(instance, preparedQuery) {
+   var keyRange = getKeyRangeByQueryPlan(state.booleanIndexes, queryPlan, state.dexieDb._options.IDBKeyRange);
+   var queryPlanFields = queryPlan.index;
+   var rows = [];
+-  await state.dexieDb.transaction('r', state.dexieTable, async dexieTx => {
++  await state.dexieDb.transaction('r', state.dexieTable, dexieTx => {
++    /* pmd-online patch: see rx-storage-instance-dexie.js bulkWrite. Not async, and the cursor's
++     * promise rejects on the request's error, where it used to stay pending for ever. */
+     /**
+      * Here we use the native IndexedDB transaction
+      * to get the cursor.
+@@ -80,7 +82,8 @@ async function dexieQuery(instance, preparedQuery) {
+     indexName = '[' + queryPlanFields.map(field => (0, _dexieHelper.dexieReplaceIfStartsWithPipe)(field)).join('+') + ']';
+     index = store.index(indexName);
+     var cursorReq = index.openCursor(keyRange);
+-    await new Promise(res => {
++    return new Promise((res, rej) => {
++      cursorReq.onerror = () => rej(cursorReq.error);
+       cursorReq.onsuccess = function (e) {
+         var cursor = e.target.result;
+         if (cursor) {
+@@ -140,7 +143,8 @@ async function dexieCount(instance, preparedQuery) {
+   var queryPlanFields = queryPlan.index;
+   var keyRange = getKeyRangeByQueryPlan(state.booleanIndexes, queryPlan, state.dexieDb._options.IDBKeyRange);
+   var count = -1;
+-  await state.dexieDb.transaction('r', state.dexieTable, async dexieTx => {
++  await state.dexieDb.transaction('r', state.dexieTable, dexieTx => {
++    /* pmd-online patch: see dexieQuery */
+     var tx = dexieTx.idbtrans;
+     var store = tx.objectStore(_dexieHelper.DEXIE_DOCS_TABLE_NAME);
+     var index;
+@@ -148,8 +152,9 @@ async function dexieCount(instance, preparedQuery) {
+     indexName = '[' + queryPlanFields.map(field => (0, _dexieHelper.dexieReplaceIfStartsWithPipe)(field)).join('+') + ']';
+     index = store.index(indexName);
+     var request = index.count(keyRange);
+-    count = await new Promise((res, rej) => {
++    return new Promise((res, rej) => {
+       request.onsuccess = function () {
++        count = request.result;
+         res(request.result);
+       };
+       request.onerror = err => rej(err);
+diff --git a/dist/cjs/plugins/storage-dexie/rx-storage-instance-dexie.js b/dist/cjs/plugins/storage-dexie/rx-storage-instance-dexie.js
+index 9d4da3f47fde173147913848ebe97df628dc1c57..0e7db7d2b0acf77df536b93bbdd33b07774e16cf 100644
+--- a/dist/cjs/plugins/storage-dexie/rx-storage-instance-dexie.js
++++ b/dist/cjs/plugins/storage-dexie/rx-storage-instance-dexie.js
+@@ -75,9 +75,14 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+     }
+     var documentKeys = documentWrites.map(writeRow => writeRow.document[this.primaryPath]);
+     var categorized;
+-    await state.dexieDb.transaction('rw', state.dexieTable, state.dexieAttachmentsTable, async () => {
++    await state.dexieDb.transaction('rw', state.dexieTable, state.dexieAttachmentsTable, () => /* pmd-online patch (rxdb 16.21.1): no native await inside a Dexie transaction scope.
++       * Dexie keeps a transaction's zone across a native await only through its "zone echoes",
++       * which it turns off when Promise.prototype.then is not native code (a page script or an
++       * extension that wraps it) and which a busy page can run out of. Then the next Dexie call
++       * runs outside the transaction, the transaction commits empty, and Dexie throws
++       * PrematureCommitError (PMD-ONLINE-4N). A chain of Dexie promises needs no echo. */ state.dexieTable.bulkGet(documentKeys).then(rawDocsInDb => {
+       var docsInDbMap = new Map();
+-      var docsInDbWithInternals = await (0, _dexieHelper.getDocsInDb)(this.internals, documentKeys);
++      var docsInDbWithInternals = rawDocsInDb.map(d => (0, _dexieHelper.fromDexieToStorage)(state.booleanIndexes, d));
+       docsInDbWithInternals.forEach(docWithDexieInternals => {
+         var doc = docWithDexieInternals;
+         if (doc) {
+@@ -100,9 +105,7 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+         bulkPutDocs.push(row.document);
+       });
+       bulkPutDocs = bulkPutDocs.map(d => (0, _dexieHelper.fromStorageToDexie)(state.booleanIndexes, d));
+-      if (bulkPutDocs.length > 0) {
+-        await state.dexieTable.bulkPut(bulkPutDocs);
+-      }
++      var docsWritten = bulkPutDocs.length > 0 ? state.dexieTable.bulkPut(bulkPutDocs) : undefined;
+ 
+       // handle attachments
+       var putAttachments = [];
+@@ -118,9 +121,10 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+           data: attachment.attachmentData.data
+         });
+       });
+-      await state.dexieAttachmentsTable.bulkPut(putAttachments);
+-      await state.dexieAttachmentsTable.bulkDelete(categorized.attachmentsRemove.map(attachment => (0, _dexieHelper.attachmentObjectId)(attachment.documentId, attachment.attachmentId)));
+-    });
++      var removeAttachmentIds = categorized.attachmentsRemove.map(attachment => (0, _dexieHelper.attachmentObjectId)(attachment.documentId, attachment.attachmentId));
++      var putAttachmentsNow = () => state.dexieAttachmentsTable.bulkPut(putAttachments);
++      return (docsWritten ? docsWritten.then(putAttachmentsNow) : putAttachmentsNow()).then(() => state.dexieAttachmentsTable.bulkDelete(removeAttachmentIds));
++    }));
+     categorized = (0, _index.ensureNotFalsy)(categorized);
+     if (categorized.eventBulk.events.length > 0) {
+       var lastState = (0, _index.ensureNotFalsy)(categorized.newestRow).document;
+@@ -136,14 +140,14 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+     ensureNotClosed(this);
+     var state = await this.internals;
+     var ret = [];
+-    await state.dexieDb.transaction('r', state.dexieTable, async () => {
+-      var docsInDb = await (0, _dexieHelper.getDocsInDb)(this.internals, ids);
+-      docsInDb.forEach(documentInDb => {
++    await state.dexieDb.transaction('r', state.dexieTable, () => /* pmd-online patch: see bulkWrite */ state.dexieTable.bulkGet(ids).then(rawDocsInDb => {
++      rawDocsInDb.forEach(raw => {
++        var documentInDb = (0, _dexieHelper.fromDexieToStorage)(state.booleanIndexes, raw);
+         if (documentInDb && (!documentInDb._deleted || deleted)) {
+           ret.push(documentInDb);
+         }
+       });
+-    });
++    }));
+     return ret;
+   };
+   _proto.query = function query(preparedQuery) {
+@@ -172,16 +176,18 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+   _proto.cleanup = async function cleanup(minimumDeletedTime) {
+     ensureNotClosed(this);
+     var state = await this.internals;
+-    await state.dexieDb.transaction('rw', state.dexieTable, async () => {
++    await state.dexieDb.transaction('rw', state.dexieTable, () => {
++      /* pmd-online patch: see bulkWrite */
+       var maxDeletionTime = (0, _index.now)() - minimumDeletedTime;
+-      var toRemove = await state.dexieTable.where('_meta.lwt').below(maxDeletionTime).toArray();
++      return state.dexieTable.where('_meta.lwt').below(maxDeletionTime).toArray().then(toRemove => {
+       var removeIds = [];
+       toRemove.forEach(doc => {
+         if (doc._deleted === '1') {
+           removeIds.push(doc[this.primaryPath]);
+         }
+       });
+-      await state.dexieTable.bulkDelete(removeIds);
++      return state.dexieTable.bulkDelete(removeIds);
++      });
+     });
+     return true;
+   };
+@@ -189,14 +195,13 @@ var RxStorageInstanceDexie = exports.RxStorageInstanceDexie = /*#__PURE__*/funct
+     ensureNotClosed(this);
+     var state = await this.internals;
+     var id = (0, _dexieHelper.attachmentObjectId)(documentId, attachmentId);
+-    return await state.dexieDb.transaction('r', state.dexieAttachmentsTable, async () => {
+-      var attachment = await state.dexieAttachmentsTable.get(id);
++    return await state.dexieDb.transaction('r', state.dexieAttachmentsTable, () => /* pmd-online patch: see bulkWrite */ state.dexieAttachmentsTable.get(id).then(attachment => {
+       if (attachment) {
+         return attachment.data;
+       } else {
+         throw new Error('attachment missing documentId: ' + documentId + ' attachmentId: ' + attachmentId);
+       }
+-    });
++    }));
+   };
+   _proto.remove = async function remove() {
+     ensureNotClosed(this);
+diff --git a/dist/esm/plugins/storage-dexie/dexie-query.js b/dist/esm/plugins/storage-dexie/dexie-query.js
+index 310ad53a24aea1289194c15a837c1f7610234396..8c515c59910dc7cb65ad804e45714e122b58c4d2 100644
+--- a/dist/esm/plugins/storage-dexie/dexie-query.js
++++ b/dist/esm/plugins/storage-dexie/dexie-query.js
+@@ -53,7 +53,9 @@ export async function dexieQuery(instance, preparedQuery) {
+   var keyRange = getKeyRangeByQueryPlan(state.booleanIndexes, queryPlan, state.dexieDb._options.IDBKeyRange);
+   var queryPlanFields = queryPlan.index;
+   var rows = [];
+-  await state.dexieDb.transaction('r', state.dexieTable, async dexieTx => {
++  await state.dexieDb.transaction('r', state.dexieTable, dexieTx => {
++    /* pmd-online patch: see rx-storage-instance-dexie.js bulkWrite. Not async, and the cursor's
++     * promise rejects on the request's error, where it used to stay pending for ever. */
+     /**
+      * Here we use the native IndexedDB transaction
+      * to get the cursor.
+@@ -71,7 +73,8 @@ export async function dexieQuery(instance, preparedQuery) {
+     indexName = '[' + queryPlanFields.map(field => dexieReplaceIfStartsWithPipe(field)).join('+') + ']';
+     index = store.index(indexName);
+     var cursorReq = index.openCursor(keyRange);
+-    await new Promise(res => {
++    return new Promise((res, rej) => {
++      cursorReq.onerror = () => rej(cursorReq.error);
+       cursorReq.onsuccess = function (e) {
+         var cursor = e.target.result;
+         if (cursor) {
+@@ -131,7 +134,8 @@ export async function dexieCount(instance, preparedQuery) {
+   var queryPlanFields = queryPlan.index;
+   var keyRange = getKeyRangeByQueryPlan(state.booleanIndexes, queryPlan, state.dexieDb._options.IDBKeyRange);
+   var count = -1;
+-  await state.dexieDb.transaction('r', state.dexieTable, async dexieTx => {
++  await state.dexieDb.transaction('r', state.dexieTable, dexieTx => {
++    /* pmd-online patch: see dexieQuery */
+     var tx = dexieTx.idbtrans;
+     var store = tx.objectStore(DEXIE_DOCS_TABLE_NAME);
+     var index;
+@@ -139,8 +143,9 @@ export async function dexieCount(instance, preparedQuery) {
+     indexName = '[' + queryPlanFields.map(field => dexieReplaceIfStartsWithPipe(field)).join('+') + ']';
+     index = store.index(indexName);
+     var request = index.count(keyRange);
+-    count = await new Promise((res, rej) => {
++    return new Promise((res, rej) => {
+       request.onsuccess = function () {
++        count = request.result;
+         res(request.result);
+       };
+       request.onerror = err => rej(err);
+diff --git a/dist/esm/plugins/storage-dexie/rx-storage-instance-dexie.js b/dist/esm/plugins/storage-dexie/rx-storage-instance-dexie.js
+index 0ea8315ee9637e21e484742d8386c2ba685d9c77..c7bb66b25abdd6c3da8e83e384d0d36144ef9456 100644
+--- a/dist/esm/plugins/storage-dexie/rx-storage-instance-dexie.js
++++ b/dist/esm/plugins/storage-dexie/rx-storage-instance-dexie.js
+@@ -1,6 +1,6 @@
+ import { Subject } from 'rxjs';
+ import { now, ensureNotFalsy, hasPremiumFlag } from "../utils/index.js";
+-import { attachmentObjectId, closeDexieDb, fromStorageToDexie, getDexieDbWithTables, getDocsInDb, RX_STORAGE_NAME_DEXIE } from "./dexie-helper.js";
++import { attachmentObjectId, closeDexieDb, fromDexieToStorage, fromStorageToDexie, getDexieDbWithTables, RX_STORAGE_NAME_DEXIE } from "./dexie-helper.js";
+ import { dexieCount, dexieQuery } from "./dexie-query.js";
+ import { getPrimaryFieldOfPrimaryKey } from "../../rx-schema-helper.js";
+ import { categorizeBulkWriteRows, flatCloneDocWithMeta } from "../../rx-storage-helper.js";
+@@ -68,9 +68,14 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+     }
+     var documentKeys = documentWrites.map(writeRow => writeRow.document[this.primaryPath]);
+     var categorized;
+-    await state.dexieDb.transaction('rw', state.dexieTable, state.dexieAttachmentsTable, async () => {
++    await state.dexieDb.transaction('rw', state.dexieTable, state.dexieAttachmentsTable, () => /* pmd-online patch (rxdb 16.21.1): no native await inside a Dexie transaction scope.
++       * Dexie keeps a transaction's zone across a native await only through its "zone echoes",
++       * which it turns off when Promise.prototype.then is not native code (a page script or an
++       * extension that wraps it) and which a busy page can run out of. Then the next Dexie call
++       * runs outside the transaction, the transaction commits empty, and Dexie throws
++       * PrematureCommitError (PMD-ONLINE-4N). A chain of Dexie promises needs no echo. */ state.dexieTable.bulkGet(documentKeys).then(rawDocsInDb => {
+       var docsInDbMap = new Map();
+-      var docsInDbWithInternals = await getDocsInDb(this.internals, documentKeys);
++      var docsInDbWithInternals = rawDocsInDb.map(d => fromDexieToStorage(state.booleanIndexes, d));
+       docsInDbWithInternals.forEach(docWithDexieInternals => {
+         var doc = docWithDexieInternals;
+         if (doc) {
+@@ -93,9 +98,7 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+         bulkPutDocs.push(row.document);
+       });
+       bulkPutDocs = bulkPutDocs.map(d => fromStorageToDexie(state.booleanIndexes, d));
+-      if (bulkPutDocs.length > 0) {
+-        await state.dexieTable.bulkPut(bulkPutDocs);
+-      }
++      var docsWritten = bulkPutDocs.length > 0 ? state.dexieTable.bulkPut(bulkPutDocs) : undefined;
+ 
+       // handle attachments
+       var putAttachments = [];
+@@ -111,9 +114,10 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+           data: attachment.attachmentData.data
+         });
+       });
+-      await state.dexieAttachmentsTable.bulkPut(putAttachments);
+-      await state.dexieAttachmentsTable.bulkDelete(categorized.attachmentsRemove.map(attachment => attachmentObjectId(attachment.documentId, attachment.attachmentId)));
+-    });
++      var removeAttachmentIds = categorized.attachmentsRemove.map(attachment => attachmentObjectId(attachment.documentId, attachment.attachmentId));
++      var putAttachmentsNow = () => state.dexieAttachmentsTable.bulkPut(putAttachments);
++      return (docsWritten ? docsWritten.then(putAttachmentsNow) : putAttachmentsNow()).then(() => state.dexieAttachmentsTable.bulkDelete(removeAttachmentIds));
++    }));
+     categorized = ensureNotFalsy(categorized);
+     if (categorized.eventBulk.events.length > 0) {
+       var lastState = ensureNotFalsy(categorized.newestRow).document;
+@@ -129,14 +133,14 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+     ensureNotClosed(this);
+     var state = await this.internals;
+     var ret = [];
+-    await state.dexieDb.transaction('r', state.dexieTable, async () => {
+-      var docsInDb = await getDocsInDb(this.internals, ids);
+-      docsInDb.forEach(documentInDb => {
++    await state.dexieDb.transaction('r', state.dexieTable, () => /* pmd-online patch: see bulkWrite */ state.dexieTable.bulkGet(ids).then(rawDocsInDb => {
++      rawDocsInDb.forEach(raw => {
++        var documentInDb = fromDexieToStorage(state.booleanIndexes, raw);
+         if (documentInDb && (!documentInDb._deleted || deleted)) {
+           ret.push(documentInDb);
+         }
+       });
+-    });
++    }));
+     return ret;
+   };
+   _proto.query = function query(preparedQuery) {
+@@ -165,16 +169,18 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+   _proto.cleanup = async function cleanup(minimumDeletedTime) {
+     ensureNotClosed(this);
+     var state = await this.internals;
+-    await state.dexieDb.transaction('rw', state.dexieTable, async () => {
++    await state.dexieDb.transaction('rw', state.dexieTable, () => {
++      /* pmd-online patch: see bulkWrite */
+       var maxDeletionTime = now() - minimumDeletedTime;
+-      var toRemove = await state.dexieTable.where('_meta.lwt').below(maxDeletionTime).toArray();
++      return state.dexieTable.where('_meta.lwt').below(maxDeletionTime).toArray().then(toRemove => {
+       var removeIds = [];
+       toRemove.forEach(doc => {
+         if (doc._deleted === '1') {
+           removeIds.push(doc[this.primaryPath]);
+         }
+       });
+-      await state.dexieTable.bulkDelete(removeIds);
++      return state.dexieTable.bulkDelete(removeIds);
++      });
+     });
+     return true;
+   };
+@@ -182,14 +188,13 @@ export var RxStorageInstanceDexie = /*#__PURE__*/function () {
+     ensureNotClosed(this);
+     var state = await this.internals;
+     var id = attachmentObjectId(documentId, attachmentId);
+-    return await state.dexieDb.transaction('r', state.dexieAttachmentsTable, async () => {
+-      var attachment = await state.dexieAttachmentsTable.get(id);
++    return await state.dexieDb.transaction('r', state.dexieAttachmentsTable, () => /* pmd-online patch: see bulkWrite */ state.dexieAttachmentsTable.get(id).then(attachment => {
+       if (attachment) {
+         return attachment.data;
+       } else {
+         throw new Error('attachment missing documentId: ' + documentId + ' attachmentId: ' + attachmentId);
+       }
+-    });
++    }));
+   };
+   _proto.remove = async function remove() {
+     ensureNotClosed(this);
