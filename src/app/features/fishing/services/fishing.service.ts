@@ -46,12 +46,14 @@ import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-fa
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { RegistryService } from '../../../core/services/registry/registry.service';
 
 /**
  * Session phase: the lake machine's phases plus idle and cancellable
@@ -115,7 +117,17 @@ export interface FishingCatchView {
      * says "in your bag" ahead of the bag.
      */
     landedIn?: CatchDestination;
+    /**
+     * Pokémon only, and only once its roster write has landed: `open` while
+     * the card offers Keep or Let it go, then what the player chose. Absent
+     * when nothing joined (the storage was full). A card left open is a
+     * catch KEPT: casting again or leaving never loses one.
+     */
+    choice?: CatchChoice;
 }
+
+/** The catch card's keep-or-release state (`FishingCatchView.choice`). */
+export type CatchChoice = 'open' | 'kept' | 'released';
 
 const TICK_MS = 33;
 
@@ -145,6 +157,7 @@ export class FishingService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly serverClock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
+    private readonly registry = inject(RegistryService);
 
     private castId = 0;
     private machine3d: FishingMachine3d | null = null;
@@ -171,6 +184,12 @@ export class FishingService {
      * draw is taken for it — so nothing a player can reach ever fills this.
      */
     private readonly pinnedCatches: FishingCatch[] = [];
+    /**
+     * The Pokémon the catch card is asking about: its card (compared by
+     * identity, so a later cast's card is never mistaken for it) and the
+     * roster entry Keep or Let it go decides. Null once decided.
+     */
+    private choosable: { view: FishingCatchView; rosterId: string; species: string } | null = null;
     /** Test seam (`__pmdTestApi.fishingAutoReel`, specs): the reference controller reels. */
     private autoReel = false;
 
@@ -355,6 +374,7 @@ export class FishingService {
         this.stopTimer();
         this.machine3d = null;
         this.pendingCatch = null;
+        this.choosable = null;
         this.lastPhase = null;
         this._lastCatch.set(null);
         this._phase.set('idle');
@@ -455,14 +475,22 @@ export class FishingService {
         this._lastCatch.set(view);
         const run = async () => {
             try {
-                const landedIn =
-                    caught.kind === 'junk'
-                        ? await this.resolveJunk(caught)
-                        : (await this.resolvePokemon(caught), null);
-                // Where it went goes on the card only now, after the write,
-                // and only if the card is still this catch's.
-                if (landedIn && this._lastCatch() === view) {
-                    this._lastCatch.set({ ...view, landedIn });
+                if (caught.kind === 'junk') {
+                    const landedIn = await this.resolveJunk(caught);
+                    // Where it went goes on the card only now, after the write,
+                    // and only if the card is still this catch's.
+                    if (landedIn && this._lastCatch() === view) {
+                        this._lastCatch.set({ ...view, landedIn });
+                    }
+                    return;
+                }
+                const joined = await this.resolvePokemon(caught);
+                // Keep or Let it go is offered only for a Pokémon that is
+                // really on the roster, and only on its own card.
+                if (joined && this._lastCatch() === view) {
+                    const open: FishingCatchView = { ...view, choice: 'open' };
+                    this._lastCatch.set(open);
+                    this.choosable = { view: open, rosterId: joined.id, species: joined.species };
                 }
             } catch (error) {
                 this.crashReports.reportRejection('fishing/landing')(error);
@@ -537,9 +565,59 @@ export class FishingService {
         return { kind: 'junk', junkKind: junk.kind, label: this.t(labelKey) };
     }
 
+    /**
+     * Keep the Pokémon on the card (Discord 2026-12-08). Nothing to write:
+     * it joined the moment it landed, so this only closes the question.
+     */
+    keepCatch(): boolean {
+        const pick = this.pendingChoice();
+        if (!pick) return false;
+        this.choosable = null;
+        this._lastCatch.set({ ...pick.view, choice: 'kept' });
+        this.pushMessage(this.t('story.fishing.msg.kept', { species: pick.species }));
+        return true;
+    }
+
+    /**
+     * Let the Pokémon on the card go (Discord 2026-12-08: every pond catch
+     * then asked the square for a camp, five of one species included). The
+     * player's own Set free (`releaseFromRoster`), so it is off the roster
+     * and never asks for a home; a catch the register already sealed is
+     * surrendered there too. The pond's records, tickets and Log keep the
+     * catch: it was caught.
+     */
+    async releaseCatch(): Promise<boolean> {
+        const pick = this.pendingChoice();
+        if (!pick) return false;
+        this.choosable = null;
+        try {
+            const outcome = await this.save.releaseFromRoster([pick.rosterId]);
+            await this.registry.release(outcome.freed);
+            if (outcome.freed.length === 0) {
+                // Refused (it was made leader meanwhile, or is gone): it stays as it is.
+                if (this._lastCatch() === pick.view) this._lastCatch.set({ ...pick.view, choice: 'kept' });
+                return false;
+            }
+            this.pushMessage(this.t('story.fishing.msg.released', { species: pick.species }));
+            if (this._lastCatch() === pick.view) this._lastCatch.set({ ...pick.view, choice: 'released' });
+            return true;
+        } catch (error) {
+            this.crashReports.reportRejection('fishing/release-catch')(error);
+            if (this._lastCatch() === pick.view) this._lastCatch.set({ ...pick.view, choice: 'kept' });
+            return false;
+        }
+    }
+
+    /** The card's open question, if the card on show is still the one that asked it. */
+    private pendingChoice(): FishingService['choosable'] {
+        const pick = this.choosable;
+        return pick && this._lastCatch() === pick.view ? pick : null;
+    }
+
+    /** Lands a Pokémon catch; resolves to the roster entry it became, or null when storage was full. */
     private async resolvePokemon(
         caught: Extract<FishingCatch, { kind: 'pokemon' }>,
-    ): Promise<void> {
+    ): Promise<PmdRosterEntry | null> {
         const { entry, shiny, sizeCm, isContest } = caught;
 
         // Refuse, never silently lose: the pond checks the roster-storage cap.
@@ -549,14 +627,14 @@ export class FishingService {
             this.pushMessage(
                 this.t('story.fishing.msg.storageFull', { species: entry.species }),
             );
-            return;
+            return null;
         }
 
         // Every catch is level 5 (doc 27 §5.4), never above the leader
         // (owner, 2026-12-06), with that level's learnset.
         const level = catchLevel(roster.find(r => r.partySlot === 0)?.level);
         const moves = await getDefaultMoveset(entry.species, level);
-        await this.save.addToRoster(entry.species, level, {
+        const joined = await this.save.addToRoster(entry.species, level, {
             moves,
             shiny,
             toStorage: true,
@@ -624,6 +702,7 @@ export class FishingService {
         }
 
         await this.announceRodUnlocks();
+        return joined;
     }
 
     /**

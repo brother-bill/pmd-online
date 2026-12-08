@@ -230,3 +230,23 @@ export function unaskedHomeless<T extends HousingEntry & { recruitedAt?: string 
         .filter(entry => !!entry.origin && !housingFor(entry, context).housed && !flags[campAskedFlag(entry.id)])
         .sort(newestRecruitFirst);
 }
+
+/**
+ * Who one plea speaks for: the recruit who asks, and every other homeless
+ * recruit still waiting to ask for the SAME camp. They all want the one
+ * thing, so they are all marked as having asked (Discord 2026-12-08: five
+ * Whiscash Pond catches of one species asked for one camp five times, one
+ * square entry after another). The Register and the Friend Areas list still
+ * name every one of them as waiting.
+ */
+export function pleaSpeaksFor<T extends HousingEntry & { recruitedAt?: string }>(
+    asker: Pick<HousingEntry, 'id' | 'species'>,
+    roster: readonly T[],
+    profile: HousingProfile,
+): string[] {
+    const camp = habitatOf(asker.species);
+    const others = unaskedHomeless(roster, profile)
+        .filter(entry => entry.id !== asker.id && habitatOf(entry.species) === camp)
+        .map(entry => entry.id);
+    return [asker.id, ...others];
+}

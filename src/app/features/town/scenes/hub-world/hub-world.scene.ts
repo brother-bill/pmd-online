@@ -3320,8 +3320,10 @@ export class HubWorldScene extends DistrictScene {
      * "I need a place to live" (doc 65 §3): the newest recruit with no camp
      * asks for one, in its own voice, once — then never again; the Register
      * and the Friend Areas list keep saying who is waiting. Only on a quiet
-     * entry (no story beat, no team-name prompt up), one recruit per entry,
-     * so a run that brought home three does not open on three speeches.
+     * entry (no story beat, no team-name prompt up), one plea a play session,
+     * and one plea speaks for every recruit waiting for the same camp
+     * (`CampsService.markAsked`), so five pond catches of one species do not
+     * ask five times.
      */
     private async maybeAskForHome(): Promise<void> {
         try {
@@ -3329,7 +3331,7 @@ export class HubWorldScene extends DistrictScene {
             const recruit = await this.camps.nextPlea();
             if (!recruit || !this.scene.isActive() || this.dialogService.hasOpenDialogs()) return;
             // Marked first: once means once, even if the tab closes mid-line.
-            await this.camps.markAsked(recruit.id);
+            await this.camps.markAsked(recruit);
             const habitat = habitatOf(recruit.species);
             const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
