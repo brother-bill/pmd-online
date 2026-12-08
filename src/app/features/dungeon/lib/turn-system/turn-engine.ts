@@ -1138,6 +1138,10 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async resolveShopCheckout(): Promise<void> {
         this.recordShopCheckoutBoundary('checkout-enter');
+        if (this.store.unpaidItems().length === 0) return;
+        // The wallet as the save holds it now, so the sheet counts what the
+        // ground menu's purse shows (`rereadWallet`).
+        await this.store.rereadWallet();
         const sheet = checkoutSheet(this.store);
         if (sheet.lines.length === 0) return;
         const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);

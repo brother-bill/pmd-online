@@ -495,7 +495,7 @@ export const DungeonTurnStore = signalStore(
                     if (store.runStarts() !== run || !store.dungeonActive()) return;
                     // A purchase from the wallet while the read was out: the
                     // figure here already took it, the read may not have.
-                    // The next floor reads again.
+                    // The next shop reads again.
                     if (walletSpends !== spends) return;
                     bindWallet(money, amount => wallet.debit(amount));
                 },
@@ -520,15 +520,24 @@ export const DungeonTurnStore = signalStore(
                 return readWallet();
             },
             /**
-             * Read the wallet again on a new floor, keeping what is bound
-             * until the answer arrives. The figure the shops spend is then
-             * the one the ground menu shows (it reads the save each time it
-             * opens), even when the run's first read came back empty: a
-             * reload resumes the run while the save may still be restoring
-             * (Discord #bugs, 2026-12-08), and a failed read bound nothing.
+             * Read the wallet again as a shop opens (a Kecleon pay-up sheet, a
+             * bazaar stall), keeping what is bound until the answer arrives.
+             * The figure the shop counts is then the one the ground menu shows
+             * (it reads the save each time it opens), not only the one the run
+             * started with: mission money paid into the wallet mid-run, or a
+             * first read that failed or came back before the save was ready,
+             * left a shop counting the Poké found on the floor alone (Discord
+             * #bugs, 2026-12-08). Resolves after `BALANCE.shopWalletReadMs` at
+             * most, so a save that never answers cannot hold the shop shut;
+             * a late answer still binds.
              */
             rereadWallet(): Promise<void> {
-                return readWallet();
+                const read = readWallet();
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                const bound = new Promise<void>(resolve => {
+                    timer = setTimeout(resolve, BALANCE.shopWalletReadMs);
+                });
+                return Promise.race([read, bound]).finally(() => clearTimeout(timer));
             },
             /**
              * Pay `amount` out of what the party carries, run money first and

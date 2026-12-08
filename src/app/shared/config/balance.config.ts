@@ -3610,6 +3610,14 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
+     * to be read again before it opens on the figure it already had
+     * (`DungeonTurnStore.rereadWallet`). One profile read from IndexedDB
+     * takes a few ms; the bound is only there so a save that never answers
+     * cannot hold the shop shut.
+     */
+    shopWalletReadMs: 1500,
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
