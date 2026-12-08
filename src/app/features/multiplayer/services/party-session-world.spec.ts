@@ -17,7 +17,6 @@ import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.serv
 import { rememberParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 import { TurnCredentialsService } from './turn-credentials.service';
-import { HelperBadgeService } from './helper-badge.service';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
@@ -336,31 +335,19 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(full).not.toHaveProperty('mega');
         });
 
-        it('announces the opt-in Helper badge to the world and the party at once, and takes it off (#5812)', async () => {
+        it('announces no Helper badge to the world or the party while nobody is granted one (#5812)', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld();
-            const badge = TestBed.inject(HelperBadgeService);
             const worldHelper = () =>
                 h.worldFrames().filter(f => f['t'] === 'state').map(f => (f['d'] as Record<string, unknown>)['helper']);
             const partyHelper = () =>
                 h.party.sent.filter(s => s.name === 'presence').map(s => (s.payload as Record<string, unknown>)['helper']);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(worldHelper().length).toBeGreaterThan(0);
+            expect(partyHelper().length).toBeGreaterThan(0);
             expect(worldHelper().every(v => v === undefined || v === 0)).toBe(true);
-            const before = { world: worldHelper().length, party: partyHelper().length };
-
-            badge.set(true);
-            TestBed.tick();
-            await vi.advanceTimersByTimeAsync(0);
-            // Pushed at once, not on the next heartbeat.
-            expect(worldHelper().slice(before.world)).toContain(1);
-            expect(partyHelper().slice(before.party)).toContain(1);
-
-            const on = { world: worldHelper().length, party: partyHelper().length };
-            badge.set(false);
-            TestBed.tick();
-            await vi.advanceTimersByTimeAsync(0);
-            expect(worldHelper().slice(on.world)).toContain(0);
-            expect(partyHelper().slice(on.party)).toContain(0);
+            expect(partyHelper().every(v => v === undefined || v === 0)).toBe(true);
         });
 
         it('sends the doc 73 pose to the world, with hd and dir always naming one facing', async () => {
