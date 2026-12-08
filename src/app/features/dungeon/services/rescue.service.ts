@@ -254,13 +254,18 @@ export class RescueService {
         return answer?.ok ? answer.data.jobs : [];
     }
 
-    /** Post an SOS for a collapsed run. `posted` → the caller offers the code beside it; anything else → the code alone. */
+    /**
+     * Post an SOS for a collapsed run. `posted` → the caller offers the code beside it; anything else → the code alone.
+     * `friendsOnly` posts it to the player's friends alone (#5810).
+     */
     async post(input: PostRescueInput): Promise<RescuePostResult> {
-        const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, rewardItemId } = input;
+        const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, rewardItemId, friendsOnly } = input;
         const offer = rewardItemId && isRescueGiftItemId(rewardItemId) ? { rewardItemId } : {};
+        // Sent only when on (#5810): absent is the contract's "anyone may answer".
+        const audience = friendsOnly === true ? { friendsOnly: true } : {};
         const answer = await this.call(
             pmdRouteSend(this.http, pmdRescue.pmdPostRescue, {
-                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, ...offer },
+                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, ...offer, ...audience },
             }),
             RescueJobSchema,
         );

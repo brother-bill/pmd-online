@@ -171,6 +171,19 @@ describe('rescue transport boundary', () => {
         await posting;
         expect(request.request.body).not.toHaveProperty('rewardItemId');
     });
+    // #5810: Friends only rides the contract's `friendsOnly`, and only when on.
+    it('posts friendsOnly: true for a friends-only SOS', async () => {
+        const posting = service.post({ ...job(), friendsOnly: true });
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job({ friendsOnly: true }) });
+        expect((await posting).kind).toBe('posted');
+        expect(request.request.body).toMatchObject({ dungeonId: 'miracle-sea', friendsOnly: true });
+    });
+    it.each([false, undefined])('sends no friendsOnly for an SOS to anyone (%s)', async friendsOnly => {
+        const posting = service.post({ ...job(), friendsOnly });
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
+        await posting;
+        expect(request.request.body).not.toHaveProperty('friendsOnly');
+    });
     it('keeps the existing authenticated POST cancellation route', async () => {
         const cancelling = service.cancel(42);
         const request = answerPmdApi(http, 'POST', '/api/pmd/rescues/42/cancel', { body: job({ status: 'cancelled' }) });
