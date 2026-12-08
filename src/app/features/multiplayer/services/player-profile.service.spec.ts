@@ -64,8 +64,20 @@ describe('PlayerProfileService (#4541)', () => {
         // No account id anywhere: not in the URL, the body or the answer.
         expect(sent.request.urlWithParams).toBe(URL);
         await expect(load).resolves.toEqual({
-            ok: true, card: CARD, stats: STATS, relation: 'incoming', requestId: 9, token: 'token-for-alice',
+            ok: true, card: CARD, stats: STATS, relation: 'incoming', requestId: 9, token: 'token-for-alice', walker: null,
         });
+    });
+
+    it('carries the walker\'s register species and origin, and reads an answer without one as none', async () => {
+        const load = service.load('alice');
+        await answer({ body: { ...ANSWER, walker: { species: 'Pikachu', origin: 'minecraft' } } });
+        const profile = await load;
+        expect(profile.ok && profile.walker).toEqual({ species: 'Pikachu', origin: 'minecraft' });
+
+        const older = service.load('bob');
+        await answer({ body: ANSWER });
+        const none = await older;
+        expect(none.ok && none.walker).toBeNull();
     });
 
     it('holds a stranger’s team name to the presence rule: filtered, then bounded', async () => {
@@ -154,6 +166,7 @@ describe('PlayerProfileService (#4541)', () => {
         ['a 5xx', { status: 503 }],
         ['an answer this build cannot read', { body: { ...ANSWER, relation: 'stranger' } }],
         ['a requestId with no pending request', { body: { ...ANSWER, requestId: 4 } }],
+        ['a walker origin this build does not know', { body: { ...ANSWER, walker: { species: 'Pikachu', origin: 'cobblemon' } } }],
     ] as const)('reads %s as unavailable, and keeps no card', async (_, reply) => {
         const load = service.load('alice');
         await answer(reply);

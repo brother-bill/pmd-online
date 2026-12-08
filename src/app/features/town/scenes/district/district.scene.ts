@@ -3258,6 +3258,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             rosterId: leader.id,
             species: leader.species,
             shiny: leader.shiny === true,
+            origin: leader.origin,
         });
         const variant = spriteVariantFor(leader, 'held-stone');
         const opening = this.playerCard.open(

@@ -25,7 +25,7 @@ const OWN: PlayerCardTarget = {
     worldPeerId: null,
     presence: { name: 'Team Me', species: 'Eevee', shiny: false, accessories: [], badge: '', rankTier: 0, level: 5, helper: false },
     figure: null,
-    own: { rosterId: 'leader-1' },
+    own: { rosterId: 'leader-1', origin: null },
 };
 
 function mountWalker() {

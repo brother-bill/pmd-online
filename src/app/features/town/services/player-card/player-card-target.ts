@@ -1,3 +1,4 @@
+import type { RosterOrigin } from '../../../../core/services/database/database.service';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 
@@ -59,6 +60,13 @@ export interface PlayerCardTarget {
 export interface PlayerCardOwn {
     /** The leader's roster id: what `AppearanceService` keys a look on, never the species. */
     rosterId: string;
+    /**
+     * Where that Pokémon came from, off the player's own roster entry
+     * (`'minecraft'` for one caught in Cobblemon): the own card's origin
+     * mark (`playerCardOrigin`), which asks the server nothing. Null when
+     * the entry names none.
+     */
+    origin: RosterOrigin | null;
 }
 
 /** The two reads this file makes of `PartySessionService`. */
@@ -97,7 +105,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
  */
 export function ownCardTargetOf(
     self: PeerPresence,
-    leader: { rosterId: string; species: string; shiny: boolean },
+    leader: { rosterId: string; species: string; shiny: boolean; origin?: RosterOrigin },
 ): PlayerCardTarget {
     return {
         peerId: self.peerId,
@@ -113,7 +121,7 @@ export function ownCardTargetOf(
             helper: self.helper === 1,
         },
         figure: null,
-        own: { rosterId: leader.rosterId },
+        own: { rosterId: leader.rosterId, origin: leader.origin ?? null },
     };
 }
 

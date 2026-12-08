@@ -383,6 +383,29 @@ describe('Trade Post: the Market counter', () => {
             );
         });
 
+        it('says a Pokémon caught in Cobblemon came from there, on its tile\'s name and in the pane (owner 2026-12-06)', async () => {
+            const caught = listing({ ...eevee, id: 6, pokemon: { species: 'eevee', origin: 'minecraft', mirror: { level: 12 } } as unknown as Listing['pokemon'] });
+            await openSignedIn([caught, eevee]);
+            const [marked, plain] = cells();
+            const origin = enText('story.register.mark.minecraft');
+            expect(origin).toBe('Caught in Cobblemon');
+            expect(marked.getAttribute('aria-label')).toBe(
+                say('story.market.cell.origin', {
+                    label: say('story.market.cell.label', {
+                        good: say('story.market.good.pokemon', { name: 'eevee', level: 12 }),
+                        price: 900,
+                        seller: enText('story.market.seller.anonymous'),
+                    }),
+                    origin,
+                }),
+            );
+            expect(plain.getAttribute('aria-label')).not.toContain(origin);
+            expect(panelSub()).toContain(say('story.market.detail.origin', { origin }));
+            plain.focus();
+            await settle();
+            expect(panelSub()).not.toContain(origin);
+        });
+
         it('gives a guest the pane with no Buy', async () => {
             await open({ browse: vi.fn().mockResolvedValue(page([listing()])) });
             expect(panelTitle()).toBe('Reviver Seed ×2');

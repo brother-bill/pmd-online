@@ -25,10 +25,12 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
+import { RegisterOriginBadgeComponent } from '../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { SpeciesArtNoteComponent } from '../../../../shared/components/species-art-note/species-art-note.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
 import { loadSpeciesArt, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
 import {
     FriendActionComponent,
@@ -49,6 +51,7 @@ import {
     PLAYER_CARD_FIGURE_STAGE_EM,
     playerCardFigureScale,
     playerCardLevel,
+    playerCardOrigin,
     playerCardStatRows,
     playerCardTeamLine,
     REPORT_OUTCOME_KEYS,
@@ -96,6 +99,11 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *  - "Helper", when they wear the opt-in Helper badge (presence `helper`,
  *    #5812, Settings → Account): text, so a screen reader reads it with
  *    the rest of the heading block.
+ *  - "Caught in Cobblemon" (or "From Twitch") under the species, when the
+ *    Pokémon came from another game (`playerCardOrigin`, owner
+ *    2026-12-06): the own card reads its roster entry, a world peer's the
+ *    register through the server's card, and a peer with no server card
+ *    shows nothing. Words in the figure's caption, the icon decoration.
  *  - The server's records, a null one left out.
  *  - `app-friend-action` for the world target, only when a card came back:
  *    never for a guest (no account session) or a peer with no world between
@@ -175,6 +183,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
         ...LIB_GAME_CHOICE,
         PmdBandSheetDirective,
         RankBadgeComponent,
+        RegisterOriginBadgeComponent,
         SpeciesArtNoteComponent,
         FriendActionComponent,
     ],
@@ -211,7 +220,17 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                         <app-species-art-note class="art-note" [status]="status" />
                         }
                     </div>
-                    <figcaption class="species">{{ card.target.presence.species }}</figcaption>
+                    <!-- The species, and under it where it came from when that is
+                         another game (playerCardOrigin): words in the caption,
+                         so the figure's accessible name carries them. -->
+                    <figcaption class="species">
+                        <span class="species-name">{{ card.target.presence.species }}</span>
+                        @if (origin(); as from) {
+                        <!-- A real space before it: the caption's text is the
+                             figure's name, and without one it reads as one word. -->
+                        &ngsp;<app-register-origin-badge class="origin" [origin]="from" />
+                        }
+                    </figcaption>
                 </figure>
                 <div class="names">
                     <h2 class="name" [id]="headingId">{{ card.target.presence.name }}</h2>
@@ -484,10 +503,18 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             }
 
             .species {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.25em;
                 font-size: 0.85em;
                 line-height: 1.2;
                 text-align: center;
                 color: var(--dhud-text-dim, #c6d0e8);
+            }
+
+            .origin {
+                font-size: 0.9em;
             }
 
             .names {
@@ -821,6 +848,13 @@ export class PlayerCardComponent {
     });
 
     protected readonly stats = computed(() => playerCardStatRows(this.card()?.stats ?? null, this.lang()));
+
+    /** Where the Pokémon on the card came from, when the card can say (`playerCardOrigin`) and it is another game. */
+    protected readonly origin = computed(() => {
+        const target = this.cardService.target();
+        const origin = target ? playerCardOrigin(target, this.card()?.walker) : null;
+        return registerOriginBadge(origin) ? origin : null;
+    });
 
     /** Add friend's target: only with a card, which a guest or a peer with no world never gets. */
     protected readonly friendTarget = computed<WorldFriendTarget | null>(() => {

@@ -1,4 +1,9 @@
-import { PLAYER_REPORT_REASONS, type PlayerProfileStats, type PlayerReportReason } from '@singularity/pmd-contracts';
+import {
+    PLAYER_REPORT_REASONS,
+    type PlayerProfileStats,
+    type PlayerReportReason,
+    type WorldPlayerWalker,
+} from '@singularity/pmd-contracts';
 import type { LibIconName } from '@singularity/ngx-ui';
 import { ACCESSORIES, canWearAccessory, selectAccessories, wardrobeKey } from '../../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS, type AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
@@ -95,6 +100,25 @@ export function playerCardLevel(target: PlayerCardTarget, stats: PlayerProfileSt
 export function playerCardTeamLine(target: PlayerCardTarget, teamName: string | null): string | null {
     const team = teamName?.trim() ?? '';
     return team !== '' && team !== target.presence.name.trim() ? team : null;
+}
+
+/**
+ * Where the Pokémon on the card came from, for its origin mark beside the
+ * species (`registerOriginBadge`: "Caught in Cobblemon", "From Twitch"),
+ * owner 2026-12-06. Never a guess:
+ *
+ *  - The player's own card: their roster entry's origin, which they hold.
+ *  - A world peer's: the register's, from api-time's card (`walker`), only
+ *    while its species is the one the card shows. Their last sync may
+ *    predate a leader swap or a Town look their presence already carries,
+ *    and a row about another Pokémon says nothing about this one.
+ *  - A party peer with no server card, a guest, an outage, or an api-time
+ *    that predates `walker`: null.
+ */
+export function playerCardOrigin(target: PlayerCardTarget, walker: WorldPlayerWalker | null | undefined): string | null {
+    if (target.own) return target.own.origin;
+    if (!walker || walker.species !== target.presence.species) return null;
+    return walker.origin;
 }
 
 /** The profile, when it is a card (a guest, a pure-P2P peer, an outage: none). */

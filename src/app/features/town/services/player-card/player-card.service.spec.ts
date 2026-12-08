@@ -124,7 +124,7 @@ describe('playerCardTargetOf', () => {
 });
 
 describe('the player\'s own card (#4561)', () => {
-    const OWN: PlayerCardTarget = { ...TARGET, peerId: 'self', worldPeerId: null, own: { rosterId: 'r1' }, presence: { ...TARGET.presence, accessories: [] } };
+    const OWN: PlayerCardTarget = { ...TARGET, peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null }, presence: { ...TARGET.presence, accessories: [] } };
     const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
     /** A figure source whose draws the test settles by hand, in any order. */
@@ -144,8 +144,13 @@ describe('the player\'s own card (#4561)', () => {
             worldPeerId: null,
             presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
-            own: { rosterId: 'r1' },
+            own: { rosterId: 'r1', origin: null },
         });
+    });
+
+    it('carries the own leader\'s roster origin, so the own card can mark one caught in Cobblemon', () => {
+        const target = ownCardTargetOf({ ...PEER, peerId: 'self' }, { rosterId: 'r1', species: 'Pikachu', shiny: false, origin: 'minecraft' });
+        expect(target.own).toEqual({ rosterId: 'r1', origin: 'minecraft' });
     });
 
     it('draws the first figure through the source it was opened with', async () => {
@@ -219,9 +224,9 @@ describe('the player\'s own card (#4561)', () => {
 
     it('copies the own field, so a caller\'s object never moves the card', () => {
         const card = new PlayerCardService();
-        const mine = { ...OWN, own: { rosterId: 'r1' } };
+        const mine = { ...OWN, own: { rosterId: 'r1', origin: null } };
         card.open(mine);
         mine.own.rosterId = 'r2';
-        expect(card.target()?.own).toEqual({ rosterId: 'r1' });
+        expect(card.target()?.own).toEqual({ rosterId: 'r1', origin: null });
     });
 });

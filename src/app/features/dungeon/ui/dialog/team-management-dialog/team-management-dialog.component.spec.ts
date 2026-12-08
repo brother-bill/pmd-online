@@ -96,7 +96,7 @@ function roster(): PmdRosterEntry[] {
         partySlot: i === 0 ? 0 : i === 1 ? 1 : -1,
         isBossRecruit: false,
         recruitedAt: `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`,
-        ...(species === 'Unown' ? { arrivedAs: { id: 'unownb', name: 'Unown-B' } } : {}),
+        ...(species === 'Unown' ? { arrivedAs: { id: 'unownb', name: 'Unown-B' }, origin: 'minecraft' as const } : {}),
         ...(species === 'Eevee' ? { iq: 100, statBoosts: { spAtk: 2 } } : {}),
         // Eevee's moveset is the reorder specs' (owner 2026-12-04): a linked
         // pair at the top, PP spent on Tackle, nothing saved for Bite.
@@ -797,7 +797,7 @@ describe('team & guild register — the party as the first cells of one box of i
     it('names what a Minecraft arrival came as, on the cell and in the detail pane', () => {
         const unown = cell('mon-0006');
         expect(unown.getAttribute('aria-label')).toBe(
-            'Unown, level 15, Shown as Unown, arrived as Unown-B, not registered',
+            'Unown, level 15, Shown as Unown, arrived as Unown-B, Caught in Cobblemon, not registered',
         );
         unown.focus();
         tick();
@@ -811,6 +811,25 @@ describe('team & guild register — the party as the first cells of one box of i
         tick();
         expect(pane().querySelector('.detail [data-testid="arrived-as"]')).toBeNull();
         expect(cell('mon-0003').getAttribute('aria-label')).not.toContain('arrived as');
+    });
+
+    /**
+     * One caught in Cobblemon is marked so (owner 2026-12-06): in words on the
+     * cell's accessible name (above) and in the detail pane, the icon beside
+     * them decoration. A PMD origin carries no mark.
+     */
+    it('marks a Pokémon caught in Cobblemon in the detail pane, and nobody else', () => {
+        cell('mon-0006').focus();
+        tick();
+        const mark = pane().querySelector<HTMLElement>('.detail [data-testid="origin-mark"]')!;
+        expect(mark.textContent!.trim()).toBe('Caught in Cobblemon');
+        expect(mark.closest('[aria-hidden="true"]')).toBeNull();
+        expect(mark.querySelector('lib-icon')!.getAttribute('aria-hidden')).toBe('true');
+
+        cell('mon-0003').focus();
+        tick();
+        expect(pane().querySelector('.detail [data-testid="origin-mark"]')).toBeNull();
+        expect(cell('mon-0003').getAttribute('aria-label')).not.toContain('Cobblemon');
     });
 
     it('describes ONLY the cursor’s Pokémon, the leader until anyone is pointed at', () => {

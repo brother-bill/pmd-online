@@ -2660,7 +2660,8 @@
             },
             "cell": {
                 "blocked": "{{label}}. {{status}}",
-                "label": "{{good}}, {{price}} Pokés, de {{seller}}"
+                "label": "{{good}}, {{price}} Pokés, de {{seller}}",
+                "origin": "{{label}}. {{origin}}"
             },
             "detail": {
                 "blocked": "{{status}}: ya no se puede comprar.",
@@ -2668,7 +2669,8 @@
                 "label": "Sobre {{good}}",
                 "pokemon": "Un Pokémon del Registro del Gremio. Si lo compras, te espera en la cámara hasta que lo saques a tu equipo.",
                 "short": "Tu monedero de la Oficina tiene {{wallet}} Pokés.",
-                "sub": "{{price}} Pokés, de {{seller}}. Anunciado {{listed}}, caduca {{expires}}."
+                "sub": "{{price}} Pokés, de {{seller}}. Anunciado {{listed}}, caduca {{expires}}.",
+                "origin": "{{origin}}."
             },
             "grid": {
                 "label": "Anuncios abiertos"
@@ -3218,6 +3220,10 @@
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
             "town_look": {
                 "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
+            },
+            "mark": {
+                "minecraft": "Atrapado en Cobblemon",
+                "brobot": "De Twitch"
             }
         },
         "yard": {

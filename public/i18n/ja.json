@@ -2660,7 +2660,8 @@
             },
             "cell": {
                 "blocked": "{{label}}。{{status}}",
-                "label": "{{good}}、{{price}}ポケ、出品者：{{seller}}"
+                "label": "{{good}}、{{price}}ポケ、出品者：{{seller}}",
+                "origin": "{{label}}。{{origin}}"
             },
             "detail": {
                 "blocked": "{{status}}：もう買えません。",
@@ -2668,7 +2669,8 @@
                 "label": "{{good}}について",
                 "pokemon": "ギルド登録簿のポケモン。買うと、チームに引き出すまで金庫で待っています。",
                 "short": "ポストの財布には{{wallet}}ポケあります。",
-                "sub": "{{seller}}の出品、{{price}}ポケ。出品日：{{listed}}、期限：{{expires}}。"
+                "sub": "{{seller}}の出品、{{price}}ポケ。出品日：{{listed}}、期限：{{expires}}。",
+                "origin": "{{origin}}。"
             },
             "grid": {
                 "label": "受付中の出品"
@@ -3218,6 +3220,10 @@
             "empty_favorites": "ボックスに お気に入りは まだ いない。ポケモンを えらんで「お気に入り」を えらぶと 星が つく。",
             "town_look": {
                 "note": "町での すがた：{{name}}（町だけ。ダンジョンは リーダー）"
+            },
+            "mark": {
+                "minecraft": "Cobblemonで捕まえた",
+                "brobot": "Twitchから"
             }
         },
         "yard": {
