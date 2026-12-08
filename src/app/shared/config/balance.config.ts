@@ -951,6 +951,14 @@ export const BALANCE = {
         restartRetryMs: 2_000,
         restartJitterMs: 500,
         restartWindowMs: 120_000,
+        /**
+         * While the Zosma row is up (Play Together, the world roster), it
+         * asks `GET /worlds` again this often, so a world that opens or
+         * fills while the dialog is open shows up in its lobby (owner
+         * 2026-12-06: Zosma filled and some players saw Chertan appear while
+         * others did not). One public, uncached GET per open dialog.
+         */
+        lobbyRefreshMs: 15_000,
     },
     /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server

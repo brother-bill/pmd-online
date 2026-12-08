@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -13,6 +14,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { PopulationService } from '../../../../multiplayer/services/population.service';
 import type { Population } from '../../../../../shared/lib/population/population';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { ZosmaRowComponent } from './zosma-row.component';
 
 /**
@@ -237,18 +239,110 @@ describe('ZosmaRowComponent', () => {
         expect(session.joinWorld).not.toHaveBeenCalled();
     });
 
-    it('when full, offers the next world’s row, and joins that world by name', async () => {
+    it('when full, lists the next world in the lobby and joins it by name; the full one says so', async () => {
         const { session, settle, status, root, load } = await setup({ directory: [ZOSMA, CHERTAN] });
         session.worldState.set({ state: 'refused', reason: 'full' });
         await settle();
         // Refreshed on the refusal: the next world's count is today's.
         expect(load).toHaveBeenCalledTimes(2);
         expect(status()).toBe('story.zosma.row.full {"world":"Zosma"}');
-        const next = root.querySelector('.next')!;
-        expect(next.querySelector('.count .where')?.textContent).toContain('"world":"Chertan"');
-        expect(next.querySelector('.count .number')?.textContent?.trim()).toBe('4');
-        next.querySelector<HTMLButtonElement>('button.join')!.click();
+        // The lobby stands in for the next world's row.
+        expect(root.querySelector('.next')).toBeNull();
+        const chertan = root.querySelector('.lobby li[data-world="chertan"]')!;
+        expect(chertan.querySelector('.count .where')?.textContent).toContain('"world":"Chertan"');
+        expect(chertan.querySelector('.count .number')?.textContent?.trim()).toBe('4');
+        chertan.querySelector<HTMLButtonElement>('button.join')!.click();
         expect(session.joinWorld).toHaveBeenCalledWith('chertan');
+    });
+
+    describe('the lobby (owner 2026-12-06)', () => {
+        const DENEBOLA = { id: 'denebola', name: 'Denebola', population: 0, capacity: 50, open: true };
+        const entry = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`.lobby li[data-world="${id}"]`);
+
+        it('is not there with one world listed', async () => {
+            const { root, session, settle } = await setup();
+            expect(root.querySelector('.lobby')).toBeNull();
+            session.worldState.set({ state: 'in' });
+            session.worldId.set('zosma');
+            await settle();
+            expect(root.querySelector('.lobby')).toBeNull();
+        });
+
+        it('lists every world with its count in the row’s own words, a labeled list', async () => {
+            const { root } = await setup({ directory: [ZOSMA, CHERTAN, DENEBOLA] });
+            const list = root.querySelector('.lobby ul')!;
+            const head = root.querySelector('.lobby .lobby-head')!;
+            expect(head.textContent?.trim()).toBe('story.zosma.lobby.heading');
+            expect(list.getAttribute('aria-labelledby')).toBe(head.id);
+            expect(Array.from(list.querySelectorAll('li'), li => li.getAttribute('data-world'))).toEqual([
+                'zosma', 'chertan', 'denebola',
+            ]);
+            const zosma = entry(root, 'zosma')!;
+            expect(zosma.querySelector('.count')!.classList).toContain('full');
+            expect(zosma.querySelector('.count .sr-only')?.textContent?.trim()).toBe(
+                'story.zosma.row.count-aria-full {"count":"50","capacity":"50","world":"Zosma"}',
+            );
+            expect(entry(root, 'chertan')!.querySelector('.count .sr-only')?.textContent?.trim()).toBe(
+                'story.zosma.row.count-aria.other {"count":"4","capacity":"50","world":"Chertan"}',
+            );
+            expect(entry(root, 'chertan')!.textContent).not.toContain('/');
+        });
+
+        it('says a full world is full on a button that stays reachable and does nothing', async () => {
+            const { root, session } = await setup({ directory: [ZOSMA, CHERTAN] });
+            const full = entry(root, 'zosma')!.querySelector<HTMLButtonElement>('button.full')!;
+            expect(full.textContent?.trim()).toBe('story.zosma.row.full {"world":"Zosma"}');
+            expect(full.getAttribute('aria-disabled')).toBe('true');
+            expect(full.disabled).toBe(false);
+            expect(full.hasAttribute('libgamebtn')).toBe(true);
+            full.click();
+            expect(session.joinWorld).not.toHaveBeenCalled();
+        });
+
+        it('marks the world the player is in, and switches to another without touching the party', async () => {
+            const { root, session, settle, status } = await setup({ directory: [{ ...ZOSMA, population: 23 }, CHERTAN] });
+            session.worldState.set({ state: 'in' });
+            session.worldId.set('zosma');
+            session.worldRoster.set(Array.from({ length: 23 }, () => ({})));
+            await settle();
+            const zosma = entry(root, 'zosma')!;
+            expect(zosma.classList).toContain('here');
+            expect(zosma.querySelector('.here-tag')?.textContent?.trim()).toBe('story.zosma.lobby.here');
+            expect(zosma.querySelector('button')).toBeNull();
+            const toChertan = entry(root, 'chertan')!.querySelector<HTMLButtonElement>('button.switch')!;
+            expect(toChertan.textContent?.trim()).toBe('story.zosma.lobby.switch {"world":"Chertan"}');
+            toChertan.click();
+            await settle();
+            // One call: `joinWorld` drops the world held and opens the named one. Never `leaveWorld`, which forgets it.
+            expect(session.joinWorld).toHaveBeenCalledWith('chertan');
+            expect(session.leaveWorld).not.toHaveBeenCalled();
+            expect(status()).toBe('story.zosma.row.connecting {"world":"Chertan"}');
+        });
+
+        it('asks the directory again while the row is up, and stops when it goes', async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            let directory: WorldDirectory = [{ ...ZOSMA, population: 49 }];
+            const { root, load, settle, fixture } = await setup({ before: fake => {
+                fake.load.mockImplementation(async () => {
+                    fake.worlds.set(directory);
+                    return directory;
+                });
+            } });
+            const calls = load.mock.calls.length;
+            expect(root.querySelector('.lobby')).toBeNull();
+            // Zosma fills and Chertan opens while the dialog is open.
+            directory = [ZOSMA, CHERTAN];
+            vi.advanceTimersByTime(BALANCE.worldAvailability.lobbyRefreshMs);
+            await settle();
+            expect(load).toHaveBeenCalledTimes(calls + 1);
+            expect(entry(root, 'chertan')).not.toBeNull();
+            fixture.destroy();
+            vi.advanceTimersByTime(BALANCE.worldAvailability.lobbyRefreshMs * 3);
+            expect(load).toHaveBeenCalledTimes(calls + 1);
+        });
     });
 
     it('hides itself when the beta gate refuses, and says update or unavailable otherwise', async () => {

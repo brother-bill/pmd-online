@@ -4,7 +4,14 @@ import {
     worldUnavailableCause,
     type DirectoryFailureCause,
 } from '../../../../multiplayer/lib/world-availability';
-import { autoWorld, worldCountTone, zosmaRowView, zosmaShown, type ZosmaRowInput } from './zosma-row-view';
+import {
+    autoWorld,
+    worldCountTone,
+    worldLobby,
+    zosmaRowView,
+    zosmaShown,
+    type ZosmaRowInput,
+} from './zosma-row-view';
 
 /**
  * Every face of the Zosma row (doc 50 §7.3, §12), one line each. The row is
@@ -16,8 +23,8 @@ const ZOSMA = { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, open: 
 const ZOSMA_FULL = { ...ZOSMA, population: 50 };
 const CHERTAN = { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, open: true };
 
-function view(overrides: Partial<ZosmaRowInput>) {
-    return zosmaRowView({
+function input(overrides: Partial<ZosmaRowInput>): ZosmaRowInput {
+    return {
         configured: true,
         signedIn: true,
         state: { state: 'off' },
@@ -26,7 +33,17 @@ function view(overrides: Partial<ZosmaRowInput>) {
         directory: [ZOSMA],
         requested: 'auto',
         ...overrides,
-    });
+    };
+}
+
+function view(overrides: Partial<ZosmaRowInput>) {
+    return zosmaRowView(input(overrides));
+}
+
+/** The lobby for the same input as `view`. */
+function lobby(overrides: Partial<ZosmaRowInput>) {
+    const row = input(overrides);
+    return worldLobby(row, zosmaRowView(row));
 }
 
 describe('the Zosma row', () => {
@@ -86,6 +103,11 @@ describe('the Zosma row', () => {
         expect(view({ directory, state: { state: 'lost', reason: 'lost' }, requested: 'chertan' })).toEqual({
             kind: 'unavailable',
             name: 'Chertan',
+        });
+        // A world the directory does not list is named from its id.
+        expect(view({ directory, state: { state: 'refused', reason: 'version' }, requested: 'regulus' })).toEqual({
+            kind: 'update',
+            name: 'Regulus',
         });
     });
 
@@ -151,6 +173,64 @@ describe('the row and the "Town world unavailable" report agree', () => {
                 }
             }
         }
+    });
+});
+
+describe('the lobby (owner 2026-12-06: every listed world, and a way between them)', () => {
+    const DENEBOLA = { id: 'denebola', name: 'Denebola', population: 0, capacity: 50, open: true };
+
+    it('is not there with one world listed, so the row looks as it always has', () => {
+        expect(lobby({ directory: [ZOSMA] })).toBeNull();
+        expect(lobby({ directory: [ZOSMA], state: { state: 'in' }, worldId: 'zosma', rosterSize: 23 })).toBeNull();
+        expect(lobby({ directory: [ZOSMA_FULL], state: { state: 'refused', reason: 'full' } })).toBeNull();
+    });
+
+    it('lists every world outside one, Join on those with room and Full at the cap', () => {
+        expect(lobby({ directory: [ZOSMA_FULL, CHERTAN, DENEBOLA] })).toEqual([
+            { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, action: 'full' },
+            { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, action: 'join' },
+            { id: 'denebola', name: 'Denebola', population: 0, capacity: 50, action: 'join' },
+        ]);
+    });
+
+    it('marks the world the player is in by its roster count, and offers Switch to the others', () => {
+        expect(
+            lobby({ directory: [ZOSMA, CHERTAN], state: { state: 'in' }, worldId: 'chertan', rosterSize: 6 }),
+        ).toEqual([
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, action: 'switch' },
+            { id: 'chertan', name: 'Chertan', population: 6, capacity: 50, action: 'here' },
+        ]);
+        expect(
+            lobby({ directory: [ZOSMA_FULL, CHERTAN], state: { state: 'in' }, worldId: 'chertan', rosterSize: 4 })?.[0]
+                .action,
+        ).toBe('full');
+    });
+
+    it('adds a world joined by name that the directory does not list', () => {
+        expect(
+            lobby({ directory: [ZOSMA], state: { state: 'in' }, worldId: 'regulus', rosterSize: 2 }),
+        ).toEqual([
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, action: 'switch' },
+            // Not listed, so named from its id, as the head line names it.
+            { id: 'regulus', name: 'Regulus', population: 2, capacity: 50, action: 'here' },
+        ]);
+    });
+
+    it('stands in for the next world’s row when a join is refused as full', () => {
+        const directory: WorldDirectory = [ZOSMA_FULL, CHERTAN];
+        expect(
+            lobby({ directory, state: { state: 'refused', reason: 'full' }, requested: 'zosma' })?.map(w => w.action),
+        ).toEqual(['full', 'join']);
+    });
+
+    it('leaves out a closed world, and is not there while connecting, signed out or unavailable', () => {
+        const directory: WorldDirectory = [ZOSMA, CHERTAN];
+        expect(lobby({ directory: [ZOSMA, { ...CHERTAN, open: false }] })).toBeNull();
+        expect(lobby({ directory, state: { state: 'connecting' } })).toBeNull();
+        expect(lobby({ directory, signedIn: false })).toBeNull();
+        expect(lobby({ directory, state: { state: 'lost', reason: 'lost' } })).toBeNull();
+        expect(lobby({ directory: undefined })).toBeNull();
+        expect(lobby({ directory: null })).toBeNull();
     });
 });
 
