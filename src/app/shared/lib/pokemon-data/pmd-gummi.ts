@@ -17,7 +17,7 @@ import { calcPMDTypeEffectiveness } from './pmd-type-effectiveness';
  *
  * Plus flat sources: Wonder Gummi +15, Nectar +10 (their `iq-gain` `flat` in
  * `item-registry.ts`), and the Rainbow Gummi (`allTypes`), a Gummi of every
- * type: the best of the 18 gains, which is the favourite's +5 for any mon
+ * type: the best of the 18 gains, which is its own type's +5 for any mon
  * with a type.
  *
  * IQ is a static per-mon progression value (0–999); feeding is a deliberate
