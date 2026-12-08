@@ -3,7 +3,12 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { PLAYER_REPORT_REASONS, type PlayerProfileStats, type WorldPlayerRelation } from '@singularity/pmd-contracts';
+import {
+    PLAYER_REPORT_REASONS,
+    type PlayerProfileStats,
+    type WorldPlayerRelation,
+    type WorldPlayerWalker,
+} from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
@@ -36,6 +41,7 @@ import {
     ownLookSlots,
     playerCardFigureScale,
     playerCardLevel,
+    playerCardOrigin,
     playerCardStatRows,
     playerCardTeamLine,
     wearInSlot,
@@ -69,6 +75,7 @@ const profile = (extra: Partial<WorldPeerProfile> = {}): WorldPeerProfile => ({
     relation: 'none',
     requestId: null,
     token: 'card.tok.en',
+    walker: null,
     ...extra,
 });
 
@@ -216,6 +223,80 @@ describe('PlayerCardComponent', () => {
             const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
             await h.open();
             expect(h.popover()!.querySelector('.helper')).toBeNull();
+        });
+    });
+
+    describe('the origin mark: a Pokémon from another game (owner 2026-12-06)', () => {
+        const caught = (origin: WorldPlayerWalker['origin'], species = 'Charizard') => profile({ walker: { species, origin } });
+        const mark = (h: Awaited<ReturnType<typeof setup>>) => h.popover()!.querySelector('figcaption app-register-origin-badge .origin-badge');
+
+        it('says "Caught in Cobblemon" under the species of a world peer whose walker the register has from Minecraft', async () => {
+            const h = await setup({ profile: caught('minecraft') });
+            await h.open();
+            expect(mark(h)!.textContent!.trim()).toBe('story.register.mark.minecraft');
+            expect(mark(h)!.getAttribute('data-origin')).toBe('minecraft');
+        });
+
+        it('is in the figure\'s accessible name, from its caption, and the icon beside the words is decoration', async () => {
+            const h = await setup({ profile: caught('minecraft') });
+            await h.open();
+            const figure = h.popover()!.querySelector('figure.figure')!;
+            // A figure is named by its figcaption; the pictures in it are alt="".
+            const caption = figure.querySelector('figcaption')!.textContent!.replace(/\s+/g, ' ').trim();
+            expect(caption).toBe('Charizard story.register.mark.minecraft');
+            expect([...figure.querySelectorAll('img')].every(img => img.getAttribute('alt') === '')).toBe(true);
+            expect(mark(h)!.querySelector('lib-icon')!.getAttribute('aria-hidden')).toBe('true');
+        });
+
+        it('says "From Twitch" for one brought from brobot', async () => {
+            const h = await setup({ profile: caught('brobot') });
+            await h.open();
+            expect(mark(h)!.textContent!.trim()).toBe('story.register.mark.brobot');
+        });
+
+        it.each(['starter', 'raid', 'recruit', 'partner', 'vault'] as const)('marks nothing for a %s', async origin => {
+            const h = await setup({ profile: caught(origin) });
+            await h.open();
+            expect(h.popover()!.querySelector('app-register-origin-badge')).toBeNull();
+            expect(h.popover()!.querySelector('figcaption')!.textContent!.trim()).toBe('Charizard');
+        });
+
+        it('marks nothing when the register row is about another species than the one walking (a sync behind)', async () => {
+            const h = await setup({ profile: caught('minecraft', 'Pikachu') });
+            await h.open();
+            expect(h.popover()!.querySelector('app-register-origin-badge')).toBeNull();
+        });
+
+        it('marks nothing with no server card: a guest answer, or a party peer with no world', async () => {
+            const guest = await setup({ profile: { ok: false, reason: 'signed-out' } });
+            await guest.open();
+            expect(guest.popover()!.querySelector('app-register-origin-badge')).toBeNull();
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+
+            const party = await setup({ profile: caught('minecraft') });
+            await party.open(target({ peerId: 'party-1', worldPeerId: null }));
+            expect(party.load).not.toHaveBeenCalled();
+            expect(party.popover()!.querySelector('app-register-origin-badge')).toBeNull();
+        });
+
+        it('marks the player\'s own leader from their roster entry, asking the server nothing', async () => {
+            const h = await setup({ profile: caught('raid') });
+            await h.open(target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: 'minecraft' } }));
+            expect(h.load).not.toHaveBeenCalled();
+            expect(mark(h)!.textContent!.trim()).toBe('story.register.mark.minecraft');
+        });
+
+        it('the rule: own entry first, else the register\'s walker of the same species, else nothing', () => {
+            const peer = target();
+            expect(playerCardOrigin(peer, { species: 'Charizard', origin: 'minecraft' })).toBe('minecraft');
+            expect(playerCardOrigin(peer, { species: 'Charizard', origin: 'starter' })).toBe('starter');
+            expect(playerCardOrigin(peer, { species: 'Charmander', origin: 'minecraft' })).toBeNull();
+            expect(playerCardOrigin(peer, null)).toBeNull();
+            expect(playerCardOrigin(peer, undefined)).toBeNull();
+            const own = target({ own: { rosterId: 'r1', origin: 'wild' } });
+            expect(playerCardOrigin(own, { species: 'Charizard', origin: 'minecraft' })).toBe('wild');
+            expect(playerCardOrigin(target({ own: { rosterId: 'r1', origin: null } }), null)).toBeNull();
         });
     });
 
@@ -524,7 +605,7 @@ describe('PlayerCardComponent', () => {
         const OWNED_HAT = EARNED[0];
         const UNOWNED_HAT = EARNED[1];
         const own = (presence: Partial<PlayerCardTarget['presence']> = {}) =>
-            target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'leader-1' } }, { name: 'Team Me', ...presence });
+            target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'leader-1', origin: null } }, { name: 'Team Me', ...presence });
         /** A figure source that answers each look with a picture naming it. */
         const figures = () => vi.fn(async (ids: readonly string[]) => `data:image/png;base64,${ids.join('+') || 'bare'}`);
         const figureSrc = (h: Awaited<ReturnType<typeof setup>>) =>
@@ -724,7 +805,7 @@ describe('PlayerCardComponent', () => {
             document.body.innerHTML = '';
 
             const own = await setup();
-            await own.open(target({ own: { rosterId: 'r1' }, worldPeerId: null }));
+            await own.open(target({ own: { rosterId: 'r1', origin: null }, worldPeerId: null }));
             expect(own.reportToggle()).toBeNull();
         });
 

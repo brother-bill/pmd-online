@@ -45,6 +45,8 @@ import type { PendingPrize } from '../../../../../shared/lib/registry/registry-t
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
+import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
+import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
@@ -296,6 +298,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'loo
         GridCellWidget,
         AutoScrollOverflowDirective,
         SpeciesArtNoteComponent,
+        RegisterOriginBadgeComponent,
         StatusSheetComponent,
         MoveReorderListComponent,
         TravellingPokemonPaneComponent,
@@ -783,6 +786,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'loo
                             <p class="detail-row" appAutoScrollLine>
                                 {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
                             </p>
+                            @if (hasOriginMark(m)) {
+                            <!-- From another game: words, the icon beside them decoration. -->
+                            <app-register-origin-badge class="detail-origin" data-testid="origin-mark" [origin]="m.origin" />
+                            }
                         </div>
                     </div>
                     @if (arrivedLine(m); as line) {
@@ -1313,6 +1320,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'loo
 
             .detail-name {
                 min-width: 0;
+            }
+
+            .detail-origin {
+                margin-top: calc(2px * var(--ui-chrome, 1));
             }
 
             /* Not UI_FONT_LINE_HEIGHT: the name can carry ✨, a glyph
@@ -2759,6 +2770,11 @@ export class TeamManagementDialogComponent {
         return arrivedAsLine(this.t.bind(this), member.species, member.arrivedAs);
     }
 
+    /** Did it come from another game (`registerOriginBadge`: Cobblemon, brobot)? The detail pane marks it. */
+    protected hasOriginMark(member: PmdRosterEntry): boolean {
+        return registerOriginBadge(member.origin) !== null;
+    }
+
     protected cellAria(member: PmdRosterEntry): string {
         const parts = [
             this.t('story.register.cell.name', { species: this.nameOf(member), level: member.level }),
@@ -2767,6 +2783,9 @@ export class TeamManagementDialogComponent {
         if (species) parts.push(species);
         const arrived = this.arrivedLine(member);
         if (arrived) parts.push(arrived);
+        // "Caught in Cobblemon" / "From Twitch" (owner 2026-12-06), as the detail pane's mark says it.
+        const mark = registerOriginBadge(member.origin);
+        if (mark) parts.push(this.t(mark.labelKey));
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));

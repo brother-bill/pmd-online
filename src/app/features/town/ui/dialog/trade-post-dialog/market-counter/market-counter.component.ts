@@ -47,6 +47,7 @@ import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/po
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, PostTab } from '../trade-post-store';
 import { itemName, listingLabel, matchItemId, resolveItemId, statusLabel } from '../trade-post-labels';
+import { registerOriginBadge } from '../../../../../../shared/lib/roster/register-origin-badge';
 
 /** Filters, as literals so validate:story-keys can see every label key. */
 const KIND_FILTERS: readonly { value: '' | MarketKind; key: string }[] = [
@@ -855,22 +856,36 @@ export class MarketCounterComponent {
 
     /** What a focused cell announces: the good, the price, the seller, and any reason. */
     protected cellLabel(listing: Listing): string {
-        const label = this.t('story.market.cell.label', {
+        let label = this.t('story.market.cell.label', {
             good: this.listingLabel(listing),
             price: listing.total,
             seller: this.sellerLabel(listing),
         });
+        const origin = this.originWords(listing);
+        if (origin) label = this.t('story.market.cell.origin', { label, origin });
         return this.blocked(listing)
             ? this.t('story.market.cell.blocked', { label, status: this.statusLabel(listing) })
             : label;
     }
 
-    /** The pane's facts: any reason it cannot be bought, then seller, price and dates. */
+    /**
+     * "Caught in Cobblemon" / "From Twitch" for a Pokémon from another game
+     * (`registerOriginBadge` over its register row, owner 2026-12-06): a
+     * sealed one may be listed, and a buyer should know. Null otherwise.
+     */
+    private originWords(listing: Listing): string | null {
+        const mark = listing.kind === 'pokemon' ? registerOriginBadge(listing.pokemon?.origin) : null;
+        return mark ? this.t(mark.labelKey) : null;
+    }
+
+    /** The pane's facts: any reason it cannot be bought, where it came from, then seller, price and dates. */
     private detailSub(listing: Listing): string {
         const parts: string[] = [];
         if (this.blocked(listing)) {
             parts.push(this.t('story.market.detail.blocked', { status: this.statusLabel(listing) }));
         }
+        const origin = this.originWords(listing);
+        if (origin) parts.push(this.t('story.market.detail.origin', { origin }));
         parts.push(
             this.t('story.market.detail.sub', {
                 price: listing.total,

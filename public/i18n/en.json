@@ -4443,11 +4443,13 @@
                 "blocked": "{{status}}: it can no longer be bought.",
                 "frozen": "This account can browse the Post but not trade.",
                 "short": "Your Post wallet holds {{wallet}} Poké.",
-                "pokemon": "A Pokémon from the Guild Register. Bought, it waits in your Vault until you withdraw it to your team."
+                "pokemon": "A Pokémon from the Guild Register. Bought, it waits in your Vault until you withdraw it to your team.",
+                "origin": "{{origin}}."
             },
             "cell": {
                 "label": "{{good}}, {{price}} Poké, from {{seller}}",
-                "blocked": "{{label}}. {{status}}"
+                "blocked": "{{label}}. {{status}}",
+                "origin": "{{label}}. {{origin}}"
             },
             "grid": {
                 "label": "Open listings"
@@ -4973,6 +4975,10 @@
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "town_look": {
                 "note": "Town look: {{name}} (town only; dungeons use your leader)"
+            },
+            "mark": {
+                "minecraft": "Caught in Cobblemon",
+                "brobot": "From Twitch"
             }
         },
         "yard": {

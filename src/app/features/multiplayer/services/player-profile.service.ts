@@ -6,6 +6,7 @@ import {
     type PlayerCard,
     type PlayerProfileStats,
     type WorldPlayerRelation,
+    type WorldPlayerWalker,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
@@ -42,6 +43,12 @@ export interface WorldPeerProfile {
     requestId: number | null;
     /** The relay's card token: opaque, live for at most `WORLD_CARD_TOKEN_TTL_S`. */
     token: string;
+    /**
+     * The register row of the Pokémon they walk as (species and origin, as
+     * of their last sync); null when it is not registered, or the api-time
+     * that answered predates the field.
+     */
+    walker: WorldPlayerWalker | null;
 }
 
 /**
@@ -125,7 +132,7 @@ export class PlayerProfileService {
         });
         if (!this.current(owner)) return this.ownerMoved();
         if (!answer.ok) return this.refused(answer);
-        const { card, stats, relation, requestId } = answer.data;
+        const { card, stats, relation, requestId, walker } = answer.data;
         const profile: WorldPeerProfile = {
             ok: true,
             // The same rule as a peer's presence name: a modified build, or a
@@ -135,6 +142,7 @@ export class PlayerProfileService {
             relation,
             requestId: requestId ?? null,
             token,
+            walker: walker ?? null,
         };
         this.cards.set(worldPeerId, { askedAt, profile });
         return profile;

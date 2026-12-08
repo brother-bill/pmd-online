@@ -253,7 +253,7 @@ describe('a card up holds the map: no walking until it closes (owner 2026-12-06)
             const h = withWalker({ peers: [FRIEND] });
             if (openedBy === 'pointer') h.call('pressCanvas', { x: START.x, y: START.y - 10 });
             else h.call('interactWithNearestStation');
-            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1', origin: null });
             expect(h.card.openedBy()).toBe(openedBy);
             // The walker's keys and stick, and a click walk, read this one gate.
             expect(h.call('isUiCaptured')).toBe(true);
@@ -262,7 +262,7 @@ describe('a card up holds the map: no walking until it closes (owner 2026-12-06)
             expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
             // [E] with the card up opens nothing else either.
             h.call('interactWithNearestStation');
-            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+            expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1', origin: null });
             expect(h.sprite).toMatchObject(START);
         });
     }
@@ -718,7 +718,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
             worldPeerId: null,
             presence: { name: 'Team Me', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 2, level: 7, helper: false },
             figure: null,
-            own: { rosterId: 'leader-1' },
+            own: { rosterId: 'leader-1', origin: null },
         });
         // The figure is drawn on this scene, in the leader's coat; a headless sheet is no figure.
         await settle();
@@ -762,7 +762,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         h.peers.length = 0;
         h.company.on = false;
         h.call('syncPeerCard');
-        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1', origin: null });
     });
 
     it('[E] with nothing in reach, standing still, opens it; walking, it does nothing', () => {
@@ -776,7 +776,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         expect(h.card.isOpen()).toBe(false);
         Object.assign(h.scene.player, { isMoving: false });
         h.call('interactWithNearestStation');
-        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1', origin: null });
         expect(h.card.openedBy()).toBe('key');
     });
 
@@ -812,7 +812,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         const h = withSave({ id: 'leader-1' });
         expect(h.call('openOwnCardFromMenu')).toBe(true);
         await settle();
-        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1', origin: null });
         // A key opening: the menu that had focus just closed, so the card takes it.
         expect(h.card.openedBy()).toBe('key');
     });
@@ -831,7 +831,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         h.release();
         await settle();
         await settle();
-        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2' });
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2', origin: null });
         h.call('syncPeerCard');
         expect(h.card.isOpen()).toBe(true);
         expect(h.card.openedBy()).toBe('key');
@@ -875,7 +875,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         h.release();
         await settle();
         await settle();
-        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2' });
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2', origin: null });
         expect(h.card.openedBy()).toBe('pointer');
     });
 
