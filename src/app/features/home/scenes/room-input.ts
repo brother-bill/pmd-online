@@ -27,3 +27,73 @@ export async function handoffRoom(
     preserveVisit();
     await transition();
 }
+
+/**
+ * A step on the way out of the house (or in from the camp) that did not
+ * settle in time: a 3D view whose close waits on its overlay unmounting
+ * (`FullViewHost.close`), which nothing else bounds. The walk that waited on
+ * it gives the walker back rather than holding them for good (#6016).
+ */
+export class DoorStepTimeout extends Error {
+    constructor(readonly step: string, readonly ms: number) {
+        super(`${step} did not settle within ${ms}ms`);
+        this.name = 'DoorStepTimeout';
+    }
+}
+
+/**
+ * The door's handoff resolved and nothing took the scene (`BaseScene`
+ * refuses a handoff to a target already running or mid-way in, and says so
+ * only in the log): the walker is still in the room, so the walk gives them
+ * back rather than leaving them faded out and locked (#6016).
+ */
+export class DoorHandoffRefused extends Error {
+    constructor(readonly target: string) {
+        super(`the handoff to ${target} was refused`);
+        this.name = 'DoorHandoffRefused';
+    }
+}
+
+/** `promise`, or a `DoorStepTimeout` once `ms` has passed without it settling. */
+export function boundDoorStep<T>(step: string, promise: Promise<T>, ms: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new DoorStepTimeout(step, ms)), Math.max(0, ms));
+        promise.then(
+            value => {
+                clearTimeout(timer);
+                resolve(value);
+            },
+            (error: unknown) => {
+                clearTimeout(timer);
+                reject(error instanceof Error ? error : new Error(String(error)));
+            },
+        );
+    });
+}
+
+/**
+ * What can refuse a press of the interact key on the front door, in the
+ * order it is asked: the first that holds is the one recorded.
+ */
+export const DOOR_PRESS_GUARDS = ['departing', 'dialogBusy', 'visitBusy', 'editorOpen', 'uiCaptured', 'sitting'] as const;
+export type DoorPressGuard = typeof DOOR_PRESS_GUARDS[number];
+
+/** The first guard that refuses the press, or null. Each is read only if every one before it let the press through. */
+export function doorPressRefusal(guards: Readonly<Partial<Record<DoorPressGuard, () => boolean>>>): DoorPressGuard | null {
+    for (const guard of DOOR_PRESS_GUARDS) if (guards[guard]?.()) return guard;
+    return null;
+}
+
+/**
+ * The record of a refused door press, for the next crash report (#6016,
+ * "sometimes impossible to leave the house"): which guard, and nothing
+ * about the player. A breadcrumb, never an event of its own.
+ */
+export function doorRefusalBreadcrumb(guard: DoorPressGuard, nowMs: number) {
+    return {
+        category: 'home.door',
+        message: 'front door press refused',
+        timestamp: nowMs / 1000,
+        data: { guard },
+    };
+}
