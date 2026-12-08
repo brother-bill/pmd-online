@@ -17109,6 +17109,33 @@
                 "load-error": "Could not open your wardrobe. Please try again.",
                 "save-error": "Could not save that look, so your Pokémon is still wearing the last one. Please try again."
             },
+            "report": {
+                "open": "Report",
+                "cancel": "Cancel",
+                "reported": "Reported",
+                "reported-label": "You reported {{name}}",
+                "title": "Report {{name}}",
+                "hint": "Only the guild's operators read reports, and {{name}} is not told.",
+                "reason": {
+                    "chat": "Something they said",
+                    "name": "Their name",
+                    "harassment": "Following me or spamming",
+                    "cheating": "Cheating or duped items",
+                    "other": "Something else"
+                },
+                "send": "Send report",
+                "sending": "Sending…",
+                "outcome": {
+                    "sent": "Thanks. Your report about {{name}} reached the guild.",
+                    "already-reported": "You already reported {{name}} today.",
+                    "report-limit": "You have sent as many reports as you can today. Please try again tomorrow.",
+                    "rate-limited": "Too many reports at once. Please try again in a moment.",
+                    "player-gone": "Could not report {{name}}: they are no longer here.",
+                    "signed-out": "Sign in to report a player.",
+                    "offline": "Could not reach the guild. Check your connection and try again.",
+                    "unavailable": "Could not send the report just now. Please try again."
+                }
+            },
             "helper": "Helper"
         },
         "ledger": {

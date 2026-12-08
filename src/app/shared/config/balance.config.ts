@@ -6342,7 +6342,8 @@ export const BALANCE = {
      *    relay's `card` answer. The relay always answers one it reads, so a
      *    wait this long is a frame it dropped (its `card` bucket ran dry, 2/s
      *    burst 10) or a socket that died; either way, no card.
-     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`.
+     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`; also
+     *    the card's Report player POST (`PlayerReportService`, #5820).
      *  - `cacheMs`: one peer's card is reused this long, counted from when the
      *    token was ASKED for, so its token is still live for the card's
      *    friend action. Under `WORLD_CARD_TOKEN_TTL_S` (60 s) with the
