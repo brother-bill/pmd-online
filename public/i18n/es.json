@@ -467,7 +467,9 @@
                 "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
                 "post": "Publicar SOS",
                 "code": "Obtener un código",
-                "abandon": "Abandonar"
+                "abandon": "Abandonar",
+                "friends-only": "Solo amigos",
+                "friends-only-hint": "Solo tus amigos verán este SOS en el tablón, y solo un amigo podrá aceptarlo. Tu código de rescate sigue sirviendo a quien se lo des."
             },
             "code": {
                 "title": "El código SOS de tu equipo",

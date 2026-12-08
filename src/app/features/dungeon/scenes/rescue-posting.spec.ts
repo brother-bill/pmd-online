@@ -4,6 +4,19 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import type { RescuePostResult } from '../services/rescue.service';
+import { SosPostDialogComponent, type SosPostAnswer } from '../ui/dialog/sos-post-dialog/sos-post-dialog.component';
+
+/**
+ * A `dialogService.open` that answers the signed-in SOS prompt with `sos`
+ * (false: Abandon) and hands every other dialog to `other`, so `other`'s
+ * calls are the offer picker and the code dialog alone.
+ */
+function routedOpen(other: (...args: unknown[]) => unknown, sos: SosPostAnswer | false = { friendsOnly: false }) {
+    const sosPrompt = vi.fn((_component: unknown, _config: unknown, _options: unknown) => ({ closed: of(sos) }));
+    const open = (component: unknown, config: unknown, options: unknown) =>
+        component === SosPostDialogComponent ? sosPrompt(component, config, options) : other(component, config, options);
+    return { open, sosPrompt };
+}
 
 /** The code a `dialogService.open` call showed, if that call was the code dialog. */
 function shownCode(open: { mock: { calls: unknown[][] } }, call: number) {
@@ -12,7 +25,7 @@ function shownCode(open: { mock: { calls: unknown[][] } }, call: number) {
 }
 
 describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
-    function scene(opts: { offer: unknown; options?: unknown[]; posted?: RescuePostResult; signedIn?: boolean }) {
+    function scene(opts: { offer: unknown; options?: unknown[]; posted?: RescuePostResult; signedIn?: boolean; sos?: SosPostAnswer | false }) {
         TestBed.configureTestingModule({});
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
@@ -20,13 +33,14 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         const post = vi.fn().mockResolvedValue(opts.posted ?? { kind: 'posted', job: { id: 42 } });
         const saveRunState = vi.fn();
         const open = vi.fn(() => ({ closed: of(opts.offer) }));
+        const routed = routedOpen(open, opts.sos);
         const confirm = vi.fn(async () => true);
         const frozen = { id: 'tiny-woods', collapseSettlementId: 'settle-1' };
         const setOffer = vi.fn().mockResolvedValue('offered');
         const options = vi.fn().mockResolvedValue(opts.options ?? [{ itemId: 'oran_berry', from: 'bag', count: 3 }]);
         const subject = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => opts.signedIn ?? true, accountVersion: 1 }, dungeonTurnStore: store, nameText: (key: string) => key,
-            dialogService: { confirm, open },
+            dialogService: { confirm, open: routed.open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post }, db: { saveRunState, getRunState: vi.fn().mockResolvedValue(frozen) },
             rescueOffers: { options, setOffer },
@@ -36,8 +50,34 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             turnEngine: { getTurnsOnFloor: () => 0 },
             snapshotPartyVitals: () => [],
         }) as DungeonScene;
-        return { subject, store, post, saveRunState, open, confirm, setOffer, options, frozen };
+        return { subject, store, post, saveRunState, open, confirm, setOffer, options, frozen, sosPrompt: routed.sosPrompt };
     }
+
+    // #5810 (owner 2026-12-06): Friends only, asked in the board prompt.
+    it('asks a signed-in player through the SOS prompt, with the collapse in its body, and posts to anyone by default', async () => {
+        const h = scene({ offer: null });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.sosPrompt).toHaveBeenCalledWith(SosPostDialogComponent,
+            expect.objectContaining({ data: { body: 'story.rescue.sos.body-board' }, disableClose: true, role: 'alertdialog' }),
+            { prompt: true });
+        expect(h.post.mock.calls[0][0]).not.toHaveProperty('friendsOnly');
+    });
+
+    it('posts friendsOnly when the player ticks Friends only, and still hands out the code', async () => {
+        const h = scene({ offer: null, sos: { friendsOnly: true } });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(true);
+        expect(h.post.mock.calls[0][0]).toMatchObject({ friendsOnly: true });
+        expect(h.saveRunState).toHaveBeenCalledWith(expect.objectContaining({ rescueJobId: 42, rescueCode: 'SOSCODE' }));
+    });
+
+    it('abandons from the SOS prompt: nothing is offered, posted or frozen', async () => {
+        const h = scene({ offer: null, sos: false });
+        expect(await DungeonScene.prototype['maybePostRescue'].call(h.subject, DUNGEON_REGISTRY[0])).toBe(false);
+        expect(h.options).not.toHaveBeenCalled();
+        expect(h.post).not.toHaveBeenCalled();
+        expect(h.saveRunState).not.toHaveBeenCalled();
+    });
 
     it('takes a bag offer out of the bag in the freeze itself, and posts it', async () => {
         const h = scene({ offer: { itemId: 'oran_berry', from: 'bag' } });
@@ -110,6 +150,8 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: 'story.rescue.sos.body-guest', confirmLabel: 'story.rescue.sos.code' }));
         expect(h.options).not.toHaveBeenCalled();
         expect(h.post).not.toHaveBeenCalled();
+        // A code has no board to narrow: no Friends only for a guest
+        expect(h.sosPrompt).not.toHaveBeenCalled();
     });
 
     // api-time #552: 3 live calls or 10 a day answers 409 rescue-post-limit.
@@ -127,7 +169,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => true }, dungeonTurnStore: store, nameText: (key: string) => key,
-            dialogService: { confirm: async () => true, open },
+            dialogService: { confirm: async () => true, open: routedOpen(open).open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },
             rescueOffers: { options: vi.fn().mockResolvedValue([]) },

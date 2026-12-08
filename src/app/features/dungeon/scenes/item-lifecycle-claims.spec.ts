@@ -48,6 +48,7 @@ import {
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRosterEntry } from '../../../core/services/database/database.service';
+import { SosPostDialogComponent } from '../ui/dialog/sos-post-dialog/sos-post-dialog.component';
 import {
     pmdBagSchema,
     pmdProfileSchema,
@@ -586,7 +587,14 @@ describe('SOS freeze and quicksave', () => {
             auth: { isSignedIn: () => opts.signedIn, accountVersion: 1 },
             dungeonTurnStore: store,
             nameText: (key: string) => key,
-            dialogService: { confirm: async () => true, open: vi.fn(() => ({ closed: of(undefined) })) },
+            // The signed-in SOS prompt answers Post SOS (to anyone); every
+            // other dialog (the code) closes unanswered.
+            dialogService: {
+                confirm: async () => true,
+                open: vi.fn((component: unknown) => ({
+                    closed: of(component === SosPostDialogComponent ? { friendsOnly: false } : undefined),
+                })),
+            },
             run: {
                 runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null,
                 isTutorial: () => false, dungeon: () => DUNGEON_REGISTRY[0], isPit: () => false,

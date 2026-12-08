@@ -467,6 +467,7 @@ import {
     type RescueOfferData,
     type RescueOfferResult,
 } from '../ui/dialog/rescue-offer-dialog/rescue-offer-dialog.component';
+import { askBoardSos } from '../ui/dialog/sos-post-dialog/sos-post-dialog.component';
 import { RescueOfferEscrowService, takeOneFromBag } from '../../../core/services/save/rescue-offer-escrow.service';
 import type { RescueCodeDialogData } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
@@ -11545,18 +11546,22 @@ export class DungeonScene extends BaseScene {
         const online = this.auth.isSignedIn();
         const floor = this.dungeonTurnStore.floorNumber();
         const say = (key: string, params?: Record<string, string>) => String(this.trans.instant(key, params));
-        // Signed out, the body says why the SOS will be a code and not a
-        // board post, at the one moment it matters (owner 2026-12-02).
-        const wantsRescue = await this.dialogService.confirm({
-            title: say('story.rescue.sos.title'),
-            body: say(online ? 'story.rescue.sos.body-board' : 'story.rescue.sos.body-guest', {
-                floor: String(floor),
-                dungeon: dungeonName(this.nameText, def),
-            }),
-            confirmLabel: say(online ? 'story.rescue.sos.post' : 'story.rescue.sos.code'),
-            cancelLabel: say('story.rescue.sos.abandon'),
-        });
-        if (!wantsRescue) return false;
+        const where = { floor: String(floor), dungeon: dungeonName(this.nameText, def) };
+        // Signed in, the board prompt also asks who may answer (Friends
+        // only, #5810). Signed out, the body says why the SOS will be a code
+        // and not a board post, at the one moment it matters (owner
+        // 2026-12-02); a code has no board to narrow, so no Friends only.
+        const sos = online
+            ? await askBoardSos(this.dialogService, { body: say('story.rescue.sos.body-board', where) })
+            : (await this.dialogService.confirm({
+                  title: say('story.rescue.sos.title'),
+                  body: say('story.rescue.sos.body-guest', where),
+                  confirmLabel: say('story.rescue.sos.code'),
+                  cancelLabel: say('story.rescue.sos.abandon'),
+              }))
+              ? { friendsOnly: false }
+              : null;
+        if (!sos) return false;
 
         // The thank-you offer (owner 2026-12-02): board SOSes only, since a
         // code has no server to carry an item to a rescuer. Nothing moves
@@ -11571,6 +11576,7 @@ export class DungeonScene extends BaseScene {
                   teamName: (await this.saveService.getProfile()).teamName,
                   leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
                   ...(offer ? { rewardItemId: offer.itemId } : {}),
+                  ...(sos.friendsOnly ? { friendsOnly: true } : {}),
               })
             : null;
         if (posted?.kind !== 'posted') {
