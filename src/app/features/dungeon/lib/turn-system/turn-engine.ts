@@ -81,6 +81,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import {
+    abilityBellyDrainScalar,
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
     abilityRegenIntervalScalar,
@@ -2634,10 +2635,13 @@ export class TurnEngine implements TurnEngineContext {
         // belly clock: a hunger timer in a bagless room is a loss condition
         // with no counterplay, not a resource.
         if (!this.bellyDisabled) {
-            const scale = leaderBellyDrainScale(
-                cafeMealBellyDrainScale(iqBellyDrainScale(this.playerAdapter), this.cafeMeal?.buff ?? null),
-                this.playerAdapter.heldItem,
-            );
+            // Gluttony (EoS) is a cost on top of whichever slow-down won,
+            // the leader's like Energy Saver: the belly is the team's.
+            const scale =
+                leaderBellyDrainScale(
+                    cafeMealBellyDrainScale(iqBellyDrainScale(this.playerAdapter), this.cafeMeal?.buff ?? null),
+                    this.playerAdapter.heldItem,
+                ) * abilityBellyDrainScalar(this.playerAdapter);
             this.bellyDrainThousandths += Math.round(BALANCE.bellyDrainPerTurnThousandths * scale);
             const points = Math.floor(this.bellyDrainThousandths / 1000);
             if (points > 0) {

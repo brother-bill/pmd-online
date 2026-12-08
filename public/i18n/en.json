@@ -1659,7 +1659,9 @@
                 "body-guest": "Your team collapsed on B{{floor}}F of {{dungeon}}. The rescue board needs you signed in, so your SOS goes out as a code instead: give it to a friend with the game and they can come and get you. Abandoning applies the normal collapse penalty.",
                 "post": "Post SOS",
                 "code": "Get a rescue code",
-                "abandon": "Abandon run"
+                "abandon": "Abandon run",
+                "friends-only": "Friends only",
+                "friends-only-hint": "Only your friends see this SOS on the board, and only a friend can take it. Your rescue code still works for anyone you give it to."
             },
             "code": {
                 "title": "Your team’s SOS code",
@@ -9787,6 +9789,7 @@
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
                         "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
                         "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
+                        "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",

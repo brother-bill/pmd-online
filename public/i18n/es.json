@@ -494,7 +494,9 @@
                 "body-guest": "Tu equipo cayó en el B{{floor}}F de {{dungeon}}. El tablón de rescates requiere iniciar sesión, así que tu SOS saldrá como un código: dáselo a un amigo que tenga el juego y podrá venir a buscarte. Si abandonas, se aplica la penalización normal por caer.",
                 "post": "Publicar SOS",
                 "code": "Obtener un código",
-                "abandon": "Abandonar"
+                "abandon": "Abandonar",
+                "friends-only": "Solo amigos",
+                "friends-only-hint": "Solo tus amigos verán este SOS en el tablón, y solo un amigo podrá aceptarlo. Tu código de rescate sigue sirviendo a quien se lo des."
             },
             "code": {
                 "title": "El código SOS de tu equipo",
@@ -8022,6 +8024,7 @@
                         "reckless": "Audaz con un movimiento con retroceso: ×{{factor}} = {{value}}.",
                         "sniper": "Francotirador con un golpe crítico: ×{{factor}} = {{value}}.",
                         "dry-skin": "Piel Seca contra Fuego: ×{{factor}} = {{value}}.",
+                        "thick-fat": "Sebo contra Fuego o Hielo: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",

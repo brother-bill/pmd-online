@@ -1,5 +1,7 @@
 import {
     abilityBlocksStatus,
+    abilityBellyDrainScalar,
+    abilityDropsSecondaries,
     resolveDefenderOnHit,
     abilityAbsorbs,
     abilityBlocksCrit,
@@ -38,6 +40,7 @@ import type { DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { PMDMove } from '../../../../shared/lib/pokemon-data';
 import { pushLog } from '../../../../../testing/log-text';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 function ent(id: string, ability: string, hp = 30): DungeonEntity {
     return {
@@ -185,22 +188,20 @@ describe('ability-engine: damage-path predicates (Batch B)', () => {
     it('abilityAbsorbs matches type + reports heal vs Sp. Atk boost', () => {
         expect(abilityAbsorbs(ent('a', 'Volt Absorb'), 'Electric')).toEqual({
             heal: true,
-            boostSpaStages: 0,
             ability: 'Volt Absorb',
         });
         expect(abilityAbsorbs(ent('a', 'Water Absorb'), 'Water')).toEqual({
             heal: true,
-            boostSpaStages: 0,
             ability: 'Water Absorb',
         });
         expect(abilityAbsorbs(ent('a', 'Flash Fire'), 'Fire')).toEqual({
             heal: false,
-            boostSpaStages: 1,
+            boost: { stat: 'spa', stages: 1 },
             ability: 'Flash Fire',
         });
         expect(abilityAbsorbs(ent('a', 'Lightning Rod'), 'Electric')).toEqual({
             heal: false,
-            boostSpaStages: 1,
+            boost: { stat: 'spa', stages: 1 },
             ability: 'Lightning Rod',
         });
         // Wrong type / no ability → no absorb
@@ -462,5 +463,31 @@ describe('ability-engine: floor weather-setters (Batch C)', () => {
         fainted.stats.hp = 0;
         expect(resolveFloorWeatherSetter([fainted, ent('lead', 'Drizzle')])).toBe('rain');
         expect(weatherSetterVerdicts([fainted])).toEqual([]);
+    });
+});
+
+describe('ability-engine: the coverage audit’s first pass', () => {
+    it('Gluttony doubles the leader’s belly drain; anyone else drains at ×1', () => {
+        expect(abilityBellyDrainScalar(ent('a', 'Gluttony'))).toBe(BALANCE.abilities.gluttonyBellyDrainScalar);
+        expect(abilityBellyDrainScalar(ent('a', 'Pickup'))).toBe(1);
+    });
+
+    it('Sheer Force drops secondaries without touching Serene Grace’s scalar', () => {
+        expect(abilityDropsSecondaries(ent('a', 'Sheer Force'))).toBe(true);
+        expect(abilityDropsSecondaries(ent('a', 'Serene Grace'))).toBe(false);
+        // A binding move's hold reads the scalar, and Sheer Force leaves it.
+        expect(abilitySecondaryChanceScalar(ent('a', 'Sheer Force'))).toBe(1);
+    });
+
+    it('Contrary reverses stat changes; Sand and Slush Rush strike twice in their weather', () => {
+        expect(abilityStatChangeScalar(ent('a', 'Contrary'))).toBe(-1);
+        expect(abilityDoubleStrikes(ent('a', 'Sand Rush'), 'sandstorm')).toBe(true);
+        expect(abilityDoubleStrikes(ent('a', 'Sand Rush'), 'rain')).toBe(false);
+        expect(abilityDoubleStrikes(ent('a', 'Slush Rush'), 'hail')).toBe(true);
+    });
+
+    it('Bulletproof reads the dex bullet flag', () => {
+        expect(abilityBlocksMoveFlag(ent('a', 'Bulletproof'), { bullet: 1 })).toBe(true);
+        expect(abilityBlocksMoveFlag(ent('a', 'Bulletproof'), { sound: 1 })).toBe(false);
     });
 });

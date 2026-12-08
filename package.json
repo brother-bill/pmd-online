@@ -110,6 +110,7 @@
         "audit:story-backdrops": "node --experimental-strip-types scripts/audit-story-backdrops.ts",
         "audit:move-vfx": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",
         "audit:move-mechanics": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-mechanics.ts",
+        "audit:abilities": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-ability-coverage.ts",
         "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
         "generate:music-catalog": "node --experimental-strip-types scripts/generate-music-catalog.ts",
         "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",

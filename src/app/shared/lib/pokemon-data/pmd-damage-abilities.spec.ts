@@ -38,13 +38,16 @@ describe('two abilities, one calc slot', () => {
         expect(eosAbilities('Marill')).toEqual(['Thick Fat', 'Huge Power']);
     });
 
-    it("hands the hits Azumarill takes Thick Fat; Huge Power is never the calc's", () => {
+    it("hands the calc neither of Azumarill's abilities: both are applied by hand", () => {
         // Huge Power is Explorers of Sky's roll, applied by pmd-damage off
-        // the whole ability list (2026-12-07), so the calc never holds it.
+        // the whole ability list (2026-12-07), so the calc never holds it;
+        // Thick Fat is the calc's own rule, applied there too (ability
+        // audit, 2026-12-07), and `pmd-ability-coverage.spec.ts` holds both.
         const both = eosAbilities('Azumarill');
         expect(isCalcAbility('Huge Power')).toBe(false);
-        expect(calcAbilityOf(both, 'attacker')).not.toBe('Huge Power');
-        expect(calcAbilityOf(both, 'defender')).toBe('Thick Fat');
+        expect(isCalcAbility('Thick Fat')).toBe(false);
+        expect(calcAbilityOf(both, 'attacker')).toBeUndefined();
+        expect(calcAbilityOf(both, 'defender')).toBeUndefined();
     });
 
     it("reads Azumarill's Huge Power from its second slot: ×1.5 when the roll lands", () => {

@@ -36,7 +36,8 @@ describe('shop state across save/resume', () => {
             snapshotPartyVitals: () => [],
             auth: { isSignedIn: () => true },
             nameText: (key: string) => key,
-            dialogService: { confirm: async () => true },
+            // The signed-in SOS prompt: Post SOS, to anyone.
+            dialogService: { open: () => ({ closed: of({ friendsOnly: false }) }) },
             trans: { instant: (key: string) => key },
             pickRescueOffer: async () => null,
             saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },

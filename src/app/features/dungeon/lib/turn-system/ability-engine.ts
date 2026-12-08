@@ -151,8 +151,11 @@ export function abilityBlocksStatus(entity: DungeonEntity, status: StatusType): 
 export interface AbilityAbsorb {
     /** Volt/Water Absorb: heal by the would-be damage instead of taking it. */
     heal: boolean;
-    /** Flash Fire / Lightning Rod / Storm Drain: +N mainline Sp. Atk stages. */
-    boostSpaStages: number;
+    /**
+     * Flash Fire / Lightning Rod / Storm Drain: +N mainline Sp. Atk stages;
+     * Sap Sipper Attack, Well-Baked Body Defense. Absent when it raises nothing.
+     */
+    boost?: { stat: 'atk' | 'def' | 'spa'; stages: number };
     /** Motor Drive: the holder moves one level faster instead. */
     boostSpeed?: boolean;
     /** The ability that absorbed it, for the log line. */
@@ -173,9 +176,10 @@ export function abilityAbsorbs(
         h => h.mechanic.kind === 'typeAbsorb' && h.mechanic.moveType === moveType,
     );
     if (hit?.mechanic.kind !== 'typeAbsorb') return undefined;
+    const stages = hit.mechanic.boostStages ?? 0;
     return {
         heal: !!hit.mechanic.heal,
-        boostSpaStages: hit.mechanic.boostStages ?? 0,
+        ...(stages > 0 ? { boost: { stat: hit.mechanic.boostStat ?? 'spa', stages } } : {}),
         ...(hit.mechanic.boostSpeed ? { boostSpeed: true } : {}),
         ability: hit.name,
     };
@@ -340,7 +344,22 @@ export function abilitySecondaryChanceScalar(attacker: DungeonEntity): number {
     return mechanicOf(attacker, 'secondaryChanceScalar')?.scalar ?? 1;
 }
 
-/** Simple — every stat-stage change on the holder is multiplied (1 otherwise). */
+/**
+ * Sheer Force — the attacker's moves roll no extra effects. Read by the
+ * dex-secondary roll alone (`applySecondaryEffects` rolls them at chance 0,
+ * so the draws still happen), never by a move's own main effect: a binding
+ * move's hold is the move, not an extra.
+ */
+export function abilityDropsSecondaries(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'noSecondaries');
+}
+
+/** Gluttony — scale on the team's belly drain when the LEADER holds it (1 otherwise). */
+export function abilityBellyDrainScalar(leader: DungeonEntity): number {
+    return mechanicOf(leader, 'bellyDrainScalar')?.scalar ?? 1;
+}
+
+/** Simple / Contrary — every stat-stage change on the holder is multiplied (1 otherwise; Contrary's is negative). */
 export function abilityStatChangeScalar(target: DungeonEntity): number {
     return mechanicOf(target, 'statChangeScalar')?.scalar ?? 1;
 }
@@ -369,7 +388,7 @@ export function abilityWondersGuard(
  */
 export function abilityBlocksMoveFlag(
     defender: DungeonEntity,
-    flags: Partial<Record<'sound', unknown>> | undefined,
+    flags: Partial<Record<'sound' | 'bullet', unknown>> | undefined,
 ): boolean {
     const mechanic = mechanicOf(defender, 'moveFlagImmunity');
     return !!mechanic && !!flags?.[mechanic.flag];

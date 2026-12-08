@@ -332,14 +332,16 @@ describe('player wiki derived tables', () => {
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Strong Jaw')[1].split(', ').slice(0, 3)).toEqual(['Mega Sharpedo', 'Tyrunt', 'Tyrantrum']);
+        expect(row('Moxie')[1].split(', ').slice(0, 3)).toEqual(['Sandile', 'Krokorok', 'Krookodile']);
+        expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Healer', 'Prankster', 'Sap Sipper']) expect(row(name), name).toBeDefined();
+        for (const name of ['Healer', 'Prankster', 'Leaf Guard']) expect(row(name), name).toBeDefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper.
-        expect(row('Sap Sipper')[1].split(', ')).toContain('Deerling');
+        // which is how it left out a Deerling's Sap Sipper (built since) and
+        // would leave out a Sandile's Moxie.
+        expect(row('Moxie')[1].split(', ')).toContain('Sandile');
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {
@@ -362,13 +364,14 @@ describe('player wiki derived tables', () => {
         }
     });
 
-    it('keeps the damage the page says an unbuilt ability still does (Fluffy)', () => {
+    it('keeps the damage the page says an unbuilt ability still does (Shadow Shield)', () => {
         const hit = (attacker: string, defender: string, move: string, context: Partial<PMDDamageContext>) =>
             calculatePMDDamage(attacker, defender, move, { attackerLevel: 50, defenderLevel: 50, ...context }).damage[1];
-        expect(PMD_ABILITY_EFFECTS['Fluffy']).toBeUndefined();
-        expect(hit('Rattata', 'Wooloo', 'Tackle', { defenderAbility: 'Fluffy' }))
-            .toBeLessThan(hit('Rattata', 'Wooloo', 'Tackle', { defenderAbility: 'Run Away' }));
-        expect(prose('abilities')).toContain('Fluffy halves contact damage');
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']).toBeUndefined();
+        const full = { defenderHpFraction: 1 };
+        expect(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Shadow Shield' }))
+            .toBeLessThan(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Telepathy' }));
+        expect(prose('abilities')).toContain('Shadow Shield halves a hit it takes at full HP');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {

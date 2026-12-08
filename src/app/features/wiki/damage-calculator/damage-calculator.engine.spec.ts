@@ -276,4 +276,21 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(ratio).toBeGreaterThan(1.4);
         expect(ratio).toBeLessThan(1.6);
     });
+
+    it('reads only the first of two damage abilities, as the page says for Porygon-Z', () => {
+        expect(DAMAGE_ABILITY_UNREAD.find(row => row.ability === 'Download')?.species).toContain('Porygon-Z');
+        // Ice Beam is not Porygon-Z's type, so Adaptability adds nothing to it,
+        // and Download would raise Special Attack against a Geodude.
+        const porygon = (ability: string, second?: string) => strike(matchup(c => {
+            c.attacker = { species: 'Porygon-Z', level: 40, ability, item: '', stage: 0 };
+            c.defender = { species: 'Geodude', level: 40, ability: 'Rock Head', item: '', stage: 0 };
+            c.move = 'Ice Beam';
+        }), r, hp, body => {
+            if (second) body.stats.secondAbility = second;
+            else delete body.stats.secondAbility;
+        });
+        const both = porygon('Adaptability', 'Download');
+        expect(both).toBe(porygon('Adaptability'));
+        expect(both).toBeLessThan(porygon('Download'));
+    });
 });
