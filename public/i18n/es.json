@@ -432,7 +432,7 @@
             "waiting-set-out-unnamed": "Esperando a que quien te rescata se ponga en marcha",
             "on-the-way": "{{name}} va de camino",
             "on-the-way-unnamed": "Quien te rescata va de camino",
-            "set-out-within": "Entra en la mazmorra antes de {{time}}",
+            "set-out-within": "Entra en la mazmorra en menos de {{time}}",
             "you-on-the-way": "De camino",
             "release": "Liberar",
             "release-name": "Liberar a {{name}}",
