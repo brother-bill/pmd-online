@@ -1,46 +1,21 @@
 import { Injectable, signal } from '@angular/core';
 
-/** Where the choice is kept: this device, like the other Settings rows. */
-export const HELPER_BADGE_STORAGE_KEY = 'pmd:helper-badge';
-
 /**
- * The opt-in Helper badge (#5812, owner 2026-12-06): a player who offers to
- * help newer players turns it on in Settings → Account, and other players
- * see "Helper" on their player card and beside their name in the Zosma
- * roster. The game's half of the self-assign Helper role on the Discord
- * server.
+ * The Helper badge (#5812): other players see "Helper" on the wearer's
+ * player card and beside their name in the Zosma roster.
  *
- * Off until the player turns it on, and self-declared: a badge, not a
- * permission, so nothing checks it and it grants nothing. It travels as
- * presence `helper` (0/1, a `WORLD_PRESENCE_KEYS` entry, so strangers in
- * Zosma see it too), which `PartySessionService` re-announces whenever it
- * changes.
+ * Only the owner grants Helper (owner, 2026-12-08); a player cannot choose
+ * it. The grant will come from a server flag on the account (the sibling
+ * ticket), and until that lands the badge is off for everyone, so `on` is
+ * always false. Whatever the withdrawn Settings opt-in left in
+ * localStorage is ignored.
  *
- * Kept per device in localStorage, beside the other Settings rows; a
- * corrupted or blocked store reads as off.
+ * This class stays the one source presence reads: it travels as presence
+ * `helper` (0/1, a `WORLD_PRESENCE_KEYS` entry), which `PartySessionService`
+ * re-announces whenever `on` changes.
  */
 @Injectable({ providedIn: 'root' })
 export class HelperBadgeService {
-    private readonly _on = signal(readStored());
-
-    /** Whether this player wears the Helper badge. */
-    readonly on = this._on.asReadonly();
-
-    set(on: boolean): void {
-        this._on.set(on);
-        try {
-            if (on) localStorage.setItem(HELPER_BADGE_STORAGE_KEY, '1');
-            else localStorage.removeItem(HELPER_BADGE_STORAGE_KEY);
-        } catch {
-            /* storage full or blocked: the choice lasts this session */
-        }
-    }
-}
-
-function readStored(): boolean {
-    try {
-        return localStorage.getItem(HELPER_BADGE_STORAGE_KEY) === '1';
-    } catch {
-        return false;
-    }
+    /** Whether this player wears the Helper badge: nobody does yet. */
+    readonly on = signal(false).asReadonly();
 }
