@@ -57,6 +57,11 @@ export interface ZosmaRowInput {
 /** Zosma: the first of the relay's default names, for the moments before the directory has named anything. */
 const DEFAULT_NAME = WORLD_NAMES_DEFAULT[0];
 
+/** `chertan` → `Chertan`: a world's id is its name in lower case (`WorldDirectoryEntrySchema`). */
+function nameFromId(id: string): string {
+    return id.charAt(0).toUpperCase() + id.slice(1);
+}
+
 /** The world `hello.world = 'auto'` would land in: the fullest open world that still has room (doc 50 §4). */
 export function autoWorld(directory: WorldDirectory): WorldDirectoryEntry | null {
     const withRoom = directory.filter(world => world.open && world.population < world.capacity);
@@ -74,8 +79,10 @@ export function autoWorld(directory: WorldDirectory): WorldDirectoryEntry | null
 export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
     if (!input.configured) return { kind: 'hidden' };
     const directory = input.directory ?? [];
+    // A world the directory does not list (joined by name to follow a
+    // friend, §4) is named from its id, which is its name in lower case.
     const nameOf = (id: string | null): string =>
-        (id !== null ? directory.find(world => world.id === id)?.name : undefined) ??
+        (id !== null ? (directory.find(world => world.id === id)?.name ?? nameFromId(id)) : undefined) ??
         directory[0]?.name ??
         DEFAULT_NAME;
     const requestedId = input.requested === 'auto' ? null : input.requested;
@@ -134,6 +141,59 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
         capacity: pick.capacity,
         ...(input.stale === true ? { stale: true as const } : {}),
     };
+}
+
+/**
+ * What one world's lobby entry offers: `here` (the world the player is in:
+ * marked, no button), `join` (not in a world: Join it), `switch` (in another
+ * world: leave it and join this one; the party is untouched, doc 50 §7) or
+ * `full` (at the cap: a disabled button that says so).
+ */
+export type WorldLobbyAction = 'here' | 'join' | 'switch' | 'full';
+
+/** One row of the lobby: a world, its count as the row draws it, and what its button does. */
+export interface WorldLobbyEntry {
+    id: string;
+    name: string;
+    population: number;
+    capacity: number;
+    action: WorldLobbyAction;
+}
+
+/**
+ * The lobby under the Zosma row (owner 2026-12-06): every world the
+ * directory lists, once two or more are listed, so a player sees Chertan
+ * open beside a full Zosma and can pick or move between them. Null with one
+ * world (the row then looks as it always has), before the directory has
+ * answered, and in every face but join, in and full: connecting, a refusal
+ * other than full, sign-in and unavailable have nothing to pick from.
+ *
+ * The world the player is in counts its roster, as the head line does, and
+ * is added when the directory does not list it (a world joined by name to
+ * follow a friend, doc 50 §4). A world the relay holds closed is left out:
+ * nobody can join it.
+ */
+export function worldLobby(input: ZosmaRowInput, view: ZosmaRowView): readonly WorldLobbyEntry[] | null {
+    if (view.kind !== 'join' && view.kind !== 'in' && view.kind !== 'full') return null;
+    if (!input.directory) return null;
+    const inWorld = view.kind === 'in' ? input.worldId : null;
+    const entries: WorldLobbyEntry[] = [];
+    for (const world of input.directory) {
+        const here = inWorld !== null && world.id === inWorld;
+        if (!world.open && !here) continue;
+        const population = here ? input.rosterSize : world.population;
+        entries.push({
+            id: world.id,
+            name: world.name,
+            population,
+            capacity: world.capacity,
+            action: here ? 'here' : population >= world.capacity ? 'full' : inWorld !== null ? 'switch' : 'join',
+        });
+    }
+    if (view.kind === 'in' && inWorld !== null && !entries.some(entry => entry.id === inWorld)) {
+        entries.push({ id: inWorld, name: view.name, population: view.population, capacity: view.capacity, action: 'here' });
+    }
+    return entries.length >= 2 ? entries : null;
 }
 
 /**

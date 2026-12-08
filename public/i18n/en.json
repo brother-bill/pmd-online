@@ -11265,6 +11265,11 @@
                 "sign-in": "Sign in",
                 "stats": "Across the whole game"
             },
+            "lobby": {
+                "heading": "Worlds",
+                "here": "You're here",
+                "switch": "Switch to {{world}}"
+            },
             "roster": {
                 "title": "Who's here",
                 "list": "Players in this world",
