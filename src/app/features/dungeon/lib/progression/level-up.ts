@@ -2,6 +2,7 @@ import type { StatID } from '@pkmn/data';
 import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { EntityStats } from '../turn-system/entity-types';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 export interface LevelUpResult {
     levelsGained: number;
@@ -10,8 +11,8 @@ export interface LevelUpResult {
     hpGained: number;
 }
 
-const PMD_IV = 15;
-const PMD_EV = 0;
+const PMD_IV = BALANCE.statIv;
+const PMD_EV = BALANCE.statEv;
 
 /**
  * Raise an entity to `newLevel`, ADDING the species-curve growth between the

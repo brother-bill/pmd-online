@@ -8000,8 +8000,6 @@
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",
                         "attack-stage": "こうげきの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "defense-stage": "ぼうぎょの のうりょくの だんかい：×{{factor}} = {{value}}。",
-                        "attack-bonus": "もちものや ドーピングで こうげきの のうりょくが あがる：×{{factor}} = {{value}}。",
-                        "defense-bonus": "もちものや ドーピングで ぼうぎょの のうりょくが あがる：×{{factor}} = {{value}}。",
                         "move-rule": "わざ じしんの ルール：×{{factor}} = {{value}}。"
                     },
                     "spread": "らんすうの はば：{{base}} × 87.5%〜112.5% で {{low}}〜{{high}}。きりすてて さいてい1、16とおりの ダメージは {{min}}〜{{max}}で、その なかから ひとつ えらばれる。",

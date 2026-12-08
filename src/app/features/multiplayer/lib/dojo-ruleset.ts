@@ -33,9 +33,9 @@ export interface DojoRuleset {
      */
     levelSync: boolean;
     /**
-     * Level sync: a temporary ceiling on the COPIES that fight (pmd-damage
-     * takes level as a pure input — see calculatePMDDamage's attackerLevel/
-     * defenderLevel). The saved roster is never touched, so an over-levelled
+     * Level sync: a temporary ceiling on the COPIES that fight, each body
+     * rebuilt at the capped level (`sealedStats`), whose stats the damage
+     * calc then reads. The saved roster is never touched, so an over-levelled
      * partner is capped for the match and walks out unchanged.
      *
      * It caps the LEVEL and nothing else: real moves and items are retained

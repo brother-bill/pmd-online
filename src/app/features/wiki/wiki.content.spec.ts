@@ -964,7 +964,7 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(sorted(DAMAGE_ABILITY_UNREAD.map(row => [`${row.ability} after ${row.first}`, row.species])))
             .toEqual(sorted([...unread]));
         expect(prose('abilities')).toContain('Aggressor is an IQ skill, not an ability');
-        expect(IQ_TABLE.rows.find(row => row[0] === 'Aggressor')?.[3]).toBe('Shown, not in damage yet');
+        expect(IQ_TABLE.rows.find(row => row[0] === 'Aggressor')?.[3]).toBe('Works');
     });
 
     it('adds exactly the recruit bonuses the table lists, and nothing for IQ', () => {

@@ -58,7 +58,9 @@ was over Groudon's name.
   {attackerLevel, defenderLevel, stages, abilities, hp fractions, crit,
   weather, combatBonuses …})` (`combat-resolver.ts:1343-1385`). That is
   **species + level**, not the body's `atk`/`spAtk`, so the level is the
-  dominant input. Then one variance draw, `randInt(16)` (`:1398`), comes from
+  dominant input. (Since 2026-12-07 the calc reads the body's own four
+  stats, `attackerStats` / `defenderStats`, doc 01 row 2; the level still
+  drives them.) Then one variance draw, `randInt(16)` (`:1398`), comes from
   `gameplayRng`, seeded `floorSeed ^ 0x9e3779b9` on each client
   (`dungeon.scene.ts:5436`, `:6086`).
 - The label is `finalDamage`, unclamped (`combat-resolver.ts:1639-1648` →

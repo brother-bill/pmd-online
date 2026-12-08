@@ -19,7 +19,7 @@ import {
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
-import type { PMDDamageContext, PMDMove } from '../../../../shared/lib/pokemon-data';
+import type { PMDBattleStats, PMDDamageContext, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
@@ -287,8 +287,19 @@ function moveOrNull(moveName: string): PMDMove | null {
 }
 
 /**
+ * The four stats a hit reads off a body, as it has them now. Every caller of
+ * the damage calc that has a body passes these (`strikeDamageContext`, the
+ * enemy AI's knockout estimate), so the roll and the estimate read one
+ * number.
+ */
+export function battleStatsOf(entity: DungeonEntity): PMDBattleStats {
+    const { atk, def, spAtk, spDef } = entity.stats;
+    return { atk, def, spAtk, spDef };
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
- * species and the move: the real bodies' HP, level, stages and abilities,
+ * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
  * settled, and the type this use carries (`strikeMoveType`). `isCritical`
  * is the crit roll's outcome, which the resolver draws before asking.
@@ -369,8 +380,12 @@ export function strikeDamageContext(
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,
-        attackerCombatBonuses: attacker.stats.combatBonuses,
-        defenderCombatBonuses: target.stats.combatBonuses,
+        // The bodies' stats as they are (owner 2026-12-07): vitamins, a
+        // held item, Aggressor / Defender, an outlaw's edge, a Mega forme,
+        // a level cap and a Colosseum kit are all already in them. Foul
+        // Play's and Body Press's stat comes off these too.
+        attackerStats: battleStatsOf(attacker),
+        defenderStats: battleStatsOf(target),
         // Erratic Player IQ sharpens type match-ups in the damage roll.
         iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
         typeless,

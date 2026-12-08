@@ -454,11 +454,11 @@
           "hits": [
             {
               "miss": false,
-              "damage": 17,
+              "damage": 19,
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
-              "hpAfter": 12
+              "hpAfter": 10
             }
           ]
         }
@@ -481,8 +481,8 @@
           "key": "dungeon.log.combat.took-damage",
           "params": {
             "name": "Pidgey",
-            "damage": 17,
-            "hp": 12,
+            "damage": 19,
+            "hp": 10,
             "maxHp": 29
           }
         },
@@ -504,7 +504,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 12
+        "hp": 10
       },
       {
         "id": "enemy-2",
@@ -547,7 +547,7 @@
               "crit": false,
               "eff": 1,
               "targetEnemyId": "enemy-1",
-              "hpAfter": 5
+              "hpAfter": 3
             }
           ]
         }
@@ -568,7 +568,7 @@
           "params": {
             "name": "Pidgey",
             "damage": 7,
-            "hp": 5,
+            "hp": 3,
             "maxHp": 29
           }
         }
@@ -584,7 +584,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 5
+        "hp": 3
       },
       {
         "id": "enemy-2",
@@ -679,7 +679,7 @@
       },
       {
         "id": "enemy-1",
-        "hp": 5
+        "hp": 3
       },
       {
         "id": "enemy-2",
