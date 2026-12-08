@@ -697,6 +697,14 @@ export const DungeonTurnStore = signalStore(
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
         },
+        /**
+         * Put the run bag back to a layout it held before (#6007): a carry
+         * whose entry save failed went home, so it leaves the run bag too
+         * (`CarriedBag`). Stack for stack, sticky flags as given.
+         */
+        restoreInventory(inventory: InventoryItem[]) {
+            patchState(store, { inventory: inventory.map(stack => ({ ...stack })) });
+        },
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
