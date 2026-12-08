@@ -482,6 +482,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 </button>
                 }
             </div>
+            } @else {
+            <!-- Log-only: no footer, but one line saying when there will be
+                 one, since chat is hidden until the guild induction and
+                 players kept asking where it was (Discord, owner's reply
+                 2026-12-06). -->
+            <p class="notice unlock-notice">{{ t('story.chat.unlockNotice') }}</p>
             }
 
             @if (keyboardOpen() && canTalk() && chat.panelOpen()) {
@@ -911,6 +917,14 @@ const LOG_STICK_EPSILON_PX = 24;
             .off-notice,
             .world-notice {
                 align-self: center;
+            }
+
+            /* The log-only floor's one footer line, under a rule like the
+               footer it stands in for. */
+            .unlock-notice {
+                flex: none;
+                padding-top: design-em(6px);
+                border-top: 1px solid var(--dhud-frame-soft);
             }
 
             /* The resting footer's way in when it has no field: the notice,

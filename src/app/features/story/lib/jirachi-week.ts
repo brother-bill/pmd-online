@@ -32,6 +32,12 @@ import { clockAllows, isCampaignActive } from './campaign';
 
 export const JIRACHI_WEEK_LENGTH = 7;
 
+/**
+ * Day 4, the Lantern Festival at the Landing pond: the one day a full
+ * clear never brings forward, and the one found only at the Landing.
+ */
+export const JIRACHI_FESTIVAL_DAY = 4;
+
 /** The beat for Jirachi day `day` (1–7). */
 export function jirachiDayBeat(day: number): string {
     return `act2.jirachi-day-${day}`;
@@ -78,6 +84,15 @@ export interface JirachiWeekState {
      * known: the "you took your time" line reads it. Null otherwise.
      */
     daysAway: number | null;
+}
+
+/**
+ * The Lantern Festival is due right now: day 4 is the Week's next day, and
+ * nothing holds it. The square's push (`festival-push.ts`) and the gate's
+ * banner and Events row read it.
+ */
+export function jirachiFestivalDue(week: { readonly next: number | null; readonly waiting: string | null } | null): boolean {
+    return week !== null && week.next === JIRACHI_FESTIVAL_DAY && week.waiting === null;
 }
 
 /**

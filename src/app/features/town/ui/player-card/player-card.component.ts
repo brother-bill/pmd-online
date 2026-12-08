@@ -20,6 +20,7 @@ import {
     type LibGamePopoverRect,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import type { PlayerReportReason } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -41,6 +42,7 @@ import {
 import type { AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
 import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
+import { PlayerReportService } from '../../services/player-card/player-report.service';
 import {
     loadedCard,
     ownLookSlots,
@@ -49,6 +51,8 @@ import {
     playerCardLevel,
     playerCardStatRows,
     playerCardTeamLine,
+    REPORT_OUTCOME_KEYS,
+    REPORT_REASON_OPTIONS,
     wearInSlot,
 } from './player-card.model';
 
@@ -89,6 +93,9 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *    the heading, and the server card's team name under it when it differs.
  *  - The rank badge, in words, and the level (presence first, else the
  *    server's leader level).
+ *  - "Helper", when they wear the opt-in Helper badge (presence `helper`,
+ *    #5812, Settings → Account): text, so a screen reader reads it with
+ *    the rest of the heading block.
  *  - The server's records, a null one left out.
  *  - `app-friend-action` for the world target, only when a card came back:
  *    never for a guest (no account session) or a peer with no world between
@@ -113,6 +120,19 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * in Edit look (`PlayerCardService.opensInLook`: Smeargle's look studio in
  * the square) starts with it open, exactly as if the toggle had been
  * pressed, and leaves it the same way.
+ *
+ * ## Report player (#5820)
+ *
+ * A peer's card whose server card came back (so: signed in, a world between
+ * us) carries Report, beside Add friend. It follows the chat line's Report
+ * (`ChatService.reportLine`): Report is a toggle (`aria-expanded`) that
+ * swaps the records for a short reason picker, one radio a reason in the
+ * contract's order (`PLAYER_REPORT_REASONS`), and Send report. The outcome
+ * is spoken in the live region; once it is in, the picker shuts, focus goes
+ * back to the toggle, and the toggle reads Reported (`aria-disabled`) for
+ * the rest of the session (`PlayerReportService`). Escape and B shut the
+ * picker first, as they shut Edit look. The report lands in the admin
+ * player inspector; nothing about the reported player changes.
  *
  * ## Focus and closing
  *
@@ -211,6 +231,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                         }
                     </p>
                     }
+                    @if (card.target.presence.helper) {
+                    <!-- The opt-in Helper badge (#5812): words, the icon beside them only decoration. -->
+                    <p class="helper">
+                        <lib-icon class="helper-icon" name="handyman" />
+                        <span>{{ t('story.player-card.helper') }}</span>
+                    </p>
+                    }
                 </div>
             </div>
             @if (editing()) {
@@ -245,6 +272,30 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 <p class="look-loading">{{ t('story.player-card.look.loading') }}</p>
                 }
             </div>
+            } @else if (reporting()) {
+            <div class="report" [id]="reportId">
+                <fieldset class="report-reasons">
+                    <legend class="report-title">{{ t('story.player-card.report.title', { name: card.target.presence.name }) }}</legend>
+                    <p class="report-hint">{{ t('story.player-card.report.hint', { name: card.target.presence.name }) }}</p>
+                    <div class="report-options">
+                        @for (option of reportReasons; track option.reason) {
+                        <label libGameChoice class="report-option">
+                            <input type="radio" libGameRadio
+                                [name]="reportGroup"
+                                [value]="option.reason"
+                                [checked]="option.reason === reportReason()"
+                                (change)="chooseReason(option.reason)" />
+                            <span class="report-reason-name">{{ t(option.key) }}</span>
+                        </label>
+                        }
+                    </div>
+                </fieldset>
+                <button type="button" libGameBtn class="send-report pmd-hud-btn"
+                    [attr.aria-disabled]="canSend() ? null : 'true'"
+                    (click)="sendReport()">
+                    {{ sending() ? t('story.player-card.report.sending') : t('story.player-card.report.send') }}
+                </button>
+            </div>
             } @else if (stats().length > 0) {
             <dl class="stats" [attr.aria-label]="t('story.player-card.stats')">
                 @for (row of stats(); track row.key) {
@@ -256,7 +307,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             </dl>
             }
             <div class="actions">
-                @if (friendTarget(); as world) {
+                @if (!reporting() && friendTarget(); as world) {
                 <app-friend-action class="friend" emphasis [world]="world" (outcome)="announce($event)" />
                 }
                 @if (card.target.own) {
@@ -269,8 +320,20 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     {{ editing() ? t('story.player-card.look.done') : t('story.player-card.look.edit') }}
                 </button>
                 }
+                @if (canReport()) {
+                <button type="button" libGameBtn variant="secondary" class="report-toggle pmd-hud-btn"
+                    [id]="reportToggleId"
+                    [attr.aria-expanded]="reported() ? null : reporting()"
+                    [attr.aria-controls]="reporting() ? reportId : null"
+                    [attr.aria-disabled]="reported() ? 'true' : null"
+                    [attr.aria-label]="reported() ? t('story.player-card.report.reported-label', { name: card.target.presence.name }) : null"
+                    (click)="toggleReport()">
+                    @if (padHints() && reporting()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
+                    {{ reported() ? t('story.player-card.report.reported') : reporting() ? t('story.player-card.report.cancel') : t('story.player-card.report.open') }}
+                </button>
+                }
                 <button type="button" libGameBtn variant="secondary" class="close pmd-hud-btn" (click)="close()">
-                    @if (padHints() && !editing()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
+                    @if (padHints() && !editing() && !reporting()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
                     {{ t('story.player-card.close') }}
                 </button>
             </div>
@@ -456,6 +519,24 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 color: var(--dhud-level-text, var(--pmd-gold));
             }
 
+            /* The Helper badge: a quiet pill under the rank, in the info accent. */
+            .helper {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.3em;
+                margin: 0 0 0.25em;
+                padding: 0.1em 0.5em;
+                border-radius: 999px;
+                box-shadow: inset 0 0 0 1px var(--pmd-info);
+                color: var(--pmd-info);
+                font-size: 0.85em;
+                line-height: 1.3;
+            }
+
+            .helper-icon {
+                font-size: 1.1em;
+            }
+
             /* The records as tiles: icon and label over the value. */
             .stats {
                 margin: 0.75em 0 0;
@@ -595,6 +676,57 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 margin: 0;
             }
 
+            /* Report player: the short reason picker, in the records' place. */
+            .report {
+                margin-top: 0.6em;
+            }
+
+            .report-reasons {
+                margin: 0;
+                padding: 0;
+                border: 0;
+                min-width: 0;
+            }
+
+            .report-title {
+                padding: 0;
+                margin-bottom: 0.25em;
+                color: var(--pmd-gold);
+            }
+
+            .report-hint {
+                margin: 0 0 0.4em;
+                font-size: 0.9em;
+                color: var(--dhud-text-dim, #c6d0e8);
+            }
+
+            .report-options {
+                display: grid;
+                gap: 0.25em;
+            }
+
+            .report-option {
+                /* The same tap floors as a look piece (WCAG 2.5.8). */
+                --lib-game-choice-min-height: 24px;
+                gap: 0.4em;
+                line-height: 1.2;
+            }
+
+            .player-card.sheet .report-option {
+                --lib-game-choice-min-height: 44px;
+            }
+
+            @media (pointer: coarse) {
+                .report-option {
+                    --lib-game-choice-min-height: 44px;
+                }
+            }
+
+            .send-report {
+                margin-top: 0.5em;
+                font-size: 1em;
+            }
+
             .notice {
                 margin: 0.4em 0 0;
                 font-size: 0.9em;
@@ -613,6 +745,7 @@ export class PlayerCardComponent {
     private readonly profiles = inject(PlayerProfileService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly looks = inject(OwnLookService);
+    private readonly reports = inject(PlayerReportService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -623,6 +756,11 @@ export class PlayerCardComponent {
     protected readonly headingId = `pmd-player-card-name-${this.instance}`;
     protected readonly lookId = `pmd-player-card-look-${this.instance}`;
     protected readonly editLookId = `pmd-player-card-edit-look-${this.instance}`;
+    protected readonly reportId = `pmd-player-card-report-${this.instance}`;
+    protected readonly reportToggleId = `pmd-player-card-report-toggle-${this.instance}`;
+    /** Report player's one radio group, unique to this card. */
+    protected readonly reportGroup = `pmd-player-card-report-reason-${this.instance}`;
+    protected readonly reportReasons = REPORT_REASON_OPTIONS;
     protected readonly sheet = inject(TouchDeviceService).isPortraitTouch;
 
     /**
@@ -692,7 +830,38 @@ export class PlayerCardComponent {
         return { token: card.token, relation: card.relation, requestId: card.requestId, name: target.presence.name };
     });
 
-    /** The one polite live region's text: the last friend outcome, or a look that would not save, this opening. */
+    // ─── Report player (#5820) ───
+
+    /**
+     * Report player is offered on a peer's card only once the server's card
+     * came back: that is a signed-in player, a world between us, and a
+     * player api-time knows. Never on your own card (nor a world card
+     * api-time says is yours, `relation: 'self'`), and never to a guest.
+     */
+    protected readonly canReport = computed(() => {
+        const target = this.cardService.target();
+        const card = this.card();
+        return !!target && !target.own && target.worldPeerId !== null && card !== null && card.relation !== 'self';
+    });
+    /** This peer was reported from this account this session: the toggle reads Reported and does nothing. */
+    protected readonly reported = computed(() => {
+        const peer = this.cardService.target()?.worldPeerId;
+        return !!peer && this.reports.isReported(peer);
+    });
+    /** The opening the reason picker is open on; a new opening starts with it shut. */
+    private readonly reportOpening = signal<number | null>(null);
+    /** The reason picker is open, on this opening's card. */
+    protected readonly reporting = computed(() =>
+        this.canReport() && !this.reported() && this.reportOpening() === this.cardService.opening());
+    /** The reason chosen, or none yet. */
+    protected readonly reportReason = signal<PlayerReportReason | null>(null);
+    /** The opening a report is being sent from. */
+    private readonly sendingOpening = signal<number | null>(null);
+    protected readonly sending = computed(() => this.sendingOpening() === this.cardService.opening());
+    /** Send report is live once a reason is chosen, and not while one is out. */
+    protected readonly canSend = computed(() => this.reportReason() !== null && !this.sending());
+
+    /** The one polite live region's text: the last friend or report outcome, or a look that would not save, this opening. */
     protected readonly notice = signal('');
 
     protected readonly closeGlyph = computed(() => this.inputDevice.padGlyph(PLAYER_CARD_PAD_CLOSE));
@@ -763,10 +932,57 @@ export class PlayerCardComponent {
         this.cardService.close();
     }
 
-    /** Escape, and the pad's B: out of Edit look first, then the card. */
+    /** Escape, and the pad's B: out of Edit look or the reason picker first, then the card. */
     protected back(): void {
-        if (this.editing()) this.leaveLook();
+        if (this.reporting()) this.leaveReport();
+        else if (this.editing()) this.leaveLook();
         else this.close();
+    }
+
+    /** Report's toggle: open the reason picker (focus on its first reason), or Cancel. Reported does nothing. */
+    protected toggleReport(): void {
+        if (this.reported() || !this.canReport()) return;
+        if (this.reporting()) {
+            this.leaveReport();
+            return;
+        }
+        const opening = this.cardService.opening();
+        this.reportReason.set(null);
+        this.notice.set('');
+        this.reportOpening.set(opening);
+        afterNextRender(
+            () => {
+                if (this.cardService.opening() !== opening || !this.reporting()) return;
+                this.document.getElementById(this.reportId)?.querySelector<HTMLInputElement>('input[type=radio]')?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    protected chooseReason(reason: PlayerReportReason): void {
+        if (this.reporting()) this.reportReason.set(reason);
+    }
+
+    /**
+     * Send the report for the chosen reason. Its outcome is spoken in the
+     * live region; once it is in (or the player had already reported them
+     * today), the picker shuts, focus goes back to the toggle and the toggle
+     * reads Reported. Any other outcome leaves the picker open to try again.
+     */
+    protected sendReport(): void {
+        const target = this.cardService.target();
+        const reason = this.reportReason();
+        if (!this.reporting() || !this.canSend() || !target?.worldPeerId || reason === null) return;
+        const opening = this.cardService.opening();
+        const name = target.presence.name;
+        this.notice.set('');
+        this.sendingOpening.set(opening);
+        void this.reports.report(target.worldPeerId, reason).then(outcome => {
+            if (this.cardService.opening() !== opening) return;
+            this.sendingOpening.set(null);
+            if (outcome === 'sent' || outcome === 'already-reported') this.leaveReport();
+            this.notice.set(this.t(REPORT_OUTCOME_KEYS[outcome], { name }));
+        });
     }
 
     protected onFocusIn(event: FocusEvent): void {
@@ -866,6 +1082,15 @@ export class PlayerCardComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** Shut the reason picker; focus inside it moves to the Report toggle first, so it is never dropped. */
+    private leaveReport(): void {
+        const active = this.document.activeElement;
+        if (active instanceof HTMLElement && active.closest('.report')) {
+            this.document.getElementById(this.reportToggleId)?.focus();
+        }
+        this.reportOpening.set(null);
     }
 
     /** Shut Edit look; focus inside it moves to the toggle first, so it is never dropped with the pieces. */

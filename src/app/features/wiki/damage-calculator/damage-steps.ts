@@ -49,6 +49,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'typeless-stab': 'story.wiki.calculator.step.mod.typeless-stab',
     pinch: 'story.wiki.calculator.step.mod.pinch',
     guts: 'story.wiki.calculator.step.mod.guts',
+    'huge-power': 'story.wiki.calculator.step.mod.huge-power',
     'marvel-scale': 'story.wiki.calculator.step.mod.marvel-scale',
     'iron-fist': 'story.wiki.calculator.step.mod.iron-fist',
     reckless: 'story.wiki.calculator.step.mod.reckless',

@@ -97,7 +97,7 @@ export class SessionPingStats {
  * `mp-event-log.service.spec.ts` fails until it is.
  */
 export const MESSAGE_KINDS: readonly string[] = [
-    'presence', 'rttProbe', 'rttReply', 'runStart', 'diagTag', 'partyFull',
+    'presence', 'rttProbe', 'rttReply', 'runStart', 'diagTag', 'meshLinks', 'partyFull',
     'missionReq', 'missionRsp', 'intent', 'event', 'cutState', 'cutSignal', 'cutReq',
     'pVote', 'stairsVote', 'stairsRdy', 'pEscape', 'emote', 'sparBets', 'sparRdy', 'dojoStart', 'sparLobby', 'sparAck',
     'tblIntent', 'tblEvent', 'tblHello', 'tblBye', 'tblSnapReq', 'tblSnap',

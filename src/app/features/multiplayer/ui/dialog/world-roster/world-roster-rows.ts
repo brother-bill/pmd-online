@@ -52,6 +52,12 @@ export interface WorldRosterRow {
     name: string;
     where: WorldRosterWhere;
     tag: PartyTagMark | null;
+    /**
+     * They wear the opt-in Helper badge (#5812): the relay copies presence
+     * `helper` into their roster entry, so it shows for every room. Ours is
+     * read off the same entry, so the row says what others see.
+     */
+    helper: boolean;
     isSelf: boolean;
     /** A member of OUR party, known through their `wid`, never through `pt` (§7a.3). */
     yourParty: boolean;
@@ -106,6 +112,7 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
             name: teamName || entry.alias,
             where: whereOf(entry, presence, input.translate ?? (key => key)),
             tag: partyTagMark(entry.pt),
+            helper: entry.helper === 1,
             isSelf,
             yourParty,
             muted,

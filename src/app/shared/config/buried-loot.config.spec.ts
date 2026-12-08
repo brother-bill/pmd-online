@@ -34,7 +34,9 @@ describe('buried loot table', () => {
     });
 
     it('digs up Poké about half the time', () => {
-        expect(share(id => id === POKE_MONEY_ITEM_ID)).toBeCloseTo(0.5, 2);
+        // 100 of 203 since the Golden Apple's row (2026-12-07): within a
+        // point of half, which a rare row appended to the table keeps.
+        expect(Math.abs(share(id => id === POKE_MONEY_ITEM_ID) - 0.5)).toBeLessThan(0.01);
     });
 
     it('carries vitamins, gummis, seeds and Sitrus, and a TM and a valuable only rarely', () => {

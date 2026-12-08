@@ -7,7 +7,7 @@ import type { PlayerCardTarget } from './player-card-target';
 const TARGET: PlayerCardTarget = {
     peerId: 'p1',
     worldPeerId: 'w1',
-    presence: { name: 'Team Ember', species: 'Charmander', shiny: false, accessories: ['straw-hat'], badge: '', rankTier: 2, level: 9 },
+    presence: { name: 'Team Ember', species: 'Charmander', shiny: false, accessories: ['straw-hat'], badge: '', rankTier: 2, level: 9, helper: false },
     figure: null,
 };
 
@@ -96,9 +96,16 @@ describe('playerCardTargetOf', () => {
         expect(playerCardTargetOf(session(true, false), { ...PEER, shiny: 1, accessories: 'not-a-hat', rankTier: 4, level: 20 })).toEqual({
             peerId: 'p1',
             worldPeerId: null,
-            presence: { name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], badge: '⭐', rankTier: 4, level: 20 },
+            presence: { name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
         });
+    });
+
+    it('reads the Helper badge as worn only for presence helper 1 (#5812)', () => {
+        expect(playerCardTargetOf(session(false, true), { ...PEER, helper: 1 }).presence.helper).toBe(true);
+        expect(playerCardTargetOf(session(false, true), { ...PEER, helper: 0 }).presence.helper).toBe(false);
+        // An older peer sends none.
+        expect(playerCardTargetOf(session(false, true), PEER).presence.helper).toBe(false);
     });
 
     it('an older peer with no tier or level reads as null', () => {
@@ -135,7 +142,7 @@ describe('the player\'s own card (#4561)', () => {
         expect(target).toEqual({
             peerId: 'self',
             worldPeerId: null,
-            presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20 },
+            presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
             own: { rosterId: 'r1' },
         });

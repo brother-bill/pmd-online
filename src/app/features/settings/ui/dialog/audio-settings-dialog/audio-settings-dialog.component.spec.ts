@@ -83,6 +83,8 @@ function configureSettings(
             { provide: BrobotTransferService, useValue: { startTwitchLink: vi.fn() } },
             { provide: LibGamepadService, useValue: {
                 registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
+                // The Controls tab prints pad glyphs; lib-game-glyph reads the pad family.
+                deviceFamily: signal('xbox'),
             } },
             { provide: AudioSettingsService, useValue: {
                 master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
@@ -1138,9 +1140,11 @@ describe('Settings private sign-in methods', () => {
             if (node.matches('h2')) before.push(node.textContent!.trim());
         }
         expect(before[0]).toBe('transfer.settings.title');
-        // …and Discord straight after it, then the save slots: the Account tab's end.
+        // …and Discord straight after it, then the Helper badge (#5812, the
+        // Discord Helper role's game half), then the save slots: the Account tab's end.
         expect(row.nextElementSibling?.tagName).toBe('APP-DISCORD-LINK-ROW');
-        expect(row.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-SAVE-SLOTS-SECTION');
+        expect(row.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-HELPER-BADGE-ROW');
+        expect(row.nextElementSibling?.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-SAVE-SLOTS-SECTION');
     });
 
     it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
@@ -1417,6 +1421,7 @@ describe('Settings tabs', () => {
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
             ['Message history', 'T'],
+            ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
         ]);
         TestBed.inject(InputDeviceService).use('gamepad');
         await TestBed.inject(ApplicationRef).whenStable();
@@ -1430,6 +1435,7 @@ describe('Settings tabs', () => {
             'Ⓨ',
             'Ⓑ',
             '',
+            'No button until you set one in Change controls',
         ]);
     });
 });

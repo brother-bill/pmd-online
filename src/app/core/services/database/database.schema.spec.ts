@@ -59,12 +59,20 @@ describe('pmdRunStateSchema', () => {
         // (owner 2026-12-02). A resumed floor is rebuilt from its seed, so
         // the count has to be in the row, or the trap comes back armed. A
         // run parked before v15 has no count, which reads as none sprung.
-        expect(pmdRunStateSchema.version).toBe(15);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(15);
         expect(pmdRunStateSchema.properties.trapUses).toEqual({
             type: 'object',
             additionalProperties: { type: 'integer', minimum: 1, maximum: 99 },
         });
         expect(pmdRunStateSchema.required).not.toContain('trapUses');
+    });
+
+    it('records the apples\' max-belly raise at v16 without requiring it on legacy runs', () => {
+        // Eaten with a full belly, an apple raises the run's max belly (owner
+        // 2026-12-06); a resume keeps it. A run parked before v16 had none.
+        expect(pmdRunStateSchema.version).toBe(16);
+        expect(pmdRunStateSchema.properties.maxBellyRaise).toEqual({ type: 'integer', minimum: 0, maximum: 1000 });
+        expect(pmdRunStateSchema.required).not.toContain('maxBellyRaise');
     });
 });
 

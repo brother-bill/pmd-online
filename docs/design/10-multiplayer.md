@@ -218,6 +218,18 @@ worth nothing to anybody else.
   it fell — the roster keeps the name, the award declines to spend it.
 - Amount knob: `BALANCE.multiplayerXpShare`, default `'full'` (PMD canon —
   every participating team gets the whole award), `'split'` divides it.
+- **Regular attacks alone pay half (owner 2026-12-07; doc 03 §5).** The
+  host owns that verdict too. `state.enemyRegularOnly` keeps the
+  regular-only ledger (`regular-only-exp.ts`) from the ordered events, on
+  every client alike: `strikeResolved.regular` names a regular attack (the
+  wire calls the regular attack Tackle, so `moveName` cannot), a `strike`
+  carries `struggle` because Struggle goes to the host as the regular
+  attack, and an `itemUsed` hit, an enemy's hit on another enemy or an
+  `enemyHpSet` that drops HP is mixed. The host freezes its verdict onto
+  `enemyDefeated.regularOnly` beside the roster, and the reducer writes it
+  back, so the snapshot back-stop and a migrated host read the same word.
+  The host's own kill reads it too (its own strike is ordered inline). A
+  defeat with no `regularOnly` (an older host) pays in full.
 
 Known accepted gaps (revisit when touched): mid-run wild recruits exist
 only on the recruiting client (their damage reports still sync; enemies

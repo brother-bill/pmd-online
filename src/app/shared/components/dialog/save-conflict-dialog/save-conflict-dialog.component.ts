@@ -6,6 +6,7 @@ import type { SaveConflict } from '../../../../core/services/sync/sync.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankForRp } from '../../../lib/rank/rank-engine';
+import { DeviceClockNoticeComponent } from '../../device-clock-notice/device-clock-notice.component';
 
 /** Which of the two saves the player chose to carry on with. */
 export type SaveConflictChoice = 'server' | 'local';
@@ -87,12 +88,16 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
  * (`SaveConflict.deviceKept`), and Settings → Save slots downloads it.
  * "Keep this device's save" forks: the cloud copy it replaces lands in the
  * server's recent history (#458), which only the Guild can read back.
+ *
+ * A device whose clock is off gets the clock notice under the table
+ * (`DeviceClockNoticeComponent`, owner 2026-12-06): the one screen where
+ * that clock still shows, as the device column's Last played.
  */
 @Component({
     selector: 'app-save-conflict-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [DeviceClockNoticeComponent, LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'save_recovery.conflict.label' | translate">
             <h2 class="title">{{ 'save_recovery.conflict.title' | translate }}</h2>
@@ -127,6 +132,11 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
                     }
                 </tbody>
             </table>
+
+            <!-- Only while the server says this device's clock is off: the
+                 Last played times above are on the game's clock, and can
+                 disagree with the player's own (doc 52 §8). -->
+            <app-device-clock-notice />
 
             <div class="choices">
                 <button
@@ -215,6 +225,10 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 font-weight: normal;
                 color: var(--pmd-gold);
+            }
+
+            app-device-clock-notice {
+                --device-clock-notice-margin: var(--ui-space-4, 8px) 0 0;
             }
 
             /* The answers, each under the column it picks: the table's own

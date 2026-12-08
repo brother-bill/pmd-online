@@ -9,6 +9,7 @@ import { DebugToolsService } from './features/dev-tools/services/debug-tools.ser
 import { HomeVisitStore } from './features/home/services/home-visit.store';
 import { GardenService } from './features/home/services/garden.service';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
+import { SyncService } from './core/services/sync/sync.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './features/town/services/vault-withdrawal.service';
 import { GiftService } from './core/services/grant/gift.service';
@@ -79,6 +80,9 @@ export class AppComponent {
         // guard run on a SILENTLY restored session, not just on an
         // interactive sign-in — and installHost puts its question on screen.
         this.saveConflicts.installHost();
+        // A save the open mended (a Pokémon above level 100, level-cap-repair.ts)
+        // could not upload before; it is due one now.
+        inject(SyncService).uploadRepairsAtOpen();
         // A save database that will not open (a migration that fails, a
         // stuck tab) is said out loud, with a way out — never a Play button
         // that silently waits forever (2026-09-28).

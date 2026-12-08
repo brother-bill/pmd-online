@@ -18,6 +18,9 @@ import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { bossHearsPerishSong } from '../../../../shared/config/dungeon-registry';
+import { EntityGrid } from './entity-grid';
+import { TurnEngine } from './turn-engine';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 
@@ -33,8 +36,15 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *  - `PERISH_SONG_TURN_RANGE` [3, 3): the faint lands on the third tick.
  *
  * And the ordinary status path's guards, which the old by-name branch
- * skipped: Protect, Soundproof (the song is a sound move), and a body inside
- * a wall (a Ghost phasing), which no move reaches.
+ * skipped: Protect and Soundproof (the song is a sound move). A body inside
+ * a wall (a Ghost phasing) DOES hear it: EoS's floor range takes every
+ * Pokémon on the floor with no terrain test (`BuildMoveTargetList`, dec7
+ * pass), so the song is one way a grounded team gets at a Ghost in the rock.
+ *
+ * Bosses resist it (owner 2026-12-07), by every route: the move, and a
+ * peer's or the host's hit replayed on this copy. A boss whose data says it
+ * hears the song (`BossDef.hearsPerishSong`) counts the full three, never
+ * the boss-halved two, which would faint it sooner.
  *
  * Everything runs through the real CombatResolver over a real StatusEngine,
  * with the gameplay RNG pinned, so each assertion is about the rule and
@@ -177,17 +187,18 @@ describe('Perish Song: who hears it', () => {
         expect(hasStatus(far, 'perishSong')).toBe(false);
     });
 
-    it('never reaches a Ghost inside a wall', () => {
+    it('reaches a Ghost inside a wall too: the floor range has no terrain test (EoS)', () => {
         const { user, phased, context } = floor();
         const results = sing(user, context);
-        expect(hasStatus(phased, 'perishSong')).toBe(false);
-        expect(results.map(r => r.targetId)).not.toContain(phased.id);
+        expect(hasStatus(phased, 'perishSong')).toBe(true);
+        expect(results.map(r => r.targetId)).toContain(phased.id);
     });
 
     it('returns one result per hearer, so the host replicates each count', () => {
-        const { user, near, far, context } = floor();
+        const { user, near, far, phased, context } = floor();
         const results = sing(user, context);
-        expect(results.map(r => r.targetId)).toEqual([near.id, far.id]);
+        // Nearest first, like every area answer.
+        expect(results.map(r => r.targetId)).toEqual([near.id, phased.id, far.id]);
         for (const result of results) {
             expect(result.hit).toBe(true);
             expect(result.statusApplied).toEqual(['perishSong']);
@@ -205,22 +216,25 @@ describe('Perish Song: who hears it', () => {
 describe('Perish Song: what stops it', () => {
     it('misses a foe when the accuracy roll is 15 or more', () => {
         setGameplayRng(() => MISS);
-        const { user, near, far, context, keys } = floor();
+        const { user, near, far, phased, context, keys } = floor();
         const results = sing(user, context);
         expect(hasStatus(near, 'perishSong')).toBe(false);
         expect(hasStatus(far, 'perishSong')).toBe(false);
+        expect(hasStatus(phased, 'perishSong')).toBe(false);
         expect(results.every(r => !r.hit)).toBe(true);
-        expect(keys.filter(k => k === 'dungeon.log.combat.missed')).toHaveLength(2);
+        expect(keys.filter(k => k === 'dungeon.log.combat.missed')).toHaveLength(3);
     });
 
     it('lands under 15, one roll per foe', () => {
-        // The near foe's roll misses, the far foe's lands.
-        const rolls = [MISS, HIT];
+        // Rolled nearest first: the near foe's roll misses, the one in the
+        // wall lands, the far foe's misses.
+        const rolls = [MISS, HIT, MISS];
         setGameplayRng(() => rolls.shift() ?? MISS);
-        const { user, near, far, context } = floor();
+        const { user, near, far, phased, context } = floor();
         sing(user, context);
         expect(hasStatus(near, 'perishSong')).toBe(false);
-        expect(hasStatus(far, 'perishSong')).toBe(true);
+        expect(hasStatus(phased, 'perishSong')).toBe(true);
+        expect(hasStatus(far, 'perishSong')).toBe(false);
     });
 
     it('does not reach a Soundproof foe', () => {
@@ -319,9 +333,122 @@ describe('Perish Song: the AI scores the bodies the resolver would roll against'
         expect(EnemyAI.decide(enemy, context)).toMatchObject({ moveName: 'Perish Song' });
     });
 
-    it('does not sing for one hiding inside a wall', () => {
+    it('sings for one hiding inside a wall too, which the floor range reaches (EoS)', () => {
         setGameplayRng(() => 0.99);
         const { enemy, context } = pack({ x: 30, y: 30 }, [{ x: 30, y: 30 }]);
-        expect(EnemyAI.decide(enemy, context).moveName).toBe('Tackle');
+        expect(EnemyAI.decide(enemy, context)).toMatchObject({ moveName: 'Perish Song' });
+    });
+});
+
+describe('Perish Song: bosses resist it', () => {
+    /** The leader sings at a boss across the room, with one ordinary foe beside it. */
+    function bossFloor(hears = false) {
+        const board = floor();
+        board.near.isBoss = true;
+        if (hears) board.near.hearsPerishSong = true;
+        return { ...board, boss: board.near };
+    }
+
+    it('refuses a boss by default, says it is unaffected, and still reaches the other foes', () => {
+        setGameplayRng(() => HIT);
+        const { user, boss, far, context, keys } = bossFloor();
+        const results = sing(user, context);
+        expect(hasStatus(boss, 'perishSong')).toBe(false);
+        expect(hasStatus(far, 'perishSong')).toBe(true);
+        expect(keys).toContain('story.dungeon.status.unaffected');
+        // Nothing for the host to replicate onto the boss's other copies.
+        expect(results.find(r => r.targetId === boss.id)?.statusApplied).toEqual([]);
+        expect(results.find(r => r.targetId === far.id)?.statusApplied).toEqual(['perishSong']);
+    });
+
+    it('rolls accuracy once per foe, the refusing boss included, so every peer draws alike', () => {
+        const draws: number[] = [];
+        setGameplayRng(() => (draws.push(HIT), HIT));
+        const { user, boss, far, phased, context } = bossFloor();
+        const results = sing(user, context);
+        // One accuracy roll per foe the floor range reaches: the refusing
+        // boss, the far foe and the Gastly in the wall (#2458: a floor move
+        // reaches a body inside a wall, as in EoS). The refusal adds none and
+        // skips none, and the spec's StatusEngine has its own rng, so the
+        // count's own roll is not in this stream either.
+        expect(results.map(r => r.targetId).sort()).toEqual([boss.id, far.id, phased.id].sort());
+        expect(draws).toHaveLength(results.length);
+    });
+
+    it('lets a boss that hears it count down from the full three, and faints it on the third tick', () => {
+        setGameplayRng(() => HIT);
+        const { user, boss, context, statusEngine, env } = bossFloor(true);
+        sing(user, context);
+        expect(boss.statuses?.find(s => s.type === 'perishSong')?.turnsLeft).toBe(BALANCE.perishSongTurns);
+        boss.stats.hp = boss.stats.maxHp;
+        expect(tickTimes(statusEngine, boss, BALANCE.perishSongTurns - 1, env)).toBe(0);
+        expect(boss.stats.hp).toBe(boss.stats.maxHp);
+        tickTimes(statusEngine, boss, 1, env);
+        expect(boss.stats.hp).toBeLessThanOrEqual(0);
+    });
+
+    it('keeps the boss halving for every other timed state of a boss that hears the song', () => {
+        const { boss, statusEngine } = bossFloor(true);
+        // Paralysis: the 0.5 roll is 5 turns, ceil(5 / 2) = 3 on a boss.
+        statusEngine.apply(boss, 'paralysis');
+        expect(boss.statuses?.find(s => s.type === 'paralysis')?.turnsLeft).toBe(3);
+    });
+
+    describe("a hit replayed on this client's copy (multiplayer)", () => {
+        function replica(hears = false) {
+            const player = makeEntity({ id: 'player', speciesName: 'Lapras', position: { x: 5, y: 5 }, isPlayer: true });
+            const boss = makeEntity({ id: 'boss-0', speciesName: 'Articuno', position: { x: 7, y: 5 }, isBoss: true });
+            if (hears) boss.hearsPerishSong = true;
+            const grid = new EntityGrid();
+            grid.add(player);
+            grid.add(boss);
+            const keys: string[] = [];
+            const store = {
+                inventory: () => [], currentWeather: () => null, turnNumber: () => 1,
+                phase: () => 'player', addDamageTrace: () => undefined,
+                addMessage: (key: string | { key: string }) => void keys.push(typeof key === 'string' ? key : key.key),
+                syncEntities: () => undefined,
+            };
+            const tiles = { getTileAt: () => ({ type: 1, roomIndex: 0 }) };
+            const engine = new TurnEngine(store as never, grid, tiles as never, player as never, {} as never);
+            engine.setEnemies([boss]);
+            return { engine, boss, keys };
+        }
+
+        it('refuses the song on a boss, out loud, and draws nothing from the gameplay stream', () => {
+            const draws = vi.fn(() => 0.5);
+            setGameplayRng(draws);
+            const { engine, boss, keys } = replica();
+            engine.applyReplicatedEnemyEffect(boss.id, ['perishSong'], {});
+            expect(hasStatus(boss, 'perishSong')).toBe(false);
+            expect(keys).toContain('story.dungeon.status.unaffected');
+            expect(draws).not.toHaveBeenCalled();
+        });
+
+        it("refuses it on a host strike's quiet replay too", () => {
+            setGameplayRng(() => 0.5);
+            const { engine, boss } = replica();
+            engine.applyReplicatedEnemyEffect(boss.id, ['perishSong'], {}, { quiet: true });
+            expect(hasStatus(boss, 'perishSong')).toBe(false);
+        });
+
+        it('gives a boss that hears it the full count on the replica as well', () => {
+            setGameplayRng(() => 0.5);
+            const { engine, boss } = replica(true);
+            engine.applyReplicatedEnemyEffect(boss.id, ['perishSong'], {}, { quiet: true });
+            expect(boss.statuses?.find(s => s.type === 'perishSong')?.turnsLeft).toBe(BALANCE.perishSongTurns);
+        });
+    });
+
+    describe('the per-boss flag (BossDef.hearsPerishSong)', () => {
+        it('admits the guardian only when its data says so', () => {
+            expect(bossHearsPerishSong({ hearsPerishSong: true }, { crew: false })).toBe(true);
+            expect(bossHearsPerishSong({}, { crew: false })).toBe(false);
+            expect(bossHearsPerishSong(undefined, { crew: false })).toBe(false);
+        });
+
+        it('never admits a story crew standing in the guardian\'s arena', () => {
+            expect(bossHearsPerishSong({ hearsPerishSong: true }, { crew: true })).toBe(false);
+        });
     });
 });

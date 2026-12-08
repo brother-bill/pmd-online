@@ -151,6 +151,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'critBoost':
             out.push(`${Math.round(mechanic.bonus * 100)} percentage points higher`);
             break;
+        case 'critOnPoisoned':
+            out.push(/\bpoisoned\b/, /is a critical hit/);
+            break;
         case 'accuracyBoost':
         case 'weatherEvasion':
         case 'confusedEvasion': {

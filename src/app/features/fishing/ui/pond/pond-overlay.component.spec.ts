@@ -13,6 +13,7 @@ import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import { FISHING_RODS } from '../../../../shared/config/fishing/fishing.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { emptyFishingRecord } from '../../../../shared/lib/fishing-records/fishing-records';
 import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';
 import { enText } from '../../../../../testing/en-pack';
@@ -48,6 +49,7 @@ let held: FishingHeldItem[] = [];
 
 const fishingStub = {
     phase: signal<FishingUiPhase>('idle'),
+    gameDay: signal('2026-12-06'),
     gateContext: async () => ({
         pondUnlocked: true,
         rankTier: 1,
@@ -288,7 +290,10 @@ describe('Whiscash Pond — the lake in full view', () => {
             openPanel(enText('story.fishing.ui.button.rods'));
             const rods = panel('rods');
             expect(rods.textContent).toContain(enText('story.fishing.ui.rodsHelp'));
-            expect(rods.textContent).toContain(enText('story.fishing.ui.prizesHelp'));
+            // How tickets are earned, the daily cap with its number (Discord, 2026-12-06).
+            expect(rods.textContent).toContain(
+                `up to ${BALANCE.fishTicketCapPerDay} a day`,
+            );
             for (const rod of FISHING_RODS) {
                 expect(rods.textContent).toContain(enText(rod.nameKey));
                 expect(rods.textContent, `${rod.id} has no description on screen`).toContain(enText(rod.descKey));
@@ -330,6 +335,28 @@ describe('Whiscash Pond — the lake in full view', () => {
                 enText('story.fishing.ui.cannotAfford'),
             );
         });
+    });
+
+    it('shows today\'s tickets against the daily cap, and none counted from another day', async () => {
+        recordsStub.getFishing.mockImplementationOnce(async () => ({
+            ...emptyFishingRecord(),
+            tickets: 30,
+            ticketDayKey: '2026-12-06',
+            ticketsToday: 7,
+        }));
+        const first = await render();
+        const cap = BALANCE.fishTicketCapPerDay;
+        expect(first.el.querySelector('.tickets-today')?.textContent?.trim()).toBe(`(7/${cap} today)`);
+        TestBed.resetTestingModule();
+
+        recordsStub.getFishing.mockImplementationOnce(async () => ({
+            ...emptyFishingRecord(),
+            tickets: 30,
+            ticketDayKey: '2026-12-05',
+            ticketsToday: cap,
+        }));
+        const next = await render();
+        expect(next.el.querySelector('.tickets-today')?.textContent?.trim()).toBe(`(0/${cap} today)`);
     });
 
     it('re-reads the tickets once a catch has been written', async () => {

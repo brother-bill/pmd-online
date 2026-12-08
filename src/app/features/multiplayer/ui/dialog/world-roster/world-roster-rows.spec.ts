@@ -71,6 +71,12 @@ describe('world roster rows', () => {
         expect(row('home').tag).toBeNull();
     });
 
+    it('marks a player who wears the opt-in Helper badge, in any room, and nobody else (#5812)', () => {
+        const helpers = rows({ roster: [{ ...STRANGER, helper: 1 }, HOMEBODY, { ...ME, helper: 1 }] });
+        expect(helpers.filter(r => r.helper).map(r => r.id)).toEqual(['me', 'x']);
+        expect(rows().some(r => r.helper)).toBe(false);
+    });
+
     it('marks our party through wid, never through the tag', () => {
         // The stranger carries OUR tag (a collision): still a stranger.
         expect(row('x')).toMatchObject({ yourParty: false, canMute: true });

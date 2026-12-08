@@ -5,6 +5,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
+import { GAME_CLOCK, type GameClock } from '../../../../core/services/clock/game-clock';
 import { SaveConflictDialogComponent, formatLastPlayed } from './save-conflict-dialog.component';
 
 /**
@@ -66,7 +67,12 @@ function blob(overrides: {
 }
 
 /** A conflict as `SyncService` raises it: the device save put aside, dated by its profile unless a spec says otherwise. */
-async function render(input: Pick<SaveConflict, 'server' | 'local'> & Partial<SaveConflict>) {
+async function render(
+    input: Pick<SaveConflict, 'server' | 'local'> & Partial<SaveConflict>,
+    /** Server minus device, ms (`GameClock.deviceOffsetMs`); null: the server has not answered. */
+    deviceOffsetMs: number | null = null,
+) {
+    const clock: Partial<GameClock> = { deviceOffsetMs: () => deviceOffsetMs, ensureSynced: () => Promise.resolve(true) };
     const conflict: SaveConflict = { deviceKept: true, localPlayedAt: input.local.profile.updatedAt, ...input };
     const close = vi.fn();
     await TestBed.configureTestingModule({
@@ -75,6 +81,7 @@ async function render(input: Pick<SaveConflict, 'server' | 'local'> & Partial<Sa
             // As SaveConflictHostService opens it: disableClose, so no X.
             { provide: DialogRef, useValue: { close, config: { disableClose: true } } },
             { provide: DIALOG_DATA, useValue: conflict },
+            { provide: GAME_CLOCK, useValue: clock },
         ],
     }).compileComponents();
     // The real English pack: the dialog's words are the ones that ship.
@@ -113,6 +120,24 @@ describe('SaveConflictDialogComponent', () => {
         expect(text).toContain('Team Phone');
         expect(text).toContain('1 in the party, 1 recruited');
         expect(text).toContain('0 dungeons cleared');
+    });
+
+    it("says a device clock that is off, why the times may not match it, and how to fix it (owner 2026-12-06)", async () => {
+        const saves = { server: blob({ teamName: 'Team Desktop' }), local: blob({ teamName: 'Team Phone' }) };
+        const right = await render(saves, 30_000);
+        expect(right.el.querySelector('.device-clock-notice')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const { el } = await render(saves, 47 * 60_000);
+        const note = el.querySelector('.device-clock-notice[role="note"]');
+        const text = note?.textContent?.replace(/\s+/g, ' ') ?? '';
+        expect(text).toContain("Your device's clock is 47 min behind.");
+        expect(text).toContain("The times above are on the game's clock");
+        expect(text).toContain('setting the time automatically');
+        // Under the comparison it explains, above the two answers.
+        expect(note?.closest('table')).toBeNull();
+        expect(el.querySelector('table')!.compareDocumentPosition(note!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(note!.compareDocumentPosition(el.querySelector('.choices')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('dates the local save by when it was PLAYED, not when the blob was built', async () => {

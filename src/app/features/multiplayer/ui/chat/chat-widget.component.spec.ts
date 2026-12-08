@@ -1323,6 +1323,22 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
+    it('says in the footer\'s place when chat unlocks (Discord, 2026-12-06)', async () => {
+        const ui = await lockedFloor();
+        const notice = ui.root.querySelector('.unlock-notice');
+        expect(notice?.textContent).toContain('story.chat.unlockNotice');
+        // A line of text, not a control: the fold arrow is still the only button.
+        expect(notice?.closest('button')).toBeNull();
+        expect(ui.buttonLabels()).toHaveLength(1);
+    });
+
+    it('drops that line once chat is unlocked', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.root.querySelector('.unlock-notice')).toBeNull();
+    });
+
     it('takes no T, Enter or SELECT: those stay the game\'s', async () => {
         const ui = await lockedFloor();
         for (const key of ['t', 'Enter', 'y', '/']) {
@@ -1450,6 +1466,31 @@ describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
         hide(ui);
         expect(ui.panel()).toBeNull();
         expect(ui.root.querySelector('[role="log"]')).toBeNull();
+    });
+
+    // Discord 2026-12-05 (#chat): "the chat box is stuck mid-screen and I
+    // cannot hide it", on a phone. Owner, dec7 review 2026-12-06: it can be
+    // fully hidden on a phone, upright or on its side, on a floor and off.
+    it.each([
+        ['upright', { touch: true, portrait: true }],
+        ['on its side', { touch: true, short: true }],
+    ] as const)('leaves nothing on a phone held %s, on a floor or in the square', async (_, phone) => {
+        for (const scene of [Scenes.Dungeon, Scenes.HubWorld]) {
+            const ui = await setup(scene, phone);
+            if (scene === Scenes.Dungeon) {
+                ui.store.startDungeon();
+                ui.store.addMessage('Pikachu used Thunder Shock!');
+            }
+            ui.detect();
+            expect(ui.panel() ?? ui.root.querySelector('.chat-icon'), `${scene}: shown first`).not.toBeNull();
+
+            hide(ui);
+            expect(ui.panel(), scene).toBeNull();
+            expect(ui.root.querySelector('.chat-icon'), scene).toBeNull();
+            expect(ui.root.querySelector('[role="log"]'), scene).toBeNull();
+            hide(ui, 'show');
+            TestBed.resetTestingModule();
+        }
     });
 
     it('puts nothing in the HUD dock in the square', async () => {

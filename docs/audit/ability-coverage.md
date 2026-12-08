@@ -18,10 +18,10 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **90** abilities, held by 917 bodies (850 in game).
+- Works: **91** abilities, held by 919 bodies (852 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **22** abilities, held by 34 bodies (21 in game).
-- Does nothing: **100** abilities, held by 250 bodies (175 in game).
+- Does nothing: **99** abilities, held by 248 bodies (173 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
 - **154** species and formes (89 in game) have no ability that does anything.
 
@@ -68,7 +68,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Gooey | 6 | 2 | 2 | 2 | **Wiglett**, **Wugtrio** | Pokemon making contact with this Pokemon have their Speed lowered by 1 stage. |
 | Hospitality | 9 | 2 | 2 | 2 | **Poltchageist**, **Sinistcha** | On switch-in, this Pokemon restores 1/4 of its ally's maximum HP, rounded down. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
-| Merciless | 7 | 2 | 2 | 0 | **Mareanie**, **Toxapex** | This Pokemon's attacks are critical hits if the target is poisoned. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
 | Supersweet Syrup | 9 | 2 | 2 | 1 | **Dipplin**, **Hydrapple** | On switch-in, this Pokemon lowers the evasiveness of opponents 1 stage. Once per battle. |
@@ -471,6 +470,7 @@ Every ability they hold does nothing or is declined.
 | Defeatist | Works (damage roll) | 2 | 2 |
 | Drought | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
+| Merciless | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
 | Truant | Works | 2 | 2 |

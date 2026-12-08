@@ -862,7 +862,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 15,
+    version: 16,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -969,6 +969,14 @@ export const pmdRunStateSchema = {
          *  §4.2) — a resume keeps the bigger belly. Absent = not rested. */
         restedBellyBonus: {
             type: 'number',
+        },
+        /** Max belly the run's apples raised (v16): eaten with the belly
+         *  full, each grows it, up to `BALANCE.maxBellyCeiling`. A resume
+         *  keeps it. Absent = no raise. */
+        maxBellyRaise: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 1000,
         },
         /** The Zosma café meal the run took (v14, doc 75 §4.3): its dish and
          *  the buff's floors left on the parked floor. Absent = no meal. */

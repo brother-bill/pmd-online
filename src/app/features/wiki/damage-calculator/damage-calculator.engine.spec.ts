@@ -10,6 +10,7 @@ import { addCombatBonus, createEntityStats } from '../../dungeon/lib/turn-system
 import { STAT_TRADE_DOWN, STAT_TRADE_UP } from '../../dungeon/lib/turn-system/iq-skills';
 import { DAMAGE_ABILITY_UNREAD } from '../wiki.content';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { getPMDMove, moveBaseCritRate } from '../../../shared/lib/pokemon-data';
 import { setGameplayRng } from '../../../shared/lib/util/rng';
@@ -230,15 +231,25 @@ describe('the wiki’s ability stacking, struck for real', () => {
         c.move = 'Aqua Tail';
     });
 
+    // Huge Power is Explorers of Sky's roll (`hugePowerChance`, 33 in 100):
+    // every draw at `landed` is under it, so the roll lands (and no crit,
+    // whose 12% it is above); every draw at `r` misses it. An Azumarill's
+    // species pair puts Huge Power in its second slot, so a strike meant to
+    // carry one ability clears that slot (`alone`).
+    const landed = 0.2;
+    const alone = (body: DungeonEntity) => { delete body.stats.secondAbility; };
+
     it('multiplies Huge Power, an Attack stage and a Power Band together', () => {
-        // Sap Sipper alone: the body's own second ability (Huge Power) is
-        // taken off, so nothing doubles the plain hit.
-        const plain = strike(azumarill('Sap Sipper'), r, hp, body => { delete body.stats.secondAbility; });
-        const huge = strike(azumarill('Huge Power'), r, hp);
-        expect(huge / plain).toBeGreaterThan(1.9);
-        const staged = strike(azumarill('Huge Power', '', 2), r, hp);
+        expect(landed).toBeLessThan(BALANCE.abilities.hugePowerChance);
+        const plain = strike(azumarill('Sap Sipper'), landed, hp, alone);
+        const huge = strike(azumarill('Huge Power'), landed, hp, alone);
+        expect(huge / plain).toBeGreaterThan(1.4);
+        expect(huge / plain).toBeLessThan(1.6);
+        // A roll that misses is the plain hit: no main-series ×2 underneath.
+        expect(strike(azumarill('Huge Power'), r, hp, alone)).toBe(strike(azumarill('Sap Sipper'), r, hp, alone));
+        const staged = strike(azumarill('Huge Power', '', 2), landed, hp, alone);
         expect(staged).toBeGreaterThan(huge);
-        expect(strike(azumarill('Huge Power', 'power_band', 2), r, hp)).toBeGreaterThan(staged);
+        expect(strike(azumarill('Huge Power', 'power_band', 2), landed, hp, alone)).toBeGreaterThan(staged);
     });
 
     it('leaves Aggressor and Defender out of damage: the body’s stats change, the hit does not', () => {
@@ -252,11 +263,17 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(strike(inputs, r, hp, aggressor)).toBe(plain);
     });
 
-    it('reads both of Azumarill’s abilities: Thick Fat is applied outside the formula', () => {
-        expect(DAMAGE_ABILITY_UNREAD.some(row => row.ability === 'Huge Power')).toBe(false);
-        const both = strike(azumarill('Thick Fat'), r, hp, body => { body.stats.secondAbility = 'Huge Power'; });
-        const thickFatAlone = strike(azumarill('Thick Fat'), r, hp, body => { delete body.stats.secondAbility; });
-        expect(both / thickFatAlone).toBeGreaterThan(1.9);
+    it("reads Azumarill's Huge Power behind Thick Fat, so the page does not list it", () => {
+        // Both abilities count (player report 2026-12-05, "Azumarill lacks
+        // Huge Power"): Thick Fat guards, and Huge Power's roll is read off
+        // either slot.
+        expect(DAMAGE_ABILITY_UNREAD.some(row => row.species.includes('Azumarill'))).toBe(false);
+        const both = strike(azumarill('Thick Fat'), landed, hp, body => { body.stats.secondAbility = 'Huge Power'; });
+        expect(both).toBe(strike(azumarill('Huge Power'), landed, hp, alone));
+        // Sap Sipper alone is an Azumarill without Huge Power: the roll's ×1.5.
+        const ratio = both / strike(azumarill('Sap Sipper'), landed, hp, alone);
+        expect(ratio).toBeGreaterThan(1.4);
+        expect(ratio).toBeLessThan(1.6);
     });
 
     it('reads only the first of two damage abilities, as the page says for Porygon-Z', () => {

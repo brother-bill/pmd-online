@@ -10,6 +10,14 @@
  * would walk a floor that merely LOOKS like the right one, with the fallen
  * team's marker somewhere that no longer exists.
  *
+ * Since 2026-12-06 a rescuer, and the rescued team on its resume, walk the
+ * same layout and meet the same wild Pokémon, with the floor's items and
+ * shiny coats rolled again on a per-visit salt
+ * (`features/dungeon/lib/floor-contents.ts`), so a fainted team's shiny or
+ * box is not there again. The salt touches nothing the list below pins:
+ * those are the unsalted floor every other run plays, so this version
+ * moves exactly as it did before.
+ *
  * ## When to bump
  *
  * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`
@@ -188,5 +196,14 @@
  *     Reviver Seed turned Blast Seed at Sky Tower). Tiny Woods' draws stayed
  *     inside their runs. A v12 code's floor promised other items on the same
  *     tiles.
+ * 14 — bigger stomachs (owner, 2026-12-06): the Huge Apple and the Stamina
+ *     Band joined the registry with `floorLoot: true` at weight 1, so
+ *     `FLOOR_LOOT_POOL` grew by four entries (487 → 491, on v13's pool) and every
+ *     `FLOOR_LOOT_POOL[floor(rng * length)]` draw remapped; the Golden Apple
+ *     joined `BURIED_LOOT_TABLE` as its rarest row (weight 1, total 202 →
+ *     203), so buried rolls remapped too. None of the three pinned floors
+ *     moved: their floor and buried draws stayed inside their runs. The
+ *     version moved for the floors that did, which carry other items on
+ *     the same squares than a v13 code promised.
  */
-export const GENERATOR_VERSION = 13;
+export const GENERATOR_VERSION = 14;

@@ -37,6 +37,7 @@ import {
     emoteShelf,
     foodRestockStock,
     gardenShelf,
+    shelfWithDelivery,
     groundShelf,
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
@@ -101,10 +102,12 @@ import {
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
     foodRestockOf,
-    foodRestockSeed,
+    foodRestockPriceFactor,
     withFoodRestockTold,
     withFoodSale,
 } from '../../../../../shared/lib/records/food-restock';
+import { buybackRows, shopBuybackOf, withBuyback, withSaleToShop } from '../../../../../shared/lib/records/shop-buyback';
+import type { ShopBuybackRow } from '../../../../../shared/lib/records/shop-buyback';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -259,19 +262,22 @@ function withLang(lang: string, format: (locale: string) => string): string {
 export type KecleonShopDialogData = ShopDialogData;
 
 /**
- * A tab on some counter: the two every counter has, plus the Wares shelves.
+ * A tab on some counter: the three every counter has, plus the Wares shelves.
  * `'buy'` means "everything for sale here" and only the non-Wares counters
- * use it — the Wares counter's buy side is its ten shelves. `'closed'` is
+ * use it — the Wares counter's buy side is its ten shelves. `'buyback'` is
+ * what the player sold this counter today, offered back at a markup
+ * (`shop-buyback.ts`). `'closed'` is
  * the one tab that stands for all of those shelves while Sudowoodo's stall
  * is closed (no stock from api-time): its panel says so, once, and offers
  * Try again.
  */
-type ShopTab = 'buy' | 'sell' | 'closed' | WaresCategory;
+type ShopTab = 'buy' | 'sell' | 'buyback' | 'closed' | WaresCategory;
 
 /** Each tab's label, as an i18n key (literal keys: `i18n-keys.spec.ts` reads them). */
 const TAB_LABEL_KEYS: Readonly<Record<ShopTab, string>> = {
     buy: 'story.shop.tab.buy',
     sell: 'story.shop.tab.sell',
+    buyback: 'story.shop.tab.buyback',
     closed: 'story.shop.wares.closed_state.tab',
     seating: 'story.shop.tab.seating',
     tables: 'story.shop.tab.tables',
@@ -450,7 +456,13 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  *   it centers `safe`: too tall, it overflows downward, never over the tabs.
  * - Sell stays open at a closed stall. Selling reads only the bag and the
  *   registry's sell prices, and writes only the save: nothing about it
- *   needs the day's stock list or api-time.
+ *   needs the day's stock list or api-time. Buy back stays open for the
+ *   same reason.
+ * - Buy back (ticket #5802): each counter keeps the last five copies the
+ *   player sold it that game day, until the next day's restock, and sells
+ *   each back for twice what it paid (`shop-buyback.ts`). One cell per
+ *   item; a press takes the newest copy back. A paid Refresh is not a
+ *   restock and keeps the list.
  * - A row of the server's stock is checked (`check()`) before any Poké
  *   moves, and only an 'ok' grants and books it.
  */
@@ -1116,22 +1128,27 @@ export class KecleonShopDialogComponent {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES, { key: 'sell' as const }].map(({ key }) => ({ key, label: this.t(TAB_LABEL_KEYS[key]) }))
+            ? [...WARES_CATEGORIES, { key: 'sell' as const }, { key: 'buyback' as const }].map(({ key }) => ({
+                  key,
+                  label: this.t(TAB_LABEL_KEYS[key]),
+              }))
             : [
                   { key: 'buy' as const, label: this.t(TAB_LABEL_KEYS.buy) },
                   { key: 'sell' as const, label: this.t(TAB_LABEL_KEYS.sell) },
+                  { key: 'buyback' as const, label: this.t(TAB_LABEL_KEYS.buyback) },
               ];
 
     /**
      * The strip as drawn: `openTabs`, except at a closed Wares stall, where
      * the shelves have nothing to show and are ONE tab whose panel says so
-     * (and Sell, which needs no stock).
+     * (and Sell and Buy back, which need no stock).
      */
     protected readonly tabs = computed<readonly { key: ShopTab; label: string }[]>(() =>
         this.counter() === 'closed'
             ? [
                   { key: 'closed', label: this.t(TAB_LABEL_KEYS.closed) },
                   { key: 'sell', label: this.t(TAB_LABEL_KEYS.sell) },
+                  { key: 'buyback', label: this.t(TAB_LABEL_KEYS.buyback) },
               ]
             : this.openTabs,
     );
@@ -1146,6 +1163,18 @@ export class KecleonShopDialogComponent {
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
+    /**
+     * The last copies the player sold this counter today, one cell per item,
+     * at twice what he paid (`shop-buyback.ts`, ticket #5802). Read with the
+     * bag in `refresh`.
+     */
+    protected readonly buyback = signal<ShopBuybackRow[]>([]);
+    /**
+     * The game day the Buy back tab is for: `DailyCycleService`'s key at
+     * every counter, the Wares included (their stock's day is api-time's,
+     * but a sale to the counter is the player's day like any other).
+     */
+    private buybackDay = '';
     protected readonly notice = signal('');
     /**
      * Slots the whole bag fills and the rank's cap, for the header counter;
@@ -1156,17 +1185,31 @@ export class KecleonShopDialogComponent {
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
-     * The green counter's food delivery after the last dungeon clear
-     * (`food-restock.ts`, owner 2026-12-04), less what was bought from it and
-     * less any ware the day's shelf already carries, so one item is never
-     * two cells. Empty at every other counter and before the first clear.
+     * The green counter's delivery after the last dungeon clear
+     * (`food-restock.ts`, owner 2026-12-04 and 2026-12-06), less what was
+     * bought from it, at its price for today. A ware the day's shelf also
+     * carries shares that ware's cell (`shelfWithDelivery`), so one item is
+     * never two cells. Empty at every other counter and before the first
+     * clear.
      */
     protected readonly freshStock = signal<ShopStockEntry[]>([]);
     /** Which delivery `freshStock` is, so a sale is booked against the shelf on screen. */
     private freshRestock = 0;
-    /** The delivery's item ids, for the words that say a cell came with it. */
+    /** The delivery's price against the list price today (`foodRestockPriceFactor`). */
+    private readonly freshFactor = signal(1);
+    /** The delivery's item ids with copies left, for the words that say a cell came with it. */
     private readonly freshKeys = computed<ReadonlySet<string>>(
-        () => new Set(this.freshStock().map(row => row.itemKey)),
+        () => new Set(this.freshStock().filter(row => row.qty > 0).map(row => row.itemKey)),
+    );
+    /** How much over the list price the delivery is today, in whole percent. */
+    private markupPercent(): number {
+        return Math.round((this.freshFactor() - 1) * 100);
+    }
+    /** The day's shelf and the delivery, one cell a ware (`shelfWithDelivery`). */
+    private readonly shelf = computed(() => shelfWithDelivery(this.stock(), this.freshStock()));
+    /** The cells whose next copy is the delivery's, so it is booked in its ledger and its price explained. */
+    private readonly sellingDelivery = computed<ReadonlySet<string>>(
+        () => new Set(this.shelf().filter(row => row.fromDelivery).map(row => row.itemKey)),
     );
     /**
      * The game day the shelf on screen is for: at a Kecleon counter
@@ -1317,7 +1360,7 @@ export class KecleonShopDialogComponent {
     private readonly hagglerDiscount = signal(0);
     /** Stock with the Haggler buy discount applied (what buy() charges): rounded, at least 1 Poké. */
     protected readonly pricedStock = computed(() =>
-        [...this.stock(), ...this.freshStock()].map(e => ({
+        this.shelf().map(e => ({
             ...e,
             buyPrice: Math.max(1, Math.round(e.buyPrice * (1 - this.hagglerDiscount()))),
         })),
@@ -1413,6 +1456,22 @@ export class KecleonShopDialogComponent {
         // stall still buys back (Sell needs no stock list); its shelves are
         // the one 'closed' tab, which draws no grid.
         if (this.counter() === 'loading') return [];
+        if (this.tab() === 'buyback') {
+            return this.buyback().map(row => {
+                const name = this.rowName(row.itemId);
+                return {
+                    key: row.itemId,
+                    name,
+                    qty: row.qty,
+                    showQty: true,
+                    price: row.price,
+                    stickyQty: 0,
+                    action: this.t('story.shop.action.buyback'),
+                    disabled: false,
+                    actionAria: this.t('story.shop.action.buyback_aria', { item: name, price: row.price }),
+                };
+            });
+        }
         if (this.tab() === 'sell') {
             return this.pricedBag().map(row => ({
                 key: row.itemId,
@@ -1473,7 +1532,9 @@ export class KecleonShopDialogComponent {
     protected readonly listLabel = computed(() =>
         this.tab() === 'sell'
             ? this.t('story.shop.list.sell')
-            : this.kind === 'wares'
+            : this.tab() === 'buyback'
+              ? this.t('story.shop.list.buyback')
+              : this.kind === 'wares'
               ? this.t('story.shop.list.shelf', { shelf: this.tabLabel() })
               : this.t('story.shop.list.stock', { shop: this.title }),
     );
@@ -1482,6 +1543,7 @@ export class KecleonShopDialogComponent {
         const tab = this.tab();
         if (this.counter() === 'loading') return this.say('story.shop.loading');
         if (tab === 'sell') return this.emptyBagMessage;
+        if (tab === 'buyback') return this.say('story.shop.buyback.empty');
         if (!this.stockLoaded()) return this.say('story.shop.loading');
         // The swatch shelves say WHY they are empty — it is never the roll
         // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
@@ -1644,38 +1706,37 @@ export class KecleonShopDialogComponent {
         this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
         const dayStock = dailyShopStock(dayKey, rankTier, kind, count);
         this.stock.set(withSalesApplied(dayStock, soldThrough(salesRec, dayKey, kind, count)));
-        if (kind === 'items') this.loadFoodDelivery(refreshRec, dayStock);
+        if (kind === 'items') this.loadFoodDelivery(refreshRec, dayKey);
         this.stockLoaded.set(true);
     }
 
     /**
-     * The food delivery after the last clear, on the green counter's shelf
-     * after the day's roll. The first time the counter shows a delivery,
-     * Kecleon says what it brought, or that it brought nothing (the owner's
-     * "bad hit"), and the record remembers he said it.
+     * The delivery after the last clear, on the green counter's shelf beside
+     * the day's roll. The first time the counter shows a delivery, Kecleon
+     * says what it brought, and that it costs more when it is not the day's
+     * first, and the record remembers he said it.
      */
-    private loadFoodDelivery(refreshRec: unknown, dayStock: readonly ShopStockEntry[]): void {
+    private loadFoodDelivery(refreshRec: unknown, dayKey: string): void {
         const food = foodRestockOf(refreshRec);
         if (!food) {
             this.freshRestock = 0;
+            this.freshFactor.set(1);
             this.freshStock.set([]);
             return;
         }
-        const onShelf = new Set(dayStock.map(row => row.itemKey));
-        const delivered = foodRestockStock(foodRestockSeed(food));
+        const factor = foodRestockPriceFactor(food, dayKey, BALANCE.shopFoodRestock.priceStep);
+        const delivered = foodRestockStock(factor);
         this.freshRestock = food.restock;
-        this.freshStock.set(
-            withSalesApplied(delivered, food.sold).filter(row => !onShelf.has(row.itemKey)),
-        );
-        if (food.told) return;
+        this.freshFactor.set(factor);
+        this.freshStock.set(withSalesApplied(delivered, food.sold));
+        if (food.told || delivered.length === 0) return;
+        const items = new Intl.ListFormat(this.document.documentElement.lang || undefined, {
+            type: 'conjunction',
+        }).format(delivered.map(row => this.rowName(row.itemKey)));
         this.notice.set(
-            delivered.length > 0
-                ? this.say('story.shop.food.delivered', {
-                      items: new Intl.ListFormat(this.document.documentElement.lang || undefined, {
-                          type: 'conjunction',
-                      }).format(delivered.map(row => this.rowName(row.itemKey))),
-                  })
-                : this.say('story.shop.food.empty'),
+            factor > 1
+                ? this.say('story.shop.food.deliveredMarkup', { items, percent: this.markupPercent() })
+                : this.say('story.shop.food.delivered', { items }),
         );
         const restock = food.restock;
         this.save
@@ -1863,7 +1924,7 @@ export class KecleonShopDialogComponent {
         return '';
     }
 
-    /** Buy side only: the price is more Poké than the profile is carrying. */
+    /** Buy and Buy back only: the price is more Poké than the profile is carrying. */
     private short(row: ShopRow): boolean {
         return this.tab() !== 'sell' && row.price > this.money();
     }
@@ -1883,20 +1944,41 @@ export class KecleonShopDialogComponent {
         return this.short(row) ? this.t('story.shop.grid.cantAfford') : '';
     }
 
+    /**
+     * The tab shows the counter's own wares: not Sell (the bag) and not Buy
+     * back (what the player sold today), which say nothing about the day's
+     * stock, its season, a delivery or a furniture set.
+     */
+    private onShelf(): boolean {
+        const tab = this.tab();
+        return tab !== 'sell' && tab !== 'buyback';
+    }
+
+    /** What a cell's count means on this tab: held, kept to buy back, or in stock. */
+    private qtyKey(): string {
+        const tab = this.tab();
+        if (tab === 'sell') return 'story.shop.grid.owned';
+        if (tab === 'buyback') return 'story.shop.grid.buyback_qty';
+        return 'story.shop.grid.stock';
+    }
+
     /** Everything the icon cannot show, for the label and the Buy panel. */
     protected cellDetail(row: ShopRow): string {
         const parts = [this.t('story.shop.grid.price', { price: row.price })];
         if (row.showQty) {
             parts.push(
-                this.t(this.tab() === 'sell' ? 'story.shop.grid.owned' : 'story.shop.grid.stock', {
+                this.t(this.qtyKey(), {
                     count: row.qty,
                 }),
             );
         }
         // Marker + word, never colour alone (WCAG 1.4.1).
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
-        if (this.tab() !== 'sell' && this.freshKeys().has(row.key)) {
+        if (this.onShelf() && this.freshKeys().has(row.key)) {
             parts.push(this.t('story.shop.food.row'));
+            if (this.sellingDelivery().has(row.key) && this.freshFactor() > 1) {
+                parts.push(this.t('story.shop.food.markup', { percent: this.markupPercent() }));
+            }
         }
         const season = this.seasonOf(row);
         if (season) parts.push(season);
@@ -1913,7 +1995,7 @@ export class KecleonShopDialogComponent {
      * a ware in the bag is the player's, whatever day it was bought on.
      */
     private seasonOf(row: ShopRow): string {
-        if (this.tab() === 'sell' || !this.seasonalKeys().has(row.key)) return '';
+        if (!this.onShelf() || !this.seasonalKeys().has(row.key)) return '';
         const season = this.serverStock()?.season;
         if (!season) return '';
         return this.t('story.shop.wares.seasonal_row', { season: this.t(waresSeasonNameKey(season.id)) });
@@ -1926,7 +2008,7 @@ export class KecleonShopDialogComponent {
      * never a tint. The Sell side does not say it, as with the season.
      */
     private setOf(row: ShopRow): string {
-        if (this.tab() === 'sell') return '';
+        if (!this.onShelf()) return '';
         const set = furnitureSetOf(row.key);
         if (!set) return '';
         const owned = this.ownedSetPieces();
@@ -2083,16 +2165,21 @@ export class KecleonShopDialogComponent {
     protected async act(row: ShopRow): Promise<void> {
         if (this.acting) return;
         // Nothing trades before the stock answers, and nothing is bought at
-        // a closed stall, whichever route the press took. Selling needs no
-        // stock list, so it goes on.
+        // a closed stall, whichever route the press took. Selling and buying
+        // back need no stock list, so they go on.
         if (this.counter() === 'loading') return;
-        if (this.counter() === 'closed' && this.tab() !== 'sell') return;
+        if (this.counter() === 'closed' && this.tab() !== 'sell' && this.tab() !== 'buyback') return;
         this.acting = true;
         const fromPanel = this.panelHoldsFocus();
         try {
             if (this.tab() === 'sell') {
                 const bagRow = this.pricedBag().find(r => r.itemId === row.key);
                 if (bagRow) await this.sell(bagRow);
+                return;
+            }
+            if (this.tab() === 'buyback') {
+                const lot = this.buyback().find(r => r.itemId === row.key);
+                if (lot) await this.buyBack(lot);
                 return;
             }
             const entry = this.buyable().find(e => e.itemKey === row.key);
@@ -2193,10 +2280,11 @@ export class KecleonShopDialogComponent {
         // furniture from api-time). The garden, workshop, swatch, emote and
         // ground shelves are not stock — each takes itself off the shelf by
         // what the player owns — so a sale there has nothing to book.
-        // The food delivery has a ledger of its own (`food-restock.ts`): it
-        // follows clears, not the day. Its wares are never on the day's shelf
-        // as well (`loadFoodDelivery`), so the key says which ledger.
-        if (this.freshKeys().has(entry.itemKey)) {
+        // The delivery has a ledger of its own (`food-restock.ts`): it
+        // follows clears, not the day. A ware on both shelves is one cell
+        // that sells the day's copies first (`shelfWithDelivery`), so the
+        // cell says which ledger this copy belongs to.
+        if (this.sellingDelivery().has(entry.itemKey)) {
             await this.bookFoodSale(entry.itemKey);
             this.freshStock.update(rows =>
                 rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
@@ -2492,8 +2580,72 @@ export class KecleonShopDialogComponent {
         const removed = await this.save.removeFromBag(row.itemId, 1);
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
+        await this.recordSaleToShop(row.itemId, row.sellPrice);
         this.notice.set(this.t('story.shop.notice.sold', { item: row.name, price: row.sellPrice }));
         await this.refresh();
+    }
+
+    /**
+     * The copy just sold goes on today's Buy back tab with what was paid for
+     * it (the Haggler's bonus included), and buying it back costs twice that
+     * (`buybackPrice`). Only the counter's last five sales are kept.
+     */
+    private async recordSaleToShop(itemId: string, paid: number): Promise<void> {
+        const { dayKey } = await this.daily.resolve();
+        const kind = this.kind;
+        await this.save.mutateTownRecords(current => {
+            const before = shopBuybackOf(current.shopRefreshes);
+            const buyback = withSaleToShop(before, dayKey, kind, itemId, paid);
+            if (!buyback || buyback === before) return { patch: {}, result: undefined };
+            const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
+            return { patch: { shopRefreshes: { ...refreshes, buyback } }, result: undefined };
+        });
+    }
+
+    /**
+     * Buy back the newest kept copy of something sold here today, at twice
+     * what was paid for it (ticket #5802). The same till as a purchase: a
+     * full bag offers the make-room panel first, short of Poké is the
+     * keeper's refusal, and nothing is granted before the money moves. The
+     * copy then leaves the Buy back tab.
+     */
+    protected async buyBack(row: ShopBuybackRow): Promise<void> {
+        const name = this.rowName(row.itemId);
+        if (!(await this.save.canAddToBag(row.itemId, 1))) {
+            const madeRoom = await this.grants.offerRoomFor(row.itemId, 1, 'shop');
+            await this.refresh();
+            if (!madeRoom || !(await this.save.canAddToBag(row.itemId, 1))) {
+                this.notice.set(this.say('story.shop.bagFull'));
+                return;
+            }
+        }
+        const paid = await this.save.spendMoney(row.price);
+        if (!paid) {
+            this.notice.set(this.say('story.shop.refresh.short'));
+            return;
+        }
+        await this.save.addToBag(row.itemId, 1);
+        const day = this.buybackDay;
+        const kind = this.kind;
+        await this.save.mutateTownRecords(current => {
+            const before = shopBuybackOf(current.shopRefreshes);
+            const buyback = withBuyback(before, day, kind, row.itemId);
+            if (!current.shopRefreshes || !buyback || buyback === before) return { patch: {}, result: undefined };
+            return { patch: { shopRefreshes: { ...current.shopRefreshes, buyback } }, result: undefined };
+        });
+        this.notice.set(this.say('story.shop.notice.bought_back', { item: name, price: row.price }));
+        await this.refresh();
+    }
+
+    /** Today's Buy back tab for this counter, off the town records. */
+    private async loadBuyback(): Promise<void> {
+        const [{ dayKey }, town] = await Promise.all([this.daily.resolve(), this.save.getTownRecords()]);
+        this.buybackDay = dayKey;
+        this.buyback.set(
+            buybackRows(shopBuybackOf(town?.shopRefreshes), dayKey, this.kind).filter(row =>
+                this.sellableHere(row.itemId),
+            ),
+        );
     }
 
     private async refresh(): Promise<void> {
@@ -2518,6 +2670,7 @@ export class KecleonShopDialogComponent {
                     stickyQty: entry.stickyQty,
                 })),
         );
+        await this.loadBuyback();
         if (this.kind !== 'wares') return;
         // What the Wardrobe shelf leaves off. Read here rather than once at
         // open, so a piece granted elsewhere (a café milestone in another

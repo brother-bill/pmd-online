@@ -789,6 +789,20 @@ export const BALANCE = {
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
     /**
+     * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
+     * every member tells its links which members it is linked to every
+     * `partyMeshAnnounceMs` (and at once on a change), and a report older
+     * than `partyMeshReportTtlMs` (three missed) no longer counts. A member
+     * a teammate reaches and this client does not is a gap, retried every
+     * `partyMeshRetryAfterMs` up to `partyMeshRetryLimit` times (an ICE
+     * restart, then a fresh pairing), after which it stays shown. The gap
+     * between steps outlasts a restart (`partyIceRestartTimeoutMs`).
+     */
+    partyMeshAnnounceMs: 10_000,
+    partyMeshReportTtlMs: 30_000,
+    partyMeshRetryAfterMs: 30_000,
+    partyMeshRetryLimit: 3,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).
@@ -1135,6 +1149,16 @@ export const BALANCE = {
      * a Lv 5 in Beach Cave takes eight.
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS
+     * ALONE (owner 2026-12-07): every point of damage it took came from the
+     * regular attack (the leader's, a partner's, an Extra or Quick Striker
+     * repeat of one). Anything else that hurt it (a move, Struggle, a thrown
+     * item, a trap, a status tick) pays the whole award, and so does a
+     * landed status move. Applied once, in `TurnEngine.grantPartyExperience`,
+     * with its minimum of 1. The ledger is `regular-only-exp.ts`.
+     */
+    regularOnlyExpScale: 0.5,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /**
@@ -2518,8 +2542,9 @@ export const BALANCE = {
      * every spawn path (the opening spawn, a reinforcement, a trap summon);
      * story-dungeon bosses roll per boss on the floor from the run seed
      * (identical on every party member's screen). Pit trial and weekly raid
-     * bosses are always shiny. A recruited wild shiny keeps its coat (roster
-     * `shiny`); a boss that later joins comes in its usual colors.
+     * bosses are always shiny. A shiny always asks to join, a wild one the
+     * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
+     * #5810), and keeps its coat (roster `shiny`).
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
@@ -2705,6 +2730,14 @@ export const BALANCE = {
         thickFatScalar: 0.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
+        /**
+         * Huge Power and Pure Power (EoS's `CalcDamage`): the chance a
+         * physical hit's roll lands (`DungeonRandInt(100) < 33`), and the
+         * Attack factor it lands with (×3/2). Not the main series' ×2 on
+         * every hit. The resolver draws it only for a holder's physical hit.
+         */
+        hugePowerChance: 0.33,
+        hugePowerScalar: 1.5,
         /** Sniper: a critical hit's total multiplier (EoS: ×2 where a crit is ×1.5). */
         sniperCritScalar: 2,
         /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
@@ -3404,6 +3437,23 @@ export const BALANCE = {
      */
     energySaverBellyDrainScale: 0.75,
     /**
+     * Stamina Band, held by the leader: the drain above, halved (Explorers
+     * of Sky's "slows the Belly's decrease", owner 2026-12-06). Like Energy
+     * Saver and a hearty café meal it is a scale, and the engine takes the
+     * smallest of the three, never their product.
+     */
+    staminaBandBellyDrainScale: 0.5,
+    /**
+     * The highest a run's max belly can be raised by eating an apple with
+     * the belly full (`maxBellyRaise` on the apples' `heal-belly`, owner
+     * 2026-12-06), Explorers of Sky's ceiling of 200. The food raise fills
+     * the room between the run's other max belly (base, Survivalist, Well
+     * rested, a café meal) and this, and never lowers that other max.
+     * The Huge and Golden Apples restore this much, so either fills any
+     * belly there is.
+     */
+    maxBellyCeiling: 200,
+    /**
      * Belly a berry, seed or drink restores when it is eaten from the bag, on
      * top of its own effect (#5509, EoS parity). Explorers of Sky gives every
      * one of them "Fullness: +5" and the line "It also slightly fills the
@@ -3963,6 +4013,23 @@ export const BALANCE = {
     trapSummonEnemiesSpring: false,
     trapPokemonEnemiesSpring: false,
     trapTriggerEnemiesSpring: false,
+    /**
+     * Does a WILD Pokémon's step spring any OTHER trap (every one but the
+     * three above, whose own flags decide)? `false` (Discord pass dec7,
+     * owner-approved 2026-12-06): Explorers of Sky's `TryTriggerTrap`
+     * (pmdsky-debug overlay29) does nothing when the stepper is on the
+     * trap's own team, and a floor's traps are the wild side's, so a wild
+     * Pokémon walks over every one of them. The Wonder Tile is not a trap
+     * and still works for whoever stands on it.
+     *
+     * Until then every other trap caught a wild Pokémon too (G1,
+     * 2026-09-14), and the Grudge Trap was the one that hurt: a wild
+     * Pokémon tripping it out of sight cursed every enemy on the floor, so
+     * the party's next knockouts emptied their moves' PP. `true` restores
+     * that rule (and `grudgeTrapRelativeToStepper` then decides who a wild
+     * stepper's Grudge curses).
+     */
+    trapEnemiesSpring: false,
     /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
     trapPokemonMaxSpawns: 3,
     /** Mud Trap: stages knocked off the one stat it picks. */
@@ -3981,6 +4048,9 @@ export const BALANCE = {
      *
      * `true` switches to the relative reading: the STEPPER's foes are cursed,
      * so an enemy springing it grudges your party instead.
+     *
+     * Only a wild stepper tells the two readings apart, and with
+     * `trapEnemiesSpring` off (shipped) no wild Pokémon springs it at all.
      */
     grudgeTrapRelativeToStepper: false,
     /**
@@ -5138,6 +5208,22 @@ export const BALANCE = {
     dialogScrollLineFraction: 0.15,
     dialogScrollPageFraction: 0.9,
     /**
+     * The right stick held up or down over the Set Out gate's detail (a
+     * quest's levels, wildlife and drops; Discord dec7): one line
+     * (`dialogScrollLineFraction`) per step, the first repeat after
+     * `delayMs` and then one every `intervalMs`, about two screens of text
+     * a second. Quicker than a menu's repeat (250 ms): it is reading, not
+     * picking a row.
+     */
+    setOutDetailStickRepeat: { delayMs: 220, intervalMs: 70 },
+    /**
+     * How far past its dead zone (0..1 of the throw) the touch stick has to
+     * go on a dungeon floor before it sits on a notch and a step is taken
+     * (`snapStickToNotch`). The same 0.3 `padDirection` asks of each axis,
+     * so a straight push steps exactly where it did before the notches.
+     */
+    touchStickNotchEngage: 0.3,
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row
@@ -6267,7 +6353,8 @@ export const BALANCE = {
      *    relay's `card` answer. The relay always answers one it reads, so a
      *    wait this long is a frame it dropped (its `card` bucket ran dry, 2/s
      *    burst 10) or a socket that died; either way, no card.
-     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`.
+     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`; also
+     *    the card's Report player POST (`PlayerReportService`, #5820).
      *  - `cacheMs`: one peer's card is reused this long, counted from when the
      *    token was ASKED for, so its token is still live for the card's
      *    friend action. Under `WORLD_CARD_TOKEN_TTL_S` (60 s) with the
@@ -7131,24 +7218,45 @@ export const BALANCE = {
      * Copies of each staple the green counter lists every day and on every
      * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
      * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter.
+     * without filling a bag from one counter. Two since the dec7 review
+     * (owner, 2026-12-06): every clear's delivery brings two more
+     * (`shopFoodRestock`).
      */
-    greenCounterStapleQty: 3,
+    greenCounterStapleQty: 2,
     /**
-     * The green counter's free food delivery after every dungeon clear
-     * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
-     * a free refresh of food only after a clear, "very minimal", and
-     * "sometimes it can be a bad hit too"). Read by `foodRestockStock`.
+     * The green counter's delivery after every dungeon clear (owner,
+     * 2026-12-04, reshaped in the dec7 review 2026-12-06: players still
+     * farmed Tiny Woods for PP items). Read by `foodRestockStock` and
+     * `foodRestockPriceFactor`.
      */
     shopFoodRestock: {
         /**
-         * Rows one delivery can bring, one entry per value of its size draw,
-         * so each entry is equally likely. The 0 is the bad hit: one clear in
-         * six brings nothing. The mean is a row and a half.
+         * What every delivery brings, in shelf order: always the same, so a
+         * clear is a known way to top up Apples, Oran Berries and an Elixir.
          */
-        sizes: [0, 1, 1, 2, 2, 3],
-        /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
-        qty: 1,
+        rows: [
+            { itemKey: 'apple_red', qty: 2 },
+            { itemKey: 'oran_berry', qty: 2 },
+            { itemKey: 'elixir', qty: 1 },
+        ] as readonly { readonly itemKey: string; readonly qty: number }[],
+        /**
+         * How much dearer each further delivery on the same game day is, as a
+         * share of the list price: the day's first at 1×, then 1.25×, 1.5×,
+         * 1.75×… The daily restock sets it back to 1×.
+         */
+        priceStep: 0.25,
+    },
+    /**
+     * Buying back what you sold by mistake (ticket #5802; owner, dec7 review
+     * 2026-12-06: "Kecleon keeps the player's last 5 sold items until the
+     * next daily restock; buy back at 2x the price he paid"). Read by
+     * `shop-buyback.ts` and the shop dialog's Buy back tab.
+     */
+    shopBuyback: {
+        /** Copies each counter keeps for buying back: the last ones sold that day. */
+        keep: 5,
+        /** The buyback price over what the counter paid for the copy. */
+        markup: 2,
     },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**
@@ -8157,11 +8265,10 @@ export const DAILY = {
     clockResyncIntervalMs: 30 * 60_000,
     /**
      * How far this device's own clock may be from the server's before the
-     * game says so (`deviceClockSkew`, the clock notice in Settings and in
-     * Play Together; doc 52 §8). Two minutes: well above what a sync's round
-     * trip can mis-measure, and past the 60 s strfry relays allow an
-     * ephemeral signaling event, which is where an uncorrected clock first
-     * stops a party from pairing.
+     * game says so (`deviceClockSkew`, the clock notice in the save conflict
+     * dialog; doc 52 §8). Two minutes: well above what a sync's round trip
+     * can mis-measure, and a gap a player can see between the dialog's Last
+     * played times and the clock on their own screen.
      */
     deviceClockSkewNoticeMs: 2 * 60_000,
 } as const;

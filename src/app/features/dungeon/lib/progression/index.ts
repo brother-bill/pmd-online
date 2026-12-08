@@ -20,6 +20,7 @@ export {
     eggMoveBaseSpecies,
     teachMoveFromTm,
     learnLevelUpMoves,
+    ppAfterTm,
 } from './move-learn';
 export type { LevelUpMoveDeps, TmLearner, TmTeachOutcome } from './move-learn';
 export {

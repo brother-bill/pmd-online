@@ -34,7 +34,7 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * descriptions' rule, pmd-move-descriptions.ts). Each line says what THIS
  * engine does with the ability, read off the code that applies it
  * (ability-engine.ts, pmd-damage.ts and the callers they name), including
- * where that differs from Explorers of Sky: Huge Power doubles Attack, the
+ * where that differs from Explorers of Sky: the
  * weather setters work on solo floors only, Pickup is a teammate's. When a
  * mechanic changes, its line changes with it. A new line is written fresh:
  * never paste one from elsewhere. A count or chance the engine reads from
@@ -48,11 +48,11 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
- *   - State-FREE modifiers (Filter, Solid Rock, Tinted Lens, Huge/Pure
- *     Power, Hustle, Flower Gift, Solar Power, Download, and the coverage
- *     audit's Strong Jaw and its kin) flow straight through @smogon/calc
- *     from the ability name. Thick Fat is an explicit one, only so the
- *     calc's single ability slot is free for Marill's Huge Power.
+ *   - State-FREE modifiers (Filter, Solid Rock, Tinted Lens, Hustle,
+ *     Flower Gift, Solar Power, Download, and the coverage audit's Strong
+ *     Jaw and its kin) flow straight through @smogon/calc from the ability
+ *     name. Thick Fat is an explicit one (the calc's rule, by hand), so the
+ *     calc's single ability slot stays free for a partner ability.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
  *     bug): pinch quartet (Blaze/Torrent/Overgrow/Swarm ×2 under 25% HP),
@@ -60,6 +60,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
+ *     Huge Power and Pure Power are Explorers of Sky's roll, not the calc's
+ *     ×2: the resolver draws `hugePowerChance` for a holder's physical hit
+ *     and pmd-damage applies `hugePowerScalar` when it lands.
  *   Three more are explicit modifiers rather than by-name ones, because the
  *     calc cannot see what they key off: Scrappy (pmd-damage re-reads the
  *     type chart to build PMD's 1.4×/0.7× scale, which walks straight past
@@ -184,6 +187,12 @@ export type PMDAbilityMechanic =
     | { kind: 'immobiliseAttacker'; chance: number; onlyType?: TypeName }
     /** Additive crit-rate bonus on the holder's own attacks (Super Luck). */
     | { kind: 'critBoost'; bonus: number }
+    /**
+     * The holder's hits on a poisoned (or badly poisoned) target are always
+     * critical hits (Merciless). The crit is still drawn, and the armors,
+     * Critical Dodger and Lucky Chant still turn it away.
+     */
+    | { kind: 'critOnPoisoned' }
     /** Being struck by a crit slams the holder's offenses to max stage (Anger Point). */
     | { kind: 'critMaxOffense' }
     /** The holder's own recoil moves cost it nothing (Rock Head). */
@@ -484,7 +493,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Huge Power': {
         name: 'Huge Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     Hustle: {
@@ -575,6 +584,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: 'While it has a harmful status, physical hits deal it only two-thirds of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
+    Merciless: {
+        name: 'Merciless',
+        description: 'Every hit it lands on a poisoned Pokémon is a critical hit, unless the target is guarded against critical hits.',
+        mechanic: { kind: 'critOnPoisoned' },
+    },
     Minus: {
         name: 'Minus',
         description: `While a Pokémon with Plus is alive on its side of the floor, its special moves deal ${ABILITY_TUNING.plusMinusSpecialScalar} times their damage.`,
@@ -630,7 +644,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Pure Power': {
         name: 'Pure Power',
-        description: 'Its Attack is doubled for physical hits.',
+        description: `Each of its physical hits has a ${pct(ABILITY_TUNING.hugePowerChance)} chance to land with its Attack half again as high.`,
         mechanic: { kind: 'smogonDamage' },
     },
     'Rain Dish': {

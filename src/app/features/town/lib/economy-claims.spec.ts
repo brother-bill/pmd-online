@@ -34,6 +34,8 @@ import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { ShopRefreshService } from '../services/shop-refresh.service';
 import { KecleonShopDialogComponent } from '../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { SaveService } from '../../../core/services/save/save.service';
+import type { TownRecordsMutation } from '../../../core/services/save/save.service';
+import type { PmdTownRecords } from '../../../core/services/database/database.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
@@ -219,6 +221,11 @@ describe('economy claims — Haggler (kecleon-shop-dialog, HAGGLER_DISCOUNT)', (
                         addToBag: async () => true,
                         removeFromBag: async () => true,
                         earnMoney: async () => undefined,
+                        // The Buy back tab reads and writes the town records (#5802).
+                        getTownRecords: async () => ({}),
+                        mutateTownRecords: async <T>(
+                            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+                        ): Promise<T> => mutate({} as PmdTownRecords).result,
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },

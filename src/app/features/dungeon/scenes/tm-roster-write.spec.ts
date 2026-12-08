@@ -39,6 +39,8 @@ const MOVE = 'Calm Mind';
 const TM = tmItemId(MOVE);
 
 const persistTaughtMove = DungeonScene.prototype['persistTaughtMove'];
+const persistPitTaughtMove = DungeonScene.prototype['persistPitTaughtMove'];
+const stageRosterTeach = DungeonScene.prototype['stageRosterTeach'];
 const persistLeader = DungeonScene.prototype['persistLeader'];
 const rosterIdFor = DungeonScene.prototype['rosterIdFor'];
 
@@ -82,8 +84,11 @@ function configure(fake: ReturnType<typeof fakeDatabaseService>): SaveService {
     return TestBed.inject(SaveService);
 }
 
-/** A run of Abra (leading) and Ralts, a TM in the bag, on floor 1. */
-function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
+/**
+ * A run of Abra (leading) and Ralts, a TM in the bag, on floor 1. In the
+ * Pit (`pitMoves`) the bodies are copies with movesets of their own.
+ */
+function setup(opts: { pit?: boolean; dojo?: boolean; pitMoves?: Record<string, string[]> } = {}) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
         roster: [
@@ -101,8 +106,8 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
     const row = (id: string) =>
         fake.collections.pmdRoster.rows.find(r => r['id'] === id) as unknown as PmdRosterEntry;
 
-    const leader = entity('player', 'Abra', 20, row('abra-1').moves, true);
-    const partner = entity('ralts-1', 'Ralts', 15, row('ralts-1').moves, false);
+    const leader = entity('player', 'Abra', 20, opts.pitMoves?.['abra-1'] ?? row('abra-1').moves, true);
+    const partner = entity('ralts-1', 'Ralts', 15, opts.pitMoves?.['ralts-1'] ?? row('ralts-1').moves, false);
 
     const inventory = [{ itemKey: TM, count: 1 }];
     const store = {
@@ -122,6 +127,13 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
         ppTracker.deductPP(body.id, body.moves[1]);
     }
     let playerLinks: boolean[] = [];
+    // Every party member holds its own links (the engine's
+    // `getMoveLinks(id)`): the leader's from `linkLeader`, a partner's
+    // seeded from its roster row, as the scene seeds it on floor entry.
+    const partnerLinks = new Map<string, boolean[]>([['ralts-1', row('ralts-1').moveLinks ?? []]]);
+    const movesFor = (id: string) => (id === partner.id ? partner.moves : leader.moves);
+    const linksFor = (id: string = leader.id) =>
+        normalizeMoveLinks(movesFor(id), id === leader.id ? playerLinks : partnerLinks.get(id));
 
     const order: string[] = [];
     const write = save.updateRosterEntry.bind(save);
@@ -130,6 +142,11 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
         order.push('roster');
     });
     const quicksaveRun = vi.fn(async () => void order.push('quicksave'));
+    const log: { key: string; params: unknown }[] = [];
+    // The roster member's own keep-4 prompt (a Pit copy's TM): what it was
+    // asked over, and the answer it gives
+    let homeAnswer: string | null = null;
+    const homePrompts: { move: string; moves: string[]; home: boolean }[] = [];
     const scene = {
         run: {
             isPit: () => opts.pit === true,
@@ -141,13 +158,20 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
         playerAdapter: leader as DungeonEntity | undefined,
         turnEngine: {
             getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
-            getMoveLinks: () => normalizeMoveLinks(scene.playerAdapter!.moves, playerLinks),
+            getMoveLinks: linksFor,
         } as unknown,
         entityGrid: { getAllAllies: () => [partner] } as unknown,
         allyRoster: new Map<string, PmdRosterEntry>([['ralts-1', row('ralts-1')]]),
         saveService: save,
         quicksaveRun,
         rosterIdFor,
+        persistPitTaughtMove,
+        stagedRosterTeach: new Map(),
+        dungeonTurnStore: { addMessage: (key: string, params: unknown) => void log.push({ key, params }) },
+        promptMoveReplace: (_body: DungeonEntity, move: string, moves: readonly string[], home = false) => {
+            homePrompts.push({ move, moves: [...moves], home });
+            return Promise.resolve(homeAnswer);
+        },
     };
     const asScene = scene as unknown as DungeonScene;
 
@@ -171,11 +195,16 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
             countAtTeach.push(inventory[0].count);
             pending.push(persistTaughtMove.call(asScene, body));
         },
+        // …and `TurnEngine.onStageRosterTeach`, before the disc is spent
+        stageRosterTeach: (body: DungeonEntity, move: string) => stageRosterTeach.call(asScene, body, move),
     } as unknown as TurnEngineContext;
     const handler = new ItemUseHandler(store, ppTracker, new StatusEngine(() => 0.9));
 
     return {
-        fake, row, scene, asScene, leader, partner, quicksaveRun, order, countAtTeach,
+        fake, row, scene, asScene, leader, partner, quicksaveRun, order, countAtTeach, log, homePrompts, inventory,
+        answerHome(answer: string | null) {
+            homeAnswer = answer;
+        },
         tracker: () => ppTracker,
         /** Use the TM from the bag on `targetId` (none = the leader), and let the write land. */
         async teach(targetId?: string, forget: string | null = null) {
@@ -208,7 +237,7 @@ function setup(opts: { pit?: boolean; dojo?: boolean } = {}) {
             scene.entityGrid = { getAllAllies: () => survivors };
             scene.turnEngine = {
                 getPpSnapshot: (id: string) => ppTracker.snapshotPp(id),
-                getMoveLinks: () => normalizeMoveLinks(leader.moves, playerLinks),
+                getMoveLinks: linksFor,
             };
         },
         /** The run's end: the last checkpoint, awaited before the board goes. */
@@ -320,14 +349,86 @@ describe('a TM taught in a dungeon is kept on the roster', () => {
         expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
     });
 
-    it.each([
-        ['the Pit', { pit: true }],
-        ['a dojo bout', { dojo: true }],
-    ])('in %s the body is a copy, and the roster is left alone', async (_mode, opts) => {
-        const h = setup(opts);
+    it('in a dojo bout the body is a copy, and the roster is left alone', async () => {
+        const h = setup({ dojo: true });
         expect(await h.teach()).toBe(true);
         expect(h.leader.moves).toContain(MOVE);
         expect(h.quicksaveRun).not.toHaveBeenCalled();
         expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion']);
+    });
+});
+
+/**
+ * In the Pit the body is a level-5 copy that nothing writes back, so a TM
+ * spent on it taught the run and nothing else (player report 2026-12-05:
+ * "TM Rock Slide vanished from Mudkip"). The roster member it stands in for
+ * learns the move too, asked before the disc is spent.
+ */
+describe('a TM taught to a Pit copy is kept by the roster member', () => {
+    const pitMoves = { 'abra-1': ['Teleport'], 'ralts-1': ['Growl', 'Confusion'] };
+
+    it('with a free slot: the copy and the roster both learn it, and it outlasts the run', async () => {
+        const h = setup({ pit: true, pitMoves });
+
+        expect(await h.teach()).toBe(true);
+        expect(h.homePrompts).toEqual([]);
+        // The copy learned it for the run…
+        expect(h.leader.moves).toEqual(['Teleport', MOVE]);
+        // …and the roster member it copies learned it for good, after the
+        // disc was spent, and the run was parked over the spent bag
+        expect(h.countAtTeach).toEqual([0]);
+        expect(h.order).toEqual(['roster', 'quicksave']);
+        expect(h.row('abra-1').moves).toEqual(['Teleport', 'Confusion', MOVE]);
+        expect(h.log.map(line => line.key)).toEqual(['dungeon.log.item.tm-kept-home']);
+
+        // The Pit's own checkpoints never write the copy over it
+        await h.nextFloor();
+        await h.runEnd();
+        const after = await h.reload();
+        expect(after['abra-1'].moves).toEqual(['Teleport', 'Confusion', MOVE]);
+        expect(after['abra-1'].level).toBe(20);
+    });
+
+    it("with a full set: asks which of the member's OWN moves to forget, and swaps it in place", async () => {
+        const h = setup({ pit: true, pitMoves });
+        h.answerHome('Growl');
+
+        expect(await h.teach('ralts-1')).toBe(true);
+        expect(h.homePrompts).toEqual([
+            { move: MOVE, moves: ['Growl', 'Confusion', 'Double Team', 'Teleport'], home: true },
+        ]);
+        expect(h.partner.moves).toEqual(['Growl', 'Confusion', MOVE]);
+        const written = h.row('ralts-1');
+        expect(written.moves).toEqual([MOVE, 'Confusion', 'Double Team', 'Teleport']);
+        // The town's rule: replaced in place, the chain stays on its gap
+        expect(written.moveLinks).toEqual([true, false, false]);
+        expect((await h.reload())['ralts-1'].moves).toEqual([MOVE, 'Confusion', 'Double Team', 'Teleport']);
+    });
+
+    it('keeping the full set keeps the disc too: nothing is taught or spent', async () => {
+        const h = setup({ pit: true, pitMoves });
+        h.answerHome(null);
+
+        expect(await h.teach('ralts-1')).toBe(false);
+        expect(h.inventory[0].count).toBe(1);
+        expect(h.countAtTeach).toEqual([]);
+        expect(h.partner.moves).toEqual(['Growl', 'Confusion']);
+        expect(h.row('ralts-1').moves).toEqual(['Growl', 'Confusion', 'Double Team', 'Teleport']);
+        expect(h.quicksaveRun).not.toHaveBeenCalled();
+    });
+
+    it('a member that already knows the move is not asked, and the copy still learns it', async () => {
+        const h = setup({ pit: true, pitMoves });
+        // Ralts was taught it outside the Pit, on a full set
+        const known = ['Growl', MOVE, 'Double Team', 'Teleport'];
+        h.row('ralts-1').moves = [...known];
+
+        expect(await h.teach('ralts-1')).toBe(true);
+        expect(h.partner.moves).toEqual(['Growl', 'Confusion', MOVE]);
+        expect(h.homePrompts).toEqual([]);
+        expect(h.row('ralts-1').moves).toEqual(known);
+        expect(h.log).toEqual([]);
+        // The copy's new set is parked with the spent bag all the same
+        expect(h.quicksaveRun).toHaveBeenCalledTimes(1);
     });
 });

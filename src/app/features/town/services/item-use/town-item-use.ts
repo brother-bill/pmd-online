@@ -189,19 +189,3 @@ function holdFact(def: ItemDef, entry: PmdRosterEntry): { fact: LogLine; refused
     return { fact: logLine('story.town_use.fact.holds', { item: held }), refused: false };
 }
 
-/**
- * The roster entry's PP after a TM, parallel to its new moves (`pp` absent
- * stays absent: fully rested). A replaced slot starts at the new move's
- * own PP, as the dungeon's `PPTracker.replaceMove` does; an appended slot is
- * left off the end, which every reader takes as full.
- */
-export function ppAfterTm(
-    pp: readonly number[] | undefined,
-    forgotIndex: number,
-    newMovePp: number,
-): number[] | undefined {
-    if (!pp) return undefined;
-    const next = [...pp];
-    if (forgotIndex >= 0 && forgotIndex < next.length) next[forgotIndex] = newMovePp;
-    return next;
-}

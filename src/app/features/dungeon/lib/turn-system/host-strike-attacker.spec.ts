@@ -93,7 +93,7 @@ function harness(moves = ['Ember', 'Thunder Shock'], links: boolean[] = [false])
     const adapter = makeAdapter(moves);
     const enemy = makeEnemy();
     const engine = new TurnEngine(store as never, grid, OPEN_FLOOR as never, adapter as never, {} as never);
-    engine.playerMoveLinks = [...links];
+    engine.setMoveLinks(adapter.id, links);
     grid.add(enemy);
     const internals = engine as never as {
         ppTracker: PPTracker;

@@ -172,9 +172,10 @@ describe('world-phase scope — the two clocks', () => {
  * faster than having neither.
  */
 describe('belly drain over 100 personal turns, Explorers of Sky rate', () => {
-    async function bellyAfter100(opts: { iqSkills?: string[]; hearty?: boolean } = {}) {
-        const { engine, store, internals } = makeEngine({ iqSkills: opts.iqSkills });
+    async function bellyAfter100(opts: { iqSkills?: string[]; hearty?: boolean; held?: string } = {}) {
+        const { engine, store, internals, playerAdapter } = makeEngine({ iqSkills: opts.iqSkills });
         if (opts.hearty) engine.setCafeMeal({ bellyBonus: 0, buff: 'hearty' });
+        if (opts.held) (playerAdapter as { heldItem?: string }).heldItem = opts.held;
         for (let i = 0; i < 100; i++) await internals.processWorldPhase('personal');
         return store.belly();
     }
@@ -198,10 +199,24 @@ describe('belly drain over 100 personal turns, Explorers of Sky rate', () => {
         expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true })).toBe(93);
     });
 
+    it('drains 5 with a held Stamina Band: half the rate (owner 2026-12-06)', async () => {
+        expect(BALANCE.staminaBandBellyDrainScale).toBe(0.5);
+        expect(await bellyAfter100({ held: 'stamina_band' })).toBe(95);
+    });
+
+    it('the Stamina Band with Energy Saver and hearty is still the band alone, never a product', async () => {
+        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true, held: 'stamina_band' })).toBe(95);
+    });
+
+    it('another held item leaves the drain alone', async () => {
+        expect(await bellyAfter100({ held: 'power_band' })).toBe(90);
+    });
+
     it('every modifier scale slows the drain and never stops it', () => {
         for (const scale of [
             BALANCE.energySaverBellyDrainScale,
             BALANCE.cafeMeal.buffs.hearty.bellyDrainScale,
+            BALANCE.staminaBandBellyDrainScale,
         ]) {
             expect(scale).toBeGreaterThan(0);
             expect(scale).toBeLessThan(1);

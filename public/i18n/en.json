@@ -62,7 +62,8 @@
     "device_clock": {
         "slow": "Your device's clock is {{minutes}} min behind.",
         "fast": "Your device's clock is {{minutes}} min ahead.",
-        "fix": "Parties can fail to connect while it is off. Turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
+        "conflict": "The times above are on the game's clock, so they may not match the time your device shows.",
+        "fix": "To set your clock right, turn on setting the time automatically in your device's date and time settings (on Windows: Settings › Time & language › Date & time, then Sync now)."
     },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
@@ -106,6 +107,8 @@
     },
     "boot_notice": {
         "slow": "Still loading: your connection to our servers is slow",
+        "host_failed": "Still loading: no answer from {{host}}, the server the game's files come from",
+        "host_hint": "Your connection may be fine: something may be blocking that one server, such as a network filter or a firewall, or the server may be down. Another network may get through.",
         "progress": "{{step}} {{percent}}%",
         "stuck": "This is taking much longer than it should.",
         "retry": "Try again",
@@ -446,7 +449,8 @@
             },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
-            "more": "More below"
+            "more": "More below",
+            "more_pad": "More below: scroll with the right stick"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -533,7 +537,8 @@
         "event": {
             "jirachi-week": {
                 "title": "Jirachi's Week",
-                "blurb": "Day {{day}} of {{total}}"
+                "blurb": "Day {{day}} of {{total}}",
+                "blurb_festival": "Day {{day}} of {{total}} · Lantern Festival ready at the Landing"
             }
         },
         "event_panel": {
@@ -550,11 +555,11 @@
                 "heading": "About Jirachi's Week",
                 "status": "Day {{day}} of {{total}} played · {{left}} to go",
                 "what": "Jirachi is a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. The song from the sea woke it early, and it has picked the crossroads stone in Pokémon Square for its nap.",
-                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes, one per game day. A new day starts at 2:00 AM New York time, when the daily board changes too.",
+                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes. Each new day comes on the next game day, or sooner, once you clear a dungeon all the way through. Day {{festival}}, the Lantern Festival, always waits for the next game day. A new game day starts at 2:00 AM New York time, when the daily board changes too.",
                 "reward": "Each day Jirachi grants a small wish for someone in town. Day 4 is the Lantern Festival at the Landing, and on the last day you walk Jirachi home through Wish Cave, with Jirachi along to heal the team.",
-                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, so if you are away, the next one waits for you.",
+                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, and one clear brings only the next day forward, so if you are away, the next one waits for you.",
                 "next_day": "Day {{day}} starts in",
-                "last_day": "Day {{day}}, at the earliest, in",
+                "next_day_clear": "Or sooner, once you clear a dungeon all the way through.",
                 "ready": "Day {{day}} is ready now: {{place}}.",
                 "place_square": "visit Pokémon Square",
                 "place_landing": "head to the pond at the Landing",
@@ -574,6 +579,7 @@
                 "offline": "Offline: these times come from your device's clock until the server answers."
             }
         },
+        "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
             "blurb_open": "Walk its roads, or set out for one of its places.",
             "band_map": "Map open",
@@ -2211,6 +2217,11 @@
                         "keyboard": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and a direction key points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
                         "gamepad": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and the stick or D-pad points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
                         "touch": "Hold the {{button}} button on screen to turn without taking a step: you'll face the nearest enemy, and sliding the stick points you anywhere. Turning doesn't use up a turn, so face a foe before you attack."
+                    },
+                    "wait": {
+                        "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
                     }
                 },
                 "room": {
@@ -2736,6 +2747,12 @@
                         "4": "Wake me if anything's scary. Or pretty. Zzz…"
                     },
                     "heal": "Fwah. There. Don't tell anyone I'm nice."
+                },
+                "festival_offer": {
+                    "title": "The Lantern Festival",
+                    "body": "Jirachi says the lanterns go up over the pond at the Landing tonight. Walk down there now?",
+                    "yes": "Go to the Landing",
+                    "no": "Not yet"
                 }
             },
             "sea": {
@@ -4739,7 +4756,11 @@
                 "favorite": "Favorite",
                 "favorite_hint": "Stars it and puts it first in the box",
                 "unfavorite": "Remove favorite",
-                "unfavorite_hint": "Takes the star off"
+                "unfavorite_hint": "Takes the star off",
+                "town_look": "Town look",
+                "town_look_hint": "Look like this Pokémon in town. Dungeons still use your leader",
+                "town_look_end": "End town look",
+                "town_look_end_hint": "Look like your leader in town again"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4849,7 +4870,8 @@
                 "open_slot": "Open party slot ({{slot}})",
                 "join": ", ",
                 "homeless": "needs a home in {{camp}}",
-                "favorite": "favorite"
+                "favorite": "favorite",
+                "town_look": "town look"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -4870,7 +4892,8 @@
                 "iq-group": "{{iq}} · Group {{group}}",
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
-                "footer-boss": "boss recruit"
+                "footer-boss": "boss recruit",
+                "town_look": "Town look: how you and other players see you in town. Dungeons use your leader."
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -4892,7 +4915,9 @@
                 "named": "{{species}} is now called {{name}}.",
                 "unnamed": "{{name}} is called {{species}} again.",
                 "favorite_on": "{{name}} is a favorite now.",
-                "favorite_off": "{{name}} is no longer a favorite."
+                "favorite_off": "{{name}} is no longer a favorite.",
+                "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
+                "town_look_off": "In town you look like your leader again."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4916,7 +4941,10 @@
                 "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
                 "go": "Feed {{count}}"
             },
-            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it."
+            "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
+            "town_look": {
+                "note": "Town look: {{name}} (town only; dungeons use your leader)"
+            }
         },
         "yard": {
             "dialog": {
@@ -6796,7 +6824,9 @@
                     "hit": "Hit.",
                     "miss": "Missed."
                 },
-                "hooked": "Hooked! Keep it inside the green band until the meter fills."
+                "hooked": "Hooked! Keep it inside the green band until the meter fills.",
+                "ticketCapReached": "No ticket for this one: Whiscash hands out {{cap}} a day for catches, and today's are all yours already. More tomorrow.",
+                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -6852,7 +6882,6 @@
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
                 "poolsHelp": "At first only unevolved Pokémon bite. An evolved one bites once your team has cleared a dungeon as deep as the first one it lives in. Legendaries never bite.",
                 "prizes": "Prizes",
-                "prizesHelp": "Bought with pond tickets: one per catch you land.",
                 "owned": "Owned",
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
                 "boughtFurniture": "Whiscash wraps it in wet leaves. It is in your bag, ready to place at home.",
@@ -6948,7 +6977,8 @@
                     "log": "Log",
                     "rods": "Rods & Prizes"
                 },
-                "panelClose": "Close"
+                "panelClose": "Close",
+                "ticketsToday": "({{n}}/{{cap}} today)"
             }
         },
         "quickchat": {
@@ -7105,7 +7135,8 @@
                 "show": "Show",
                 "hide": "Hide",
                 "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
-            }
+            },
+            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",
@@ -7245,6 +7276,12 @@
                 "conditions-none": "No status conditions",
                 "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
                 "host-note": "👑 The host is the teammate whose game referees this floor. There is no host in town.",
+                "mesh": {
+                    "heading": "Not connected to this device",
+                    "line": "In the party through {{via}}, but not linked to you yet. Trying again…",
+                    "gave-up": "In the party through {{via}}, but this device cannot reach them. Send a report so we can see why.",
+                    "someone": "a teammate"
+                },
                 "report": {
                     "copy": "Copy connection report",
                     "preparing": "Preparing report…",
@@ -7542,7 +7579,14 @@
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
                 "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Time played: {{minutes}} min"
+                "timePlayedMinutes": "Time played: {{minutes}} min",
+                "helper": {
+                    "title": "Helper badge",
+                    "label": "Show the Helper badge",
+                    "on": "On",
+                    "off": "Off",
+                    "hint": "Tells other players you are happy to help newer players: \"Helper\" shows on your player card and beside your name in the Zosma roster, to everyone who can see you. On the Discord server, the Helper role is the same offer."
+                }
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
@@ -7721,6 +7765,12 @@
                         "keyboard": "Click a spot, or Shift+M → arrows → Enter",
                         "gamepad": "L3 → d-pad → Ⓐ",
                         "touch": "Tap a spot on the map"
+                    },
+                    "mute": {
+                        "label": "Mute",
+                        "keyboard": "Ctrl + M (⌘ Cmd + M on a Mac)",
+                        "gamepad": "No button until you set one in Change controls",
+                        "touch": "While muted, tap the speaker button to turn sound back on"
                     }
                 },
                 "change": "Change controls…",
@@ -7767,7 +7817,14 @@
                 "sfx": "Sound Effects",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
-                "rhythmTimingValue": "{{ms}} ms"
+                "rhythmTimingValue": "{{ms}} ms",
+                "mute": {
+                    "indicator": "Muted",
+                    "unmute": "Muted: turn sound back on",
+                    "unmuteKey": "Muted: turn sound back on ({{key}})",
+                    "off": "Sound muted",
+                    "on": "Sound on"
+                }
             },
             "tabs": {
                 "label": "Settings sections",
@@ -8333,7 +8390,8 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "shortcut": "{{key}} on the shelf: {{action}}"
+                "shortcut": "{{key}} on the shelf: {{action}}",
+                "buyback_qty": "{{count}} to buy back"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -8366,8 +8424,9 @@
                 "done": "{{keeper}}: “Fresh stock just arrived!”"
             },
             "food": {
-                "delivered": "{{keeper}}: “Fresh food came in after your last dungeon: {{items}}.”",
-                "empty": "{{keeper}}: “No fresh food came in after your last dungeon, friend. Better luck after the next one!”",
+                "delivered": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}.”",
+                "deliveredMarkup": "{{keeper}}: “Fresh stock came in after your last dungeon: {{items}}. Another delivery today, so it costs {{percent}}% more. Prices go back down with tomorrow’s restock!”",
+                "markup": "{{percent}}% over the usual price until tomorrow’s restock",
                 "row": "Delivered after your last dungeon"
             },
             "wardrobe": {
@@ -8488,12 +8547,14 @@
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
-                "emotes": "Emotes"
+                "emotes": "Emotes",
+                "buyback": "Buy back"
             },
             "list": {
                 "sell": "Items you can sell",
                 "shelf": "{{shelf}} shelf",
-                "stock": "{{shop}} stock"
+                "stock": "{{shop}} stock",
+                "buyback": "Items you sold here today"
             },
             "emotes": {
                 "empty": "{{keeper}}: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”"
@@ -8502,7 +8563,9 @@
             "haggler": "{{keeper}}: “A sharp-eyed haggler! Special prices, friend!”",
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
-                "sell_aria": "Sell {{item}} for {{price}} Poké"
+                "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "buyback": "Buy back",
+                "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
             "sell_empty": {
                 "tms": "You have no TMs to sell.",
@@ -8512,7 +8575,11 @@
             "notice": {
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
-                "sold": "Sold {{item}} for {{price}} Poké."
+                "sold": "Sold {{item}} for {{price}} Poké.",
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+            },
+            "buyback": {
+                "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
             }
         },
         "dungeon": {
@@ -8773,8 +8840,8 @@
                 },
                 "ampharos": {
                     "greeting": {
-                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. The board on the left wall keeps your Team Log. Read it, then go and keep things lit.",
-                        "2": "A lamp for every name. The ones written on that board are the names that need you most. Go and have a look.",
+                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. Of the two boards on the back wall, the one on the LEFT keeps your Team Log. Walk up to it and read it, then go and keep things lit.",
+                        "2": "A lamp for every name. When you are ready to go back out, walk straight down off the front of the hall, past the cobbles, and you are on the Guild Grounds again.",
                         "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
                     }
                 }
@@ -9302,6 +9369,7 @@
                 "label": "Learn a new move",
                 "title": "Learn {{move}}?",
                 "body": "{{species}} wants to learn {{move}} but already knows 4 moves. Forget which one?",
+                "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
                 "skip": "Don't learn {{move}}"
@@ -9686,6 +9754,7 @@
                         "typeless-stab": "A move with no type gets no same-type bonus: ×{{factor}} = {{value}}.",
                         "pinch": "Its ability doubles a matching move at low HP: ×{{factor}} = {{value}}.",
                         "guts": "Guts with a condition: ×{{factor}} = {{value}}.",
+                        "huge-power": "Huge Power or Pure Power lands on this hit: ×{{factor}} = {{value}}.",
                         "marvel-scale": "Marvel Scale with a condition: ×{{factor}} = {{value}}.",
                         "iron-fist": "Iron Fist on a punching move: ×{{factor}} = {{value}}.",
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
@@ -10981,7 +11050,8 @@
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
-                "bagSort": "Sort the bag"
+                "bagSort": "Sort the bag",
+                "audioMute": "Mute or unmute all sound"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -11183,7 +11253,8 @@
                 "home": "at home",
                 "mute": "Mute & hide",
                 "mute-aria": "Mute and hide {{name}}",
-                "exploring": "out exploring"
+                "exploring": "out exploring",
+                "helper": "Helper"
             },
             "invite": {
                 "button": "Invite",
@@ -17038,7 +17109,35 @@
                 "loading": "Opening your wardrobe…",
                 "load-error": "Could not open your wardrobe. Please try again.",
                 "save-error": "Could not save that look, so your Pokémon is still wearing the last one. Please try again."
-            }
+            },
+            "report": {
+                "open": "Report",
+                "cancel": "Cancel",
+                "reported": "Reported",
+                "reported-label": "You reported {{name}}",
+                "title": "Report {{name}}",
+                "hint": "Only the guild's operators read reports, and {{name}} is not told.",
+                "reason": {
+                    "chat": "Something they said",
+                    "name": "Their name",
+                    "harassment": "Following me or spamming",
+                    "cheating": "Cheating or duped items",
+                    "other": "Something else"
+                },
+                "send": "Send report",
+                "sending": "Sending…",
+                "outcome": {
+                    "sent": "Thanks. Your report about {{name}} reached the guild.",
+                    "already-reported": "You already reported {{name}} today.",
+                    "report-limit": "You have sent as many reports as you can today. Please try again tomorrow.",
+                    "rate-limited": "Too many reports at once. Please try again in a moment.",
+                    "player-gone": "Could not report {{name}}: they are no longer here.",
+                    "signed-out": "Sign in to report a player.",
+                    "offline": "Could not reach the guild. Check your connection and try again.",
+                    "unavailable": "Could not send the report just now. Please try again."
+                }
+            },
+            "helper": "Helper"
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -17335,7 +17434,11 @@
             "give": "Give…",
             "give-aria": "Give the {{item}} to a Pokémon to hold",
             "give_title": "Give the {{item}} to…",
-            "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold."
+            "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold.",
+            "mega": {
+                "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Mega Evolve.",
+                "other": "Only {{species}} can Mega Evolve with the {{stone}}, from the dungeon menu."
+            }
         },
         "boss-reward": {
             "given": "Its gift went to your first clear. Nothing glints here this time."
@@ -17617,8 +17720,8 @@
                 "nothing-to-spoil": "Nothing in the bag to spoil!",
                 "nothing-to-stick": "Nothing in the bag to stick!",
                 "grimy": "The {{item}} turned into Grimy Food!",
-                "sticky-bag": "The {{item}} became sticky!",
-                "sticky-held": "The {{item}} stuck to {{name}}!",
+                "sticky-bag": "The {{item}} became sticky! A sticky item can't be used, given or dropped until a Cleanse Orb cleans it or you leave the dungeon.",
+                "sticky-held": "The {{item}} stuck to {{name}}! It won't come off until a Cleanse Orb cleans it or you leave the dungeon.",
                 "nothing-to-seal": "{{name}} has nothing left to seal!",
                 "sealed": "{{name}}'s {{move}} was sealed!",
                 "no-pp-to-lose": "{{name}} had no PP to lose!",
@@ -17780,6 +17883,7 @@
                 "catch-bag-full": "The bag is full ({{used}}/{{max}})! The {{item}} fell to the ground.",
                 "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
                 "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
+                "max-belly-raised": "Max Belly rose by {{amount}}!",
                 "belly-side": "Belly restored by {{amount}}.",
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
                 "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
@@ -17794,6 +17898,7 @@
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
                 "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",
                 "level-down-banked": "{{name}} ate the {{item}}... Its real level fell to {{level}}.",
+                "level-max": "{{name}} ate the {{item}}... But it can't grow any higher than level {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
@@ -17814,9 +17919,10 @@
                 "cannot-learn": "{{name}} can't learn {{move}}.",
                 "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
                 "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
-                "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
+                "tm-kept-home": "{{name}} will keep {{move}} after the Pit.",
+                "stuck-in-bag": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it.",
                 "not-held": "You don't have that item!",
-                "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
+                "stuck-held": "The {{item}} is stuck to {{name}}! A Cleanse Orb or leaving the dungeon frees it.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
                 "took-held": "Took the {{item}} back from {{name}}.",
@@ -17826,7 +17932,8 @@
                 "target-gone": "That Pokémon isn't here to use it on!",
                 "tunnel-one": "A tunnel opened through 1 wall!",
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
-                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through."
+                "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
+                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}."
             },
             "status": {
                 "poison": {
@@ -18108,7 +18215,7 @@
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
-                "sticky": "The {{item}} is stuck to your bag!"
+                "sticky": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it."
             },
             "belly": {
                 "very-hungry": "You're getting very hungry...",
@@ -18334,6 +18441,7 @@
             "belly_aria_hungry": "Belly {{belly}} of {{max}}, getting hungry",
             "belly_aria_very_hungry": "Belly {{belly}} of {{max}}, very hungry",
             "belly_aria_starving": "Belly {{belly}} of {{max}}, starving",
+            "vitals_aria": "Your HP and Belly",
             "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
             "conditions": "Weather and conditions",
             "weather": {
@@ -18429,12 +18537,7 @@
                 }
             },
             "leader": {
-                "aria": "{{name}}, you",
-                "exp": "EXP",
-                "exp_next": "Next",
-                "exp_max": "MAX",
-                "exp_aria": "Experience: {{remaining}} more to level {{next}}, {{percent}}% of the way",
-                "exp_top": "Experience: top level reached"
+                "aria": "{{name}}, you"
             },
             "moves": {
                 "aria": "Moves",

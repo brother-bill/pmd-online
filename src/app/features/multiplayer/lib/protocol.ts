@@ -95,6 +95,15 @@ export interface RunStartPayload {
     partyVoteVersion?: number;
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
+    /**
+     * The starter's contents salt for a rescue run or a resume (owner
+     * 2026-12-06, `features/dungeon/lib/floor-contents.ts`): the floors keep
+     * the seed's layout and Pokémon, and every member rolls the same fresh
+     * items and shiny coats on them. Absent means the run replays them, as
+     * every run did before; a positive int32 otherwise
+     * (`freshContentsSalt`).
+     */
+    contentsSalt?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
     /** Union of every party member's compatible accepted missions. */
@@ -726,10 +735,16 @@ export type FloorIntent =
      * `moveName` absent is the regular attack. Sent only on a floor whose
      * state says `combat: 'host'`; under an older host a peer keeps sending
      * `attack` and its outcome reports.
+     *
+     * `struggle`: the attacker had no PP left and Struggles. It still goes
+     * as the regular attack (no `moveName`), which is how the host resolves
+     * it, but for EXP it is a move (owner 2026-12-07), so the host must not
+     * call it `regular`. An older peer leaves it off.
      */
     | {
           kind: 'strike';
           moveName?: string;
+          struggle?: true;
           direction: string;
           spd?: number;
           sheet: CombatSheet;
@@ -906,8 +921,20 @@ export type FloorEventBody =
      * list; nobody else's XP crosses the wire. Optional only for a peer on
      * an older build, whose events read as "the killer, and whoever this
      * client noticed itself".
+     *
+     * `regularOnly` is the host's frozen verdict from its regular-only EXP
+     * ledger (`FloorSimState.enemyRegularOnly`, owner 2026-12-07): true when
+     * every point of damage the enemy took came from regular attacks, which
+     * pays `BALANCE.regularOnlyExpScale` of the award. Absent (an older
+     * host) pays in full.
      */
-    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string; participants?: string[] }
+    | {
+          kind: 'enemyDefeated';
+          enemyId: string;
+          byPeerId: string;
+          participants?: string[];
+          regularOnly?: boolean;
+      }
     | {
           kind: 'enemyReinforced';
           enemyId: string;
@@ -1165,12 +1192,19 @@ export type FloorEventBody =
      * of a turn already spent: the floor host's OWN strikes resolve one
      * swing at a time in its engine, each at its own hit frame, so each is
      * its own event, and only the first spends (ticket 6).
+     *
+     * `regular`: the action was the REGULAR ATTACK, not a move and not
+     * Struggle. `moveName` cannot say so, since the regular attack goes by
+     * Tackle's name on the wire. Read by the regular-only EXP ledger
+     * (`FloorSimState.enemyRegularOnly`); absent (a move, or an older host)
+     * makes what it hurt pay in full.
      */
     | {
           kind: 'strikeResolved';
           peerId: string;
           seq: number;
           moveName: string;
+          regular?: true;
           direction: string;
           at: GridPos;
           spd?: number;

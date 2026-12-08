@@ -44,10 +44,12 @@ import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-rec
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
+import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
 interface QuizAnswer {
@@ -595,6 +597,12 @@ export interface PmdRunState {
      */
     restedBellyBonus?: number;
     /**
+     * Max belly the run's apples raised, eaten with the belly full (v16,
+     * owner 2026-12-06), so a resume keeps the bigger belly. Absent on older
+     * saves = 0.
+     */
+    maxBellyRaise?: number;
+    /**
      * The Zosma café meal the run took (v14, doc 75 §4.3): the dish and its
      * buff's floors left on the parked floor, so a resume keeps both the
      * bigger belly and the floors. Absent = no meal (every older save).
@@ -667,12 +675,15 @@ export interface PmdTownRecords {
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
-     * follow the day.
+     * follow the day. Its `buyback` field is what the player sold each
+     * counter today, read with `shopBuybackOf` (`shop-buyback.ts`); it
+     * carries its own day.
      */
     shopRefreshes?: {
         dateUtc: string;
         counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>>;
         food?: FoodRestockRecord;
+        buyback?: ShopBuybackRecord;
     };
     /**
      * What each Kecleon counter has sold today, per refresh roll — so closing
@@ -770,7 +781,7 @@ export interface PmdHome {
     updatedAt?: string;
 }
 
-interface DatabaseCollections {
+export interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
     pmdProfile: RxCollection<PmdProfile>;
@@ -977,6 +988,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v15 added optional trapUses (a Summon Trap's spent uses on the
             // parked floor — absent means none was sprung, which is what a
             // floor resumed from those saves has always assumed)
+            // v16 added optional maxBellyRaise (the apples' max-belly raise,
+            // owner 2026-12-06 — absent means none, which no older run had)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -993,6 +1006,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 13: (d: unknown) => d,
                 14: (d: unknown) => d,
                 15: (d: unknown) => d,
+                16: (d: unknown) => d,
             },
         },
     };
@@ -1129,6 +1143,15 @@ export class DatabaseService {
      */
     readonly openFailure = this._openFailure.asReadonly();
 
+    private readonly _levelCapRepair = signal<LevelCapRepair | null>(null);
+    /**
+     * What this boot's open brought down to `MAX_LEVEL`, or null before the
+     * open (or when the repair failed). `SyncService.uploadRepairsAtOpen`
+     * reads it to mark a mended save dirty, so the save that could not
+     * upload goes up.
+     */
+    readonly levelCapRepair = this._levelCapRepair.asReadonly();
+
     private readonly _recreated = signal(false);
     /**
      * True once `recreate()` has thrown the local save away this session.
@@ -1181,6 +1204,10 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            // Before `ready`, so nothing reads the save first: a Pokémon
+            // above level 100 fails the save contract and stops the whole
+            // save uploading (level-cap-repair.ts).
+            await this.repairLevelCap(database);
             this.logger.info('Database initialized successfully');
             this._openFailure.set(null);
             this.resolveReady();
@@ -1207,6 +1234,29 @@ export class DatabaseService {
                 });
             this._openFailure.set(failure);
             return false;
+        }
+    }
+
+    /**
+     * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
+     * A repair that fails is reported and the open goes on: a save that will
+     * not upload is still a save to play, and a `ready` that never came is not.
+     */
+    private async repairLevelCap(database: MyDatabase): Promise<void> {
+        try {
+            const repair = await repairLevelsOverCap(database.collections);
+            this._levelCapRepair.set(repair);
+            if (repairedAny(repair)) {
+                this.logger.info('Brought Pokémon above the level cap down to it:', repair);
+                this.crashReports.captureDegradation(
+                    LEVEL_CAP_REPAIR_REPORT.where,
+                    LEVEL_CAP_REPAIR_REPORT.message,
+                    { roster: String(repair.roster), pit_copies: String(repair.pitCopies) },
+                    'info',
+                );
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('database/level-cap-repair')(error);
         }
     }
 

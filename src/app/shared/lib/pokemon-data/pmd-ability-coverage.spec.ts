@@ -88,17 +88,19 @@ describe('pmd-ability coverage: the damage halves the rows promise', () => {
         expect(Math.abs(fire({}) - thickFat)).toBeLessThanOrEqual(1);
     });
 
-    it('applies both of Marill’s abilities: Thick Fat here, Huge Power in the calc', () => {
+    it('applies both of Marill’s abilities, neither in the calc', () => {
         const hit = (move: string, attackerAbilities: string[], defenderAbilities: string[]) =>
             calculatePMDDamage('Azumarill', 'Azumarill', move, {
                 attackerLevel: 50,
                 defenderLevel: 50,
                 attackerAbilities,
                 defenderAbilities,
+                powerAbilityFired: true,
             }).damage[1];
         const both = ['Thick Fat', 'Huge Power'];
-        // Huge Power doubles a physical hit even with Thick Fat in the first slot.
-        expect(hit('Aqua Tail', both, ['Telepathy']) / hit('Aqua Tail', ['Thick Fat'], ['Telepathy'])).toBeCloseTo(2, 1);
+        // Huge Power's landed roll (×1.5) reaches a physical hit even with
+        // Thick Fat in the first slot.
+        expect(hit('Aqua Tail', both, ['Telepathy']) / hit('Aqua Tail', ['Thick Fat'], ['Telepathy'])).toBeCloseTo(1.5, 1);
         // Thick Fat still halves Ice taken with Huge Power beside it.
         expect(hit('Ice Beam', ['Telepathy'], both) / hit('Ice Beam', ['Telepathy'], ['Huge Power'])).toBeCloseTo(0.5, 1);
     });

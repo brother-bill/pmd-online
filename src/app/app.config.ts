@@ -20,6 +20,7 @@ import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shell/pmd-sound-fx.provider';
 import { provideAmbience } from './core/services/ambience/ambience.providers';
+import { provideAudioSettings } from './core/services/audio-settings/audio-settings.providers';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
@@ -136,6 +137,8 @@ export const appConfig: ApplicationConfig = {
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
+        // The quick mute's other half: silent while the page is hidden, when the player asked for it (`AudioSettingsService.start`).
+        provideAudioSettings(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.

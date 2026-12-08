@@ -1,10 +1,11 @@
-import type { PlayerProfileStats } from '@singularity/pmd-contracts';
+import { PLAYER_REPORT_REASONS, type PlayerProfileStats, type PlayerReportReason } from '@singularity/pmd-contracts';
 import type { LibIconName } from '@singularity/ngx-ui';
 import { ACCESSORIES, canWearAccessory, selectAccessories, wardrobeKey } from '../../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS, type AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
 import { accessoryPreview, type AccessoryPreview } from '../../../../shared/lib/wardrobe/accessory-preview';
 import type { WorldPeerProfileResult } from '../../../multiplayer/services/player-profile.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
+import type { PlayerReportOutcome } from '../../services/player-card/player-report.service';
 
 /**
  * What the player card (parent #4541) says, from what it was handed: the
@@ -173,3 +174,39 @@ export function wearInSlot(worn: readonly string[], slot: AccessorySlot, id: str
     const others = selectAccessories(worn).filter(def => def.slot !== slot).map(def => def.id);
     return selectAccessories(id ? [...others, id] : others).map(def => def.id);
 }
+
+// ─── Report player (a peer's card, #5820) ───
+
+/** One reason in Report player's picker: the contract's reason and its label's key. */
+export interface ReportReasonOption {
+    readonly reason: PlayerReportReason;
+    /** A `story.player-card.report.reason.*` key. */
+    readonly key: string;
+}
+
+/** Each reason's label, in the contract's order (`PLAYER_REPORT_REASONS`). */
+const REPORT_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
+    chat: 'story.player-card.report.reason.chat',
+    name: 'story.player-card.report.reason.name',
+    harassment: 'story.player-card.report.reason.harassment',
+    cheating: 'story.player-card.report.reason.cheating',
+    other: 'story.player-card.report.reason.other',
+};
+
+/** Report player's short picker: every reason the server takes, in its order. */
+export const REPORT_REASON_OPTIONS: readonly ReportReasonOption[] = PLAYER_REPORT_REASONS.map(reason => ({
+    reason,
+    key: REPORT_REASON_KEYS[reason],
+}));
+
+/** What the live region says after a report, by outcome. */
+export const REPORT_OUTCOME_KEYS: Readonly<Record<PlayerReportOutcome, string>> = {
+    sent: 'story.player-card.report.outcome.sent',
+    'already-reported': 'story.player-card.report.outcome.already-reported',
+    'report-limit': 'story.player-card.report.outcome.report-limit',
+    'rate-limited': 'story.player-card.report.outcome.rate-limited',
+    'player-gone': 'story.player-card.report.outcome.player-gone',
+    'signed-out': 'story.player-card.report.outcome.signed-out',
+    offline: 'story.player-card.report.outcome.offline',
+    unavailable: 'story.player-card.report.outcome.unavailable',
+};
