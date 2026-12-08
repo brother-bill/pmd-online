@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseTranslationState, serializePack } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
-import { PACKS_DIR, STATE_FILE, run } from './i18n-state.ts';
+import { PACKS_DIR, STATE_FILE, duplicateKeys, run } from './i18n-state.ts';
 
 /**
  * Drives every mode of `i18n-state.ts` on a temporary app root. The RULES
@@ -252,6 +252,77 @@ test('a missing pack is an error, not an empty locale', async () => {
     const t = tree({ en: EN, es: ES });
     try {
         await assert.rejects(t.run(), /no pack for ja/);
+    } finally {
+        cleanup(t);
+    }
+});
+
+test('duplicateKeys names each key written twice in one object, with its path and lines', () => {
+    const text = [
+        '{',
+        '    "menu": {',
+        '        "start": "Start",',
+        '        "quit": "Quit",',
+        '        "start": "Begin"',
+        '    },',
+        '    "list": [{ "a": 1, "a": 2 }, { "a": "\\"a\\": 3, \\"a\\"" }],',
+        '    "quit": "not a duplicate: another object",',
+        '    "menu": {}',
+        '}',
+        '',
+    ].join('\n');
+    assert.deepEqual(duplicateKeys(text, 'x.json'), [
+        { file: 'x.json', path: 'menu', lines: [2, 9] },
+        { file: 'x.json', path: 'menu.start', lines: [3, 5] },
+        { file: 'x.json', path: 'list.0.a', lines: [7, 7] },
+    ]);
+    assert.deepEqual(duplicateKeys(serializePack(EN), 'en.json'), []);
+});
+
+test('a key written twice in a pack fails --check by name and every write refuses it', async () => {
+    const t = tree();
+    try {
+        await t.run();
+        const before = readFileSync(join(t.root, STATE_FILE), 'utf8');
+        const clean = t.readPack('en');
+        // What a line merge leaves when both sides add `menu.start` around different neighbors.
+        const merged = clean.replace('"quit": "Quit",', '"quit": "Quit",\n        "start": "Begin",');
+        assert.notEqual(merged, clean);
+        t.writePack('en', EN, merged);
+        const lines = merged.split('\n');
+        const first = lines.findIndex(l => l.includes('"start": "Start"')) + 1;
+        const second = lines.findIndex(l => l.includes('"start": "Begin"')) + 1;
+        const named = `${PACKS_DIR}/en.json:${first}: menu.start is written 2 times (lines ${first}, ${second})`;
+
+        assert.equal(await t.run('--check'), 1);
+        assert.deepEqual(t.out, [
+            named,
+            'The same key twice is a merge left unresolved: keep one value for each by hand, then run `pnpm run i18n:state`.',
+        ]);
+        await assert.rejects(t.run(), new RegExp(named.replace(/[.()]/g, '\\$&')));
+        await assert.rejects(t.run('--mark', 'es', 'menu.start'), /menu\.start is written 2 times/);
+        await assert.rejects(t.run('--mark-all', 'es'), /menu\.start is written 2 times/);
+        assert.equal(t.readPack('en'), merged, 'the pack was not rewritten');
+        assert.equal(readFileSync(join(t.root, STATE_FILE), 'utf8'), before, 'the manifest was not rewritten');
+
+        assert.equal(await t.run('--report'), 0);
+        assert.equal(t.out[0], named);
+    } finally {
+        cleanup(t);
+    }
+});
+
+test('a key written twice in the manifest fails --check by name', async () => {
+    const t = tree();
+    try {
+        await t.run();
+        const path = join(t.root, STATE_FILE);
+        const text = readFileSync(path, 'utf8');
+        const line = text.split('\n').find(l => l.includes('"menu.quit"'));
+        assert.ok(line);
+        writeFileSync(path, text.replace(line, `${line}\n${line}`));
+        assert.equal(await t.run('--check'), 1);
+        assert.match(t.out[0], /^i18n\/translation-state\.json:\d+: keys\.menu\.quit is written 2 times/);
     } finally {
         cleanup(t);
     }
