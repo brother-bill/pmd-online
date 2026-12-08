@@ -93,6 +93,7 @@ import {
     abilityResistsWarp,
     abilityReversesDrain,
     abilitySecondaryChanceScalar,
+    abilityDropsSecondaries,
     abilityStatChangeScalar,
     abilitySuppressesExplosions,
     abilityWondersGuard,
@@ -2681,10 +2682,9 @@ export class CombatResolver {
                     }),
                 );
             }
-            const boostDeltas =
-                absorb.boostSpaStages > 0
-                    ? this.applyStatStages(context, target, { spa: absorb.boostSpaStages }, messages)
-                    : {};
+            const boostDeltas = absorb.boost
+                ? this.applyStatStages(context, target, { [absorb.boost.stat]: absorb.boost.stages }, messages)
+                : {};
             // Motor Drive: one level faster, on the same timed counter a
             // speed move lays, and replicated the same way (`speed` delta).
             if (absorb.boostSpeed) {
@@ -3793,7 +3793,8 @@ export class CombatResolver {
         // (and a same-move replay stays comparable). Only the APPLICATION is
         // refused — and only to the target, which is why the attacker's own
         // `self.boosts` still land: those are not an effect "on this Pokémon".
-        const chanceScalar = abilitySecondaryChanceScalar(attacker);
+        // Sheer Force rolls every effect at chance 0: the draws still happen.
+        const chanceScalar = abilityDropsSecondaries(attacker) ? 0 : abilitySecondaryChanceScalar(attacker);
         const targetImmune = abilityBlocksSecondaries(target) && target.id !== attacker.id;
 
         const messages: LogLine[] = [];
@@ -3954,7 +3955,8 @@ export class CombatResolver {
             }
 
             // Simple doubles the MAGNITUDE, both ways: a Swords Dance on the
-            // holder is worth twice as much and so is a Growl. Applied after
+            // holder is worth twice as much and so is a Growl. Contrary's
+            // scalar is negative, so the same Swords Dance lowers it. Applied after
             // every refusal above, so an immunity still wins outright rather
             // than blocking twice as much of nothing.
             const pmdChange = change * abilityStatChangeScalar(target);
@@ -3963,10 +3965,12 @@ export class CombatResolver {
             target.stats.statStages[stageKey] = newStage;
             if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
 
+            // The line follows the change that LANDED: Contrary turns a
+            // raise into a drop, and the log says the drop.
             const statName = statLabel(stat);
             if (newStage !== oldStage) {
                 messages.push(
-                    logLine(change > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
+                    logLine(pmdChange > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
                         name: who(target),
                         stat: statName,
                     }),
@@ -3974,7 +3978,7 @@ export class CombatResolver {
             } else {
                 messages.push(
                     logLine(
-                        change > 0 ? 'dungeon.log.stat.capped' : 'dungeon.log.stat.floored',
+                        pmdChange > 0 ? 'dungeon.log.stat.capped' : 'dungeon.log.stat.floored',
                         { name: who(target), stat: statName },
                     ),
                 );

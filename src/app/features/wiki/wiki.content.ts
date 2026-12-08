@@ -572,14 +572,14 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
  * Pokémon whose second damage ability the damage formula never reads: the
  * formula holds one main-series ability for the attacker and one for the
  * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
- * the SAME side, so the first one wins there. Azumarill's Thick Fat and Huge
- * Power act on different sides and both count. Named here because the page
+ * the SAME side, so the first one wins there (one the ability table
+ * describes before one it does not). Azumarill's Thick Fat and Huge Power
+ * both count: neither is the formula's to hold. Named here because the page
  * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
     { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
-    { ability: 'Heatproof', first: 'Steam Engine', species: ['Rolycoly'] },
     { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
 ];
 
@@ -1820,7 +1820,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Abilities not implemented yet', paragraphs: [
                 `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
                 `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`,
-                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Fluffy halves contact damage, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
+                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Shadow Shield halves a hit it takes at full HP, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
             ], table: ABILITY_UNBUILT,
             note: 'Not implemented yet, except for what some of them do to damage.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },

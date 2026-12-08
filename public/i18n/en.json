@@ -9762,6 +9762,7 @@
                         "reckless": "Reckless on a recoil move: ×{{factor}} = {{value}}.",
                         "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
                         "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
+                        "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",

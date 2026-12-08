@@ -62,7 +62,7 @@ export function calculatePMDDamage(
 /** A PMD multiplier the formula applied after the type swap, by name. */
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
-    | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin'
+    | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
     | 'move-rule';
 
@@ -514,6 +514,14 @@ function computePMDDamage(
             penalizedDamage *= ABILITY_TUNING.drySkinFireScalar;
             traced('dry-skin', ABILITY_TUNING.drySkinFireScalar);
         }
+        // Thick Fat is applied here only so the calc's one ability slot is
+        // free: Marill's line holds Thick Fat AND Huge Power, and the calc,
+        // given the first, never applied the second (ability audit,
+        // 2026-12-07). Same number as the calc's own rule.
+        if (defenderHas('thickfat') && (attackType === 'Fire' || attackType === 'Ice')) {
+            penalizedDamage *= ABILITY_TUNING.thickFatScalar;
+            traced('thick-fat', ABILITY_TUNING.thickFatScalar);
+        }
     }
     if (attackerHas('sniper') && (context.isCritical ?? false)) {
         const sniper = ABILITY_TUNING.sniperCritScalar / CALC_CRIT_SCALAR;
@@ -805,6 +813,10 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // zeroes every hit that is not super effective, the neutral regular
     // attack included, so Shedinja took 1 from it (owner report, 2026-12-07).
     'wonderguard',
+    // Same number as the calc's own rule, applied here so the step shows in
+    // the wiki's calculator and the calc's one slot stays free for a
+    // partner ability (ability audit, 2026-12-07).
+    'thickfat',
 ]);
 
 /**
@@ -824,26 +836,31 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
  * The one ability handed to @smogon/calc's Pokemon on `side` of a hit: the
  * first in slot order that the calc applies itself (a `smogonDamage` row
  * not applied here, or an ability the table does not list, whose damage
- * effect only the calc knows) AND that acts on that side, else the first
- * the calc applies, else the first this file does not apply, else none.
+ * effect only the calc knows) AND that acts on that side, one the ability
+ * table describes before one it does not (Bruxish's Strong Jaw over its
+ * Dazzling); else the first the calc applies, else the first this file
+ * does not apply, else none.
  *
  * A body has two abilities at once, the calc's Pokemon one, so the side
  * decides which: the first in slot order alone handed an Azumarill's
  * attacks Thick Fat over Huge Power (player report, 2026-12-05). Huge Power
  * and Pure Power have since left the calc (`APPLIED_HERE`: Explorers of
- * Sky's 33% roll at ×1.5, applied by hand off the whole list), so their
- * rows below are never consulted; the side rule still decides between any
- * other calc pair. Two calc abilities on the
+ * Sky's 33% roll at ×1.5, applied by hand off the whole list), and so has
+ * Thick Fat, so their rows below are never consulted; the side rule still
+ * decides between any other calc pair. Two calc abilities on the
  * SAME side still lose the second (Porygon-Z's Download behind
  * Adaptability, Bronzong's Heatproof behind Levitate);
- * `pmd-damage-abilities.spec.ts` lists every such species.
+ * `pmd-damage-abilities.spec.ts` lists every such species, and
+ * `pnpm run audit:abilities` reports them.
  */
 export function calcAbilityOf(
     abilities: readonly string[],
     side?: 'attacker' | 'defender',
 ): string | undefined {
     const actsOnSide = (name: string) => !side || calcAbilityActsOn(name, side);
+    const described = (name: string) => getPMDAbilityMechanic(name) !== undefined;
     return (
+        abilities.find(name => isCalcAbility(name) && actsOnSide(name) && described(name)) ??
         abilities.find(name => isCalcAbility(name) && actsOnSide(name)) ??
         abilities.find(isCalcAbility) ??
         abilities.find(name => !APPLIED_HERE.has(normalizeAbility(name)))

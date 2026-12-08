@@ -47,13 +47,16 @@ const pct = (share: number) => `${Math.round(share * 100)}%`;
  */
 const SCALAR_WORDS: Record<string, Record<number, string>> = {
     sleepDurationScalar: { 0.5: 'half as many turns' },
-    statChangeScalar: { 2: 'counts double' },
+    statChangeScalar: { 2: 'counts double', [-1]: 'goes the other way' },
     secondaryChanceScalar: { 2: 'twice as likely' },
     weatherRegen: { 0.5: 'twice as often', 0.25: 'four times as often' },
     pinchTerrify: { 0.5: 'under half its maximum HP' },
     contactRecoil: { 0.5: 'half the damage' },
     statusBleed: { 0.5: 'half as much' },
+    bellyDrainScalar: { 2: 'twice as fast' },
 };
+
+const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
 
 function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
     switch (mechanic.kind) {
@@ -68,6 +71,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
         case 'contactRecoil':
             return mechanic.fraction;
         case 'statusBleed':
+            return mechanic.scalar;
+        case 'bellyDrainScalar':
             return mechanic.scalar;
         default:
             return undefined;
@@ -108,9 +113,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             out.push(`${mechanic.moveType}-type attack aimed at it deals no damage`);
             if (mechanic.heal) out.push(/heals it/);
             if (mechanic.boostSpeed) out.push(/move one level faster/);
-            if (mechanic.boostStat === 'spa') {
+            if (mechanic.boostStat) {
                 const stages = mechanic.boostStages ?? 0;
-                out.push(`raises its Special Attack by ${STAGE_WORDS[stages]} stage${stages === 1 ? '' : 's'}`);
+                out.push(`raises its ${STAT_WORDS[mechanic.boostStat]} by ${STAGE_WORDS[stages]} stage${stages === 1 ? '' : 's'}`);
             }
             break;
         case 'statusImmunity':
@@ -120,8 +125,8 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'statDropImmunity':
             out.push(
-                mechanic.only === 'atk'
-                    ? 'cannot lower its Attack'
+                mechanic.only === 'atk' || mechanic.only === 'def'
+                    ? `cannot lower its ${STAT_WORDS[mechanic.only]}`
                     : mechanic.only === 'accuracy'
                       ? 'cannot lower its accuracy'
                       : 'cannot lower its stats',
@@ -182,6 +187,15 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'normalize':
             out.push(/Every move it uses is Normal-type/);
+            break;
+        case 'noSecondaries':
+            out.push(/never cause their extra effects/);
+            break;
+        case 'moveFlagImmunity':
+            out.push(/have no effect on it/);
+            break;
+        case 'bellyDrainScalar':
+            out.push(/While it leads the team/);
             break;
         default:
             break;
