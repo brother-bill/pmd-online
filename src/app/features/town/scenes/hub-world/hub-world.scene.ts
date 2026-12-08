@@ -78,6 +78,7 @@ import {
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
+import { parkedRunResume } from './parked-resume';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
@@ -4057,19 +4058,7 @@ export class HubWorldScene extends DistrictScene {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
         if (state) {
-            this.run.setResume({
-                floor: Math.min(state.floorNumber, this.run.totalFloors()),
-                belly: state.belly,
-                inventory: state.inventory,
-                party: state.party,
-                turnCount: state.turnCount,
-                turnsOnFloor: state.turnsOnFloor,
-                shopHostile: state.shopHostile,
-                shopTheftValue: state.shopTheftValue,
-                lootedTiles: state.lootedTiles,
-                trapUses: state.trapUses,
-                maxBellyRaise: state.maxBellyRaise,
-            });
+            this.run.setResume(parkedRunResume(state, Math.min(state.floorNumber, this.run.totalFloors())));
         }
         await this.changeScene();
     }
@@ -4619,20 +4608,7 @@ export class HubWorldScene extends DistrictScene {
         // Fresh contents on the parked floors, as any resume (owner
         // 2026-12-06, `launchFrozenRun`).
         this.run.rerollFloorContents();
-        this.run.setResume({
-            floor: state.floorNumber,
-            belly: state.belly,
-            inventory: state.inventory,
-            party: state.party,
-            turnCount: state.turnCount,
-            turnsOnFloor: state.turnsOnFloor,
-            shopHostile: state.shopHostile,
-            shopTheftValue: state.shopTheftValue,
-            pitParty: state.pitParty,
-            lootedTiles: state.lootedTiles,
-            trapUses: state.trapUses,
-            maxBellyRaise: state.maxBellyRaise,
-        });
+        this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
@@ -4711,18 +4687,8 @@ export class HubWorldScene extends DistrictScene {
         this.run.applyStoryDescent(descentBeat);
         const resumeFloor = Math.min(state.floorNumber, this.run.totalFloors());
         this.run.setResume({
-            floor: resumeFloor,
-            belly: state.belly,
-            inventory: state.inventory,
-            party: state.party,
-            turnCount: state.turnCount,
-            turnsOnFloor: state.turnsOnFloor,
-            shopHostile: state.shopHostile,
-            shopTheftValue: state.shopTheftValue,
-            lootedTiles: state.lootedTiles,
-            trapUses: state.trapUses,
+            ...parkedRunResume(state, resumeFloor),
             restedBellyBonus: state.restedBellyBonus,
-            maxBellyRaise: state.maxBellyRaise,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(rescued ? { rescued: true } : {}),
         });

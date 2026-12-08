@@ -481,15 +481,33 @@ export const DungeonTurnStore = signalStore(
     // `startDungeon` can ask for the read.
     withMethods((store, wallet = inject(CARRIED_WALLET)) => {
         let walletDebit: ((amount: number) => void) | null = null;
+        /** Purchases paid from the wallet so far: a read that saw one land under it is stale. */
+        let walletSpends = 0;
         const bindWallet = (walletMoney: number, debit: ((amount: number) => void) | null) => {
             walletDebit = debit;
             patchState(store, { walletMoney: debit ? Math.max(0, Math.floor(walletMoney)) : 0 });
+        };
+        const readWallet = (): Promise<void> => {
+            const run = store.runStarts();
+            const spends = walletSpends;
+            return wallet.read().then(
+                money => {
+                    if (store.runStarts() !== run || !store.dungeonActive()) return;
+                    // A purchase from the wallet while the read was out: the
+                    // figure here already took it, the read may not have.
+                    // The next floor reads again.
+                    if (walletSpends !== spends) return;
+                    bindWallet(money, amount => wallet.debit(amount));
+                },
+                () => undefined,
+            );
         };
         return {
             /**
              * The wallet as the save holds it now, and where a debit from it
              * goes; with no debit the wallet is never spent, whatever it
-             * says. `refreshWallet` is the live caller; a spec may bind one.
+             * says. `refreshWallet` / `rereadWallet` are the live callers; a
+             * spec may bind one.
              */
             bindWallet,
             /**
@@ -499,14 +517,18 @@ export const DungeonTurnStore = signalStore(
              */
             refreshWallet(): Promise<void> {
                 bindWallet(0, null);
-                const run = store.runStarts();
-                return wallet.read().then(
-                    money => {
-                        if (store.runStarts() !== run || !store.dungeonActive()) return;
-                        bindWallet(money, amount => wallet.debit(amount));
-                    },
-                    () => undefined,
-                );
+                return readWallet();
+            },
+            /**
+             * Read the wallet again on a new floor, keeping what is bound
+             * until the answer arrives. The figure the shops spend is then
+             * the one the ground menu shows (it reads the save each time it
+             * opens), even when the run's first read came back empty: a
+             * reload resumes the run while the save may still be restoring
+             * (Discord #bugs, 2026-12-08), and a failed read bound nothing.
+             */
+            rereadWallet(): Promise<void> {
+                return readWallet();
             },
             /**
              * Pay `amount` out of what the party carries, run money first and
@@ -521,7 +543,10 @@ export const DungeonTurnStore = signalStore(
                     runMoney: s.runMoney - spend.fromRun,
                     walletMoney: s.walletMoney - spend.fromWallet,
                 }));
-                if (spend.fromWallet > 0) walletDebit?.(spend.fromWallet);
+                if (spend.fromWallet > 0) {
+                    walletSpends++;
+                    walletDebit?.(spend.fromWallet);
+                }
                 return true;
             },
         };
