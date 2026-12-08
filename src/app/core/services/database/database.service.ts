@@ -219,9 +219,11 @@ export interface PmdRosterEntry {
      * (`shared/lib/team/pokemon-nickname.ts`); species stays the identity
      * (sprites, stats, evolution), and evolving keeps the nickname.
      *
-     * Local for now, like `quizNature`: `PmdRosterEntrySchema` does not
-     * declare it, so a cloud push strips it and a cloud restore arrives
-     * without nicknames until the contract carries the field.
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it
+     * (`@singularity/pmd-contracts`, at most 10 characters, the same bound
+     * as the RxDB field), so neither this client's restore
+     * (`SaveService.importBlob`) nor an api-time built on that contract
+     * strips it. An api-time still on an older pmd-shared drops it on PUT.
      */
     nickname?: string;
     /**
@@ -229,10 +231,9 @@ export interface PmdRosterEntry {
      * box under every sort and fills the Favorites tab. `true` or absent,
      * never `false` (`SaveService.setFavorite` deletes the key to unstar).
      *
-     * Meant to travel with the cloud save (owner), and waiting on the
-     * contract for it: until `PmdRosterEntrySchema` declares `favorite`, a
-     * cloud push strips it and a cloud restore arrives unstarred, the same
-     * as `nickname` today.
+     * Travels with the cloud save (owner): `PmdRosterEntrySchema` declares
+     * it as `true` or absent, kept the same way as `nickname`, and a `false`
+     * would be refused there rather than stored.
      */
     favorite?: true;
     /**

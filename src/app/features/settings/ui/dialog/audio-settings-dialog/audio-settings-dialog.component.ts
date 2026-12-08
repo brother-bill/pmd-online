@@ -680,6 +680,16 @@ import type { Provider } from '@angular/core';
                 overscroll-behavior: contain;
             }
 
+            /* Phone fill mode: the frame's column is the one scroller (the
+               tabs, the panel and the footer go by together), so the panel
+               is its content's height. A contained panel with nothing to
+               scroll swallowed every drag that started on it, and the
+               column never moved (nightly e2e, dialog-phone-fill). */
+            app-pmd-dialog-frame.pmd-frame-fill .settings-panel {
+                overflow: visible;
+                overscroll-behavior: auto;
+            }
+
             /* A tab's first heading opens the panel: no rule over it. */
             .settings-panel > .controls-title:first-child {
                 margin-top: 0;
