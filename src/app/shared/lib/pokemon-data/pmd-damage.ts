@@ -19,7 +19,7 @@ import { getBaseDamage, getStabMod } from '@smogon/calc/dist/mechanics/util.js';
 
 import { BALANCE } from '../../config/balance.config';
 
-import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
+import type { PMDBattleStats, PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { defenseStageMultiplier, offenseStageMultiplier } from './pmd-types';
 import { isHalvedImmunity, toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
@@ -64,7 +64,7 @@ export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
-    | 'attack-bonus' | 'defense-bonus' | 'move-rule';
+    | 'move-rule';
 
 /**
  * The numbers one `calculatePMDDamage` call worked with, in the order it
@@ -85,8 +85,10 @@ export interface PMDDamageTrace {
     /** The move's power for this use, as the main-series calculator read it. */
     power?: number;
     /**
-     * Which stat attacked and which defended, and their values (abilities
-     * and items included). Stat stages are NOT in these: they are the
+     * Which stat attacked and which defended, and their values: the bodies'
+     * live stats (`attackerStats` / `defenderStats`: vitamins, a held item,
+     * IQ skills already in them), with the calc's abilities and items on
+     * top. Stat stages are NOT in these: they are the
      * `attack-stage` / `defense-stage` modifiers, on EoS's offensive table
      * and its mirror (`offenseStageMultiplier`, `defenseStageMultiplier`).
      */
@@ -179,19 +181,26 @@ function computePMDDamage(
     const attackerHas = (id: string) => attackerAbilities.some(a => normalizeAbility(a) === id);
     const defenderHas = (id: string) => defenderAbilities.some(a => normalizeAbility(a) === id);
 
-    const attacker = new Pokemon(gen, attackerName, {
+    // Both sides roll with the stats the bodies really have (owner
+    // 2026-12-07), or, with no body, the ones the game would build for that
+    // species and level (`BALANCE.statIv`, never the calc's IV 31).
+    const attacker = new BodyPokemon(gen, attackerName, {
         level: context.attackerLevel ?? 50,
         ability: calcAbility(calcAbilityFor(attackerAbilities, 'attacker', context.attackerAbilities, context.attackerAbility)),
         item: calcItem(context.attackerItem),
         gender: calcGender(context.attackerGender),
-    });
+        ivs: PMD_IVS,
+        evs: PMD_EVS,
+    }, context.attackerStats);
 
-    const defender = new Pokemon(gen, defenderName, {
+    const defender = new BodyPokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
         ability: calcAbility(calcAbilityFor(defenderAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
-    });
+        ivs: PMD_IVS,
+        evs: PMD_EVS,
+    }, context.defenderStats);
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
     // (Defeatist halves when hurt; Multiscale halves only at actual full
@@ -569,30 +578,11 @@ function computePMDDamage(
         traced('defense-stage', 1 / stageFactors.defense);
     }
 
-    // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
-    // which this calc never sees (it rebuilds stats from species+level).
-    // Fold the tracked flat bonuses in as a ratio against the calc's own
-    // unboosted stats — a 0 bonus is exactly ×1.0, so unboosted damage is
-    // bit-identical (goldens untouched).
-    if (move.category === 'Physical' || move.category === 'Special') {
-        const phys = move.category === 'Physical';
-        const atkStat = phys ? attacker.rawStats.atk : attacker.rawStats.spa;
-        const defStat = phys ? defender.rawStats.def : defender.rawStats.spd;
-        const atkBonus =
-            (phys ? context.attackerCombatBonuses?.atk : context.attackerCombatBonuses?.spAtk) ?? 0;
-        const defBonus =
-            (phys ? context.defenderCombatBonuses?.def : context.defenderCombatBonuses?.spDef) ?? 0;
-        if (atkBonus !== 0 && atkStat > 0) {
-            penalizedDamage *= (atkStat + atkBonus) / atkStat;
-            traced('attack-bonus', (atkStat + atkBonus) / atkStat);
-        }
-        if (defBonus !== 0 && defStat > 0) {
-            penalizedDamage *= defStat / (defStat + defBonus);
-            traced('defense-bonus', defStat / (defStat + defBonus));
-        }
-    }
+    // (Vitamins, held items, IQ stat skills and the rest are not a step
+    // here: they are in the live stats the calc already rolled with,
+    // `BodyPokemon`, so each counts once.)
 
-    // 7. The move's own rule (`resolved.scalar`), then the 16 rolls with
+    // 6. The move's own rule (`resolved.scalar`), then the 16 rolls with
     // +/-12.5% variance.
     if (resolved.scalar !== 1) {
         penalizedDamage *= resolved.scalar;
@@ -721,6 +711,64 @@ const INTIMIDATE_PHYS_MULTIPLIER = 0.8;
 
 function normalizeAbility(ability?: string): string {
     return (ability ?? '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+/** Every stat at `BALANCE.statIv` / `statEv`, as `createEntityStats` builds a body. */
+const PMD_IVS = {
+    hp: BALANCE.statIv, atk: BALANCE.statIv, def: BALANCE.statIv,
+    spa: BALANCE.statIv, spd: BALANCE.statIv, spe: BALANCE.statIv,
+};
+const PMD_EVS = {
+    hp: BALANCE.statEv, atk: BALANCE.statEv, def: BALANCE.statEv,
+    spa: BALANCE.statEv, spd: BALANCE.statEv, spe: BALANCE.statEv,
+};
+
+/**
+ * The calc's Pokemon with a body's live battle stats in place of the ones
+ * it works out from species, level, IVs and EVs. `calculate` CLONES both
+ * sides before it reads a stat (and clones the attacker again for a second
+ * strike), and the library's clone rebuilds every stat from scratch, so the
+ * override is kept on the instance and laid back on in `clone` too: a
+ * Pokemon whose `rawStats` were merely written would hit with its species'
+ * numbers again (`pmd-damage-live-stats.spec.ts` proves it reaches the
+ * roll). HP and Speed stay the species' (HP only ever reaches the calc as a
+ * fraction; Speed is the turn system's, `attackerFaster`).
+ *
+ * Everything the calc does with a stat then reads the live one: Body Press
+ * the user's Defense, Foul Play the target's Attack, Wonder Room swapping
+ * the two defenses on its clone, Download comparing them, a critical hit
+ * reading the stat itself.
+ */
+class BodyPokemon extends Pokemon {
+    constructor(
+        gen: ConstructorParameters<typeof Pokemon>[0],
+        name: string,
+        options: ConstructorParameters<typeof Pokemon>[2],
+        private readonly live?: PMDBattleStats,
+    ) {
+        super(gen, name, options);
+        layLiveStats(this, live);
+    }
+
+    override clone(): BodyPokemon {
+        const copy = Object.setPrototypeOf(super.clone(), BodyPokemon.prototype) as BodyPokemon;
+        (copy as unknown as { live?: PMDBattleStats }).live = this.live;
+        layLiveStats(copy, this.live);
+        return copy;
+    }
+}
+
+/** Write a body's four battle stats over the calc's own (both stat records). */
+function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void {
+    if (!live) return;
+    const values = { atk: live.atk, def: live.def, spa: live.spAtk, spd: live.spDef };
+    for (const [stat, value] of Object.entries(values) as [keyof typeof values, number][]) {
+        // A body's stat is a whole number of at least 1; anything else (a
+        // stand-in body with a 0) keeps the species' own.
+        if (!Number.isFinite(value) || value < 1) continue;
+        pokemon.rawStats[stat] = Math.round(value);
+        pokemon.stats[stat] = Math.round(value);
+    }
 }
 
 /**

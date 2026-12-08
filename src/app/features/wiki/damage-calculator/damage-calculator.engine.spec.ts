@@ -207,8 +207,8 @@ describe('the damage calculator agrees with the combat resolver', () => {
         expect(results.some(r => r.hpMultiplier > 1)).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'attack-stage'))).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'defense-stage'))).toBe(true);
-        expect(results.some(r => r.trace.modifiers.some(m => m.id === 'attack-bonus'))).toBe(true);
-        expect(results.some(r => r.trace.modifiers.some(m => m.id === 'defense-bonus'))).toBe(true);
+        expect(results.some(r => r.inputs.attacker.item !== '')).toBe(true);
+        expect(results.some(r => r.inputs.defender.item !== '')).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'not-team'))).toBe(true);
         expect(results.some(r => r.trace.modifiers.some(m => m.id === 'weather'))).toBe(true);
         expect(results.map(r => r.noDamage)).toEqual(expect.arrayContaining(['absorbed']));
@@ -252,15 +252,16 @@ describe('the wiki’s ability stacking, struck for real', () => {
         expect(strike(azumarill('Huge Power', 'power_band', 2), landed, hp, alone)).toBeGreaterThan(staged);
     });
 
-    it('leaves Aggressor and Defender out of damage: the body’s stats change, the hit does not', () => {
+    it('counts Aggressor and Defender in damage: the body’s stats change, and so does the hit', () => {
         const inputs = azumarill('Huge Power');
         const plain = strike(inputs, r, hp);
-        const aggressor = (body: DungeonEntity) => {
-            body.stats.atk = Math.round(body.stats.atk * STAT_TRADE_UP);
-            body.stats.spAtk = Math.round(body.stats.spAtk * STAT_TRADE_UP);
-            body.stats.def = Math.round(body.stats.def * STAT_TRADE_DOWN);
+        const trade = (up: 'atk' | 'def') => (body: DungeonEntity) => {
+            const down = up === 'atk' ? 'def' : 'atk';
+            body.stats[up] = Math.round(body.stats[up] * STAT_TRADE_UP);
+            body.stats[down] = Math.round(body.stats[down] * STAT_TRADE_DOWN);
         };
-        expect(strike(inputs, r, hp, aggressor)).toBe(plain);
+        expect(strike(inputs, r, hp, trade('atk'))).toBeGreaterThan(plain);
+        expect(strike(inputs, r, hp, trade('def'))).toBeLessThan(plain);
     });
 
     it("reads Azumarill's Huge Power behind Thick Fat, so the page does not list it", () => {

@@ -150,7 +150,7 @@ page, not the test.
 
 The Abilities page's "When boosts stack" says two things the calculator's
 inputs cannot show: Aggressor and Defender change the body's stats, which
-damage never reads, and a Pokémon with two abilities that change damage on
+damage reads (since 2026-12-07; before, it never did), and a Pokémon with two abilities that change damage on
 the same side of a hit gets only the first there (`calcAbilityOf` holds one
 for the attacker and one for the Pokémon hit), so a Bronzong's Heatproof
 does nothing yet. Azumarill's Thick Fat and Huge Power act on different

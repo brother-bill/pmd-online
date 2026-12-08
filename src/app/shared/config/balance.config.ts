@@ -1330,6 +1330,20 @@ export const BALANCE = {
      */
     starterLevel: 5,
     /**
+     * The IV every body's stats are built with, for all six stats
+     * (`createEntityStats`, level-up growth), and the stats the damage calc
+     * gives a side whose caller has no live body (the wiki's calculator):
+     * lower than the main series' 31, with no EVs (`statEv`).
+     */
+    statIv: 15,
+    /** The EV every body's stats are built with (see `statIv`). */
+    statEv: 0,
+    /**
+     * An outlaw's slight edge (doc 05 §1): its Attack and Defense ×this over
+     * a wild Pokémon of its species and level (`createOutlawStats`).
+     */
+    outlawStatScalar: 1.1,
+    /**
      * The personality quiz's balanced draw (owner 2026-12-02: "all starter
      * pokemon are correctly and fairly available"): each question of a
      * sitting is the best-balancing of this many candidates drawn at random

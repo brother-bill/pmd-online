@@ -470,8 +470,10 @@ start synchronously from a receipt. So an army fighter's moves are
   no copies to give a moveset; the generator's "later copies swap a move"
   rule stays on the opponent side.
 - **Stats** are `createEntityStats(species, armyLevel[bout])`, the same body
-  a wild spawn gets. The kit reaches them through `combatBonuses` (§4.2), so
-  nothing else changes in the sim.
+  a wild spawn gets. The kit raises those stats themselves (§4.2), as a
+  vitamin does, and the damage calc reads them (since 2026-12-07; before, the
+  kit went through `combatBonuses` as a ratio), so nothing else changes in
+  the sim.
 
 ---
 
@@ -559,7 +561,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` since stat stages are on EoS's offensive table and Huge Power is EoS's roll, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2279,17 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `8355b65e` today. Stat stages on Explorers of Sky's offensive table
+- It is `52ff64a9` today. Damage reads each body's actual stats (owner
+  2026-12-07, doc 01 rows 2, 3 and 13) and moved it from `8355b65e`: the
+  calc rolls with the fighters' own Attack, Defense, Sp. Atk and Sp. Def
+  (IV 15, as `createEntityStats` builds them) where it rebuilt both sides at
+  IV 31, and a kit piece raises those stats where it was a ratio
+  (`combatBonuses`) over the calc's own. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion 52ff64a9: 118 rows,
+  88592 sims, 315 candidates"; exhibition cards 99.7% repeat-free, army
+  cards 100%, about 57 minutes on three shards), and `bank.v8355b65e.json`
+  is gone. §9.5's curve was not re-measured on it.
+- It was `8355b65e` before that. Stat stages on Explorers of Sky's offensive table
   and Huge Power as EoS's roll (2026-12-07, #5821, doc 01 row 12) moved it
   from `f69027f0`: an Attack stage is EoS's offensive table (+10 ×1.85, was
   ×2.25), a Defense stage the same table read from the other end (−10 lets a

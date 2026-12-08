@@ -480,15 +480,12 @@ const IQ_SKILLS_ADAPTED: Record<string, string> = {
 };
 
 /**
- * Skills whose change shows on the Status panel and nowhere else yet: they
- * scale the body's stats, and damage is worked out from the species and level
- * (`calculatePMDDamage`), never from those stats. `wiki.content.spec.ts`
- * holds it to a real strike.
+ * Skills whose change shows on the Status panel and nowhere else yet. None
+ * since 2026-12-07: damage reads each body's actual stats, so Aggressor and
+ * Defender, which scale them, count in every hit
+ * (`damage-calculator.engine.spec.ts` holds it to a real strike).
  */
-const IQ_SKILLS_STAT_ONLY: Record<string, string> = {
-    Aggressor: 'The Status panel shows its Attack and Sp. Atk up 20% and its Defense and Sp. Def down 20%, but damage does not use the change yet.',
-    Defender: 'The Status panel shows its Defense and Sp. Def up 20% and its Attack and Sp. Atk down 20%, but damage does not use the change yet.',
-};
+const IQ_SKILLS_STAT_ONLY: Record<string, string> = {};
 
 /** Skills that change nothing because the ally AI already behaves that way. */
 const IQ_SKILLS_ALREADY_COVERED: Record<string, string> = {
@@ -1681,13 +1678,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], diagram: DAMAGE_STEPS, more: { bullets: [
                 'Accuracy is checked first (below). A miss does nothing.',
                 'A critical hit is rolled (below).',
-                'The generation-9 damage calculator works out a range from both Pokémon’s species, levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
+                'The generation-9 damage calculator works out a range from both Pokémon’s own Attack, Defense, Sp. Atk and Sp. Def (vitamins, held stat items, Aggressor and Defender are already in them), levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
                 'The game takes the middle of that range and swaps the main-series type factor for the PMD one: it multiplies by the PMD factor and divides by the main-series factor. A main-series immunity the chart halves (Normal on a Ghost, Ground on a Flying type) is worked out as if the hit were neutral, then halved, and the log says “It had little effect”.',
                 'If the attacker is not on your team, it divides by 340/256 (about ×0.75).',
                 'Torrent, Blaze, Overgrow and Swarm double a matching move below 25% HP. Guts doubles a physical move while its holder has a condition. Marvel Scale divides incoming physical damage by 1.5 while its holder has one.',
                 `Fog multiplies Electric moves by ${BALANCE.fogElectricScalar}. Cloudy multiplies every move that is not Normal by ${BALANCE.cloudyNonNormalScalar}.`,
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
-                'Held stat items and vitamins add to the stat the hit uses: damage × (Attack + bonus) ÷ Attack, and × Defense ÷ (Defense + bonus).',
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
                 `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
@@ -1833,9 +1829,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
                 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
             ], bullets: [
-                'Aggressor is an IQ skill, not an ability. Its 20% change shows on the Status panel, but damage does not use it yet, so it adds nothing to Huge Power. The same goes for Defender.',
+                'Aggressor is an IQ skill, not an ability. Its 20% change is in the stats a hit is worked out from, so it multiplies with Huge Power like any other boost. Defender works the same way in the other direction.',
                 `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
-            ], note: `Not yet: Aggressor and Defender in damage, and ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
+            ], note: `Not yet: ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
     },

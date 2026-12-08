@@ -124,7 +124,19 @@ export function applyIqStatSkills(stats: EntityStats): void {
     if (activeStats(stats, 'Absolute Mover') && stats.traversal) {
         stats.traversal = { ...stats.traversal, breaksWalls: true };
     }
-    // Aggressor / Defender: trade offense for defense (or vice versa) ±20%.
+    applyIqStatTrades(stats);
+    // Time Tripper: a permanent +1 movement-speed level (cap 4).
+    if (activeStats(stats, 'Time Tripper')) {
+        stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + TIME_TRIPPER_SPEED_LEVELS);
+    }
+}
+
+/**
+ * Aggressor / Defender alone: trade offense for defense (or vice versa)
+ * ±20%. Part of `applyIqStatSkills`; a floor host rebuilding a teammate's
+ * body at a cap (`applyCombatSheet`) applies just this.
+ */
+export function applyIqStatTrades(stats: EntityStats): void {
     if (activeStats(stats, 'Aggressor')) {
         stats.atk = Math.round(stats.atk * STAT_TRADE_UP);
         stats.spAtk = Math.round(stats.spAtk * STAT_TRADE_UP);
@@ -136,10 +148,6 @@ export function applyIqStatSkills(stats: EntityStats): void {
         stats.spDef = Math.round(stats.spDef * STAT_TRADE_UP);
         stats.atk = Math.round(stats.atk * STAT_TRADE_DOWN);
         stats.spAtk = Math.round(stats.spAtk * STAT_TRADE_DOWN);
-    }
-    // Time Tripper: a permanent +1 movement-speed level (cap 4).
-    if (activeStats(stats, 'Time Tripper')) {
-        stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + TIME_TRIPPER_SPEED_LEVELS);
     }
 }
 

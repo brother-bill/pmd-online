@@ -361,9 +361,12 @@ function wholeOf(x: number, rng?: () => number): number {
 }
 
 /**
- * Put a side's totals onto one fighter: percentages become the flat
- * `combatBonuses` the damage calc reads (it rebuilds stats from species and
- * level, so a raw stat edit would be invisible), and max HP grows in place.
+ * Put a side's totals onto one fighter: percentages become flat raises of
+ * the four battle stats the damage calc reads (each recorded in
+ * `combatBonuses` too, as a vitamin is), and max HP grows in place. Every
+ * percentage is of the stat before the kit.
+ * Before 2026-12-07 the raise went into `combatBonuses` alone, which the calc
+ * then folded in as a ratio over its own species stats.
  * A type piece stacks with the plain one, under the same per-stat cap.
  *
  * Stats are whole numbers, so with `rng` (the sim's kit stream) each bonus
@@ -378,10 +381,18 @@ export function applyKitToFighter(fighter: DungeonEntity, totals: KitTotals, rng
     );
     const atk = Math.min(C.kitStatCapPct, totals.atkPct + typeBonus);
     const spAtk = Math.min(C.kitStatCapPct, totals.spAtkPct + typeBonus);
-    addCombatBonus(stats, 'atk', wholeOf((stats.atk * atk) / 100, rng));
-    addCombatBonus(stats, 'spAtk', wholeOf((stats.spAtk * spAtk) / 100, rng));
-    addCombatBonus(stats, 'def', wholeOf((stats.def * totals.defPct) / 100, rng));
-    addCombatBonus(stats, 'spDef', wholeOf((stats.spDef * totals.spDefPct) / 100, rng));
+    // Worked out first, in this order, so the rng draws are the ones the
+    // kit always drew.
+    const raises = {
+        atk: wholeOf((stats.atk * atk) / 100, rng),
+        spAtk: wholeOf((stats.spAtk * spAtk) / 100, rng),
+        def: wholeOf((stats.def * totals.defPct) / 100, rng),
+        spDef: wholeOf((stats.spDef * totals.spDefPct) / 100, rng),
+    };
+    for (const key of ['atk', 'spAtk', 'def', 'spDef'] as const) {
+        stats[key] += raises[key];
+        addCombatBonus(stats, key, raises[key]);
+    }
     const extraHp = wholeOf((stats.maxHp * totals.hpPct) / 100, rng);
     if (extraHp > 0) {
         stats.maxHp += extraHp;

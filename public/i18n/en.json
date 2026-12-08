@@ -9766,8 +9766,6 @@
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
                         "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
                         "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
-                        "attack-bonus": "A held item or vitamins add to the attacking stat: ×{{factor}} = {{value}}.",
-                        "defense-bonus": "A held item or vitamins add to the defending stat: ×{{factor}} = {{value}}.",
                         "move-rule": "The move's own rule: ×{{factor}} = {{value}}."
                     },
                     "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",

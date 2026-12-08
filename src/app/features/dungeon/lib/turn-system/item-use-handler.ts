@@ -1255,10 +1255,8 @@ export class ItemUseHandler {
                     target.stats.hp += effect.amount;
                 } else {
                     target.stats[effect.stat] += effect.amount;
-                    // The damage calc rebuilds stats from species+level and
-                    // only sees flat bonuses through combatBonuses — without
-                    // this, a vitamin drunk MID-RUN had no combat effect
-                    // until the next dungeon entry rebuilt the entity.
+                    // The damage calc reads the raised stat itself; the
+                    // record is what a host's level-capped rebuild keeps.
                     if (effect.stat !== 'speed') {
                         addCombatBonus(target.stats, effect.stat, effect.amount);
                     }

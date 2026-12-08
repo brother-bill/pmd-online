@@ -307,10 +307,14 @@ export interface EntityStats {
      * release knows what that body stored.
      */
     lastDamageTaken?: { physical?: number; special?: number; bide?: number };
-    /** Flat combat-stat bonuses from vitamins + held bands. The damage calc
-     *  rebuilds base stats from species+level, so raw entity.stats
-     *  mutations are invisible to it — these tracked amounts are threaded
-     *  into the calc explicitly (pmd-damage raw-stat channel). */
+    /**
+     * The flat bonuses from vitamins and held items that are already IN
+     * `atk` / `def` / `spAtk` / `spDef`, kept apart as a record. The damage
+     * calc does not read them (it reads the four stats themselves, since
+     * 2026-12-07); a floor host reads them to rebuild a teammate's body at a
+     * lower level (`applyCombatSheet`'s cap) without losing what was drunk
+     * and held.
+     */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */

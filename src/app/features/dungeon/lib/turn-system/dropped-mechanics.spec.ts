@@ -346,7 +346,7 @@ describe('the damage memory (stage 5)', () => {
     });
 });
 
-describe('raw-stat channel + stat-drop immunity (stage 6)', () => {
+describe('live battle stats + stat-drop immunity (stage 6)', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
     afterEach(() => resetGameplayRng());
 
@@ -357,49 +357,47 @@ describe('raw-stat channel + stat-drop immunity (stage 6)', () => {
         isTeamMember: true,
     } as const;
 
-    it('an attack-stat bonus (Power Band / Protein) raises physical damage', () => {
-        const plain = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base });
+    const machop = createEntityStats('Machop', 10);
+    const rattata = createEntityStats('Rattata', 10);
+
+    it('a higher live Attack (Power Band / Protein) raises physical damage', () => {
+        const plain = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base, attackerStats: machop });
         const banded = calculatePMDDamage('Machop', 'Rattata', 'Tackle', {
             ...base,
-            attackerCombatBonuses: { atk: 10 },
+            attackerStats: { ...machop, atk: machop.atk + 10 },
         });
         expect(banded.damage[1]).toBeGreaterThan(plain.damage[1]);
     });
 
-    it('a defense-stat bonus (Defense Scarf / Iron) reduces incoming physical damage', () => {
-        const plain = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base });
+    it('a higher live Defense (Defense Scarf / Iron) reduces incoming physical damage', () => {
+        const plain = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base, defenderStats: rattata });
         const guarded = calculatePMDDamage('Machop', 'Rattata', 'Tackle', {
             ...base,
-            defenderCombatBonuses: { def: 10 },
+            defenderStats: { ...rattata, def: rattata.def + 10 },
         });
         expect(guarded.damage[1]).toBeLessThan(plain.damage[1]);
     });
 
-    it('zero bonuses leave damage bit-identical (golden safety)', () => {
-        const plain = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base });
-        const zeroed = calculatePMDDamage('Machop', 'Rattata', 'Tackle', {
+    it('a side with no body rolls with the stats the game builds (IV 15), not the calc IV 31', () => {
+        const bare = calculatePMDDamage('Machop', 'Rattata', 'Tackle', { ...base });
+        const built = calculatePMDDamage('Machop', 'Rattata', 'Tackle', {
             ...base,
-            attackerCombatBonuses: { atk: 0 },
-            defenderCombatBonuses: { def: 0 },
+            attackerStats: machop,
+            defenderStats: rattata,
         });
-        expect(zeroed.damageRolls).toEqual(plain.damageRolls);
+        expect(built.damageRolls).toEqual(bare.damageRolls);
     });
 
-    it('a resolver duel with combatBonuses deals more damage than without', () => {
-        const plainDuel = duel('Machop', 'Rattata');
-        const [plain] = CombatResolver.resolve(
-            plainDuel.attacker,
-            { type: 'attack', moveName: 'Tackle' },
-            plainDuel.context,
-        );
-        const boostedDuel = duel('Machop', 'Rattata');
-        boostedDuel.attacker.stats.combatBonuses = { atk: 10 };
-        const [boosted] = CombatResolver.resolve(
-            boostedDuel.attacker,
-            { type: 'attack', moveName: 'Tackle' },
-            boostedDuel.context,
-        );
-        expect(boosted.damage).toBeGreaterThan(plain.damage);
+    it('a resolver duel reads the body: a raised Attack deals more, a bare combatBonuses record nothing', () => {
+        const strike = (edit: (attacker: DungeonEntity) => void) => {
+            const d = duel('Machop', 'Rattata');
+            edit(d.attacker);
+            return CombatResolver.resolve(d.attacker, { type: 'attack', moveName: 'Tackle' }, d.context)[0].damage;
+        };
+        const plain = strike(() => undefined);
+        expect(strike(a => { a.stats.atk += 10; })).toBeGreaterThan(plain);
+        // The record alone is not a stat: the calc no longer folds it in.
+        expect(strike(a => { a.stats.combatBonuses = { atk: 10 }; })).toBe(plain);
     });
 
     it('Keen Eye blocks opponent accuracy drops but not attack drops', () => {

@@ -77,6 +77,7 @@ export {
     createRosterStats,
     reformStats,
     createKecleonStats,
+    createOutlawStats,
     applyPermanentBoosts,
     getDefaultMoveset,
     getBossMoveset,

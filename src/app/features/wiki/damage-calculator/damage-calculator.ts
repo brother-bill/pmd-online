@@ -22,7 +22,7 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { scaledBossMaxHp, bossHpMultiplier } from '../../multiplayer/lib/run-entrants';
 import { abilityAbsorbs, abilityWondersGuard, activeAbilities, activeAbility, hasActiveAbility } from '../../dungeon/lib/turn-system/ability-engine';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
-import type { DungeonEntity, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
+import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
 import { screenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
@@ -178,11 +178,14 @@ export function heldStatItems(): { id: string; name: string }[] {
         .map(item => ({ id: item.id, name: item.name }));
 }
 
-function heldBonus(itemId: string): Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>> | undefined {
+/** A held item's bonus on a body's stats: the same four the dungeon adds when an item is held (`applyHeldBonuses`). */
+function holdItem(stats: EntityStats, itemId: string): void {
     const held = itemId ? getItemDef(itemId)?.held : undefined;
-    if (!held) return undefined;
-    // The same four the turn engine adds to `combatBonuses` when an item is given.
-    return { atk: held.atk ?? 0, def: held.def ?? 0, spAtk: held.spAtk ?? 0, spDef: held.spDef ?? 0 };
+    if (!held) return;
+    stats.atk += held.atk ?? 0;
+    stats.def += held.def ?? 0;
+    stats.spAtk += held.spAtk ?? 0;
+    stats.spDef += held.spDef ?? 0;
 }
 
 // ─── The matchup ───
@@ -190,6 +193,7 @@ function heldBonus(itemId: string): Partial<Record<'atk' | 'def' | 'spAtk' | 'sp
 /** A paper body: what the turn system's ability and screen checks read, nothing on a board. */
 function paperBody(id: string, who: CalcFighter, statuses: EntityStatus[], isPlayer: boolean): DungeonEntity {
     const stats = createEntityStats(who.species, who.level);
+    holdItem(stats, who.item);
     // One of the species' own two (Explorers of Sky's pair) is the body as a
     // dungeon builds it: both at once. Any other pick is that ability alone.
     if (who.ability && who.ability !== stats.ability && who.ability !== stats.secondAbility) {
@@ -305,8 +309,10 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,
-        attackerCombatBonuses: heldBonus(attacker.item),
-        defenderCombatBonuses: heldBonus(defender.item),
+        // The paper bodies' stats, the held item's bonus in them: the
+        // calc rolls with the body's own numbers, as in a dungeon.
+        attackerStats: attackerBody.stats,
+        defenderStats: defenderBody.stats,
         iqSkills: [],
         typeless: false,
     });

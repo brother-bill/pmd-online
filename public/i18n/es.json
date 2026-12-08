@@ -8001,8 +8001,6 @@
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
                         "attack-stage": "El nivel de la estadística de ataque: ×{{factor}} = {{value}}.",
                         "defense-stage": "El nivel de la estadística de defensa: ×{{factor}} = {{value}}.",
-                        "attack-bonus": "Un objeto equipado o las vitaminas suben la estadística de ataque: ×{{factor}} = {{value}}.",
-                        "defense-bonus": "Un objeto equipado o las vitaminas suben la estadística de defensa: ×{{factor}} = {{value}}.",
                         "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}."
                     },
                     "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
