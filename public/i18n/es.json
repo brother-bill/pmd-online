@@ -17444,6 +17444,7 @@
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
                 "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
+                "forme-changed": "¡{{name}} cambió a su {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",

@@ -68,6 +68,16 @@ export {
     megaFormeByStone,
 } from './pmd-mega';
 
+// Formes a move switches (Relic Song: Meloetta's Aria and Pirouette)
+export type { BattleForme, BattleFormeToggle } from './battle-formes';
+export {
+    battleFormeDisplayName,
+    entryFormeSpecies,
+    formeAfterMove,
+    isBattleFormeOf,
+    townFormeChoices,
+} from './battle-formes';
+
 // Ability effects (PMD-authentic descriptions + structured mechanics)
 export type { PMDAbilityEffect, PMDAbilityMechanic } from './pmd-ability-effects';
 export {

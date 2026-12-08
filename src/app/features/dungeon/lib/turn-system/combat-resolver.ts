@@ -7,6 +7,7 @@ import {
     calculatePMDDamage,
     counterEffect,
     explosionDamage,
+    formeAfterMove,
     getMoveMechanics,
     hpCostAmount,
     isLittleEffect,
@@ -838,6 +839,8 @@ export class CombatResolver {
             this.payAfterUse(attacker, mechanics.hpCost, false, context);
             // Volt Switch's trade does not wait on a hit: the move was used.
             if (mechanics.swapsBehind) this.switchWithTeammateBehind(attacker, action, context);
+            // Nor does Relic Song's forme change.
+            this.switchBattleForme(attacker, moveName, context);
             return [
                 {
                     hit: false,
@@ -946,6 +949,9 @@ export class CombatResolver {
         // Volt Switch (`swapsBehind`, move-rules/teammate-swap.ts): after
         // its hits, the user trades tiles with the teammate right behind it.
         if (mechanics.swapsBehind) this.switchWithTeammateBehind(attacker, action, context);
+
+        // Relic Song (`battle-formes.ts`): its user switches forme after it.
+        this.switchBattleForme(attacker, moveName, context);
 
         return results;
     }
@@ -1934,6 +1940,26 @@ export class CombatResolver {
         }
         if (!context.swapTeammates?.(attacker, mate)) return;
         context.addMessage('dungeon.log.combat.switched-places', { name: who(attacker), target: who(mate) });
+    }
+
+    /**
+     * Relic Song (main series, from Black and White): "If the user is
+     * Meloetta, it changes forme", Aria to Pirouette and back, each use.
+     * Hit or miss, and with nobody in range: the move was used, which is
+     * what the change follows. A user knocked out by its own move (Rough
+     * Skin, Destiny Bond) stays as it fell. Only a party-side body changes
+     * here (the leader, an ally); a wild or boss Meloetta stays in the
+     * forme it spawned in, because nothing redraws an enemy's sprite or
+     * keeps its forme yet (`changeForme` refuses it as well). Nothing is
+     * drawn, so the seeded stream keeps its shape.
+     */
+    private static switchBattleForme(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): void {
+        if (attacker.stats.hp <= 0 || isEnemy(attacker)) return;
+        const forme = formeAfterMove(
+            { species: attacker.speciesName, formeSpecies: attacker.formeSpecies },
+            moveName,
+        );
+        if (forme !== null) context.changeForme?.(attacker, forme);
     }
 
     /**

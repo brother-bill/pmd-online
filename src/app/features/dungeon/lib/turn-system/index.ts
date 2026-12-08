@@ -109,6 +109,7 @@ export { allyMoveSwitchKey, takesMoveSwitches } from './ally-move-switch';
 export type { MoveSwitchSubject } from './ally-move-switch';
 export {
     captureBoard,
+    carriedForme,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     repointPartyCarry,
