@@ -16,7 +16,7 @@ import { POKE_MONEY_ITEM_ID } from './item-registry';
  * them belongs in that table first; `buried-loot.config.spec.ts` holds the
  * line.
  *
- * Weights are relative (they sum to 202, so a weight of 2 is about 1%). A row's
+ * Weights are relative (they sum to 203, so a weight of 2 is about 1%). A row's
  * place in the table matters to `pickBuriedLoot`, so a reorder changes what
  * a given roll digs up: append rows, or accept that buried items under old
  * seeds change.
@@ -72,6 +72,11 @@ export const BURIED_LOOT_TABLE: readonly BuriedLootRow[] = [
     // no floor loot row, so a wall is the one place it comes from. Appended
     // (GENERATOR_VERSION 12), which re-rolled buried items under old seeds.
     { itemId: 'tunnel_wand', weight: 2 },
+    // The Golden Apple, about 0.5%, and only here (owner 2026-12-06: rare):
+    // eaten with a full belly it raises max belly by 50 for the run.
+    // Appended (GENERATOR_VERSION 13), which re-rolled buried items under
+    // old seeds.
+    { itemId: 'golden_apple', weight: 1 },
 ];
 
 /** The table's total weight. */

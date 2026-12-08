@@ -881,8 +881,8 @@ export class HubWorldScene extends DistrictScene {
      * boss, outlaw and escort of the floor just left — is still cached and
      * nothing of this visit is loaded yet.
      */
-    protected override onLeaderResolved(leaderDexId: string, leader?: PmdRosterEntry): void {
-        this.pokemonLoader.unloadAllExcept([leaderDexId]);
+    protected override onLeaderResolved(walkerDexId: string, _walker?: PmdRosterEntry, leader?: PmdRosterEntry): void {
+        this.pokemonLoader.unloadAllExcept([walkerDexId]);
 
         // Guild Register (doc 28): hub entry is the checkpoint where anything
         // the register missed catches up — queued mints/releases/field reports
@@ -4068,6 +4068,7 @@ export class HubWorldScene extends DistrictScene {
                 shopTheftValue: state.shopTheftValue,
                 lootedTiles: state.lootedTiles,
                 trapUses: state.trapUses,
+                maxBellyRaise: state.maxBellyRaise,
             });
         }
         await this.changeScene();
@@ -4629,6 +4630,7 @@ export class HubWorldScene extends DistrictScene {
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
             trapUses: state.trapUses,
+            maxBellyRaise: state.maxBellyRaise,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -4719,6 +4721,7 @@ export class HubWorldScene extends DistrictScene {
             lootedTiles: state.lootedTiles,
             trapUses: state.trapUses,
             restedBellyBonus: state.restedBellyBonus,
+            maxBellyRaise: state.maxBellyRaise,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(rescued ? { rescued: true } : {}),
         });

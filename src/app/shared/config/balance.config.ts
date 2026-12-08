@@ -3440,6 +3440,23 @@ export const BALANCE = {
      */
     energySaverBellyDrainScale: 0.75,
     /**
+     * Stamina Band, held by the leader: the drain above, halved (Explorers
+     * of Sky's "slows the Belly's decrease", owner 2026-12-06). Like Energy
+     * Saver and a hearty café meal it is a scale, and the engine takes the
+     * smallest of the three, never their product.
+     */
+    staminaBandBellyDrainScale: 0.5,
+    /**
+     * The highest a run's max belly can be raised by eating an apple with
+     * the belly full (`maxBellyRaise` on the apples' `heal-belly`, owner
+     * 2026-12-06), Explorers of Sky's ceiling of 200. The food raise fills
+     * the room between the run's other max belly (base, Survivalist, Well
+     * rested, a café meal) and this, and never lowers that other max.
+     * The Huge and Golden Apples restore this much, so either fills any
+     * belly there is.
+     */
+    maxBellyCeiling: 200,
+    /**
      * Belly a berry, seed or drink restores when it is eaten from the bag, on
      * top of its own effect (#5509, EoS parity). Explorers of Sky gives every
      * one of them "Fullness: +5" and the line "It also slightly fills the
@@ -6339,7 +6356,8 @@ export const BALANCE = {
      *    relay's `card` answer. The relay always answers one it reads, so a
      *    wait this long is a frame it dropped (its `card` bucket ran dry, 2/s
      *    burst 10) or a socket that died; either way, no card.
-     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`.
+     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`; also
+     *    the card's Report player POST (`PlayerReportService`, #5820).
      *  - `cacheMs`: one peer's card is reused this long, counted from when the
      *    token was ASKED for, so its token is still live for the card's
      *    friend action. Under `WORLD_CARD_TOKEN_TTL_S` (60 s) with the
@@ -7203,24 +7221,33 @@ export const BALANCE = {
      * Copies of each staple the green counter lists every day and on every
      * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
      * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter.
+     * without filling a bag from one counter. Two since the dec7 review
+     * (owner, 2026-12-06): every clear's delivery brings two more
+     * (`shopFoodRestock`).
      */
-    greenCounterStapleQty: 3,
+    greenCounterStapleQty: 2,
     /**
-     * The green counter's free food delivery after every dungeon clear
-     * (owner, 2026-12-04: keep the daily roll and the paid refresh, and add
-     * a free refresh of food only after a clear, "very minimal", and
-     * "sometimes it can be a bad hit too"). Read by `foodRestockStock`.
+     * The green counter's delivery after every dungeon clear (owner,
+     * 2026-12-04, reshaped in the dec7 review 2026-12-06: players still
+     * farmed Tiny Woods for PP items). Read by `foodRestockStock` and
+     * `foodRestockPriceFactor`.
      */
     shopFoodRestock: {
         /**
-         * Rows one delivery can bring, one entry per value of its size draw,
-         * so each entry is equally likely. The 0 is the bad hit: one clear in
-         * six brings nothing. The mean is a row and a half.
+         * What every delivery brings, in shelf order: always the same, so a
+         * clear is a known way to top up Apples, Oran Berries and an Elixir.
          */
-        sizes: [0, 1, 1, 2, 2, 3],
-        /** Copies of each row. One, so a delivery tops up a bag rather than fills it. */
-        qty: 1,
+        rows: [
+            { itemKey: 'apple_red', qty: 2 },
+            { itemKey: 'oran_berry', qty: 2 },
+            { itemKey: 'elixir', qty: 1 },
+        ] as readonly { readonly itemKey: string; readonly qty: number }[],
+        /**
+         * How much dearer each further delivery on the same game day is, as a
+         * share of the list price: the day's first at 1×, then 1.25×, 1.5×,
+         * 1.75×… The daily restock sets it back to 1×.
+         */
+        priceStep: 0.25,
     },
     /**
      * Buying back what you sold by mistake (ticket #5802; owner, dec7 review

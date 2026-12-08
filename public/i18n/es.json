@@ -1052,6 +1052,11 @@
                         "keyboard": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con una tecla de dirección te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
                         "gamepad": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con el stick o la cruceta te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
                         "touch": "Mantén pulsado el botón {{button}} de la pantalla para girar sin dar un paso: mirarás al enemigo más cercano, y deslizando el stick te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar."
+                    },
+                    "wait": {
+                        "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
                     }
                 },
                 "room": {
@@ -3004,7 +3009,11 @@
                 "favorite": "Favorito",
                 "favorite_hint": "Le da una estrella y lo pone primero en la caja",
                 "unfavorite": "Quitar de favoritos",
-                "unfavorite_hint": "Le quita la estrella"
+                "unfavorite_hint": "Le quita la estrella",
+                "town_look": "Aspecto en el pueblo",
+                "town_look_hint": "Luce como este Pokémon en el pueblo. En las mazmorras sigue tu líder",
+                "town_look_end": "Quitar aspecto en el pueblo",
+                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3114,7 +3123,8 @@
                 "open_slot": "Hueco libre del equipo ({{slot}})",
                 "join": ", ",
                 "homeless": "necesita un hogar en {{camp}}",
-                "favorite": "favorito"
+                "favorite": "favorito",
+                "town_look": "aspecto en el pueblo"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -3135,7 +3145,8 @@
                 "iq-group": "{{iq}} · Grupo {{group}}",
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
-                "footer-boss": "reclutado tras vencerlo como jefe"
+                "footer-boss": "reclutado tras vencerlo como jefe",
+                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder."
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -3157,7 +3168,9 @@
                 "named": "{{species}} ahora se llama {{name}}.",
                 "unnamed": "{{name}} vuelve a llamarse {{species}}.",
                 "favorite_on": "{{name}} ahora es favorito.",
-                "favorite_off": "{{name}} ya no es favorito."
+                "favorite_off": "{{name}} ya no es favorito.",
+                "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
+                "town_look_off": "En el pueblo vuelves a lucir como tu líder."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3173,7 +3186,10 @@
                 "yes": "Liberar",
                 "no": "Quedármelo"
             },
-            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella."
+            "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
+            "town_look": {
+                "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
+            }
         },
         "yard": {
             "dialog": {
@@ -5053,7 +5069,9 @@
                     "hit": "Acierto.",
                     "miss": "Fallo."
                 },
-                "hooked": "¡Enganchado! Mantenlo dentro de la franja verde hasta llenar el medidor."
+                "hooked": "¡Enganchado! Mantenlo dentro de la franja verde hasta llenar el medidor.",
+                "ticketCapReached": "Esta vez no hay boleto: Whiscash da {{cap}} al día por capturas, y ya tienes todos los de hoy. Mañana habrá más.",
+                "ticketCapHit": "Es el último boleto de hoy: Whiscash da {{cap}} al día por capturas. Mañana habrá más."
             },
             "junk": {
                 "pearl": "¡Una perla! Whiscash te la cambia por {{n}} Poké en el acto.",
@@ -5150,7 +5168,6 @@
                 "rods": "Cañas",
                 "rodsHelp": "Una caña mejor llega a zonas más profundas. Pescas con la mejor que hayas desbloqueado. La línea junto a cada caña bloqueada indica cómo conseguirla.",
                 "poolsHelp": "Al principio solo pican Pokémon sin evolucionar. Uno evolucionado pica cuando tu equipo ha superado una mazmorra tan profunda como la primera en la que vive. Los legendarios nunca pican.",
-                "prizesHelp": "Se compran con boletos del estanque: uno por cada captura que consigas.",
                 "lake": {
                     "loading": "Preparando el lago…",
                     "loadFailed": "No se pudo cargar el lago 3D. Cierra el estanque e inténtalo de nuevo.",
@@ -5205,7 +5222,8 @@
                     "log": "Registro",
                     "rods": "Cañas y premios"
                 },
-                "panelClose": "Cerrar"
+                "panelClose": "Cerrar",
+                "ticketsToday": "({{n}}/{{cap}} hoy)"
             }
         },
         "quickchat": {
@@ -5362,7 +5380,8 @@
                 "show": "Mostrar",
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
-            }
+            },
+            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -5805,7 +5824,14 @@
                 "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
                 "keepSaveIos": "En iPhone y iPad, Safari puede borrar el progreso tras 7 días sin visitar el juego. Iniciar sesión, o añadir el juego a tu pantalla de inicio, lo mantiene a salvo.",
                 "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
+                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min",
+                "helper": {
+                    "title": "Insignia de ayudante",
+                    "label": "Mostrar la insignia de ayudante",
+                    "on": "Sí",
+                    "off": "No",
+                    "hint": "Indica a los demás jugadores que te gusta ayudar a los nuevos: «Ayudante» aparece en tu tarjeta de jugador y junto a tu nombre en la lista de Zosma, para todos los que te ven. En el servidor de Discord, el rol de ayudante es la misma oferta."
+                }
             },
             "interface": {
                 "title": "Interfaz",
@@ -6643,8 +6669,9 @@
                 "done": "{{keeper}}: «¡Acaba de llegar género nuevo!»"
             },
             "food": {
-                "delivered": "{{keeper}}: «Llegó comida fresca después de tu última mazmorra: {{items}}.»",
-                "empty": "{{keeper}}: «No llegó comida fresca después de tu última mazmorra, amigo. ¡Más suerte la próxima!»",
+                "delivered": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}.»",
+                "deliveredMarkup": "{{keeper}}: «Llegó mercancía fresca después de tu última mazmorra: {{items}}. Es otra entrega de hoy, así que cuesta un {{percent}} % más. ¡Los precios bajan con la reposición de mañana!»",
+                "markup": "Un {{percent}} % más caro hasta la reposición de mañana",
                 "row": "Llegó después de tu última mazmorra"
             },
             "wardrobe": {
@@ -7058,8 +7085,8 @@
                 },
                 "ampharos": {
                     "greeting": {
-                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. El tablón de la pared izquierda guarda vuestro Diario del equipo. Leedlo, y luego id a mantener las cosas encendidas.",
-                        "2": "Un farol por cada nombre. Los que están escritos en ese tablón son los nombres que más os necesitan. Id a echar un vistazo.",
+                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. De los dos tablones de la pared del fondo, el de la IZQUIERDA guarda vuestro Diario del equipo. Acercaos a leerlo, y luego id a mantener las cosas encendidas.",
+                        "2": "Un farol por cada nombre. Cuando queráis volver a salir, bajad en línea recta por la parte delantera de la sala, pasado el empedrado, y estaréis otra vez en el Recinto del Gremio.",
                         "3": "Sentret dice que no debo gritar a los miembros bajo techo. No estoy gritando. Esta es mi VOZ DE INTERIOR."
                     }
                 }
@@ -9453,7 +9480,8 @@
                 "home": "en casa",
                 "mute": "Silenciar y ocultar",
                 "mute-aria": "Silenciar y ocultar a {{name}}",
-                "exploring": "explorando"
+                "exploring": "explorando",
+                "helper": "Ayudante"
             },
             "invite": {
                 "button": "Invitar",
@@ -16120,13 +16148,41 @@
                 "save-error": "No se pudo guardar ese aspecto, así que tu Pokémon sigue con el anterior. Inténtalo de nuevo.",
                 "title": "Tu aspecto"
             },
+            "report": {
+                "cancel": "Cancelar",
+                "hint": "Solo los operadores del gremio leen las denuncias, y a {{name}} no se le avisa.",
+                "open": "Denunciar",
+                "outcome": {
+                    "already-reported": "Ya denunciaste a {{name}} hoy.",
+                    "offline": "No se pudo contactar con el gremio. Revisa tu conexión e inténtalo de nuevo.",
+                    "player-gone": "No se pudo denunciar a {{name}}: ya no está aquí.",
+                    "rate-limited": "Demasiadas denuncias seguidas. Inténtalo de nuevo en un momento.",
+                    "report-limit": "Ya has enviado todas las denuncias que puedes hoy. Inténtalo de nuevo mañana.",
+                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al gremio.",
+                    "signed-out": "Inicia sesión para denunciar a un jugador.",
+                    "unavailable": "No se pudo enviar la denuncia ahora. Inténtalo de nuevo."
+                },
+                "reason": {
+                    "chat": "Algo que dijo",
+                    "cheating": "Trampas u objetos duplicados",
+                    "harassment": "Me sigue o hace spam",
+                    "name": "Su nombre",
+                    "other": "Otra cosa"
+                },
+                "reported": "Denunciado",
+                "reported-label": "Has denunciado a {{name}}",
+                "send": "Enviar denuncia",
+                "sending": "Enviando…",
+                "title": "Denunciar a {{name}}"
+            },
             "stat": {
                 "dungeons-cleared": "Mazmorras completadas",
                 "joined": "Desde",
                 "registered": "Pokémon registrados"
             },
             "stats": "Récords",
-            "team": "Equipo de rescate: {{team}}"
+            "team": "Equipo de rescate: {{team}}",
+            "helper": "Ayudante"
         },
         "tradeSummary": {
             "empty": {
@@ -16188,6 +16244,10 @@
                 "no-member": "Ese Pokémon ya no está en tu equipo.",
                 "missing": "Ya no queda {{item}} ahí.",
                 "unusable": "{{item}} no se puede usar aquí."
+            },
+            "mega": {
+                "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
+                "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
             }
         },
         "boss-reward": {
@@ -17245,8 +17305,8 @@
                 "nothing-to-spoil": "¡No hay nada en la bolsa que se pueda estropear!",
                 "nothing-to-stick": "¡No hay nada en la bolsa que se pueda pegar!",
                 "grimy": "¡{{item}} se convirtió en Comida Mugrienta!",
-                "sticky-bag": "¡{{item}} quedó pegajoso!",
-                "sticky-held": "¡{{item}} se quedó pegado a {{name}}!",
+                "sticky-bag": "¡{{item}} quedó pegajoso! Un objeto pegajoso no se puede usar, dar ni soltar hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
+                "sticky-held": "¡{{item}} se quedó pegado a {{name}}! No se despegará hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
                 "nothing-to-seal": "¡A {{name}} no le queda nada que sellar!",
                 "sealed": "¡{{move}} de {{name}} quedó sellado!",
                 "no-pp-to-lose": "¡{{name}} no tenía PP que perder!",
@@ -17408,6 +17468,7 @@
                 "catch-bag-full": "¡La bolsa está llena ({{used}}/{{max}})! {{item}} cayó al suelo.",
                 "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
                 "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
+                "max-belly-raised": "¡La barriga máxima subió en {{amount}}!",
                 "belly-side": "La barriga se llenó en {{amount}}.",
                 "pp-all": "¡{{name}} se bebió {{item}}! ¡Recuperó todos los PP!",
                 "pp-one": "¡{{name}} se bebió {{item}}! Se restauraron los PP de {{move}}.",
@@ -17444,9 +17505,9 @@
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
                 "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
-                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
+                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega.",
                 "not-held": "¡No tienes ese objeto!",
-                "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
+                "stuck-held": "¡{{item}} está pegado a {{name}}! Un Orbe Limpieza o salir de la mazmorra lo despega.",
                 "traded-held": "¡{{name}} cambió {{returned}} por {{item}}!",
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
@@ -17456,7 +17517,8 @@
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
                 "tunnel-one": "¡Se abrió un túnel a través de 1 muro!",
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
-                "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar."
+                "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
+                "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}."
             },
             "status": {
                 "poison": {
@@ -17738,7 +17800,7 @@
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
-                "sticky": "¡{{item}} está pegado a tu bolsa!"
+                "sticky": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega."
             },
             "belly": {
                 "very-hungry": "Tienes muchísima hambre...",

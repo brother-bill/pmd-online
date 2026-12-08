@@ -18,7 +18,11 @@
  * refuses is a manifest that has drifted from the packs (a translation
  * added without recording it, a key removed without dropping its record),
  * and a pack that does not round-trip byte for byte through
- * `serializePack`, which is what the api-time submit path writes.
+ * `serializePack`, which is what the api-time submit path writes. `--check`
+ * and every mode that writes also refuse a key written twice in one object
+ * of a pack or the manifest (`duplicateKeys`; `--report` lists it): a merge
+ * GitHub made without the `json-keys` driver can leave one, and only a
+ * person can say which value stays.
  *
  * The manifest is a sibling of `public/`, not inside it, so it is never
  * shipped as a site asset.
@@ -91,7 +95,91 @@ export interface Reconciled {
     stateMissing: boolean;
     /** Locales whose pack file is not byte for byte `serializePack` of itself. */
     packDrift: string[];
+    /** Keys written twice in one object of a pack or the manifest; --check and every write refuse these. */
+    duplicates: DuplicateKey[];
 }
+
+/** One key written more than once in the same object of one file. */
+export interface DuplicateKey {
+    /** The file, relative to the app root. */
+    file: string;
+    /** The key's path from the top of the file, dot-joined (`menu.start`, `keys.menu.start`). */
+    path: string;
+    /** 1-based line of every occurrence, in file order. */
+    lines: number[];
+}
+
+/**
+ * Every key that appears more than once in the same object of `text`, in
+ * the order of its first occurrence.
+ *
+ * WHY. These files merge by key (the `json-keys` driver in `.gitattributes`),
+ * but GitHub's own merge ignores a driver, and a line merge of two branches
+ * that each moved or re-added a key can leave it in two places. `JSON.parse`
+ * then keeps the LAST value at the FIRST place without a word, and a
+ * rewrite through `serializePack` would make that silent choice permanent.
+ * Which value is right is a person's call, so the script names both lines
+ * and writes nothing.
+ *
+ * A scanner, not a parser: it assumes JSON (the caller parses the same text
+ * with `JSON.parse`, which is what rejects anything malformed).
+ */
+export function duplicateKeys(text: string, file: string): DuplicateKey[] {
+    interface Frame {
+        path: string[];
+        /** Objects: every key so far with its lines. Arrays: null. */
+        seen: Map<string, number[]> | null;
+        /** Objects: the next string is a key. */
+        expectKey: boolean;
+        /** Objects: the last key read. Arrays: the current index. */
+        at: string;
+    }
+    const stack: Frame[] = [];
+    const found: DuplicateKey[] = [];
+    let line = 1;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const top = stack.at(-1);
+        if (c === '\n') {
+            line++;
+        } else if (c === '"') {
+            const start = i;
+            for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === '\\') i++;
+            if (top?.seen && top.expectKey) {
+                const key = JSON.parse(text.slice(start, i + 1)) as string;
+                const lines = top.seen.get(key);
+                if (lines) lines.push(line);
+                else top.seen.set(key, [line]);
+                top.expectKey = false;
+                top.at = key;
+            }
+        } else if (c === '{' || c === '[') {
+            stack.push({
+                path: top ? [...top.path, top.at] : [],
+                seen: c === '{' ? new Map() : null,
+                expectKey: c === '{',
+                at: '0',
+            });
+        } else if (c === '}' || c === ']') {
+            const frame = stack.pop();
+            if (!frame?.seen) continue;
+            for (const [key, lines] of frame.seen) {
+                if (lines.length > 1) found.push({ file, path: [...frame.path, key].join('.'), lines });
+            }
+        } else if (c === ',' && top) {
+            if (top.seen) top.expectKey = true;
+            else top.at = String(Number(top.at) + 1);
+        }
+    }
+    return found.sort((a, b) => a.lines[0] - b.lines[0]);
+}
+
+function describeDuplicate(dup: DuplicateKey): string {
+    return `${dup.file}:${dup.lines[0]}: ${dup.path} is written ${dup.lines.length} times (lines ${dup.lines.join(', ')})`;
+}
+
+const DUPLICATE_ADVICE =
+    'The same key twice is a merge left unresolved: keep one value for each by hand, then run `pnpm run i18n:state`.';
 
 function packPath(root: string, locale: string): string {
     return join(root, PACKS_DIR, `${locale}.json`);
@@ -146,6 +234,10 @@ export async function reconcile(root: string): Promise<Reconciled> {
         stateDrift: existing === null || serializeState(state) !== existing.text,
         stateMissing: existing === null,
         packDrift: Object.keys(packs).filter(locale => serializePack(packs[locale]) !== texts[locale]),
+        duplicates: [
+            ...Object.keys(texts).flatMap(locale => duplicateKeys(texts[locale], `${PACKS_DIR}/${locale}.json`)),
+            ...(existing ? duplicateKeys(existing.text, STATE_FILE) : []),
+        ],
     };
 }
 
@@ -184,8 +276,15 @@ export async function localeReport(
     return out;
 }
 
+/** A write would keep whichever value `JSON.parse` kept; stop before it does. */
+function refuseDuplicates(r: Reconciled): void {
+    if (r.duplicates.length === 0) return;
+    throw new Error([...r.duplicates.map(describeDuplicate), DUPLICATE_ADVICE].join('\n'));
+}
+
 async function modeWrite(io: Io): Promise<number> {
     const r = await reconcile(io.root);
+    refuseDuplicates(r);
     for (const change of r.changes) io.log(describeChange(change));
     if (r.stateDrift) {
         writeState(io.root, r.state);
@@ -202,6 +301,14 @@ async function modeWrite(io: Io): Promise<number> {
 
 async function modeCheck(io: Io): Promise<number> {
     const r = await reconcile(io.root);
+    if (r.duplicates.length > 0) {
+        // Everything else --check could say follows from the duplicate
+        // (the parse dropped a value), and its advice, a rewrite, is the
+        // one thing not to do yet.
+        for (const dup of r.duplicates) io.log(describeDuplicate(dup));
+        io.log(DUPLICATE_ADVICE);
+        return 1;
+    }
     const problems: string[] = [];
     if (r.stateMissing) {
         problems.push(`${STATE_FILE} does not exist`);
@@ -229,6 +336,7 @@ async function modeCheck(io: Io): Promise<number> {
 
 async function modeReport(io: Io, verbose: boolean): Promise<number> {
     const r = await reconcile(io.root);
+    for (const dup of r.duplicates) io.log(describeDuplicate(dup));
     if (r.stateMissing) io.log(`${STATE_FILE} does not exist; counts below are against a fresh manifest`);
     else if (r.changes.length > 0) {
         io.log(`${STATE_FILE} is not reconciled (${r.changes.length} pending change(s); run pnpm run i18n:state)`);
@@ -257,6 +365,7 @@ function requireLocale(state: TranslationState, locale: string | undefined): str
 
 async function modeMark(io: Io, locale: string, keys: readonly string[]): Promise<number> {
     const r = await reconcile(io.root);
+    refuseDuplicates(r);
     const en = r.flat[TRANSLATION_SOURCE_LOCALE];
     const own = r.flat[locale] as Record<string, string | undefined>;
     for (const key of keys) {
@@ -273,6 +382,7 @@ async function modeMark(io: Io, locale: string, keys: readonly string[]): Promis
 
 async function modeMarkAll(io: Io, locale: string): Promise<number> {
     const r = await reconcile(io.root);
+    refuseDuplicates(r);
     const { stale } = await localeReport(r, locale);
     const state = await markCaughtUp(r.state, locale, stale, r.packs[TRANSLATION_SOURCE_LOCALE]);
     writeState(io.root, state);

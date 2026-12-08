@@ -135,7 +135,7 @@ describe('BALANCE.eatenItemBelly: the side refill', () => {
         expect(describeItem('oran_berry')).toBe(`Restores 100 HP. ${sentence} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`);
         expect(describeItem('sleep_seed')).toContain(sentence);
         expect(describeItem('max_elixir')).toBe(`Restores all PP for every move. ${sentence}`);
-        expect(describeItem('apple_red')).toBe('Restores 50 belly.');
+        expect(describeItem('apple_red')).toBe('Restores 50 belly. Eaten with a full belly, it raises max belly by 5 for the rest of the expedition (up to 200).');
         expect(describeItem('dream_juice')).not.toContain(sentence);
         expect(describeItem('reviver_seed')).not.toContain(sentence);
     });

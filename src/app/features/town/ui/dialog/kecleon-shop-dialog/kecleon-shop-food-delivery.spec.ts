@@ -11,36 +11,26 @@ import { ProgressService } from '../../../../../core/services/progress/progress.
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
-import { dailyShopStock, foodRestockStock } from '../../../../../shared/config/shops/shop.config';
-import { foodRestockSeed, type FoodRestockRecord } from '../../../../../shared/lib/records/food-restock';
+import { SHOP_PRICING, dailyShopStock, foodRestockStock } from '../../../../../shared/config/shops/shop.config';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import type { FoodRestockRecord } from '../../../../../shared/lib/records/food-restock';
 
 /**
- * The green counter's food delivery after a dungeon clear (owner
- * 2026-12-04): the day's roll stays as it was, and the delivery's wares sit
- * after it. Driven through the REAL dialog on a save whose town records
- * outlive one opening.
+ * The green counter's delivery after a dungeon clear (owner 2026-12-04;
+ * 2026-12-06, dec7 review: 2 Apples, 2 Oran Berries and 1 Elixir a clear,
+ * +25% for each further delivery that day): the day's roll stays as it was,
+ * a ware on both shelves is one cell, and the rest of the delivery sits
+ * after the roll. Driven through the REAL dialog on a save whose town
+ * records outlive one opening.
  */
-describe('KecleonShopDialogComponent — the food delivery after a clear', () => {
+describe('KecleonShopDialogComponent — the delivery after a clear', () => {
     const DAY = '2026-12-04';
     const dayStock = dailyShopStock(DAY, 0, 'items', 0);
     const onShelf = new Set(dayStock.map(row => row.itemKey));
-    const record = (run: number): FoodRestockRecord => ({ restock: 1, run, sold: {}, told: false });
-
-    /** A clear whose delivery brought something, none of it on the day's shelf. Searched for, so a roll change cannot make the test vacuous. */
-    const FULL = (() => {
-        for (let run = 1; run < 5000; run++) {
-            const delivery = foodRestockStock(foodRestockSeed(record(run)));
-            if (delivery.length >= 2 && delivery.every(row => !onShelf.has(row.itemKey))) return { run, delivery };
-        }
-        throw new Error('no delivery of two wares off the day shelf in 5000 runs');
-    })();
-    /** A clear whose delivery brought nothing: the bad hit. */
-    const EMPTY_RUN = (() => {
-        for (let run = 1; run < 5000; run++) {
-            if (foodRestockStock(foodRestockSeed(record(run))).length === 0) return run;
-        }
-        throw new Error('no empty delivery in 5000 runs');
-    })();
+    const delivery = foodRestockStock();
+    const offShelf = delivery.filter(row => !onShelf.has(row.itemKey));
+    const record = (run: number): FoodRestockRecord => ({ restock: 1, run, sold: {}, told: false, day: DAY, ofDay: 1 });
+    const RUN = 77;
 
     class CounterSave {
         money = 10_000;
@@ -118,69 +108,117 @@ describe('KecleonShopDialogComponent — the food delivery after a clear', () =>
         save.town = { ...save.town, shopRefreshes: { dateUtc: '', counts: {}, food: { ...record(run), ...extra } } };
     }
 
-    it('shows no delivery and says nothing of one before the first clear', async () => {
-        const el = await open();
-        expect(labels(el).length).toBe(dayStock.length);
-        expect(labels(el).some(label => label.includes('story.shop.food.row'))).toBe(false);
-        expect(notice(el)).not.toContain('story.shop.food');
-    });
-
-    it("puts the delivery after the day's roll, says so in each cell, and announces it once", async () => {
-        deliver(FULL.run);
-        let el = await open();
-        expect(labels(el).length).toBe(dayStock.length + FULL.delivery.length);
-        for (const row of FULL.delivery) {
-            const label = labelFor(el, row.itemKey)!;
-            expect(label, row.itemKey).toContain('story.shop.food.row');
-            expect(label).toContain('"count":1');
-        }
-        for (const row of dayStock) expect(labelFor(el, row.itemKey)).not.toContain('story.shop.food.row');
-        expect(notice(el)).toContain('story.shop.food.delivered');
-        expect(save.town.shopRefreshes!.food!.told).toBe(true);
-
-        el = await open();
-        expect(notice(el)).not.toContain('story.shop.food');
-    });
-
-    it('books a bought ware in the delivery ledger, not the day ledger, and it stays sold', async () => {
-        deliver(FULL.run, { told: true });
-        let el = await open();
-        const ware = FULL.delivery[0];
+    async function buy(el: HTMLElement, itemKey: string): Promise<void> {
+        const name = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
         const cell = [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].find(b =>
-            b.getAttribute('aria-label')!.startsWith(`${ware.name}, `),
+            b.getAttribute('aria-label')!.startsWith(`${name}, `),
         )!;
         cell.click();
         fixture.detectChanges();
         await fixture.whenStable();
         el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
         await settle();
+    }
+
+    it('is the delivery the owner set, the Apple on the day shelf and the Elixir off it', () => {
+        expect(delivery.map(row => [row.itemKey, row.qty])).toEqual([
+            ['apple_red', 2],
+            ['oran_berry', 2],
+            ['elixir', 1],
+        ]);
+        expect(onShelf.has('apple_red')).toBe(true);
+        expect(offShelf.some(row => row.itemKey === 'elixir')).toBe(true);
+    });
+
+    it('shows no delivery and says nothing of one before the first clear', async () => {
+        const el = await open();
+        expect(labels(el).length).toBe(dayStock.length);
+        expect(labels(el).some(label => label.includes('story.shop.food.row'))).toBe(false);
+        expect(labelFor(el, 'apple_red')).toContain(`"count":${BALANCE.greenCounterStapleQty}`);
+        expect(notice(el)).not.toContain('story.shop.food');
+    });
+
+    it("puts the delivery on the shelf, one cell a ware, says so in each cell, and announces it once", async () => {
+        deliver(RUN);
+        let el = await open();
+        expect(labels(el).length).toBe(dayStock.length + offShelf.length);
+        for (const row of delivery) {
+            const label = labelFor(el, row.itemKey)!;
+            const day = dayStock.find(d => d.itemKey === row.itemKey)?.qty ?? 0;
+            expect(label, row.itemKey).toContain('story.shop.food.row');
+            expect(label, row.itemKey).toContain(`"count":${day + row.qty}`);
+            expect(label, row.itemKey).not.toContain('story.shop.food.markup');
+        }
+        for (const row of dayStock) {
+            if (delivery.some(d => d.itemKey === row.itemKey)) continue;
+            expect(labelFor(el, row.itemKey)).not.toContain('story.shop.food.row');
+        }
+        expect(notice(el)).toContain('story.shop.food.delivered');
+        expect(notice(el)).not.toContain('deliveredMarkup');
+        expect(save.town.shopRefreshes!.food!.told).toBe(true);
+
+        el = await open();
+        expect(notice(el)).not.toContain('story.shop.food');
+    });
+
+    it('books a ware only the delivery has in the delivery ledger, not the day ledger, and it stays sold', async () => {
+        deliver(RUN, { told: true });
+        let el = await open();
+        const ware = offShelf[0];
+        await buy(el, ware.itemKey);
 
         expect(save.money).toBe(10_000 - ware.buyPrice);
         expect(save.town.shopRefreshes!.food!.sold).toEqual({ [ware.itemKey]: 1 });
         expect(save.town.shopSales).toBeUndefined();
 
         el = await open();
-        expect(labelFor(el, ware.itemKey)).toContain('"count":0');
-        expect(labelFor(el, ware.itemKey)).toContain('story.shop.grid.soldOut');
+        const left = ware.qty - 1;
+        expect(labelFor(el, ware.itemKey)).toContain(`"count":${left}`);
+        if (left === 0) expect(labelFor(el, ware.itemKey)).toContain('story.shop.grid.soldOut');
     });
 
-    it('says so when the delivery brought nothing (the bad hit)', async () => {
-        deliver(EMPTY_RUN);
+    it("sells the day's Apples first at the day's price, then the delivery's at its own", async () => {
+        // The second delivery today: 25% over list.
+        deliver(RUN, { told: true, ofDay: 2 });
         const el = await open();
-        expect(labels(el).length).toBe(dayStock.length);
-        expect(notice(el)).toContain('story.shop.food.empty');
+        const list = dayStock.find(row => row.itemKey === 'apple_red')!.buyPrice;
+        const dearer = foodRestockStock(1.25).find(row => row.itemKey === 'apple_red')!.buyPrice;
+        expect(dearer).toBeGreaterThan(list);
+        expect(labelFor(el, 'apple_red')).not.toContain('story.shop.food.markup');
+
+        for (let i = 0; i < BALANCE.greenCounterStapleQty; i++) await buy(el, 'apple_red');
+        expect(save.money).toBe(10_000 - list * BALANCE.greenCounterStapleQty);
+        expect(save.town.shopRefreshes!.food!.sold).toEqual({});
+        expect(labelFor(el, 'apple_red')).toContain('story.shop.food.markup');
+
+        await buy(el, 'apple_red');
+        expect(save.money).toBe(10_000 - list * BALANCE.greenCounterStapleQty - dearer);
+        expect(save.town.shopRefreshes!.food!.sold).toEqual({ apple_red: 1 });
+    });
+
+    it("prices a further delivery that day 25% up, says why, and is back at list price the next day", async () => {
+        deliver(RUN, { ofDay: 3 });
+        let el = await open();
+        const elixir = SHOP_PRICING['elixir'].buyPrice;
+        expect(labelFor(el, 'elixir')).toContain(`${Math.round(elixir * 1.5)}`);
+        expect(labelFor(el, 'elixir')).toContain('story.shop.food.markup');
+        expect(notice(el)).toContain('story.shop.food.deliveredMarkup');
+        expect(notice(el)).toContain('"percent":50');
+
+        deliver(RUN, { ofDay: 3, day: '2026-12-03', told: true });
+        el = await open();
+        expect(labelFor(el, 'elixir')).toContain(`"price":${elixir}`);
+        expect(labelFor(el, 'elixir')).not.toContain('story.shop.food.markup');
     });
 
     it('keeps the delivery through a paid refresh of the day roll', async () => {
-        deliver(FULL.run, { told: true });
+        deliver(RUN, { told: true });
         const el = await open();
         el.querySelector<HTMLButtonElement>('.refresh')!.click();
         await settle();
         expect(save.town.shopRefreshes!.counts.items).toBe(1);
-        expect(save.town.shopRefreshes!.food).toEqual({ ...record(FULL.run), told: true });
-        const refreshed = new Set(dailyShopStock(DAY, 0, 'items', 1).map(row => row.itemKey));
-        for (const row of FULL.delivery) {
-            if (refreshed.has(row.itemKey)) continue;
+        expect(save.town.shopRefreshes!.food).toEqual({ ...record(RUN), told: true });
+        for (const row of delivery) {
             expect(labelFor(el, row.itemKey), row.itemKey).toContain('story.shop.food.row');
         }
     });

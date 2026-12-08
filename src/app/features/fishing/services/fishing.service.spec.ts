@@ -17,6 +17,8 @@ import { StoryStateService } from '../../story/services/story-state.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
+import { gameDayKey } from '@singularity/pmd-contracts';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
 /** Reach the private landing-resolution seam directly — the lake machine
  *  phases are specced in fishing-machine-3d.spec.ts; this file pins SAVE
@@ -151,6 +153,38 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(savedRecord?.bySpecies['Magikarp']?.best).toBe(95);
         expect(savedRecord?.tickets).toBe(BALANCE.fishTicketsPerCatch);
         expect(service.messages()).toContain('story.fishing.msg.landed');
+    });
+
+    describe('the daily ticket cap, said out loud (Discord, 2026-12-06)', () => {
+        const capped = (ticketsToday: number): PmdFishingRecord => ({
+            ...emptyFishingRecord(),
+            ticketDayKey: gameDayKey(TestBed.inject(ServerClock).now()),
+            ticketsToday,
+        });
+
+        it('says nothing of it on a catch well under the cap', async () => {
+            await seams.resolvePokemon(pokemonCatch());
+            expect(service.messages()).toContain('story.fishing.msg.tickets');
+            expect(service.messages()).not.toContain('story.fishing.msg.ticketCapHit');
+            expect(service.messages()).not.toContain('story.fishing.msg.ticketCapReached');
+        });
+
+        it('says so on the catch that reaches it', async () => {
+            fishingRecord = capped(BALANCE.fishTicketCapPerDay - BALANCE.fishTicketsPerCatch);
+            await seams.resolvePokemon(pokemonCatch());
+            expect(savedRecord?.ticketsToday).toBe(BALANCE.fishTicketCapPerDay);
+            expect(service.messages()).toContain('story.fishing.msg.tickets');
+            expect(service.messages()).toContain('story.fishing.msg.ticketCapHit');
+            expect(service.messages()).not.toContain('story.fishing.msg.ticketCapReached');
+        });
+
+        it('says why a catch past it paid no ticket', async () => {
+            fishingRecord = capped(BALANCE.fishTicketCapPerDay);
+            await seams.resolvePokemon(pokemonCatch());
+            expect(savedRecord?.tickets).toBe(0);
+            expect(service.messages()).not.toContain('story.fishing.msg.tickets');
+            expect(service.messages()).toContain('story.fishing.msg.ticketCapReached');
+        });
     });
 
     it('a catch never lands above the leader (owner, 2026-12-06)', async () => {

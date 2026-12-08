@@ -22,7 +22,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * Each row says where they are — a town room, "away — Tiny Woods", "away
  * (Friend Area)" or a region for a known zone, or "at home" — with their party tag (colour AND a shape and letter, never colour
- * alone), "Your party" for our own party (through `wid`, so a tag collision
+ * alone), "Helper" for a player wearing the opt-in Helper badge (#5812), "Your party" for our own party (through `wid`, so a tag collision
  * cannot make a stranger look like a teammate), and a Mute & hide toggle on
  * every stranger. Muting reuses the chat mute list, keyed on the name we see,
  * and the town hides a muted pseudonym's ghost too. Every stranger who is
@@ -59,6 +59,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 <span class="tag-shape" aria-hidden="true" [style.color]="tag.colour">{{ tag.shape }}</span>
                                 {{ t('story.zosma.roster.tag', { letter: tag.letter }) }}
                             </span>
+                            }
+                            @if (row.helper) {
+                            <!-- The opt-in Helper badge (#5812), in words. -->
+                            <span class="helper">{{ t('story.zosma.roster.helper') }}</span>
                             }
                             @if (row.isSelf) {
                             <span class="marker">{{ t('story.zosma.roster.you') }}</span>
@@ -189,6 +193,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .marker {
                 font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.85;
+            }
+
+            /* The Helper badge: the tag's pill, in the info accent. */
+            .helper {
+                padding: 0 4px;
+                border: 1px solid var(--pmd-info);
+                border-radius: 3px;
+                color: var(--pmd-info);
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .where {

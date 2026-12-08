@@ -1140,9 +1140,11 @@ describe('Settings private sign-in methods', () => {
             if (node.matches('h2')) before.push(node.textContent!.trim());
         }
         expect(before[0]).toBe('transfer.settings.title');
-        // …and Discord straight after it, then the save slots: the Account tab's end.
+        // …and Discord straight after it, then the Helper badge (#5812, the
+        // Discord Helper role's game half), then the save slots: the Account tab's end.
         expect(row.nextElementSibling?.tagName).toBe('APP-DISCORD-LINK-ROW');
-        expect(row.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-SAVE-SLOTS-SECTION');
+        expect(row.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-HELPER-BADGE-ROW');
+        expect(row.nextElementSibling?.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-SAVE-SLOTS-SECTION');
     });
 
     it('does not schedule focus or unlink after Settings closes during confirmation', async () => {

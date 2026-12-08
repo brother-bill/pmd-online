@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { DEFAULT_PMD_STAT_STAGES, statStageMultiplier } from '../../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, statStageMultiplier, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { StatusPanelDialogComponent } from './status-panel-dialog.component';
 import type { StatusPanelData } from './status-panel-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
@@ -211,4 +211,30 @@ describe('the Status panel', () => {
             fixture.destroy();
         }
     });
+
+    /**
+     * Discord, 2026-12-04: the panel showed only the IQ skills that move a
+     * stat (two rows under Modifiers), and the full list lived at Chansey's
+     * desk. The panel opened from a floor (a `DungeonEntity` carries `iq` and
+     * `iqGroup`) lists EVERY unlocked skill, the same list the desk shows.
+     */
+    it('lists every IQ skill the Pokémon has unlocked, not only the stat ones', () => {
+        const iq = 400;
+        const group = 'A';
+        const unlocked = unlockedIqSkills(iq, group);
+        expect(unlocked.length).toBeGreaterThan(2);
+        const { fixture } = render({
+            ...LEADER,
+            subject: { ...LEADER.subject, stats: { ...LEADER.subject.stats, iq, iqGroup: group } },
+        });
+        try {
+            const section = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="status-iq-skills"]');
+            expect(section).not.toBeNull();
+            const rows = [...section!.querySelectorAll('li')].map(li => li.querySelector('.row-name')?.textContent?.trim());
+            expect(rows).toEqual(unlocked.map(skill => skill.name));
+        } finally {
+            fixture.destroy();
+        }
+    });
 });
+

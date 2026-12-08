@@ -1350,7 +1350,9 @@ export class ClubScene extends BaseScene {
      */
     private async buildPlayer(): Promise<void> {
         const visit = this.clubVisitId;
-        const leader = await this.save.getLeader();
+        // The Stadium is town: the body is the Town look (the leader unless
+        // one was picked at Chansey), and so is the wardrobe it wears.
+        const leader = (await this.save.getTownLook()).look;
         if (!this.visitActive(visit)) return;
 
         // Before the sheet, not after it: the wardrobe is a local profile read

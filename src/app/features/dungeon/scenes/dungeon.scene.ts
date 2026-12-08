@@ -12,7 +12,7 @@ import {
     tutorialFloorProperties,
     type TutorialFloorPlan,
 } from '../lib/tutorial/tutorial-floor';
-import { TutorialCoach, tipFocus, tutorialTipLine } from '../lib/tutorial/tutorial-coach';
+import { TutorialCoach, tipFocus, tutorialTipLine, type TipSprintBinding } from '../lib/tutorial/tutorial-coach';
 import type { TipFocus, TutorialSnapshot } from '../lib/tutorial/tutorial-coach';
 import { spotBody, TutorialTipStaging } from './tutorial-tip-staging';
 import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
@@ -381,6 +381,7 @@ import { HeldInputService } from '../../../core/services/input/held-input.servic
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -3281,6 +3282,9 @@ export class DungeonScene extends BaseScene {
                     resume.shopHostile ?? false,
                     resume.shopTheftValue ?? 0,
                 );
+                // The apples' max-belly raise is the run's, so it comes back
+                // before the floor's `setMaxBelly` clamps the saved belly.
+                this.dungeonTurnStore.restoreMaxBellyRaise(resume.maxBellyRaise ?? 0);
                 // The floor's clock is part of the floor, so a resume picks
                 // it back up where the park left it (doc 30 §1.3) — resting
                 // at turn 990 and coming back to a fresh 1000 would make the
@@ -3586,6 +3590,8 @@ export class DungeonScene extends BaseScene {
         // Belly is per client and no wire carries it: in a party run the
         // rested bonus is this player's own (doc 58 §4.2)
         this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
+        // …and so is the max belly the run's apples raised (owner 2026-12-06)
+        this.turnEngine.setMaxBellyRaise(this.dungeonTurnStore.maxBellyRaise());
         this.fillRestedBelly = false;
         if (this.fillRescuedBelly) this.turnEngine.fillBellyOnFloorEntry();
         this.fillRescuedBelly = false;
@@ -7633,7 +7639,14 @@ export class DungeonScene extends BaseScene {
                 if (!live()) return;
             }
             // The device is read as the line opens, so it names what is in the player's hands now.
-            const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily());
+            // The wait tip names the player's own Sprint binding, remapped or
+            // not; no other tip reads it.
+            const { key, params } = tutorialTipLine(
+                tip,
+                this.inputDevice.device(),
+                this.inputDevice.padFamily(),
+                tip === 'wait' ? this.sprintBindingForTip() : {},
+            );
             const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
@@ -11449,6 +11462,7 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
             // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
             ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
@@ -11592,6 +11606,7 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
             // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
             ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
@@ -11699,6 +11714,7 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
             // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
             ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
@@ -11862,6 +11878,15 @@ export class DungeonScene extends BaseScene {
         return animationsForMoves(
             this.carryOver?.moves ?? this.playerAdapter?.moves ?? this.leaderEntry?.moves,
         );
+    }
+
+    /** The player's Sprint binding as the tutorial's wait tip names it (`TipSprintBinding`). */
+    private sprintBindingForTip(): TipSprintBinding {
+        const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
+        return {
+            key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
+            button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
+        };
     }
 
     /**

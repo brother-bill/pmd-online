@@ -7,6 +7,7 @@ vi.mock('phaser', async () =>
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * Well rested in the engine (doc 58 §4.2, item 5): the floor-entry belly
@@ -137,5 +138,38 @@ describe('A rescued run at floor entry (player reports, 2026-12-03)', () => {
             engine.fillBellyOnFloorEntry();
         });
         expect(await floor.run()).toEqual({ belly: 130, maxBelly: 130 });
+    });
+});
+
+describe('the apples\' max-belly raise at floor entry (owner 2026-12-06)', () => {
+    it('a later floor keeps the run\'s raise on top of the plain 100, without refilling', async () => {
+        const floor = enterFloor(90, engine => engine.setMaxBellyRaise(15));
+        expect(await floor.run()).toEqual({ belly: 90, maxBelly: 115 });
+        expect(floor.store.restoreBelly).not.toHaveBeenCalled();
+    });
+
+    it('a resume keeps a saved belly above 100 under the raised max', async () => {
+        const floor = enterFloor(112, engine => engine.setMaxBellyRaise(15));
+        expect(await floor.run()).toEqual({ belly: 112, maxBelly: 115 });
+    });
+
+    it('stacks on Well rested and a café meal, and stops at BALANCE.maxBellyCeiling', async () => {
+        const stacked = enterFloor(100, engine => {
+            engine.setRestedBellyBonus(20);
+            engine.setCafeMeal({ bellyBonus: 10, buff: null });
+            engine.setMaxBellyRaise(15);
+        });
+        expect(await stacked.run()).toEqual({ belly: 100, maxBelly: 145 });
+
+        const capped = enterFloor(100, engine => {
+            engine.setRestedBellyBonus(20);
+            engine.setMaxBellyRaise(150);
+        });
+        expect(await capped.run()).toEqual({ belly: 100, maxBelly: BALANCE.maxBellyCeiling });
+    });
+
+    it('no raise is the plain 100 (the goldens)', async () => {
+        const floor = enterFloor(100, engine => engine.setMaxBellyRaise(0));
+        expect(await floor.run()).toEqual({ belly: 100, maxBelly: 100 });
     });
 });
