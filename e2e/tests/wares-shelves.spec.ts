@@ -89,7 +89,7 @@ import EN from '../../public/i18n/en.json';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** The ten shelves doc 31 §4 D1 names, in tab order, plus Sell. */
+/** The ten shelves doc 31 §4 D1 names, in tab order, and the rest. */
 const SHELVES = [
     'Seating',
     'Tables',
@@ -112,6 +112,12 @@ const SHELVES = [
     'Wardrobe',
     'Emotes',
 ];
+
+/**
+ * The two tabs every counter has after its shelves, open or closed: Sell, and
+ * Buy back for the last things sold to it today (#5802).
+ */
+const COUNTER_TABS = ['Sell', 'Buy back'];
 
 /**
  * Shelves whose rows are not BAG items, so "buy the first row" would prove
@@ -208,7 +214,7 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
 
         // ─── (2) the shelves ───
         const tabs = dialog.locator('.tab');
-        await expect(tabs).toHaveText([...SHELVES, 'Sell']);
+        await expect(tabs).toHaveText([...SHELVES, ...COUNTER_TABS]);
         // The strip opens on the first shelf, not on a vanished "Buy".
         await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 
@@ -296,9 +302,9 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await expect(dialog.locator('.notice')).toHaveCount(0);
             // No stock, so no day to describe: none of the three lines.
             await expect(dialog.locator('.wares-day p')).toHaveCount(0);
-            // The shelves are one tab, beside Sell; no grid, so no pager.
+            // The shelves are one tab, beside Sell and Buy back; no grid, so no pager.
             const tabs = dialog.locator('.tab');
-            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+            await expect(tabs).toHaveText([closed.tab, ...COUNTER_TABS]);
             await expect(dialog.locator('.grid')).toHaveCount(0);
             await expect(dialog.locator('app-pmd-cursor-rail')).toHaveCount(0);
             await expect(dialog.locator('.refresh')).toHaveCount(0);
@@ -310,9 +316,9 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await expect(retry).toBeFocused();
             await retry.press('Enter');
             await expect(panel.locator('.closed-message')).toHaveText(closed.message);
-            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+            await expect(tabs).toHaveText([closed.tab, ...COUNTER_TABS]);
 
-            // Sell needs no stock list, so it still buys back.
+            // Sell needs no stock list, so it still takes the bag.
             await tabs.nth(1).click();
             await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', 'Items you can sell');
             await expect(panel).toHaveCount(0);
@@ -322,7 +328,7 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await reopen();
             reopened = true;
             await panel.getByRole('button', { name: closed.retry }).click();
-            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
+            await expect(tabs).toHaveText([...SHELVES, ...COUNTER_TABS]);
             await expect(dialog.locator('.tab[aria-selected="true"]')).toBeFocused();
             await expect(dialog.locator('.closed-state')).toHaveCount(0);
             await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());

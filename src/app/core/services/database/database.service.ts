@@ -1153,6 +1153,13 @@ export class DatabaseService {
      */
     readonly levelCapRepair = this._levelCapRepair.asReadonly();
 
+    /**
+     * Set while the open's level-cap repair runs: called when the save closes
+     * under the tab meanwhile (`saveConnectionClosed`), so `ready` stops
+     * waiting for a repair whose reads may never settle (`repairLevelCap`).
+     */
+    private repairInterrupted: (() => void) | null = null;
+
     private readonly _recreated = signal(false);
     /**
      * True once `recreate()` has thrown the local save away this session.
@@ -1242,22 +1249,36 @@ export class DatabaseService {
      * Bring every Pokémon above `MAX_LEVEL` down to it (`level-cap-repair.ts`).
      * A repair that fails is reported and the open goes on: a save that will
      * not upload is still a save to play, and a `ready` that never came is not.
+     *
+     * The same goes for a save that closes under the tab while the repair
+     * reads it: the open stops waiting for the repair then, and the closed
+     * save takes over (the Reload prompt, or the reopen). Its reads may never
+     * settle: with the site's data cleared just after the open, the roster's
+     * query never answered, `ready` never came, and every read and write of
+     * the boot waited on it (nightly 48027259741,
+     * `save-deleted-mid-open.spec.ts`'s `after` case). The repair goes on in
+     * the background and still records what it mended if it finishes.
      */
     private async repairLevelCap(database: MyDatabase): Promise<void> {
-        try {
-            const repair = await repairLevelsOverCap(database.collections);
-            this._levelCapRepair.set(repair);
-            if (repairedAny(repair)) {
-                this.logger.info('Brought Pokémon above the level cap down to it:', repair);
+        const repair = repairLevelsOverCap(database.collections).then(
+            done => {
+                this._levelCapRepair.set(done);
+                if (!repairedAny(done)) return;
+                this.logger.info('Brought Pokémon above the level cap down to it:', done);
                 this.crashReports.captureDegradation(
                     LEVEL_CAP_REPAIR_REPORT.where,
                     LEVEL_CAP_REPAIR_REPORT.message,
-                    { roster: String(repair.roster), pit_copies: String(repair.pitCopies) },
+                    { roster: String(done.roster), pit_copies: String(done.pitCopies) },
                     'info',
                 );
-            }
-        } catch (error) {
-            this.crashReports.reportRejection('database/level-cap-repair')(error);
+            },
+            (error: unknown) => this.crashReports.reportRejection('database/level-cap-repair')(error),
+        );
+        const interrupted = new Promise<void>(resolve => (this.repairInterrupted = resolve));
+        try {
+            await Promise.race([repair, interrupted]);
+        } finally {
+            this.repairInterrupted = null;
         }
     }
 
@@ -1306,6 +1327,7 @@ export class DatabaseService {
             }
             return;
         }
+        this.repairInterrupted?.();
         if (via === 'close' && connection && !this.closedSave.isLost()) {
             this.reopen.connectionClosed(connection);
             if (this.closedSave.markReopening()) {
