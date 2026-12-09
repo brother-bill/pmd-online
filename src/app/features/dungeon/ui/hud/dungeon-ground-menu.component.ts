@@ -96,7 +96,7 @@ import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-b
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { confirmFriendlyFire } from './friendly-fire-confirm';
+import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS } from './move-cast';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -558,6 +558,7 @@ export class DungeonGroundMenuComponent {
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
+    private readonly friendlyFire = inject(FriendlyFireGuardService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
      * pages' listbox, whose rows are buttons): the button rule, Enter on
@@ -2478,12 +2479,13 @@ export class DungeonGroundMenuComponent {
 
     protected selectMove(moveName: string): void {
         // Room-wide moves catch teammates too (canon) — ask first, but only
-        // when someone is actually standing in the blast.
+        // when someone is actually standing in the blast, once a run, and
+        // only with the warning on (FriendlyFireGuardService).
         const slot = this.moveSlots().find(s => s.name === moveName);
         const inBlast = slot?.alliesInBlast ?? 0;
-        if (inBlast > 0) {
+        if (this.friendlyFire.shouldAsk(inBlast)) {
             this.closeMenu();
-            void confirmFriendlyFire(this.dialogService, moveName, inBlast, (key, params) => this.t(key, params)).then(go => {
+            void this.friendlyFire.confirm(moveName, inBlast).then(go => {
                 if (go) this.actionService.submitAction({ type: 'attack', moveName });
             });
             return;

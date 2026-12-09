@@ -595,6 +595,29 @@ import type { Provider } from '@angular/core';
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
                         </p>
+                        <!-- A move that would catch a teammate asks first, once a
+                             dungeon run; off, it never asks (owner request
+                             2026-12-09). -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="warn-friendly-fire-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="warn-friendly-fire-hint"
+                                [checked]="uiSettings.warnFriendlyFire()"
+                                (change)="onWarnFriendlyFireToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.warnFriendlyFire.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.warnFriendlyFire()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="warn-friendly-fire-hint" class="chat-hint">
+                            {{ t('story.settings.controls.warnFriendlyFire.hint') }}
+                        </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
                             @for (row of controlReference; track row.label) {
                                 <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
@@ -1353,6 +1376,11 @@ export class AudioSettingsDialogComponent {
 
     protected onQuickSlotsInstantToggle(event: Event): void {
         this.uiSettings.setQuickSlotsInstant((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onWarnFriendlyFireToggle(event: Event): void {
+        this.uiSettings.setWarnFriendlyFire((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

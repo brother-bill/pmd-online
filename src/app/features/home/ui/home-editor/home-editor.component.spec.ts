@@ -2650,7 +2650,7 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
                 { provide: PmdAuthService, useValue: {
                     user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
                 } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn(), captureDegradation: vi.fn() } },
             ],
         });
         stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), respond).stop;
@@ -2742,7 +2742,7 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
                 { provide: PmdAuthService, useValue: {
                     user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
                 } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn(), captureDegradation: vi.fn() } },
                 ...(opts.visiting ? [{ provide: HomeVisitStore, useValue: {
                     readOnly: () => true, notifyHomeChanged: vi.fn(), notifyPlotSaved: vi.fn(),
                 } }] : []),

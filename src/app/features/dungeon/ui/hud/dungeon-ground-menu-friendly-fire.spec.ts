@@ -72,7 +72,7 @@ function render(inBlast: number, answer: boolean) {
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, runInstanceId: () => 'run-1' } },
             { provide: TranslationService, useValue: enTranslation() },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
@@ -88,11 +88,14 @@ function render(inBlast: number, answer: boolean) {
         found!.click();
         fixture.detectChanges();
     }
-    // Tab opens the ground menu; then the Moves page.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    click('Moves');
-    return { click, button, submitAction, confirm };
+    // Esc opens the ground menu; then the Moves page.
+    function openMoves() {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        click('Moves');
+    }
+    openMoves();
+    return { click, button, submitAction, confirm, openMoves };
 }
 
 /** Let the confirm's promise settle. */
@@ -124,6 +127,30 @@ describe('the ground menu warns before a room-wide move catches the team', () =>
             type: 'attack',
             moveName: 'Surf',
         });
+    });
+
+    it('a Yes holds for the rest of the run: the next pick casts without asking', async () => {
+        const view = render(1, true);
+        view.click('Surf');
+        await settle();
+        expect(view.confirm).toHaveBeenCalledOnce();
+
+        view.openMoves();
+        view.click('Surf');
+        expect(view.confirm).toHaveBeenCalledOnce();
+        expect(view.submitAction).toHaveBeenCalledTimes(2);
+    });
+
+    it('with "Warn before moves that hit my team" off it never asks', () => {
+        localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: 1, warnFriendlyFire: false }));
+        try {
+            const view = render(2, false);
+            view.click('Surf');
+            expect(view.confirm).not.toHaveBeenCalled();
+            expect(view.submitAction).toHaveBeenCalledExactlyOnceWith({ type: 'attack', moveName: 'Surf' });
+        } finally {
+            localStorage.removeItem('pmd:ui-settings');
+        }
     });
 
     it('with nobody in the blast it casts straight away, no question asked', () => {

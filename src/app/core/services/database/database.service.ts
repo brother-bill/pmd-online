@@ -49,6 +49,7 @@ import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
+import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
@@ -1233,7 +1234,9 @@ export class DatabaseService {
                 : opened;
             this.deletedSave.endOpen('failed');
             this.logger.error('Failed to initialize database:', failure);
+            const unavailable = deleted ? null : saveStorageUnavailable(failure.source);
             if (deleted) this.reportDeletedWhileOpening(failure);
+            else if (unavailable) this.reportStorageUnavailable(failure, unavailable);
             else
                 this.crashReports.captureException(failure, {
                     tags: {
@@ -1349,6 +1352,22 @@ export class DatabaseService {
         };
         if (deletion?.detail.change) tags['change'] = deletion.detail.change;
         this.crashReports.captureDegradation(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, tags);
+    }
+
+    /**
+     * The browser gives this page no storage to open the save in (no
+     * IndexedDB, IndexedDB refused, storage full: `save-storage-unavailable.ts`,
+     * PMD-ONLINE-9Z, -9A, -9R). A state of the browser, which the
+     * save-failed dialog already puts to the player: one degradation, not
+     * an error.
+     */
+    private reportStorageUnavailable(failure: SaveDatabaseOpenError, storage: SaveStorageUnavailable): void {
+        this.crashReports.captureDegradation(SAVE_STORAGE_UNAVAILABLE_REPORT.where, SAVE_STORAGE_UNAVAILABLE_REPORT.message, {
+            storage,
+            'save_db.code': failure.code,
+            'save_db.collection': failure.collection ?? 'none',
+            storage_failed: String(failure.storageFailed),
+        });
     }
 
     /**

@@ -7827,6 +7827,10 @@
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
+                },
+                "warnFriendlyFire": {
+                    "label": "Warn before moves that hit my team",
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
                 }
             },
             "version": {
@@ -18778,6 +18782,7 @@
                 "title": "Mind the blast!",
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
+                "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
                 "confirm": "Use it"
             },
             "map": {
@@ -20037,7 +20042,13 @@
             "keep_device": "Keep this device's save",
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
-            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",
+            "fresh": {
+                "body": "Your cloud save has made progress, and this device holds a new game. A new game can't replace a save with progress, so your cloud save carries on here.",
+                "kept_device": "This device's new game is put aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+                "not_kept_device": "This device's new game can't be put aside (there is no room, or a save with more progress is already put aside), so it is replaced.",
+                "start_over": "To start over on purpose, use the cloud save, then Settings → Save slots → Reset this save, and start a new game."
+            }
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",
