@@ -150,6 +150,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
+import { EnemyAI } from './enemy-ai';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -7989,7 +7990,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** Each shared escort's pick of the teammate it follows (`followTargetFor`). */
-    private readonly escortFollowTargets = new EscortFollowTargets();
+    private readonly escortFollowTargets = new EscortFollowTargets(EnemyAI);
 
     /**
      * The teammate a shared mission escort follows (`followTargetFor`): on

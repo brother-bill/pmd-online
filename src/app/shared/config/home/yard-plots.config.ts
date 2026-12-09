@@ -1,6 +1,6 @@
 import { HOME_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
-import type { BaseTerrainId } from '../terrain-registry';
+import type { CampId as BaseTerrainId } from '../camp-id';
 
 /**
  * Yard upgrades (#4606): the sizes a base camp's yard can be bought up to,
