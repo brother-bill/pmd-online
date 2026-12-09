@@ -59,6 +59,7 @@ import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.prov
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
+import { provideHelperBadge } from './features/multiplayer/services/helper-badge.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
 import { provideNostrClock } from './features/multiplayer/services/nostr-clock';
@@ -193,6 +194,8 @@ export const appConfig: ApplicationConfig = {
         provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).
         provideWorldRoom(),
+        // The owner-granted Helper badge follows the account session (`/pmd/players/me`'s `helper`).
+        provideHelperBadge(),
         // Shared Stadium runs play over the party and the world (`RHYTHM_ROOMS`).
         provideRhythmParty(),
         // Every scene a handoff can name, by key (`SceneCatalog`).
