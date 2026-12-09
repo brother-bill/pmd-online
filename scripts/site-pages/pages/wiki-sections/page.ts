@@ -88,7 +88,6 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
     party: 'Your team in PMD Online: levels, experience, moves, evolution and which Pokémon come with you into a dungeon.',
     recruitment: 'Recruit the Pokémon you beat in PMD Online dungeons, and feed them Gummis to raise their IQ and learn IQ skills.',
     home: 'Build, decorate and sleep in your own place in PMD Online, and invite your friends over to visit your home.',
-    fishing: 'Fishing in PMD Online: cast a line at the Landing pond for Pokémon, prizes and records, and which rod is used.',
     dojo: 'The dojo in PMD Online: a belt ladder of practice bouts against set teams, and friendly spars with other players.',
     pastimes: 'The Play Yard and other pastimes in PMD Online: games that pay tickets, where nothing can set your progress back.',
     gaps: 'What is missing or not finished yet in PMD Online, and where it still differs from the Pokémon Mystery Dungeon games.',
