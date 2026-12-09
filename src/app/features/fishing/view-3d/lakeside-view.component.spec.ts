@@ -50,6 +50,8 @@ function fakeFishing() {
         }),
         leave: vi.fn(async () => undefined),
         advance: vi.fn(),
+        keepCatch: vi.fn(() => true),
+        releaseCatch: vi.fn(async () => true),
     };
 }
 
@@ -654,6 +656,40 @@ describe('LakesideViewComponent — fishing feedback', () => {
         expect(el.querySelector('.result')?.textContent).toContain('Oran Berry');
         expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.landedIn.storage');
         expect(soundFx.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+
+    it('offers Keep and Let it go for a Pokémon that joined, then says which (Discord 2026-12-08)', () => {
+        const { fixture, el } = render();
+        const karp: FishingCatchView = { kind: 'pokemon', label: 'Magikarp', species: 'Magikarp', sizeCm: 95, tier: 'common' };
+        fishing.lastCatch.set(karp);
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        // Not yet on the roster: nothing to decide.
+        expect(el.querySelector('.result-choice')).toBeNull();
+
+        fishing.lastCatch.set({ ...karp, choice: 'open' });
+        fixture.detectChanges();
+        const group = el.querySelector<HTMLElement>('.result-choice')!;
+        expect(group.getAttribute('role')).toBe('group');
+        expect(el.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent).toContain('story.fishing.ui.choice.prompt');
+        const [keep, release] = Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+        expect(keep.textContent).toContain('story.fishing.ui.choice.keep');
+        expect(release.textContent).toContain('story.fishing.ui.choice.release');
+
+        // Enter presses it like any button, and focus goes back to Cast.
+        pressKeyOn(release, 'Enter');
+        expect(fishing.releaseCatch).toHaveBeenCalledTimes(1);
+        expect(el.ownerDocument.activeElement).toBe(action(el));
+        fishing.lastCatch.set({ ...karp, choice: 'released' });
+        fixture.detectChanges();
+        expect(el.querySelector('.result-choice')).toBeNull();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.choice.released');
+
+        fishing.lastCatch.set({ ...karp, choice: 'open' });
+        fixture.detectChanges();
+        el.querySelector<HTMLButtonElement>('.result-choice button')!.click();
+        expect(fishing.keepCatch).toHaveBeenCalledTimes(1);
+        expect(fishing.releaseCatch).toHaveBeenCalledTimes(1);
     });
 
     it('rumbles the pad through the shared haptics on the bite and the catch, and nowhere else', () => {

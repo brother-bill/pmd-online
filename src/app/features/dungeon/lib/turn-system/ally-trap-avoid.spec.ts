@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
 );
 
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
-import { TrapType } from '../../../../shared/config/trap-table';
+import { TrapType, trapIsHazard } from '../../../../shared/config/trap-table';
 import { DungeonStateManager } from '../dungeon-state';
 import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
@@ -25,12 +25,20 @@ import type { GridPosition } from '../../../../shared/types/grid';
  * Avoider still keeps it off every trap, hidden ones included; and when the
  * only way on to the leader is the trap, the partner still takes it rather
  * than stand stuck. Enemies path as before.
+ *
+ * A Wonder Tile is not a hazard (Discord report, 2026-12-08): it sits in the
+ * trap records and is revealed from floor build, but a partner walks over it,
+ * Trap Avoider or not (`trapIsHazard`).
  */
 
 interface Trap {
     at: GridPosition;
     revealed: boolean;
+    /** The row it is laid as; a plain hazard when absent. */
+    type?: TrapType;
 }
+
+const isHazard = (t: Trap) => trapIsHazard(t.type ?? TrapType.Slumber);
 
 const same = (a: GridPosition, b: GridPosition) => a.x === b.x && a.y === b.y;
 
@@ -58,7 +66,7 @@ function makeEntity(
     };
 }
 
-/** A context over a real EntityGrid, with the engine's two trap reads. */
+/** A context over a real EntityGrid, with the engine's three trap reads. */
 function makeContext(entities: DungeonEntity[], walkableKeys: string[], traps: Trap[]): TurnEngineContext {
     const walkable = new Set(walkableKeys);
     const grid = new EntityGrid();
@@ -74,7 +82,8 @@ function makeContext(entities: DungeonEntity[], walkableKeys: string[], traps: T
             return !occupant || occupant.id === entity.id;
         },
         hasTrapAt: (pos: GridPosition) => traps.some(t => same(t.at, pos)),
-        hasRevealedTrapAt: (pos: GridPosition) => traps.some(t => t.revealed && same(t.at, pos)),
+        hasTrapHazardAt: (pos: GridPosition) => traps.some(t => isHazard(t) && same(t.at, pos)),
+        hasRevealedTrapAt: (pos: GridPosition) => traps.some(t => t.revealed && isHazard(t) && same(t.at, pos)),
     } as unknown as TurnEngineContext;
 }
 
@@ -165,6 +174,62 @@ describe('partners route around a revealed trap (#5608)', () => {
     });
 });
 
+describe('partners walk over a Wonder Tile: it is no hazard', () => {
+    const WONDER = TrapType.WonderTile;
+
+    it('takes the direct step onto a revealed Wonder Tile in a room', () => {
+        const { partner, context } = roomCase({ at: BETWEEN, revealed: true, type: WONDER });
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: BETWEEN });
+    });
+
+    it('a Trap Avoider partner takes it too', () => {
+        const { partner, context } = roomCase({ at: BETWEEN, revealed: true, type: WONDER }, TRAP_AVOIDER);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: BETWEEN });
+    });
+
+    it('crosses it in a corridor with a way round, where a trap there sends it round', () => {
+        const tiles = [...CORRIDOR, '1,1', '2,1', '3,1'];
+        const tile = { x: 2, y: 0 };
+        const route = (trap: Trap, opts: { iq?: number; iqGroup?: string } = {}) => {
+            const leader = makeEntity('player', { x: 4, y: 0 }, { isPlayer: true });
+            const partner = makeEntity('ally', { x: 1, y: 0 }, { isAlly: true, ...opts });
+            return EnemyAI.decide(partner, makeContext([leader, partner], tiles, [trap]));
+        };
+        expect(route({ at: tile, revealed: true }).targetPosition).not.toEqual(tile);
+        expect(route({ at: tile, revealed: true, type: WONDER })).toMatchObject({ type: 'move', targetPosition: tile });
+        expect(route({ at: tile, revealed: true, type: WONDER }, TRAP_AVOIDER)).toMatchObject({
+            type: 'move',
+            targetPosition: tile,
+        });
+    });
+
+    it('a Trap Avoider partner crosses it in a one-tile corridor, where a trap holds it', () => {
+        const leader = makeEntity('player', { x: 4, y: 0 }, { isPlayer: true });
+        const partner = makeEntity('ally', { x: 1, y: 0 }, { isAlly: true, ...TRAP_AVOIDER });
+        const tile = { x: 2, y: 0 };
+        const context = makeContext([leader, partner], CORRIDOR, [{ at: tile, revealed: true, type: WONDER }]);
+        expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: tile });
+    });
+
+    it('a context with no hazard predicate still treats every trap as one under Trap Avoider', () => {
+        const { partner, context } = roomCase({ at: BETWEEN, revealed: false, type: WONDER }, TRAP_AVOIDER);
+        delete (context as { hasTrapHazardAt?: unknown }).hasTrapHazardAt;
+        const action = EnemyAI.decide(partner, context);
+        expect(action.type).toBe('move');
+        expect(action.targetPosition).not.toEqual(BETWEEN);
+    });
+});
+
+describe('trapIsHazard', () => {
+    it('is false for the Wonder Tile and true for every trap row and an unknown id', () => {
+        expect(trapIsHazard(TrapType.WonderTile)).toBe(false);
+        for (const type of Object.values(TrapType)) {
+            if (type !== TrapType.WonderTile) expect(trapIsHazard(type)).toBe(true);
+        }
+        expect(trapIsHazard('NoSuchTrap')).toBe(true);
+    });
+});
+
 describe('TurnEngine.hasRevealedTrapAt reads the floor trap records', () => {
     /** A 6×3 corridor, the walkable row at y = 1. */
     function floorTiles(): Tile[][] {
@@ -186,6 +251,7 @@ describe('TurnEngine.hasRevealedTrapAt reads the floor trap records', () => {
         state.processGenerationResult(floorTiles());
         state.setTrapAt(2, 1, TrapType.Slumber);
         state.setTrapAt(4, 1, TrapType.Poison, true);
+        state.setTrapAt(5, 1, TrapType.WonderTile, true);
         const store = {
             floorNumber: () => 1,
             belly: () => 100,
@@ -226,5 +292,19 @@ describe('TurnEngine.hasRevealedTrapAt reads the floor trap records', () => {
         ).withClaimedPositions(new Set());
         expect(context.hasRevealedTrapAt?.({ x: 4, y: 1 })).toBe(true);
         expect(context.hasRevealedTrapAt?.({ x: 2, y: 1 })).toBe(false);
+        expect(context.hasTrapHazardAt?.({ x: 2, y: 1 })).toBe(true);
+        expect(context.hasTrapHazardAt?.({ x: 5, y: 1 })).toBe(false);
+    });
+
+    it('answers no hazard on a laid Wonder Tile, while hasTrapAt still sees it (so it fires)', () => {
+        const { engine } = makeEngine();
+        const wonder = { x: 5, y: 1 };
+        expect(engine.hasTrapAt(wonder)).toBe(true);
+        expect(engine.hasRevealedTrapAt(wonder)).toBe(false);
+        expect(engine.hasTrapHazardAt(wonder)).toBe(false);
+        // Hidden or revealed, a real trap is a hazard.
+        expect(engine.hasTrapHazardAt({ x: 2, y: 1 })).toBe(true);
+        expect(engine.hasTrapHazardAt({ x: 4, y: 1 })).toBe(true);
+        expect(engine.hasTrapHazardAt({ x: 3, y: 1 })).toBe(false);
     });
 });

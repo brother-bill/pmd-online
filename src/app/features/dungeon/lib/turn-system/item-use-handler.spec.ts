@@ -281,7 +281,8 @@ describe('ItemUseHandler — registry effect verification', () => {
             const emit = vi.spyOn(EventBus, 'emit');
             const used = await handler.useItem(def.id, entity, context);
             expect(used, `${def.id} must be consumable in-dungeon`).toBe(true);
-            expect(belly, `${def.id} must fill the belly`).toHaveBeenCalledWith(20);
+            // 20 for every Gummi but the Rainbow Gummi, which keeps its 30.
+            expect(belly, `${def.id} must fill the belly`).toHaveBeenCalledWith(def.id === 'rainbow_gummi' ? 30 : 20);
             expect(emit, `${def.id} must announce its IQ gain`).toHaveBeenCalledWith(
                 AppEvents.ITEM_IQ_GAIN,
                 { entityId: entity.id, itemKey: def.id },

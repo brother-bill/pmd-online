@@ -133,8 +133,11 @@ const RECYCLE_AFTER_TESTS = 12;
  * (a 15s hook wait, then 90s scene waits each) would let a single hang run
  * for minutes. Once CI has reported `bootMs`, re-size this to the slowest
  * healthy boot plus a third, and say so here.
+ *
+ * Exported for the specs that boot cold contexts of their own
+ * (`zosma-party`'s players), so a boot there runs on the same bound.
  */
-const BOOT_TIMEOUT_MS = 120_000;
+export const BOOT_TIMEOUT_MS = 120_000;
 
 /**
  * `PMD_E2E_CPU_THROTTLE=<rate>`: slow the shared page's renderer by that

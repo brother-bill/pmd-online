@@ -30,6 +30,16 @@
  * A live scene losing art it shows is still a bug in whatever freed it, so
  * each one is reported (`onOrphan`) with the texture, the scene and the
  * object's type: that is the lead to the sweep at fault.
+ *
+ * The removal-time repair reaches only what a scene lists (its display and
+ * update lists) at the moment the texture goes. A dead frame set on an
+ * object AFTER that (a driver holding a cached `Frame`), or an object on
+ * neither list, still reached WebGL's `TexturerImage.run`, which reads
+ * `frame.source.resolution` (PMD-ONLINE-M's `initialize.run`, #6007). So on
+ * WebGL the quad submitter is guarded too (`installWebglDrawGuard`): an
+ * object about to be drawn from a dead frame is repaired the same way and
+ * skipped for that frame. The Canvas renderer has its own draw-time skip
+ * (`canvas-tint.ts`).
  */
 
 /** Phaser's blank texture (`TextureManager.boot`), what a repaired object shows. */
@@ -77,6 +87,12 @@ export interface OrphanedObject {
     type: string;
     /** The texture removed when this was found, if a texture removal found it. */
     texture?: string;
+    /**
+     * `'draw'` when the WebGL draw guard caught it (a dead frame about to be
+     * drawn, which the removal-time repair never saw); absent when a texture
+     * removal found it.
+     */
+    caught?: 'draw';
 }
 
 /**
@@ -157,11 +173,42 @@ export function orphanedFrameReport(orphan: OrphanedObject): {
     message: string;
     tags: Record<string, string>;
 } {
+    if (orphan.caught === 'draw') {
+        // Its own message, so it groups apart: a draw-time catch is a dead
+        // frame set after the removal (or on an unlisted object), a
+        // different lead from a sweep freeing art a scene shows.
+        return {
+            where: ORPHANED_FRAME_WHERE,
+            message: `A ${orphan.type} in ${orphan.scene} was about to be drawn from a removed texture`,
+            tags: { scene: orphan.scene, object: orphan.type, texture: orphan.texture ?? 'unknown', caught: 'draw' },
+        };
+    }
     return {
         where: ORPHANED_FRAME_WHERE,
         message: `A texture was removed under a live ${orphan.type} in ${orphan.scene}`,
         tags: { scene: orphan.scene, object: orphan.type, texture: orphan.texture ?? 'unknown' },
     };
+}
+
+/** The WebGL quad submitter's name in Phaser's `RenderNodeManager`. */
+const QUAD_SUBMITTER = 'SubmitterQuad';
+
+/** `SubmitterQuad.run`'s signature, as Phaser calls it. */
+type SubmitRun = (
+    drawingContext: unknown,
+    gameObject: unknown,
+    parentMatrix: unknown,
+    element: unknown,
+    texturerNode: unknown,
+    transformerNode: unknown,
+    tinterNode: unknown,
+    normalMap: unknown,
+    normalMapRotation: unknown,
+) => unknown;
+
+/** The slice of a WebGL render node this wraps. */
+interface SubmitterLike {
+    run?: SubmitRun;
 }
 
 /** The slice of `Phaser.Game` the guard listens to. */
@@ -171,12 +218,87 @@ export interface OrphanGuardGame {
         off?: (event: string, fn: (key: unknown) => void) => unknown;
     } | null;
     readonly scene?: { scenes?: readonly SceneLike[] } | null;
+    /** The WebGL renderer has `renderNodes`; the Canvas one does not. */
+    readonly renderer?: unknown;
+}
+
+/** The slice of the WebGL renderer the draw guard reads. */
+interface RenderNodesHolder {
+    renderNodes?: { getNode?: (name: string) => unknown } | null;
+}
+
+/** What the draw guard can say about the object it caught. */
+function drawnOrphan(object: ObjectLike & { scene?: SceneLike | null }): OrphanedObject {
+    const settings = object.scene?.sys?.settings;
+    const key = object.texture?.key;
+    return {
+        scene: settings?.key ?? 'unknown',
+        live: settings?.status === SCENE_RUNNING,
+        type: object.type ?? 'unknown',
+        ...(typeof key === 'string' && key !== BLANK_TEXTURE ? { texture: key } : {}),
+        caught: 'draw',
+    };
+}
+
+/**
+ * Wrap the WebGL renderer's quad submitter (`SubmitterQuad.run`, the one
+ * node every Image, Sprite, Text, BitmapText, Blitter and particle emitter
+ * submits through) so an object whose frame is dead is repaired onto the
+ * blank texture and skipped for that frame. The WHOLE submit is skipped,
+ * not just the texturer: the transformer and the batch read the frame too.
+ * `onCaught` hears each object once. Returns the release, which puts the
+ * original method back. A no-op on the Canvas renderer (no `renderNodes`).
+ *
+ * Objects hold the manager's one node instance as their default Submitter,
+ * so patching the instance reaches all of them; Phaser's subclasses
+ * (`SubmitterTile`, `SubmitterTileSprite`, …) are separate instances with
+ * their own texturers and are left alone.
+ */
+export function installWebglDrawGuard(
+    game: OrphanGuardGame,
+    onCaught?: (orphan: OrphanedObject) => void,
+): () => void {
+    let node: SubmitterLike | null = null;
+    try {
+        const found = (game.renderer as RenderNodesHolder | null | undefined)?.renderNodes?.getNode?.(QUAD_SUBMITTER);
+        if (found && typeof found === 'object') node = found as SubmitterLike;
+    } catch {
+        node = null;
+    }
+    const submitter = node;
+    const original = submitter?.run;
+    if (!submitter || typeof original !== 'function') return () => undefined;
+    const ownRun = Object.prototype.hasOwnProperty.call(submitter, 'run');
+    const reported = new WeakSet<object>();
+    const wrapped: SubmitRun = function (this: unknown, context, gameObject, parent, element, texturer, transformer, tinter, normalMap, normalRotation) {
+        const object = gameObject as (ObjectLike & { scene?: SceneLike | null }) | null | undefined;
+        if (object && typeof object === 'object' && showsFrame(object) && frameIsGone(object.frame)) {
+            repairOrphanedObject(object);
+            if (onCaught && !reported.has(object)) {
+                reported.add(object);
+                // A report must never throw from inside Phaser's render.
+                try { onCaught(drawnOrphan(object)); } catch { /* the skip below still stands */ }
+            }
+            return undefined;
+        }
+        return original.call(this, context, gameObject, parent, element, texturer, transformer, tinter, normalMap, normalRotation);
+    };
+    submitter.run = wrapped;
+    return () => {
+        if (submitter.run !== wrapped) return;
+        if (ownRun) submitter.run = original;
+        else delete submitter.run;
+    };
 }
 
 /**
  * Listen for every texture removal in this game (Phaser emits it after the
  * texture's frames are destroyed), and repair what it leaves holding a dead
- * frame, synchronously, in the call that removed it. `onOrphan` hears each object found in a RUNNING scene.
+ * frame, synchronously, in the call that removed it; and, on WebGL, guard
+ * the draw against a dead frame the removal never saw
+ * (`installWebglDrawGuard`). `onOrphan` hears each object a removal found
+ * in a RUNNING scene, and each object the draw guard caught (once, with
+ * `caught: 'draw'`, whatever its scene's state: it was being drawn).
  * Returns the release.
  */
 export function installOrphanedFrameGuard(
@@ -196,7 +318,9 @@ export function installOrphanedFrameGuard(
     };
     const onTexture = (key: unknown): void => repair(typeof key === 'string' ? key : undefined);
     textures?.on?.(TEXTURE_REMOVED, onTexture);
+    const releaseDraw = installWebglDrawGuard(game, onOrphan);
     return () => {
         textures?.off?.(TEXTURE_REMOVED, onTexture);
+        releaseDraw();
     };
 }

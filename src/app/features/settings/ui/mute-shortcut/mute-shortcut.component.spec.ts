@@ -8,6 +8,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { DEFAULT_INPUT_BINDINGS, GLOBAL_ACTIONS, INPUT_ACTIONS, findBindingConflict } from '../../../../shared/config/input-bindings.config';
 import { ACTION_LABEL_KEYS } from '../../../../shared/lib/controls-labels/controls-labels';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
+import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import { MuteShortcutComponent } from './mute-shortcut.component';
 
@@ -178,5 +179,28 @@ describe('the quick mute (owner 2026-12-06)', () => {
         frame(false);
         frame(true);
         expect(settings.muted()).toBe(false);
+    });
+
+    it('docks the speaker out of the dock row, so muting moves no other HUD (owner 2026-12-09)', () => {
+        settings.setMuted(true);
+        fixture.detectChanges();
+        expect(root().querySelector('app-hud-dock .hud-dock-float [data-testid="hud-dock-unmute"]')).not.toBeNull();
+        expect(TestBed.inject(HudDockService).endItems()).toHaveLength(0);
+    });
+
+    it('follows a mute pressed in another tab of the game, without saying it here', () => {
+        settings.start();
+        const record = (muted: boolean) =>
+            JSON.stringify({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted, muteInBackground: false });
+        window.dispatchEvent(new StorageEvent('storage', { key: 'pmd:audio-settings', newValue: record(true) }));
+        fixture.detectChanges();
+        expect(settings.muted()).toBe(true);
+        expect(indicator()).not.toBeNull();
+        expect(status()).toBe('');
+
+        window.dispatchEvent(new StorageEvent('storage', { key: 'pmd:audio-settings', newValue: record(false) }));
+        fixture.detectChanges();
+        expect(indicator()).toBeNull();
+        expect(status()).toBe('');
     });
 });

@@ -520,6 +520,7 @@ export class CombatResolver {
             };
         }
         if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
+        this.applyUseSelfBoosts(attacker, action.moveName!, landed > 0, context);
     }
 
     /** Resolve one strike, with normal moves retaining one result per target. */
@@ -910,6 +911,13 @@ export class CombatResolver {
         // the rock, and then the rock goes too.
         if (smashFacedWall(attacker, moveName, context)) {
             context.addMessage(wallSmashed(attacker));
+        }
+
+        // The move's own price or prize on its user (Close Combat, Draco
+        // Meteor, Hammer Arm), once per use. A multi-hit move pays it once
+        // after its last strike instead (`strikes`).
+        if (moveData && moveData.category !== 'Status' && !mechanics.hits) {
+            this.applyUseSelfBoosts(attacker, moveName, results.some(r => r.hit && r.damage > 0), context);
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -2380,7 +2388,10 @@ export class CombatResolver {
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
         // §4.5): said before the accuracy roll, so the refusal draws nothing
         // and reads as what it is, not as a miss.
-        const ownAccuracy = typeless ? (move?.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target);
+        const weather = context.getWeather?.();
+        const ownAccuracy = typeless
+            ? (move?.accuracy ?? 100)
+            : strikeMoveAccuracy(move, attacker, target, weather);
         if (ownAccuracy === null) {
             const refused = noEffect(target);
             context.addMessage(refused);
@@ -2401,7 +2412,7 @@ export class CombatResolver {
         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
         // `EntityAction.accuracyScale`.
         const moveAccuracy = ownAccuracy * accuracyScale;
-        if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
+        if (!this.checkAccuracy(moveAccuracy, attacker, target, weather, typeless ? undefined : move?.id)) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {
                       name: who(attacker),
@@ -3065,6 +3076,12 @@ export class CombatResolver {
                     attacker,
                 );
             }
+        } else {
+            // A knockout still pays out what the hit does for its USER: Power-
+            // Up Punch's Attack, Metal Claw's chance at one. Only the effects
+            // that carry a self boost roll, so a knockout by any other move
+            // draws exactly what it always drew.
+            this.applySelfSecondaries(attacker, moveName, context);
         }
 
         return {
@@ -3866,6 +3883,57 @@ export class CombatResolver {
     }
 
     /**
+     * The user's half of a hit that knocked its target out: each secondary
+     * that raises or lowers the USER's stages (Power-Up Punch, Metal Claw,
+     * Ancient Power) rolls its chance as `applySecondaryEffects` would, and
+     * lands on the attacker. What it would have laid on the fallen target is
+     * dropped with the target. One draw per such effect, none for the rest.
+     */
+    private static applySelfSecondaries(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): void {
+        if (attacker.stats.hp <= 0) return;
+        const selfEffects = getMoveMechanics(moveName).effects.filter(effect => effect.selfBoosts);
+        if (selfEffects.length === 0) return;
+        const chanceScalar = abilityDropsSecondaries(attacker) ? 0 : abilitySecondaryChanceScalar(attacker);
+        const messages: LogLine[] = [];
+        for (const effect of selfEffects) {
+            if (gameplayRng() >= Math.min(1, effect.chance * chanceScalar)) continue;
+            this.applyStageSteps(context, attacker, effect.selfBoosts!, messages, attacker);
+        }
+        for (const msg of messages) context.addMessage(msg);
+    }
+
+    /**
+     * The move's own stage change on its user (`self.boosts` in the dex,
+     * EoS's row in `EOS_STAT_STAGES`): Close Combat's Defense and Sp. Def,
+     * Draco Meteor's Sp. Atk, Hammer Arm's speed. Once per use, after its
+     * hits, when one of them landed damage, a knockout included: EoS's
+     * `DoMoveCloseCombat` lowers the user once `DealDamage` hits, whatever
+     * became of the target. A status move's own stages are its `boosts`
+     * (`resolveStatusEffect`), so it never reaches here.
+     */
+    private static applyUseSelfBoosts(
+        attacker: DungeonEntity,
+        moveName: string,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        const { selfBoosts } = getMoveMechanics(moveName);
+        if (!selfBoosts || !landed || attacker.stats.hp <= 0) return;
+        // A self effect with a chance of its own (Diamond Storm's 50%) rolls
+        // it, with Serene Grace and Sheer Force as on any secondary. Every
+        // other one is sure and draws nothing. (The dex's types leave
+        // `chance` off `self`; its data carries it.)
+        const dexChance = (pmdGenerations.get(9).moves.get(moveName)?.self as { chance?: number } | undefined)?.chance;
+        if (dexChance !== undefined && dexChance < 100) {
+            const scalar = abilityDropsSecondaries(attacker) ? 0 : abilitySecondaryChanceScalar(attacker);
+            if (gameplayRng() >= Math.min(1, (dexChance / 100) * scalar)) return;
+        }
+        const messages: LogLine[] = [];
+        this.applyStageSteps(context, attacker, selfBoosts, messages, attacker);
+        for (const msg of messages) context.addMessage(msg);
+    }
+
+    /**
      * Apply MAINLINE boost data onto the PMD 0–20 stat-stage scale (±2 PMD
      * stages per mainline stage — doc 07 §3): what an ability's stage change
      * still is (Storm Drain's Sp. Atk). A move's stages are steps already
@@ -4426,8 +4494,9 @@ export class CombatResolver {
         attacker: DungeonEntity,
         target: DungeonEntity,
         weather?: string | null,
+        moveId?: string,
     ): boolean {
         if (strikeIsSureHit(moveAccuracy, attacker)) return true;
-        return chance(strikeHitChance(moveAccuracy, attacker, target, weather));
+        return chance(strikeHitChance(moveAccuracy, attacker, target, weather, moveId));
     }
 }

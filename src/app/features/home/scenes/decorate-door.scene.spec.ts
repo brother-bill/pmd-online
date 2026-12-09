@@ -259,7 +259,9 @@ describe('the room opens on the Yard once, after a walk-in', () => {
 
 describe('the walk back out goes under the curtain, onto the spot it was pressed on', () => {
     function leaving(over: Record<string, unknown> = {}) {
-        const transitionTo = vi.fn(async () => undefined);
+        // A handoff Phaser took: the room is on its way out (`BaseScene.handingOff`),
+        // so `leaveInterior` does not read it as refused (#6016).
+        const transitionTo = vi.fn(async function (this: { leavingFor?: string }) { this.leavingFor = Scenes.Plot; });
         const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
             roomScene: true,
             departing: false,
