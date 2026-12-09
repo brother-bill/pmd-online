@@ -4536,6 +4536,24 @@ export const BALANCE = {
      */
     allyStatusMinTargetHp: 0.25,
     /**
+     * A partner at range with no damaging move that reaches (owner
+     * 2026-12-09, enemy-ai `partnerRangedSupport`): what the turn spent
+     * closing in (or holding) is worth, in the currency of a status move's
+     * share. A status or team-support move whose own range reaches is
+     * scored as its share of this, and one weighted draw takes the turn:
+     * Growl's generic 0.5 is cast one turn in three, the rest of the time
+     * the partner walks on. Enemies do not read it.
+     */
+    allyRangedStatusTurn: 1,
+    /**
+     * A partner's stat drop (Growl, Leer, Screech, Sand Attack…) is worth a
+     * turn only on a foe with a lowered stage still above this, on the PMD
+     * 0–20 scale (neutral 10): two Growls, and then it attacks. Before, the
+     * generic status read never looked at stages, so a partner could call
+     * the same drop for as long as the foe stood. Enemies do not read it.
+     */
+    allyDebuffMinStage: 8,
+    /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
      * foe closes in and nothing is adjacent yet.
@@ -5176,12 +5194,13 @@ export const BALANCE = {
      */
     rosterPageSize: 50,
     /**
-     * How long a recruit offer waits for its slot grant (doc 28 §3.1.9 step
-     * 4, decision C15) before it shows the local, unsealed offer instead. A
-     * design value: long enough for a grant to arrive on a decent link, short
-     * enough that a party floor's turn is not held behind a network call. A
-     * grant that lands after it is dropped; the server counts it as an
-     * abandoned slot.
+     * How long an accepted recruit waits for its slot grant (doc 28 §3.1.9
+     * step 4, decision C15) before it joins as the local, unsealed recruit
+     * instead. The slot is asked only after the player says yes, so a refusal
+     * never waits and never spends one. A design value: long enough for a
+     * grant to arrive on a decent link, short enough that a party floor's
+     * turn is not held behind a network call. A grant that lands after it is
+     * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
@@ -7289,11 +7308,10 @@ export const BALANCE = {
     },
     /**
      * Copies of each staple the green counter lists every day and on every
-     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
-     * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter. Two since the dec7 review
-     * (owner, 2026-12-06): every clear's delivery brings two more
-     * (`shopFoodRestock`).
+     * paid refresh (`GREEN_COUNTER_STAPLES`). The list is empty since the
+     * owner took the daily Apple off (2026-12-09, food supply audit), so this
+     * prices nothing today; it stays as the size a staple would be listed
+     * at. It was the Apple's two a day (dec7 review, 2026-12-06).
      */
     greenCounterStapleQty: 2,
     /**
@@ -8270,7 +8288,7 @@ export const REGISTRY = {
      * reads as no answer: a queued write stays queued, and every one of these
      * routes is idempotent, so a write that landed after all is answered with
      * the same row on the replay. A slot ask still gives up at its own, much
-     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     * shorter recruit deadline (`BALANCE.acquisitionSlotWaitMs`).
      */
     requestTimeoutMs: 8_000,
 } as const;

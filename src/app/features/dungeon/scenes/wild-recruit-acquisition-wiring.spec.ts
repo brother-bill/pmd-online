@@ -35,8 +35,9 @@ import { enNode } from '../../../../testing/en-pack';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 
 /**
- * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`
- * and the run grant asked on a fresh entry, driven through the prototype over
+ * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`,
+ * which asks for the slot only once the player accepts (#6029), and the run
+ * grant asked on a fresh entry, driven through the prototype over
  * a stand-in, as `boss-recruit-roll-wiring.spec.ts` does. Behind the stand-in
  * are the REAL `RegistryService` and `SaveService` over an in-memory save,
  * and a fake api-time that speaks the protocol's three routes, so what the
@@ -359,6 +360,8 @@ function scene(
     if (!opts.party) party.link.up = false;
     let runId = opts.party ? (opts.party.runId ?? PARTY_RUN) : 'run-1';
     let answer = opts.answer ?? true;
+    /** Answers for the next offers, one each, before `answer` takes over. */
+    const answers: boolean[] = [];
     const stage = Object.assign(Object.create(DungeonScene.prototype) as object, {
         saveService: save,
         guildRegistry: registry,
@@ -369,7 +372,7 @@ function scene(
         dialogService: {
             confirm: async (data: ConfirmData) => {
                 prompts.push(data);
-                return answer;
+                return answers.shift() ?? answer;
             },
         },
         trans: { instant: (key: string) => key },
@@ -407,6 +410,10 @@ function scene(
         /** The answer the next offers get: false is also a dialog closed by a run end. */
         answerWith: (yes: boolean) => {
             answer = yes;
+        },
+        /** One answer per coming offer, in order; then `answerWith`'s answer again. */
+        answerEach: (...each: boolean[]) => {
+            answers.push(...each);
         },
         /** The run's fresh entry: asks for the run grant and waits for its answer. */
         enter: () => inBrowser(async () => {
@@ -461,7 +468,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(isAcquisitionPoolMember(DUNGEON, 1, SPECIES)).toBe(true);
     });
 
-    it('online: the offer and the roster entry are the granted identity, redeemed and sealed', async () => {
+    it('online: the offer is the local one, and the accepted recruit is the granted identity, redeemed and sealed', async () => {
         const server = fakeServer();
         server.state.gender = 'M';
         const s = scene();
@@ -474,7 +481,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(server.slotCalls().map(c => c.body)).toEqual([
             { protocolVersion: 1, catalogVersion: ACQUISITION_CATALOG_VERSION, floor: 1, species: SPECIES },
         ]);
-        expect(s.prompts.map(p => p.body)).toEqual(['story.dungeon.recruit.body-filed']);
+        expect(s.prompts.map(p => p.body)).toEqual(['story.dungeon.recruit.body']);
         const [entry] = await s.roster();
         const [redeemed] = server.redeemCalls();
         expect(entry).toMatchObject({
@@ -492,7 +499,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(await s.queue()).toEqual([]);
     });
 
-    it('a rare coat granted to a plain wild is shown with its sparkle line, and joins shiny', async () => {
+    it('a rare coat granted to a plain wild is revealed as it joins: a plain offer, a shiny entry, a log line', async () => {
         const server = fakeServer();
         server.state.shiny = true;
         const s = scene();
@@ -500,11 +507,39 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
 
         await s.offer();
 
+        // The offer came before the slot, so it is the floor's plain wild.
         expect(s.prompts[0]).toMatchObject({
-            title: 'story.dungeon.recruit.title-shiny',
-            body: 'story.dungeon.recruit.body-filed-sparkle',
+            title: 'story.dungeon.recruit.title',
+            body: 'story.dungeon.recruit.body',
         });
         expect((await s.roster())[0]).toMatchObject({ shiny: true, registered: true });
+        // Said in words, not only by the sound and sparkle.
+        expect(s.log).toEqual(['dungeon.log.recruit.sparkle']);
+    });
+
+    it('refusing three recruits spends no slot: a fourth, accepted, is granted at the run cap of 3 and sealed', async () => {
+        const server = fakeServer();
+        const s = scene();
+        await s.enter();
+        s.answerEach(false, false, false, true);
+
+        for (let i = 0; i < 3; i++) expect(await s.offer()).toBeNull();
+        expect(server.slotCalls()).toEqual([]);
+
+        expect(await s.offer()).toBe('party');
+
+        expect(s.prompts).toHaveLength(4);
+        expect(server.slotCalls()).toHaveLength(1);
+        expect(server.slotsOf(s.runGrant()!.runKey)).toBe(1);
+        const [entry] = await s.roster();
+        const [redeemed] = server.redeemCalls();
+        expect(entry).toMatchObject({
+            id: redeemed.body['acquisitionKey'],
+            acquisitionKey: redeemed.body['acquisitionKey'],
+            registered: true,
+        });
+        expect(s.log).toEqual(Array(3).fill('dungeon.log.recruit.declined'));
+        expect(await s.queue()).toEqual([]);
     });
 
     it('a slot refused at the day cap falls back to the local roll, unsealed, and says so once', async () => {
@@ -573,7 +608,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect((await s.roster())[0].acquisitionKey).toBeUndefined();
     });
 
-    it('a slot that does not answer inside the wait is a local offer, never swapped afterwards', async () => {
+    it('a slot that does not answer inside the wait is a local recruit, never swapped afterwards', async () => {
         const server = fakeServer();
         server.state.slotHangs = true;
         const s = scene();
@@ -604,14 +639,14 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(entry.acquisitionKey).toBeUndefined();
     });
 
-    it('a declined grant writes nothing and queues nothing: the slot is left to expire', async () => {
+    it('a declined offer asks for no slot, writes nothing and queues nothing', async () => {
         const server = fakeServer();
         const s = scene({ answer: false });
         await s.enter();
 
         expect(await s.offer()).toBeNull();
 
-        expect(server.slotCalls()).toHaveLength(1);
+        expect(server.slotCalls()).toEqual([]);
         expect(server.redeemCalls()).toEqual([]);
         expect(await s.roster()).toEqual([]);
         expect(await s.queue()).toEqual([]);
@@ -720,8 +755,6 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
             'title-shiny',
             'body',
             'body-shiny',
-            'body-filed',
-            'body-filed-sparkle',
             'accept',
             'decline',
         ]) {
@@ -732,6 +765,10 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
                 expect(String(line)).toContain('{{level}}');
             }
         }
+        // The filing bodies went with the slot before the offer (#6029).
+        expect(enNode('story.dungeon.recruit.body-filed')).toBeUndefined();
+        expect(enNode('story.dungeon.recruit.body-filed-sparkle')).toBeUndefined();
+        expect(String(enNode('dungeon.log.recruit.sparkle'))).toContain('{{name}}');
     });
 });
 
@@ -833,8 +870,11 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
         expect((await host.roster())[0]).toMatchObject({ registered: true });
         expect((await host.roster())[0].shiny).not.toBe(true);
         expect((await member.roster())[0]).toMatchObject({ registered: true, shiny: true });
-        expect(member.prompts[0].body).toBe('story.dungeon.recruit.body-filed-sparkle');
-        expect(host.prompts[0].body).toBe('story.dungeon.recruit.body-filed');
+        // Both offers were the plain local one; only the member's join says shiny.
+        expect(member.prompts[0].body).toBe('story.dungeon.recruit.body');
+        expect(host.prompts[0].body).toBe('story.dungeon.recruit.body');
+        expect(member.log).toEqual(['dungeon.log.recruit.sparkle']);
+        expect(host.log).toEqual([]);
     });
 
     it('a shiny asserted by a peer seals nothing: no slot is asked, the recruit is local and unsealed', async () => {
@@ -896,7 +936,7 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
             expect(member.said).toEqual([]);
         });
 
-        it('a run ended under the offer leaves the grant to expire; a rejoin opens a new run, never the old grant', async () => {
+        it('a run ended under the offer asks for no slot; a rejoin opens a new run, never the old one', async () => {
             const server = fakeServer();
             const { member } = await party(server);
             const firstRun = member.runGrant()!.runKey;
@@ -907,7 +947,8 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
             member.answerWith(false);
             expect(await member.offer()).toBeNull();
 
-            expect(server.slotsOf(firstRun)).toBe(1);
+            expect(server.slotsOf(firstRun)).toBe(0);
+            expect(server.slotCalls()).toEqual([]);
             expect(server.redeemCalls()).toEqual([]);
             expect(await member.roster()).toEqual([]);
             expect(await member.queue()).toEqual([]);
@@ -922,9 +963,9 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
 
             await member.offer();
 
-            // The abandoned slot still counts on the first run and was never
-            // redeemed; the new recruit is the new run's.
-            expect(server.slotsOf(firstRun)).toBe(1);
+            // The refusal spent nothing on the first run; the new recruit
+            // is the new run's.
+            expect(server.slotsOf(firstRun)).toBe(0);
             expect(server.slotsOf(secondRun)).toBe(1);
             const [entry] = await member.roster();
             const [redeem] = server.redeemCalls(MEMBER);
