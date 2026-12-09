@@ -29,7 +29,12 @@ import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
 import {
     HUD_BAR_INLINE_START_VAR,
     HUD_PARTY_BLOCK_END_VAR,
+    HUD_PARTY_INLINE_END_VAR,
+    HUD_PILL_BLOCK_END_VAR,
+    HUD_PILL_INLINE_START_VAR,
     hudBarInlineStart,
+    hudBlockEnd,
+    hudInlineEnd,
     hudPartyBlockEnd,
 } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
@@ -286,8 +291,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                from the left and up from the bottom, in design px. The bar
                keeps right of the first; the team column stops above the
                second (less the bar row's own height, which it already
-               leaves). Both 0 on a touch screen, whose log stays in the
-               dock's own corner. */
+               leaves). A touch screen on its side docks the log along the
+               TOP-left instead (owner 2026-12-09), where neither reserve
+               applies: its media block below sets them aside. */
             $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
             $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
             /* The bar row: the bar and the Face strip over it. */
@@ -618,6 +624,19 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     margin-top: $dock-reach;
                     max-height: calc(100% - #{$dock-reach});
                 }
+
+                /* The floor's log is in the dock's start lane here too, but
+                   along the top, between the party column and HP / Belly
+                   (PhoneLayoutService.chatLogPlacement 'left'), so the
+                   lane's reaches are not a bottom-left log's: the column
+                   keeps only the bar row's reserve, and the bar its row. */
+                .party-region {
+                    max-height: calc(100% - max(0px, #{$bar-under-party}));
+                }
+
+                .bar-slot {
+                    max-width: 100%;
+                }
             }
 
             /* Hidden, not removed: the panels keep their state, and the
@@ -739,11 +758,39 @@ export class DungeonHudOverlayComponent {
         else box.style.setProperty(HUD_PARTY_BLOCK_END_VAR, `${end}px`);
     }
 
+    /**
+     * The party column's right edge and HP / Belly's left edge and foot
+     * (HUD_PARTY_INLINE_END_VAR, HUD_PILL_INLINE_START_VAR,
+     * HUD_PILL_BLOCK_END_VAR), for the floor's
+     * log on a touch screen on its side, which docks between the two along
+     * the top (PhoneLayoutService.chatLogPlacement 'left'). Published on
+     * every floor, since only that layout's stylesheet reads them; removed
+     * off one.
+     */
+    private publishTopLane(): void {
+        const box = this.host.closest<HTMLElement>('#game-container');
+        if (!box) return;
+        const live = this.store.dungeonActive();
+        const boxRect = box.getBoundingClientRect();
+        const party = live ? this.host.querySelector<HTMLElement>('.side-wrap') : null;
+        const pill = live ? this.host.querySelector<HTMLElement>('.pill-slot') : null;
+        const end = party ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
+        const start = pill ? hudBarInlineStart(pill.getBoundingClientRect(), boxRect) : null;
+        if (end === null) box.style.removeProperty(HUD_PARTY_INLINE_END_VAR);
+        else box.style.setProperty(HUD_PARTY_INLINE_END_VAR, `${end}px`);
+        if (start === null) box.style.removeProperty(HUD_PILL_INLINE_START_VAR);
+        else box.style.setProperty(HUD_PILL_INLINE_START_VAR, `${start}px`);
+        const foot = pill ? hudBlockEnd(pill.getBoundingClientRect(), boxRect) : null;
+        if (foot === null) box.style.removeProperty(HUD_PILL_BLOCK_END_VAR);
+        else box.style.setProperty(HUD_PILL_BLOCK_END_VAR, `${foot}px`);
+    }
+
     private measureBarCover(): void {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
         const publish = () => {
             this.publishPartyEnd();
+            this.publishTopLane();
             const bar = this.host.querySelector<HTMLElement>('.bar-slot');
             const cover =
                 !bar || this.barFolded() || !this.store.dungeonActive()
@@ -782,7 +829,8 @@ export class DungeonHudOverlayComponent {
                         observed = bar;
                     }
                     const side = this.host.querySelector('.side-panel');
-                    const parts = side ? [side, ...Array.from(side.children)] : [];
+                    const pill = this.host.querySelector('.pill-slot');
+                    const parts = [...(side ? [side, ...Array.from(side.children)] : []), ...(pill ? [pill] : [])];
                     if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
                         for (const part of partyParts) observer.unobserve(part);
                         for (const part of parts) observer.observe(part);
@@ -796,7 +844,11 @@ export class DungeonHudOverlayComponent {
                 track.destroy();
                 this.store.setHudBarCover(0);
                 this.publishBarStart(null);
-                this.host.closest<HTMLElement>('#game-container')?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
+                const box = this.host.closest<HTMLElement>('#game-container');
+                box?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
+                box?.style.removeProperty(HUD_PARTY_INLINE_END_VAR);
+                box?.style.removeProperty(HUD_PILL_INLINE_START_VAR);
+                box?.style.removeProperty(HUD_PILL_BLOCK_END_VAR);
             });
         });
     }

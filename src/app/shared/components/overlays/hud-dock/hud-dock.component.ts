@@ -244,12 +244,50 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     left: calc(12px + env(safe-area-inset-left));
                     flex-wrap: wrap;
                     align-items: start;
+                    /* The host's own top-left in the canvas box, which the
+                       start lane's box-relative edges are taken from. */
+                    --hud-dock-host-left: calc(12px + env(safe-area-inset-left));
+                    --hud-dock-host-top: calc(12px + env(safe-area-inset-top) + var(--pmd-hud-top-reserve, 0px));
                 }
 
+                /*
+                 * The start lane on its side: the floor's log
+                 * (PhoneLayoutService.chatLogPlacement 'left', owner
+                 * 2026-12-09). Top-LEFT, out of the end row's flow, so the
+                 * end corner and the minimap under it keep the top-right.
+                 * It begins 8px right of the party column and stops 8px
+                 * short of HP and Belly, both of which the dungeon HUD
+                 * publishes on the canvas box in screen px
+                 * (HUD_PARTY_INLINE_END_VAR, HUD_PILL_INLINE_START_VAR), so
+                 * the log is as wide as the gap between them, however
+                 * squeezed, and never over either. A gap under 9em (the
+                 * folded bar's icon, field and arrow; the party panel open
+                 * on a 740x360 phone leaves about 98px) is no lane: there
+                 * it takes 9em and drops under the pill's row
+                 * (HUD_PILL_BLOCK_END_VAR) instead of running over HP. The
+                 * clamp is the switch: (9em - gap) x 1000 is 0 or less for
+                 * a gap that fits and past the drop for one that does not.
+                 * Its height is the chat panel's, capped at the room the
+                 * deck leaves above L and the stick
+                 * (--pmd-touch-start-room). Unpublished (a moment before
+                 * the HUD's first measure): the host's left edge and 40% of
+                 * the screen.
+                 */
                 .hud-dock-start {
-                    position: static;
-                    width: auto;
-                    max-width: 100%;
+                    --lane-left: max(var(--hud-dock-host-left), calc(var(--hud-party-inline-end, 0px) + 8px));
+                    --lane-gap: calc(var(--hud-pill-inline-start, 40vw) - 8px - var(--lane-left));
+                    position: absolute;
+                    top: clamp(
+                        0px,
+                        (9em - var(--lane-gap)) * 1000,
+                        max(0px, calc(var(--hud-pill-block-end, 0px) + 8px - var(--hud-dock-host-top)))
+                    );
+                    bottom: auto;
+                    left: calc(var(--lane-left) - var(--hud-dock-host-left));
+                    width: max(9em, var(--lane-gap));
+                    max-width: 42vw;
+                    flex-wrap: wrap;
+                    align-items: start;
                 }
             }
 
@@ -292,6 +330,7 @@ export class HudDockComponent {
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
                 this.dock.blockSize.set(0);
                 this.dock.bounds.set(null);
+                this.dock.startBounds.set(null);
                 this.dock.clearance.set(NO_DOCK_CLEARANCE);
             });
         });
@@ -322,6 +361,14 @@ export class HudDockComponent {
         box.style.setProperty(HUD_DOCK_INLINE_SIZE_VAR, `${this.endInlineReach(host, boxRect)}px`);
         const lane = host.querySelector<HTMLElement>('.hud-dock-start');
         const laneRect = lane?.getBoundingClientRect();
+        const startBounds =
+            laneRect && laneRect.width > 0 && laneRect.height > 0
+                ? { left: laneRect.left, top: laneRect.top, right: laneRect.right, bottom: laneRect.bottom }
+                : null;
+        const hadStart = this.dock.startBounds();
+        if (!startBounds || !hadStart || (['left', 'top', 'right', 'bottom'] as const).some(edge => startBounds[edge] !== hadStart[edge])) {
+            this.dock.startBounds.set(startBounds);
+        }
         const startBlock = laneRect ? hudDockReach(laneRect, boxRect) : 0;
         const startInline = laneRect ? hudDockInlineReach(laneRect, boxRect) : 0;
         box.style.setProperty(HUD_DOCK_START_BLOCK_SIZE_VAR, `${startBlock}px`);

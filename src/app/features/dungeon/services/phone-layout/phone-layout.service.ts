@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 
 /**
@@ -20,6 +21,23 @@ import { DungeonTurnStore } from '../../lib/turn-system';
  */
 /** The viewport is taller than it is wide. */
 export const PORTRAIT_QUERY = '(orientation: portrait)';
+
+/**
+ * Where the one chat log (the dungeon's log on a floor) rests
+ * (`PhoneLayoutService.chatLogPlacement`):
+ *
+ * - `corner`: a desktop, the HUD dock's bottom-left lane (doc 69 §3 [F]).
+ * - `under-canvas`: a touch screen held upright, in the band under the
+ *   canvas strip and the deck's shoulder row, clear of the whole HUD.
+ * - `left`: a touch screen on its side, on a floor. The top-left, right of
+ *   the party column and left of HP / Belly, held above L and the stick
+ *   (owner 2026-12-09). Never top-right: there it sat over the minimap and
+ *   pushed it down, which read as a broken screen.
+ * - `top-right`: a touch screen on its side, off a floor, where there is no
+ *   minimap and the chat rests as its icon (or its bar) by the dock's
+ *   corner.
+ */
+export type ChatLogPlacement = 'corner' | 'under-canvas' | 'left' | 'top-right';
 
 @Injectable({ providedIn: 'root' })
 export class PhoneLayoutService {
@@ -40,6 +58,29 @@ export class PhoneLayoutService {
 
     /** A screen as short as a phone held sideways (`UI_SHORT_SCREEN_QUERY`). */
     readonly short = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_SCREEN_QUERY);
+
+    /** The touch layouts, on the same queries the dock's and the deck's stylesheets use. */
+    private readonly touch = inject(TouchDeviceService);
+
+    /**
+     * Where the chat log rests (`ChatLogPlacement`). The ONE answer: the chat
+     * widget docks by it, the HUD dock's stylesheet places the matching lane
+     * under the same media queries, and the dungeon HUD stops reserving room
+     * for a bottom-left log where it is not.
+     */
+    readonly chatLogPlacement = computed((): ChatLogPlacement => {
+        if (!this.touch.isTouchDevice()) return 'corner';
+        if (this.touch.isPortraitTouch()) return 'under-canvas';
+        return this.store.dungeonActive() ? 'left' : 'top-right';
+    });
+
+    /**
+     * Whether the player may move or resize the log themselves (the desktop
+     * drag and resize). Only in the desktop's corner, never in a phone
+     * layout: on a phone the placement above is the whole answer, so the log
+     * can never be dragged over the minimap or the deck's controls.
+     */
+    readonly chatLogMovable = computed(() => this.chatLogPlacement() === 'corner' && !this.phone());
 
     /**
      * The dungeon HUD's corners (status panel, minimap, party rail) are

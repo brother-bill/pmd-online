@@ -7,7 +7,15 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
-import { HUD_DOCK_BLOCK_SIZE_VAR, HUD_DOCK_INLINE_SIZE_VAR, HudDockService, hudBarInlineStart, hudPartyBlockEnd } from './hud-dock.service';
+import {
+    HUD_DOCK_BLOCK_SIZE_VAR,
+    HUD_DOCK_INLINE_SIZE_VAR,
+    HudDockService,
+    hudBarInlineStart,
+    hudBlockEnd,
+    hudInlineEnd,
+    hudPartyBlockEnd,
+} from './hud-dock.service';
 
 /**
  * #3112: three things lived in the bottom-right corner, each placed on its
@@ -425,5 +433,66 @@ describe('hudPartyBlockEnd — where the party column would end, for the floor l
     it('is null for a column with no box or below the canvas box', () => {
         expect(hudPartyBlockEnd({ top: 16, height: 0 }, { offsetHeight: 0, clientHeight: 0, scrollHeight: 0 }, box)).toBeNull();
         expect(hudPartyBlockEnd({ top: 1500, height: 80 }, { offsetHeight: 80, clientHeight: 80, scrollHeight: 80 }, box)).toBeNull();
+    });
+});
+
+/*
+ * Owner 2026-12-09: on a phone on its side the floor's log sat top-right,
+ * over the minimap, and pushed it down. It docks in the start lane there,
+ * which this rule places top-left: between the party column and HP / Belly,
+ * whose edges the dungeon HUD publishes, and under the pill's row when that
+ * gap is too narrow. Its height cap is the chat panel's (the deck's room
+ * under the lane, touch-deck-band.ts).
+ */
+describe('HudDockComponent — the start lane on a touch screen on its side (owner 2026-12-09)', () => {
+    const source = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+    const styles = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const landscapeAt = styles.indexOf('@media (hover: none) and (pointer: coarse) and (orientation: landscape) {');
+    const landscape = styles.slice(landscapeAt, styles.indexOf('\n            }\n', landscapeAt));
+    const lane = landscape.slice(landscape.indexOf('.hud-dock-start {'), landscape.indexOf('\n                }', landscape.indexOf('.hud-dock-start {')));
+
+    it('is placed top-left, out of the end row, never in the minimap\'s corner', () => {
+        expect(landscapeAt).toBeGreaterThan(-1);
+        expect(lane).toMatch(/position:\s*absolute;/);
+        expect(lane).toMatch(/bottom:\s*auto;/);
+        expect(lane).toMatch(/\bleft:/);
+        expect(lane).not.toMatch(/\bright:/);
+        // At most the left 42% of the screen: the minimap's column is the right.
+        expect(lane).toMatch(/max-width:\s*42vw;/);
+    });
+
+    it('starts right of the party column and stops short of HP / Belly', () => {
+        expect(lane).toMatch(/--lane-left:\s*max\(var\(--hud-dock-host-left\),\s*calc\(var\(--hud-party-inline-end, 0px\) \+ 8px\)\);/);
+        expect(lane).toMatch(/--lane-gap:\s*calc\(var\(--hud-pill-inline-start, 40vw\) - 8px - var\(--lane-left\)\);/);
+        expect(lane).toMatch(/width:\s*max\(9em, var\(--lane-gap\)\);/);
+    });
+
+    it('drops under the pill\'s row when the gap is narrower than its floor width', () => {
+        // The same 9em as the width's floor: a lane that took its floor is one
+        // that dropped.
+        expect(lane).toMatch(/top:\s*clamp\(\s*0px,\s*\(9em - var\(--lane-gap\)\) \* 1000,\s*max\(0px, calc\(var\(--hud-pill-block-end, 0px\) \+ 8px - var\(--hud-dock-host-top\)\)\)\s*\);/);
+    });
+
+    it('takes its host offsets from the host\'s own inset', () => {
+        expect(landscape).toMatch(/--hud-dock-host-left:\s*calc\(12px \+ env\(safe-area-inset-left\)\);/);
+        expect(landscape).toMatch(
+            /--hud-dock-host-top:\s*calc\(12px \+ env\(safe-area-inset-top\) \+ var\(--pmd-hud-top-reserve, 0px\)\);/,
+        );
+    });
+});
+
+describe('hudInlineEnd / hudBlockEnd — the edges the floor log docks between (owner 2026-12-09)', () => {
+    const box = { left: 0, right: 844, top: 0, bottom: 390 };
+
+    it('is the piece\'s right (bottom) edge from the box\'s left (top) edge, rounded up', () => {
+        expect(hudInlineEnd({ left: 3, right: 62.2, width: 59.2 }, box)).toBe(63);
+        expect(hudBlockEnd({ top: 3, bottom: 25.4, height: 22.4 }, box)).toBe(26);
+    });
+
+    it('is null for a piece with no box or outside the canvas box', () => {
+        expect(hudInlineEnd({ left: 0, right: 0, width: 0 }, box)).toBeNull();
+        expect(hudInlineEnd({ left: 900, right: 990, width: 90 }, box)).toBeNull();
+        expect(hudBlockEnd({ top: 0, bottom: 0, height: 0 }, box)).toBeNull();
+        expect(hudBlockEnd({ top: 400, bottom: 430, height: 30 }, box)).toBeNull();
     });
 });

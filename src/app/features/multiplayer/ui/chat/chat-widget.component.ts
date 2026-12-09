@@ -276,7 +276,8 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.in-dungeon]="store.dungeonActive()"
             [class.log-folded]="logFolded()"
             [class.side-panel]="sidePanel() && !inDock"
-            [class.dock-start]="inDock && dockSide() === 'start'"
+            [class.dock-start]="inDock && logPlacement() === 'corner'"
+            [class.dock-left]="inDock && logPlacement() === 'left'"
             [class.idle]="logIdle() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
             tabindex="-1"
@@ -1541,6 +1542,28 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             /*
+             * ── On its side, on a floor: the left (owner 2026-12-09) ──────
+             *
+             * Top-right, the log sat over the minimap and pushed it down,
+             * which read as a broken screen. On a floor a touch screen on its
+             * side docks it in the dock's start lane instead, which the dock
+             * places top-left: right of the party column, left of HP and
+             * Belly, and held above L and the stick (hud-dock.component.ts).
+             * The panel takes the lane's whole width, however squeezed, and
+             * stops at the room the deck publishes under the LANE
+             * (--pmd-touch-start-room, touch-deck-band.ts), not the end
+             * row's, whose first control is R. Placement is
+             * PhoneLayoutService.chatLogPlacement's.
+             */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel.in-dock.dock-left {
+                    width: 100%;
+                    min-width: 0;
+                    max-height: min(var(--pmd-touch-start-room, 48dvh), 60dvh);
+                }
+            }
+
+            /*
              * ── Bottom-left, as tall as the left side has room for ────────
              *
              * "It should be on the bottom left with a scrollwheel and set
@@ -1881,7 +1904,7 @@ export class ChatWidgetComponent {
      * it stands. A touch screen's composer is the one exception: it opens in
      * screen space where the deck leaves it room (the touch queries).
      */
-    protected readonly docked = computed(() => this.dockSide() === 'start' || !this.chat.panelOpen());
+    protected readonly docked = computed(() => this.logPlacement() === 'corner' || !this.chat.panelOpen());
 
     /**
      * Resting as its icon alone: the café on a touch screen. Its rooms fill
@@ -2661,14 +2684,25 @@ export class ChatWidgetComponent {
     private readonly inputBindings = inject(InputBindingsService);
 
     /**
-     * The log docks bottom-left, in every scene: beside the HUD's bottom bar
-     * on a floor (doc 69 §3 [F]) and in the same corner everywhere else
-     * (owner 2026-11-06). A touch screen, whose bottom-left is the virtual
-     * stick, keeps the dock's other corner, which its deck leaves free.
+     * Where the log rests (`ChatLogPlacement`), which `PhoneLayoutService`
+     * owns: bottom-left on a desktop, in every scene, beside the HUD's bottom
+     * bar on a floor (doc 69 §3 [F], owner 2026-11-06); under the canvas on
+     * a touch screen held upright; and on a touch screen on its side, the
+     * top-left on a floor (owner 2026-12-09: top-right it sat over the
+     * minimap) and the dock's top-right corner off one.
      */
-    protected readonly dockSide = computed((): HudDockSide =>
-        this.touch.isTouchDevice() ? 'end' : 'start',
-    );
+    protected readonly logPlacement = this.phoneLayout.chatLogPlacement;
+
+    /**
+     * The dock lane the log takes: the start lane for the desktop's corner
+     * and the floor's left side on a touch screen on its side (the dock's
+     * stylesheet places that lane top-left under the touch landscape query),
+     * the end row everywhere else.
+     */
+    protected readonly dockSide = computed((): HudDockSide => {
+        const placement = this.logPlacement();
+        return placement === 'corner' || placement === 'left' ? 'start' : 'end';
+    });
 
     /**
      * Folded: the resting log shows its newest two lines. One fold for the
