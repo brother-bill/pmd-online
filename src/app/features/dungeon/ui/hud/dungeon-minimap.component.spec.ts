@@ -14,7 +14,14 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
-import { DungeonMinimapComponent, ExploredGrid, MARKER_COLOURS, WALL_FILL } from './dungeon-minimap.component';
+import {
+    DungeonMinimapComponent,
+    ExploredGrid,
+    MARKER_COLOURS,
+    SECONDARY_BANDS,
+    SECONDARY_FILLS,
+    WALL_FILL,
+} from './dungeon-minimap.component';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,7 +35,9 @@ import { join } from 'node:path';
  * assertions are on the draw calls. "Same output as before" is checked by
  * flattening the composite (the drawImage of the wall layer, replaced by the
  * calls that painted it) and comparing it call for call with `legacyRender`,
- * a frozen copy of the render as it stood before the split.
+ * a frozen copy of the render as it stood before the split, with the one
+ * pass added since: explored water, lava or chasm, striped in the kind's
+ * colour (2026-12-09).
  */
 
 type Call = readonly unknown[];
@@ -79,12 +88,21 @@ function legacyRender(
         return !!leader && chebyshev(leader, { x, y }) <= radius;
     };
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    const liquid: [number, number][] = [];
     for (let tx = 0; tx < tilesWide; tx++) {
         for (let ty = 0; ty < tilesHigh; ty++) {
             if (!exploredSet.has(`${tx},${ty}`)) continue;
             const tileType = s.terrainData?.[tx]?.[ty] ?? 0;
+            if (tileType === 2 || tileType === 3) liquid.push([tx, ty]);
             if (tileType !== 0) continue;
             ctx.fillRect(tx * PX, ty * PX, PX, PX);
+        }
+    }
+    if (liquid.length > 0) {
+        ctx.fillStyle = '#4f8cff';
+        for (const [tx, ty] of liquid) {
+            ctx.fillRect(tx * PX, ty * PX, PX, 2);
+            ctx.fillRect(tx * PX, ty * PX + 3, PX, 2);
         }
     }
     const dot = (tx: number, ty: number, color: string, r = PX * 0.45) => {
@@ -294,9 +312,9 @@ function lastFrame(ctx: RecordingContext): Call[] {
     return ctx.calls.slice(start);
 }
 
-/** The wall layer's most recent paint, less its own clear of a blank layer. */
+/** The wall layer's most recent paint (it opens on the wall fill), less its own clear of a blank layer. */
 function lastLayerPaint(ctx: RecordingContext): Call[] {
-    const start = ctx.calls.map(c => c[0]).lastIndexOf('fillStyle');
+    const start = ctx.calls.findLastIndex(c => c[0] === 'fillStyle' && c[1] === WALL_FILL);
     return start < 0 ? [] : ctx.calls.slice(start);
 }
 
@@ -345,9 +363,10 @@ describe('DungeonMinimapComponent: walls layer + markers', () => {
         it('the representative floor, blink on', () => {
             const h = mount();
             expect(flattened(h)).toEqual(legacyCalls(snapshot(h), true));
-            // and it is a real floor: walls, and every marker family
+            // and it is a real floor: walls, the pond, and every marker family
             const kinds = new Set(flattened(h).map(c => c[0]));
             for (const k of ['fillRect', 'arc', 'strokeRect', 'moveTo']) expect(kinds).toContain(k);
+            expect(flattened(h)).toContainEqual(['fillStyle', SECONDARY_FILLS.water]);
         });
 
         it('after a blink tick (player dot off)', () => {
@@ -643,6 +662,117 @@ describe('DungeonMinimapComponent: the map plate', () => {
     });
 });
 
+// ── Water, lava and chasms ──────────────────────────────────────────────
+
+/**
+ * The map draws the floor's secondary terrain (owner 2026-12-09, after
+ * "the stairs are walled off by water"): a player whose way is cut by a
+ * lake has to be able to see the lake. Explored tiles only, striped in the
+ * dungeon kind's colour, in the static layer under every marker, and named
+ * in words by the cursor.
+ */
+describe('DungeonMinimapComponent: secondary terrain', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    /** The fillRects the layer's last paint made in `colour`. */
+    function rectsIn(h: Harness, colour: string): Call[] {
+        const paint = lastLayerPaint(h.layer().ctx);
+        const rects: Call[] = [];
+        let fill: unknown = null;
+        for (const call of paint) {
+            if (call[0] === 'fillStyle') fill = call[1];
+            else if (call[0] === 'fillRect' && fill === colour) rects.push(call);
+        }
+        return rects;
+    }
+
+    /** The two bands of tile (x, y). */
+    function stripes(x: number, y: number): Call[] {
+        return SECONDARY_BANDS.map(([top, height]) => ['fillRect', x * PX, y * PX + top, PX, height]);
+    }
+
+    /** The representative floor with a river at x = 16..19 on the corridor's rows, explored or not. */
+    function riverState(): MinimapState {
+        const state = representativeState();
+        state.terrainData = floorTerrain().map((column, x) =>
+            column.map((t, y) => (x >= 16 && x <= 22 && y >= 7 && y <= 9 ? 2 : t)),
+        );
+        return state;
+    }
+
+    it('stripes every explored water tile in the water colour, and no unexplored one', () => {
+        const h = mount(riverState());
+        const rects = rectsIn(h, SECONDARY_FILLS.water);
+        // The pond (x 6-8, y 5-6) and the explored stretch of river (x 16-19, y 7-9)
+        const expected: Call[] = [];
+        for (let x = 0; x < FLOOR_W; x++) {
+            for (let y = 0; y < FLOOR_H; y++) {
+                const pond = x >= 6 && x <= 8 && y >= 5 && y <= 6;
+                const river = x >= 16 && x <= 19 && y >= 7 && y <= 9;
+                if (pond || river) expected.push(...stripes(x, y));
+            }
+        }
+        expect(rects).toEqual(expected);
+        // x 20-22 is river nobody has walked to yet
+        expect(rects).not.toContainEqual(stripes(20, 8)[0]);
+    });
+
+    it('draws it under every marker: it is in the composited layer, never the marker pass', () => {
+        const h = mount(riverState());
+        const frame = lastFrame(h.main);
+        expect(frame).not.toContainEqual(['fillStyle', SECONDARY_FILLS.water]);
+        const at = frame.findIndex(c => c[0] === 'drawImage');
+        expect(at).toBeGreaterThan(0);
+        expect(frame.findIndex(c => c[0] === 'arc')).toBeGreaterThan(at);
+    });
+
+    it.each(['lava', 'chasm'] as const)('a %s dungeon stripes the same tiles in its own colour, and the layer repaints for it', kind => {
+        const h = mount(riverState());
+        const water = rectsIn(h, SECONDARY_FILLS.water);
+        h.fixture.componentRef.setInput('secondaryTerrain', kind);
+        h.flush();
+        expect(rectsIn(h, SECONDARY_FILLS[kind])).toEqual(water);
+        expect(rectsIn(h, SECONDARY_FILLS.water)).toEqual([]);
+    });
+
+    it("the generator's own chasm tile is the floor's secondary kind too, as the engine reads it", () => {
+        const state = representativeState();
+        state.terrainData = floorTerrain().map((column, x) => column.map((t, y) => (x === 10 && y === 10 ? 3 : t)));
+        const h = mount(state);
+        expect(rectsIn(h, SECONDARY_FILLS.water)).toContainEqual(stripes(10, 10)[0]);
+    });
+
+    it('a floor with no secondary terrain sets no second fill at all', () => {
+        const state = representativeState();
+        state.terrainData = floorTerrain().map(column => column.map(t => (t === 2 ? 1 : t)));
+        const h = mount(state);
+        expect(lastLayerPaint(h.layer().ctx).filter(c => c[0] === 'fillStyle')).toEqual([['fillStyle', WALL_FILL]]);
+    });
+
+    it('the cursor names it, by the kind, in words', () => {
+        const h = mount(riverState());
+        const thingAt = (tile: { x: number; y: number }) =>
+            (h.fixture.componentInstance as never as {
+                thingAt(t: { x: number; y: number }, l: { x: number; y: number }): string;
+            }).thingAt(tile, { x: 5, y: 4 });
+        expect(thingAt({ x: 7, y: 5 })).toBe('water');
+        expect(thingAt({ x: 17, y: 8 })).toBe('water');
+        expect(thingAt({ x: 21, y: 8 })).toBe('unexplored');
+        expect(thingAt({ x: 4, y: 4 })).toBe('floor');
+        expect(thingAt({ x: 2, y: 2 })).toBe('wall');
+        h.fixture.componentRef.setInput('secondaryTerrain', 'lava');
+        h.flush();
+        expect(thingAt({ x: 7, y: 5 })).toBe('lava');
+    });
+});
+
 // ── The palette over any floor ──────────────────────────────────────────
 
 /**
@@ -734,6 +864,22 @@ describe('the minimap palette over a white and a black floor', () => {
 
     it('the outline holds 3:1 against the plate over a white floor', () => {
         expect(contrast(OUTLINE, ON_WHITE)).toBeGreaterThanOrEqual(3);
+    });
+
+    const LIQUIDS = Object.entries(SECONDARY_FILLS).map(([kind, hex]) => [kind, over(rgba(hex), WHITE)] as const);
+
+    it.each(LIQUIDS)('%s holds 3:1 against the outline between its stripes', (_kind, colour) => {
+        expect(contrast(colour, OUTLINE)).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(LIQUIDS)('%s holds 3:1 against the plate over a black floor', (_kind, colour) => {
+        expect(contrast(colour, ON_BLACK)).toBeGreaterThanOrEqual(3);
+    });
+
+    // Not the only cue (the stripes are, and the cursor's words), but a
+    // lake must not read as a pale wall at a glance.
+    it.each(LIQUIDS)('%s reads apart from an explored wall: 2.5:1 against its fill', (_kind, colour) => {
+        expect(contrast(colour, over(rgba(WALL_FILL), WHITE))).toBeGreaterThanOrEqual(2.5);
     });
 
     it('an explored wall, darkened by its own outline, holds 3:1 against the plate on both floors', () => {

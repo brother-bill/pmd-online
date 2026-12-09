@@ -18305,6 +18305,9 @@
                     "buried": "un objeto enterrado en la pared",
                     "trap": "una trampa",
                     "wall": "una pared",
+                    "water": "agua",
+                    "lava": "lava",
+                    "chasm": "un abismo",
                     "floor": "suelo libre",
                     "unexplored": "sin explorar"
                 }
