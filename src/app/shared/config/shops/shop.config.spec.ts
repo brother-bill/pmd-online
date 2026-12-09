@@ -77,24 +77,23 @@ describe('dailyShopStock', () => {
     });
 });
 
-describe('the green counter always has Apples (owner 2026-12-06: food is never optional)', () => {
+describe('the green counter has no daily staple (owner 2026-12-09, food supply audit)', () => {
     const days = Array.from({ length: 400 }, (_, d) =>
         new Date(Date.UTC(2026, 0, 1) + d * 86_400_000).toISOString().slice(0, 10),
     );
 
-    it('stocks an Apple first every day, on every rank and every refresh, inside the 6–10 rows', () => {
-        expect(GREEN_COUNTER_STAPLES).toEqual(['apple_red']);
+    it('lists no staple: the Apple is a rolled row like any other', () => {
+        expect(GREEN_COUNTER_STAPLES).toEqual([]);
+        const withApple = days.filter(day => dailyShopStock(day, 1, 'items').some(row => row.itemKey === 'apple_red'));
+        // Some days have Apples and some do not.
+        expect(withApple.length).toBeGreaterThan(0);
+        expect(withApple.length).toBeLessThan(days.length);
         for (const day of days) {
             for (const rankTier of [1, 10]) {
                 for (const refresh of [0, 1, 2]) {
                     const stock = dailyShopStock(day, rankTier, 'items', refresh);
                     const at = `${day} tier ${rankTier} #${refresh}`;
-                    expect(stock[0], at).toMatchObject({
-                        itemKey: 'apple_red',
-                        qty: BALANCE.greenCounterStapleQty,
-                        buyPrice: SHOP_PRICING['apple_red'].buyPrice,
-                    });
-                    expect(stock.filter(row => row.itemKey === 'apple_red'), at).toHaveLength(1);
+                    expect(stock.filter(row => row.itemKey === 'apple_red').length, at).toBeLessThanOrEqual(1);
                     expect(stock.length, at).toBeGreaterThanOrEqual(6);
                     expect(stock.length, at).toBeLessThanOrEqual(10);
                 }
@@ -102,25 +101,20 @@ describe('the green counter always has Apples (owner 2026-12-06: food is never o
         }
     });
 
-    it('leaves the TM counter without a staple', () => {
+    it('leaves the TM counter without Apples', () => {
         for (const day of days.slice(0, 50)) {
             expect(dailyShopStock(day, 10, 'tms').some(row => row.itemKey === 'apple_red'), day).toBe(false);
         }
     });
 
-    it('publishes the Apple at certain odds, and the rest at what the staple leaves', () => {
-        expect(greenCounterOdds('apple_red', [1, 10])).toEqual([1, 1]);
-        // The published odds of a rolled row still match the days it shows.
-        const id = 'oran_berry';
-        const seen = days.filter(day => dailyShopStock(day, 1, 'items').some(row => row.itemKey === id)).length;
-        const [p] = greenCounterOdds(id, [1]);
-        expect(p).toBeGreaterThan(0);
-        expect(p).toBeLessThan(1);
-        expect(Math.abs(seen / days.length - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / days.length));
-    });
-
-    it('lists two Apples a day since the dec7 review (owner 2026-12-06)', () => {
-        expect(BALANCE.greenCounterStapleQty).toBe(2);
+    it('publishes the Apple at the odds its roll gives, and they match the days it shows', () => {
+        for (const id of ['apple_red', 'oran_berry']) {
+            const seen = days.filter(day => dailyShopStock(day, 1, 'items').some(row => row.itemKey === id)).length;
+            const [p] = greenCounterOdds(id, [1]);
+            expect(p, id).toBeGreaterThan(0);
+            expect(p, id).toBeLessThan(1);
+            expect(Math.abs(seen / days.length - p), id).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / days.length));
+        }
     });
 });
 

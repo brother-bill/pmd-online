@@ -3285,9 +3285,9 @@ export const BALANCE = {
      * scale. EoS adds a move's count straight onto that scale (Swords Dance
      * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
      * and no EoS stat move raises one stat by more than 2 or each of
-     * several stats by more than 1. Shell Smash, Quiver Dance, No Retreat,
-     * Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy
-     * Up are held to that; a drop on the user itself (Shell Smash's
+     * several stats by more than 1. Quiver Dance, No Retreat, Clangorous
+     * Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy Up are
+     * held to that (Shell Smash: `perStatCapMoves`); a drop on the user itself (Shell Smash's
      * defenses) is the move's price and is converted but not capped.
      */
     nonEosStages: {
@@ -3297,6 +3297,14 @@ export const BALANCE = {
         singleStatCap: 2,
         /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
         multiStatCap: 1,
+        /**
+         * Moves whose raises are each held to `singleStatCap` instead of
+         * `multiStatCap`: Shell Smash is +2 Attack and +2 Sp. Atk (and one
+         * speed level) for its −1 Defense and Sp. Def, the price that buys
+         * the "sharply" in its name (player reports 2026-12-08). Every other
+         * multi-stat booster keeps the +1 each of doc 83 §4.9.
+         */
+        perStatCapMoves: ['shellsmash'] as readonly string[],
     },
     /**
      * The most a drain move Explorers of Sky never had (Draining Kiss,
@@ -3515,6 +3523,7 @@ export const BALANCE = {
     /**
      * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
      * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * The Rainbow Gummi keeps its own 30 (its effect's `belly`).
      * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
      * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
      * one flat amount, unchanged since Gummis shipped. Read through
@@ -3633,6 +3642,14 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
+     * to be read again before it opens on the figure it already had
+     * (`DungeonTurnStore.rereadWallet`). One profile read from IndexedDB
+     * takes a few ms; the bound is only there so a save that never answers
+     * cannot hold the shop shut.
+     */
+    shopWalletReadMs: 1500,
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
@@ -3826,6 +3843,17 @@ export const BALANCE = {
          * back) never reads as a stalled scene.
          */
         timeLimitMs: 30_000,
+        /**
+         * Phaser's game loop counts as stopped once `game.loop.frame` has not
+         * moved for this long while the tab is visible and the loop is not
+         * parked (`game-loop-watch.ts`): a throw inside Phaser's frame step
+         * ends its requestAnimationFrame chain for good, and the curtain then
+         * offers Reload. Far above any frame a busy page draws, and a main
+         * thread blocked that long delays the watch's own ticks too.
+         */
+        loopStoppedAfterMs: 5_000,
+        /** How often the loop watch reads the frame count. */
+        loopCheckEveryMs: 1_000,
         /**
          * The request bound on every file a scene's preload queues
          * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no
@@ -4508,6 +4536,24 @@ export const BALANCE = {
      */
     allyStatusMinTargetHp: 0.25,
     /**
+     * A partner at range with no damaging move that reaches (owner
+     * 2026-12-09, enemy-ai `partnerRangedSupport`): what the turn spent
+     * closing in (or holding) is worth, in the currency of a status move's
+     * share. A status or team-support move whose own range reaches is
+     * scored as its share of this, and one weighted draw takes the turn:
+     * Growl's generic 0.5 is cast one turn in three, the rest of the time
+     * the partner walks on. Enemies do not read it.
+     */
+    allyRangedStatusTurn: 1,
+    /**
+     * A partner's stat drop (Growl, Leer, Screech, Sand Attack…) is worth a
+     * turn only on a foe with a lowered stage still above this, on the PMD
+     * 0–20 scale (neutral 10): two Growls, and then it attacks. Before, the
+     * generic status read never looked at stages, so a partner could call
+     * the same drop for as long as the foe stood. Enemies do not read it.
+     */
+    allyDebuffMinStage: 8,
+    /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
      * foe closes in and nothing is adjacent yet.
@@ -5148,12 +5194,13 @@ export const BALANCE = {
      */
     rosterPageSize: 50,
     /**
-     * How long a recruit offer waits for its slot grant (doc 28 §3.1.9 step
-     * 4, decision C15) before it shows the local, unsealed offer instead. A
-     * design value: long enough for a grant to arrive on a decent link, short
-     * enough that a party floor's turn is not held behind a network call. A
-     * grant that lands after it is dropped; the server counts it as an
-     * abandoned slot.
+     * How long an accepted recruit waits for its slot grant (doc 28 §3.1.9
+     * step 4, decision C15) before it joins as the local, unsealed recruit
+     * instead. The slot is asked only after the player says yes, so a refusal
+     * never waits and never spends one. A design value: long enough for a
+     * grant to arrive on a decent link, short enough that a party floor's
+     * turn is not held behind a network call. A grant that lands after it is
+     * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
@@ -7261,11 +7308,10 @@ export const BALANCE = {
     },
     /**
      * Copies of each staple the green counter lists every day and on every
-     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
-     * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter. Two since the dec7 review
-     * (owner, 2026-12-06): every clear's delivery brings two more
-     * (`shopFoodRestock`).
+     * paid refresh (`GREEN_COUNTER_STAPLES`). The list is empty since the
+     * owner took the daily Apple off (2026-12-09, food supply audit), so this
+     * prices nothing today; it stays as the size a staple would be listed
+     * at. It was the Apple's two a day (dec7 review, 2026-12-06).
      */
     greenCounterStapleQty: 2,
     /**
@@ -8242,7 +8288,7 @@ export const REGISTRY = {
      * reads as no answer: a queued write stays queued, and every one of these
      * routes is idempotent, so a write that landed after all is answered with
      * the same row on the replay. A slot ask still gives up at its own, much
-     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     * shorter recruit deadline (`BALANCE.acquisitionSlotWaitMs`).
      */
     requestTimeoutMs: 8_000,
 } as const;

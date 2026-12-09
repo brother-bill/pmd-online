@@ -50,7 +50,10 @@ function stageSteps(
 ): MoveBoosts | null {
     const row = EOS_STAT_STAGES[id]?.[field];
     if (row) return row;
-    if (!(id in PMD_MOVE_DATA) && boosts) return nonEosStageSteps(boosts, onUser);
+    // Shell Smash holds each raise to the single-stat cap (doc 83 §4.9).
+    if (!(id in PMD_MOVE_DATA) && boosts) {
+        return nonEosStageSteps(boosts, onUser, BALANCE.nonEosStages.perStatCapMoves.includes(id));
+    }
     return doubled(boosts);
 }
 
