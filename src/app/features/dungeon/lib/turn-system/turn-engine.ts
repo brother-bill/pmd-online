@@ -81,6 +81,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import {
     battleFormeDisplayName,
+    isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
     getPMDSpecies,
     getPMDMove,
@@ -7250,7 +7251,8 @@ export class TurnEngine implements TurnEngineContext {
      * What the floor host's resolution of OUR strike did to our own body —
      * recoil, a drain, a self boost, Rest (doc 55 §4.1: the host resolves it,
      * the owner applies it). Its lines are already in the strike's log, which
-     * every screen prints, so nothing here prints a second copy; the number,
+     * every screen prints, so nothing here prints a second copy (a forme
+     * change's line is the one exception: it is ours to print); the number,
      * the blink and the stat arrows still play. A down it causes is the
      * attack turn's to settle (`executeHostStrike`).
      */
@@ -7293,6 +7295,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (self.grudge) adapter.stats.grudge = true;
         if (self.warp) this.warpEntity(adapter);
+        // Relic Song, host-recorded (`resolvePartyStrike`): the forme the
+        // host's resolution left us in. Re-formed here as our own cast would
+        // have done it, its line on OUR log (the strike's log never carries
+        // it) and the party told by the scene's `formeChange` cue. One of
+        // our own species' formes only, and never on a body that fell.
+        if (self.forme && adapter.stats.hp > 0 && isBattleFormeOf(adapter.speciesName, self.forme)) {
+            this.changeForme(adapter, self.forme);
+        }
         this.store.syncEntities(this.snapshotEntities());
     }
 

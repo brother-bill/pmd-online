@@ -1959,10 +1959,13 @@ export class CombatResolver {
      * here (the leader, an ally); a wild or boss Meloetta stays in the
      * forme it spawned in, because nothing redraws an enemy's sprite or
      * keeps its forme yet (`changeForme` refuses it as well). Nothing is
-     * drawn, so the seeded stream keeps its shape.
+     * drawn, so the seeded stream keeps its shape. A teammate player's
+     * mirror is a player's body, even an opponent's in a spar (where it is
+     * no ally): the floor host resolving its strike re-forms it
+     * (`resolvePartyStrike`), and the engine's own `changeForme` refuses it.
      */
     private static switchBattleForme(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): void {
-        if (attacker.stats.hp <= 0 || isEnemy(attacker)) return;
+        if (attacker.stats.hp <= 0 || (isEnemy(attacker) && !attacker.isRemotePeer)) return;
         const forme = formeAfterMove(
             { species: attacker.speciesName, formeSpecies: attacker.formeSpecies },
             moveName,
