@@ -6674,6 +6674,16 @@ export const BALANCE = {
      * the 2026-09-12 playtest is what a hidden entry point costs.
      */
     chatIdleFadeMs: 5000,
+    /**
+     * The gap, real CSS px, the desktop chat's open composer keeps from every
+     * HUD piece it grows toward and from the canvas box's edge (#6128 item 3,
+     * `chat-composer-height.ts`). 16 clears the dungeon HUD's own 8 design px
+     * between the party column and the log at every UI size it ships, with
+     * the panel's head (the name tab and the fold arrow, which ride above
+     * its box) counted on top, so a composer grown to a short party's foot
+     * never squeezes its cards.
+     */
+    chatComposerObstacleGapPx: 16,
 
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
