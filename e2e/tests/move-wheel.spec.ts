@@ -3,6 +3,7 @@ import { computeUiScaleVars } from '@pmd-app/shared/config/ui-scale.config';
 import { enterDungeon } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { overlaps } from '../helpers/move-wheel';
+import { installVirtualPad, restoreVirtualPad } from '../helpers/kitchen-input';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -31,6 +32,12 @@ import { overlaps } from '../helpers/move-wheel';
  *   casts) run in `ui-scale-probe.spec.ts`'s portrait phone, which is
  *   already a 390x844 touch context standing on a dungeon floor —
  *   `phoneMoveWheel` in `helpers/move-wheel.ts`.
+ * - **The quick item wheel** (RT, #6105) shares this wheel's stylesheet but
+ *   not its layout: eight spokes on two diamonds, the d-pad's on the left
+ *   half and the face buttons' on the right. So each pass also holds RT on
+ *   a virtual pad (`installVirtualPad`, the pad behind
+ *   `navigator.getGamepads` the restaurant's specs use) and checks the
+ *   eight fit: on the screen, clear of each other, inside their halves.
  */
 
 /**
@@ -134,6 +141,58 @@ const READ_MAGNIFICATION = () => {
     };
 };
 
+/** RT on the virtual pad (standard mapping: button 7), held or let go. */
+async function holdRt(page: Page, down: boolean): Promise<void> {
+    await page.evaluate(down => {
+        const pad = (window as any).__kitchenPad;
+        if (!pad) throw new Error('installVirtualPad first');
+        Object.assign(pad.buttons[7], { pressed: down, touched: down, value: down ? 1 : 0 });
+    }, down);
+}
+
+/**
+ * The item wheel at the preference `measureWheel` just set: hold RT until
+ * it opens (it opens on the player's turn only, like the move wheel),
+ * measure its eight spokes, let go.
+ */
+async function measureItemWheel(page: Page): Promise<(SpokeBox & { side: string })[]> {
+    await page.keyboard.up('q');
+    await expect(page.locator('app-dungeon-move-wheel .wheel')).toHaveCount(0, { timeout: 5_000 });
+    const wheel = page.locator('app-dungeon-item-wheel .wheel');
+    try {
+        await expect(async () => {
+            await holdRt(page, false);
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+                { timeout: 5_000 },
+            );
+            await holdRt(page, true);
+            await expect(wheel).toBeVisible({ timeout: 1_500 });
+        }).toPass({ timeout: 45_000 });
+        return await page.evaluate(() =>
+            [...document.querySelectorAll('app-dungeon-item-wheel .wheel .spoke')].map(el => {
+                const r = el.getBoundingClientRect();
+                return {
+                    x: r.x, y: r.y, w: r.width, h: r.height,
+                    dir: `slot ${(el as HTMLElement).dataset['quickSlot']}`,
+                    side: el.closest('.diamond')?.classList.contains('face') ? 'face' : 'dpad',
+                };
+            }),
+        );
+    } finally {
+        await holdRt(page, false);
+        await expect(wheel).toHaveCount(0, { timeout: 5_000 });
+    }
+}
+
+interface SpokeBox {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    dir?: string;
+}
+
 /**
  * One pass at `scalePref`, on a page already standing on a floor: let go of
  * the wheel, set the preference LIVE, wait for the page to publish the model
@@ -212,12 +271,18 @@ test.describe('move wheel size', () => {
 
         const found = await page.evaluate(() => (window as any).__pmdTestApi.uiScale() as number);
         const passes: Record<number, WheelMeasurement> = {};
+        const itemPasses: Record<number, (SpokeBox & { side: string })[]> = {};
+        await installVirtualPad(page);
         try {
-            for (const pref of PROBE_PREFS) passes[pref] = await measureWheel(page, pref);
+            for (const pref of PROBE_PREFS) {
+                passes[pref] = await measureWheel(page, pref);
+                itemPasses[pref] = await measureItemWheel(page);
+            }
         } finally {
             // Persisted, and `resetGame` leaves localStorage alone: the next
             // test on this page must not inherit a 2x interface.
             await page.keyboard.up('q').catch(() => undefined);
+            await restoreVirtualPad(page).catch(() => undefined);
             await page.evaluate(pref => (window as any).__pmdTestApi.uiScale(pref), found);
         }
 
@@ -295,6 +360,31 @@ test.describe('move wheel size', () => {
                 (by['right'].x + by['right'].w / 2) - (by['left'].x + by['left'].w / 2),
                 `${label}: the compass is not using the width`,
             ).toBeGreaterThan(wheel.w * 0.5);
+        }
+
+        // ── the item wheel (RT): eight spokes, two diamonds, all clear ────
+        for (const pref of PROBE_PREFS) {
+            const label = `item wheel at ${pref}x`;
+            const spokes = itemPasses[pref];
+            console.log(
+                `${label}: ` + spokes.map(s => `${s.dir} ${s.w.toFixed(0)}x${s.h.toFixed(0)}`).join('  '),
+            );
+            expect(spokes, `${label}: eight spokes`).toHaveLength(8);
+            for (const s of spokes) {
+                expect(s.x, `${label}: ${s.dir} clipped left`).toBeGreaterThanOrEqual(0);
+                expect(s.y, `${label}: ${s.dir} clipped top`).toBeGreaterThanOrEqual(0);
+                expect(s.x + s.w, `${label}: ${s.dir} clipped right`).toBeLessThanOrEqual(PROBE_VIEWPORT.width);
+                expect(s.y + s.h, `${label}: ${s.dir} clipped bottom`).toBeLessThanOrEqual(PROBE_VIEWPORT.height);
+                // Laid out like the pad: the d-pad's diamond on the left half, the face buttons' on the right.
+                const centre = s.x + s.w / 2;
+                if (s.side === 'dpad') expect(centre, `${label}: ${s.dir} off the d-pad side`).toBeLessThan(PROBE_VIEWPORT.width / 2);
+                else expect(centre, `${label}: ${s.dir} off the face side`).toBeGreaterThan(PROBE_VIEWPORT.width / 2);
+            }
+            for (let i = 0; i < spokes.length; i++) {
+                for (let j = i + 1; j < spokes.length; j++) {
+                    expect(overlaps(spokes[i], spokes[j]), `${label}: ${spokes[i].dir} overlaps ${spokes[j].dir}`).toBe(false);
+                }
+            }
         }
 
         // ── the regression itself: a size that ignores the setting ────────

@@ -4,16 +4,25 @@ import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItem
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { phoneRowCells, phoneRowRange, quickCells, quickGridMove, type PhoneQuickRow, type QuickCell } from './quick-items';
+import {
+    phoneRowCells,
+    phoneRowRange,
+    quickCellLabel,
+    quickCells,
+    quickGridMove,
+    quickItemName,
+    quickSlotKey,
+    type PhoneQuickRow,
+    type QuickCell,
+} from './quick-items';
 
 /**
  * The bottom bar's right end (doc 69 §3 [I] and [J], ticket H4): the quick
@@ -544,37 +553,13 @@ export class DungeonQuickItemsComponent {
         return Number.isInteger(n) && n > 0 ? n - 1 : null;
     }
 
-    /**
-     * What a cell is called (doc 69 §6.1), with the key that presses it:
-     * "Oran Berry, 3, Shift + 1", "Oran Berry, Stuck, Shift + 1", "Oran
-     * Berry, none left, Shift + 1", or "Quick slot 3, empty, Shift + 3.
-     * Choose an item". A slot whose key was unbound leaves the key out.
-     */
+    /** What a cell is called, with the key that presses it (`quickCellLabel`). */
     protected cellLabel(cell: QuickCell): string {
-        const item = cell.item;
-        if (!item) {
-            const empty = this.withKey(this.t('dungeon.hud.items.slot_empty', { slot: cell.slot + 1 }), cell.slot);
-            return this.t('dungeon.hud.items.slot_choose', { label: empty });
-        }
-        const name = this.itemName(item.itemKey);
-        if (cell.kind === 'spent') return this.withKey(this.t('dungeon.hud.items.slot_none_left', { item: name }), cell.slot);
-        if (item.sticky) {
-            return this.withKey(
-                this.t('dungeon.hud.items.slot_stuck', { item: name, marker: this.t('story.bag.sticky.marker') }),
-                cell.slot,
-            );
-        }
-        return this.withKey(this.t('dungeon.hud.items.slot_count', { item: name, count: item.count }), cell.slot);
-    }
-
-    /** `label` and the key bound to slot `slot`, or just `label` when it has none. */
-    private withKey(label: string, slot: number): string {
-        const token = this.bindings.keysFor(DUNGEON_ITEM_ACTIONS[slot])[0];
-        if (!token) return label;
-        return this.t('dungeon.hud.items.slot_key', { label, key: keyName(token, (k, params) => this.t(k, params)) });
+        const t = (key: string, params?: object) => this.t(key, params);
+        return quickCellLabel(cell, t, quickSlotKey(this.bindings, cell.slot, t));
     }
 
     private itemName(itemKey: string): string {
-        return getItemDef(itemKey)?.name ?? itemKey;
+        return quickItemName(itemKey);
     }
 }

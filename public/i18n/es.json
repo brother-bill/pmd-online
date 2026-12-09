@@ -5975,10 +5975,10 @@
                         "touch": "Stick en pantalla"
                     },
                     "quickMoves": {
-                        "gamepad": "Mantén LT / RT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "gamepad": "Mantén LT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
                         "keyboard": "Mantén Q → dirección",
                         "label": "Movimientos rápidos",
-                        "touch": "L / R → toca un movimiento"
+                        "touch": "L → toca un movimiento"
                     },
                     "run": {
                         "gamepad": "Ⓑ",
@@ -5991,6 +5991,12 @@
                         "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
                         "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
                         "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
+                    },
+                    "quickItems": {
+                        "label": "Objetos rápidos",
+                        "keyboard": "Mayús+1–8",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -16402,13 +16408,15 @@
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
         "y_hold_turn": "Mantén: girar",
-        "l": "Botón L: mantener para abrir la rueda de movimientos",
-        "r": "Botón R: mantener para abrir la rueda de movimientos",
+        "l": "Botón L: Movimientos, abre la rueda de movimientos",
+        "r": "Botón R: Objetos, abre la rueda rápida de objetos",
         "start": "Botón Start: alternar el menú",
         "start_friends": {
             "one": "Botón Start: abrir o cerrar el menú. {{count}} solicitud de amistad pendiente",
             "other": "Botón Start: abrir o cerrar el menú. {{count}} solicitudes de amistad pendientes"
-        }
+        },
+        "l_caption": "Movimientos",
+        "r_caption": "Objetos"
     },
     "natures": {
         "Hardy": "Fuerte",
@@ -18168,7 +18176,7 @@
                 "empty": "Casilla de movimiento vacía",
                 "hint": {
                     "keyboard": "Q · elige un movimiento",
-                    "gamepad": "LT / RT · elige un movimiento",
+                    "gamepad": "{{lt}} · movimientos ({{rt}} · objetos)",
                     "touch": "Toca un movimiento · toca fuera para cancelar"
                 }
             },
@@ -18400,7 +18408,16 @@
                     "unexplored": "sin explorar"
                 }
             },
-            "stairs_prompt": "Usar las escaleras"
+            "stairs_prompt": "Usar las escaleras",
+            "item_wheel": {
+                "aria": "Rueda rápida de objetos",
+                "empty": "Vacía: elige un objeto",
+                "count": "×{{count}}",
+                "hint": {
+                    "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
+                    "touch": "Toca un objeto · toca fuera para cancelar"
+                }
+            }
         },
         "swap": {
             "title": "¡Bolsa llena!",

@@ -9,6 +9,7 @@ import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.c
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 
 /** The overlay speaks through TranslationService (its announcer): keys stand in for words. */
 const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: string) => key } };
@@ -554,6 +555,21 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         const { calls } = withQuickSlots(view);
         (view.overlay as unknown as { onQuickSlot(slot: number, bagIndex: number): void }).onQuickSlot(0, 2);
         expect(calls).toEqual([{ bagIndex: 2, returnFocus: undefined }]);
+    });
+
+    it('answers a quick slot pressed from the item wheel with the bar’s own press (#6105)', () => {
+        const view = setup();
+        const pressed: number[] = [];
+        // The bar is stubbed here; its own spec drives press() into the ground menu.
+        (view.overlay as unknown as { quickItems: () => unknown }).quickItems = () => ({
+            press: (slot: number) => pressed.push(slot),
+        });
+        TestBed.inject(QuickSlotsService).press(2);
+        TestBed.inject(QuickSlotsService).press(7);
+        expect(pressed).toEqual([2, 7]);
+        view.fixture.destroy();
+        TestBed.inject(QuickSlotsService).press(1);
+        expect(pressed, 'a destroyed overlay stops answering').toEqual([2, 7]);
     });
 
     /**

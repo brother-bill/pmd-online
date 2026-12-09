@@ -7791,8 +7791,8 @@
                     "quickMoves": {
                         "label": "Quick moves",
                         "keyboard": "Hold Q → direction",
-                        "gamepad": "Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ",
-                        "touch": "L / R → tap a move"
+                        "gamepad": "Hold LT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "touch": "L → tap a move"
                     },
                     "menu": {
                         "label": "Menu / Items",
@@ -7833,6 +7833,12 @@
                         "keyboard": "Ctrl + M (⌘ Cmd + M on a Mac)",
                         "gamepad": "No button until you set one in Change controls",
                         "touch": "While muted, tap the speaker button to turn sound back on"
+                    },
+                    "quickItems": {
+                        "label": "Quick items",
+                        "keyboard": "Shift+1–8",
+                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad",
+                        "touch": "Hold R → tap an item, or tap a slot"
                     }
                 },
                 "change": "Change controls…",
@@ -17610,13 +17616,15 @@
         "x": "X button: interact or open menu",
         "y": "Y button: hold to aim without moving",
         "y_hold_turn": "Hold: turn",
-        "l": "L button: hold to open the move wheel",
-        "r": "R button: hold to open the move wheel",
+        "l": "L button: Moves, opens the move wheel",
+        "r": "R button: Items, opens the quick item wheel",
         "start": "Start button: toggle menu",
         "start_friends": {
             "one": "Start button: toggle menu. {{count}} friend request waiting",
             "other": "Start button: toggle menu. {{count}} friend requests waiting"
-        }
+        },
+        "l_caption": "Moves",
+        "r_caption": "Items"
     },
     "dialog_frame": {
         "close": "Close",
@@ -18580,7 +18588,7 @@
                 "empty": "Empty move slot",
                 "hint": {
                     "keyboard": "Q · pick a move",
-                    "gamepad": "LT / RT · pick a move",
+                    "gamepad": "{{lt}} · moves ({{rt}} · items)",
                     "touch": "Tap a move · tap outside to cancel"
                 }
             },
@@ -18812,7 +18820,16 @@
                     "unexplored": "unexplored"
                 }
             },
-            "stairs_prompt": "Use the stairs"
+            "stairs_prompt": "Use the stairs",
+            "item_wheel": {
+                "aria": "Quick item wheel",
+                "empty": "Empty: choose an item",
+                "count": "×{{count}}",
+                "hint": {
+                    "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
+                    "touch": "Tap an item · tap outside to cancel"
+                }
+            }
         },
         "swap": {
             "title": "Bag full!",
