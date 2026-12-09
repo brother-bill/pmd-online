@@ -474,6 +474,10 @@ quick slot 3." / "Oran Berry is out of quick slot 4."). Any item may be
 assigned, throw-only ammunition and stuck stacks included (a stuck stack
 through the choose mode, since the bag refuses to open its actions).
 
+**On a phone** (2026-12-09, #6105): held upright the strip is one row of
+four with a flip to slots 5-8 (§7); on its side it still folds behind the
+Bag's count (§7 has the measurements).
+
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
 answered and the bag is still under it), rather than closing the menu; the
@@ -934,8 +938,38 @@ short side ≤ 500px):
   collapse into the Bag button with a count. Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
-- **Phone, portrait**: the bar is the portrait block only (moves by wheel,
-  items by Bag); party cards collapsed; log one line above the bar.
+  **2026-12-09 (#6105): the quick slots stay folded here.** The bar is
+  right-aligned along the bottom edge, and the deck's face diamond and
+  START stand over that row: measured at 844×390 with the slots folded, the
+  bar is x 520-841, y 316-387 CSS px, B is x 722-770, y 318-366 (already
+  over Bag), START x 380-464 and ! x 328-372, both y 338-382, the stick
+  x 24-134, y 256-366. One row of four slots and the flip adds about 234
+  CSS px, so the bar runs from about x 290 and the flip came out under B
+  (x ≈ 700-744); right-aligned, the flip and Bag are under B on any width,
+  and below about 790 px START covers slot 1. The middle column clear of
+  the stick and the diamond above START is x 142-664 at 844×390 (522 px),
+  against about 480 px for the bar with the row at its narrowest move
+  cards. Where the landscape bar goes relative to the deck is a follow-up.
+- **Phone, portrait**: the bar is the quick items: **one row of four quick
+  slots (1-4), a flip button, then Bag and Menu** (moves by wheel); party
+  cards collapsed; log one line above the bar. (#6105, 2026-12-09.)
+  - The flip ("Show quick slots 5 to 8", showing "5-8" and a chevron) swaps
+    the row to slots 5-8 and back, and each turn is said once through the
+    HUD announcer ("Quick slots 5 to 8."). It sits in the strip's roving
+    toolbar after the slots, so the arrows and the pad reach it; Up / Down
+    stay put on the one row. A floor starts on 1-4.
+  - The row is only what is drawn: Shift+5 is slot 5 whichever row shows,
+    and an empty slot tapped chooses its item, as on the desktop.
+  - Every slot, the flip, Bag and Menu are at least 44 CSS px
+    (`UI_TOUCH_TARGET_PX`) both ways at every UI size:
+    `max(54px, calc(44 * var(--ui-real-px)))`, design space's real px, never
+    `vw` / `vh`. Measured at 390×844: slots 44×44 CSS px from x 69 to 252,
+    the flip 255-299, Bag and Menu to 384, in a bar 325 px wide (x 62-387),
+    clear of the chat button and of every deck control (the deck is under
+    the canvas upright). `ui-scale-probe.spec.ts` holds it, taps the flip
+    both ways, and holds the landscape strip folded.
+  - The bar's cover (`hudBarCover`) and the camera framing measure the
+    taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.
 
 **Gate breakpoints** (pane width in zoomed px): **≥ 1100** three columns;
