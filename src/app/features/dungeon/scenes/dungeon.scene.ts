@@ -31,7 +31,11 @@ import {
 import type { SealDeclaration } from '../../multiplayer/lib/dojo-seal';
 import { overheadStackFor } from '../../multiplayer/lib/chat/overhead-stack';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
-import { DungeonFloorEntryService } from '../../../core/services/scene/dungeon-floor-entry.service';
+import {
+    DungeonFloorEntryService,
+    type DungeonLoadRecoveryActions,
+} from '../../../core/services/scene/dungeon-floor-entry.service';
+import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-cancelled';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperSceneAnimations, warmPortraitsBounded } from './cutscene-assets';
 import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './floor-staging';
@@ -191,6 +195,13 @@ import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } fr
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag } from './carry-bag';
+import {
+    DungeonLoadRecovery,
+    dungeonEntryKind,
+    savedRunIdFor,
+    type DungeonEntryKind,
+    type DungeonLoadRecoveryHost,
+} from './dungeon-load-recovery';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
@@ -992,6 +1003,14 @@ export class DungeonScene extends BaseScene {
      * longer that visit, and the advance stops (PMD-ONLINE 7878969271).
      */
     private sceneVisit = {};
+    /**
+     * How this visit's run came in (`dungeon-load-recovery.ts`), read in
+     * `onPreload` before the resume is consumed: what Return to town does
+     * when the entry build fails.
+     */
+    private loadEntryKind: DungeonEntryKind = 'fresh';
+    /** The kind Try again carries into the visit it restarts (`DungeonLoadRecovery.retry`). */
+    private retryEntryKind?: DungeonEntryKind;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, PartyCarry>();
 
@@ -1457,8 +1476,16 @@ export class DungeonScene extends BaseScene {
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
         // Started before any await: `onCreate` awaits the same answer.
         const tileset = (this.visitTileset = this.chooseVisitTileset(this.currentMapName));
+        // A visit restarted while this preload waited (Try again on a hung
+        // build) is no longer this one: nothing below writes over the new one.
+        const visit = this.sceneVisit;
 
-        this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
+        // Read before the build consumes the resume. Try again keeps the
+        // kind the run's first visit had: a fresh entry rebuilt on its saved
+        // run is still one the player can back out of entirely.
+        this.loadEntryKind = this.retryEntryKind ?? dungeonEntryKind(this.run);
+        this.retryEntryKind = undefined;
+        this.beginFloorEntry(this.run.peekResumeFloor() ?? 1, this.entryRecovery());
         // A cold join lands on a floor the party is already fighting on:
         // who came along was settled floors ago.
         this.openingFloor = !this.run.isJoiningInProgress();
@@ -1467,22 +1494,30 @@ export class DungeonScene extends BaseScene {
         // the resume payload (initTurnSystem does, ahead of ally spawns)
         this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
 
-        this.currentMapName = await tileset;
+        const mapName = await tileset;
+        if (this.sceneVisit !== visit) return;
+        this.currentMapName = mapName;
 
         // Latched before the roster read, so a failed read never leaves the
         // previous visit's cap standing.
-        this.firstClearCap = await this.resolveFirstClearCap();
+        const firstClearCap = await this.resolveFirstClearCap();
+        if (this.sceneVisit !== visit) return;
+        this.firstClearCap = firstClearCap;
         // Not awaited: only the boss floor needs the answer.
         this.bossFloor.beginRun();
 
         // The saved leader decides which sprite/species the player runs as
         try {
-            this.leaderEntry = await this.saveService.getLeader();
+            const leader = await this.saveService.getLeader();
+            if (this.sceneVisit !== visit) return;
+            this.leaderEntry = leader;
             if (this.leaderEntry && this.run.isPit()) {
                 // Pit runs play on a level-5 COPY (plain object, not the
                 // frozen RxDB doc) — real progression is never touched;
                 // persistLeader/quicksave are gated off in pit mode below
-                this.leaderEntry = await this.pitCopyOf(this.leaderEntry);
+                const copy = await this.pitCopyOf(this.leaderEntry);
+                if (this.sceneVisit !== visit) return;
+                this.leaderEntry = copy;
             }
             if (this.leaderEntry && this.run.isDojo()) {
                 // Same shape in the dojo: a level-capped copy (dojo-config).
@@ -1649,8 +1684,17 @@ export class DungeonScene extends BaseScene {
         // Build the initial dungeon with whatever is loaded now (a quicksave
         // resume seeds the saved floor's layout instead of floor 1), on the
         // tileset the preload chose (`visitTileset`)
-        if (this.visitTileset) this.currentMapName = await this.visitTileset;
+        // A build that hung and was given up (Try again restarts the scene)
+        // stops at its next await rather than landing on the new visit: the
+        // cancellation is a quiet end of this create, never a failure.
+        const stillThisVisit = this.visitCheck();
+        if (this.visitTileset) {
+            const mapName = await this.visitTileset;
+            stillThisVisit();
+            this.currentMapName = mapName;
+        }
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
+        stillThisVisit();
 
         // The leader's coat (shiny, and mega once evolved this run) has its
         // own loader cache key, so a leader in anything but the base coat
@@ -1671,7 +1715,9 @@ export class DungeonScene extends BaseScene {
         // Create (or lazy-load) the initial Pokémon. A load that fails still builds the player: the driver draws a
         // fallback (sprite-fallback.ts), and input and turns never wait on
         // art. Returning here used to leave a floor with no leader at all.
-        this.holdLeaderSprite(await this.loadInitialLeader(leaderVariant, baseCoat), leaderVariant);
+        const leaderSprite = await this.loadInitialLeader(leaderVariant, baseCoat);
+        stillThisVisit();
+        this.holdLeaderSprite(leaderSprite, leaderVariant);
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
         // Entities build their own badge rigs (doc 30 §3.1, A2) and are
@@ -1798,6 +1844,8 @@ export class DungeonScene extends BaseScene {
 
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
+        // A build superseded inside it returns quietly (`superseded()`)
+        stillThisVisit();
 
         this.announceFloorEntry();
 
@@ -11486,11 +11534,7 @@ export class DungeonScene extends BaseScene {
         const isPit = this.run.isPit();
         const raidWeek = this.run.raidWeekKey();
         await this.db.saveRunState({
-            // Pit saves park under the PIT id, not the current segment skin;
-            // raids likewise park under RAID_ID rather than the dungeon whose
-            // skin they borrowed — otherwise a parked raid and a parked
-            // expedition in that same dungeon would collide on one doc id.
-            dungeonId: isPit ? PIT_ID : raidWeek ? RAID_ID : def.id,
+            dungeonId: savedRunIdFor(this.run, def),
             runSeed: this.run.runSeed(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
@@ -13496,7 +13540,12 @@ export class DungeonScene extends BaseScene {
         return def ? dungeonName(this.nameText, def) : null;
     }
 
-    private beginFloorEntry(floor: number): void {
+    /**
+     * `recovery` is the entry build's way out (`entryRecovery`), passed only
+     * by `onPreload`. Dojo bouts and the tutorial keep the handoff's plain
+     * card (Main menu), whose Retry the handoff took back.
+     */
+    private beginFloorEntry(floor: number, recovery?: DungeonLoadRecoveryActions): void {
         // The last floor's sky stays behind with it.
         this.floorWeather.reset();
         if (this.run.isDojo() || this.run.isTutorial?.()) return;
@@ -13506,7 +13555,58 @@ export class DungeonScene extends BaseScene {
             this.runDungeonName() ?? this.currentMapName,
             floor,
             this.run.dungeon()?.id,
+            recovery,
         );
+    }
+
+    /**
+     * Try again and Return to town for this visit's entry build (#6007): a
+     * build that throws after the carry, or hangs past the time limit,
+     * stalls the floor card with both instead of Main menu alone. Undefined
+     * with no run to recover (free roam).
+     */
+    private entryRecovery(): DungeonLoadRecoveryActions | undefined {
+        if (!this.run.isActive()) return undefined;
+        return new DungeonLoadRecovery(this.loadEntryKind, DungeonScene.loadRecoveryHost(this)).actions();
+    }
+
+    /** What `DungeonLoadRecovery` reads and writes through. */
+    private static loadRecoveryHost(scene: DungeonScene): DungeonLoadRecoveryHost {
+        return {
+            savedRunId: () => {
+                const def = scene.run.dungeon();
+                return def ? savedRunIdFor(scene.run, def) : null;
+            },
+            runSeed: () => scene.run.runSeed(),
+            getRunState: id => scene.db.getRunState(id),
+            clearRunState: id => scene.db.clearRunState(id),
+            returnLootToBag: (rows, runKey) => scene.saveService.returnLootToBag(rows, runKey),
+            settleCarry: () => scene.carriedBagCustody?.returnUnsaved() ?? Promise.resolve(),
+            resumeSaved: state => scene.run.resumeSaved(state),
+            restart: kind => {
+                scene.retryEntryKind = kind;
+                if (!scene.restartVisit({})) {
+                    scene.retryEntryKind = undefined;
+                    scene.floorEntry.fail();
+                }
+            },
+            stallAgain: () => scene.floorEntry.fail(),
+            endRun: () => scene.run.endRun(),
+            toTown: () => scene.changeScene(),
+            report: (where, error) => scene.crashReports.reportRejection(where)(error),
+        };
+    }
+
+    /**
+     * A check that throws `SceneLoadCancelled` once this visit is over (the
+     * scene restarted or shut down since it was made): what a build calls
+     * after each await so a superseded one ends quietly.
+     */
+    private visitCheck(): () => void {
+        const visit = this.sceneVisit;
+        return () => {
+            if (this.sceneVisit !== visit) throw new SceneLoadCancelled();
+        };
     }
 
     /**

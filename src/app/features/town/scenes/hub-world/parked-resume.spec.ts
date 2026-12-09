@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { parkedRunResume } from './parked-resume';
+import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { resumeFrozenRaid } from './frozen-raid';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { RAID_ID } from '../../../../shared/config/raid-config';
