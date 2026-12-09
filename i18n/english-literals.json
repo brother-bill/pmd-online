@@ -727,8 +727,8 @@
             "reason": "internal 1: Sentry sprite-fallback report message"
         },
         "src/app/shared/lib/rendering/orphaned-frames.ts": {
-            "count": 1,
-            "reason": "internal 1: Sentry orphaned-frame report message"
+            "count": 2,
+            "reason": "internal 2: Sentry orphaned-frame report messages (removal, draw)"
         },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,
