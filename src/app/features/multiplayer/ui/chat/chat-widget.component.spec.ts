@@ -35,6 +35,14 @@ import { HudDockComponent } from '../../../../shared/components/overlays/hud-doc
 // the box busy (2026-10-06), and 2.6 s the day before.
 import '../dialog/party-dialog/party-dialog.component';
 
+/** The panel's buttons, each by its one class that names it (the head's: chat-move, log-fold, chat-resize). */
+function headButtons(root: HTMLElement): string[] {
+    const names = ['chat-move', 'log-fold', 'chat-resize'];
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('.chat-panel button')).map(
+        b => names.find(name => b.classList.contains(name)) ?? b.className,
+    );
+}
+
 /** Switch the world-talk flag (doc 50 §10.4 B) for one test — read at widget construction. */
 function worldTalk(on: boolean): void {
     const flags = BALANCE as { worldTeamTalk: boolean };
@@ -1316,8 +1324,9 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         for (const selector of ['.quick-btn', '.talk-open', '.keyboard-toggle', '.send-btn', '.off-notice', '.help-btn']) {
             expect(ui.root.querySelector(selector)).toBeNull();
         }
-        // The fold arrow is the one control, and it folds, never composes.
-        expect(ui.buttonLabels()).toHaveLength(1);
+        // The head's three are the only controls (the Move handle, the fold
+        // arrow and the Resize grip, #6128), and the arrow folds, never composes.
+        expect(headButtons(ui.root)).toEqual(['chat-move', 'log-fold', 'chat-resize']);
         ui.root.querySelector<HTMLButtonElement>('.log-fold')!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(false);
@@ -1327,9 +1336,9 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         const ui = await lockedFloor();
         const notice = ui.root.querySelector('.unlock-notice');
         expect(notice?.textContent).toContain('story.chat.unlockNotice');
-        // A line of text, not a control: the fold arrow is still the only button.
+        // A line of text, not a control: the head's are still the only buttons.
         expect(notice?.closest('button')).toBeNull();
-        expect(ui.buttonLabels()).toHaveLength(1);
+        expect(headButtons(ui.root)).toEqual(['chat-move', 'log-fold', 'chat-resize']);
     });
 
     it('drops that line once chat is unlocked', async () => {
@@ -2621,9 +2630,10 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
         join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
         'utf8',
     ).replace(/\/\*[\s\S]*?\*\//g, '');
-    /** The body of the one top-level rule written against exactly `selector`. */
+    /** The body of the one top-level rule whose selector list holds exactly `selector`. */
     const rule = (selector: string): string => {
-        const start = source.indexOf(`\n            ${selector} {`);
+        const own = source.indexOf(`\n            ${selector} {`);
+        const start = own > -1 ? own : source.indexOf(`\n            ${selector},`);
         expect(start, `${selector} rule`).toBeGreaterThan(-1);
         return source.slice(start, source.indexOf('\n            }', start));
     };
