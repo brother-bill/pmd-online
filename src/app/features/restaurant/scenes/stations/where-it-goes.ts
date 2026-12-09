@@ -18,7 +18,9 @@ import {
  * The owner: "just making things more intuitive or small helper UI will go a
  * long way" — a chopped Sitrus in hand lights the pan, a raw steak every bare
  * stove (it cooks on the stove itself, #4264 item 3), a finished plate the
- * table that ordered it, dirty plates the sink.
+ * table that ordered it, dirty plates the sink. A dish lifted off that stove
+ * by hand (#6134) lights the plate rack and any plate set down it would go
+ * on; a plate lights such a dish set down.
  *
  * It asks the machine's own questions (`chopFits`, `vesselFits`,
  * `plateFits`, `dishFor` on `cookMenu`, the vessel capacity), so a lit
@@ -89,8 +91,21 @@ export function whereItGoes(state: KitchenState, grid: KitchenGrid, self: number
                 if (kind === 'stove' && griddleDish(top) !== null) {
                     return isCooked(top, state) && plateFits(menu, [...keys, vesselKey('pan', [componentKey(state, top.id)])]);
                 }
-                return top.kind === 'ing' && (kind === 'board' || kind === 'counter' || kind === 'pass') &&
-                    plateFits(menu, [...keys, componentKey(state, top.id)]);
+                // A dish lifted off the griddle (#6134) sits only on a counter or pass.
+                const surface = top.kind === 'ing'
+                    ? kind === 'board' || kind === 'counter' || kind === 'pass'
+                    : top.kind === 'mix' && (kind === 'counter' || kind === 'pass');
+                return surface && plateFits(menu, [...keys, componentKey(state, top.id)]);
+            });
+            return out;
+        }
+        case 'mix': {
+            // A cooked dish lifted off the griddle (#6134): the rack's fresh
+            // plates, or a plate set down on a counter or pass it would go on.
+            const key = componentKey(state, held.id);
+            light((kind, top, at) => {
+                if (kind === 'rack') return (state.cells[at]?.count ?? 0) > 0 && plateFits(menu, [key]);
+                return (kind === 'counter' || kind === 'pass') && top?.kind === 'plate' && plateFits(menu, [...keysOf(top), key]);
             });
             return out;
         }
