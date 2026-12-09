@@ -1,13 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema, hashString, isRescueGiftItemId, pmdRescue } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema, isRescueGiftItemId, pmdRescue } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { RP_AWARDS } from '../../../shared/config/rank.config';
+import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 /**
@@ -188,41 +188,16 @@ export function rescueJobIdFrom(missionId: string): number | null {
     return Number.isInteger(id) ? id : null;
 }
 
+/** The reward ladder lives in a plain lib file the wiki reads too; re-exported for the existing callers. */
+export { RESCUE_REWARD_ITEMS, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
+
 /**
  * A claimed rescue job rides the shared mission runtime (doc 05 §4): the
  * fallen-team marker is a 'rescue' client on the collapse floor, reached by
  * running the same dungeon with the job's seed.
  */
-/**
- * Rescuer reward item by mission difficulty (doc 05 §4 "30 RP + a reward
- * item"). Exported because a CODE rescue (rescue-code.service.ts) pays the
- * same ladder — an offline rescue is worth what a board one is worth.
- */
-export const RESCUE_REWARD_ITEMS = [
-    'reviver_seed',
-    'max_elixir',
-    'protein',
-    'joy_seed',
-    'joy_seed',
-] as const;
-
-/**
- * The rescuer's reward item for a mission (doc 05 §4), by difficulty off
- * `RESCUE_REWARD_ITEMS`. The difficulty-1 rung's Reviver Seed is paid on one
- * mission in `BALANCE.reviverSeedSupply.rescueSeedOneIn`, picked by a hash of
- * the mission id, and `rescueStandInItem` otherwise (owner 2026-11-04). The
- * id is the job's or the code's own, so the board, a party peer and a
- * re-claim name the same item and nothing can be re-rolled.
- */
-export function rescueRewardItem(difficulty: number, missionId: string): string {
-    const item = RESCUE_REWARD_ITEMS[Math.min(RESCUE_REWARD_ITEMS.length, Math.max(1, difficulty)) - 1];
-    if (item !== 'reviver_seed') return item;
-    const supply = BALANCE.reviverSeedSupply;
-    return hashString(missionId) % supply.rescueSeedOneIn === 0 ? item : supply.rescueStandInItem;
-}
-
 export function rescueJobToMission(job: RescueJob): Mission {
-    const difficulty = Math.min(5, Math.max(1, Math.ceil(job.dungeonIndex / 21)));
+    const difficulty = rescueDifficulty(job.dungeonIndex);
     const id = rescueMissionId(job.id);
     return {
         id,
