@@ -314,7 +314,8 @@ function lastFrame(ctx: RecordingContext): Call[] {
 
 /** The wall layer's most recent paint (it opens on the wall fill), less its own clear of a blank layer. */
 function lastLayerPaint(ctx: RecordingContext): Call[] {
-    const start = ctx.calls.findLastIndex(c => c[0] === 'fillStyle' && c[1] === WALL_FILL);
+    let start = ctx.calls.length - 1;
+    while (start >= 0 && !(ctx.calls[start][0] === 'fillStyle' && ctx.calls[start][1] === WALL_FILL)) start--;
     return start < 0 ? [] : ctx.calls.slice(start);
 }
 
