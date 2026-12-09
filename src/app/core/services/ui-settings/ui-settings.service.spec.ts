@@ -6,7 +6,12 @@ import {
     UI_SCALE_PREF_STEPS,
 } from '../../../shared/config/ui-scale.config';
 import { MOTION_OVERRIDE_ATTRIBUTE, prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { touchDeckShown, UiSettingsService, type OnScreenControls } from './ui-settings.service';
+import {
+    touchDeckShown,
+    UiSettingsService,
+    type OnScreenControls,
+    type TouchFaceLayout,
+} from './ui-settings.service';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 
@@ -259,6 +264,54 @@ describe('On-screen controls persistence', () => {
         const service = freshService();
         service.setOnScreenControls('always');
         expect(service.onScreenControls()).toBe('always');
+    });
+});
+
+describe('Touch face-button layout persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is Nintendo until the player picks Xbox, and writes nothing while it is Nintendo', () => {
+        expect(freshService().touchFaceLayout()).toBe('nintendo');
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchFaceLayout');
+    });
+
+    it('survives a reload on Xbox, beside the other settings', () => {
+        const service = freshService();
+        service.setScale(1.5);
+        service.setTouchFaceLayout('xbox');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ scale: 1.5, touchFaceLayout: 'xbox' });
+        const reloaded = freshService();
+        expect(reloaded.touchFaceLayout()).toBe('xbox');
+        expect(reloaded.scale()).toBe(1.5);
+    });
+
+    it('removes the field when the player goes back to Nintendo', () => {
+        freshService().setTouchFaceLayout('xbox');
+        freshService().setTouchFaceLayout('nintendo');
+        expect(freshService().touchFaceLayout()).toBe('nintendo');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchFaceLayout');
+    });
+
+    it('reads only a known choice, so a hand-edited blob keeps Nintendo', () => {
+        for (const touchFaceLayout of ['XBOX', 'playstation', true, 1, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, touchFaceLayout }));
+            expect(freshService().touchFaceLayout(), JSON.stringify(touchFaceLayout)).toBe('nintendo');
+        }
+    });
+
+    it('ignores an unknown value passed to the setter', () => {
+        const service = freshService();
+        service.setTouchFaceLayout('xbox');
+        service.setTouchFaceLayout('sega' as TouchFaceLayout);
+        expect(service.touchFaceLayout()).toBe('xbox');
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setTouchFaceLayout('xbox');
+        expect(service.touchFaceLayout()).toBe('xbox');
     });
 });
 

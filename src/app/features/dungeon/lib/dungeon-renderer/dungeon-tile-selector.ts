@@ -1,4 +1,5 @@
 import type { Tile } from '../../../../shared/lib/floor-generator';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 export const DmaNeighbor = {
     SOUTH: 0x01,
@@ -16,6 +17,27 @@ export const DmaType = {
     SECONDARY: 1,
     FLOOR: 2,
 };
+
+const DMA_TYPE_FOR_TERRAIN: Readonly<Record<TerrainType, number>> = {
+    [TerrainType.TERRAIN_WALL]: DmaType.WALL,
+    [TerrainType.TERRAIN_SECONDARY]: DmaType.SECONDARY,
+    [TerrainType.TERRAIN_NORMAL]: DmaType.FLOOR,
+    // The generator's own chasm is the floor's secondary terrain too: which
+    // liquid or hole that is belongs to the dungeon (secondary-terrain.config).
+    [TerrainType.TERRAIN_CHASM]: DmaType.SECONDARY,
+};
+
+/**
+ * The DmaType a generator tile becomes on the built floor: what the
+ * renderer records for every cell (`SimpleDungeonRenderer`), and so what the
+ * engine's `canEnterTile` reads for every step. The stairs guarantee
+ * (`isGroundTile`) reads the same table, so the generator's check and the
+ * live floor cannot disagree about what is ground. -1 for a value outside
+ * the enum.
+ */
+export function dmaTypeForTerrain(terrainType: number): number {
+    return DMA_TYPE_FOR_TERRAIN[terrainType as TerrainType] ?? -1;
+}
 
 export class DungeonTileSelector {
     /**
