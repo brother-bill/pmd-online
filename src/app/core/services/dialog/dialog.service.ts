@@ -109,17 +109,25 @@ export interface PmdDialogOptions {
  * one IS a Tab stop: B and Escape already close, so the walk never parks
  * the pad on the X, while Tab, Shift+Tab and a pointer still reach it
  * (`PmdDialogFrameComponent`, "The X: the one Close").
+ *
+ * The one X that IS a stop carries `data-pmd-frame-close-walk` as well: a
+ * frame with `explicitClose` in a dialog opened with `disableClose`, where
+ * B and Escape close nothing and the X is the pad's only way to Close. It
+ * is added back as its own branch rather than a nested `:not()`, and
+ * `querySelectorAll` still returns the walk in DOM order, so the X (last
+ * in the frame) is the stop after the footer.
  */
 const FOCUSABLE_SELECTOR = [
-    'button:not([disabled])',
-    '[href]',
-    'input:not([disabled])',
-    'select:not([disabled])',
-    'textarea:not([disabled])',
-    '[tabindex]',
-]
-    .map(part => `${part}:not([tabindex="-1"]):not([data-pmd-frame-close])`)
-    .join(', ');
+    ...[
+        'button:not([disabled])',
+        '[href]',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]',
+    ].map(part => `${part}:not([tabindex="-1"]):not([data-pmd-frame-close])`),
+    'button[data-pmd-frame-close-walk]:not([disabled]):not([tabindex="-1"])',
+].join(', ');
 
 /** Widgets that handle the arrow keys themselves — see `arrowOwner`. */
 const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
