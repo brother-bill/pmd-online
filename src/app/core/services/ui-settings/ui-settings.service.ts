@@ -38,6 +38,8 @@ interface StoredSettings {
     chatUi?: ChatUi;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
+    /** Written only while off — see `warnFriendlyFire`. */
+    warnFriendlyFire?: boolean;
 }
 
 /**
@@ -138,6 +140,7 @@ export class UiSettingsService {
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
+    private readonly _warnFriendlyFire = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -218,6 +221,14 @@ export class UiSettingsService {
      */
     readonly touchFaceLayout = this._touchFaceLayout.asReadonly();
 
+    /**
+     * Settings → Controls, "Warn before moves that hit my team" (owner
+     * request 2026-12-09). On, the default: a move that would catch a
+     * teammate (Earthquake, Surf) asks first, once per dungeon run. Off: it
+     * never asks. Read by `FriendlyFireGuardService`.
+     */
+    readonly warnFriendlyFire = this._warnFriendlyFire.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -252,6 +263,9 @@ export class UiSettingsService {
                 }
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
+                }
+                if (stored.warnFriendlyFire === false) {
+                    this._warnFriendlyFire.set(false);
                 }
             }
         } catch {
@@ -298,6 +312,11 @@ export class UiSettingsService {
 
     setQuickSlotsInstant(value: boolean): void {
         this._quickSlotsInstant.set(value === true);
+        this.persist();
+    }
+
+    setWarnFriendlyFire(value: boolean): void {
+        this._warnFriendlyFire.set(value !== false);
         this.persist();
     }
 
@@ -368,6 +387,7 @@ export class UiSettingsService {
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),
+                    ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                 } satisfies StoredSettings),
             );
         } catch {
