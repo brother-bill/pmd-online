@@ -61,6 +61,19 @@ export const HOME_3D_WALK = {
      */
     mountDeadlineMs: 30_000,
     /**
+     * How long a door waits (ms) for a 3D view to go before it hands the
+     * walker on: the room's walk mode (`Home3dWalkService.leaveRoom`) and the
+     * camp's (`Camp3dWalkService.leavePlot`) both resolve only once their
+     * overlay has unmounted (`FullViewHost.close`), and nothing else bounds
+     * that. Past it the walk is called failed and the player gets the room
+     * (or the camp) back, unlocked, to press the door again: a wait that
+     * never settled held the walker for good until a reload (Discord
+     * 2026-12-07, #6016). A disposal takes a frame or two; this is the same
+     * six seconds as the door's curtain hold (`doorHoldMs`), so a slow phone
+     * is not failed for being slow.
+     */
+    leaveViewMs: 6000,
+    /**
      * A friend-plot sign's words over it in a 3D view (`app-view-3d-label`,
      * owner 2026-11-20: three "For sale" boxes hung over the camp for good).
      * They show at full strength while the leader is within
