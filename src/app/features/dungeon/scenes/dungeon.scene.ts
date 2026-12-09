@@ -8193,6 +8193,10 @@ export class DungeonScene extends BaseScene {
     private async openBazaarStall(kind: string): Promise<void> {
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return;
+        // The wallet as the save holds it now, as Kecleon's sheet reads it
+        // (`DungeonTurnStore.rereadWallet`).
+        await this.dungeonTurnStore.rereadWallet();
+        if (!this.playerAdapter) return;
         const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
         // Leader first, then the allies who are still standing — a paid heal

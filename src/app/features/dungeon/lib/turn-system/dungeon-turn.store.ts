@@ -481,15 +481,33 @@ export const DungeonTurnStore = signalStore(
     // `startDungeon` can ask for the read.
     withMethods((store, wallet = inject(CARRIED_WALLET)) => {
         let walletDebit: ((amount: number) => void) | null = null;
+        /** Purchases paid from the wallet so far: a read that saw one land under it is stale. */
+        let walletSpends = 0;
         const bindWallet = (walletMoney: number, debit: ((amount: number) => void) | null) => {
             walletDebit = debit;
             patchState(store, { walletMoney: debit ? Math.max(0, Math.floor(walletMoney)) : 0 });
+        };
+        const readWallet = (): Promise<void> => {
+            const run = store.runStarts();
+            const spends = walletSpends;
+            return wallet.read().then(
+                money => {
+                    if (store.runStarts() !== run || !store.dungeonActive()) return;
+                    // A purchase from the wallet while the read was out: the
+                    // figure here already took it, the read may not have.
+                    // The next shop reads again.
+                    if (walletSpends !== spends) return;
+                    bindWallet(money, amount => wallet.debit(amount));
+                },
+                () => undefined,
+            );
         };
         return {
             /**
              * The wallet as the save holds it now, and where a debit from it
              * goes; with no debit the wallet is never spent, whatever it
-             * says. `refreshWallet` is the live caller; a spec may bind one.
+             * says. `refreshWallet` / `rereadWallet` are the live callers; a
+             * spec may bind one.
              */
             bindWallet,
             /**
@@ -499,14 +517,27 @@ export const DungeonTurnStore = signalStore(
              */
             refreshWallet(): Promise<void> {
                 bindWallet(0, null);
-                const run = store.runStarts();
-                return wallet.read().then(
-                    money => {
-                        if (store.runStarts() !== run || !store.dungeonActive()) return;
-                        bindWallet(money, amount => wallet.debit(amount));
-                    },
-                    () => undefined,
-                );
+                return readWallet();
+            },
+            /**
+             * Read the wallet again as a shop opens (a Kecleon pay-up sheet, a
+             * bazaar stall), keeping what is bound until the answer arrives.
+             * The figure the shop counts is then the one the ground menu shows
+             * (it reads the save each time it opens), not only the one the run
+             * started with: mission money paid into the wallet mid-run, or a
+             * first read that failed or came back before the save was ready,
+             * left a shop counting the Poké found on the floor alone (Discord
+             * #bugs, 2026-12-08). Resolves after `BALANCE.shopWalletReadMs` at
+             * most, so a save that never answers cannot hold the shop shut;
+             * a late answer still binds.
+             */
+            rereadWallet(): Promise<void> {
+                const read = readWallet();
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                const bound = new Promise<void>(resolve => {
+                    timer = setTimeout(resolve, BALANCE.shopWalletReadMs);
+                });
+                return Promise.race([read, bound]).finally(() => clearTimeout(timer));
             },
             /**
              * Pay `amount` out of what the party carries, run money first and
@@ -521,7 +552,10 @@ export const DungeonTurnStore = signalStore(
                     runMoney: s.runMoney - spend.fromRun,
                     walletMoney: s.walletMoney - spend.fromWallet,
                 }));
-                if (spend.fromWallet > 0) walletDebit?.(spend.fromWallet);
+                if (spend.fromWallet > 0) {
+                    walletSpends++;
+                    walletDebit?.(spend.fromWallet);
+                }
                 return true;
             },
         };

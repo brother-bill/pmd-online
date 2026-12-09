@@ -89,6 +89,9 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
     let unpaid: UnpaidItem[] = [];
     let money = 0;
     let wallet = 0;
+    /** The wallet the save holds now, when it differs from what was bound (`rereadWallet`). */
+    let savedWallet: number | null = null;
+    let rereads = 0;
     /** What reached the save: every wallet debit, in order. */
     const walletDebits: number[] = [];
     let hostile = false;
@@ -142,6 +145,16 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
         walletDebits,
         setWallet(amount: number) {
             wallet = amount;
+        },
+        /** Money paid into the saved wallet after the run bound its own figure. */
+        setSavedWallet(amount: number) {
+            savedWallet = amount;
+        },
+        rereads: () => rereads,
+        /** The real store reads the save again and binds what it says. */
+        async rereadWallet() {
+            rereads++;
+            if (savedWallet !== null) wallet = savedWallet;
         },
         carriedMoney: () => money + wallet,
         /** The real store's split, run money first (`splitCarriedSpend`). */
@@ -464,6 +477,35 @@ describe('kecleon shop — paying, putting back, and not', () => {
             .resolveShopCheckout.call(engine);
         return { store, state, sheets };
     }
+
+    /**
+     * Discord #bugs, 2026-12-08 (Temporal Tower): the shop counted only the
+     * Poké found on the floor, while the ground menu's purse, which reads
+     * the save each time it opens, showed the wallet too. The sheet reads
+     * the wallet again before it is built.
+     */
+    it('the sheet counts the wallet the save holds now, not only the one the run started with', async () => {
+        const { store, state } = held();
+        store.setSavedWallet(3000);
+        const sheets: ShopCheckoutSheet[] = [];
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
+            store,
+            dungeonState: state,
+            addMessage: (key: string) => void store.messages.push(key),
+            recordShopCheckoutBoundary: () => undefined,
+            onShopCheckoutPrompt: async (sheet: ShopCheckoutSheet) => {
+                sheets.push(sheet);
+                return 'pay' as ShopCheckoutChoice;
+            },
+        });
+        await (TurnEngine.prototype as unknown as { resolveShopCheckout(): Promise<void> })
+            .resolveShopCheckout.call(engine);
+
+        expect(store.rereads()).toBe(1);
+        expect(sheets[0]).toMatchObject({ total: 120, money: 3000, canPay: true });
+        expect(store.walletDebits).toEqual([120]);
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+    });
 
     it('a step off the carpet shows the scene the sheet, and a put-back clears the debt', async () => {
         const { store, state, sheets } = await resolveWith('put-back');
