@@ -110,9 +110,9 @@ export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTe
     // A formal grant, not a comedy chest — the money appears where it
     // stood, no transformation gag
     // Paid on the first clear only (owner 2026-12-06).
-    const paid = payStoryReward(ctx, 1000);
+    const paid = payStoryReward(ctx);
     if (paid) void sfx.play('DUN_Money');
-    await ctx.say([script.narrator(paid ? 'story.act1.mewtwo.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
+    await ctx.say([paid ? script.with(paid).narrator('story.act1.mewtwo.reward.1') : script.narrator(BOSS_REWARD_GIVEN_KEY)]);
 
     void sfx.play('EVT_CH01_Transition');
     await director.fadeToWhite(500);

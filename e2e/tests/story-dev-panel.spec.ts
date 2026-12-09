@@ -3,6 +3,7 @@ import type { ConsoleMessage, Locator, Page } from '@playwright/test';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/features/story/lib/campaigns';
 import EN from '../../public/i18n/en.json';
 import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
+import { bossRewardLine } from '../helpers/boss-reward';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
 
 /**
@@ -302,7 +303,7 @@ test.describe('the developer story browser', () => {
                 ...(['1', '2', '3', '4', '5'] as const).map(key => copy.aftermath[key]),
                 ...(['1', '2', '3', '4'] as const).map(key => copy.healed[key]),
                 copy.aftermath['6'],
-                copy.reward['1'],
+                bossRewardLine(copy.reward['1'], 'surrounded-sea'),
             ];
             for (const line of outro) {
                 expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
@@ -347,8 +348,8 @@ test.describe('the developer story browser', () => {
             const fainted = ['Deoxys-Defense', 'Deoxys-Attack', 'Deoxys-Speed'].map(name => log.indexOf(`${name} fainted!`));
             expect(fainted.every(at => at >= 0), `each forme fainted in the log: ${JSON.stringify(log.slice(-20))}`).toBe(true);
             expect([...fainted].sort((a, b) => a - b)).toEqual(fainted);
-            // The outro, then the win's reward (the 1,000 Poké a real win pays).
-            for (const line of [copy.first.outro['1'], copy.first.outro['2'], copy.first.reward]) {
+            // The outro, then the win's reward (the sum a real win at Meteor Cave pays).
+            for (const line of [copy.first.outro['1'], copy.first.outro['2'], bossRewardLine(copy.first.reward, 'meteor-cave')]) {
                 expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
             }
             // Whatever the floor says after it, read through to the run's results.
@@ -440,7 +441,7 @@ test.describe('the developer story browser', () => {
                 latios.challenge['1'],
                 latios.outro['1'], latios.outro['2'], latios.outro['3'], latios.outro['4'], latios.outro['5'],
                 latios.outro['6'], latios.outro['7'], latios.outro.stay['1'], latios.outro.stay['2'],
-                latios.reward,
+                bossRewardLine(latios.reward, 'northern-range'),
             ];
             const box = page.locator('app-story-text-dialog');
             for (const line of lines) {

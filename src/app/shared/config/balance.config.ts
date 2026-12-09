@@ -3443,6 +3443,20 @@ export const BALANCE = {
      * 2026-12-04): Tiny Woods 75, DL 12 300, DL 100 2,500.
      */
     clearMoneyPerDL: 25,
+    /**
+     * A boss's story reward (Bidoof's life savings, a Keeper's gift; paid
+     * once per save, `boss-story-reward.ts`) follows the boss's dungeon
+     * level: `bossStoryRewardMoney` is base · DL^exponent, rounded to
+     * `bossStoryRewardRoundTo`. It was a flat 1,000 Poké for every boss, so
+     * Bidoof at DL 3 paid what Mewtwo at DL 7 and the DL 100 guardians did
+     * (owner, Discord feedback 2026-12-09). An exponent under 1 bends the
+     * curve so the early bosses still pay several clears' worth: DL 3 270,
+     * DL 7 580, DL 12 940, DL 25 1,810, DL 50 3,380, DL 75 4,870,
+     * DL 100 6,310 (about 3.5 clears of `clearMoneyPerDL` early, 2.5 late).
+     */
+    bossStoryRewardBase: 100,
+    bossStoryRewardExponent: 0.9,
+    bossStoryRewardRoundTo: 10,
 
     // ─── Buried items (in walls) ───
     /**
