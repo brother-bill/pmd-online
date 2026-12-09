@@ -605,8 +605,8 @@ describe('wiki search', () => {
     function providers() {
         return [
             { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
-            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: WikiVotesService, useValue: { signedIn: false } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(async () => null), firstPageInHand: vi.fn(() => null) } },
             { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ];
     }
