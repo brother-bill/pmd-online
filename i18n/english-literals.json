@@ -666,6 +666,10 @@
             "count": 1,
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
         },
+        "src/app/shared/lib/pokemon-data/battle-formes.ts": {
+            "count": 3,
+            "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
+        },
         "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
             "count": 3,
             "reason": "internal 3: move-name keys of the charge-skipping weather table, never rendered"

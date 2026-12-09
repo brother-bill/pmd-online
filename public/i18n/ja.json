@@ -17465,6 +17465,7 @@
                 "speed-slow-faded": "{{name}}の おそくなった こうかが きれた！",
                 "mega-ended": "メガストーンを 外したので {{name}}の {{forme}}が 解けた！",
                 "mega-evolved": "{{name}}は {{forme}}に メガシンカした！",
+                "forme-changed": "{{name}}の すがたが {{forme}}に かわった！",
                 "bide-storing": "{{name}}は がまんしている！",
                 "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
                 "flung": "{{name}}は {{target}}を {{other}}に なげつけた！",

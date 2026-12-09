@@ -441,6 +441,15 @@ export interface DungeonEntity {
      */
     megaForme?: string;
     /**
+     * The dex species of the forme this body fights in when a move switched
+     * it (`battle-formes.ts`: Relic Song takes Meloetta to
+     * 'Meloetta-Pirouette'), absent for the base forme. Stats, types and
+     * ability already reflect it (`reformStats`); `speciesName` stays the
+     * identity, as with `megaForme`. Set only through the engine's
+     * `changeForme`, on a party-side body.
+     */
+    formeSpecies?: string;
+    /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
      * owning client — the engine must never award it XP, process its turn,
@@ -838,6 +847,15 @@ export interface TurnEngineContext {
      * there the trade is recorded for the strike's outcome rather than made.
      */
     swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
+    /**
+     * A move switched `body`'s forme (Relic Song, `formeAfterMove`): the
+     * engine re-forms its stats, types and ability into `formeSpecies`
+     * (`reformStats`), records it on `formeSpecies`, logs it and tells the
+     * scene, which redraws the sprite. True when the body changed. Only a
+     * party-side body changes; the engine refuses an enemy and a teammate
+     * player's mirror. Absent (the Colosseum, a headless run): no change.
+     */
+    changeForme?(body: DungeonEntity, formeSpecies: string): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine
