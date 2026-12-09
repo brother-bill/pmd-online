@@ -4594,9 +4594,18 @@ export const BALANCE = {
      *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
      *    kept as that route (`TurnEngine.leaderRoute`). A partner further
      *    back than that, or off the route, finds its way by A*.
+     *  - `allyLeashSearchNodes`: the most tiles that A* may expand once
+     *    the usual 200-node search has found nothing
+     *    (`EnemyAI.farPathStep`, #6135). 10,608 is a whole patched floor
+     *    (136 x 78, `tile-config.ts`), as `dungeonClickWalk.maxSearchNodes`,
+     *    so an ally lost a room or two away, after a warp, a knockback or a
+     *    co-op escort's spawn, still gets its step back. Not the enemy AI's
+     *    200-node `findPath`, which runs out in the first room and left it
+     *    to a greedy step into the wall nearest him.
      */
     allyLeashTiles: 4,
     allyLeaderRouteTiles: 32,
+    allyLeashSearchNodes: 10_608,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
