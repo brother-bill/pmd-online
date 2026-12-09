@@ -1660,6 +1660,13 @@ function useRack(s: KitchenState, chef: ChefState, cell: CellState): boolean {
         cell.count += 1;
         return true;
     }
+    // A cooked dish lifted off the griddle (#6134) goes onto a plate from the rack.
+    if (held.kind === 'mix' && cell.count > 0) {
+        if (!plateFits(cookMenu(s), [componentKey(s, held.id)])) return false;
+        cell.count -= 1;
+        chef.held = newItem(s, { kind: 'plate', contents: [held.id], progress: 0 });
+        return true;
+    }
     return false;
 }
 
@@ -1730,9 +1737,16 @@ function useSurface(
     const top = s.items[cell.holds[0]];
     if (!held) {
         if (!top) return false;
-        // The griddle is the stove's own: its food comes off on a plate, or —
-        // burnt — into empty hands for the bin. Never raw or cooking.
-        if (as === 'stove' && !isVessel(top) && griddleDish(top) !== null && !top.burnt) return false;
+        // The griddle is the stove's own. Cooked food comes off as the cooked
+        // dish in its band (#6134, owner reversal of #4264 item 3's "only onto
+        // a plate"), the same dish a plate pressed on it takes; burnt food
+        // comes off as it is, for the bin. Never raw or cooking.
+        if (as === 'stove' && !isVessel(top) && griddleDish(top) !== null && !top.burnt) {
+            if (!isCooked(top, s)) return false;
+            chef.held = dishFromGriddle(s, top);
+            cell.holds = [];
+            return true;
+        }
         chef.held = top.id;
         cell.holds = [];
         if (as === 'hatch') cell.progress = 0;
@@ -1772,9 +1786,12 @@ function combine(
     held: KitchenItem,
     top: KitchenItem,
 ): boolean {
-    // Ingredient onto a plate (either one in hand).
-    if (held.kind === 'ing' && top.kind === 'plate') return addToPlate(s, top, held.id, () => (chef.held = -1));
-    if (held.kind === 'plate' && top.kind === 'ing') {
+    // An ingredient, or a cooked dish lifted off the griddle (#6134), onto a
+    // plate (either one in hand).
+    if ((held.kind === 'ing' || held.kind === 'mix') && top.kind === 'plate') {
+        return addToPlate(s, top, held.id, () => (chef.held = -1));
+    }
+    if (held.kind === 'plate' && (top.kind === 'ing' || top.kind === 'mix')) {
         return addToPlate(s, held, top.id, () => {
             cell.holds = [];
             releaseWorker(s, cell);
@@ -1819,18 +1836,27 @@ function plateFromGriddle(s: KitchenState, cell: CellState, plate: KitchenItem, 
     if (!isCooked(food, s)) return false;
     const mixKey = vesselKey('pan', [componentKey(s, food.id)]);
     if (!plateFits(cookMenu(s), [...contentKeys(s, plate), mixKey])) return false;
+    plate.contents = [...(plate.contents ?? []), dishFromGriddle(s, food)];
+    cell.holds = [];
+    return true;
+}
+
+/**
+ * The cooked dish griddle food becomes as it comes off the heat, onto a
+ * plate or into empty hands (#6134): the same dish a pan makes
+ * (`vessel: 'pan'`), keeping the band it is in. The caller has checked it is
+ * cooked and clears the stove. Returns the new dish's id.
+ */
+function dishFromGriddle(s: KitchenState, food: KitchenItem): number {
     const band = vesselBand(s, food);
     food.progress = 0;
-    const mix = newItem(s, {
+    return newItem(s, {
         kind: 'mix',
         vessel: 'pan',
         contents: [food.id],
         progress: 0,
         ...(band !== null && band >= 0 && band <= 2 ? { done: band } : {}),
     });
-    plate.contents = [...(plate.contents ?? []), mix];
-    cell.holds = [];
-    return true;
 }
 
 function plateFromVessel(s: KitchenState, plate: KitchenItem, vessel: KitchenItem): boolean {

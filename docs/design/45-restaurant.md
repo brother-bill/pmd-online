@@ -1977,6 +1977,13 @@ window** becomes an explicit, generous, named thing:
   **warning** (the last 40%, amber, "!" and the hiss). Burnt is smoke.
 - Re-interacting in the window lifts it off; bringing a plate to it plates
   it (both R1). A lifted pot keeps its done state indefinitely.
+- Food cooked straight on a bare stove (#4264) lifts off the same way. Empty
+  hands in a band take it as the cooked dish, the same `mix` a plate pressed
+  on the stove takes, keeping its band. It is plated on a counter or pass
+  (with the plate in hand or on the counter) or at the plate rack, which
+  puts it on a fresh plate (#6134; the owner reversed #4264's "comes off only
+  onto a plate"). Raw or still cooking, it refuses empty hands. Burnt, it
+  lifts as it is, for the bin.
 
 This re-tunes two numbers, so R13 re-pins the golden, stating so.
 
