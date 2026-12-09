@@ -17343,7 +17343,6 @@
             "resume": "Resume",
             "give-up": "Give up",
             "abandon": "Abandon",
-            "later": "Later",
             "already-rescued": "You were rescued! Choose Accept & return to go on.",
             "held": "Carried in {{name}}",
             "held-item": "{{name}} ×{{count}}",
