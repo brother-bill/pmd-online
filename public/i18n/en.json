@@ -6861,7 +6861,9 @@
                 },
                 "hooked": "Hooked! Keep it inside the green band until the meter fills.",
                 "ticketCapReached": "No ticket for this one: Whiscash hands out {{cap}} a day for catches, and today's are all yours already. More tomorrow.",
-                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow."
+                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow.",
+                "kept": "The {{species}} settles into the team storage.",
+                "released": "You let the {{species}} go. It slips back into the pond with a splash."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -7013,7 +7015,14 @@
                     "rods": "Rods & Prizes"
                 },
                 "panelClose": "Close",
-                "ticketsToday": "({{n}}/{{cap}} today)"
+                "ticketsToday": "({{n}}/{{cap}} today)",
+                "choice": {
+                    "prompt": "Keep the {{species}}, or let it go back into the pond?",
+                    "keep": "Keep",
+                    "release": "Let it go",
+                    "kept": "Kept. It rests in the team storage.",
+                    "released": "Let go. It swam back into the pond."
+                }
             }
         },
         "quickchat": {
