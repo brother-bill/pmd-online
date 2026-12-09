@@ -9306,6 +9306,7 @@
                 "dungeonMove3": "わざ3を使う",
                 "dungeonMove4": "わざ4を使う",
                 "dungeonMapWalk": "マップの地点まで歩く",
+                "dungeonBag": "バッグを開く",
                 "bagSort": "バッグを整理する",
                 "audioMute": "すべての音をミュート／ミュート解除"
             },

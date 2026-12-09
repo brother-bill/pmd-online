@@ -11076,6 +11076,7 @@
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
+                "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound"
             },
