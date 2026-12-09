@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     battleFormeDisplayName,
     entryFormeSpecies,
+    speciesFormeToggle,
+    storedFormeValue,
     formeAfterMove,
     isBattleFormeOf,
     townFormeChoices,
@@ -61,11 +63,35 @@ describe('battle formes (Relic Song switches Meloetta)', () => {
         });
     });
 
+    describe('speciesFormeToggle', () => {
+        it('names Meloetta\'s formes whatever it knows, and nobody else\'s', () => {
+            expect(speciesFormeToggle('Meloetta')?.alternate.species).toBe('Meloetta-Pirouette');
+            expect(speciesFormeToggle('meloetta')?.move).toBe('Relic Song');
+            expect(speciesFormeToggle('Chatot')).toBeUndefined();
+            expect(speciesFormeToggle('')).toBeUndefined();
+        });
+    });
+
+    describe('storedFormeValue', () => {
+        it('stores the dex suffix for the alternate forme and nothing for the base', () => {
+            expect(storedFormeValue('Meloetta-Pirouette')).toBe('Pirouette');
+            expect(storedFormeValue('Meloetta')).toBeNull();
+            expect(storedFormeValue('Deoxys-Attack')).toBeUndefined();
+        });
+    });
+
     describe('entryFormeSpecies', () => {
         it('builds a Meloetta that knows Relic Song in its stored forme', () => {
             expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Meloetta-Pirouette' })).toBe(
                 'Meloetta-Pirouette',
             );
+        });
+
+        it('reads the dex suffix the roster stores (SaveService.setForme)', () => {
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Pirouette' })).toBe(
+                'Meloetta-Pirouette',
+            );
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Psychic'], forme: 'Pirouette' })).toBe('Meloetta');
         });
 
         it('falls back to the base when nothing is stored, the base is stored, or the move is forgotten', () => {

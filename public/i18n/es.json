@@ -3044,7 +3044,10 @@
                 "town_look": "Aspecto en el pueblo",
                 "town_look_hint": "Luce como este Pokémon en el pueblo. En las mazmorras sigue tu líder",
                 "town_look_end": "Quitar aspecto en el pueblo",
-                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo"
+                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo",
+                "forme": "Cambiar a {{forme}}",
+                "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
+                "forme_refused": "Primero aprende {{move}}"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3177,7 +3180,8 @@
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
                 "footer-boss": "reclutado tras vencerlo como jefe",
-                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder."
+                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
+                "forme": "Forma"
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -3201,7 +3205,8 @@
                 "favorite_on": "{{name}} ahora es favorito.",
                 "favorite_off": "{{name}} ya no es favorito.",
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
-                "town_look_off": "En el pueblo vuelves a lucir como tu líder."
+                "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
+                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3224,6 +3229,10 @@
             "mark": {
                 "minecraft": "Atrapado en Cobblemon",
                 "brobot": "De Twitch"
+            },
+            "forme": {
+                "aria": "Forma Lírica",
+                "pirouette": "Forma Danza"
             }
         },
         "yard": {
@@ -5428,7 +5437,22 @@
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
             },
-            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
+            "layoutReset": {
+                "label": "Restablecer posición y tamaño del chat",
+                "hint": "Devuelve el panel del chat a su esquina con su tamaño habitual. Se recuerda en este dispositivo.",
+                "done": "El chat ha vuelto a su esquina."
+            },
+            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio.",
+            "layout": {
+                "move": "Mover el chat",
+                "moveHint": "Mover el chat: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "resize": "Cambiar el tamaño del chat",
+                "resizeHint": "Cambiar el tamaño del chat: arrastra hacia arriba o a la derecha para agrandarlo, o púlsalo y usa las flechas o la cruceta",
+                "moved": "Chat movido.",
+                "resized": "Tamaño del chat cambiado.",
+                "restored": "El chat ha vuelto a donde estaba.",
+                "reset": "Restablecer posición y tamaño"
+            }
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -5954,10 +5978,10 @@
                         "touch": "Stick en pantalla"
                     },
                     "quickMoves": {
-                        "gamepad": "Mantén LT / RT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "gamepad": "Mantén LT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
                         "keyboard": "Mantén Q → dirección",
                         "label": "Movimientos rápidos",
-                        "touch": "L / R → toca un movimiento"
+                        "touch": "L → toca un movimiento"
                     },
                     "run": {
                         "gamepad": "Ⓑ",
@@ -5970,6 +5994,12 @@
                         "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
                         "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
                         "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
+                    },
+                    "quickItems": {
+                        "label": "Objetos rápidos",
+                        "keyboard": "Mayús+1–8",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -7853,68 +7883,7 @@
             }
         },
         "wiki": {
-            "comments": {
-                "title": "Comentarios",
-                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta.",
-                "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
-                "loading": "Cargando comentarios…",
-                "loadMore": "Cargar más comentarios",
-                "moreReplies": "Cargar más respuestas",
-                "unreachable": "No se han podido cargar los comentarios.",
-                "retry": "Reintentar",
-                "signIn": "Inicia sesión para comentar",
-                "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
-                "posted": "Comentario publicado.",
-                "replyPosted": "Respuesta publicada.",
-                "edited": "Comentario actualizado.",
-                "removed": "Comentario eliminado.",
-                "reply": "Responder",
-                "replyLabel": "Tu respuesta",
-                "replyPost": "Publicar respuesta",
-                "inReplyTo": "en respuesta a {{name}}",
-                "showReplies": "Ver respuestas ({{count}})",
-                "hideReplies": "Ocultar respuestas ({{count}})",
-                "edit": "Editar",
-                "editLabel": "Edita tu comentario",
-                "editedFlag": "editado",
-                "save": "Guardar cambios",
-                "cancel": "Cancelar",
-                "delete": "Eliminar",
-                "deleteConfirm": "¿Eliminar este comentario? Sus respuestas se quedan.",
-                "deleteYes": "Sí, eliminarlo",
-                "compose": {
-                    "label": "Añadir un comentario",
-                    "placeholder": "Un consejo, una corrección o una pregunta.",
-                    "post": "Publicar comentario",
-                    "posting": "Publicando…",
-                    "counter": "{{count}} de {{max}} caracteres",
-                    "tooLong": "Te pasas por {{over}} caracteres."
-                },
-                "error": {
-                    "cap": "Has llegado al límite de {{max}} comentarios. Gracias por todos y cada uno de ellos.",
-                    "throttled": "Son muchos comentarios en poco tiempo. Inténtalo de nuevo dentro de un rato.",
-                    "signedOut": "Tu sesión ha caducado. Vuelve a iniciar sesión para publicar.",
-                    "gone": "Ese comentario ya no está aquí.",
-                    "notYours": "Ese comentario no es tuyo.",
-                    "parentDeleted": "El comentario al que respondes se ha eliminado.",
-                    "alreadyDeleted": "Ese comentario ya se había eliminado.",
-                    "html": "Los comentarios son texto sin formato. Quita las etiquetas HTML, por favor.",
-                    "empty": "Escribe algo primero.",
-                    "tooLong": "Ese comentario es demasiado largo.",
-                    "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
-                    "offline": "No ha llegado al servidor, así que no se ha publicado nada.",
-                    "patchNotFound": "No se ha encontrado ese parche. Elige otro, o Todos los parches."
-                },
-                "emptyPatch": "No se publicaron comentarios durante este parche.",
-                "postedElsewhere": "Comentario publicado. Aparece en el parche más reciente.",
-                "versionLabel": "Versión del juego",
-                "filter": {
-                    "label": "Parche",
-                    "all": "Todos los parches"
-                }
-            },
             "votes": {
-                "commentGroup": "Votos del comentario de {{name}}",
                 "noteGroup": "Votos de la nota del parche {{title}}",
                 "up": "Me gusta: {{count}}",
                 "down": "No me gusta: {{count}}",
@@ -7931,7 +7900,14 @@
                 }
             },
             "discussion": {
-                "title": "Comentarios y notas del parche"
+                "title": "Conversación y notas del parche"
+            },
+            "discord": {
+                "title": "Habla en Discord",
+                "intro": "Las preguntas, ideas y correcciones a esta guía son bienvenidas en el foro #feedback de {{server}}, el servidor de Discord del juego. ¿Encontraste un error? Publícalo allí en #bugs.",
+                "link": "Habla en Discord",
+                "notMember": "¿Aún no estás en el servidor?",
+                "join": "Únete a {{server}}"
             },
             "patchNotes": {
                 "title": "Notas del parche",
@@ -8160,6 +8136,17 @@
                     "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Buscar en la wiki",
+                "placeholder": "Un tema, un movimiento, un objeto…",
+                "results": "Resultados de la búsqueda",
+                "status": {
+                    "none": "Nada en la wiki coincide con «{{query}}».",
+                    "one": "1 tema coincide.",
+                    "many": "{{count}} temas coinciden.",
+                    "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
+                }
             }
         },
         "restaurant": {
@@ -16297,7 +16284,22 @@
             },
             "stats": "Récords",
             "team": "Equipo de rescate: {{team}}",
-            "helper": "Ayudante"
+            "badges": {
+                "label": "Insignias",
+                "badge": "Insignia: {{name}}",
+                "sos-rescuer": {
+                    "name": "Rescatador SOS",
+                    "about": "Responde a las peticiones de rescate SOS de otros jugadores."
+                },
+                "helper": {
+                    "name": "Ayudante",
+                    "about": "Ayuda a los jugadores nuevos a orientarse."
+                },
+                "playtester": {
+                    "name": "Probador",
+                    "about": "Prueba partes nuevas del juego antes de que salgan."
+                }
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -16409,13 +16411,15 @@
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
         "y_hold_turn": "Mantén: girar",
-        "l": "Botón L: mantener para abrir la rueda de movimientos",
-        "r": "Botón R: mantener para abrir la rueda de movimientos",
+        "l": "Botón L: Movimientos, abre la rueda de movimientos",
+        "r": "Botón R: Objetos, abre la rueda rápida de objetos",
         "start": "Botón Start: alternar el menú",
         "start_friends": {
             "one": "Botón Start: abrir o cerrar el menú. {{count}} solicitud de amistad pendiente",
             "other": "Botón Start: abrir o cerrar el menú. {{count}} solicitudes de amistad pendientes"
-        }
+        },
+        "l_caption": "Movimientos",
+        "r_caption": "Objetos"
     },
     "natures": {
         "Hardy": "Fuerte",
@@ -18175,7 +18179,7 @@
                 "empty": "Casilla de movimiento vacía",
                 "hint": {
                     "keyboard": "Q · elige un movimiento",
-                    "gamepad": "LT / RT · elige un movimiento",
+                    "gamepad": "{{lt}} · movimientos ({{rt}} · objetos)",
                     "touch": "Toca un movimiento · toca fuera para cancelar"
                 }
             },
@@ -18263,7 +18267,10 @@
                 "slot_empty": "Ranura rápida {{slot}}, vacía",
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
-                "none_left": "No te queda: {{item}}."
+                "none_left": "No te queda: {{item}}.",
+                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
+                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
+                "row_range": "{{from}}–{{to}}"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -18404,7 +18411,16 @@
                     "unexplored": "sin explorar"
                 }
             },
-            "stairs_prompt": "Usar las escaleras"
+            "stairs_prompt": "Usar las escaleras",
+            "item_wheel": {
+                "aria": "Rueda rápida de objetos",
+                "empty": "Vacía: elige un objeto",
+                "count": "×{{count}}",
+                "hint": {
+                    "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
+                    "touch": "Toca un objeto · toca fuera para cancelar"
+                }
+            }
         },
         "swap": {
             "title": "¡Bolsa llena!",

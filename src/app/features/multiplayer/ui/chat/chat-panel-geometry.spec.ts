@@ -1,0 +1,152 @@
+import {
+    clampPanelRect,
+    layoutToRect,
+    movedRect,
+    rectToLayout,
+    resizedRect,
+    solveFloatingRect,
+    type PanelFrame,
+} from './chat-panel-geometry';
+import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+
+/** A 1920x1080 desktop at the shipped magnification: 36px to the widget's em. */
+const FRAME: PanelFrame = {
+    viewport: { width: 1920, height: 1080 },
+    insets: NO_INSETS,
+    emPx: 36,
+    minSize: { width: 432, height: 162 },
+};
+
+const rect = (left: number, top: number, width: number, height: number): NoticeRect => ({
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+});
+
+describe('chat-panel-geometry', () => {
+    describe('layoutToRect / rectToLayout', () => {
+        it('reads x and y as fractions of the travel, and the size in em', () => {
+            const at = layoutToRect({ x: 0, y: 1, widthEm: 20, heightEm: 10 }, FRAME);
+            expect(at).toEqual(rect(0, 1080 - 360, 720, 360));
+            const right = layoutToRect({ x: 1, y: 0, widthEm: 20, heightEm: 10 }, FRAME);
+            expect(right).toEqual(rect(1920 - 720, 0, 720, 360));
+            const middle = layoutToRect({ x: 0.5, y: 0.5, widthEm: 20, heightEm: 10 }, FRAME);
+            expect(middle).toEqual(rect(600, 360, 720, 360));
+        });
+
+        it('round-trips a rectangle through a saved layout', () => {
+            const start = rect(300, 200, 600, 300);
+            const layout = rectToLayout(start, FRAME);
+            const back = layoutToRect(layout, FRAME);
+            for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+                expect(back[edge]).toBeCloseTo(start[edge], 0);
+            }
+        });
+
+        it('keeps the same place on another screen size, as fractions', () => {
+            const layout = rectToLayout(rect(1920 - 720, 1080 - 360, 720, 360), FRAME);
+            expect(layout.x).toBe(1);
+            expect(layout.y).toBe(1);
+            const small = layoutToRect(layout, { ...FRAME, viewport: { width: 1280, height: 720 } });
+            expect(small.right).toBe(1280);
+            expect(small.bottom).toBe(720);
+        });
+
+        it('scales the size with the UI size (the em), never past the screen', () => {
+            const layout = { x: 0, y: 1, widthEm: 20, heightEm: 10 };
+            const bigger = layoutToRect(layout, { ...FRAME, emPx: 48 });
+            expect(bigger.right - bigger.left).toBe(960);
+            const huge = layoutToRect({ ...layout, widthEm: 100, heightEm: 100 }, FRAME);
+            expect(huge).toEqual(rect(0, 0, 1920, 1080));
+        });
+
+        it('holds a layout to the minimum size', () => {
+            const tiny = layoutToRect({ x: 0, y: 1, widthEm: 1, heightEm: 1 }, FRAME);
+            expect(tiny.right - tiny.left).toBe(432);
+            expect(tiny.bottom - tiny.top).toBe(162);
+        });
+
+        it('saves 0 on an axis the panel fills', () => {
+            const layout = rectToLayout(rect(0, 0, 1920, 300), FRAME);
+            expect(layout.x).toBe(0);
+        });
+
+        it('keeps a top inset (the head riding above the box) out of the travel', () => {
+            const frame = { ...FRAME, insets: { ...NO_INSETS, top: 14 } };
+            const top = layoutToRect({ x: 0, y: 0, widthEm: 20, heightEm: 10 }, frame);
+            expect(top.top).toBe(14);
+        });
+    });
+
+    describe('clampPanelRect (what a drop saves)', () => {
+        it('moves a box back inside the screen rather than cutting it', () => {
+            expect(clampPanelRect(rect(1800, -50, 600, 300), FRAME)).toEqual(rect(1320, 0, 600, 300));
+        });
+
+        it('holds the minimum size and the screen size', () => {
+            expect(clampPanelRect(rect(10, 10, 50, 50), FRAME)).toEqual(rect(10, 10, 432, 162));
+            expect(clampPanelRect(rect(0, 0, 3000, 2000), FRAME)).toEqual(rect(0, 0, 1920, 1080));
+        });
+    });
+
+    describe('movedRect', () => {
+        it('moves by the delta and stops at the screen edges', () => {
+            const start = rect(100, 600, 600, 300);
+            expect(movedRect(start, 50, -40, FRAME)).toEqual(rect(150, 560, 600, 300));
+            expect(movedRect(start, -500, 900, FRAME)).toEqual(rect(0, 780, 600, 300));
+        });
+    });
+
+    describe('resizedRect (the top-right grip, anchored bottom-left)', () => {
+        const start = rect(100, 600, 600, 300);
+
+        it('grows right and up, keeping the left edge and the foot', () => {
+            const grown = resizedRect(start, 80, -60, FRAME);
+            expect(grown).toEqual({ left: 100, right: 780, top: 540, bottom: 900 });
+        });
+
+        it('shrinks left and down, never under the minimum', () => {
+            const shrunk = resizedRect(start, -1000, 1000, FRAME);
+            expect(shrunk).toEqual({ left: 100, right: 532, top: 738, bottom: 900 });
+        });
+
+        it('stops at the screen edges opposite the anchor', () => {
+            const grown = resizedRect(start, 5000, -5000, FRAME);
+            expect(grown).toEqual({ left: 100, right: 1920, top: 0, bottom: 900 });
+        });
+    });
+
+    describe('solveFloatingRect', () => {
+        const layout = rectToLayout(rect(100, 600, 600, 300), FRAME);
+        const solve = (obstacles: NoticeRect[]) => solveFloatingRect(layout, { ...FRAME, margin: 16, obstacles });
+
+        it('draws the saved box where nothing is in the way', () => {
+            const at = solve([]);
+            expect(at.left).toBeCloseTo(100, 0);
+            expect(at.top).toBeCloseTo(600, 0);
+            expect(at.right - at.left).toBeCloseTo(600, 0);
+        });
+
+        it('keeps off a marked piece, by the margin', () => {
+            // A menu over the box's right half.
+            const menu = rect(500, 500, 400, 500);
+            const at = solve([menu]);
+            expect(at.right).toBeLessThanOrEqual(menu.left - 16);
+            expect(at.right - at.left).toBeGreaterThanOrEqual(432);
+        });
+
+        it('moves when shrinking would go under the minimum size', () => {
+            const wall = rect(0, 400, 1920, 680);
+            const at = solve([wall]);
+            expect(at.bottom).toBeLessThanOrEqual(wall.top - 16);
+            expect(at.bottom - at.top).toBeGreaterThanOrEqual(162);
+        });
+
+        it('never writes the saved layout: the same layout solves back when the piece goes', () => {
+            solve([rect(500, 500, 400, 500)]);
+            expect(solve([])).toEqual(solve([]));
+            expect(solve([]).left).toBeCloseTo(100, 0);
+        });
+    });
+});

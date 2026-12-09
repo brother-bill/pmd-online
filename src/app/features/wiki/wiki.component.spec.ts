@@ -3,40 +3,34 @@ import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { WikiComponent } from './wiki.component';
+import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { WIKI_MEDIA } from './wiki-media';
-import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
+import { WikiVotesService } from './wiki-votes/wiki-votes.service';
+import { searchWiki } from './lib/wiki-search';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
 
 describe('WikiComponent', () => {
     /**
-     * The page hosts the comment section and the patch notes, so rendering it
-     * constructs their dependencies too. All are stubbed here rather than left
-     * real: the transport would reach for `fetch` on every one of these
-     * renders, and the translation service needs ngx-translate's providers,
-     * which this TestBed deliberately does not have — the point of the first
-     * test below is that the wiki renders "without a game, account, or asset
-     * service", and it stays that way. `wiki-comments.component.spec.ts` is
-     * where the section's own behaviour is asserted.
+     * The page hosts the patch notes, so rendering it constructs their
+     * dependencies too. They are stubbed here rather than left real: the
+     * transport would reach for the network on every one of these renders,
+     * and the translation service needs ngx-translate's providers, which this
+     * TestBed deliberately does not have — the point of the first test below
+     * is that the wiki renders "without a game, account, or asset service",
+     * and it stays that way. `wiki-patch-notes.component.spec.ts` and
+     * `wiki-discussion.component.spec.ts` assert the foot's own behavior.
      */
     const stubs = [
-        {
-            provide: WikiCommentsService,
-            useValue: {
-                signedIn: false,
-                listComments: async () => ({ items: [], nextCursor: null, hasMore: false }),
-                listReplies: async () => ({ items: [], nextCursor: null, hasMore: false }),
-            },
-        },
+        { provide: WikiVotesService, useValue: { signedIn: false } },
         {
             provide: PatchNotesService,
             useValue: {
                 listNotes: async () => ({ items: [], nextCursor: null, hasMore: false }),
-                listReleases: async () => [],
+                firstPageInHand: () => null,
             },
         },
         { provide: TranslationService, useValue: keyEchoTranslation() },
@@ -153,7 +147,7 @@ describe('WikiComponent', () => {
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
 
-        // `main > section`, not `main section`: the comment section is a
+        // `main > section`, not `main section`: the discussion is a
         // component inside the same landmark and is not one of the generated
         // sections, so the two are counted apart rather than the assertion
         // being loosened to accommodate it.
@@ -265,36 +259,37 @@ describe('WikiComponent', () => {
         expect(observers).toHaveLength(0);
     }, RENDER_TIMEOUT_MS);
 
-    it('ends with the comments and patch notes tabs, inside the content landmark', async () => {
+    it('ends with Discuss on Discord and the patch notes, inside the content landmark', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
 
-        const comments = root.querySelector('app-wiki-discussion')!;
-        expect(comments).not.toBeNull();
-        expect(comments.querySelectorAll('[role="tab"]')).toHaveLength(2);
+        const discussion = root.querySelector('app-wiki-discussion')!;
+        expect(discussion).not.toBeNull();
+        expect([...discussion.querySelectorAll('h2')].map(h => h.id)).toEqual(['comments', 'patch-notes']);
+        expect(discussion.querySelector('app-wiki-patch-notes')).not.toBeNull();
         // In `main`, so the skip link reaches it and it is not orphaned
         // outside every landmark…
-        expect(comments.closest('main')).not.toBeNull();
+        expect(discussion.closest('main')).not.toBeNull();
         // …and last, after the final generated section.
         const sections = [...root.querySelectorAll('main > section')];
         const last = sections[sections.length - 1];
-        expect(last.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        expect(last.compareDocumentPosition(discussion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('reaches Comments and Patch notes from the header and the top of the nav (#4263)', async () => {
+    it('reaches Discuss on Discord and Patch notes from the header and the top of the nav (#4263)', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         const expected = [
-            { href: '/wiki#comments', text: 'story.wiki.comments.title' },
+            { href: '/wiki#comments', text: 'story.wiki.discord.title' },
             { href: '/wiki#patch-notes', text: 'story.wiki.patchNotes.title' },
         ];
         // The key echo appends the params `t()` always passes; the key is
@@ -326,7 +321,7 @@ describe('WikiComponent', () => {
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('opens the named tab when a header or nav discussion link is clicked', async () => {
+    it('focuses the named heading when a header or nav discussion link is clicked', async () => {
         const originalUrl = location.href;
         history.replaceState(null, '', '/wiki');
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
@@ -342,18 +337,16 @@ describe('WikiComponent', () => {
             return event;
         };
         try {
-            expect(comments.getAttribute('aria-selected')).toBe('true');
+            expect(comments.tagName).toBe('H2');
+            expect(patchNotes.tagName).toBe('H2');
             const header = await click('header ul.discussion-links a[href="/wiki#patch-notes"]');
             expect(header.defaultPrevented).toBe(true);
             expect(location.hash).toBe('#patch-notes');
-            expect(patchNotes.getAttribute('aria-selected')).toBe('true');
             expect(document.activeElement).toBe(patchNotes);
 
             const nav = await click('nav ul.nav-discussion a[href="/wiki#comments"]');
             expect(nav.defaultPrevented).toBe(true);
             expect(location.hash).toBe('#comments');
-            expect(comments.getAttribute('aria-selected')).toBe('true');
-            expect(patchNotes.getAttribute('aria-selected')).toBe('false');
             expect(document.activeElement).toBe(comments);
         } finally {
             fixture.destroy();
@@ -396,7 +389,7 @@ describe('WikiComponent', () => {
         expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
-    it('owns same-page hash scrolling and notifies the real discussion hash listener', async () => {
+    it('owns same-page hash scrolling through its own hash listener', async () => {
         const originalUrl = location.href;
         history.replaceState(null, '', '/wiki');
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
@@ -423,7 +416,7 @@ describe('WikiComponent', () => {
             expect(root.scrollTop).toBe(364);
             expect(focus).toHaveBeenCalledWith({ preventScroll: true });
             expect(unbounded).not.toHaveBeenCalled();
-            expect(target.getAttribute('aria-selected')).toBe('true');
+            expect(document.activeElement).toBe(target);
         } finally {
             fixture.destroy();
             history.replaceState(null, '', originalUrl);
@@ -502,11 +495,10 @@ describe('WikiComponent', () => {
 
 describe('embedded Journal wiki', () => {
     it('keeps canonical chapter hrefs but scrolls locally without replacing the play route or fetching discussion', async () => {
-        const comments = { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() };
+        const patchNotes = { listNotes: vi.fn(), firstPageInHand: vi.fn(() => null) };
         TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
             { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: WikiCommentsService, useValue: comments },
-            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PatchNotesService, useValue: patchNotes },
             { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
@@ -538,7 +530,7 @@ describe('embedded Journal wiki', () => {
         expect(root.querySelector('nav')?.classList.contains('pinned')).toBe(false);
         expect(root.querySelector('app-wiki-discussion')).toBeNull();
         expect(root.querySelector('a[href="/wiki#comments"], a[href="/wiki#patch-notes"]')).toBeNull();
-        expect(comments.listComments).not.toHaveBeenCalled();
+        expect(patchNotes.listNotes).not.toHaveBeenCalled();
         expect(root.textContent).toContain('story.journal.coop_title');
         expect(root.getAttribute('lang')).toBe('en');
         expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
@@ -549,8 +541,7 @@ describe('embedded Journal wiki', () => {
         const guide = { show: vi.fn() };
         TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
             { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
-            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), firstPageInHand: vi.fn(() => null) } },
             { provide: PlantingGuideService, useValue: guide },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
@@ -583,8 +574,7 @@ describe('embedded Journal wiki', () => {
         onTestFinished(() => { vi.unstubAllGlobals(); });
         TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
             { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
-            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), firstPageInHand: vi.fn(() => null) } },
             { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
@@ -608,5 +598,160 @@ describe('embedded Journal wiki', () => {
         expect(document.activeElement?.id).toBe('recruitment');
         expect(region.scrollTop).toBeCloseTo(50 + 300 - 16, 6);
         fixture.destroy();
+    }, 30_000);
+});
+
+describe('wiki search', () => {
+    function providers() {
+        return [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: WikiVotesService, useValue: { signedIn: false } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(async () => null), firstPageInHand: vi.fn(() => null) } },
+            { provide: PlantingGuideService, useValue: { show: vi.fn() } },
+        ];
+    }
+
+    function searchParts(root: HTMLElement) {
+        const search = root.querySelector<HTMLElement>('[role="search"]')!;
+        return {
+            search,
+            field: search.querySelector<HTMLInputElement>('input[type="search"]')!,
+            status: search.querySelector<HTMLElement>('[role="status"]')!,
+            links: () => [...search.querySelectorAll<HTMLAnchorElement>('.search-results a')],
+        };
+    }
+
+    function type(fixture: { detectChanges(): void }, field: HTMLInputElement, text: string): void {
+        field.value = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+    }
+
+    function pressEscape(target: HTMLElement): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    it('filters the page as the player types, says how many matched, and clears on Escape', async () => {
+        const originalUrl = location.href;
+        history.replaceState(null, '', '/wiki');
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: providers() });
+        const fixture = TestBed.createComponent(WikiComponent);
+        document.body.append(fixture.nativeElement);
+        onTestFinished(() => { fixture.destroy(); history.replaceState(null, '', originalUrl); });
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const { search, field, status, links } = searchParts(root);
+
+        // Above the section nav and outside both columns; never focused by itself.
+        expect(search.compareDocumentPosition(root.querySelector('nav')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(search.closest('.layout')).toBeNull();
+        expect(document.activeElement?.id).toBe('wiki-title');
+        expect(field.closest('label')?.textContent).toContain('story.wiki.search.label');
+        expect(field.placeholder).toBe('story.wiki.search.placeholder');
+        expect(field.getAttribute('lang')).toBe('en');
+        expect(status.getAttribute('lang')).toBe('en');
+        expect(status.textContent?.trim()).toBe('');
+        expect(links()).toHaveLength(0);
+
+        type(fixture, field, 'Gluttony');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
+        expect(links().map(link => link.getAttribute('href'))).toEqual(['/wiki#abilities']);
+
+        type(fixture, field, 'monster house');
+        const hits = searchWiki('monster house', WIKI_SECTIONS);
+        expect(hits.length).toBeGreaterThan(1);
+        expect(hits.length).toBeLessThanOrEqual(WIKI_SEARCH_LIMIT);
+        expect(status.textContent?.trim()).toBe(`story.wiki.search.status.many {"count":${hits.length}}`);
+        expect(links().map(link => link.getAttribute('href'))).toEqual(hits.map(hit => `/wiki#${hit.sectionId}`));
+        expect(links()[0].closest('li')?.textContent).toContain(hits[0].snippet);
+        // Every result names a section the page draws.
+        for (const link of links()) expect(root.querySelector(`#${link.hash.slice(1)}`), link.href).not.toBeNull();
+
+        type(fixture, field, 'pokemon');
+        const many = searchWiki('pokemon', WIKI_SECTIONS).length;
+        expect(many).toBeGreaterThan(WIKI_SEARCH_LIMIT);
+        expect(status.textContent?.trim()).toBe(`story.wiki.search.status.more {"count":${many},"shown":${WIKI_SEARCH_LIMIT}}`);
+        expect(links()).toHaveLength(WIKI_SEARCH_LIMIT);
+
+        type(fixture, field, 'zzqxv pokemon');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.none {"query":"zzqxv pokemon"}');
+        expect(links()).toHaveLength(0);
+
+        // A result is a page link: it moves the hash and lands on its section.
+        type(fixture, field, 'Gluttony');
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        links()[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(location.hash).toBe('#abilities');
+        expect(document.activeElement?.id).toBe('abilities');
+
+        // Escape from a result clears the search and puts focus back in the field.
+        links()[0].focus();
+        const fromResult = pressEscape(links()[0]);
+        fixture.detectChanges();
+        expect(fromResult.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(status.textContent?.trim()).toBe('');
+        expect(links()).toHaveLength(0);
+
+        // …and from the field itself.
+        type(fixture, field, 'shiny');
+        expect(links().length).toBeGreaterThan(0);
+        const fromField = pressEscape(field);
+        fixture.detectChanges();
+        expect(fromField.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(links()).toHaveLength(0);
+    }, 30_000);
+
+    it('works the same in the Journal, never takes focus, scrolls its region and leaves an empty Escape to the dialog', async () => {
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: providers() });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'recruitment');
+        const region = document.createElement('div');
+        region.setAttribute('data-pmd-scroll-region', '');
+        document.body.append(region); region.append(fixture.nativeElement);
+        const dialogEscape = vi.fn();
+        region.addEventListener('keydown', dialogEscape);
+        onTestFinished(() => { fixture.destroy(); region.remove(); });
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const { field, status, links } = searchParts(root);
+        const originalUrl = location.href;
+
+        // The Journal opened on its section; the field did not take focus.
+        expect(document.activeElement?.id).toBe('recruitment');
+
+        type(fixture, field, 'Thick Fat');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
+        expect(links()).toHaveLength(1);
+        const target = root.querySelector<HTMLElement>('#abilities')!;
+        region.style.scrollPaddingTop = '16px';
+        region.scrollTop = 50;
+        vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 30, 900, 500));
+        vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 330, 100, 44));
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        links()[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(location.href).toBe(originalUrl);
+        expect(document.activeElement?.id).toBe('abilities');
+        expect(region.scrollTop).toBe(334);
+
+        // Escape with text clears it and stays in the field: the dialog never hears it.
+        const clearing = pressEscape(field);
+        fixture.detectChanges();
+        expect(clearing.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(dialogEscape).not.toHaveBeenCalled();
+        // With nothing typed, Escape is the dialog's again.
+        const closing = pressEscape(field);
+        expect(closing.defaultPrevented).toBe(false);
+        expect(dialogEscape).toHaveBeenCalledTimes(1);
     }, 30_000);
 });

@@ -95,6 +95,23 @@ export function battleFormeDisplayName(formeSpecies: string): string | undefined
 }
 
 /**
+ * The table's own spelling of a forme species, base or alternate
+ * ('meloetta-pirouette' → 'Meloetta-Pirouette', 'Meloetta' → 'Meloetta'),
+ * or undefined for a name no toggle names. What the party wire validates a
+ * peer's forme against (presence `fm`, `CombatSheet.formeSpecies`, a
+ * strike's `self.forme`): a name off the wire is only kept when it is one.
+ */
+export function battleFormeSpecies(name: unknown): string | undefined {
+    const id = typeof name === 'string' ? toId(name) : '';
+    if (!id) return undefined;
+    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+        if (toId(toggle.base.species) === id) return toggle.base.species;
+        if (toId(toggle.alternate.species) === id) return toggle.alternate.species;
+    }
+    return undefined;
+}
+
+/**
  * True when `formeSpecies` is one of `species`' toggled formes, the base
  * included. Meloetta: 'Meloetta' and 'Meloetta-Pirouette'. Every other
  * species: false.
@@ -104,6 +121,39 @@ export function isBattleFormeOf(species: string, formeSpecies: string): boolean 
     if (!toggle) return false;
     const id = toId(formeSpecies);
     return id === toId(toggle.base.species) || id === toId(toggle.alternate.species);
+}
+
+/**
+ * The toggle a species' formes belong to (Meloetta: Relic Song, Aria and
+ * Pirouette), whatever its moveset holds, or undefined for every species
+ * without one. What decides whether a forme choice is SHOWN at all; whether
+ * it may be taken is `townFormeChoices`, which also wants the move.
+ */
+export function speciesFormeToggle(species: string): BattleFormeToggle | undefined {
+    return toggleForSpecies(species);
+}
+
+/**
+ * What `SaveService.setForme` stores for a forme species: null for a base
+ * forme (the key is deleted), the dex forme suffix for an alternate one
+ * ('Meloetta-Pirouette' → 'Pirouette', the species catalogue's `forme`, as
+ * the roster schema keeps it). Undefined for a name no toggle names.
+ */
+export function storedFormeValue(formeSpecies: string): string | null | undefined {
+    const id = toId(formeSpecies);
+    if (!id) return undefined;
+    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+        if (toId(toggle.base.species) === id) return null;
+        if (toId(toggle.alternate.species) === id) return alternateSuffix(toggle);
+    }
+    return undefined;
+}
+
+/** The alternate forme's dex suffix: 'Meloetta-Pirouette' → 'Pirouette'. */
+function alternateSuffix(toggle: BattleFormeToggle): string {
+    const prefix = `${toggle.base.species}-`;
+    const species = toggle.alternate.species;
+    return species.startsWith(prefix) ? species.slice(prefix.length) : species;
 }
 
 /**
@@ -125,6 +175,8 @@ export function townFormeChoices(entry: {
  * The species to build a body from at dungeon entry: the stored `forme`
  * while it is still one of the species' formes and the moveset still holds
  * the move that switches it, else the base (`entry.species`, unchanged).
+ * The roster keeps the dex suffix ('Pirouette', `storedFormeValue`); the
+ * whole forme species ('Meloetta-Pirouette') is read the same way.
  */
 export function entryFormeSpecies(entry: {
     readonly species: string;
@@ -135,6 +187,9 @@ export function entryFormeSpecies(entry: {
     if (!forme) return entry.species;
     const toggle = toggleForSpecies(entry.species);
     if (!toggle || !knowsMove(entry.moves, toggle)) return entry.species;
-    if (toId(forme) === toId(toggle.alternate.species)) return toggle.alternate.species;
+    const id = toId(forme);
+    if (id === toId(toggle.alternate.species) || id === toId(alternateSuffix(toggle))) {
+        return toggle.alternate.species;
+    }
     return entry.species;
 }

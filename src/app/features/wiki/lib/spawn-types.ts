@@ -8,6 +8,7 @@ import type { SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { FishPoolEntry, FishTier } from '../../../shared/config/fishing/fishing.config';
 import type { WildTier } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import type { EvolutionLine } from './evolution-line';
+import type { FriendAreaHome } from './friend-area-home';
 
 /** An inclusive range of a dungeon's regular floors, 1-based. */
 export type FloorBand = readonly [number, number];
@@ -106,6 +107,10 @@ export interface SpeciesSpawns {
     readonly otherLines: readonly string[];
     /** `otherSourceShort` of each of `other`: the Pokédex's few words. */
     readonly otherShort: readonly string[];
+    /** The Friend Area it lives in once recruited (`habitatOf`), with its name and price: the home it needs to join the party. */
+    readonly friendArea: FriendAreaHome;
+    /** True when the partner list offers it, the one place the index says it can be a starter (always housed). */
+    readonly starter: boolean;
 }
 
 /** The two non-English name tables (`species-names.generated.ts`), by dex number. */

@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     computed,
     effect,
     inject,
@@ -10,14 +11,16 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     createLibOverlay,
     LibGameButtonDirective,
+    LibGameDragHandleDirective,
     LibGamepadButton,
     LibGamepadService,
+    type LibGameDragDelta,
+    type LibGameDragEnd,
 } from '@singularity/ngx-ui';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import {
@@ -75,6 +78,17 @@ import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
+import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
+import {
+    clampPanelRect,
+    movedRect,
+    rectToLayout,
+    resizedRect,
+    solveFloatingRect,
+    type PanelFrame,
+} from './chat-panel-geometry';
+import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -93,6 +107,28 @@ const HELP_POSITIONS: ConnectedPosition[] = [
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
 ];
+
+/** Which handle a drag came from (#6128): the Move handle or the Resize grip. */
+type LayoutDragKind = 'move' | 'resize';
+
+/** A drag in progress: where the panel stood, and where it would stand now. */
+interface LayoutDrag {
+    readonly kind: LayoutDragKind;
+    readonly start: NoticeRect;
+    readonly frame: PanelFrame;
+    /** It began on the docked panel, which is previewed in place (see `previewDocked`). */
+    readonly docked: boolean;
+    readonly panel: HTMLElement;
+    /** The inline styles the docked preview writes, as they were before it. */
+    readonly saved: Readonly<Record<'transform' | 'width' | 'height', string>>;
+    rect: NoticeRect | null;
+}
+
+/** A floating panel's box and the viewport height it was solved in (its foot is a `bottom`). */
+interface PlacedRect {
+    readonly rect: NoticeRect;
+    readonly viewportHeight: number;
+}
 
 /** Who hears a line said now — see `ChatWidgetComponent.reach`. */
 type ChatReach = 'solo' | 'world' | 'party' | 'worldParty';
@@ -209,6 +245,7 @@ const LOG_STICK_EPSILON_PX = 24;
         NgTemplateOutlet,
         HudDockItemDirective,
         HudIconComponent,
+        LibGameDragHandleDirective,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
@@ -280,8 +317,13 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.dock-left]="inDock && logPlacement() === 'left'"
             [class.idle]="logIdle() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
+            [class.floating]="!inDock && floating()"
+            [class.with-handles]="movable()"
+            [class.layout-dragging]="layoutDragging()"
+            [style]="inDock ? null : floatStyle()"
             tabindex="-1"
             data-lib-focus-target
+            data-hud-group="log"
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
             (focusout)="onPanelFocusOut($event)"
@@ -293,6 +335,11 @@ const LOG_STICK_EPSILON_PX = 24;
                  expand/collapse icon in the corner should always be there"),
                  and it is the composer's pointer way out, which is why the
                  footer has no close button. See cornerExpanded. -->
+            <!-- The head's controls join the dungeon HUD's log group
+                 (data-hud-group on the panel, #6128): in HUD focus mode the
+                 log is still where F6 / R3 lands (data-hud-entry), and the
+                 pad's d-pad steps from it to the fold arrow and the two
+                 handles. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (chat.channelChoice()) {
@@ -314,6 +361,29 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t(channelKeys[chat.channel()]) }}
                 </button>
                 }
+                @if (movable()) {
+                <!-- Move (#6128 item 1): beside the fold arrow. A drag moves
+                     the panel; a press grabs it, and then the arrows, the
+                     d-pad or the stick move it, A or Enter drops it and B or
+                     Escape puts it back. The pointer keeps focus where it
+                     was, as the fold arrow's press does. -->
+                <button
+                    #moveHandle
+                    type="button"
+                    libGameBtn variant="secondary" class="log-handle chat-move"
+                    libGameDragHandle mode="move"
+                    [step]="floatStep"
+                    [largeStep]="floatLargeStep"
+                    [attr.tabindex]="headTabStop() ? null : -1"
+                    [aria-label]="t('story.chat.layout.move')"
+                    [attr.title]="t('story.chat.layout.moveHint')"
+                    (mousedown)="$event.preventDefault()"
+                    (dragStart)="onLayoutDragStart('move')"
+                    (dragMove)="onLayoutDragMove($event)"
+                    (dragEnd)="onLayoutDragEnd($event)">
+                    <app-hud-icon name="move" />
+                </button>
+                }
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold"
@@ -324,6 +394,27 @@ const LOG_STICK_EPSILON_PX = 24;
                     (click)="onCornerPress()">
                     <app-hud-icon [name]="cornerExpanded() ? 'chevron-down' : 'chevron-up'" />
                 </button>
+                @if (movable()) {
+                <!-- Resize (#6128 item 2): the grip on the top-right corner.
+                     The panel keeps its left edge and its foot, so up or
+                     right grows it. -->
+                <button
+                    #resizeHandle
+                    type="button"
+                    libGameBtn variant="secondary" class="log-handle chat-resize"
+                    libGameDragHandle mode="resize"
+                    [step]="floatStep"
+                    [largeStep]="floatLargeStep"
+                    [attr.tabindex]="headTabStop() ? null : -1"
+                    [aria-label]="t('story.chat.layout.resize')"
+                    [attr.title]="t('story.chat.layout.resizeHint')"
+                    (mousedown)="$event.preventDefault()"
+                    (dragStart)="onLayoutDragStart('resize')"
+                    (dragMove)="onLayoutDragMove($event)"
+                    (dragEnd)="onLayoutDragEnd($event)">
+                    <app-hud-icon name="resize" />
+                </button>
+                }
             </div>
             @if (quickOpen()) {
             <lib-game-menu
@@ -344,7 +435,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 class="chat-log"
                 role="log"
                 data-lib-cursor
-                data-hud-group="log"
+                data-hud-entry
                 aria-live="off"
                 (scroll)="onLogScroll($event)"
                 [attr.tabindex]="chat.panelOpen() || store.hudFocusActive() ? 0 : -1"
@@ -535,6 +626,16 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t('story.chat.startParty') }}
                 </button>
                 }
+                }
+                @if (movable() && uiSettings.chatLayout() !== undefined) {
+                <!-- The panel's own way back to its corner (#6128 item 4),
+                     beside Settings → Chat's row. -->
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="layout-reset"
+                    (click)="resetLayout()">
+                    {{ t('story.chat.layout.reset') }}
+                </button>
                 }
                 <button
                     type="button"
@@ -1658,7 +1759,11 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             /* Resting only: composing keeps the base caps (48dvh, and the
-               on-screen keyboard's whole height), which are never lower. */
+               on-screen keyboard's whole height), which are never lower.
+               On a desktop the open composer may outgrow them: the widget
+               writes an inline max-height, the larger of these caps and the
+               free height in its column clear of the HUD
+               (chat-composer-height.ts, #6128). */
             .chat-panel.dock-start.resting {
                 max-height: var(--chat-dock-h);
             }
@@ -1668,14 +1773,16 @@ const LOG_STICK_EPSILON_PX = 24;
                 min-height: 0;
             }
 
-            .chat-panel.dock-start .log-head {
+            .chat-panel.dock-start .log-head,
+            .chat-panel.floating .log-head {
                 position: absolute;
                 inset: 0 0 auto 0;
                 min-height: 0;
                 pointer-events: none;
             }
 
-            .chat-panel.dock-start .log-title {
+            .chat-panel.dock-start .log-title,
+            .chat-panel.floating .log-title {
                 position: absolute;
                 top: 0;
                 left: design-em(14px);
@@ -1695,7 +1802,8 @@ const LOG_STICK_EPSILON_PX = 24;
                it is out of the transcript's box entirely, so the scrollbar
                keeps its whole track and the text its whole measure. The
                head ignores the pointer; the arrow takes it back. */
-            .chat-panel.dock-start .log-fold {
+            .chat-panel.dock-start .log-fold,
+            .chat-panel.floating .log-fold {
                 position: absolute;
                 /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
@@ -1710,7 +1818,8 @@ const LOG_STICK_EPSILON_PX = 24;
                fold arrow, in the arrow's own type size so the two read as
                one control strip. The head ignores the pointer, so this takes
                it back as the arrow does. */
-            .chat-panel.dock-start .channel-btn {
+            .chat-panel.dock-start .channel-btn,
+            .chat-panel.floating .channel-btn {
                 position: absolute;
                 top: calc(max(24px, 1.1em) / -2);
                 right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
@@ -1722,7 +1831,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
-            .chat-panel.dock-start .chat-log {
+            .chat-panel.dock-start .chat-log,
+            .chat-panel.floating .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
                 max-height: none;
@@ -1735,13 +1845,97 @@ const LOG_STICK_EPSILON_PX = 24;
                 @include chrome.game-scrollbar-thin;
             }
 
-            .chat-panel.dock-start.log-folded .chat-log {
+            .chat-panel.dock-start.log-folded .chat-log,
+            .chat-panel.floating.log-folded .chat-log {
                 flex: none;
             }
 
-            .chat-panel.dock-start .input-row {
+            .chat-panel.dock-start .input-row,
+            .chat-panel.floating .input-row {
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 padding-top: design-em(5px);
+            }
+
+            /*
+             * ── Moved or resized by the player (#6128) ─────────────────
+             *
+             * The first move or resize saves a layout, and the panel leaves
+             * the HUD dock for screen space: 'position: fixed' (the base
+             * rule), its left edge, foot, width and resting height written
+             * inline by the widget (floatStyle), which solves them against
+             * the marked HUD pieces (chat-panel-geometry.ts). It wears the
+             * desktop dock's look: the name tab and the control strip ride
+             * its top edge, the transcript and the footer at the HUD body's
+             * 0.72em. The base caps are the dock's business, not a floating
+             * panel's: its size is the player's, held to BALANCE.chatFloat.
+             */
+            .chat-panel.floating {
+                top: auto;
+                right: auto;
+                min-width: 0;
+                max-width: none;
+                padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
+                gap: design-em(4px);
+                overflow: visible;
+            }
+
+            .chat-panel.floating.resting {
+                max-height: none;
+            }
+
+            /* While a handle drags it, the panel is exactly the preview: no
+               cap, floor or composer shift of the dock's or the sizer's. */
+            .chat-panel.layout-dragging {
+                max-height: none !important;
+                min-height: 0 !important;
+                translate: none !important;
+            }
+
+            /*
+             * The control strip on the top edge, with the handles: from the
+             * corner in, the Resize grip, the fold arrow, Move, Team/Town,
+             * each one button wide (max(24px, 1.1em), the 2.5.8 floor) and a
+             * gap apart. Only on a desktop, so only in the dock's corner or
+             * floating.
+             */
+            .chat-panel.dock-start .log-handle,
+            .chat-panel.floating .log-handle {
+                position: absolute;
+                top: calc(max(24px, 1.1em) / -2);
+                min-width: max(24px, 1.1em);
+                min-height: max(24px, 1.1em);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                line-height: 1;
+                pointer-events: auto;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
+                --hud-icon-size: 0.8em;
+            }
+
+            .chat-panel .log-handle.lib-game-btn {
+                padding: 0.1em;
+            }
+
+            .chat-panel .chat-move {
+                cursor: move;
+            }
+
+            .chat-panel .chat-resize {
+                right: 0;
+                cursor: nesw-resize;
+            }
+
+            .chat-panel.with-handles .log-fold {
+                right: calc(max(24px, 1.1em) + #{design-em(6px)});
+            }
+
+            .chat-panel.with-handles .chat-move {
+                right: calc(2 * max(24px, 1.1em) + #{design-em(12px)});
+            }
+
+            .chat-panel.with-handles .channel-btn {
+                right: calc(3 * max(24px, 1.1em) + #{design-em(18px)});
             }
 
             @media (prefers-reduced-motion: no-preference) {
@@ -1797,6 +1991,8 @@ export class ChatWidgetComponent {
         this.chat.emoteWheelOpen() || this.hubMenu.open(),
     );
     private toggleHeld = false;
+    /** The desktop composer's height off the HUD (`chat-composer-height.ts`). */
+    private readonly composerSizer = new ComposerHeightSizer(BALANCE.chatComposerObstacleGapPx);
 
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
@@ -1904,7 +2100,9 @@ export class ChatWidgetComponent {
      * it stands. A touch screen's composer is the one exception: it opens in
      * screen space where the deck leaves it room (the touch queries).
      */
-    protected readonly docked = computed(() => this.logPlacement() === 'corner' || !this.chat.panelOpen());
+    protected readonly docked = computed(
+        () => !this.floating() && (this.logPlacement() === 'corner' || !this.chat.panelOpen()),
+    );
 
     /**
      * Resting as its icon alone: the café on a touch screen. Its rooms fill
@@ -2255,6 +2453,40 @@ export class ChatWidgetComponent {
             this.logShown = box;
         });
 
+        // The desktop composer's height (#6128 item 3, chat-composer-height.ts):
+        // composing in the dock's corner it takes the larger of the base caps
+        // and the free height in its own column, clear of the marked HUD.
+        // Resting, folded and idle panels, and every touch layout, keep the
+        // stylesheet's rules. Re-run on the keyboard, a floor starting or
+        // ending and the scene changing; the sizer watches resizes itself.
+        afterRenderEffect(() => {
+            const panel = this.panelBox()?.nativeElement ?? null;
+            const corner = this.logPlacement() === 'corner';
+            const state: ComposerState = !corner ? 'off' : this.chat.panelOpen() ? 'composing' : 'resting';
+            this.keyboardOpen();
+            this.store.dungeonActive();
+            this.sceneKey();
+            untracked(() => this.composerSizer.track(panel, state));
+        });
+
+        // The floating panel's box (#6128): solved again on a scene change, a
+        // menu opening or closing, the UI size, the layout, a floor starting
+        // or ending and the panel opening or folding, right after the render
+        // that drew them. The window's size and the marked pieces' own boxes
+        // are watched while it floats (watchPlacement).
+        afterRenderEffect(() => {
+            this.floatLayout();
+            this.sceneKey();
+            this.hubMenu.open();
+            this.store.groundMenuOpen();
+            this.store.moveWheelOpen();
+            this.store.dungeonActive();
+            this.uiSettings.scale();
+            this.chat.panelOpen();
+            this.logFolded();
+            untracked(() => this.solvePlacement());
+        });
+
         // Track arrivals only: opening history must not re-announce old lines.
         effect(() => {
             const entries = this.chat.entries();
@@ -2318,6 +2550,10 @@ export class ChatWidgetComponent {
         document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
 
         this.destroyRef.onDestroy(() => {
+            this.composerSizer.destroy();
+            this.unwatchPlacement();
+            if (this.placementFrame !== null) cancelAnimationFrame(this.placementFrame);
+            clearTimeout(this.announceTimer);
             document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
@@ -2679,7 +2915,7 @@ export class ChatWidgetComponent {
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
 
     private readonly touch = inject(TouchDeviceService);
-    private readonly uiSettings = inject(UiSettingsService);
+    protected readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly inputBindings = inject(InputBindingsService);
 
@@ -2734,6 +2970,257 @@ export class ChatWidgetComponent {
 
     /** Composing on a phone on its side: the full-height side panel (`.chat-panel.side-panel`). */
     protected readonly sidePanel = computed(() => this.shortRest() && this.chat.panelOpen());
+
+    // ─── moved and resized by the player (#6128 items 1, 2 and 4) ───
+
+    /**
+     * The handles render, and a saved layout is read, on a desktop only
+     * (`PhoneLayoutService.chatLogMovable`: the dock's corner, never a phone
+     * layout). A touch layout keeps its own placement and ignores the saved
+     * one, which is a separate ticket's.
+     */
+    protected readonly movable = this.phoneLayout.chatLogMovable;
+
+    /** The saved layout while it applies, or null (the docked panel). */
+    private readonly floatLayout = computed(() => (this.movable() ? (this.uiSettings.chatLayout() ?? null) : null));
+
+    /**
+     * Floating: a saved layout on a desktop. The panel leaves the HUD dock
+     * for screen space and registers no dock item, so the dock's start lane
+     * reaches nothing.
+     */
+    protected readonly floating = computed(() => this.floatLayout() !== null);
+
+    /** Tab stops at rest only in HUD focus mode, like the other head controls; always while composing. */
+    protected readonly headTabStop = computed(() => this.chat.panelOpen() || this.store.hudFocusActive());
+
+    protected readonly floatStep = BALANCE.chatFloat.stepPx;
+    protected readonly floatLargeStep = BALANCE.chatFloat.largeStepPx;
+
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly moveHandle = viewChild<ElementRef<HTMLButtonElement>>('moveHandle');
+    private readonly resizeHandle = viewChild<ElementRef<HTMLButtonElement>>('resizeHandle');
+
+    /** Where the floating panel is drawn: `solveFloatingRect` over the saved layout. Never saved back. */
+    private readonly placed = signal<PlacedRect | null>(null);
+    /** The floating panel's preview while a handle drags it. */
+    private readonly livePlaced = signal<PlacedRect | null>(null);
+    private drag: LayoutDrag | null = null;
+    protected readonly layoutDragging = signal(false);
+    private placementFrame: number | null = null;
+    private placementObserver: ResizeObserver | null = null;
+    private observedPieces: Element[] = [];
+    private announceTimer: ReturnType<typeof setTimeout> | undefined;
+    private readonly onPlacementResize = () => this.schedulePlacement();
+
+    /**
+     * The floating panel's inline box: its left edge, its foot (a 'bottom',
+     * so the composer grows from it by the composer-height rule), its width
+     * and, resting with the log shown (or mid-drag), its height. Folded it
+     * is the newest two lines and idle its footer, as docked; composing it
+     * starts at its resting height and grows (`ComposerHeightSizer`).
+     */
+    protected readonly floatStyle = computed((): Record<string, string> | null => {
+        if (!this.floating()) return null;
+        const at = this.livePlaced() ?? this.placed();
+        if (!at) return null;
+        const { rect, viewportHeight } = at;
+        const style: Record<string, string> = {
+            left: `${rect.left}px`,
+            bottom: `${viewportHeight - rect.bottom}px`,
+            width: `${rect.right - rect.left}px`,
+        };
+        const heightPx = `${rect.bottom - rect.top}px`;
+        if (this.livePlaced()) style['height'] = heightPx;
+        else if (this.chat.panelOpen()) style['min-height'] = heightPx;
+        else if (this.cornerExpanded()) style['height'] = heightPx;
+        return style;
+    });
+
+    /** The screen and the widget's `em`, as the geometry wants them. */
+    private panelFrame(panel: HTMLElement | null): PanelFrame {
+        const view = this.host.ownerDocument.defaultView;
+        const emPx = Number.parseFloat(view?.getComputedStyle(this.host).fontSize ?? '') || 12;
+        // The head rides half a button above the panel's box: the top inset
+        // keeps it on screen.
+        let headroom = 0;
+        if (panel) {
+            const top = panel.getBoundingClientRect().top;
+            for (const part of Array.from(panel.querySelectorAll<HTMLElement>('.log-head > *'))) {
+                const rect = part.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) headroom = Math.max(headroom, top - rect.top);
+            }
+        }
+        return {
+            // A desktop has no safe-area insets (the handles are desktop-only).
+            viewport: { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 },
+            insets: { ...NO_INSETS, top: Math.ceil(headroom) },
+            emPx,
+            minSize: { width: BALANCE.chatFloat.minWidthEm * emPx, height: BALANCE.chatFloat.minHeightEm * emPx },
+        };
+    }
+
+    /** Solve the floating panel's box now, and watch what moves it while it floats. */
+    private solvePlacement(): void {
+        const layout = this.floatLayout();
+        if (!layout) {
+            this.unwatchPlacement();
+            if (this.placed()) this.placed.set(null);
+            return;
+        }
+        const panel = this.panelBox()?.nativeElement ?? null;
+        const frame = this.panelFrame(panel);
+        const doc = this.host.ownerDocument;
+        const rect = solveFloatingRect(layout, {
+            ...frame,
+            margin: BALANCE.chatFloat.marginPx,
+            obstacles: readHudObstacles(doc, panel),
+        });
+        const had = this.placed();
+        const viewportHeight = frame.viewport.height;
+        if (
+            !had ||
+            had.viewportHeight !== viewportHeight ||
+            had.rect.left !== rect.left ||
+            had.rect.top !== rect.top ||
+            had.rect.right !== rect.right ||
+            had.rect.bottom !== rect.bottom
+        ) {
+            this.placed.set({ rect, viewportHeight });
+        }
+        this.watchPlacement();
+    }
+
+    private schedulePlacement(): void {
+        if (this.placementFrame !== null || typeof requestAnimationFrame === 'undefined') return;
+        this.placementFrame = requestAnimationFrame(() => {
+            this.placementFrame = null;
+            if (!this.destroyRef.destroyed) this.solvePlacement();
+        });
+    }
+
+    /** The window's size and every marked HUD piece's box, while the panel floats. */
+    private watchPlacement(): void {
+        const view = this.host.ownerDocument.defaultView;
+        if (!this.placementObserver) {
+            view?.addEventListener('resize', this.onPlacementResize);
+            if (typeof ResizeObserver === 'undefined') return;
+            this.placementObserver = new ResizeObserver(() => this.schedulePlacement());
+        }
+        // A piece whose box is its children's (display: contents) reports
+        // nothing itself, so its children are observed beside it.
+        const marked = Array.from(this.host.ownerDocument.querySelectorAll(`[${HUD_OBSTACLE_ATTR}]`));
+        const pieces = marked.flatMap(element => [element, ...Array.from(element.children)]);
+        if (pieces.length === this.observedPieces.length && pieces.every((piece, i) => piece === this.observedPieces[i])) return;
+        for (const piece of this.observedPieces) this.placementObserver.unobserve(piece);
+        for (const piece of pieces) this.placementObserver.observe(piece);
+        this.observedPieces = pieces;
+    }
+
+    private unwatchPlacement(): void {
+        this.host.ownerDocument.defaultView?.removeEventListener('resize', this.onPlacementResize);
+        this.placementObserver?.disconnect();
+        this.placementObserver = null;
+        this.observedPieces = [];
+    }
+
+    /** A handle began a drag: remember where the panel stands. */
+    protected onLayoutDragStart(kind: LayoutDragKind): void {
+        const panel = this.panelBox()?.nativeElement;
+        if (!panel || this.drag) return;
+        const box = panel.getBoundingClientRect();
+        const docked = !this.floating();
+        this.drag = {
+            kind,
+            start: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+            frame: this.panelFrame(panel),
+            docked,
+            panel,
+            saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
+            rect: null,
+        };
+        this.layoutDragging.set(true);
+    }
+
+    /** Movement since the drag began: the panel follows, held to the screen and the minimum size. */
+    protected onLayoutDragMove({ dx, dy }: LibGameDragDelta): void {
+        const drag = this.drag;
+        if (!drag) return;
+        const rect = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
+        drag.rect = rect;
+        if (drag.docked) this.previewDocked(drag, rect);
+        else this.livePlaced.set({ rect, viewportHeight: drag.frame.viewport.height });
+    }
+
+    /**
+     * The drag ended. Committed, the rectangle is saved (clamped), and a
+     * docked panel starts floating; cancelled, it goes back where it was.
+     * Either way it is said politely. A handle that held focus on a docked
+     * panel holds it on the floating one, which is drawn anew.
+     */
+    protected onLayoutDragEnd({ committed }: LibGameDragEnd): void {
+        const drag = this.drag;
+        if (!drag) return;
+        this.drag = null;
+        if (drag.docked) {
+            drag.panel.style.transform = drag.saved.transform;
+            drag.panel.style.width = drag.saved.width;
+            drag.panel.style.height = drag.saved.height;
+        }
+        this.livePlaced.set(null);
+        this.layoutDragging.set(false);
+        if (!committed || !drag.rect) {
+            this.announceLayout('story.chat.layout.restored');
+            return;
+        }
+        const handle = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+        const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
+        this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(drag.rect, drag.frame), drag.frame));
+        this.announceLayout(drag.kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
+        if (drag.docked && hadFocus) {
+            setTimeout(() => {
+                if (this.destroyRef.destroyed) return;
+                const next = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+                next?.nativeElement.focus();
+            });
+        }
+    }
+
+    /**
+     * The docked panel previewed in place: its size inline, then a transform
+     * that puts its box on the preview. Measured rather than derived, so it
+     * holds however the dock's lane lays its item out. The panel is redrawn
+     * floating on a drop, and its styles put back on a cancel.
+     */
+    private previewDocked(drag: LayoutDrag, rect: NoticeRect): void {
+        const panel = drag.panel;
+        panel.style.transform = '';
+        panel.style.width = `${rect.right - rect.left}px`;
+        panel.style.height = `${rect.bottom - rect.top}px`;
+        const at = panel.getBoundingClientRect();
+        panel.style.transform = `translate(${rect.left - at.left}px, ${rect.bottom - at.bottom}px)`;
+    }
+
+    /** Back to the docked panel, from the help (Settings → Chat has the same). */
+    protected resetLayout(): void {
+        // The help lives in the panel, which is drawn anew in the dock.
+        this.closeHelp(false);
+        this.uiSettings.resetChatLayout();
+        this.announceLayout('story.chat.layoutReset.done');
+        this.focusTalkInput();
+    }
+
+    /** A layout change, said politely; the same words twice are said twice. */
+    private announceLayout(key: string): void {
+        const text = this.t(key);
+        clearTimeout(this.announceTimer);
+        if (this.announcement() !== text) {
+            this.announcement.set(text);
+            return;
+        }
+        this.announcement.set('');
+        this.announceTimer = setTimeout(() => this.announcement.set(text), 50);
+    }
 
     protected toggleLogFold(): void {
         this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());

@@ -144,8 +144,12 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
         '[attr.aria-label]': "hasItems() ? t('story.common.hudDock.label') : null",
     },
     template: `
+        <!-- The end row is a HUD obstacle (hud-obstacle.ts, #6128): the chat
+             keeps off it. The start lane is the chat's own corner and is not
+             marked. A chat resting in the end row is skipped by the reader's
+             exclude, which drops a marked element holding the panel. -->
         @for (item of dock.endItems(); track item.id) {
-        <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
+        <div class="hud-dock-item" data-screen-notice-avoid data-hud-obstacle><ng-container [ngTemplateOutlet]="item.template" /></div>
         }
         <!-- The bottom-left corner (doc 69 §3 [F]): out of the row above,
              so the right corner's reach is its own. -->

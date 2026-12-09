@@ -1278,6 +1278,7 @@ describe('parse gate — presence', () => {
         spa: 28,
         spd: 22,
         mega: '',
+        fm: 'Meloetta-Pirouette',
         shiny: 1,
         tm: 'Mega-X',
         mvs: 'Ember,Tackle,Quick Attack',
@@ -1380,7 +1381,7 @@ describe('parse gate — presence', () => {
             name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
             accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
             dir: 1, hd: '45', z: '2', mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
-            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, tm: 1, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, fm: 1, shiny: true, tm: 1, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
         };
         for (const [key, value] of Object.entries(wrong)) {
             expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();
@@ -1428,6 +1429,7 @@ describe('parse gate — presence', () => {
             ['st', 'x'.repeat(1025)],
             ['atk', -5],
             ['mega', 'x'.repeat(65)],
+            ['fm', 'x'.repeat(65)],
             ['rc', 2],
             ['vf', 2],
             ['fs', 3],
@@ -1435,6 +1437,16 @@ describe('parse gate — presence', () => {
         for (const [key, value] of out) {
             expect(parsePresence({ ...presence, [key]: value }), `${key}=${String(value)}`).toBeNull();
         }
+    });
+
+    it("keeps fm, a move's dungeon forme, only as the battle-formes table spells one (Relic Song)", () => {
+        expect(parsePresence({ ...minimal, fm: 'meloetta-pirouette' })?.fm).toBe('Meloetta-Pirouette');
+        expect(parsePresence({ ...minimal, fm: '' })?.fm).toBe('');
+        // A forme this build has no row for reads as the base forme, and the
+        // heartbeat still arrives (a later build's forme costs one word).
+        expect(parsePresence({ ...minimal, fm: 'Aegislash-Blade' })?.fm).toBe('');
+        // An older peer sends none at all.
+        expect(parsePresence(minimal)).not.toHaveProperty('fm');
     });
 
     it('drops fields it does not know, and never reads an identity off the wire', () => {

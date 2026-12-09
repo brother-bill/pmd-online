@@ -13,6 +13,7 @@ test, [`CLAUDE.md`](../CLAUDE.md).
 | [`art/`](art/) | Art audits, redraw batches and their data: furniture projection audits, perspective redraws (the JSON the specs read; the captures are in the records), wardrobe source icons, and the art orders in [`art/orders/`](art/orders/) that the credits cite as provenance. |
 | [`faq/`](faq/README.md) | The Explorers of Sky community guides the data generators read. **The guides themselves are not in the repository**; the README says which they are and how to re-run a generator with your own copy. |
 | [`patch-notes/`](patch-notes/) | Release notes, one file per release, named `<date>+<commit>.md`; every one so far was backfilled from the git history. `scripts/patch-notes/` checks them (`pnpm run validate:patch-notes`) and publishes them as tags and GitHub Releases. |
+| [`wiki-comments/`](wiki-comments/README.md) | The wiki's player comments, exported on 2026-12-09 when the comment section was retired for the Discord #feedback forum (`scripts/export-wiki-comments.mjs`). |
 | [`implementation/`](implementation/) | Implementation notes for a feature that does not have a design document of its own, the secondary-terrain measuring run, and the generated 3D audits in [`implementation/3d-look/`](implementation/3d-look/) (furniture fit, model scale, model materials) that their specs hold current. |
 | [`favicon/`](favicon/README.md) | How the favicon tile is built and regenerated. |
 

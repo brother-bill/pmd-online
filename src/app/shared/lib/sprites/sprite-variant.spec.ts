@@ -269,6 +269,31 @@ describe('a peer coat, from presence', () => {
         expect(peerSpriteIdentity({ species: 'Lucario', tm: 'Mega' }, 'town'))
             .not.toBe(peerSpriteIdentity({ species: 'Lucario' }, 'town'));
     });
+
+    it("draws a move's dungeon forme (presence fm) as its form, and never in town", () => {
+        const pirouette = { species: 'Meloetta', fm: 'Meloetta-Pirouette', shiny: 1 };
+        expect(peerSpriteVariant(pirouette, 'dungeon')).toEqual({
+            shiny: true,
+            form: speciesFormVariant('Meloetta-Pirouette'),
+        });
+        expect(speciesFormVariant('Meloetta-Pirouette')).toBeTruthy();
+        // A battle state: town draws the species as it is.
+        expect(peerSpriteVariant(pirouette, 'town')).toEqual({ shiny: true });
+        // The base forme, a forme the table does not name, and another
+        // species' forme draw the base art.
+        expect(peerSpriteVariant({ species: 'Meloetta', fm: '' }, 'dungeon')).toEqual({});
+        expect(peerSpriteVariant({ species: 'Meloetta', fm: 'Meloetta' }, 'dungeon')).toEqual({});
+        expect(peerSpriteVariant({ species: 'Pikachu', fm: 'Meloetta-Pirouette' }, 'dungeon')).toEqual({});
+    });
+
+    it('rebuilds a dungeon ghost when a move changes its forme, and back', () => {
+        const aria = peerSpriteIdentity({ species: 'Meloetta', fm: '' }, 'dungeon');
+        const pirouette = peerSpriteIdentity({ species: 'Meloetta', fm: 'Meloetta-Pirouette' }, 'dungeon');
+        expect(pirouette).not.toBe(aria);
+        expect(peerSpriteIdentity({ species: 'Meloetta' }, 'dungeon')).toBe(aria);
+        expect(peerSpriteIdentity({ species: 'Meloetta', fm: 'Meloetta-Pirouette' }, 'town'))
+            .toBe(peerSpriteIdentity({ species: 'Meloetta' }, 'town'));
+    });
 });
 
 describe('spriteVariantKey', () => {
@@ -320,5 +345,50 @@ describe('the variant a manifest draws (player report 2026-12-03: Gimmighoul)', 
         expect(drawnVariantId(PIKACHU, { shiny: true })).toBe('0000/0001');
         expect(drawnVariantId(PIKACHU, { form: '0013' })).toBe('0000');
         expect(drawnVariantId(GIMMIGHOUL, { form: '0001', shiny: true })).toBe('0001/0001');
+    });
+});
+
+describe('Oricorio draws each style as its own form (player report 2026-12-08: Baile drew Pom-Pom)', () => {
+    const coat = (id: string, name: string) => ({ animations: {}, metadata: { id, name, path: id.replace(/\//g, '_') } });
+    /** 0741 as SpriteCollab lays it out: Baile at the root, the other styles as forms 0001-0003. */
+    const UPSTREAM = {
+        default_variant: '0000',
+        variants: {
+            '0000': coat('0000', '0000'),
+            '0000/0001': coat('0000/0001', 'Shiny'),
+            '0001': coat('0001', 'Pom_Pom'),
+            '0001/0001': coat('0001/0001', 'Pom_Pom_Shiny'),
+            '0002': coat('0002', 'Pa_U'),
+            '0002/0001': coat('0002/0001', 'Pa_U_Shiny'),
+            '0003': coat('0003', 'Sensu'),
+            '0003/0001': coat('0003/0001', 'Sensu_Shiny'),
+        },
+    };
+    /** 0741 on the live CDN (2026-12-08): ingested from a SpriteCollab pin older than three of the styles. */
+    const CDN_TODAY = {
+        default_variant: '0000',
+        variants: { '0001': coat('0001', 'Pom_Pom'), '0001/0001': coat('0001/0001', 'Pom_Pom_Shiny') },
+    };
+    const STYLES = [
+        ['Oricorio', null, '0000'],
+        ['Oricorio-Pom-Pom', '0001', '0001'],
+        ["Oricorio-Pa'u", '0002', '0002'],
+        ['Oricorio-Sensu', '0003', '0003'],
+    ] as const;
+
+    it.each(STYLES)('%s asks for form %s', (species, form) => {
+        expect(speciesFormVariant(species)).toBe(form);
+    });
+
+    it.each(STYLES)('%s draws its own style, plain and shiny, once the manifest carries it', (species, _form, drawn) => {
+        const want = spriteVariantFor({ species });
+        expect(drawnVariantId(UPSTREAM, want)).toBe(drawn);
+        expect(drawnVariantId(UPSTREAM, spriteVariantFor({ species, shiny: true }))).toBe(`${drawn}/0001`);
+    });
+
+    it('with only Pom-Pom on the CDN every style stands in as Pom-Pom (the art gap, not the mapping)', () => {
+        for (const [species] of STYLES) {
+            expect(drawnVariantId(CDN_TODAY, spriteVariantFor({ species }))).toBe('0001');
+        }
     });
 });

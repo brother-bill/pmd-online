@@ -54,7 +54,20 @@ export interface PartyGhost {
 /** The slice of a teammate's presence a ghost is built and kept from. */
 export type GhostPresence = Pick<
     PeerPresence,
-    'peerId' | 'species' | 'x' | 'y' | 'hp' | 'dir' | 'mv' | 'mega' | 'shiny' | 'mvs' | 'accessories' | 'inCutscene' | 'atStairs'
+    | 'peerId'
+    | 'species'
+    | 'x'
+    | 'y'
+    | 'hp'
+    | 'dir'
+    | 'mv'
+    | 'mega'
+    | 'fm'
+    | 'shiny'
+    | 'mvs'
+    | 'accessories'
+    | 'inCutscene'
+    | 'atStairs'
 >;
 
 /**
@@ -106,7 +119,10 @@ type LocalStatusPatch = Parameters<PartySessionService['updateLocalStatus']>[0];
  * position, HP, statuses and stages, and our REAL combat stats.
  */
 export function dungeonPresenceStatus(
-    adapter: Pick<PlayerEntityAdapter, 'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'moves'>,
+    adapter: Pick<
+        PlayerEntityAdapter,
+        'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'formeSpecies' | 'moves'
+    >,
     place: DungeonPresencePlace,
 ): LocalStatusPatch {
     return {
@@ -140,6 +156,10 @@ export function dungeonPresenceStatus(
         /** Mega forme suffix ('' = not mega) — stats above already
          *  reflect it; this drives the teammate's sprite + badge. */
         mega: adapter.megaForme ?? '',
+        // A move's forme (Relic Song's Pirouette, '' = base): the stats
+        // above already reflect it; teammates draw the ghost in its art and
+        // the host types our mirror by it.
+        fm: adapter.formeSpecies ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),
@@ -158,7 +178,7 @@ export class PartyPresence {
     /** Latest render identity, so a late old-species/forme load is discarded. */
     private readonly wanted = new Map<
         string,
-        { species: string; x: number; y: number; mega: string; shiny: number }
+        { species: string; x: number; y: number; mega: string; fm: string; shiny: number }
     >();
     /** Peer id → the moveset whose particle sheets we already fetched. */
     private readonly movesPreloaded = new Map<string, string>();
@@ -201,6 +221,7 @@ export class PartyPresence {
                 x: peer.x,
                 y: peer.y,
                 mega: peer.mega ?? '',
+                fm: peer.fm ?? '',
                 shiny: peer.shiny ?? 0,
             });
             this.preloadPeerMoves(peer.peerId, peer.mvs);
@@ -229,7 +250,8 @@ export class PartyPresence {
                 // Presence caught up with the peer's real species (a ghost
                 // spawned off an early 'Unknown' payload renders as the
                 // 0000/Substitute fallback forever), they mega-evolved, or
-                // their coat arrived — rebuild so the party sees the real body
+                // their coat arrived, or a move changed their forme (Relic
+                // Song) — rebuild so the party sees the real body
                 existing.sprite.destroy();
                 existing.shadow.destroy();
                 this.ghosts.delete(peer.peerId);
@@ -402,7 +424,7 @@ export class PartyPresence {
 
     private async spawnGhost(
         peerId: string,
-        peer: { species: string; mega?: string; shiny?: number },
+        peer: { species: string; mega?: string; fm?: string; shiny?: number },
     ): Promise<void> {
         const { species } = peer;
         const identity = peerSpriteIdentity(peer, 'dungeon');

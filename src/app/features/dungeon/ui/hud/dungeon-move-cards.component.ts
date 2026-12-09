@@ -90,7 +90,7 @@ interface MoveCard {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, TypeIconComponent, HudIconComponent],
     template: `
-        <div class="cards" libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
+        <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
             @if (card.slot && card.details; as details) {
             <button

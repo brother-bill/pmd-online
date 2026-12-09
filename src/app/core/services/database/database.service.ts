@@ -239,6 +239,20 @@ export interface PmdRosterEntry {
      */
     favorite?: true;
     /**
+     * The forme it is kept in and enters dungeons in (schema v14): the dex
+     * forme suffix, the species catalogue's `forme` ('Pirouette' for a
+     * Meloetta). Absent = its base forme (Aria, for that Meloetta), never an
+     * empty string (`SaveService.setForme` deletes the key for the base).
+     *
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it
+     * (`@singularity/pmd-contracts`, 1 to 24 characters, the same bound as
+     * the RxDB field), kept the same way as `nickname`. Which formes are legal
+     * for a species is the client's call, so this is read only through
+     * `entryFormeSpecies` / `townFormeChoices`
+     * (`shared/lib/pokemon-data/battle-formes.ts`), never raw.
+     */
+    forme?: string;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out

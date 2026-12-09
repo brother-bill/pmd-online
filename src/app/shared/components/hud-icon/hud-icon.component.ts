@@ -42,6 +42,10 @@ export const HUD_ICON_PATHS = {
     // Folds: a chevron each way.
     'chevron-down': 'M2.6 5 8 10.4 13.4 5 14.8 6.4 8 13.2 1.2 6.4 2.6 5Z',
     'chevron-up': 'M8 2.8 14.8 9.6 13.4 11 8 5.6 2.6 11 1.2 9.6 8 2.8Z',
+    // Move a panel: a cross of four arrows.
+    move: 'M8 1 10.6 3.6 9.5 4.7 8.8 4v3.2H12l-.7-.7 1.1-1.1L15 8l-2.6 2.6-1.1-1.1.7-.7H8.8V12l.7-.7 1.1 1.1L8 15l-2.6-2.6 1.1-1.1.7.7V8.8H4l.7.7-1.1 1.1L1 8l2.6-2.6 1.1 1.1-.7.7h3.2V4l-.7.7-1.1-1.1L8 1Z',
+    // Resize a panel from its top-right corner: two arrow heads on the diagonal.
+    resize: 'M9 2h5v5l-1.8-1.8-3.4 3.4-1.4-1.4 3.4-3.4L9 2ZM7 14H2V9l1.8 1.8 3.4-3.4 1.4 1.4-3.4 3.4L7 14Z',
     // The party panel's collapse tab (sidenav-style): in toward the edge, out.
     'chevron-left': 'M11 2.6 5.6 8l5.4 5.4-1.4 1.4L2.8 8l6.8-6.8L11 2.6Z',
     'chevron-right': 'M5 2.6 6.4 1.2 13.2 8l-6.8 6.8L5 13.4 10.4 8 5 2.6Z',

@@ -72,9 +72,12 @@ export {
 export type { BattleForme, BattleFormeToggle } from './battle-formes';
 export {
     battleFormeDisplayName,
+    battleFormeSpecies,
     entryFormeSpecies,
     formeAfterMove,
     isBattleFormeOf,
+    speciesFormeToggle,
+    storedFormeValue,
     townFormeChoices,
 } from './battle-formes';
 

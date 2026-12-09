@@ -1826,6 +1826,27 @@ export class SaveService {
     }
 
     /**
+     * Keep one of the team's Pokémon in a forme (schema v14): the dex forme
+     * suffix ('Pirouette'), or null for its base forme, which DELETES the key
+     * so a base-forme Pokémon carries nothing, as one saved before v14 does.
+     * An empty string is the base too. Which formes are legal for a species
+     * is the caller's check (`townFormeChoices`); this only stores. False
+     * when the member is not on the roster. The caller marks the save dirty
+     * for sync, as every roster write does.
+     */
+    async setForme(id: string, forme: string | null): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        await doc.incrementalModify(current => {
+            const { forme: _former, ...rest } = current;
+            return forme ? { ...rest, forme } : rest;
+        });
+        return true;
+    }
+
+    /**
      * Feed a Gummi from the bag to a roster member, raising its IQ (doc 16).
      * The gain is type-derived for type Gummis (works for all 1000+ mons) or a
      * flat amount (Wonder Gummi / Nectar). Consumes one Gummi; returns the IQ

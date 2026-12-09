@@ -50,7 +50,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective],
     template: `
-        <aside class="tracker" [class.collapsed]="collapsed()" [attr.aria-label]="t('dungeon.hud.requests.aria')">
+        <aside class="tracker" data-hud-obstacle [class.collapsed]="collapsed()" [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
                 <span class="count" aria-hidden="true">{{
                     t('dungeon.hud.requests.title', { done: counts().done, taken: counts().taken })

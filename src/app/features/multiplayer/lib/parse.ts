@@ -55,6 +55,7 @@ import type {
 import { tileKey } from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
+import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
 import { IQ_SKILL_ROWS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
@@ -620,6 +621,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     const labels = {
         species: optional(raw['species'], v => id(v)),
         megaForme: optional(raw['megaForme'], v => id(v)),
+        formeSpecies: optional(raw['formeSpecies'], v => id(v)),
         ability: optional(raw['ability'], v => id(v)),
         secondAbility: optional(raw['secondAbility'], v => id(v)),
         heldItem: optional(raw['heldItem'], v => id(v)),
@@ -683,6 +685,14 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     }
     // HP above max is a body no reducer writes; cap it rather than refuse it.
     if (sheet.hp !== undefined && sheet.maxHp !== undefined) sheet.hp = Math.min(sheet.hp, sheet.maxHp);
+    // A move's forme, clamped like a number: one the battle-formes table
+    // names, in its spelling, or none (the base forme, `CombatSheet.
+    // formeSpecies`). A later build's forme costs that field, not the strike.
+    if (sheet.formeSpecies !== undefined) {
+        const forme = battleFormeSpecies(sheet.formeSpecies);
+        if (forme) sheet.formeSpecies = forme;
+        else delete sheet.formeSpecies;
+    }
     if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
     if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
     if (statStages !== undefined) sheet.statStages = statStages;
@@ -712,8 +722,9 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const belly = optional(value['belly'], sheetStat);
     const grudge = optional(value['grudge'], flag);
     const warp = optional(value['warp'], flag);
+    const forme = optional(value['forme'], v => id(v));
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
-    if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed)) return null;
+    if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -725,6 +736,10 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;
     if (warp === true) out.warp = true;
+    // Only a forme the battle-formes table names, in its spelling; another
+    // label is dropped, as `parseCombatSheet` drops it.
+    const knownForme = battleFormeSpecies(forme);
+    if (knownForme) out.forme = knownForme;
     return out;
 }
 
@@ -2745,6 +2760,14 @@ const PRESENCE_OPTIONAL: {
     spa: stat,
     spd: stat,
     mega: v => text(v),
+    // The dungeon forme a move put the leader in (`PeerPresence.fm`): one
+    // the battle-formes table names, in its spelling, or '' (base). An
+    // unknown name reads as the base forme rather than costing the
+    // heartbeat, as `wab` drops a verdict it does not know.
+    fm: v => {
+        const raw = text(v);
+        return raw === null ? null : (battleFormeSpecies(raw) ?? '');
+    },
     shiny: bit,
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.
     tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),

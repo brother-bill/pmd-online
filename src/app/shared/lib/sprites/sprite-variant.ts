@@ -1,4 +1,11 @@
-import { arrivedFormVariant, formeFormVariant, megaEligibility, resolveMega } from '../pokemon-data';
+import {
+    arrivedFormVariant,
+    battleFormeSpecies,
+    formeFormVariant,
+    isBattleFormeOf,
+    megaEligibility,
+    resolveMega,
+} from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
 import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
 
@@ -123,16 +130,32 @@ export interface PeerCoatSource {
     mega?: string;
     /** The forme the peer's held stone shows in town (`PeerPresence.tm`). */
     tm?: string;
+    /** The forme a move put the peer in, dungeon only (`PeerPresence.fm`). */
+    fm?: string;
+    /** The peer's species, when known: a `fm` that is not one of its formes is ignored. */
+    species?: string;
 }
 
 /**
  * A peer's coat, from their presence record. `'dungeon'` reads `.mega`, the
- * forme they fight in. `'town'` reads `.tm`, the forme their leader's held
- * stone shows in town (`MegaRule` `'held-stone'`), and never `.mega`:
- * presence keeps the last forme a peer fought in after the run.
+ * forme they fight in, and `.fm`, the forme a move put them in (Relic Song's
+ * Pirouette draws as its form, `speciesFormVariant`). `'town'` reads `.tm`,
+ * the forme their leader's held stone shows in town (`MegaRule`
+ * `'held-stone'`), and never `.mega` or `.fm`: presence keeps the last forme
+ * a peer fought in after the run, and a move's forme is a battle state.
  */
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
-    return spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : peer.tm);
+    const coat = spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : peer.tm);
+    const form = where === 'dungeon' ? peerFormeForm(peer) : null;
+    return form ? { ...coat, form } : coat;
+}
+
+/** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
+function peerFormeForm(peer: PeerCoatSource): string | null {
+    const forme = battleFormeSpecies(peer.fm);
+    if (!forme) return null;
+    if (peer.species !== undefined && !isBattleFormeOf(peer.species, forme)) return null;
+    return speciesFormVariant(forme);
 }
 
 /**
@@ -263,7 +286,9 @@ export function manifestVariants(manifest: SpriteVariantManifest): PokemonVarian
  *
  * Five CDN manifests name a default they do not carry (2026-12-05, `pnpm
  * run emit:sprite-sets`): Pyroar 0668 (female art only), Oricorio 0741
- * (Pom-Pom only), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
+ * (Pom-Pom only: SpriteCollab added Pa'u, Baile and Sensu in Aug-Oct 2026,
+ * after the CDN's 2026-07-16 pin, so every style walks as Pom-Pom until a
+ * re-ingest; player report 2026-12-08), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
  * has no Chest Form sprite) and Miraidon 1008. Drawing the missing id was a
  * `missing-variant` fallback to the Substitute doll for a species whose
  * other form was right there (player report 2026-12-03, Gimmighoul).

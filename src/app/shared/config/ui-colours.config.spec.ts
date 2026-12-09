@@ -285,11 +285,12 @@ describe('game button text contrast', () => {
         for (const card of ['log-line', 'reel', 'result', 'interrupted-card']) {
             expect(LAKE, card).toMatch(new RegExp(`class="${card} pmd-hud-panel"`));
         }
-        // Every button: Cast / Catch it! / Hold to reel and the interrupted
-        // Leave. Secondary, so .pmd-hud-btn's resting fill is the one drawn
-        // (primary reads --lib-game-btn-bg-primary).
+        // Every button: the result card's Keep and Let it go (#2520), Cast /
+        // Catch it! / Hold to reel and the interrupted Leave. Secondary, so
+        // .pmd-hud-btn's resting fill is the one drawn (primary reads
+        // --lib-game-btn-bg-primary).
         const buttons = [...LAKE.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(2);
+        expect(buttons).toHaveLength(4);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);
@@ -554,12 +555,15 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         },
     );
 
-    it('draws the move wheel’s spokes as panels of the family (owner 2026-11-23)', () => {
+    it('draws the quick wheels’ spokes as panels of the family (owner 2026-11-23)', () => {
+        // Both wheels' spokes (#6105): the move wheel and the item wheel share quick-wheel.scss.
+        const layout = FILES.find(file => file.path.endsWith('hud/quick-wheel.scss'))!.text;
         const wheel = FILES.find(file => file.path.endsWith('dungeon-move-wheel.component.ts'))!.text;
-        const spoke = /\n\s*\.spoke\s*\{([^}]*)\}/.exec(wheel)?.[1] ?? '';
+        const spoke = /\n\s*\.spoke\s*\{([^}]*)\}/.exec(layout)?.[1] ?? '';
         expect(spoke).toContain('@include chrome.panel-frame;');
-        // The black panel fill and the info-blue frame it drew before.
-        expect(spoke).not.toMatch(/background:|border:|color:/);
+        // The black panel fill and the info-blue frame it drew before. A
+        // custom property (the button's state tokens) is not a declaration.
+        expect(spoke).not.toMatch(/(?<![-\w])(?:background|border|color):/);
         expect(wheel).toMatch(/\.move\.no-pp\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
         expect(wheel).toMatch(/\.ally-warn\.armed\s*\{[^}]*color:\s*var\(--dhud-ally-armed\)/);
     });

@@ -11,8 +11,8 @@
  *     mirror of the game's GitHub Releases the in-game reader reads), fetched
  *     from https://pmd-online.com at build time and parsed with the contract's
  *     `PatchNotePageSchema`. The walk is the reader's: pages of
- *     `PATCH_NOTE_LIMITS.pageMax`, at most `WIKI_COMMENTS.releaseFilterMaxPages`
- *     of them, each request bounded by `WIKI_COMMENTS.requestTimeoutMs`, the
+ *     `PATCH_NOTE_LIMITS.pageMax`, at most `WIKI_REQUESTS.releaseListMaxPages`
+ *     of them, each request bounded by `WIKI_REQUESTS.requestTimeoutMs`, the
  *     whole walk by `FETCH_LIMITS.totalTimeoutMs`.
  *
  * This is the one page that reads the network at build time, and it never
@@ -37,7 +37,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import { PATCH_NOTE_LIMITS, PatchNotePageSchema, type PatchNote } from '@singularity/pmd-contracts';
 import { renderPatchNoteMarkdown } from '../../../../src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts';
-import { WIKI_COMMENTS } from '../../../../src/app/shared/config/balance.config.ts';
+import { WIKI_REQUESTS } from '../../../../src/app/shared/config/balance.config.ts';
 import { itemListNode } from '../../core/head.ts';
 import { escapeHtml, html, raw, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
@@ -54,7 +54,7 @@ export const LIVE_NOTES_URL = `${SITE_ORIGIN}/api/pmd/patch-notes`;
 /** The committed backfill. */
 export const BACKFILL_DIR = fileURLToPath(new URL('../../../../docs/patch-notes/', import.meta.url));
 
-/** The in-game reader's Patch notes tab. */
+/** The in-game reader's Patch notes. */
 export const READER_HREF = '/wiki#patch-notes';
 
 export interface FetchLimits {
@@ -67,8 +67,8 @@ export interface FetchLimits {
 /** The live walk's bounds: the reader's paging, and a ceiling on the whole walk. */
 export const FETCH_LIMITS: FetchLimits = Object.freeze({
     pageSize: PATCH_NOTE_LIMITS.pageMax,
-    maxPages: WIKI_COMMENTS.releaseFilterMaxPages,
-    requestTimeoutMs: WIKI_COMMENTS.requestTimeoutMs,
+    maxPages: WIKI_REQUESTS.releaseListMaxPages,
+    requestTimeoutMs: WIKI_REQUESTS.requestTimeoutMs,
     totalTimeoutMs: 20_000,
 });
 
@@ -344,7 +344,7 @@ export function noteIds(notes: readonly ShownNote[]): string[] {
     });
 }
 
-/** The in-game reader: its Patch notes tab when the site lets a page link there, the wiki otherwise. */
+/** The in-game reader: its Patch notes when the site lets a page link there, the wiki otherwise. */
 function readerLink(site: SiteContext, label: string): Html {
     return site.has(READER_HREF) ? site.link(READER_HREF, label) : site.link('/wiki', label);
 }

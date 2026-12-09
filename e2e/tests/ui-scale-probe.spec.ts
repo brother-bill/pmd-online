@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
-import { computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
+import { UI_TOUCH_TARGET_PX, computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
 import {
     DEFAULT_STARTER,
     assetsReachable,
@@ -14,6 +14,7 @@ import {
     waitForHub,
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
+import { openHubMenu } from '../helpers/hub-menu';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
 import { phoneFloorFaultLines } from '../helpers/phone-floors';
 import { expectPartyChoiceFits, expectStoryBoxClearOfDeck } from '../helpers/story-box';
@@ -66,6 +67,16 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   and 1920x1080, every HUD dock (`app-hud-dock`) item is inside the canvas
  *   box and no two intersect, in the house, the dock's fullest corner in 2D
  *   (Chat, Decorate, Residents), reached by the plot and door warps.
+ * - **The chat moved and resized by its handles** (#6128), on the shared
+ *   page at 2560x1440 on a Tiny Woods floor: the Move handle dragged by the
+ *   real mouse onto the minimap, then the Resize grip by the keyboard, and
+ *   each time the panel floats off every `[data-hud-obstacle]` box and
+ *   inside the window. A reload (`openApp`) and the same seeded floor draw
+ *   it on the same rectangle from the saved layout, and Settings →
+ *   Interface's Reset puts it back in the HUD dock. The geometry and the
+ *   placement rule are unit specs (`chat-panel-geometry`,
+ *   `floating-panel-placement`, `chat-widget-layout`); what only a browser
+ *   shows is real pointer capture, real HUD boxes and real storage.
  * - **The front door's two films, one box** (owner 2026-11-23), on the
  *   shared page: at 16:10 and at 21:9 the intro's `<video>` (raised over
  *   the square by `__pmdTestApi.showIntroFilm`) and the title screen's
@@ -127,6 +138,10 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   party choice (R72) and holds both options inside the box with nothing
  *   scrolling, before and after a pick adds the waiting line
  *   (`expectPartyChoiceFits`).
+ *   On the floor it holds the quick slots (#6105, doc 69 §7): upright, one
+ *   row of four and its flip, each a finger's 44 CSS px with Bag and Menu,
+ *   tapped through both rows and back; on its side (where the log arrow's
+ *   turns end), still folded behind the Bag's count.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -440,6 +455,109 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
         .toBe('clear');
 }
 
+/**
+ * The chat panel moved and resized by its handles (#6128), as a browser
+ * lays it out: where the panel is drawn (docked in the HUD dock, or floating
+ * in screen space), its client box, the saved layout (`pmd:ui-settings`'
+ * `chatLayout`, absent while docked), and every marked HUD piece
+ * (`data-hud-obstacle`) its box intersects. The pieces are read as
+ * `readHudObstacles` reads them (`shared/lib/hud-obstacle/hud-obstacle.ts`):
+ * a `display: contents` piece by its children, hidden and empty ones
+ * skipped, and one that holds the panel (its own dock item) left out. The
+ * minimap is named apart, so a poll cannot pass on a floor whose HUD has
+ * not laid out yet.
+ */
+interface ChatPlacement {
+    where: 'dock' | 'floating' | 'none';
+    rect: { left: number; top: number; right: number; bottom: number } | null;
+    layout: { x: number; y: number; widthEm: number; heightEm: number } | null;
+    minimap: { left: number; top: number; right: number; bottom: number } | null;
+    obstacles: number;
+    hits: string[];
+}
+
+function readChatPlacement(page: Page): Promise<ChatPlacement> {
+    return page.evaluate((): ChatPlacement => {
+        const panel = document.querySelector('section.chat-panel');
+        const stored = JSON.parse(localStorage.getItem('pmd:ui-settings') ?? '{}');
+        const layout = stored?.chatLayout ?? null;
+        const box = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        };
+        const plate = document.querySelector('app-dungeon-minimap [data-hud-obstacle]');
+        const minimap = plate && plate.getBoundingClientRect().width > 0 ? box(plate) : null;
+        if (!panel) return { where: 'none', rect: null, layout, minimap, obstacles: 0, hits: [] };
+        const where = panel.closest('app-hud-dock') && panel.classList.contains('in-dock')
+            ? 'dock'
+            : panel.classList.contains('floating')
+              ? 'floating'
+              : 'none';
+        const rect = box(panel);
+        const pieces: { name: string; rect: ReturnType<typeof box> }[] = [];
+        const collect = (el: Element, name: string) => {
+            const style = getComputedStyle(el);
+            if (style.display === 'none') return;
+            if (style.display === 'contents') {
+                for (const child of Array.from(el.children)) collect(child, name);
+                return;
+            }
+            if (style.visibility === 'hidden' || style.visibility === 'collapse') return;
+            const r = el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) return;
+            pieces.push({ name, rect: box(el) });
+        };
+        for (const el of Array.from(document.querySelectorAll('[data-hud-obstacle]'))) {
+            if (el.contains(panel) || panel.contains(el)) continue;
+            // Named by the component it belongs to (the nearest custom element).
+            let host = el.parentElement;
+            while (host && !host.tagName.includes('-')) host = host.parentElement;
+            const cls = typeof el.className === 'string' ? (el.className.split(/\s+/).find(Boolean) ?? '') : '';
+            collect(el, `${host?.tagName.toLowerCase() ?? ''} ${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''}`.trim());
+        }
+        // One CSS px of slack: boxes that only share an edge do not overlap.
+        const hits = pieces
+            .filter(
+                ({ rect: r }) =>
+                    Math.min(r.right, rect.right) - Math.max(r.left, rect.left) > 1 &&
+                    Math.min(r.bottom, rect.bottom) - Math.max(r.top, rect.top) > 1,
+            )
+            .map(({ name, rect: r }) => `${name} ${JSON.stringify(r)}`);
+        return { where, rect, layout, minimap, obstacles: pieces.length, hits };
+    });
+}
+
+/** Off the floor to the square, with the run's quicksave dropped so nothing waits there to resume. */
+async function leaveFloor(page: Page): Promise<void> {
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.leaveDungeon()), 'not on a floor').toBe(true);
+    await waitForHub(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
+}
+
+/**
+ * Poll until the chat floats with the floor's HUD laid out, and hold it off
+ * every marked HUD piece and inside the window. Returns the settled reading.
+ */
+async function expectChatFloatingClear(page: Page, where: string, viewport: { width: number; height: number }): Promise<ChatPlacement> {
+    let last: ChatPlacement | null = null;
+    await expect
+        .poll(
+            async () => {
+                last = await readChatPlacement(page);
+                if (last.where !== 'floating') return `the chat is ${last.where === 'dock' ? 'still in the dock' : 'not drawn'}`;
+                if (!last.minimap) return 'the minimap is not laid out';
+                if (last.hits.length > 0) return `over ${last.hits.join(', ')}`;
+                return 'clear';
+            },
+            { message: `${where}: the floating chat against the HUD`, timeout: 15_000 },
+        )
+        .toBe('clear');
+    const reading = last!;
+    expectOnScreen(`${where}: the floating chat`, reading.rect!, viewport);
+    expect(reading.layout, `${where}: no saved layout`).not.toBeNull();
+    return reading;
+}
+
 test.describe('desktop, 2560x1440', () => {
     const VIEWPORT = { width: 2560, height: 1440 };
 
@@ -544,6 +662,116 @@ test.describe('desktop, 2560x1440', () => {
             })
             .toBe(SMALL.width);
         await expectHudClearOfChat(page, 'desktop 1280x720', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
+    });
+
+    // Not @smoke: the tier's desktop probe stays one boot and no floor.
+    test('the chat moved toward the minimap and resized stays clear of the HUD, survives a reload, and Settings puts it back in the dock', async ({
+        game,
+    }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        await page.setViewportSize(VIEWPORT);
+        await settledLayout(page, VIEWPORT);
+        // One seed for both entries, so the floor after the reload draws the same HUD.
+        const SEED = 6128;
+        await enterDungeon(page, 'tiny-woods', { seed: SEED });
+
+        // At rest it is the dock's panel, with nothing saved, and the
+        // minimap is laid out to aim at.
+        await expect
+            .poll(
+                async () => {
+                    const at = await readChatPlacement(page);
+                    return at.where === 'dock' && !!at.minimap && at.obstacles > 1;
+                },
+                { message: 'the chat never docked beside a laid-out floor HUD', timeout: 15_000 },
+            )
+            .toBe(true);
+        const docked = await readChatPlacement(page);
+        expect(docked.layout, 'a chat layout was saved before anything moved').toBeNull();
+
+        // The Move handle, dragged by the real mouse onto the minimap's
+        // center. `hover` puts the pointer on the handle and proves nothing
+        // covers it; the drag is the handle's own pointer capture from there.
+        const map = docked.minimap!;
+        const target = { x: (map.left + map.right) / 2, y: (map.top + map.bottom) / 2 };
+        await page.getByRole('button', { name: 'Move the chat' }).hover();
+        await page.mouse.down();
+        await page.mouse.move(target.x, target.y, { steps: 12 });
+        await page.mouse.up();
+        const moved = await expectChatFloatingClear(page, 'dragged onto the minimap', VIEWPORT);
+        // It went where it was dragged, as near as the minimap allows, not
+        // back to its corner: its center is far nearer the minimap's.
+        const distance = (r: { left: number; top: number; right: number; bottom: number }) =>
+            Math.hypot((r.left + r.right) / 2 - target.x, (r.top + r.bottom) / 2 - target.y);
+        expect(distance(moved.rect!), 'the drag did not carry the chat toward the minimap').toBeLessThan(distance(docked.rect!) / 2);
+
+        // The Resize grip by the keyboard: each arrow press is a whole
+        // committed resize. Left narrows it (always room above the minimum
+        // from the 30em panel), Up heightens it where the window lets it.
+        const grip = page.getByRole('button', { name: 'Resize the chat' });
+        await grip.focus();
+        await page.keyboard.press('Shift+ArrowLeft');
+        await page.keyboard.press('Shift+ArrowUp');
+        await expect
+            .poll(async () => (await readChatPlacement(page)).layout?.widthEm ?? Infinity, {
+                message: 'the Resize grip did not narrow the saved chat',
+            })
+            .toBeLessThan(moved.layout!.widthEm);
+        const resized = await expectChatFloatingClear(page, 'resized by the keyboard', VIEWPORT);
+        expect(resized.layout!.heightEm, 'Shift+Up shortened the chat').toBeGreaterThanOrEqual(moved.layout!.heightEm);
+
+        // A reload and the same floor again: the layout came back from
+        // `pmd:ui-settings` and the panel is drawn on the same rectangle,
+        // still clear. Off the floor first, its quicksave dropped
+        // (`leaveDungeon` parks nothing, but the entry's quicksave stays),
+        // or the square greets the reload with "Expeditions in progress".
+        await leaveFloor(page);
+        await openApp(page);
+        await playFromMenu(page, { starter: null, beats: [] });
+        await enterDungeon(page, 'tiny-woods', { seed: SEED });
+        const reloaded = await expectChatFloatingClear(page, 'after the reload', VIEWPORT);
+        expect(reloaded.layout, 'the saved layout did not survive the reload').toEqual(resized.layout);
+        await expect
+            .poll(async () => (await readChatPlacement(page)).rect, { message: 'after the reload: not the same rectangle' })
+            .toEqual(
+                expect.objectContaining({
+                    left: expect.closeTo(resized.rect!.left, 0),
+                    top: expect.closeTo(resized.rect!.top, 0),
+                    right: expect.closeTo(resized.rect!.right, 0),
+                    bottom: expect.closeTo(resized.rect!.bottom, 0),
+                }),
+            );
+
+        // Settings → Interface → Reset chat position and size, from the
+        // town menu: the panel is the dock's again and nothing is saved.
+        await leaveFloor(page);
+        await expect
+            .poll(async () => (await readChatPlacement(page)).where, { message: 'the square did not float the chat too' })
+            .toBe('floating');
+        const menu = await openHubMenu(page);
+        await menu.getByRole('button', { name: /^settings$/i }).click();
+        const settings = page.locator('app-audio-settings-dialog');
+        await expect(settings).toBeVisible();
+        const tab = settings.getByRole('tab', { name: 'Interface', exact: true });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        const reset = settings.getByRole('button', { name: 'Reset chat position and size' });
+        await expect(reset).toBeEnabled();
+        await reset.click();
+        await expect(settings.locator('.chat-layout-reset-status')).toHaveText('The chat is back in its corner.');
+        await expect(reset).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await expect(settings).toHaveCount(0);
+        await expect
+            .poll(
+                async () => {
+                    const at = await readChatPlacement(page);
+                    return { where: at.where, layout: at.layout };
+                },
+                { message: 'Reset did not put the chat back in the HUD dock' },
+            )
+            .toEqual({ where: 'dock', layout: null });
     });
 
     // Not @smoke: the tier's desktop probe stays one boot and no warp.
@@ -949,6 +1177,130 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
         .toEqual([]);
 }
 
+/**
+ * A phone's quick slots (#6105, doc 69 §7). Held upright: ONE row of four
+ * beside Bag and Menu, and the flip that swaps it to slots 5-8 and back.
+ * Each slot, the flip, Bag and Menu have a box of at least
+ * `UI_TOUCH_TARGET_PX` (44 CSS px) both ways, on the screen and under no
+ * touch control; a tap on the flip shows the other row and says so once;
+ * and the bar stays clear of the chat button (`expectHudClearOfChat`, the
+ * slots and the flip among its pieces). Ends on slots 1-4, as a floor
+ * starts.
+ */
+const QUICK_SLOT = 'app-dungeon-quick-items button[data-quick-slot]';
+const QUICK_FLIP = 'app-dungeon-quick-items button[data-quick-flip]';
+const QUICK_SYSTEM = 'app-dungeon-quick-items .system button';
+
+interface ProbeRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    w: number;
+    h: number;
+}
+
+interface QuickSlotsLayout {
+    slots: (ProbeRect & { slot: number })[];
+    flip: ProbeRect | null;
+    system: ProbeRect[];
+    bar: ProbeRect | null;
+    controls: (ProbeRect & { name: string })[];
+    viewport: { width: number; height: number };
+}
+
+function readQuickSlots(page: Page): Promise<QuickSlotsLayout> {
+    return page.evaluate(({ QUICK_SLOT, QUICK_FLIP, QUICK_SYSTEM }: { QUICK_SLOT: string; QUICK_FLIP: string; QUICK_SYSTEM: string }) => {
+        const rect = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+        };
+        const drawn = <T extends { w: number; h: number }>(r: T) => r.w > 0 && r.h > 0;
+        const flip = document.querySelector(QUICK_FLIP);
+        const bar = document.querySelector('app-dungeon-hud-overlay .bottom-bar');
+        return {
+            slots: Array.from(document.querySelectorAll<HTMLElement>(QUICK_SLOT))
+                .map(el => ({ slot: Number(el.dataset['quickSlot']), ...rect(el) }))
+                .filter(drawn),
+            flip: flip ? rect(flip) : null,
+            system: Array.from(document.querySelectorAll(QUICK_SYSTEM)).map(rect),
+            bar: bar ? rect(bar) : null,
+            controls: Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)'))
+                .map(el => ({ name: `${el.tagName.toLowerCase()}.${el.className}`, ...rect(el) }))
+                .filter(drawn),
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
+    }, { QUICK_SLOT, QUICK_FLIP, QUICK_SYSTEM });
+}
+
+function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string[] {
+    const out: string[] = [];
+    const slots = state.slots.map(s => s.slot);
+    if (slots.join() !== row.join()) out.push(`slots drawn ${slots.join(',') || 'none'}, not ${row.join(',')}`);
+    if (!state.flip) out.push('no flip button');
+    const targets = [
+        ...state.slots.map(s => ({ ...s, name: `slot ${s.slot}` })),
+        ...(state.flip ? [{ ...state.flip, name: 'the flip' }] : []),
+        ...state.system.map((r, i) => ({ ...r, name: i === 0 ? 'Bag' : 'Menu' })),
+    ];
+    const over = (a: ProbeRect, b: ProbeRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    for (const t of targets) {
+        // Half a CSS px of slack for subpixel layout (a slot measures 43.997).
+        if (t.w < UI_TOUCH_TARGET_PX - 0.5 || t.h < UI_TOUCH_TARGET_PX - 0.5) {
+            out.push(`${t.name} is ${t.w.toFixed(1)}x${t.h.toFixed(1)} CSS px, under ${UI_TOUCH_TARGET_PX}`);
+        }
+        if (t.left < -0.5 || t.top < -0.5 || t.right > state.viewport.width + 0.5 || t.bottom > state.viewport.height + 0.5) {
+            out.push(`${t.name} is off the screen`);
+        }
+        const hit = state.controls.filter(c => over(c, t)).map(c => c.name);
+        if (hit.length > 0) out.push(`${t.name} is under ${hit.join(', ')}`);
+    }
+    return out;
+}
+
+async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly string[]): Promise<void> {
+    const rowIs = (row: readonly number[], message: string) =>
+        expect.poll(async () => quickRowFaults(await readQuickSlots(page), row), { message, timeout: 15_000 }).toEqual([]);
+    const flip = page.locator(QUICK_FLIP);
+    await rowIs([1, 2, 3, 4], `${where}: the quick slots 1-4`);
+    await expect(flip, `${where}: the flip's name`).toHaveAttribute('aria-label', /5\D+8/);
+    await expectHudClearOfChat(page, where, [...pieces, QUICK_SLOT, QUICK_FLIP]);
+    // The flip, by touch: slots 5-8, said once, then back to 1-4.
+    await flip.tap();
+    await rowIs([5, 6, 7, 8], `${where}: the quick slots 5-8`);
+    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the flip is said`).toHaveText(/5\D+8/);
+    await expect(flip, `${where}: the flip's name, turned`).toHaveAttribute('aria-label', /1\D+4/);
+    await expectHudClearOfChat(page, `${where}, slots 5-8`, [...pieces, QUICK_SLOT, QUICK_FLIP]);
+    await flip.tap();
+    await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
+}
+
+/**
+ * A phone on its side keeps its quick slots folded behind the Bag's count
+ * (doc 69 §7): the deck's face diamond and START stand over the bar's row,
+ * and with the row drawn the flip came out under B (2026-12-09). No slot and
+ * no flip has a box, the Bag is drawn, and the bar still clears the chat
+ * button. The bar and the deck are printed, the numbers the landscape row
+ * waits on.
+ */
+async function expectLandscapeQuickSlotsFolded(page: Page, where: string): Promise<void> {
+    await expect
+        .poll(
+            async () => {
+                const state = await readQuickSlots(page);
+                return { slots: state.slots.length, flip: state.flip !== null, bag: state.system.length > 0 && state.system[0].w > 0 };
+            },
+            { message: `${where}: the quick slots fold behind the Bag`, timeout: 15_000 },
+        )
+        .toEqual({ slots: 0, flip: false, bag: true });
+    await expectHudClearOfChat(page, where, DUNGEON_HUD_PIECES);
+    const state = await readQuickSlots(page);
+    const deck = state.controls.map(c => `${c.name.replace(/^\S+\./, '')} ${c.left.toFixed(0)}-${c.right.toFixed(0)}x${c.top.toFixed(0)}-${c.bottom.toFixed(0)}`);
+    const bar = state.bar ? `${state.bar.left.toFixed(0)}-${state.bar.right.toFixed(0)}x${state.bar.top.toFixed(0)}-${state.bar.bottom.toFixed(0)}` : 'none';
+    console.log(`[ui-scale-probe] ${where}: bar ${bar}; deck ${deck.join('; ')}`);
+}
+
 /** A phone on its side, then upright, as many turns as a player makes. */
 const LOG_ARROW_TURNS = [
     { width: 844, height: 390, sideways: true },
@@ -1278,6 +1630,8 @@ test.describe('portrait phone, 390x844', () => {
             'move cards drawn on a portrait phone',
         ).toBe(0);
         await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
+        // The quick slots upright: one row of four and the flip (#6105)
+        await expectPhoneQuickSlots(page, 'portrait phone', PORTRAIT_PHONE_HUD_PIECES);
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
         // nearest-neighbour DOWNscale of every glyph. The backing store is the
@@ -1288,6 +1642,10 @@ test.describe('portrait phone, 390x844', () => {
 
         // ─── the log's corner arrow, by touch, the phone turned both ways ───
         await expectLogArrowFoldsByTouch(page);
+        // ─── the quick slots on its side (the arrow ends at 844x390) ───
+        // Still folded behind the Bag's count, and the bar clear of the chat
+        // button (#6105, doc 69 §7).
+        await expectLandscapeQuickSlotsFolded(page, 'landscape phone, 844x390');
         await page.setViewportSize(VIEWPORT);
 
         // ─── the move wheel, by touch, on the same floor ───

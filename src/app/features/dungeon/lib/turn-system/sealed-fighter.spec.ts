@@ -216,3 +216,54 @@ describe('sealPresence: presence folds no higher than the declaration', () => {
         expect(sealedForme(declaration(), undefined)).toBe('');
     });
 });
+
+describe("a declared Meloetta's Relic Song forme (Pirouette)", () => {
+    /** The Lv 30 declaration above, as a Meloetta, with Relic Song declared or not. */
+    function meloetta(moves: string[] = ['Relic Song', 'Psychic', 'Sing']): SealDeclaration {
+        return { ...declaration({ moves }), pokemonId: 'roster-9', species: 'Meloetta', dexNo: 648 };
+    }
+
+    it('sealedForme allows Pirouette when the declared moves include Relic Song, and only then', () => {
+        expect(sealedForme(meloetta(), 'Meloetta-Pirouette')).toBe('Meloetta-Pirouette');
+        expect(sealedForme(meloetta(['Psychic', 'Sing']), 'Meloetta-Pirouette')).toBe('');
+        // Its base forme is no forme at all, and another species never has it.
+        expect(sealedForme(meloetta(), 'Meloetta')).toBe('');
+        expect(sealedForme(declaration({ moves: ['Relic Song'] }), 'Meloetta-Pirouette')).toBe('');
+    });
+
+    it("keeps a sheet's Pirouette and clamps its stats to Pirouette's body, not Aria's", () => {
+        const decl = meloetta();
+        const pirouette = sealedStats(decl, undefined, 'Meloetta-Pirouette');
+        const aria = sealedStats(decl);
+        expect(pirouette.atk).toBeGreaterThan(aria.atk);
+        const sealed = sealCombatSheet({ formeSpecies: 'Meloetta-Pirouette', atk: pirouette.atk, speed: 999 }, decl);
+        expect(sealed.formeSpecies).toBe('Meloetta-Pirouette');
+        expect(sealed.atk).toBe(pirouette.atk);
+        expect(sealed.speed).toBe(pirouette.speed);
+        // Without Relic Song declared the forme is base, and so is the ceiling.
+        const without = sealCombatSheet(
+            { formeSpecies: 'Meloetta-Pirouette', atk: pirouette.atk },
+            meloetta(['Psychic', 'Sing']),
+        );
+        expect(without).not.toHaveProperty('formeSpecies');
+        expect(without.atk).toBe(aria.atk);
+        // A forme claimed in the mega field is no Mega.
+        expect(sealCombatSheet({ megaForme: 'Meloetta-Pirouette' }, decl).megaForme).toBe('');
+    });
+
+    it('folds a sealed Pirouette sheet into a Normal/Fighting fighter', () => {
+        const decl = meloetta();
+        const fighter = buildSealedFighter('peer-m', decl, undefined, { x: 1, y: 1 });
+        applyCombatSheet(fighter, sealCombatSheet({ species: 'Meloetta', formeSpecies: 'Meloetta-Pirouette' }, decl));
+        expect(fighter.formeSpecies).toBe('Meloetta-Pirouette');
+        expect(fighter.stats.types).toEqual(createEntityStats('Meloetta-Pirouette', 30).types);
+    });
+
+    it("keeps presence's fm when Relic Song is declared, and clears it otherwise", () => {
+        const peer = { hp: 10, maxHp: 50, level: 30, fm: 'Meloetta-Pirouette' };
+        expect(sealPresence(peer, meloetta()).fm).toBe('Meloetta-Pirouette');
+        expect(sealPresence(peer, meloetta(['Psychic'])).fm).toBe('');
+        // Absent stays absent: an older build says nothing about it.
+        expect(sealPresence({ hp: 10, maxHp: 50 }, meloetta())).not.toHaveProperty('fm');
+    });
+});

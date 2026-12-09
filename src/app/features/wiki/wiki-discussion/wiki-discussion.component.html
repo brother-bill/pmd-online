@@ -1,41 +1,28 @@
 <!--
-    Inside the wiki's main landmark, after the generated sections. The h2 is
-    visually hidden because the tabs ARE the visible header; it stays in the
-    outline so a screen reader's heading list still finds this part of the page.
+    Inside the wiki's main landmark, after the generated sections. Each part
+    is a section with its own h2, which is the fragment target the header and
+    the nav link to (focusable for reading order, no ring: data-lib-focus-target).
 -->
-<section class="wiki-discussion" aria-labelledby="wiki-discussion-title" [attr.lang]="lang">
-    <h2 id="wiki-discussion-title" class="visually-hidden">
-        {{ t('story.wiki.discussion.title') }}
-    </h2>
-    <div ngTabs>
-        <div
-            ngTabList
-            class="tab-list"
-            aria-labelledby="wiki-discussion-title"
-            [selectedTab]="selected()"
-            (selectedTabChange)="onSelect($event)">
-            <button ngTab type="button" class="tab" id="comments" value="comments">
-                {{ t('story.wiki.comments.title') }}
-            </button>
-            <button ngTab type="button" class="tab" id="patch-notes" value="patch-notes">
-                {{ t('story.wiki.patchNotes.title') }}
-            </button>
-        </div>
-
-        <!--
-            Each panel is built the first time it is shown and then kept
-            (preserveContent), so a switch back never rebuilds or re-reads it.
-            The min-height holds the outgoing panel's height until the
-            incoming one has something to show, so a swap never shrinks the
-            section under the reader.
-        -->
-        <div #panels class="panels" [style.min-height.px]="reservedHeight()">
-            <div ngTabPanel class="panel" id="wiki-panel-comments" value="comments" [preserveContent]="true">
-                <ng-template ngTabContent><app-wiki-comments /></ng-template>
-            </div>
-            <div ngTabPanel class="panel" id="wiki-panel-patch-notes" value="patch-notes" [preserveContent]="true">
-                <ng-template ngTabContent><app-wiki-patch-notes /></ng-template>
-            </div>
-        </div>
-    </div>
-</section>
+<div class="wiki-discussion" [attr.lang]="lang">
+    <section class="discord" aria-labelledby="comments">
+        <h2 id="comments" tabindex="-1" data-lib-focus-target>{{ t('story.wiki.discord.title') }}</h2>
+        <p>{{ t('story.wiki.discord.intro', { server: serverName }) }}</p>
+        <p>
+            <a libGameBtn class="discord-link" [href]="forumUrl" target="_blank" rel="noopener">
+                {{ t('story.wiki.discord.link') }}
+                <span class="visually-hidden">{{ t('story.wiki.patchNotes.opensInNewTab') }}</span>
+            </a>
+        </p>
+        @if (invite) {
+            <p class="join">
+                {{ t('story.wiki.discord.notMember') }}
+                <a [href]="invite" target="_blank" rel="noopener">{{ t('story.wiki.discord.join', { server: serverName }) }}<span class="visually-hidden"> {{ t('story.wiki.patchNotes.opensInNewTab') }}</span></a>
+            </p>
+        }
+    </section>
+    <section class="patch-notes" aria-labelledby="patch-notes">
+        <h2 id="patch-notes" tabindex="-1" data-lib-focus-target>{{ t('story.wiki.patchNotes.title') }}</h2>
+        @if (online) { <app-wiki-patch-notes /> }
+        @else { <app-online-unavailable /> }
+    </section>
+</div>

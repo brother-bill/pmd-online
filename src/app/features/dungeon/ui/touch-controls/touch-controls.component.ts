@@ -72,6 +72,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             #deck
             class="deck"
             [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
+            [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
@@ -79,15 +80,23 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-l"
                 [attr.aria-label]="aria.l"
                 [class.pressed]="held().has(BTN.LT)"
+                [class.captioned]="wheelCaptions()"
                 (pointerdown)="press($event, BTN.LT)"
                 (pointerup)="release($event, BTN.LT)"
                 (pointercancel)="release($event, BTN.LT)"
                 (lostpointercapture)="release($event, BTN.LT)"
             >
                 L
+                <!-- On a floor each shoulder opens its own wheel (#6105):
+                     L the moves, R the quick items. The names say so; this
+                     is the sighted half, as Y's caption is. -->
+                @if (wheelCaptions()) {
+                    <span class="pill-caption" aria-hidden="true">{{ captions.l }}</span>
+                }
             </button>
             <!-- Select left, Start right, as on a real controller (owner
                  2026-11-06): ! is the pad's SELECT (the issue report,
@@ -96,6 +105,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
                 [title]="reportLabel()"
@@ -105,6 +115,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill start"
                 [attr.aria-label]="startLabel()"
                 [class.pressed]="held().has(BTN.START)"
@@ -122,15 +133,20 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-r"
                 [attr.aria-label]="aria.r"
                 [class.pressed]="held().has(BTN.RT)"
+                [class.captioned]="wheelCaptions()"
                 (pointerdown)="press($event, BTN.RT)"
                 (pointerup)="release($event, BTN.RT)"
                 (pointercancel)="release($event, BTN.RT)"
                 (lostpointercapture)="release($event, BTN.RT)"
             >
                 R
+                @if (wheelCaptions()) {
+                    <span class="pill-caption" aria-hidden="true">{{ captions.r }}</span>
+                }
             </button>
             </div>
 
@@ -148,6 +164,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                     #stickBase
                     class="stick-base"
                     data-screen-notice-avoid
+                    data-hud-obstacle
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
@@ -179,6 +196,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                 class="diamond"
                 [class.xbox]="xboxFaces()"
                 data-screen-notice-avoid
+                data-hud-obstacle
             >
                 @for (btn of faceButtons(); track btn.index) {
                     <button
@@ -259,6 +277,23 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             }
 
             .report { min-width: 44px; }
+
+            /* L and R on a floor: the letter over its wheel's word. Both are
+               held to the pill's own 44px, which does not magnify, so the
+               pair still fits at the 2x text size. */
+            .pill.captioned {
+                flex-direction: column;
+                gap: 0.1em;
+                font-size: min(max(12px, calc(12px * var(--ui-magnification, 3))), 20px);
+                line-height: 1;
+            }
+
+            .pill-caption {
+                font-size: 0.65em;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+                white-space: nowrap;
+            }
 
             .face {
                 border-radius: 50%;
@@ -634,6 +669,13 @@ export class TouchControlsComponent {
 
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly dialogs = inject(DialogService);
+
+    /** L's and R's words, on a floor only, where L holds the move wheel and R the item wheel. */
+    protected readonly captions = {
+        l: this.trans.instant('touch_controls.l_caption'),
+        r: this.trans.instant('touch_controls.r_caption'),
+    };
+    protected readonly wheelCaptions = computed(() => this.dungeon.dungeonActive());
     /**
      * Y is face in place (`FACE_IN_PLACE_BUTTON`) while the player walks a
      * floor: hold it and the stick turns the leader without a step. A tap

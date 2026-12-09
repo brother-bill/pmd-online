@@ -59,7 +59,7 @@ const QUOTE = /^ {0,3}>[ \t]?/;
 const ELEMENT_WITH_CONTENT =
     /<(script|style|iframe|object|embed|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
-/** The same "is this a tag" rule the wiki's comment body uses. */
+/** An HTML tag: `<` or `</`, a letter, then anything up to the next `>`. */
 const HTML_TAG = /<\/?[a-zA-Z][^>]*>/g;
 
 export function renderPatchNoteMarkdown(source: string, options: PatchNoteMarkdownOptions): string {
