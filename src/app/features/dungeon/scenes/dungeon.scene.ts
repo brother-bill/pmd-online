@@ -469,6 +469,7 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
+import { askRunGrant } from '../lib/run-grant-retry';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -6004,7 +6005,11 @@ export class DungeonScene extends BaseScene {
             await this.quicksaveRun();
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
-            void this.syncService.pushSnapshot();
+            // The one full save upload a Rest adds, and it is this exit's
+            // push, not a second one: retried when it does not land, while
+            // the parked run stays on this device whatever the cloud does
+            // (`SyncService.pushSuspendedRun`, owner 2026-12-09).
+            void this.syncService.pushSuspendedRun();
             this.run.endRun();
             // A Rest on a boss arena fades out from the arena, never its
             // tile map: shutdown retires the painting (see `returnToHub`).
@@ -9309,9 +9314,18 @@ export class DungeonScene extends BaseScene {
             !this.mayFieldLocalAllies() && PARTY_RUN_ID.test(open.runId)
                 ? { partyRunId: open.runId }
                 : {};
-        void this.guildRegistry
-            .requestRunGrant({ dungeonId, ...partyRunId, requestKey: newIdempotencyKey() })
+        // One key for the run, and the same request on every retry
+        // (`askRunGrant`): a run that got no answer asks again while it lasts.
+        const ask = { dungeonId, ...partyRunId, requestKey: newIdempotencyKey() };
+        void askRunGrant(() => this.guildRegistry.requestRunGrant(ask), {
+            waits: BALANCE.acquisitionRunRetryMs,
+            alive: () => this.acquisitionRun === open && this.run.runInstanceId() === open.runId,
+            onMiss: miss => {
+                open.missed = miss;
+            },
+        })
             .then(answer => {
+                if (!answer) return;
                 if (answer.ok) open.grant = answer.grant;
                 else open.missed = answer;
             })

@@ -88,7 +88,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
             bankToStorage: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },
-        db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
+        db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn(), pushSuspendedRun: vi.fn() },
         quicksaveRun: vi.fn(async () => undefined),
         dialogService: { open: vi.fn(() => ({ closed })) },
         changeScene: vi.fn(),
