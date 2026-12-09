@@ -7654,20 +7654,26 @@ export class DungeonScene extends BaseScene {
         // fire on the leader's pickup (TutorialCoach.pickedUp), so a Pickup
         // partner may not take one on entry.
         this.turnEngine!.setFloorEntryPickupDisabled(true);
+        // This floor's grid, held across the loads: `this.entityGrid` read
+        // after an await may be a teardown's undefined, which the spawner
+        // called `getAt` on (PMD-ONLINE-AG). Bodies spawned before the floor
+        // went are returned, and the caller's `keepSpawns` destroys them.
+        const grid = this.entityGrid!;
         if (this.enemyCarry) {
-            const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
+            const carried = await EnemySpawner.respawnCarried(this, grid, this.pokemonLoader, this.enemyCarry);
             this.enemyCarry = null;
             return carried;
         }
         const enemies: EnemyEntity[] = [];
         for (const { pos, species, level } of this.tutorialPlan?.enemies ?? []) {
+            if (this.entityGrid !== grid) break;
             const enemy = await EnemySpawner.spawnEnemyNear(
-                this, tiles, this.entityGrid!, this.pokemonLoader,
+                this, tiles, grid, this.pokemonLoader,
                 [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
                 pos, 0, enemies.length, { levelMin: level, levelMax: level },
             );
             if (enemy) {
-                this.entityGrid!.add(enemy);
+                grid.add(enemy);
                 enemies.push(enemy);
             }
         }
@@ -8979,7 +8985,14 @@ export class DungeonScene extends BaseScene {
 
     /** Spawn the saved party (slots 1-2) around the leader. */
     private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
-        if (!this.entityGrid || !this.playerAdapter) return;
+        // This floor's grid. Every await below can hand the scene to a
+        // teardown (`cleanupTurnSystem` sets `entityGrid` to undefined: the
+        // stairs, a run ending, a leader switch) or a newer build with its
+        // own grid, and TypeScript keeps the check above narrowed across an
+        // await, so the loop asks again (PMD-ONLINE-AG, "reading 'getAt'" of
+        // undefined; the same race as PMD-ONLINE-2Z's `playerAdapter`).
+        const grid = this.entityGrid;
+        if (!grid || !this.playerAdapter) return;
         this.allyRoster.clear();
         // Party runs are leader-only (doc 10 §1): each player brings just
         // their leader; personal partners/recruits stay home. Also the
@@ -9023,10 +9036,11 @@ export class DungeonScene extends BaseScene {
             if (!freshEntry && !this.allyCarry.has(member.id)) {
                 continue;
             }
+            if (this.entityGrid !== grid || !this.playerAdapter) return;
             // A leader switch puts everyone back on their own tile: the old
             // leader where it stood, a third member where it stood.
             const stood = this.allyCarry.get(member.id)?.board?.position;
-            const pos = stood && !this.entityGrid.getAt(stood)
+            const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : this.allySpawnTile(this.playerAdapter.position);
             if (!pos) continue;
@@ -9308,7 +9322,9 @@ export class DungeonScene extends BaseScene {
         entry: PmdRosterEntry,
         position: GridPosition,
     ): Promise<boolean> {
-        if (!this.entityGrid) return false;
+        // Read again after the loads below, as in `spawnPartyAllies`.
+        const grid = this.entityGrid;
+        if (!grid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
         const carry = this.allyCarry.get(entry.id);
         // Only the LEADER can Mega Evolve (owner, 2026-12-04): a party ally
@@ -9336,11 +9352,13 @@ export class DungeonScene extends BaseScene {
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
         const accessoryIds = await this.appearance.get(entry.id);
+        // The floor went while the sprite loaded: this ally is nobody's now.
+        if (this.entityGrid !== grid) return false;
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
         // before the placement, so the ally never lands on an occupied tile.
         let spot = position;
-        if (this.entityGrid.getAt(spot)) {
+        if (grid.getAt(spot)) {
             const free = this.findAdjacentFreeTile(this.playerAdapter?.position ?? spot);
             if (!free) return false;
             spot = free;
@@ -9369,7 +9387,7 @@ export class DungeonScene extends BaseScene {
         // what the leader has always done (its carry replaces its stats).
         if (!carry) this.applyHeldBonuses(ally);
         if (carry?.board) this.restoreBoardState(ally, carry.board);
-        if (!this.entityGrid.add(ally)) {
+        if (!grid.add(ally)) {
             ally.destroy();
             return false;
         }
@@ -12734,7 +12752,9 @@ export class DungeonScene extends BaseScene {
      * it faints (the mission stays accepted for a retry).
      */
     private async spawnEscortClients(floor: number, opts: { sameFloor?: boolean } = {}): Promise<void> {
-        if (!this.entityGrid || !this.playerAdapter) return;
+        // Asked again after each escort's loads, as in `spawnPartyAllies`.
+        const grid = this.entityGrid;
+        if (!grid || !this.playerAdapter) return;
         const multiplayer = this.session.isActive();
         const reserved = new Set<string>();
         for (const { mission } of this.activeMissions) {
@@ -12770,9 +12790,10 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
 
+            if (this.entityGrid !== grid || !this.playerAdapter) return;
             // A leader switch stands it back where it stood (`board`).
             const stood = localCarry?.board?.position;
-            const pos = stood && !this.entityGrid.getAt(stood)
+            const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : multiplayer
                   ? this.findFreeMissionTile(reserved)
@@ -12796,6 +12817,7 @@ export class DungeonScene extends BaseScene {
                 mission.client,
                 { animations: animationsForMoves(moves) },
             );
+            if (this.entityGrid !== grid) return;
             if (!manager) continue;
 
             // The floor-scoped reset, except across a switch (`statsAfterRebuild`).
@@ -12821,7 +12843,7 @@ export class DungeonScene extends BaseScene {
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
-            this.entityGrid.add(escort);
+            grid.add(escort);
             if (floor === 1 && !carried) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,

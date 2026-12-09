@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { documentLocale } from '../../lib/util/intl-locale';
 
 /** What the purse line says, seen and heard. */
 export interface PokePurseText {
@@ -111,7 +112,7 @@ export class PokePurseComponent {
     protected readonly purse = computed(() =>
         pokePurseText(
             (key, params) => String(this.trans.instant(key, params)),
-            this.doc.documentElement.lang,
+            documentLocale(this.doc),
             this.carried(),
             this.banked(),
         ),
