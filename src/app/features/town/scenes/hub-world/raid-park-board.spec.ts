@@ -51,6 +51,7 @@ function boardHub(states: PmdRunState[]) {
     const cleared: string[] = [];
     const banked: { itemKey: string; qty: number }[] = [];
     const earned: number[] = [];
+    const returned: { itemId: string; qty: number; stickyQty: number }[] = [];
     let answer: unknown;
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         hubVisitId: 1,
@@ -66,7 +67,10 @@ function boardHub(states: PmdRunState[]) {
         save: {
             bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
             earnMoney: async (amount: number) => { earned.push(amount); },
+            returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
         },
+        sayStory: vi.fn(async () => undefined),
+        runDisplayName: (id: string) => id,
         rescue: { listMine: async () => [] },
         storyState: { hasBeat: async () => false },
         raidSchedule: { current: () => WEEK, localWeek: () => WEEK },
@@ -88,7 +92,7 @@ function boardHub(states: PmdRunState[]) {
         answer = result;
         return (HubWorldScene.prototype['reviewFrozenRuns'] as (this: unknown) => Promise<void>).call(hub);
     };
-    return { hub: hub as Record<string, ReturnType<typeof vi.fn>>, opened, cleared, banked, earned, review };
+    return { hub: hub as Record<string, ReturnType<typeof vi.fn>>, opened, cleared, banked, earned, returned, review };
 }
 
 describe('a parked raid on the expedition board (dec7: Rest wiped the bag)', () => {
@@ -101,12 +105,18 @@ describe('a parked raid on the expedition board (dec7: Rest wiped the bag)', () 
         expect(opened[0]).toEqual([{ state: raid, name: 'Kyogre Raid' }]);
     });
 
-    it('lists it beside a parked expedition, and still drops an unknown id', async () => {
+    it('lists it beside a parked expedition, and retires an unknown id with its bag and Poké handed back', async () => {
         const raid = parkedRaid();
         const other = { ...parkedRaid(), id: DUNGEON_REGISTRY[0].id, dungeonId: DUNGEON_REGISTRY[0].id, raidWeekKey: undefined };
-        const { opened, cleared, review } = boardHub([raid, other, parkedRaid({ id: 'gone', dungeonId: 'no-such-dungeon' })]);
+        const { hub, opened, cleared, returned, earned, review } = boardHub([raid, other, parkedRaid({ id: 'gone', dungeonId: 'no-such-dungeon' })]);
         await review(undefined);
         expect(cleared).toEqual(['no-such-dungeon']);
+        expect(returned).toEqual([
+            { itemId: 'oran-berry', qty: 4, stickyQty: 0 },
+            { itemId: 'reviver-seed', qty: 1, stickyQty: 0 },
+        ]);
+        expect(earned).toEqual([500]);
+        expect(hub['sayStory']).toHaveBeenCalledOnce();
         expect(opened[0].map(row => row.state.dungeonId)).toEqual([RAID_ID, DUNGEON_REGISTRY[0].id]);
     });
 

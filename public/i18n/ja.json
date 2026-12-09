@@ -1045,6 +1045,19 @@
             "parked": {
                 "resume": {
                     "1": "{{dungeon}}で待っている探検が すでにある。そこへ もどろう。"
+                },
+                "unfinished": {
+                    "title": "とちゅうの 探検",
+                    "body": "チームは まだ {{dungeon}}の B{{floor}}Fに いる。もちこんだ バッグも そこに ある（どうぐ：{{count}}こ）。先に そちらへ もどる？",
+                    "note": "このまま {{target}}へ 出発しても、その探検は バッグごと 探検ボードに のこる。",
+                    "resume": "{{dungeon}}を さいかい",
+                    "proceed": "{{target}}へ 出発"
+                },
+                "retired": {
+                    "unknown": "{{dungeon}}の 探検は、この バージョンの ゲームでは つづけられない。",
+                    "spent": "{{dungeon}}の 探検は おわった。その ものがたりは もう 語られている。",
+                    "items": "もっていた どうぐ（{{count}}こ）は バッグに もどった。入りきらない ぶんは そうこへ おくった。",
+                    "money": "見つけた {{money}}ポケは さいふに 入った。"
                 }
             }
         },
@@ -18053,7 +18066,8 @@
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
                 "mega-ready": "{{name}}は メガシンカ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「メガシンカ」を えらぼう。",
-                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。"
+                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。",
+                "parked-returned": "ここに とちゅうの 探検が あった。その どうぐ（{{count}}こ）は バッグに もどった。"
             },
             "stairs": {
                 "hidden-revealed": "みたことの ない かいだんが ある…",

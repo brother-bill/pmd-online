@@ -473,6 +473,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
 import { askRunGrant } from '../lib/run-grant-retry';
+import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -3396,7 +3397,12 @@ export class DungeonScene extends BaseScene {
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
             // def and no name.
+            // Nothing saved under this run's id is written over unread: the
+            // same run comes back through its resume, another run's bag goes
+            // home first (`guardSavedRun`).
+            const savedRunNote = await this.guardSavedRun();
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
+            if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
             if (resume) {
                 // Quicksave resume (doc 05 §4): the saved floor, belly and
@@ -11703,6 +11709,51 @@ export class DungeonScene extends BaseScene {
         // A saved run holds the bag now, the carried rows included
         this.carriedBagCustody?.release();
         return true;
+    }
+
+    /**
+     * The backstop before a fresh entry's first save (`entryOverParked`,
+     * Discord report 2026-12-09). A build that reaches the entry save with
+     * no resume armed while a row is saved under the run's id would write
+     * this run's bag over that row's, and the row's whole bag with it. The
+     * gate resumes a run parked in the dungeon it opens, and a party follow
+     * asks first, so nothing here should ever act; it is the one place every
+     * way in passes, so it holds the rule for a way in that slips.
+     *
+     * - The same run (same seed): its resume is armed again from the row, so
+     *   it comes back as saved. A party follower's floor is the party's, not
+     *   the row's, so a follower takes the next branch instead.
+     * - Another run, or a follower's own: its bag goes to the home bag
+     *   (overspill to storage), its Poké to the wallet, and the row is
+     *   cleared, in that order. The carry that follows brings that bag into
+     *   this run. Returns what to say in the log; null when nothing came back.
+     *
+     * A read or write that fails is reported and leaves the row as it was.
+     */
+    private async guardSavedRun(): Promise<{ count: number } | null> {
+        if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.()) return null;
+        const def = this.run.dungeon();
+        if (!def) return null;
+        const id = savedRunIdFor(this.run, def);
+        try {
+            const saved = await this.db.getRunState(id);
+            if (!saved) return null;
+            const decision = entryOverParked(saved, this.run.runSeed());
+            if (decision === 'none') return null;
+            if (decision === 'adopt' && !this.run.isFollowingParty()) {
+                this.run.resumeSaved(saved);
+                return null;
+            }
+            const { items } = await returnParkedGoods(saved, 'overwritten', {
+                returnLootToBag: (rows, runKey) => this.saveService.returnLootToBag(rows, runKey),
+                earnMoney: amount => this.saveService.earnMoney(amount),
+                clearRunState: dungeonId => this.db.clearRunState(dungeonId),
+            });
+            return items > 0 ? { count: items } : null;
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
+            return null;
+        }
     }
 
     /**

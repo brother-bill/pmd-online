@@ -2212,6 +2212,19 @@
             "parked": {
                 "resume": {
                     "1": "You already have an expedition waiting in {{dungeon}}. Returning to it."
+                },
+                "unfinished": {
+                    "title": "Unfinished expedition",
+                    "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
+                    "resume": "Resume {{dungeon}}",
+                    "proceed": "Set out for {{target}}"
+                },
+                "retired": {
+                    "unknown": "Your expedition in {{dungeon}} cannot continue in this version of the game.",
+                    "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
+                    "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
+                    "money": "The {{money}} Poké it found is in your wallet."
                 }
             }
         },
@@ -18459,7 +18472,8 @@
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
-                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
