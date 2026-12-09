@@ -1580,7 +1580,10 @@ export class EnemyAI {
      *  1. the newest tile of his route (`leaderRoute`) one legal step away
      *     and further along it than the ally stands, so it walks where he
      *     walked and cuts the loops he made;
-     *  2. A* to him (the ally is off his route, or the route is blocked);
+     *  2. A* to him (the ally is off his route, or the route is blocked),
+     *     widened to a floor-sized search (`farPathStep`) when the usual one
+     *     runs out, so a room or two away and a winding corridor between
+     *     still give a step;
      *  3. both again over `lastResortWalkable`, the overlay without the
      *     soft seen-trap layer, when every way crosses a trap it can see.
      * Null leaves the turn to the rest of the ladder (a foe blocking the
@@ -1605,7 +1608,7 @@ export class EnemyAI {
         if (inView) return null;
         for (const walkable of lastResortWalkable ? [moveWalkable, lastResortWalkable] : [moveWalkable]) {
             const step =
-                this.routeStep(entity, context, walkable) ?? this.pathStep(entity, leader.position, context, walkable);
+                this.routeStep(entity, context, walkable) ?? this.farPathStep(entity, leader.position, context, walkable);
             if (step && context.canMoveTo(entity, step)) {
                 return {
                     type: 'move',
@@ -3070,7 +3073,26 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): GridPosition | null {
-        const pathWalkable = (pos: GridPosition) => {
+        return DungeonPathfinder.getNextStep(
+            entity.position,
+            target,
+            this.pathWalkable(entity, target, context, isWalkable),
+            movementWallBlocker(entity, context),
+        );
+    }
+
+    /**
+     * The tiles `pathStep` and `farPathStep` search over: `isWalkable`, less
+     * the other bodies, except the target's own tile and the calm
+     * shopkeeper an ally trades places with.
+     */
+    private static pathWalkable(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): (pos: GridPosition) => boolean {
+        return pos => {
             if (!isWalkable(pos)) return false;
             const occupant = context.getEntityAt(pos);
             if (occupant && occupant.id !== entity.id) {
@@ -3080,7 +3102,38 @@ export class EnemyAI {
             }
             return true;
         };
-        return DungeonPathfinder.getNextStep(entity.position, target, pathWalkable, movementWallBlocker(entity, context));
+    }
+
+    /**
+     * `pathStep` for the leash, and where its 200 nodes run out (a room or
+     * two away, #6135: an ally lost off the leader's route got no step and
+     * fell to `pursueTarget`'s greedy walk into a dead end) the same step
+     * rule (`pathWalkable`, corners by `movementWallBlocker`) searched by
+     * `DungeonPathfinder.findPathBySteps` with `BALANCE.allyLeashSearchNodes`.
+     * `pathStep` goes first because the two break ties between equal-cost
+     * steps differently: where it answers, the step is the one it always
+     * was. Enemies keep `pathStep` alone; the combat goldens depend on it.
+     */
+    private static farPathStep(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const near = this.pathStep(entity, target, context, isWalkable);
+        if (near) return near;
+        const pathWalkable = this.pathWalkable(entity, target, context, isWalkable);
+        // As `findPath`: a target the ally cannot stand on has no path, and
+        // the floor-sized search is not spent finding that out.
+        if (!pathWalkable(target)) return null;
+        const blocker = movementWallBlocker(entity, context);
+        const path = DungeonPathfinder.findPathBySteps(
+            entity.position,
+            target,
+            (from, to) => pathWalkable(to) && movementCornersClear(from, to, blocker),
+            BALANCE.allyLeashSearchNodes,
+        );
+        return path[0] ?? null;
     }
 
     /**
