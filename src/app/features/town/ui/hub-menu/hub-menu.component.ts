@@ -326,7 +326,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         <!-- In place over the canvas, or on a portrait phone a sheet in the
              band under it (PmdBandSheetDirective; the class docblock). -->
         <ng-template [appPmdBandSheet]="sheet()">
-        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid [class.sheet]="sheet()">
+        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid data-hud-obstacle [class.sheet]="sheet()">
             @if (sheet()) {
             <!-- The deck's B is under the sheet, so the sheet carries its
                  own way out: Back on a sub-page, Close on the main page. -->

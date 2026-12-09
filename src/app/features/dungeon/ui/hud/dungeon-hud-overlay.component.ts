@@ -169,7 +169,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                      tab on its right edge collapses it to a column of faces
                      and bars, like a sidenav (P too; remembered per device,
                      DungeonHudPrefs.partyCards). -->
-                <div class="side-wrap" data-hud-group="party">
+                <div class="side-wrap" data-hud-group="party" data-hud-obstacle>
                     <section
                         id="dhud-side-panel"
                         class="side-panel"

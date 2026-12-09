@@ -88,6 +88,7 @@ import {
     template: `
         <div
             class="strip"
+            data-hud-obstacle
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"

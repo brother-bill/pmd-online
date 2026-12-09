@@ -273,6 +273,7 @@ interface WallLayer {
     template: `
         <div
             class="minimap-plate"
+            data-hud-obstacle
             data-hud-group="map"
             [class.small]="size() === 'small'"
             [class.hidden]="size() === 'hidden'">

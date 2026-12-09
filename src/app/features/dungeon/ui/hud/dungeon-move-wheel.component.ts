@@ -81,6 +81,7 @@ const PAD = {
             (touchstart)="$event.preventDefault()">
             <div
                 class="wheel"
+                data-hud-obstacle
                 role="dialog"
                 [attr.aria-label]="t('dungeon.hud.wheel.aria')">
                 @for (spoke of spokes(); track spoke.dir) {
