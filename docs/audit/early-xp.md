@@ -276,3 +276,13 @@ nothing tells us yet whether players lean on the regular attack.
 If A is chosen, the ±3 guard has to change with it, because it fails today
 on any raise of the opening's pace. That is a change to doc 02 §3's rule,
 so it is part of the decision and not a detail to settle later.
+
+## Decision (owner 2026-12-09)
+
+The owner chose D: EoS's full EXP pace in dungeons 1-5, sliding to ×0.4 by
+dungeon 10, and Moltres and Mewtwo eased the way Articuno was (two levels
+off, half the HP wall, their EoS level kit). The ±3 guard became a band:
+three under the next recommended level to three over the next boss. Measuring
+against the boss alone failed at dungeon 15, in the main quest's own pace,
+which this change does not touch. Doc 01 ("The opening's pace and walls")
+has what shipped and the opening sim's before/after.

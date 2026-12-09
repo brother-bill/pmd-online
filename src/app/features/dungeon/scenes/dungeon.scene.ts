@@ -3594,6 +3594,9 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
         // …and so is the max belly the run's apples raised (owner 2026-12-06)
         this.turnEngine.setMaxBellyRaise(this.dungeonTurnStore.maxBellyRaise());
+        // What a kill pays belongs to the run's dungeon: the opening pays
+        // EoS's pace (`BALANCE.openingExpPace`, owner 2026-12-09)
+        this.turnEngine.setExperienceLadderScale(this.run.expLadderScale());
         this.fillRestedBelly = false;
         if (this.fillRescuedBelly) this.turnEngine.fillBellyOnFloorEntry();
         this.fillRescuedBelly = false;

@@ -108,8 +108,23 @@ level a Tiny Woods clear leaves the team at (owner 2026-12-07, doc 01
 `dungeonEnemyLevel` / `dungeonBossLevel` by the run and the gate alike.
 Mt. Thunder's ramp, 5-9, is already Mt. Bristle's band.
 
+**Mt. Blaze's Moltres and Western Cave's Mewtwo are eased the same way**
+(owner 2026-12-09, `docs/audit/early-xp.md`): two levels off the ramp's 11
+and 12, half the HP wall (`openingBossHpScale`) and their EoS level kit.
+That puts each one level under its dungeon's last floor (Lv 10 and 11),
+with a legendary's stats still making it the wall.
+
 Player XP curve (doc 03 §party) is tuned so that clearing each dungeon once,
-with normal mission play, keeps the party within ±3 of `recommendedLevel`.
+with normal mission play, leaves the party between three under the next
+dungeon's `recommendedLevel` and three over its boss (`progression.spec.ts`,
+four kills a floor). Until 2026-12-09 both sides were the recommended level
+(±3). The boss is the dungeon's wall and stands five over the recommended
+level, so measured against the recommended level alone, the opening's EoS
+pace (doc 03 §5) read as a team running away even though it reaches each
+boss at about the boss's level. The band is looser on the ceiling: the main
+quest's 0.4 is now held by its own pin (`odds-claims.spec.ts`) as much as
+by this rule. Past dungeon 12 a first-clear team runs four or five levels
+under each boss at that pace, as it did before.
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 (doc 01) keeps their damage in PMD pacing regardless of species.
 
