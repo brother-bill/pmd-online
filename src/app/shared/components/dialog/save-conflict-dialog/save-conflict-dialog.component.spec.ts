@@ -96,6 +96,41 @@ async function render(
 describe('SaveConflictDialogComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
 
+    describe('a parked run on the device (Discord report 2026-12-09: Rest and leave, then the prompt)', () => {
+        const saves = { server: blob({ teamName: 'Team Desktop' }), local: blob({ teamName: 'Team Phone' }) };
+        const lines = (el: HTMLElement) =>
+            [...el.querySelectorAll('.suspended-runs li')].map(li => li.textContent?.replace(/\s+/g, ' ').trim());
+
+        it('says it stays whichever save is chosen, with its dungeon, floor and bag', async () => {
+            const { el } = await render({
+                ...saves,
+                suspendedRuns: [{ dungeonId: 'sky-tower', floor: 12, items: 9, keptOnCloudChoice: true }],
+            });
+            expect(lines(el)).toEqual([
+                'Your expedition in Sky Tower (B12F, items in its bag: 9) stays on this device whichever save you choose, and you can rejoin it from town.',
+            ]);
+        });
+
+        it('says plainly when "Use the cloud save" ends it and loses its items', async () => {
+            const { el } = await render({
+                ...saves,
+                suspendedRuns: [
+                    { dungeonId: 'the-pit', floor: 30, items: 4, keptOnCloudChoice: false },
+                    { dungeonId: 'not-a-dungeon', floor: 2, items: 0, keptOnCloudChoice: false },
+                ],
+            });
+            expect(lines(el)).toEqual([
+                "This device's save has an expedition in the Pit of 104 Trials (B30F, items in its bag: 4). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+                "This device's save has an expedition in a dungeon (B2F, items in its bag: 0). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+            ]);
+        });
+
+        it('says nothing more with no parked run', async () => {
+            const { el } = await render(saves);
+            expect(el.querySelector('.suspended-runs')).toBeNull();
+        });
+    });
+
     it('shows what is in each save, not just that they differ', async () => {
         const { el } = await render({
             server: blob({

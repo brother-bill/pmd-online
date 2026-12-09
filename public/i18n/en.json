@@ -20068,6 +20068,13 @@
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
             "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",
+            "suspended": {
+                "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
+                "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+                "pit": "the Pit of 104 Trials",
+                "raid": "the weekly raid",
+                "unknown": "a dungeon"
+            },
             "fresh": {
                 "body": "Your cloud save has made progress, and this device holds a new game. A new game can't replace a save with progress, so your cloud save carries on here.",
                 "kept_device": "This device's new game is put aside first: Settings → Save slots → Download set-aside save gets it back as a file.",

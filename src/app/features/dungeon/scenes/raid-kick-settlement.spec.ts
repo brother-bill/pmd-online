@@ -92,7 +92,7 @@ describe('a raid the wind kicked the team out of (dec7: the Kyogre raid wiped th
             activeMissions: [],
             missionClientSprites: new Map(),
             db: { clearRunState },
-            syncService: { pushSnapshot: async () => {} },
+            syncService: { pushSnapshot: async () => {}, pushSuspendedRun: async () => true },
             cleanupTurnSystem: vi.fn(),
             dialogService: { open },
             changeScene: vi.fn(),

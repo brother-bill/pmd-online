@@ -1,0 +1,431 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { DatabaseService, TUTORIAL_SKIP_ACTIVITY, type PmdRunState } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { SAVE_SYNC } from '../../../shared/config/balance.config';
+import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
+import { writeSaveOwner } from './save-owner';
+import { RUN_IN_PLAY } from './run-in-play';
+import { SyncService } from './sync.service';
+
+/**
+ * Rest and leave, then the cloud-save prompt (Discord report 2026-12-09,
+ * user 696, in-game #0055): Sky Tower, Rest and leave, the page closed,
+ * the prompt on return, "Use the cloud save", and the player was in town
+ * with one Cherry Berry. The run, its floor and its bag were gone, and the
+ * expedition board never offered to rejoin it.
+ *
+ * Reproduced over the real `SyncService` and `SaveService` (an in-memory
+ * database, `restore-db.testing.ts`), the real cookie session, and
+ * api-time's save routes answered by `serve`. The run is parked through the
+ * real `DatabaseService.saveRunState`, as `DungeonScene.quicksaveRun` parks
+ * it: the bag the team carried in is IN the run, and the home bag holds
+ * what was left behind. The cloud copy never holds a run (the blob has no
+ * field for one), so before the fix the restore's run-state wipe threw the
+ * run and its bag away without a word.
+ *
+ * The expedition board (`HubWorldScene.reviewFrozenRuns`) offers to rejoin
+ * whatever `DatabaseService.listRunStates` lists on the way into town, so a
+ * run still listed after the restore is the rejoin offer.
+ */
+
+const A = { id: 696, email: 'a@example.com' };
+const B = { id: 8, email: 'b@example.com' };
+
+/** Later than anything this run's clock stamps locally: the cloud copy reads as newer. */
+const CLOUD_AT = '2099-01-01T00:00:00.000Z';
+
+/** What Rest and leave parks for Sky Tower: floor, belly, the run's bag, its Poké. */
+const SKY_TOWER: Omit<PmdRunState, 'id' | 'updatedAt'> = {
+    dungeonId: 'sky-tower',
+    runSeed: 4242,
+    floorNumber: 12,
+    belly: 61,
+    inventory: [
+        { itemKey: 'oran-berry', count: 6 },
+        { itemKey: 'reviver-seed', count: 2 },
+        { itemKey: 'gold-ribbon', count: 1, sticky: true },
+    ],
+    party: [{ rosterId: 'leader', hp: 40, maxHp: 52, pp: [10, 12] }],
+    turnCount: 812,
+    turnsOnFloor: 40,
+    status: 'active',
+    rescueJobId: null,
+    lootedTiles: ['3,4', '8,9'],
+    money: 1250,
+};
+
+/** Items in SKY_TOWER's bag, every stack counted. */
+const SKY_TOWER_ITEMS = 9;
+
+interface SaveCall {
+    method: string;
+    as: number | null;
+    body: PmdSaveBlob | null;
+}
+
+describe('SyncService: a suspended run survives the cloud-save prompt (Discord report 2026-12-09)', () => {
+    let server: FakeAuthServer;
+    let db: FakeDatabaseService;
+    let clouds: Map<number, PmdSaveBlob | null>;
+    let calls: SaveCall[];
+    /** Answers for the next PUTs, in order; a 200 that stores the blob once they run out. */
+    let putStatuses: number[];
+    /** What `RUN_IN_PLAY` answers. */
+    let playing: boolean;
+
+    const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
+    const puts = () => calls.filter(call => call.method === 'PUT');
+
+    function serve({ method, url, body }: SaveApiRequest): PmdApiAnswer {
+        if (!url.includes('/pmd/save')) return json(200, {});
+        const as = server.user?.id ?? null;
+        calls.push({ method, as, body: method === 'PUT' ? (body as PmdSaveBlob) : null });
+        if (as === null) return json(401, {});
+        if (method === 'GET') return json(200, { blob: clouds.get(as) ?? null });
+        const status = putStatuses.shift();
+        if (status !== undefined && status !== 200) return json(status, {});
+        const sent = body as PmdSaveBlob;
+        clouds.set(as, sent);
+        return json(200, { savedAt: sent.savedAt });
+    }
+
+    /** One page load: a fresh injector over the same device (database, localStorage) and the same cloud. */
+    function configure(): void {
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                ...provideFakeAuthSession(server),
+                ...provideFakePmdSave(serve),
+                { provide: PAGE_RELOAD, useValue: vi.fn() },
+                { provide: DatabaseService, useValue: db },
+                { provide: RUN_IN_PLAY, useValue: { inPlay: () => playing } },
+            ],
+        });
+    }
+
+    /** Close the page and open it again: the device keeps its database and storage. */
+    function reload(): void {
+        TestBed.resetTestingModule();
+        configure();
+    }
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        server = { user: A, refreshStatus: 401 };
+        clouds = new Map();
+        calls = [];
+        putStatuses = [];
+        playing = false;
+        db = new FakeDatabaseService();
+        db.extras['pmdTownRecords'] = new FakeCollection('id');
+        // The real park, as `DungeonScene.quicksaveRun` writes it.
+        Object.assign(db, {
+            saveRunState: DatabaseService.prototype.saveRunState,
+            writeRunState: (DatabaseService.prototype as unknown as { writeRunState: unknown }).writeRunState,
+        });
+        configure();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        TestBed.resetTestingModule();
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    function save(): SaveService {
+        return TestBed.inject(SaveService);
+    }
+
+    function database(): DatabaseService {
+        return TestBed.inject(DatabaseService);
+    }
+
+    /** A team past the quiz with dungeons cleared (a game, not a new one), holding `bag` at home. */
+    async function seedLocal(teamName: string, bag: Record<string, number> = {}): Promise<void> {
+        await save().updateProfile({ teamName, quizCompletedAt: '2026-11-01T10:00:00.000Z' });
+        const progress = await db.getProgress();
+        await db.store['pmdProgress'].upsert({ ...progress, clearedIds: ['tiny-woods', 'stormy-sea', 'magma-cavern'] });
+        for (const [itemId, qty] of Object.entries(bag)) await save().addToBag(itemId, qty);
+    }
+
+    /** Rest and leave on Sky Tower B12F: the park (`saveRunState`), with the carried bag in it. */
+    async function restOnSkyTower(): Promise<void> {
+        await database().saveRunState(SKY_TOWER);
+    }
+
+    /** The local save as the wire carries it, with another bag and money, stamped `CLOUD_AT`: the cloud copy. */
+    async function cloudCopy(changes: { bag: Record<string, number>; money?: number; teamName?: string }): Promise<PmdSaveBlob> {
+        const wire = JSON.parse(JSON.stringify(await TestBed.inject(SyncService).buildSaveBlob())) as PmdSaveBlob;
+        return PmdSaveBlobSchema.parse({
+            ...wire,
+            profile: {
+                ...wire.profile,
+                teamName: changes.teamName ?? wire.profile.teamName,
+                money: changes.money ?? wire.profile.money,
+            },
+            bag: Object.entries(changes.bag).map(([itemId, qty]) => ({ itemId, qty })),
+            savedAt: CLOUD_AT,
+        });
+    }
+
+    /** Signed in as `who` from boot (the last-user hint), the way the app starts. */
+    function boot(who: typeof A): SyncService {
+        server.user = who;
+        localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: who.id }));
+        TestBed.inject(PmdAuthService);
+        TestBed.runInInjectionContext(startPmdAuth);
+        return TestBed.inject(SyncService);
+    }
+
+    /** The parked Sky Tower run as the expedition board lists it, or undefined. */
+    async function parkedSkyTower(): Promise<PmdRunState | undefined> {
+        return (await database().listRunStates()).find(row => row.dungeonId === 'sky-tower');
+    }
+
+    function expectSkyTowerIntact(run: PmdRunState | undefined): void {
+        expect(run, 'the expedition board still lists the run, so it offers to rejoin it').toBeDefined();
+        expect(run!.floorNumber).toBe(SKY_TOWER.floorNumber);
+        expect(run!.belly).toBe(SKY_TOWER.belly);
+        expect(run!.inventory).toEqual(SKY_TOWER.inventory);
+        expect(run!.money).toBe(SKY_TOWER.money);
+        expect(run!.lootedTiles).toEqual(SKY_TOWER.lootedTiles);
+        expect(run!.status).toBe('active');
+    }
+
+    describe('Rest and leave, the page closed before the upload, then "Use the cloud save"', () => {
+        it('keeps the run, its floor and its bag, and the prompt says so first', async () => {
+            // The report, step by step. The bag went into the run at entry,
+            // so the home bag holds one Cherry Berry; the cloud copy is older
+            // and still has the bag from before the run.
+            await seedLocal('Team 696', { 'cherry-berry': 1 });
+            writeSaveOwner(A.id);
+            await restOnSkyTower();
+            clouds.set(A.id, await cloudCopy({ bag: { 'cherry-berry': 1, 'oran-berry': 4 }, money: 900 }));
+
+            reload();
+            const sync = boot(A);
+            expect(await sync.settled(), 'the two saves differ: the player is asked').toBe(false);
+
+            // What the prompt says: the run, where, and that it stays.
+            expect(sync.conflict()?.suspendedRuns).toEqual([
+                { dungeonId: 'sky-tower', floor: 12, items: SKY_TOWER_ITEMS, keptOnCloudChoice: true },
+            ]);
+
+            await sync.keepServerSave();
+
+            expect((await save().getProfile()).money, 'the cloud save is the save now').toBe(900);
+            expectSkyTowerIntact(await parkedSkyTower());
+
+            // The next page load still has it: the board offers it on the way into town.
+            reload();
+            expectSkyTowerIntact(await parkedSkyTower());
+        });
+
+        it('keeps it under "Keep this device\'s save" too', async () => {
+            await seedLocal('Team 696', { 'cherry-berry': 1 });
+            writeSaveOwner(A.id);
+            await restOnSkyTower();
+            clouds.set(A.id, await cloudCopy({ bag: { 'cherry-berry': 1 }, money: 900 }));
+
+            reload();
+            const sync = boot(A);
+            await sync.settled();
+            expect(await sync.keepLocalSave()).toBe(true);
+
+            expectSkyTowerIntact(await parkedSkyTower());
+        });
+    });
+
+    describe('two devices (Edge on the desktop, Safari on the iPad)', () => {
+        it('the desktop rests, its upload fails, the iPad pushes a newer save: the desktop keeps the run', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            // The desktop, synced with the cloud.
+            await seedLocal('Team 696', { 'oran-berry': 6 });
+            writeSaveOwner(A.id);
+            let sync = boot(A);
+            expect(await sync.settled()).toBe(true);
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+
+            // Into Sky Tower (the bag goes into the run), then Rest and leave.
+            // Every try of its upload fails: the page is closed with none landed.
+            await save().removeFromBag('oran-berry', 6, { includeSticky: true });
+            await restOnSkyTower();
+            putStatuses = [503, 503, 503, 503];
+            expect(await sync.pushSuspendedRun()).toBe(false);
+            for (const wait of SAVE_SYNC.restRetryMs) await vi.advanceTimersByTimeAsync(wait);
+            expect(puts().slice(1).map(call => call.as)).toEqual([A.id, A.id, A.id, A.id]);
+            expectSkyTowerIntact(await parkedSkyTower());
+            vi.clearAllTimers();
+
+            // Meanwhile the iPad played on from the cloud copy and pushed.
+            clouds.set(A.id, await cloudCopy({ bag: { 'oran-berry': 6, 'big-apple': 1 }, money: 3000 }));
+
+            // The desktop opens the game again and takes the iPad's save.
+            reload();
+            sync = boot(A);
+            expect(await sync.settled()).toBe(false);
+            expect(sync.conflict()?.suspendedRuns?.[0]?.keptOnCloudChoice).toBe(true);
+            await sync.keepServerSave();
+
+            expect((await save().getProfile()).money).toBe(3000);
+            expectSkyTowerIntact(await parkedSkyTower());
+        });
+
+        it('a silent restore of the other device\'s newer save keeps the run too', async () => {
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            await restOnSkyTower();
+            const sync = boot(A);
+            await sync.settled();
+
+            await sync.restoreFromServer(await cloudCopy({ bag: { 'big-apple': 1 }, money: 3000 }), A.id);
+
+            expect((await save().getProfile()).money).toBe(3000);
+            expectSkyTowerIntact(await parkedSkyTower());
+        });
+    });
+
+    describe('what a restore still replaces', () => {
+        it('a guest\'s save: the prompt says "Use the cloud save" ends the run, and it does', async () => {
+            // Nobody owns the local save (a guest game, then a sign-in), and
+            // the account has a cloud save with progress: asked, never pushed.
+            await seedLocal('Team Guest');
+            await restOnSkyTower();
+            await save().updateProfile({ teamName: 'Team Guest' });
+            clouds.set(A.id, await cloudCopy({ bag: {}, teamName: 'Team Cloud' }));
+
+            reload();
+            const sync = boot(A);
+            expect(await sync.settled()).toBe(false);
+            expect(sync.conflict()?.suspendedRuns).toEqual([
+                { dungeonId: 'sky-tower', floor: 12, items: SKY_TOWER_ITEMS, keptOnCloudChoice: false },
+            ]);
+            await sync.keepServerSave();
+
+            expect(await parkedSkyTower(), 'a guest game is replaced whole, as the prompt said').toBeUndefined();
+        });
+
+        it('another account\'s save is replaced whole, its run with it', async () => {
+            await seedLocal('Team B');
+            writeSaveOwner(B.id);
+            await restOnSkyTower();
+            const sync = boot(A);
+            await sync.settled();
+
+            await sync.restoreFromServer(await cloudCopy({ bag: {} }), A.id);
+
+            expect(await parkedSkyTower()).toBeUndefined();
+        });
+
+        it('a run frozen awaiting rescue and the tutorial\'s recovery row are not kept', async () => {
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            await restOnSkyTower();
+            await db.store['pmdRunState'].insert({
+                ...SKY_TOWER, id: 'magma-cavern', dungeonId: 'magma-cavern', status: 'awaiting-rescue',
+                collapseSettlementId: 'collapse-1', updatedAt: '2026-12-09T12:00:00.000Z',
+            });
+            await db.store['pmdRunState'].insert({
+                id: TUTORIAL_SKIP_ACTIVITY, dungeonId: TUTORIAL_SKIP_ACTIVITY, runSeed: 0, floorNumber: 0,
+                belly: 0, inventory: [], status: 'active', updatedAt: '2026-12-09T12:00:00.000Z',
+                tutorialSkipSettlement: { id: 'skip-1', goods: [], members: [] },
+            });
+            const sync = boot(A);
+            await sync.settled();
+
+            await sync.restoreFromServer(await cloudCopy({ bag: {} }), A.id);
+
+            const ids = (await db.store['pmdRunState'].find().exec()).map(doc => doc.toJSON()['id']);
+            expect(ids).toEqual(['sky-tower']);
+        });
+    });
+
+    describe('uploads (owner, 2026-12-09)', () => {
+        it('Rest and leave uploads once, and tries again only after a failed upload', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await sync.settled();
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+            await restOnSkyTower();
+            await save().updateProfile({ money: 77 });
+
+            putStatuses = [503];
+            expect(await sync.pushSuspendedRun()).toBe(false);
+            expect(puts()).toHaveLength(2);
+            await vi.advanceTimersByTimeAsync(SAVE_SYNC.restRetryMs[0]);
+            expect(puts(), 'one retry, and it landed').toHaveLength(3);
+            expect(clouds.get(A.id)?.profile.money).toBe(77);
+            for (const wait of SAVE_SYNC.restRetryMs) await vi.advanceTimersByTimeAsync(wait);
+            expect(puts(), 'nothing more once one landed').toHaveLength(3);
+        });
+
+        it('a landed Rest upload sends nothing more', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await sync.settled();
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+            await save().updateProfile({ money: 77 });
+
+            expect(await sync.pushSuspendedRun()).toBe(true);
+            for (const wait of SAVE_SYNC.restRetryMs) await vi.advanceTimersByTimeAsync(wait);
+            expect(puts()).toHaveLength(2);
+        });
+
+        it('the background checkpoint never pushes during floor play, and the exit push covers it', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await sync.settled();
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+
+            playing = true;
+            await save().updateProfile({ money: 77 });
+            sync.markDirty();
+            await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+            expect(puts(), 'nothing while the run is in play').toHaveLength(1);
+
+            // The run ends with its own checkpoint (a Rest, the results):
+            // one PUT, and the held checkpoint goes with it.
+            playing = false;
+            expect(await sync.pushSuspendedRun()).toBe(true);
+            await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+            expect(puts()).toHaveLength(2);
+            expect(clouds.get(A.id)?.profile.money).toBe(77);
+        });
+
+        it('a held checkpoint pushes once the run is over, when no exit push came', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await sync.settled();
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+
+            playing = true;
+            await save().updateProfile({ money: 77 });
+            sync.markDirty();
+            await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+            expect(puts()).toHaveLength(1);
+            playing = false;
+            await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+            await vi.waitFor(() => expect(puts()).toHaveLength(2));
+        });
+    });
+});
