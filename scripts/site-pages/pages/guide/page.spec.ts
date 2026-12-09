@@ -30,10 +30,18 @@ let doc: Document;
 
 const pageSource = readFileSync(new URL('./page.ts', import.meta.url), 'utf8');
 const controlsSource = readFileSync(new URL('./controls.ts', import.meta.url), 'utf8');
+const muteSource = readFileSync(
+    new URL('../../../../src/app/features/settings/ui/mute-shortcut/mute-shortcut.component.ts', import.meta.url),
+    'utf8',
+);
 const deckSource = readFileSync(
     new URL('../../../../src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts', import.meta.url),
     'utf8',
 );
+
+/** A phrase of a doc comment, however its lines wrap (`foo\n * bar`). */
+const docSays = (phrase: string) =>
+    new RegExp(phrase.split(' ').map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+(?:\\*\\s+)?'));
 
 /** The cells of a table body, row by row: the row header, then each `<td>`. */
 const rowsOf = (table: Element) =>
@@ -153,9 +161,76 @@ test('a changed default changes the table: the cells are computed from the bindi
     const t = controls.translator();
     const sprint = config.INPUT_ACTIONS.SPRINT;
     assert.equal(controls.keyboardText(sprint, t), config.DEFAULT_INPUT_BINDINGS[sprint].keys.map(k => labels.keyName(k, t)).join(', '));
-    assert.equal(controls.touchText(config.INPUT_ACTIONS.ISSUE_REPORT), controls.TOUCH_OWN_CONTROL[config.INPUT_ACTIONS.ISSUE_REPORT]);
+    assert.equal(controls.touchText(config.INPUT_ACTIONS.ISSUE_REPORT, t), controls.TOUCH_OWN_CONTROL[config.INPUT_ACTIONS.ISSUE_REPORT]!(t));
     assert.equal(controls.touchText(config.INPUT_ACTIONS.DUNGEON_MOVE_1), controls.TOUCH_ON_SCREEN, 'no pad button, no touch pad control');
     assert.doesNotMatch(controlsSource, /keys:\s*\[/, 'controls.ts declares no key of its own');
+});
+
+test('the anywhere shortcuts are one table, the GLOBAL_ACTIONS in order, under the Controls screen\'s own heading', () => {
+    const t = controls.translator();
+    const global = section('controls-global');
+    assert.equal(global.querySelector('h3')!.textContent, t(labels.GROUP_LABEL_KEYS.global));
+    const rows = rowsOf(global.querySelector('table')!);
+    assert.deepEqual(
+        rows.map(row => row[0]),
+        config.GLOBAL_ACTIONS.map(action => t(labels.ACTION_LABEL_KEYS[action])),
+    );
+    for (const [i, action] of config.GLOBAL_ACTIONS.entries()) {
+        const binding = config.DEFAULT_INPUT_BINDINGS[action];
+        assert.equal(rows[i][1], binding.keys.length ? binding.keys.map(key => labels.keyName(key, t)).join(', ') : 'None', `${action}: keyboard`);
+        assert.notEqual(rows[i][3], controls.TOUCH_ON_SCREEN, `${action} has no control of its own to tap`);
+    }
+    // The Controls intro points at it, by its heading and its rows' names.
+    const intro = [...section('controls').querySelectorAll(':scope > p')].map(p => p.textContent!).join(' ');
+    assert.ok(intro.includes(`The last table, “${t(labels.GROUP_LABEL_KEYS.global)}”`));
+    for (const action of config.GLOBAL_ACTIONS) assert.ok(intro.includes(`“${t(labels.ACTION_LABEL_KEYS[action])}”`), `the intro names ${action}`);
+    assert.equal(config.INPUT_ACTION_GROUPS.at(-1)!.id, 'global', 'it is the last table');
+    // No other table lists them: each anywhere action has the one row.
+    const elsewhere = [...section('controls').querySelectorAll('section[aria-labelledby^="controls-"]')].filter(s => s !== global);
+    for (const action of config.GLOBAL_ACTIONS) {
+        const label = t(labels.ACTION_LABEL_KEYS[action]);
+        assert.ok(elsewhere.every(s => !rowsOf(s.querySelector('table')!).some(row => row[0] === label)), `${action} is only under Everywhere`);
+    }
+    // The mute's touch cell names the slider and the dock button in the game's words.
+    const muteRow = rows[config.GLOBAL_ACTIONS.indexOf(config.INPUT_ACTIONS.AUDIO_MUTE)];
+    assert.ok(muteRow[3].includes(t('story.settings.audio.master')));
+    assert.ok(muteRow[3].includes(t('story.settings.audio.mute.indicator')));
+});
+
+test('Settings worth knowing has the quick mute, its key from the bindings and its wording from mute-shortcut.component.ts', () => {
+    const t = controls.translator();
+    const action = config.INPUT_ACTIONS.AUDIO_MUTE;
+    const label = t(labels.ACTION_LABEL_KEYS[action]);
+    const settings = section('settings');
+    const dt = [...settings.querySelectorAll('dt')].find(node => node.textContent === label);
+    assert.ok(dt, `a "${label}" entry`);
+    const text = dt.nextElementSibling!.textContent!;
+
+    const keys = config.DEFAULT_INPUT_BINDINGS[action].keys;
+    assert.ok(keys.length > 0);
+    const named = keys.map(key => labels.keyName(key, t)).join(' or ');
+    assert.ok(text.includes(`Press ${named}`), `names ${named}`);
+    assert.doesNotMatch(pageSource, /Ctrl \+ M|ctrl\+m/i, 'page.ts types no key of its own');
+    if (keys.some(key => key.startsWith('ctrl+'))) {
+        const onMac = keys.map(key => labels.keyName(key.replace(/^ctrl\+/, 'cmd+'), t)).join(' or ');
+        assert.ok(text.includes(`(${onMac} on a Mac)`), `names ${onMac} for a Mac`);
+    }
+
+    // Each claim, beside the words of the component's own doc that make it.
+    const claims: [string, string][] = [
+        ['turn every sound in the game off', 'turns every sound in the game off or back on'],
+        ['from anywhere, dialogs included', 'from anywhere, dialogs included'],
+        [`changed with “${t('story.settings.controls.change')}”`, 'remappable in Change controls'],
+        [`a “${t('story.settings.audio.mute.indicator')}” button with a speaker shows on the HUD`, 'the HUD dock carries a small speaker button'],
+        ['press it to turn sound back on', 'pressing it turns sound back on'],
+        [`use the ${t('story.settings.audio.master')} slider`, 'mutes with the Master slider in Settings'],
+        ['on a Mac', 'Cmd+M on a Mac'],
+    ];
+    for (const [guideText, docText] of claims) {
+        assert.ok(text.includes(guideText), `the guide says "${guideText}"`);
+        assert.match(muteSource, docSays(docText), `mute-shortcut.component.ts still says "${docText}"`);
+    }
+    assert.equal(controls.MAC_CTRL, 'Cmd');
 });
 
 test('the touch pad table matches the controls touch-controls.component.ts draws', () => {
