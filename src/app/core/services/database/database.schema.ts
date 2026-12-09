@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 13,
+    version: 14,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -287,6 +287,18 @@ export const pmdRosterSchema = {
         favorite: {
             type: 'boolean',
         },
+        /**
+         * v14: the forme it is kept in and enters dungeons in, as the dex
+         * forme suffix (the species catalogue's `forme`, `'Pirouette'` for a
+         * Meloetta). Absent = its base forme, which is every Pokémon saved
+         * before this. At most 24 characters, the bound
+         * `PmdRosterEntrySchema` puts on it. Read through `entryFormeSpecies`
+         * / `townFormeChoices`, never raw.
+         */
+        forme: {
+            type: 'string',
+            maxLength: 24,
+        },
     },
     required: [
         'id',
@@ -314,7 +326,9 @@ export const pmdRosterSchema = {
  * brought a starter; a saved Pokémon arrives with none, and the hero's
  * stays on the profile), v12 `nickname` (a saved Pokémon arrives with
  * none, so it is called by its species as before), v13 `favorite` (a
- * saved Pokémon arrives unstarred, so the box keeps its order). All
+ * saved Pokémon arrives unstarred, so the box keeps its order), v14 `forme`
+ * (a saved Pokémon arrives in its base forme, which is the one it was
+ * always in). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -333,6 +347,7 @@ export const pmdRosterMigrations = {
     11: (doc: unknown) => doc,
     12: (doc: unknown) => doc,
     13: (doc: unknown) => doc,
+    14: (doc: unknown) => doc,
 };
 
 /**
