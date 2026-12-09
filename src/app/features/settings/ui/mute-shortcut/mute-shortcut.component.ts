@@ -22,7 +22,14 @@ const MUTE_ACTION = INPUT_ACTIONS.AUDIO_MUTE;
  * While the game is muted, the HUD dock carries a small speaker button that
  * says so, and pressing it turns sound back on: the pointer's and the
  * finger's way back, since neither has the key. A finger mutes with the
- * Master slider in Settings, as before.
+ * Master slider in Settings, as before. It docks OUT of the dock's row
+ * (`dockSide="float"`, `HudDockSide`): in the row it took room, and the
+ * dungeon frame, the hub clock and the rest moved each time the game was
+ * muted (owner 2026-12-09).
+ *
+ * The mute reaches every open tab of the game: the other tabs hear the
+ * stored setting change (`AudioSettingsService.start`) and show or drop
+ * their speaker with it. Only the tab that was pressed says it out loud.
  *
  * Each toggle is said once in a polite status line (WCAG 4.1.3); the dock
  * button appearing or going is the sighted player's answer.
@@ -38,7 +45,7 @@ const MUTE_ACTION = INPUT_ACTIONS.AUDIO_MUTE;
     template: `
         <p class="sr-only" role="status" aria-live="polite" data-testid="mute-status">{{ status() }}</p>
         @if (settings.muted()) {
-            <ng-template appHudDockItem [dockOrder]="40">
+            <ng-template appHudDockItem [dockOrder]="40" dockSide="float">
                 <button
                     type="button"
                     libGameBtn
