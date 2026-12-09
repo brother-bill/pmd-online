@@ -8993,13 +8993,15 @@ export class DungeonScene extends BaseScene {
     /**
      * A wild Pokémon asks to join (`TurnEngine.onWildRecruit`, doc 03 §3).
      *
-     * Online in an expedition, solo or party, the offer shows the identity
-     * the Guild Register authored for this slot, and the recruit is written
-     * and redeemed from it (doc 28 §3.1.9, §3.1.10). Everything else
-     * (offline, signed out, refused, too slow, a wild shown shiny) is
-     * today's local recruit, unsealed. Whatever the offer showed is what
-     * joins: nothing after the dialog opens changes the species, coat or
-     * gender.
+     * The offer is always the local one: the species, level and floor coat
+     * this screen showed. Only once the player says yes does an online
+     * expedition, solo or party, ask the Guild Register for this recruit's
+     * slot, and with a grant the recruit is written and redeemed from the
+     * identity the register authored (doc 28 §3.1.9, §3.1.10). So a refusal
+     * asks the server nothing and spends no slot (owner, 2026-12-09, #6029).
+     * Everything else (offline, signed out, refused, too slow, a wild shown
+     * shiny) is today's local recruit, unsealed. A granted rare coat on a
+     * plain wild is revealed as it joins, in the log and with the shiny cue.
      *
      * On a party floor the slot is this account's alone, asked under this
      * client's own run and bearer, exactly as the floor host would ask for
@@ -9024,12 +9026,11 @@ export class DungeonScene extends BaseScene {
             );
             return null;
         }
-        const grant = await this.askRecruitSlot(recruit);
         // The player decides (PMD rule) — declining leaves the wild
-        // pokemon where it fell and costs nothing. A declined grant is left
-        // to expire unredeemed (§3.1.9 step 8).
+        // pokemon where it fell and costs nothing: no request is made, so
+        // no registration slot is spent (#6029).
         const accepted = await this.dialogService.confirm(
-            this.wildRecruitPrompt(recruit, grant),
+            this.wildRecruitPrompt(recruit),
             STORY_DIALOG_BACKDROP,
         );
         if (!accepted) {
@@ -9038,6 +9039,8 @@ export class DungeonScene extends BaseScene {
             });
             return null;
         }
+        // Accepted: only now is the slot asked (§3.1.9 step 4).
+        const grant = await this.askRecruitSlot(recruit);
         const entry = grant
             ? await this.joinGrantedRecruit(grant, recruit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
@@ -9046,10 +9049,18 @@ export class DungeonScene extends BaseScene {
                   origin: 'wild',
               });
         const placement = await this.placeWildRecruit(entry, recruit.position);
+        // A rare coat the register granted to a wild that was plain on the
+        // floor: the offer never showed it, so the log says so in words. The
+        // sound and sparkle below are not enough on their own.
+        if (entry.shiny === true && recruit.shiny !== true) {
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.sparkle', {
+                name: recruit.species,
+            });
+        }
         // A shiny that joined is celebrated as it was found (owner
         // 2026-12-06): the sparkle off its body where it stood up, and the
-        // sound either way. The coat is the entry's, i.e. what the offer
-        // showed, a granted shiny included.
+        // sound either way. The coat is the entry's: the floor coat, or a
+        // rare coat the grant brought.
         if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
         return placement;
     }
@@ -9089,22 +9100,13 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The recruit offer (`DialogService.confirm`). With a grant it is the
-     * GRANTED coat, plus the filing line; a rare grant on a plain wild
-     * also gets the sparkle line, since the floor never showed it.
+     * The recruit offer (`DialogService.confirm`): always the local one, the
+     * floor coat and the species and level the wild showed. The register's
+     * slot is asked only after a yes (`offerWildRecruit`), so nothing it
+     * might grant can be shown here.
      */
-    private wildRecruitPrompt(
-        recruit: { species: string; level: number; shiny?: boolean },
-        grant: AcquisitionSlotGrant | null,
-    ): ConfirmData {
-        const shiny = grant ? grant.shiny : recruit.shiny === true;
-        const body = grant
-            ? grant.shiny
-                ? 'story.dungeon.recruit.body-filed-sparkle'
-                : 'story.dungeon.recruit.body-filed'
-            : shiny
-              ? 'story.dungeon.recruit.body-shiny'
-              : 'story.dungeon.recruit.body';
+    private wildRecruitPrompt(recruit: { species: string; level: number; shiny?: boolean }): ConfirmData {
+        const shiny = recruit.shiny === true;
         const params = { name: recruit.species, level: recruit.level };
         const t = (key: string): string => {
             const value = this.trans.instant(key, params);
@@ -9112,15 +9114,16 @@ export class DungeonScene extends BaseScene {
         };
         return {
             title: t(shiny ? 'story.dungeon.recruit.title-shiny' : 'story.dungeon.recruit.title'),
-            body: t(body),
+            body: t(shiny ? 'story.dungeon.recruit.body-shiny' : 'story.dungeon.recruit.body'),
             confirmLabel: t('story.dungeon.recruit.accept'),
             cancelLabel: t('story.dungeon.recruit.decline'),
         };
     }
 
     /**
-     * Ask the Guild Register for this recruit's slot (§3.1.9 step 4), or
-     * null for a local offer. Never asked for a wild shown shiny (decision
+     * Ask the Guild Register for this recruit's slot (§3.1.9 step 4), once
+     * the player has accepted the offer, or null for a local recruit. A
+     * refused offer never comes here, so it spends no slot. Never asked for a wild shown shiny (decision
      * C1: it keeps its floor coat, unsealed — on a party floor that coat
      * may be a peer's word, `enemyReinforced`, and it seals nothing either
      * way), outside an expedition, in a detour room, or before the run

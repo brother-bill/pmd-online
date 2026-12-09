@@ -1462,8 +1462,8 @@ export class DebugMenuComponent {
     /**
      * Jump to the top rank tier. This is the debug menu's answer to the
      * storage cap as much as to the badge: rank decides `bagSlots` and
-     * `storageCap` (rank.config), so a Normal-rank save has 48 storage
-     * slots and cannot hold the furniture catalogue below. Several town
+     * `storageCap` (rank.config), so a Normal-rank save has 64 storage
+     * spaces and cannot hold the furniture catalogue below. Several town
      * features gate on a rank tier too (town-features.ts).
      *
      * Goes through `awardRp`, not a profile patch, so the crossed tiers'

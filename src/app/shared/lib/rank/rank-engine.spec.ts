@@ -53,8 +53,8 @@ describe('rank engine (doc 04)', () => {
     it('bag/storage caps grow with tier', () => {
         expect(rankForRp(0).bagSlots).toBe(16);
         expect(rankForRp(35000).bagSlots).toBe(56);
-        expect(rankForRp(0).storageCap).toBe(48);
-        expect(rankForRp(35000).storageCap).toBe(256);
+        expect(rankForRp(0).storageCap).toBe(64);
+        expect(rankForRp(35000).storageCap).toBe(320);
         for (let i = 1; i < RANK_TIERS.length; i++) {
             expect(RANK_TIERS[i].bagSlots).toBeGreaterThan(RANK_TIERS[i - 1].bagSlots);
             expect(RANK_TIERS[i].storageCap).toBeGreaterThan(RANK_TIERS[i - 1].storageCap);
@@ -113,6 +113,17 @@ describe('rank engine (doc 04)', () => {
         // out-of-range rolls clamp instead of exploding
         expect(bossDropItem(5, 1.5, true).itemId).toBe('escape_orb');
         expect(bossDropItem(5, -1, true).itemId).toBe('oran_berry');
+    });
+
+    it('an early boss pays one Apple, not two (owner 2026-12-09, food supply audit)', () => {
+        const rolls = Array.from({ length: 200 }, (_, i) => i / 200);
+        for (const dl of [1, 5, 24]) {
+            for (const first of [true, false]) {
+                const apples = rolls.map(roll => bossDropItem(dl, roll, first)).filter(d => d.itemId === 'apple_red');
+                expect(apples.length, `dl ${dl}`).toBeGreaterThan(0);
+                for (const drop of apples) expect(drop.qty, `dl ${dl}`).toBe(1);
+            }
+        }
     });
 
     it('a boss drops a Reviver Seed only on its first defeat (owner 2026-11-04)', () => {
