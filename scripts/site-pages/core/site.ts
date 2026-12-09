@@ -32,6 +32,12 @@ export const DEFAULT_SHARE_IMAGE = Object.freeze({
     height: 630,
 });
 
+/**
+ * The search page (`pages/search/`). The header's search form is drawn only
+ * while a module emits it, and the search index leaves it out.
+ */
+export const SEARCH_PATH = '/wiki/search/';
+
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
