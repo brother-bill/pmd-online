@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { DungeonItemManager } from './dungeon-item-manager';
@@ -216,13 +217,14 @@ describe('DungeonItemManager furniture art', () => {
         const [crate] = fake.sprites;
         expect(crate!.texture).toBe(CRATE_STAND_IN);
         expect(fake.load.started).toBe(1);
-        // A redraw before it lands asks for nothing twice.
+        // A redraw before it lands asks for nothing twice, and keeps the
+        // sprite that already draws the tile's item.
         manager.renderItems([crateAt]);
         expect(fake.load.image).toHaveBeenCalledOnce();
+        expect(fake.sprites).toEqual([crate]);
 
         fake.finish({ [CRATE_ART.key]: { width: 24, height: 24 } });
-        expect(crate!.active).toBe(false);
-        expect(fake.sprites[1]).toMatchObject({ texture: CRATE_ART.key, scale: 16 / 24 });
+        expect(crate).toMatchObject({ active: true, texture: CRATE_ART.key, scale: 16 / 24 });
         expect([...fake.listeners.values()].flat()).toEqual([]);
     });
 
@@ -234,6 +236,9 @@ describe('DungeonItemManager furniture art', () => {
         fake.finish({});
         expect(fake.sprites[0]).toMatchObject({ texture: CRATE_STAND_IN, scale: 1 });
 
+        // Drawn again from scratch (a floor build's `clear()` first): still
+        // the stand-in, and no second request.
+        manager.clear();
         manager.renderItems([crateAt]);
         expect(fake.load.image).toHaveBeenCalledOnce();
         expect(fake.sprites[1]).toMatchObject({ texture: CRATE_STAND_IN, scale: 1 });
@@ -248,5 +253,126 @@ describe('DungeonItemManager furniture art', () => {
         for (const { fn } of fake.listeners.get('loaderror') ?? []) fn({ key: 'someone-else' });
         fake.finish({ [CRATE_ART.key]: { width: 24, height: 24 } });
         expect(fake.sprites[0]).toMatchObject({ texture: CRATE_ART.key });
+    });
+});
+
+/**
+ * The drawn items are the tile state's live items, one per tile
+ * (`floor-item-sprites.spec.ts` drives the scene's paths into it). A sprite
+ * that outlived its tile's item showed an item the minimap and pickup knew
+ * nothing of (Discord report, 2026-12-07).
+ */
+describe('DungeonItemManager.renderItems follows the tile state', () => {
+    interface Drawn {
+        x: number;
+        y: number;
+        key: string;
+        text?: string;
+        active: boolean;
+        depth: number;
+        destroy(): void;
+        setScale(): Drawn;
+        setDepth(depth: number): Drawn;
+        setOrigin(): Drawn;
+        setTexture(key: string): Drawn;
+        setText(text: string): Drawn;
+    }
+
+    function drawingScene() {
+        const objects: Drawn[] = [];
+        const make = (x: number, y: number, key: string, text?: string): Drawn => {
+            const drawn: Drawn = {
+                x, y, key, text, active: true, depth: 0,
+                destroy: () => { drawn.active = false; },
+                setScale: () => drawn,
+                setDepth: depth => { drawn.depth = depth; return drawn; },
+                setOrigin: () => drawn,
+                setTexture: textureKey => { drawn.key = textureKey; return drawn; },
+                setText: value => { drawn.text = value; return drawn; },
+            };
+            objects.push(drawn);
+            return drawn;
+        };
+        const scene = {
+            add: {
+                sprite: (x: number, y: number, key: string) => make(x, y, key),
+                text: (x: number, y: number, text: string) => make(x, y, '', text),
+            },
+            textures: { exists: (key: string) => !key.startsWith('floor-art:') },
+            load: { list: new Set(), image() {}, once() {}, on() {}, off() {}, start() {}, isLoading: () => false },
+            cameras: { main: { zoom: 1 } },
+        };
+        const live = () => objects.filter(o => o.active);
+        return {
+            scene,
+            sprites: () => live().filter(o => o.text === undefined),
+            labels: () => live().filter(o => o.text !== undefined).map(o => o.text),
+        };
+    }
+
+    const TILE = DungeonConfig.TILE.TILE_SIZE;
+    const BERRY = ITEM_CONFIGS['oran_berry']!.texture;
+    const PECHA = ITEM_CONFIGS['pecha_berry']!.texture;
+
+    it('keeps a sprite that still draws its tile\'s item, and takes down one whose item is gone', () => {
+        const { scene, sprites } = drawingScene();
+        const manager = managerFor(scene);
+        manager.renderItems([
+            { x: 1, y: 1, itemKey: 'oran_berry', count: 1 },
+            { x: 2, y: 1, itemKey: 'pecha_berry', count: 1 },
+        ]);
+        const [kept] = sprites();
+
+        manager.renderItems([{ x: 1, y: 1, itemKey: 'oran_berry', count: 1 }]);
+
+        expect(sprites()).toEqual([kept]);
+    });
+
+    it('replaces the sprite and count label of a tile whose item changed', () => {
+        const { scene, sprites, labels } = drawingScene();
+        const manager = managerFor(scene);
+        manager.renderItems([{ x: 3, y: 2, itemKey: 'oran_berry', count: 3 }]);
+        expect(labels()).toEqual(['3']);
+
+        // A swap laid another stack on the same tile.
+        manager.renderItems([{ x: 3, y: 2, itemKey: 'pecha_berry', count: 1 }]);
+        expect(sprites().map(s => s.key)).toEqual([PECHA]);
+        expect(labels()).toEqual([]);
+
+        // The same item at a new count is redrawn with its new label.
+        manager.renderItems([{ x: 3, y: 2, itemKey: 'pecha_berry', count: 2 }]);
+        expect(sprites().map(s => s.key)).toEqual([PECHA]);
+        expect(labels()).toEqual(['2']);
+    });
+
+    it('draws a live item again whose sprite something else destroyed', () => {
+        const { scene, sprites } = drawingScene();
+        const manager = managerFor(scene);
+        const items = [{ x: 4, y: 4, itemKey: 'oran_berry', count: 1 }];
+        manager.renderItems(items);
+        sprites()[0]!.destroy();
+
+        manager.renderItems(items);
+
+        expect(sprites().map(s => [s.key, s.x, s.y])).toEqual([[BERRY, 4.5 * TILE, 4.5 * TILE]]);
+    });
+
+    it('never leaves two sprites on one tile, nor one on a tile with no live item', () => {
+        const { scene, sprites } = drawingScene();
+        const manager = managerFor(scene);
+        const floors = [
+            [{ x: 1, y: 1, itemKey: 'oran_berry', count: 1 }, { x: 2, y: 2, itemKey: 'pecha_berry', count: 2 }],
+            [{ x: 1, y: 1, itemKey: 'pecha_berry', count: 1 }],
+            [],
+            [{ x: 2, y: 2, itemKey: 'oran_berry', count: 1 }, { x: 5, y: 1, itemKey: 'oran_berry', count: 4 }],
+        ];
+        for (const floor of floors) {
+            manager.renderItems(floor);
+            const drawn = sprites().map(s => `${s.x},${s.y}:${s.key}`).sort();
+            const wanted = floor
+                .map(i => `${(i.x + 0.5) * TILE},${(i.y + 0.5) * TILE}:${ITEM_CONFIGS[i.itemKey]!.texture}`)
+                .sort();
+            expect(drawn).toEqual(wanted);
+        }
     });
 });

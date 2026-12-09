@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
-import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import {
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    stallSlotsForTier, type BoardDifficulty, type RescueJob,
+} from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
     BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
@@ -16,6 +19,8 @@ import {
     XRAY_ITEMS, ZOOM_ITEMS, oneIn,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_TABLE, REGIONAL_STUCK, REGISTER_SECTION_ID, SEAL_TABLE,
+    FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
+    COLLAPSE_COST_TEXT, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
 } from './wiki.content';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
@@ -38,8 +43,14 @@ import { BALANCE } from '../../shared/config/balance.config';
 import {
     GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, canZoomDungeon, describeItem, getItemDef, minimapRevealsFor,
 } from '../../shared/config/item-registry';
-import { bossDropItem } from '../../shared/lib/rank/rank-engine';
-import { RANK_TIERS } from '../../shared/config/rank.config';
+import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
+import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { STORY_QUESTS } from '../story/config/story-quests';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
+import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
+import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
 import { isStackable } from '../../shared/lib/items/item-stacking';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
@@ -677,14 +688,16 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(line).not.toMatch(/poison or sleep/);
     });
 
-    it('reads the Gummi belly and IQ from the registry, and names the Gummi that is only food', () => {
-        expect(BELLY_GUMMIS.map(item => item.id)).toEqual(['rainbow_gummi']);
+    it('reads the Gummi belly and IQ from the registry; every Gummi raises IQ, the Rainbow Gummi too (Discord 2026-12-08)', () => {
+        expect(BELLY_GUMMIS).toEqual([]);
         const food = section('items').topics.find(t => t.title === 'Food, berries and drinks')!.paragraphs!.join(' ');
-        expect(food).toContain('except the Rainbow Gummi, which only fills the Belly');
+        expect(food).toContain('Gummis raise IQ (see Recruitment & IQ).');
+        expect(food).not.toContain('Rainbow Gummi');
         const iq = section('recruitment').topics.find(t => t.title === 'Gummis and IQ')!.paragraphs!.join(' ');
         expect(iq).toContain(`restores ${GUMMI_DUNGEON_BELLY} Belly`);
         const flat = (id: string) => { const e = getItemDef(id)!.effect; return e.kind === 'iq-gain' ? e.flat : undefined; };
         expect(iq).toContain(`A Wonder Gummi gives +${flat('wonder_gummi')} and Nectar +${flat('nectar')}`);
+        expect(iq).toContain('A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores 30 Belly.');
     });
 
     it('quotes the engine’s Fast Friend bonus and the boss roll’s own terms (odds-claims: no level band or Fast Friend on a boss)', () => {
@@ -1019,8 +1032,159 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
 
     it('gives the Guild Register its own section, linked from the contents', () => {
         expect(section(REGISTER_SECTION_ID).title).toBe('The Guild Register');
-        expect(SEAL_TABLE.rows.find(row => row[0] === 'Traveling to the Minecraft server')?.slice(1)).toEqual(['Yes', 'No']);
+        expect(SEAL_TABLE.rows.find(row => row[0] === 'Traveling to the Minecraft server')?.slice(1))
+            .toEqual(['Yes, from storage, holding nothing, and never your starter or partner', 'No']);
         const links = section('features').topics.flatMap(topic => topic.links ?? []).map(link => link.href);
         expect(links).toContain(`/wiki#${REGISTER_SECTION_ID}`);
+    });
+});
+
+describe('rank points by source (#6139 audit)', () => {
+    const row = (source: string): readonly string[] => RP_SOURCE_TABLE.rows.find(r => r[0].startsWith(source))!;
+    const span = (low: number, high: number): string => (low === high ? String(low) : `${low}–${high}`);
+
+    it('gives each board star the range its own roll reaches, by the payout formula', () => {
+        const T = BOARD_REWARD_TUNING;
+        const stars = [1, 2, 3, 4, 5] as const;
+        expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
+        for (const star of stars) {
+            const base = T.base[star].rp;
+            // The shallowest floor at the lowest step, the deepest (5) at the highest.
+            const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
+            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
+            expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
+        }
+        // Today's numbers, so a retune is read again here.
+        expect(boardRpRange(1)).toEqual([9, 19]);
+        expect(boardRpRange(5)).toEqual([128, 278]);
+        expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
+        expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
+    });
+
+    it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {
+        const kinds = new Set<string>();
+        for (let day = 1; day <= 90; day++) {
+            const date = `2026-${String(Math.ceil(day / 30)).padStart(2, '0')}-${String(((day - 1) % 28) + 1).padStart(2, '0')}`;
+            for (const notice of generateDailyBoard(date)) {
+                const [low, high] = boardRpRange(notice.difficulty as BoardDifficulty);
+                expect(notice.reward.rp, notice.id).toBeGreaterThanOrEqual(low);
+                expect(notice.reward.rp, notice.id).toBeLessThanOrEqual(high);
+                kinds.add(notice.type);
+            }
+        }
+        expect(kinds.size).toBe(5);
+    });
+
+    it('reads side quests, rescues, first clears and theft from the code that pays them', () => {
+        const quests = STORY_QUESTS.map(q => q.reward.rp);
+        expect(SIDE_QUEST_RP).toEqual([Math.min(...quests), Math.max(...quests)]);
+        expect(SIDE_QUEST_RP).toEqual([20, 150]);
+        expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
+        expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
+        expect(row('Rescuing another player')[1]).toBe('30');
+        const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
+        expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
+        expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
+        expect(row('Clearing a dungeon')[2]).toBe(`${RP_AWARDS.firstClearBase}, plus 1 for every ${RP_AWARDS.firstClearDlDivisor} dungeon levels. Clearing it again pays nothing.`);
+        expect(row('Stealing')[1]).toBe(`Minus up to ${BALANCE.kecleonTheftRpPenaltyCap}`);
+    });
+
+    it('puts the sources and the ladder in “The ladder”, and the ladder says what each rank opens', () => {
+        const ladder = section('rank').topics.find(t => t.title === 'The ladder')!;
+        expect(ladder.table).toBe(RP_SOURCE_TABLE);
+        expect(ladder.extraTable).toBe(RANK_TABLE);
+        expect(RANK_TABLE.headings).toEqual(expect.arrayContaining(['Bag slots', 'Recruit bonus', 'Trade Post stalls']));
+        expect(RANK_TABLE.headings.some(h => h.startsWith('Kangaskhan storage'))).toBe(true);
+    });
+});
+
+describe('rescues spelled out (#6139 audit)', () => {
+    const rescues = (): WikiTopic => section('rank').topics.find(t => t.title === 'Rescues')!;
+    const codes = (): WikiTopic => section('rank').topics.find(t => t.title === 'Rescue codes')!;
+    const sides = (when: string): readonly string[] => RESCUE_SIDES_TABLE.rows.find(row => row[0] === when)!;
+
+    it('draws the SOS as a diagram, collapse to revived, and the code path after it', () => {
+        expect(rescues().diagram).toBe(SOS_STEPS);
+        expect(SOS_STEPS.steps.map(step => step.label)).toEqual([
+            'The team collapses', 'Post an SOS', 'A rescuer takes it', 'Into the same dungeon', 'They reach your team', 'Your team is revived',
+        ]);
+        expect(SOS_STEPS.steps[1].detail).toMatch(/^Signed in/);
+        const order = section('rank').topics.map(t => t.title);
+        expect(order.indexOf('Rescue codes')).toBe(order.indexOf('Rescues') + 1);
+        expect(codes().diagram).toBe(RESCUE_CODE_STEPS);
+        expect(RESCUE_CODE_STEPS.steps[1].detail).toContain(`${RESCUE_CODE_LENGTH} letters and digits`);
+        expect(RESCUE_CODE_LENGTH).toBe(20);
+        expect(codes().difference).toMatch(/Wonder Mail/);
+    });
+
+    it('pays the rescuer what a board rescue and a code rescue really pay', () => {
+        const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
+        const mission = rescueJobToMission(job);
+        expect(mission.reward.money).toBe(0);
+        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(sides('When the rescue lands')[2]).toContain('No Poké.');
+        // Each rung of the ladder, once, earliest first.
+        expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);
+        expect(RESCUE_ITEM_TEXT).toMatch(/^Reviver Seed, Max Elixir, Protein and Joy Seed, better the further/);
+        expect(BALANCE.reviverSeedSupply.rescueSeedOneIn).toBe(3);
+        expect(RESCUE_ITEM_TEXT).toContain('the Reviver Seed comes one rescue in 3, and a Max Elixir otherwise');
+        const firstRung = Array.from({ length: 300 }, (_, i) => rescueRewardItem(1, `player-rescue-${i}`));
+        expect(new Set(firstRung)).toEqual(new Set(['reviver_seed', BALANCE.reviverSeedSupply.rescueStandInItem]));
+        expect(rescueRewardItem(5, 'x')).toBe('joy_seed');
+    });
+
+    it('holds the fallen team’s side to the board’s expiry, the thank-you cap and the collapse cut', () => {
+        expect(SOS_HOURS).toBe(48);
+        expect(sides('If nobody comes')[1]).toContain('After 48 hours the SOS expires.');
+        expect(RESCUE_THANKS_POKE_CAP).toBe(1_000);
+        expect(sides('After the rescue')[1]).toContain('up to 1,000 Poké');
+        expect(BALANCE.collapseMoneyLossPct).toBe(1);
+        expect(BALANCE.collapseItemLossPct).toBe(0.5);
+        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
+        // "Rounded against you": a stack of 3 keeps 1.
+        expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    it('says what a waiting team cannot do, and that the Pit stays open', () => {
+        const text = topicProse(rescues()).join(' ');
+        expect(text).toContain('you cannot set out on a new expedition, join the weekly raid, follow your party into a dungeon or spar in the dojo');
+        expect(text).toContain('The Pit stays open.');
+        expect(text).toContain('cannot take jobs or rescues from the board');
+        expect(text).toContain('cannot be changed once the SOS is up');
+    });
+});
+
+describe('the Guild Register, step by step (#6139 audit)', () => {
+    const register = (): WikiSection => section(REGISTER_SECTION_ID);
+
+    it('adds the steps as a diagram after the five ways in', () => {
+        const titles = register().topics.map(t => t.title);
+        expect(titles.indexOf('How to register, step by step')).toBe(titles.indexOf('How a Pokémon gets registered') + 1);
+        const steps = register().topics.find(t => t.title === 'How to register, step by step')!;
+        expect(steps.diagram).toBe(REGISTER_STEPS);
+        expect(REGISTER_STEPS.steps[0].label).toBe('Sign in');
+        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('Say yes to a recruit');
+        const ways = register().topics.find(t => t.title === 'How a Pokémon gets registered')!;
+        expect(ways.paragraphs![0]).toMatch(/^Five kinds/);
+        expect(ways.bullets).toHaveLength(5);
+    });
+
+    it('never says the seal sells a Pokémon at the Post, and names the Minecraft rules', () => {
+        expect(register().inShort![1]).not.toMatch(/Trade Post/);
+        expect(SEAL_TABLE.rows.some(row => /Trade Post/.test(row[0]))).toBe(false);
+        const anchors = { heroRosterId: 'hero', partnerRosterId: 'partner' };
+        const base = { id: 'x', registered: true, partySlot: -1, heldItem: null } as unknown as Parameters<typeof minecraftSendBlock>[0];
+        expect(minecraftSendBlock(base, anchors)).toBeNull();
+        expect(minecraftSendBlock({ ...base, id: 'hero' }, anchors)).toBe('anchor');
+        expect(minecraftSendBlock({ ...base, partySlot: 0 }, anchors)).toBe('in-party');
+        expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
+    });
+
+    it('keeps the recruit filing window from the acquisition config', () => {
+        expect(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000).toBe(48);
+        expect(prose(REGISTER_SECTION_ID)).toContain('waits up to 48 hours for its filing');
+        expect(prose(REGISTER_SECTION_ID)).toContain('a recruit that joined a guest stays unregistered');
     });
 });

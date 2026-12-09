@@ -20,7 +20,7 @@ const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key,
 const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
 
 /** The plain gift line on a revisit: a Keeper does not re-introduce its money. */
-const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+const REVISIT_REWARD = { key: 'story.keeper.reward.revisit' };
 
 // ─── Zapdos, Mt. Thunder ───
 
@@ -66,7 +66,7 @@ export const ZAPDOS_FIRST: KeeperSceneSpec = {
         k('story.keeper.zapdos.first.outro.2'),
         k('story.keeper.zapdos.first.outro.3'),
     ],
-    reward: { money: 1000, key: 'story.keeper.zapdos.first.reward' },
+    reward: { key: 'story.keeper.zapdos.first.reward' },
     after: [partner('story.keeper.zapdos.first.after.1')],
 };
 
@@ -115,7 +115,7 @@ export const RAIKOU_FIRST: KeeperSceneSpec = {
         k('story.keeper.raikou.first.outro.1', 'Surprised'),
         k('story.keeper.raikou.first.outro.2'),
     ],
-    reward: { money: 1000, key: 'story.keeper.raikou.first.reward' },
+    reward: { key: 'story.keeper.raikou.first.reward' },
     after: [partner('story.keeper.raikou.first.after.1', 'Sad')],
 };
 
@@ -173,7 +173,7 @@ export const ENTEI_FIRST: KeeperSceneSpec = {
             lines: [k('story.keeper.entei.first.outro.let')],
         },
     ],
-    reward: { money: 1000, key: 'story.keeper.entei.first.reward' },
+    reward: { key: 'story.keeper.entei.first.reward' },
     after: [partner('story.keeper.entei.first.after.1', 'Happy')],
 };
 
@@ -229,7 +229,7 @@ export const SUICUNE_FIRST: KeeperSceneSpec = {
         // Points the team at the finale, the way Mewtwo's outro does.
         k('story.keeper.suicune.first.outro.5'),
     ],
-    reward: { money: 1000, key: 'story.keeper.suicune.first.reward' },
+    reward: { key: 'story.keeper.suicune.first.reward' },
 };
 
 export const SUICUNE_REVISIT: KeeperSceneSpec = {
@@ -263,7 +263,7 @@ export const MEW_FIGHT_OUTRO: KeeperSceneSpec = {
         ...MEW_AHEAD,
         k('story.keeper.mew.fight.outro.3', 'Joyous'),
     ],
-    reward: { money: 1000, key: 'story.keeper.mew.fight.reward' },
+    reward: { key: 'story.keeper.mew.fight.reward' },
 };
 
 export const MEW_REVISIT: KeeperSceneSpec = {

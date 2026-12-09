@@ -66,9 +66,9 @@ function relay(from: TradeStep, to: TradeState, now = NOW): TradeStep {
 }
 
 /** Both sides open, both offers across, the partner Ready. The requester's Ready is next. */
-function opened(rRows: TradeRow[] = R_ROWS, pRows: TradeRow[] = P_ROWS): { r: TradeState; p: TradeState } {
+function opened(rRows: TradeRow[] = R_ROWS, pRows: TradeRow[] = P_ROWS, pKey = P_KEY): { r: TradeState; p: TradeState } {
     const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, now: NOW });
-    let p = receiveTrade({ id: ID, myKey: P_KEY, peer: R_PEER, now: NOW });
+    let p = receiveTrade({ id: ID, myKey: pKey, peer: R_PEER, now: NOW });
     const ans = stepTrade(p, { e: 'accept' }, NOW);
     p = ans.state;
     let r = relay(ans, ask.state).state;
@@ -473,6 +473,42 @@ describe('trade machine: refusals and the partner side of void', () => {
         const back = stepTrade(answer.state, { e: 'offer', rows: P_ROWS }, NOW).state;
         const readyAgain = stepTrade(back, { e: 'ready' }, NOW).state;
         expect(moves(relay(give, readyAgain))).toEqual([]);
+    });
+});
+
+describe('trade machine: two tabs of one install (Sentry PMD-ONLINE-AV)', () => {
+    // Two tabs of one browser share the trade secret, so each derives the
+    // SAME reply key for a trade id, and they share one save and one ledger.
+    const sameInstall = (): { r: TradeState; p: TradeState } => opened(R_ROWS, P_ROWS, R_KEY);
+
+    it('the partner Ready first: the requester hears its own key and calls it off instead of escrowing', () => {
+        const { r, p } = sameInstall();
+        const pReady = stepTrade(p, { e: 'ready' }, NOW);
+        const heard = relay(pReady, r);
+        expect(heard.state.phase).toBe('cancelled');
+        expect(moves(heard)).toEqual([]);
+        expect(sends(heard)).toEqual([{ k: 'cancel', id: ID }]);
+        expect(relay(heard, pReady.state).state.phase).toBe('cancelled');
+        // Its own Ready afterwards is not an escrow either.
+        expect(moves(stepTrade(heard.state, { e: 'ready' }, NOW))).toEqual([]);
+    });
+
+    it('the requester Ready first: the partner calls it off, and a give that comes anyway is void', () => {
+        const { r, p } = sameInstall();
+        const rReady = stepTrade(r, { e: 'ready' }, NOW);
+        expect(moves(rReady)).toEqual([]);
+        const heard = relay(rReady, p);
+        expect(heard.state.phase).toBe('cancelled');
+        expect(sends(heard)).toEqual([{ k: 'cancel', id: ID }]);
+        expect(relay(heard, rReady.state).state.phase).toBe('cancelled');
+        // A tab on an older build escrows anyway and sends give: never a commit.
+        const late = stepTrade(heard.state, recv({ k: 'give', id: ID, h: currentTermsHash(r) ?? 0 }), NOW);
+        expect(moves(late)).toEqual([]);
+        expect(sends(late)).toEqual([{ k: 'void', id: ID, rk: R_KEY }]);
+    });
+
+    it('two different installs are untouched by the check', () => {
+        expect(bothReady().escrow.commands.map(c => c.c)).toContain('escrow');
     });
 });
 

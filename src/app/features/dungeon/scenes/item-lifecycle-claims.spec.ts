@@ -300,8 +300,8 @@ describe('rank caps and the storage limits', () => {
         expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 56]);
     });
 
-    it('doc 57 §2: Kangaskhan runs 48 spaces at Normal to 256 at Guildmaster, counted as the bag counts (2026-12-06)', () => {
-        expect(RANK_TIERS.map(tier => tier.storageCap)).toEqual([48, 60, 72, 96, 120, 144, 168, 192, 224, 256]);
+    it('doc 57 §2: Kangaskhan runs 64 spaces at Normal to 320 at Guildmaster, counted as the bag counts (2026-12-09)', () => {
+        expect(RANK_TIERS.map(tier => tier.storageCap)).toEqual([64, 80, 96, 128, 160, 192, 224, 256, 288, 320]);
     });
 
     it('doc 57 §2: home storage is [500, 500, 1000, 2000, 2000] stacks, and no home reads the campsite', () => {
@@ -596,7 +596,7 @@ describe('SOS freeze and quicksave', () => {
                 })),
             },
             run: {
-                runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null,
+                runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, cafeMealOn: () => null,
                 isTutorial: () => false, dungeon: () => DUNGEON_REGISTRY[0], isPit: () => false,
                 raidWeekKey: () => null,
             },

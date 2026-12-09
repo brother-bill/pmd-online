@@ -22,8 +22,11 @@ const PAD = {
  * the whole game while a scene stages (faded on over a room left by a
  * door), with the place's title card, and after half a second a status
  * line and a progress bar. A build that throws offers Try again and the
- * way out, which take the keyboard (Tab, Enter / Space), the pad (D-pad left
- * and right, A) and a click alike.
+ * way out (Main menu, or the opener's own `exitLabel`), which take the
+ * keyboard (Tab, Enter / Space), the pad (D-pad left and right, A) and a
+ * click alike. A Phaser loop that stopped under the card (the shell's
+ * `game-loop-watch.ts`) offers Reload alone: Try again and the way out are
+ * scene handoffs, and a stopped loop would never run them.
  *
  * Focus (doc 66 §2, "Input"): a curtain that is only loading takes none and
  * leaves it where it was, because a scene ready under it keeps its input
@@ -90,15 +93,20 @@ const PAD = {
                             [ariaLabel]="t('story.loading.progress')" />
                     }
                 </div>
-                @if (loading.status() === 'stalled' && (curtain.canRetry || curtain.canExit)) {
+                @if (curtain.stalled && !curtain.revealing && (curtain.canRetry || curtain.canExit || curtain.canReload)) {
                     <div class="actions" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-                        @if (curtain.canRetry) {
+                        @if (curtain.canReload) {
                             <button type="button" libGameBtn variant="secondary"
-                                (click)="loading.retry()">{{ t('story.loading.retry') }}</button>
-                        }
-                        @if (curtain.canExit) {
-                            <button type="button" libGameBtn variant="secondary"
-                                (click)="loading.exit()">{{ t('story.loading.exit') }}</button>
+                                (click)="loading.reload()">{{ t('story.loading.reload') }}</button>
+                        } @else {
+                            @if (curtain.canRetry) {
+                                <button type="button" libGameBtn variant="secondary"
+                                    (click)="loading.retry()">{{ t('story.loading.retry') }}</button>
+                            }
+                            @if (curtain.canExit) {
+                                <button type="button" libGameBtn variant="secondary"
+                                    (click)="loading.exit()">{{ exitText() }}</button>
+                            }
                         }
                     </div>
                 }
@@ -243,6 +251,12 @@ export class SceneLoadingCurtainComponent {
         };
     });
 
+    /** The way out's button: the opener's label, or Main menu. */
+    protected readonly exitText = computed(() => {
+        const label = this.loading.curtain()?.exitLabel;
+        return label ? this.text(label) : this.t('story.loading.exit');
+    });
+
     /** The status line as it shows: the status alone, never the place again. */
     protected readonly statusText = computed(() => {
         const status = this.loading.status();
@@ -277,7 +291,7 @@ export class SceneLoadingCurtainComponent {
         this.pad.registerAction(PAD.left, { gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] } });
         this.pad.registerAction(PAD.right, { gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] } });
         this.pad.buttonEvents().pipe(takeUntilDestroyed(destroy)).subscribe(event => {
-            if (event.type !== 'down' || this.loading.status() !== 'stalled') return;
+            if (event.type !== 'down' || !this.loading.curtain()?.stalled) return;
             const buttons = [...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('.actions button')];
             const active = this.document.activeElement;
             const at = buttons.findIndex(button => button === active);

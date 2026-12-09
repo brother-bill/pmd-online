@@ -7,7 +7,11 @@
  * is `DUNGEON_REGISTRY[0]`, the partners are `PARTNER_CANDIDATES`, the
  * numbers are `BALANCE`'s, the menu and setting names are the English pack's,
  * and the control tables are `controls.ts`, built from
- * `input-bindings.config.ts`. `page.spec.ts` holds each of those.
+ * `input-bindings.config.ts`. The anywhere shortcuts (the report and the
+ * quick mute, `GLOBAL_ACTIONS`) are the Controls screen's own "Everywhere"
+ * section, so they are a table like the rest, and the quick mute's entry
+ * under Settings takes its key from the same bindings. `page.spec.ts` holds
+ * each of those.
  *
  * JSON-LD: an Article. Not HowTo: Google retired the HowTo rich result, so
  * it would be markup nothing reads.
@@ -21,7 +25,7 @@ import { GAME_LANGUAGE_NAMES, GAME_LANGUAGES } from '../../../../src/app/shared/
 import { articleNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
-import type { BasicRow, ControlSection, PadNameRow, Translate } from './controls.ts';
+import type { BasicRow, ControlSection, MuteShortcut, PadNameRow, Translate } from './controls.ts';
 import { loadControls } from './ngx-ui-shim.ts';
 
 export const GUIDE_PATH = '/guide/';
@@ -69,12 +73,13 @@ export interface GuideData {
     basics: BasicRow[];
     sections: ControlSection[];
     padNames: PadNameRow[];
+    mute: MuteShortcut;
 }
 
 export async function loadGuideData(): Promise<GuideData> {
     const controls = await loadControls();
     const t = controls.translator();
-    return { t, basics: controls.basicRows(), sections: controls.controlSections(t), padNames: controls.padNameRows(t) };
+    return { t, basics: controls.basicRows(), sections: controls.controlSections(t), padNames: controls.padNameRows(t), mute: controls.muteShortcut(t) };
 }
 
 function basicsTable(rows: readonly BasicRow[]): Html {
@@ -129,12 +134,21 @@ function startingSection(site: SiteContext, t: Translate): Html {
 `;
 }
 
+/** The Controls screen's section for the actions live on every screen (`GLOBAL_ACTIONS`). */
+function anywhereSection(data: GuideData): ControlSection {
+    const global = data.sections.find(section => section.id === 'global');
+    if (!global) throw new Error('guide: the Controls screen has no "global" section');
+    return global;
+}
+
 function controlsSection(data: GuideData): Html {
+    const anywhere = anywhereSection(data);
     return html`<section aria-labelledby="controls">
 <h2 id="controls">Controls</h2>
 <p>The game plays with a keyboard (and mouse), a controller, or a touch screen, and every action works with all three. On a phone or tablet an on-screen pad appears: a stick, the A, B, X and Y buttons, L and R, and START. Every key and button below is a default. To change one, open ${data.t('common_settings')} and choose “${data.t('story.settings.controls.change')}” under ${data.t('story.settings.controls.title')}.</p>
 ${basicsTable(data.basics)}<p>The tables below are every control the Controls screen lists, grouped as it groups them. Controller buttons are named the Xbox way; the game reads buttons by position, so on another controller press the button in the same place:</p>
-${padNamesTable(data.padNames)}${data.sections.map(sectionTable)}</section>
+${padNamesTable(data.padNames)}<p>The last table, “${anywhere.heading}”, holds the shortcuts that work on any screen: ${listAnd(anywhere.rows.map(row => `“${row.label}”`))}.</p>
+${data.sections.map(sectionTable)}</section>
 `;
 }
 
@@ -178,6 +192,18 @@ function togetherSection(site: SiteContext): Html {
 `;
 }
 
+/**
+ * The quick mute, as `mute-shortcut.component.ts` describes it: every sound
+ * off or back on, from anywhere, dialogs included; Cmd for Ctrl on a Mac;
+ * remappable; the HUD dock's speaker button while muted; and on touch, the
+ * Master slider. `page.spec.ts` holds each claim to that file.
+ */
+function muteText(data: GuideData): Html {
+    const { t, mute } = data;
+    const mac = mute.macKeys ? html` (${mute.macKeys} on a Mac)` : '';
+    return html`Press ${mute.keys}${mac} to turn every sound in the game off, and press it again to turn sound back on. It works from anywhere, dialogs included, and its key can be changed with “${t('story.settings.controls.change')}”. While the game is muted, a “${t('story.settings.audio.mute.indicator')}” button with a speaker shows on the HUD; press it to turn sound back on. On a touch screen, use the ${t('story.settings.audio.master')} slider under ${t('story.settings.audio.title')} instead.`;
+}
+
 function settingsSection(data: GuideData): Html {
     const t = data.t;
     return html`<section aria-labelledby="settings">
@@ -192,6 +218,8 @@ function settingsSection(data: GuideData): Html {
 <dd>${t('story.settings.interface.motionHint')}</dd>
 <dt>${t('story.settings.interface.readAloud.label')}</dt>
 <dd>${t('story.settings.interface.readAloud.hint')}</dd>
+<dt>${data.mute.label}</dt>
+<dd>${muteText(data)}</dd>
 <dt>${t('story.settings.controls.title')}</dt>
 <dd>Every control in the tables above can be changed with “${t('story.settings.controls.change')}”.</dd>
 </dl>

@@ -59,3 +59,44 @@ export function weatherSightRange(
     if (weather !== 'fog' || !isHostile) return baseRange;
     return Math.max(1, Math.round(baseRange * BALANCE.fogSightScalar));
 }
+
+/** How the floor's weather changes one move's accuracy. */
+interface WeatherAccuracyRow {
+    /** The skies in which the move cannot miss (no accuracy draw at all). */
+    readonly sureIn: readonly WeatherType[];
+    /** Accuracy stages added in a sky, on the 0 to 20 scale. */
+    readonly stages?: Partial<Record<WeatherType, number>>;
+}
+
+/**
+ * The moves whose accuracy the weather changes, by move id. Explorers of
+ * Sky's `MoveHitCheck` (pret's pmd-sky, `asm/overlay_29_0232393C.s`) checks
+ * two move ids against the attacker's apparent weather before the roll:
+ * Thunder (64) is a sure hit in rain and loses 2 accuracy stages in sun,
+ * and Blizzard (270) is a sure hit in hail. Snow is not hail there, so a
+ * Blizzard in snow rolls as usual.
+ *
+ * Hurricane is not in EoS. The main series gives it Thunder's weather rule
+ * move for move, so it takes Thunder's row here (doc 83's rule for a move
+ * EoS never had: the nearest EoS sibling's shape).
+ */
+export const WEATHER_ACCURACY: Readonly<Record<string, WeatherAccuracyRow>> = {
+    thunder: { sureIn: ['rain'], stages: { sunny: -2 } },
+    hurricane: { sureIn: ['rain'], stages: { sunny: -2 } },
+    blizzard: { sureIn: ['hail'] },
+};
+
+function weatherAccuracyRow(moveId: string | undefined): WeatherAccuracyRow | undefined {
+    return moveId && Object.hasOwn(WEATHER_ACCURACY, moveId) ? WEATHER_ACCURACY[moveId] : undefined;
+}
+
+/** Whether `weather` makes the move a sure hit (Thunder in rain, Blizzard in hail). */
+export function weatherSureHit(moveId: string | undefined, weather: string | null | undefined): boolean {
+    return !!weather && (weatherAccuracyRow(moveId)?.sureIn.includes(weather as WeatherType) ?? false);
+}
+
+/** The accuracy stages `weather` adds to the move's user (Thunder in sun: −2), 0 for every other case. */
+export function weatherAccuracyStages(moveId: string | undefined, weather: string | null | undefined): number {
+    if (!weather) return 0;
+    return weatherAccuracyRow(moveId)?.stages?.[weather as WeatherType] ?? 0;
+}

@@ -21,7 +21,7 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -542,6 +542,33 @@ import type { Provider } from '@angular/core';
                             </div>
                             <p id="on-screen-controls-hint" class="chat-hint">
                                 {{ t('story.settings.controls.onScreen.hint') }}
+                            </p>
+                            <!-- Where the deck puts X, Y, A and B (UiSettingsService.touchFaceLayout):
+                                 Nintendo by default, Xbox swaps the pairs. Each button keeps its
+                                 letter and its action; only the position moves. -->
+                            <div class="choice-group touch-face-layout-row">
+                                <span id="touch-face-layout-label" class="group-label">{{ t('story.settings.controls.faceLayout.label') }}</span>
+                                <div
+                                    class="choice-grid"
+                                    role="radiogroup"
+                                    aria-labelledby="touch-face-layout-label"
+                                    aria-describedby="touch-face-layout-hint">
+                                    @for (choice of touchFaceLayoutChoices; track choice.value) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-touch-face-layout"
+                                                [value]="choice.value"
+                                                [checked]="choice.value === uiSettings.touchFaceLayout()"
+                                                (change)="onTouchFaceLayout(choice.value)" />
+                                            {{ t(choice.key) }}
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="touch-face-layout-hint" class="chat-hint">
+                                {{ t('story.settings.controls.faceLayout.hint') }}
                             </p>
                         }
                         <!-- A dungeon HUD quick slot opens the stack's action list by
@@ -1175,6 +1202,11 @@ export class AudioSettingsDialogComponent {
         { value: 'auto', key: 'story.settings.controls.onScreen.auto' },
         { value: 'always', key: 'story.settings.controls.onScreen.always' },
     ];
+    /** "Touch button layout" choices, in order: Nintendo (the default) first. */
+    protected readonly touchFaceLayoutChoices: readonly { value: TouchFaceLayout; key: string }[] = [
+        { value: 'nintendo', key: 'story.settings.controls.faceLayout.nintendo' },
+        { value: 'xbox', key: 'story.settings.controls.faceLayout.xbox' },
+    ];
     protected readonly chatUiChoices: readonly { value: ChatUi; key: string }[] = [
         { value: 'show', key: 'story.chat.ui.show' },
         { value: 'hide', key: 'story.chat.ui.hide' },
@@ -1326,6 +1358,11 @@ export class AudioSettingsDialogComponent {
 
     protected onOnScreenControls(value: OnScreenControls): void {
         this.uiSettings.setOnScreenControls(value);
+        this.blip();
+    }
+
+    protected onTouchFaceLayout(value: TouchFaceLayout): void {
+        this.uiSettings.setTouchFaceLayout(value);
         this.blip();
     }
 

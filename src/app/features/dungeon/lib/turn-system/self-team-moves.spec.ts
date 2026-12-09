@@ -80,6 +80,10 @@ function makeBoard(entities: DungeonEntity[]): Board {
     const belly = { value: 100 as number | null };
     const weather = { value: null as WeatherType | null };
     const context: TurnEngineContext = {
+        // The rows these specs pin weigh moves in the tuned picker (a boss's);
+        // a wild Pokémon only asks them whether a drawn move is worth it
+        // (`EnemyAI.eosMoveDraw`, wild-move-draw.spec.ts).
+        enemyMovePicker: 'tuned',
         getEntityAt: pos => entities.find(e => e.stats.hp > 0 && e.position.x === pos.x && e.position.y === pos.y),
         canMoveTo: () => true,
         isWalkable: () => true,
@@ -211,6 +215,103 @@ describe('the self states (dungeon moves 1/2)', () => {
         expect(leader.stats.hp).toBe(1);
         statusEngine.tick(leader);
         expect(leader.stats.hp).toBe(1 + BALANCE.aquaRingHeal);
+    });
+
+    /**
+     * Discord #bugs, 2026-12-09: "Aqua Ring lasts 5 turns but heals only on
+     * the 4th turn, then it is gone; sometimes it heals twice, sometimes
+     * once." Self-Curer was taking a turn off the ring every tick, as it does
+     * off a poison. These step a ring through its whole life, one world tick
+     * a turn, and count the heals.
+     */
+    describe('Aqua Ring over its whole life', () => {
+        /** The roll that draws `turns` from `[min, max]` in `rollDuration`. */
+        function rollFor(turns: number): number {
+            const { min, max } = BALANCE.aquaRingTurns;
+            return (turns - min + 0.5) / (max - min + 1);
+        }
+
+        /** Ticks the ring until it ends; returns each turn it healed on, and how long it lasted. */
+        function liveOut(leader: DungeonEntity, statusEngine: StatusEngine) {
+            const healedOn: number[] = [];
+            const healLines: string[] = [];
+            let turn = 0;
+            while (hasStatus(leader, 'aquaRing')) {
+                turn++;
+                // Never full: every beat has room to land.
+                leader.stats.hp = 1;
+                const before = healLines.length;
+                statusEngine.tick(leader, pushLog(healLines));
+                if (leader.stats.hp > 1) {
+                    expect(leader.stats.hp, `turn ${turn}`).toBe(1 + BALANCE.aquaRingHeal);
+                    expect(healLines.length, `turn ${turn}`).toBeGreaterThan(before);
+                    healedOn.push(turn);
+                }
+                expect(turn, 'the ring never ends').toBeLessThanOrEqual(BALANCE.aquaRingTurns.max);
+            }
+            return { healedOn, lasted: turn };
+        }
+
+        /** Every turn of the cadence that falls inside `lasted` turns. */
+        function beats(lasted: number): number[] {
+            const out: number[] = [];
+            for (let t = BALANCE.aquaRingEveryTurns; t <= lasted; t += BALANCE.aquaRingEveryTurns) out.push(t);
+            return out;
+        }
+
+        it('lasts its whole rolled length and heals on every beat of it', () => {
+            const { min, max } = BALANCE.aquaRingTurns;
+            for (let turns = min; turns <= max; turns++) {
+                const leader = makeEntity({ id: 'leader', speciesName: 'Pikachu', isPlayer: true });
+                const statusEngine = new StatusEngine(() => rollFor(turns));
+                expect(statusEngine.apply(leader, 'aquaRing')).toBe(true);
+                expect(leader.statuses?.[0]?.turnsLeft, `${turns}`).toBe(turns);
+
+                const { healedOn, lasted } = liveOut(leader, statusEngine);
+                expect(lasted, `${turns}`).toBe(turns);
+                expect(healedOn, `${turns}`).toEqual(beats(turns));
+                expect(healedOn.length, `${turns}`).toBe(Math.floor(turns / BALANCE.aquaRingEveryTurns));
+            }
+        });
+
+        it('Self-Curer neither shortens the ring nor drops a heal', () => {
+            for (const turns of [BALANCE.aquaRingTurns.min, BALANCE.aquaRingTurns.max]) {
+                const plain = makeEntity({ id: 'plain', speciesName: 'Pikachu', isPlayer: true });
+                const curer = makeEntity({ id: 'curer', speciesName: 'Pikachu', isPlayer: true });
+                curer.stats.iqSkills = ['Self-Curer'];
+                new StatusEngine(() => rollFor(turns)).apply(plain, 'aquaRing');
+                new StatusEngine(() => rollFor(turns)).apply(curer, 'aquaRing');
+
+                const engine = new StatusEngine(() => 0);
+                const withCurer = liveOut(curer, engine);
+                expect(withCurer).toEqual(liveOut(plain, engine));
+                expect(withCurer.lasted, `${turns}`).toBe(turns);
+                expect(withCurer.healedOn, `${turns}`).toEqual(beats(turns));
+            }
+        });
+
+        it('cast as a move by a Self-Curer leader, it lives out its roll', () => {
+            const { leader, context, statusEngine } = team();
+            leader.stats.iqSkills = ['Self-Curer'];
+            cast(leader, 'Aqua Ring', context);
+            // The board's pinned roll, through the same draw as `rollDuration`.
+            const { min, max } = BALANCE.aquaRingTurns;
+            const rolled = min + Math.floor(PINNED_RANDOM * (max - min + 1));
+            expect(leader.statuses?.find(s => s.type === 'aquaRing')?.turnsLeft).toBe(rolled);
+
+            const { healedOn, lasted } = liveOut(leader, statusEngine);
+            expect(lasted).toBe(rolled);
+            expect(healedOn).toEqual(beats(rolled));
+        });
+
+        it('Self-Curer still shortens an affliction', () => {
+            const curer = makeEntity({ id: 'curer', speciesName: 'Pikachu', isPlayer: true });
+            curer.stats.iqSkills = ['Self-Curer'];
+            const statusEngine = new StatusEngine(() => 0);
+            curer.statuses = [{ type: 'confusion', turnsLeft: 4 }];
+            statusEngine.tick(curer);
+            expect(curer.statuses.find(s => s.type === 'confusion')?.turnsLeft).toBe(2);
+        });
     });
 
     it('Wish raises natural recovery to a share of max HP a turn', () => {

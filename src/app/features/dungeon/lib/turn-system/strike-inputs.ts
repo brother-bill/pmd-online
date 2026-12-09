@@ -45,6 +45,7 @@ import {
     iqSureHit,
 } from './iq-skills';
 import { floorMoveType, wonderRoomActive } from './floor-conditions';
+import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -65,13 +66,17 @@ export interface StrikeUse {
  * stages: the move's own for every move but a one-hit KO, which takes its
  * level rule (`ohkoAccuracy`), and `null` when a one-hit KO has no effect on
  * `target` at all (a boss, or a higher level: `ohkoRefusal`, doc 83 §4.5).
- * No draw is made for a refused target.
+ * No draw is made for a refused target. A weather that makes the move a
+ * sure hit (Thunder in rain, Blizzard in hail: `weatherSureHit`) makes it
+ * PMD's sure-hit accuracy, 0, so no draw is made for it either.
  */
 export function strikeMoveAccuracy(
     move: Pick<PMDMove, 'id' | 'accuracy'> | null,
     attacker: DungeonEntity,
     target: DungeonEntity,
+    weather?: string | null,
 ): number | null {
+    if (move && weatherSureHit(move.id, weather)) return 0;
     const accuracy = move?.accuracy ?? 100;
     if (!move || moveDamageRule(move.id) !== 'ohko') return accuracy;
     const user = { level: attacker.stats.level, boss: !!(attacker.isBoss || attacker.isRaidBoss) };
@@ -102,6 +107,9 @@ export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): 
  * hit (`strikeIsSureHit`), otherwise the PMD formula over accuracy and
  * evasion stages, the stage abilities and the accuracy IQ skills.
  *
+ * `moveId` names the move for the weather's accuracy stages (Thunder in
+ * sun: `weatherAccuracyStages`); without it the weather moves no stage.
+ *
  * Held to 1 at the top. The roll is `rng() < p` with `rng()` in [0, 1), so a
  * chance above 1 and a chance of exactly 1 always hit alike.
  */
@@ -110,6 +118,7 @@ export function strikeHitChance(
     attacker: DungeonEntity,
     target: DungeonEntity,
     weather?: string | null,
+    moveId?: string,
 ): number {
     if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
 
@@ -129,14 +138,17 @@ export function strikeHitChance(
     // Compound Eyes: a permanent accuracy stage bonus (PMD +2). Whiffer
     // (doc 30 §1.1): the holder's own state takes stages OFF, in the same
     // units and at the same place — it never touches `statStages`, so it
-    // ends with the state. Clamped to the 0–20 PMD stage range both ways.
+    // ends with the state. Thunder's −2 in sun is the same kind of stage
+    // (EoS's `MoveHitCheck` adds it beside Compound Eyes'). Clamped to the
+    // 0–20 PMD stage range both ways.
     const accStage = Math.max(
         0,
         Math.min(
             20,
             (attacker.stats.statStages?.accuracy ?? 10) +
                 abilityAccuracyStageBonus(attacker) +
-                statusAccuracyStages(attacker),
+                statusAccuracyStages(attacker) +
+                weatherAccuracyStages(moveId, weather),
         ),
     );
     // Sand Veil (its weather) and Tangled Feet (its confusion) are
@@ -176,8 +188,9 @@ export interface StrikeMoveType {
 }
 
 /**
- * The type `attacker`'s `move` has on this floor. Hidden Power and Natural
- * Gift take theirs from the dungeon and the held item; Ion Deluge then
+ * The type `attacker`'s `move` has on this floor. Hidden Power, Natural
+ * Gift and Weather Ball take theirs from the dungeon, the held item and the
+ * floor's weather; Ion Deluge then
  * retypes a Normal move (after the variable types, so a Hidden Power that
  * rolled Normal is caught too). A typeless regular attack has no type at
  * all, so Volt Absorb can't drink it and Type-Advantage Master can't sharpen
@@ -192,7 +205,10 @@ export function strikeMoveType(
 ): StrikeMoveType {
     const dungeonId = context.getDungeonId?.();
     const naturalGiftItem = attacker.heldItem ? (getItemDef(attacker.heldItem)?.name ?? null) : null;
-    const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem }) : undefined;
+    // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
+    // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
+    const weather = context.getWeather?.() ?? undefined;
+    const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather }) : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
     // attack stays typeless), read where Ion Deluge's floor retype is.

@@ -155,9 +155,18 @@ Board rules implemented in `RangeResolver`:
   counts a body in sight from a hallway when it is within the floor's
   visibility range (2) of the user, so a foe standing just inside a room's
   mouth hears a Growl from the corridor (2026-12-07). The steps are walked,
-  so a body two tiles away through rock is still out (doc 83 §5.2). From a
-  room it is the other way: the move stays inside the room's own tiles and
-  does not run on into the corridor.
+  so a body two tiles away through rock is still out (doc 83 §5.2).
+- **Room moves from a room** take the room and the one-tile ring around
+  it, so a foe standing in a corridor's mouth beside the room is hit, and
+  one a step further down the corridor is not (2026-12-09, a player
+  report: "it is immune even though it is right in front of you"). This is
+  Explorers of Sky's own rule: a room move picks its bodies with
+  `IsValidTargetEntity` → `IsPositionActuallyInSight` (pmdsky-debug
+  overlay29; pret/pmd-sky `src/dungeon_range.c`), which from a room tests
+  the room's rectangle grown by one tile on every side, and from a hallway
+  the visibility range above. So the user's neighbors are never out of a
+  room move, either way. Orbs follow it too: an orb is a move in EoS
+  (`MOVE_TOTTER`, `MOVE_PETRIFY`, ...) and shares the resolver here.
 
 ### Area moves resolve one target at a time (2026-10-30, #3268)
 

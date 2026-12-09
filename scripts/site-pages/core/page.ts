@@ -75,4 +75,10 @@ export interface SiteContext {
     link(href: string, label: string | Html): Html;
     /** The absolute URL of a site path. */
     url(path: SitePath): string;
+    /**
+     * The search index's site path (`/static/search-index.<hash>.json`,
+     * `search-index.ts`). Given only while the search page renders: the index
+     * is built from every other page's output first.
+     */
+    readonly searchIndex?: string;
 }

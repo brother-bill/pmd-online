@@ -12,7 +12,8 @@ import type { PmdRunState } from '../../../../../core/services/database/database
 
 const state = { id: 'run', dungeonId: 'tiny-woods', floorNumber: 2, belly: 80,
     status: 'awaiting-rescue', rescueJobId: 42 } as PmdRunState;
-const translate = (key: string, params?: { name?: string; time?: string; item?: string }) =>
+const translate = (key: string, params?: { name?: string; time?: string; item?: string; count?: string }) =>
+    params?.count ? `${key}(${[params.name, params.count].filter(Boolean).join(',')})` :
     key === 'story.rescue.waiting-set-out' ? `Waiting for ${params?.name} to set out` :
         key === 'story.rescue.time-left' ? `${params?.time} left` :
             params?.item ? `${key}(${params.item})` : params?.time ? `${key}(${params.time})` : params?.name ? `${key}(${params.name})` : key;
@@ -186,6 +187,73 @@ describe('live expedition rescue summary', () => {
     it("offers no Release on a rescue the player claimed rather than posted", () => {
         const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: null }, { mayWithdraw: false });
         expect(h.el.querySelector('button.release')).toBeNull();
+        h.fixture.destroy();
+    });
+});
+
+// #6130 part 1: each row shows what its run carries.
+describe('expedition held items', () => {
+    function render(inventory: PmdRunState['inventory']) {
+        TestBed.configureTestingModule({ imports: [ExpeditionBoardDialogComponent], providers: [
+            { provide: DIALOG_DATA, useValue: { rows: [{ state: { ...state, status: 'active', rescueJobId: undefined, inventory, money: 900 } }] } },
+            { provide: DialogRef, useValue: { close: vi.fn(), closed: new Subject<void>() } },
+            { provide: DialogService, useValue: { confirm: vi.fn() } },
+            { provide: RescueService, useValue: { cancel: vi.fn(), release: vi.fn(), listMine: vi.fn() } },
+            { provide: TranslationService, useValue: { instant: translate } },
+            { provide: ServerClock, useValue: { now: () => new Date() } },
+        ] });
+        const fixture = TestBed.createComponent(ExpeditionBoardDialogComponent);
+        fixture.detectChanges();
+        return { fixture, el: fixture.nativeElement as HTMLElement };
+    }
+    const items = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.row .held [role="listitem"]')];
+
+    it('groups stacks by item, adding their counts, and draws each with its icon', () => {
+        const h = render([
+            { itemKey: 'oran_berry', count: 2 }, { itemKey: 'apple_red', count: 1 },
+            { itemKey: 'oran_berry', count: 3, sticky: true },
+        ]);
+        const list = h.el.querySelector('.row .held')!;
+        expect(list.getAttribute('role')).toBe('list');
+        expect(items(h.el)).toHaveLength(2);
+        const [oran, apple] = items(h.el);
+        expect(oran.querySelector('app-item-icon')).not.toBeNull();
+        expect(oran.querySelector('.held-count')!.textContent!.trim()).toBe('story.expeditions.held-count(5)');
+        expect(apple.querySelector('.held-count')!.textContent!.trim()).toBe('story.expeditions.held-count(1)');
+        // The icon art is decoration: never a broken image, never a name of its own.
+        for (const img of h.el.querySelectorAll('.held img')) expect(img.getAttribute('alt')).toBe('');
+        h.fixture.destroy();
+    });
+
+    it('names the strip for the run and reads each item as its name and count, hiding the visible count', () => {
+        const h = render([{ itemKey: 'oran_berry', count: 2 }, { itemKey: 'oran_berry', count: 1 }]);
+        expect(h.el.querySelector('.row .held')!.getAttribute('aria-label')).toBe(`story.expeditions.held(${h.el.querySelector('.name')!.firstChild!.textContent!.trim()})`);
+        const [oran] = items(h.el);
+        expect(oran.querySelector('.sr-only')!.textContent).toBe('story.expeditions.held-item(Oran Berry,3)');
+        expect(oran.querySelector('.held-count')!.getAttribute('aria-hidden')).toBe('true');
+        // Run money is never shown.
+        expect(h.el.textContent).not.toContain('900');
+        h.fixture.destroy();
+    });
+
+    it('shows no strip and no text for an empty bag', () => {
+        const h = render([]);
+        expect(h.el.querySelector('.held')).toBeNull();
+        expect(h.el.textContent).not.toContain('story.expeditions.held');
+        h.fixture.destroy();
+    });
+
+    it('draws the "?" glyph for an item with no icon, and for one whose icon failed to load', () => {
+        const h = render([{ itemKey: 'not_a_real_item', count: 4 }, { itemKey: 'oran_berry', count: 1 }]);
+        const [unknown, oran] = items(h.el);
+        expect(unknown.querySelector('app-item-icon')).toBeNull();
+        expect(unknown.querySelector('.glyph')!.getAttribute('aria-hidden')).toBe('true');
+        expect(unknown.querySelector('.sr-only')!.textContent).toBe('story.expeditions.held-item(not_a_real_item,4)');
+        oran.querySelector('img')!.dispatchEvent(new Event('error'));
+        h.fixture.detectChanges();
+        expect(items(h.el)[1].querySelector('app-item-icon')).toBeNull();
+        expect(items(h.el)[1].querySelector('.glyph')).not.toBeNull();
+        expect(h.el.querySelector('.held img')).toBeNull();
         h.fixture.destroy();
     });
 });

@@ -36,7 +36,8 @@ interface StoredSettings {
  * Two switches sit over the sliders and never move them (owner, 2026-12-06):
  *
  * - `muted`, the quick mute (`INPUT_ACTIONS.AUDIO_MUTE`, Ctrl+M or Cmd+M by
- *   default, `MuteShortcutComponent`). It persists, like the sliders, and
+ *   default, `MuteShortcutComponent`). It persists, like the sliders, it
+ *   reaches every open tab of the game (`start()`, owner 2026-12-09), and
  *   the HUD dock shows a speaker button for as long as it is on.
  * - `muteInBackground`, off by default: while it is on, the game is silent
  *   whenever the page is hidden (another tab, a minimized window). The page
@@ -83,20 +84,9 @@ export class AudioSettingsService {
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) {
-                const stored = JSON.parse(raw) as Partial<StoredSettings>;
-                if (typeof stored.music === 'number') this._music.set(clamp01(stored.music));
-                if (typeof stored.sfx === 'number') this._sfx.set(clamp01(stored.sfx));
-                if (typeof stored.muted === 'boolean') this._muted.set(stored.muted);
-                if (typeof stored.muteInBackground === 'boolean') this._muteInBackground.set(stored.muteInBackground);
-                if ((stored.v ?? 1) >= SETTINGS_VERSION) {
-                    if (typeof stored.master === 'number') {
-                        this._master.set(clamp01(stored.master));
-                    }
-                } else {
-                    // v1 → v2: re-baseline master to the new 30% default
-                    this.persist();
-                }
+            if (raw && !this.apply(raw)) {
+                // v1 → v2: re-baseline master to the new 30% default
+                this.persist();
             }
         } catch {
             /* corrupted storage — keep defaults */
@@ -104,7 +94,33 @@ export class AudioSettingsService {
     }
 
     /**
-     * Follow the page's visibility, for `muteInBackground`.
+     * Take a stored record (this tab's at boot, another tab's after) into the
+     * signals. Returns false for a record from before v2, whose master is
+     * left at the default rather than read. Throws on a record that is not
+     * JSON; a field of the wrong type is skipped.
+     */
+    private apply(raw: string): boolean {
+        const stored = JSON.parse(raw) as Partial<StoredSettings> | null;
+        if (!stored || typeof stored !== 'object') return true;
+        if (typeof stored.music === 'number') this._music.set(clamp01(stored.music));
+        if (typeof stored.sfx === 'number') this._sfx.set(clamp01(stored.sfx));
+        if (typeof stored.muted === 'boolean') this._muted.set(stored.muted);
+        if (typeof stored.muteInBackground === 'boolean') this._muteInBackground.set(stored.muteInBackground);
+        if ((stored.v ?? 1) < SETTINGS_VERSION) return false;
+        if (typeof stored.master === 'number') this._master.set(clamp01(stored.master));
+        return true;
+    }
+
+    /**
+     * Follow the page's visibility, for `muteInBackground`, and the other
+     * open tabs of the game (owner 2026-12-09: the quick mute has to mute
+     * them too). Every tab keeps these settings in the one localStorage
+     * record, and the browser fires `storage` in every OTHER tab of the
+     * origin when one writes it, so a tab that hears it takes the record as
+     * its own: the mute, the background switch and the sliders. Taking the
+     * sliders too is what keeps a later write from this tab (its own mute,
+     * say) from putting back the levels another tab just moved. A record
+     * taken this way is not written back, so two tabs never echo.
      * `provideAudioSettings()` calls it at boot; a second call is a no-op.
      */
     start(): void {
@@ -114,7 +130,21 @@ export class AudioSettingsService {
         const read = () => this._pageHidden.set(doc.visibilityState === 'hidden');
         read();
         doc.addEventListener('visibilitychange', read);
-        this.destroyRef.onDestroy(() => doc.removeEventListener('visibilitychange', read));
+        const view = doc.defaultView;
+        const sync = (event: StorageEvent) => {
+            // A null key is another tab's localStorage.clear(): nothing to take.
+            if (event.key !== STORAGE_KEY || event.newValue === null) return;
+            try {
+                this.apply(event.newValue);
+            } catch {
+                /* another tab wrote something unreadable: keep ours */
+            }
+        };
+        view?.addEventListener('storage', sync);
+        this.destroyRef.onDestroy(() => {
+            doc.removeEventListener('visibilitychange', read);
+            view?.removeEventListener('storage', sync);
+        });
     }
 
     setMuted(muted: boolean): void {

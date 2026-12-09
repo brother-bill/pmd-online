@@ -78,6 +78,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Present', 'melee', 'Present'],
     ['Natural Gift', 'melee', 'Natural_Gift'],
     ['Hidden Power', 'projectile', 'Hidden_Power'],
+    ['Weather Ball', 'projectile', 'Weather_Ball'],
     ['Beat Up', 'status', 'Beat_Up'],
     ['Fling', 'status', 'Knock_Off'],
     ['Metal Burst', 'projectile', 'Metal_Burst'],

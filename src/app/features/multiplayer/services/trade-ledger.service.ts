@@ -130,12 +130,15 @@ export class TradeLedgerService {
      * `escrowed`. A removal the bag refuses (the stack was eaten or sold
      * since Ready) puts back what was already taken and leaves the row
      * `refunded`.
+     *
+     * A partner row under the same id (two tabs of one save, see `commit`)
+     * is refused and left exactly as it is.
      */
     escrow(draft: RequesterLedgerDraft): Promise<'escrowed' | 'escrowRefused'> {
         return this.serial(async () => {
             // A repeated command finds its own row and answers from it.
             const row = (await this.get(draft.id)) ?? (await this.insert({ ...draft, phase: 'escrowing' }));
-            if (row.role !== 'requester') throw new Error(`trade ${draft.id}: already a partner row`);
+            if (row.role !== 'requester') return 'escrowRefused';
             const result = row.phase === 'escrowing'
                 ? await this.finishEscrow(row, Date.now())
                 : row.phase === 'refunded' ? 'escrowRefused' : 'escrowed';
@@ -149,11 +152,23 @@ export class TradeLedgerService {
      * bag, credit `in` under `trade:<id>:<itemId>`, then mark it `committed`.
      * A refused removal puts back what was taken and leaves the row `void`,
      * which the machine answers every later `give` with.
+     *
+     * A requester row under the same id is the OTHER side of this very
+     * trade, in this same save: two tabs of one browser traded with each
+     * other, and they share one IndexedDB (Sentry PMD-ONLINE-AV). Trade ids
+     * are 128 random bits and the ledger is local-only, so nothing else
+     * puts both roles of one id here. Committing would take this side from
+     * the bag the escrow just took the other side from and pay both sides'
+     * grants into it, so the commit is refused WITHOUT touching that row:
+     * the machine answers `void`, and the requester's own refund brings its
+     * side back. The machine already refuses such a trade before anything
+     * moves (`isSameInstall` in `trade-machine.ts`); this covers a tab on a
+     * build from before that.
      */
     commit(draft: PartnerLedgerDraft, opts: TradeGrantOptions = {}): Promise<'committed' | 'commitRefused'> {
         return this.serial(async () => {
             const row = (await this.get(draft.id)) ?? (await this.insert({ ...draft, phase: 'committing' }));
-            if (row.role !== 'partner') throw new Error(`trade ${draft.id}: already a requester row`);
+            if (row.role !== 'partner') return 'commitRefused';
             const result = row.phase === 'committing'
                 ? await this.finishCommit(row, Date.now(), opts)
                 : row.phase === 'void' ? 'commitRefused' : 'committed';

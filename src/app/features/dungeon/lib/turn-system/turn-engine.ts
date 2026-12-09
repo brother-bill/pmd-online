@@ -11,7 +11,7 @@ import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
-import { trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
+import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
@@ -229,7 +229,7 @@ export interface DebugDefeatOptions {
 /** A bound on `debugDefeatAllEnemies`' rounds: a fight that keeps standing someone up must still end. */
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
 
-const STRUGGLE_POWER = 1;
+export const STRUGGLE_POWER = 1;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
 
@@ -1138,6 +1138,10 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async resolveShopCheckout(): Promise<void> {
         this.recordShopCheckoutBoundary('checkout-enter');
+        if (this.store.unpaidItems().length === 0) return;
+        // The wallet as the save holds it now, so the sheet counts what the
+        // ground menu's purse shows (`rereadWallet`).
+        await this.store.rereadWallet();
         const sheet = checkoutSheet(this.store);
         if (sheet.lines.length === 0) return;
         const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
@@ -2112,6 +2116,15 @@ export class TurnEngine implements TurnEngineContext {
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
             await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
+        } else if (action.moveName === undefined) {
+            // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
+            // typeless, free, and never a move, so it spends no PP and sets
+            // no weather. It is announced with no move name, which a puppet
+            // replays as the regular attack.
+            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+            }));
+            animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
@@ -4056,7 +4069,9 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
         const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
-        if (chain.length <= 1) {
+        // A partner that must Struggle swings once: the chain is of moves,
+        // and an Encore holding a dry lock lets none of them be cast.
+        if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
             await this.performEntityAttack(entity, action);
             return;
         }
@@ -4083,6 +4098,10 @@ export class TurnEngine implements TurnEngineContext {
         entity: DungeonEntity,
         decided: EntityAction,
     ): Promise<void> {
+        if (this.partnerMustStruggle(entity, decided)) {
+            await this.performPartnerStruggle(entity, decided);
+            return;
+        }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
@@ -4094,6 +4113,50 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+    }
+
+    /**
+     * Does this partner have to Struggle (#6037)? The leader's rule
+     * (`mustStruggle`: every slot at 0 PP, or an Encore lock with none),
+     * asked only of the player's own AI partners, and whatever the AI
+     * decided: a dry partner no longer fights on with a free regular attack.
+     *
+     * Never for a body with no tracked slots (an escort, a decoy, a peer's
+     * mirror), for which `hasAnyUsableMove` is false without meaning "empty";
+     * never for a two-turn release (`mustStruggle` already frees it); and
+     * never for a partner whose every move the player switched off
+     * (`ally-move-switch.ts`), whose regular attack is a choice, not a
+     * penalty. Draws no RNG, so a party that never runs dry replays as
+     * before.
+     */
+    private partnerMustStruggle(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.type !== 'attack') return false;
+        if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return false;
+        if (entity.isRemotePeer || entity.isDecoy) return false;
+        const slots = this.ppTracker.getMoveSlotsForEntity(entity.id);
+        if (!slots || slots.length === 0) return false;
+        if (!this.mustStruggle(entity, action)) return false;
+        return !slots.every(slot => this.switchedOffFor(entity, slot.name));
+    }
+
+    /**
+     * A partner's Struggle, as the leader's branch runs it: the log line,
+     * the swing (the regular attack's, since no move of its own is cast),
+     * Struggle's fixed damage and recoil, no PP, and full EXP for what it
+     * hurt (Struggle is a move for EXP, owner 2026-12-07).
+     */
+    private async performPartnerStruggle(entity: DungeonEntity, action: EntityAction): Promise<void> {
+        const swing: EntityAction = { ...action, moveName: undefined };
+        const animDone = entity.executeAction(swing, this);
+        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+        this.addMessage('dungeon.log.move.struggle', { name: who(entity) });
+        const results = this.applyStruggleDamage(entity, action);
+        this.markMixedDamage(results);
+        await this.tracked('defeat', this.handleDefeatedEntities(results, entity));
+        await this.awaitAnimation(animDone, 'entity-attack');
     }
 
     /**
@@ -4878,9 +4941,20 @@ export class TurnEngine implements TurnEngineContext {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
     }
 
-    /** A revealed trap occupies this tile — partners route around it by default. */
+    /**
+     * A hazard occupies this tile: a trap, not a boon tile (`trapIsHazard`,
+     * so a Wonder Tile answers false). Drives Trap Avoider, trailing and
+     * coasting; `hasTrapAt` still decides whether a step fires the tile.
+     */
+    hasTrapHazardAt(pos: GridPosition): boolean {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        return !!trap && trapIsHazard(trap.trapType);
+    }
+
+    /** A revealed hazard occupies this tile (never a Wonder Tile): partners route around it by default. */
     hasRevealedTrapAt(pos: GridPosition): boolean {
-        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap?.revealed;
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        return !!trap?.revealed && trapIsHazard(trap.trapType);
     }
 
     /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
@@ -5799,6 +5873,21 @@ export class TurnEngine implements TurnEngineContext {
             throw new Error('Experience yield level must be an integer from 1 to 100');
         }
         this.experienceYieldLevel = level;
+    }
+
+    /**
+     * The share of EoS's award this floor's kills pay
+     * (`dungeonExpLadderScale` of the run's dungeon, through
+     * `DungeonRunService.expLadderScale`). Unset is the main quest's,
+     * `BALANCE.eosExpLadderScale`.
+     */
+    private experienceLadderScale?: number;
+
+    setExperienceLadderScale(scale: number | undefined): void {
+        if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) {
+            throw new Error('Experience ladder scale must be a positive number');
+        }
+        this.experienceLadderScale = scale;
     }
     /** No-belly mode (the Marowak Dojo). Off by default. */
     private bellyDisabled = false;
@@ -6846,7 +6935,9 @@ export class TurnEngine implements TurnEngineContext {
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
-        const resolvedMove = moveName ?? enemy.moves[0] ?? 'Tackle';
+        // No move named is the regular attack: the host's wild draw swings it
+        // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
+        const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -6875,7 +6966,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
-        this.checkWeatherMove(resolvedMove);
+        if (moveName !== undefined) this.checkWeatherMove(moveName);
         await this.awaitAnimation(animDone, 'puppet-enemy-attack');
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
@@ -7973,6 +8064,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Re-read the minimap's markers from the floor state now. The leader's
+     * step does this on its own; an item change that is not a step (a
+     * teammate's drop or claim, a joiner's ledger, a pickup from the ground
+     * menu) calls this, or the map would show the old floor until the next
+     * step.
+     */
+    refreshMinimap(): void {
+        this.syncMinimapPois();
+    }
+
+    /**
      * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
      * per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
@@ -8503,6 +8605,7 @@ export class TurnEngine implements TurnEngineContext {
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             breaksInto: (entity, pos) => this.breaksInto(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
+            hasTrapHazardAt: pos => this.hasTrapHazardAt(pos),
             hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
@@ -9056,6 +9159,7 @@ export class TurnEngine implements TurnEngineContext {
                 defeated.speciesName,
                 this.experienceYieldLevel ?? defeated.level,
                 member.stats.xp ?? xpForLevel(member.stats.level),
+                this.experienceLadderScale,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.

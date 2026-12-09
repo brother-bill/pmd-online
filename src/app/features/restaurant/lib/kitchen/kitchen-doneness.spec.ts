@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { KitchenItem, KitchenState } from './kitchen-machine';
-import { gridOf, initKitchen, isCooked, stepKitchen, vesselBand, vesselStage, vesselTimer } from './kitchen-machine';
+import { gridOf, initKitchen, isCooked, platedBand, stepKitchen, vesselBand, vesselStage, vesselTimer } from './kitchen-machine';
 import { parseKitchenState } from './kitchen-parse';
 import type { TickInput } from './kitchen-protocol';
 import { donenessBand, donenessMiss, donenessTicks, timedDishIn } from './kitchen-recipes';
@@ -22,6 +22,8 @@ import { donenessBand, donenessMiss, donenessTicks, timedDishIn } from './kitche
  * let people cook using the stove immediately") a timed dish cooks straight
  * on the stove: the raw steak sits on it (`cell.holds`), its own `progress`
  * and `burnt` the cook clock, and a plate pressed on it takes it in its band.
+ * Since #6134 (owner, reversing #4264's "only onto a plate") empty hands lift
+ * it cooked, as that same dish in its band, to plate on a counter or at the rack.
  *
  * Diner coordinates (x, y): stoves (7,1) and (8,1) — a pot and a pan as
  * authored, both bare on a steak-only menu; (9,1) is the second stove's slot
@@ -183,7 +185,11 @@ describe('a steak cooks by time on the heat: three bands, then it burns', () => 
         expect(s.chefs[0].held).toBe(plate);
     });
 
-    it('cannot be lifted by empty hands, raw or cooked — only burnt, for the bin', () => {
+    // #6134 (owner, 2026-12-09) reverses #4264 item 3's "comes off only onto
+    // a plate": empty hands lift cooked griddle food as the cooked dish, in
+    // its band, exactly the dish a plate pressed on it takes. Raw and
+    // cooking food still refuses; burnt food still lifts as it is, for the bin.
+    it('refuses empty hands raw or cooking, lifts the cooked dish in its band, and lifts burnt food as it is for the bin', () => {
         let s = steakOn(kitchen());
         const steak = panAt(s, 8).id;
         s = run(s, 5);
@@ -191,28 +197,56 @@ describe('a steak cooks by time on the heat: three bands, then it burns', () => 
         expect(s.chefs[0].bonk).toBe(1);
         expect(s.chefs[0].held).toBe(-1);
         expect(panAt(s, 8).id).toBe(steak);
-        s = run(s, bands[1] - panAt(s, 8).progress);
+        // The last tick before rare: still cooking, still refused.
+        s = run(s, bands[0] - 1 - panAt(s, 8).progress);
         s = stepKitchen(s, [ia(8, 1)]);
         expect(s.chefs[0].bonk).toBe(2);
         expect(panAt(s, 8).id).toBe(steak);
-        s = run(s, burn);
-        expect(panAt(s, 8).burnt).toBe(true);
-        // A plate will not take it burnt; empty hands lift it.
-        const plate = give(s, { kind: 'plate', contents: [], progress: 0 });
+        // Medium: the cooked dish comes off into empty hands, and the stove is bare.
+        s = run(s, bands[1] - panAt(s, 8).progress);
         s = stepKitchen(s, [ia(8, 1)]);
-        expect(s.chefs[0].bonk).toBe(3);
-        s.chefs[0].held = -1;
-        delete s.items[plate];
-        s = stepKitchen(s, [ia(8, 1)]);
-        expect(s.chefs[0].held).toBe(steak);
+        expect(s.chefs[0].bonk).toBe(2);
+        const mix = s.items[s.chefs[0].held];
+        expect(mix).toMatchObject({ kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 });
+        expect(s.items[steak]).toMatchObject({ kind: 'ing', itemId: 'steak', progress: 0 });
         expect(panAt(s, 8)).toBeUndefined();
+
+        // Burnt: a plate will not take it; empty hands lift it as it is.
+        let b = run(steakOn(kitchen()), burn);
+        const burnt = panAt(b, 8).id;
+        expect(panAt(b, 8).burnt).toBe(true);
+        const plate = give(b, { kind: 'plate', contents: [], progress: 0 });
+        b = stepKitchen(b, [ia(8, 1)]);
+        expect(b.chefs[0].bonk).toBe(1);
+        b.chefs[0].held = -1;
+        delete b.items[plate];
+        b = stepKitchen(b, [ia(8, 1)]);
+        expect(b.chefs[0].held).toBe(burnt);
+        expect(b.items[burnt]).toMatchObject({ kind: 'ing', burnt: true });
+        expect(panAt(b, 8)).toBeUndefined();
         // Nor does it go back on: burnt food is the bin's.
-        s = stepKitchen(s, [ia(8, 1)]);
-        expect(s.chefs[0].bonk).toBe(4);
-        stand(s, 21, 3);
-        s = stepKitchen(s, [ia(22, 3)]);
-        expect(s.chefs[0].held).toBe(-1);
-        expect(s.items[steak]).toBeUndefined();
+        b = stepKitchen(b, [ia(8, 1)]);
+        expect(b.chefs[0].bonk).toBe(2);
+        stand(b, 21, 3);
+        b = stepKitchen(b, [ia(22, 3)]);
+        expect(b.chefs[0].held).toBe(-1);
+        expect(b.items[burnt]).toBeUndefined();
+    });
+
+    it.each([0, 1, 2])('lifted in band %i, it is the same dish a plate pressed on the stove takes', band => {
+        let lifted = steakOn(kitchen());
+        lifted = run(lifted, bands[band] - panAt(lifted, 8).progress);
+        let plated = structuredClone(lifted);
+        lifted = stepKitchen(lifted, [ia(8, 1)]);
+        const plate = give(plated, { kind: 'plate', contents: [], progress: 0 });
+        plated = stepKitchen(plated, [ia(8, 1)]);
+        const fromHands = lifted.items[lifted.chefs[0].held];
+        const fromPlate = plated.items[plated.items[plate].contents![0]];
+        expect(fromHands).toMatchObject({ kind: 'mix', vessel: 'pan', done: band });
+        const { id: _a, ...a } = fromHands;
+        const { id: _b, ...b } = fromPlate;
+        expect(a).toEqual(b);
+        expect(lifted.items[fromHands.contents![0]]).toEqual(plated.items[fromPlate.contents![0]]);
     });
 
     it('band() reads the boundaries as starts', () => {
@@ -381,3 +415,140 @@ describe('pans stay for the pan dishes that are not timed', () => {
     });
 });
 
+
+/**
+ * #6134 (owner, 2026-12-09): a cooked dish lifted off the griddle by empty
+ * hands is plated on a counter or pass (either one in hand) or at the plate
+ * rack, keeping its band all the way to the ticket. Everywhere else refuses
+ * it but the bin. Counter (11,1), board (13,1).
+ */
+describe('a cooked dish lifted off the stove', () => {
+    const bands = STEAK.bandSeconds.map(ticks);
+
+    /** A steak cooked straight on (8,1) to `band`, lifted by empty hands. */
+    function lifted(band: number, s: KitchenState = kitchen()): KitchenState {
+        s = steakOn(s);
+        s = run(s, bands[band] - panAt(s, 8).progress);
+        s = stepKitchen(s, [ia(8, 1)]);
+        expect(s.items[s.chefs[0].held]).toMatchObject({ kind: 'mix', done: band });
+        return s;
+    }
+
+    function cell(s: KitchenState, x: number, y: number) {
+        return s.cells[gridOf(s).stationAt[at(x, y)]];
+    }
+
+    /** Serve the held plate at (3,7) to a ticket for `band`: it must land exact. */
+    function serveExact(s: KitchenState, band: number): void {
+        const plate = s.items[s.chefs[0].held];
+        expect(plate.kind).toBe('plate');
+        expect(platedBand(s, plate)).toBe(band);
+        ordered(s, [{ dish: 'steak', done: band === 0 ? 1 : 0 }, { dish: 'steak', done: band }]);
+        stand(s, 3, 6);
+        s = stepKitchen(s, [ia(3, 7)]);
+        expect(s.chefs[0].held).toBe(-1);
+        expect(s.orders.find(o => o.served)).toMatchObject({ done: band, miss: 0 });
+    }
+
+    it.each([0, 1, 2])('band %i: onto a plate on a counter, then served at that band', band => {
+        let s = kitchen();
+        stand(s, 11, 2);
+        const plate = give(s, { kind: 'plate', contents: [], progress: 0 });
+        s = stepKitchen(s, [ia(11, 1)]);
+        s = lifted(band, s);
+        const mix = s.chefs[0].held;
+        stand(s, 11, 2);
+        s = stepKitchen(s, [ia(11, 1)]);
+        expect(s.chefs[0].held).toBe(-1);
+        expect(s.items[plate].contents).toEqual([mix]);
+        expect(cell(s, 11, 1).holds).toEqual([plate]);
+        s = stepKitchen(s, [ia(11, 1)]);
+        expect(s.chefs[0].held).toBe(plate);
+        serveExact(s, band);
+    });
+
+    it.each([0, 1, 2])('band %i: set down on a counter, a plate in hand takes it, then served at that band', band => {
+        let s = lifted(band);
+        const mix = s.chefs[0].held;
+        stand(s, 11, 2);
+        s = stepKitchen(s, [ia(11, 1)]);
+        expect(s.chefs[0].held).toBe(-1);
+        expect(cell(s, 11, 1).holds).toEqual([mix]);
+        const plate = give(s, { kind: 'plate', contents: [], progress: 0 });
+        s = stepKitchen(s, [ia(11, 1)]);
+        expect(s.chefs[0].held).toBe(plate);
+        expect(s.items[plate].contents).toEqual([mix]);
+        expect(cell(s, 11, 1).holds).toEqual([]);
+        serveExact(s, band);
+    });
+
+    it.each([0, 1, 2])('band %i: at the rack, onto a new plate from it, then served at that band', band => {
+        let s = lifted(band);
+        const mix = s.chefs[0].held;
+        const rack = cell(s, 22, 2);
+        const plates = rack.count;
+        expect(plates).toBeGreaterThan(0);
+        stand(s, 21, 2);
+        s = stepKitchen(s, [ia(22, 2)]);
+        expect(cell(s, 22, 2).count).toBe(plates - 1);
+        expect(s.items[s.chefs[0].held]).toMatchObject({ kind: 'plate', contents: [mix] });
+        serveExact(s, band);
+    });
+
+    it('the rack refuses it with no plates left, or when no dish on the menu plates it', () => {
+        let s = lifted(1);
+        const mix = s.chefs[0].held;
+        stand(s, 21, 2);
+        cell(s, 22, 2).count = 0;
+        s = stepKitchen(s, [ia(22, 2)]);
+        expect(s.chefs[0].bonk).toBe(1);
+        expect(s.chefs[0].held).toBe(mix);
+        cell(s, 22, 2).count = 3;
+        s.menu = ['apple_slices'];
+        s = stepKitchen(s, [ia(22, 2)]);
+        expect(s.chefs[0].bonk).toBe(2);
+        expect(s.chefs[0].held).toBe(mix);
+        expect(cell(s, 22, 2).count).toBe(3);
+    });
+
+    it('refuses to go on a stove, a board, into a pot or a pan, or to a table; the bin takes it', () => {
+        // A bare stove wants raw food, and the stove it came off is bare now.
+        let s = lifted(2);
+        const mix = s.chefs[0].held;
+        const steak = s.items[mix].contents![0];
+        s = stepKitchen(s, [ia(8, 1)]);
+        s = stepKitchen(s, [ia(7, 1)]);
+        expect(s.chefs[0].bonk).toBe(2);
+        expect([panAt(s, 7), panAt(s, 8)]).toEqual([undefined, undefined]);
+        // The board takes only an ingredient.
+        stand(s, 13, 2);
+        s = stepKitchen(s, [ia(13, 1)]);
+        expect(s.chefs[0].bonk).toBe(3);
+        expect(cell(s, 13, 1).holds).toEqual([]);
+        // A table wants a plate, even from a group waiting on a steak.
+        ordered(s, [{ dish: 'steak', done: 2 }]);
+        stand(s, 3, 6);
+        s = stepKitchen(s, [ia(3, 7)]);
+        expect(s.chefs[0].bonk).toBe(4);
+        expect(s.orders[0].served).toBe(false);
+        expect(s.chefs[0].held).toBe(mix);
+        // The bin destroys it, steak and all.
+        stand(s, 21, 3);
+        s = stepKitchen(s, [ia(22, 3)]);
+        expect(s.chefs[0].held).toBe(-1);
+        expect([s.items[mix], s.items[steak]]).toEqual([undefined, undefined]);
+
+        // A pot and a pan (the stew day's) will not take it either.
+        let v = kitchen(['steak', 'oran_stew']);
+        stand(v, 8, 2);
+        const held = give(v, steakPlate(v, 1));
+        const dish = v.items[held].contents![0];
+        delete v.items[held];
+        v.chefs[0].held = dish;
+        v = stepKitchen(v, [ia(7, 1)]);
+        v = stepKitchen(v, [ia(8, 1)]);
+        expect(v.chefs[0].bonk).toBe(2);
+        expect(v.chefs[0].held).toBe(dish);
+        expect([panAt(v, 7).contents, panAt(v, 8).contents]).toEqual([[], []]);
+    });
+});
