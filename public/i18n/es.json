@@ -7874,68 +7874,7 @@
             }
         },
         "wiki": {
-            "comments": {
-                "title": "Comentarios",
-                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta.",
-                "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
-                "loading": "Cargando comentarios…",
-                "loadMore": "Cargar más comentarios",
-                "moreReplies": "Cargar más respuestas",
-                "unreachable": "No se han podido cargar los comentarios.",
-                "retry": "Reintentar",
-                "signIn": "Inicia sesión para comentar",
-                "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
-                "posted": "Comentario publicado.",
-                "replyPosted": "Respuesta publicada.",
-                "edited": "Comentario actualizado.",
-                "removed": "Comentario eliminado.",
-                "reply": "Responder",
-                "replyLabel": "Tu respuesta",
-                "replyPost": "Publicar respuesta",
-                "inReplyTo": "en respuesta a {{name}}",
-                "showReplies": "Ver respuestas ({{count}})",
-                "hideReplies": "Ocultar respuestas ({{count}})",
-                "edit": "Editar",
-                "editLabel": "Edita tu comentario",
-                "editedFlag": "editado",
-                "save": "Guardar cambios",
-                "cancel": "Cancelar",
-                "delete": "Eliminar",
-                "deleteConfirm": "¿Eliminar este comentario? Sus respuestas se quedan.",
-                "deleteYes": "Sí, eliminarlo",
-                "compose": {
-                    "label": "Añadir un comentario",
-                    "placeholder": "Un consejo, una corrección o una pregunta.",
-                    "post": "Publicar comentario",
-                    "posting": "Publicando…",
-                    "counter": "{{count}} de {{max}} caracteres",
-                    "tooLong": "Te pasas por {{over}} caracteres."
-                },
-                "error": {
-                    "cap": "Has llegado al límite de {{max}} comentarios. Gracias por todos y cada uno de ellos.",
-                    "throttled": "Son muchos comentarios en poco tiempo. Inténtalo de nuevo dentro de un rato.",
-                    "signedOut": "Tu sesión ha caducado. Vuelve a iniciar sesión para publicar.",
-                    "gone": "Ese comentario ya no está aquí.",
-                    "notYours": "Ese comentario no es tuyo.",
-                    "parentDeleted": "El comentario al que respondes se ha eliminado.",
-                    "alreadyDeleted": "Ese comentario ya se había eliminado.",
-                    "html": "Los comentarios son texto sin formato. Quita las etiquetas HTML, por favor.",
-                    "empty": "Escribe algo primero.",
-                    "tooLong": "Ese comentario es demasiado largo.",
-                    "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
-                    "offline": "No ha llegado al servidor, así que no se ha publicado nada.",
-                    "patchNotFound": "No se ha encontrado ese parche. Elige otro, o Todos los parches."
-                },
-                "emptyPatch": "No se publicaron comentarios durante este parche.",
-                "postedElsewhere": "Comentario publicado. Aparece en el parche más reciente.",
-                "versionLabel": "Versión del juego",
-                "filter": {
-                    "label": "Parche",
-                    "all": "Todos los parches"
-                }
-            },
             "votes": {
-                "commentGroup": "Votos del comentario de {{name}}",
                 "noteGroup": "Votos de la nota del parche {{title}}",
                 "up": "Me gusta: {{count}}",
                 "down": "No me gusta: {{count}}",
@@ -7952,7 +7891,14 @@
                 }
             },
             "discussion": {
-                "title": "Comentarios y notas del parche"
+                "title": "Conversación y notas del parche"
+            },
+            "discord": {
+                "title": "Habla en Discord",
+                "intro": "Las preguntas, ideas y correcciones a esta guía son bienvenidas en el foro #feedback de {{server}}, el servidor de Discord del juego. ¿Encontraste un error? Publícalo allí en #bugs.",
+                "link": "Habla en Discord",
+                "notMember": "¿Aún no estás en el servidor?",
+                "join": "Únete a {{server}}"
             },
             "patchNotes": {
                 "title": "Notas del parche",

@@ -55,6 +55,19 @@ export const COMMUNITY_LINKS_CONFIG: CommunityLinks = {
     discordServerName: "Bill's server",
 };
 
+/**
+ * The #feedback forum on Bill's server, where the wiki sends its readers to
+ * talk about the game (owner, 2026-12-09: it replaced the wiki's own comment
+ * section). `https://discord.com/channels/<guild>/<channel>`: the guild is
+ * `guild_id` in the discord-bot's `servers/home.yaml` and the channel is
+ * `pmd-feedback` in `servers/home.lock.json`, the id the plan keeps for that
+ * forum (`community-links.config.spec.ts` compares both when the
+ * superproject is checked out). A reader not on the server is asked to join
+ * it first through `discordInvite`, since Discord opens a channel link only
+ * for a member.
+ */
+export const DISCORD_FEEDBACK_FORUM_URL = 'https://discord.com/channels/1093804400914481183/1574050585446060103';
+
 /** A token rather than a direct read, so a spec can supply other values (or none). */
 export const COMMUNITY_LINKS = new InjectionToken<CommunityLinks>('COMMUNITY_LINKS', {
     providedIn: 'root',

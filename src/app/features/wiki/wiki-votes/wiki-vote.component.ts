@@ -25,9 +25,8 @@ const COUNT_KEYS: Readonly<Record<WikiVoteValue, string>> = {
  * **Two toggles, or two counts.** With `canVote`, each thumb is a
  * `libGameBtn` toggle whose pressed state is `aria-pressed` (ngx-ui's
  * selected look, so no CSS of its own here) AND a glyph that fills, so the
- * state is never color alone. Without it (a guest, or the author's own
- * comment) the same counts are plain text with the same names, and there is
- * nothing to press.
+ * state is never color alone. Without it (a guest) the same counts are
+ * plain text with the same names, and there is nothing to press.
  *
  * **Server-authoritative.** A press sends the write and waits: the counts on
  * screen change only when the server's tally comes back, through
@@ -58,9 +57,9 @@ export class WikiVoteComponent {
     readonly target = input.required<WikiVoteTarget>();
     /** The target's tally, as the server last answered it. */
     readonly tally = input.required<WikiVoteTally>();
-    /** The group's accessible name: whose comment (or which note) these votes are on. */
+    /** The group's accessible name: which note these votes are on. */
     readonly label = input.required<string>();
-    /** False for a guest and for the author's own comment: counts, no buttons. */
+    /** False for a guest: counts, no buttons. */
     readonly canVote = input(false);
 
     /** The server's tally after a write landed. */

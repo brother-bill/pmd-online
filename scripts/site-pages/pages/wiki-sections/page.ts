@@ -25,8 +25,9 @@
  *   The `floor-generation` finder is the reader's own table of the floor
  *   generator's settings by dungeon level, drawn from the same rows
  *   (`features/wiki/lib/floor-generation.ts`) in English.
- * The reader's "Code sources" disclosure is left out. Comments and patch
- * notes stay on the SPA reader, which every page links to.
+ * The reader's "Code sources" disclosure is left out. Every page ends
+ * with where to talk about the game (the Discord #feedback forum, which
+ * replaced the wiki's comments on 2026-12-09) and a link to the patch notes.
  *
  * A summary outside the core's description length (70–160 characters) gets
  * an override in `DESCRIPTION_OVERRIDES`, pinned by `page.spec.ts`, rather
@@ -37,6 +38,12 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib/floor-state.ts';
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import {
+    COMMUNITY_LINKS_CONFIG,
+    DISCORD_FEEDBACK_FORUM_URL,
+    discordInviteToShow,
+} from '../../../../src/app/shared/config/community-links.config.ts';
+import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import type {
     WikiArt, WikiDiagram, WikiFigure, WikiGalleryFigure, WikiLink, WikiMore, WikiSection, WikiTable, WikiTimelapseFigure, WikiTopic,
@@ -142,7 +149,7 @@ export const READER_FIGURES: Readonly<Partial<Record<WikiFigure['kind'], string>
 };
 
 /** The ids the frame or this module already uses on every page. */
-const RESERVED_IDS = new Set(['main', 'comments-and-patch-notes']);
+const RESERVED_IDS = new Set(['main', 'discussion-and-patch-notes']);
 
 let enPack: Record<string, unknown> | undefined;
 
@@ -410,14 +417,18 @@ ${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
 `;
 }
 
-/**
- * The reader's discussion tab. Its fragment when the site may link to it;
- * today the core's linkable fragments are the sections only, so the reader
- * itself, where Comments and Patch notes head the page.
- */
-export function readerHref(site: SiteContext, fragment: 'comments' | 'patch-notes'): string {
-    const href = `${READER_PATH}#${fragment}`;
-    return site.has(href) ? href : READER_PATH;
+/** The server's invite, for a reader not on it yet: the build's own copy (the reader's fallback). */
+const DISCORD_INVITE = discordInviteToShow(COMMUNITY_LINKS_CONFIG);
+
+/** Every page's last section: the Discord #feedback forum, and the game's patch notes. */
+function renderDiscussion(section: WikiSection, site: SiteContext): Html {
+    return html`<section aria-labelledby="discussion-and-patch-notes">
+<h2 id="discussion-and-patch-notes">Discussion and patch notes</h2>
+<p>Questions, ideas and corrections to this guide are welcome in the <a href="${DISCORD_FEEDBACK_FORUM_URL}">#feedback forum on Discord</a>${
+        DISCORD_INVITE && html` (not on ${COMMUNITY_LINKS_CONFIG.discordServerName} yet? <a href="${DISCORD_INVITE}">Join it first</a>)`
+    }. What changed in each release is in the ${site.link(PATCH_NOTES_PATH, 'patch notes')}. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section on the in-game reader')}.</p>
+</section>
+`;
 }
 
 function body(section: WikiSection, index: number, site: SiteContext): Html {
@@ -431,11 +442,7 @@ ${section.inShort && html`<div class="site-in-short">
 ${section.inShort.map(line => html`<li>${line}</li>
 `)}</ul>
 </div>
-`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}<section aria-labelledby="comments-and-patch-notes">
-<h2 id="comments-and-patch-notes">Comments and patch notes</h2>
-<p>Player comments and the game's patch notes are on the in-game reader: <a href="${readerHref(site, 'comments')}">Comments</a> and <a href="${readerHref(site, 'patch-notes')}">Patch notes</a>. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section there')}.</p>
-</section>
-${(previous || next) && html`<nav aria-label="Wiki sections">
+`}${section.topics.map((topic, i) => renderTopic(topic, ids[i], site, section.id))}${renderDiscussion(section, site)}${(previous || next) && html`<nav aria-label="Wiki sections">
 <ul>
 ${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.title)}</li>
 `}${next && html`<li>Next: ${site.link(sectionPath(next.id), next.title)}</li>

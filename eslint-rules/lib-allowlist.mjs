@@ -20,14 +20,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/features/wiki/wiki-comments/wiki-comments.component.html': {
-            count: 4,
-            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
-        },
-        'src/app/features/wiki/wiki-discussion/wiki-discussion.component.html': {
-            count: 2,
-            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
-        },
         'src/app/features/wiki/wiki.component.html': {
             count: 1,
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
@@ -113,14 +105,6 @@ export const LIB_ALLOWLIST = {
         'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
-        'src/app/features/wiki/wiki-comments/wiki-comments.component.scss': {
-            count: 1,
-            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
-        },
-        'src/app/features/wiki/wiki-discussion/wiki-discussion.component.scss': {
-            count: 3,
-            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
         },
         'src/app/features/wiki/wiki.component.scss': {
             count: 2,

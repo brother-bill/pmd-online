@@ -24,7 +24,7 @@ interface RenderedNote {
 }
 
 /**
- * The wiki's Patch notes tab (owner, 2026-09-23): every published release of
+ * The wiki's Patch notes (owner, 2026-09-23): every published release of
  * the game, newest first, from the public mirror of its GitHub Releases.
  *
  * A note's body is the owner's markdown, verbatim and unsanitised by contract.
@@ -34,16 +34,14 @@ interface RenderedNote {
  * `[innerHTML]` binding would sanitise again on its own; asking explicitly
  * here is what makes the rendered string the thing a spec can inspect.
  *
- * Like the comments beside it, this is a plain web page outside the game's
+ * Like the rest of the wiki, this is a plain web page outside the game's
  * canvas: one ordered list of `article`s, each titled by an h3 under the
  * section's h2, native buttons, and one polite status line — no gamepad walk.
  *
- * **Votes** (#4263): each note carries the comments' `WikiVoteComponent`
- * under its meta line, a group named for the note's title, on
- * `{ kind: 'patch_note', tag }`. The rules are the comments' own (no
- * optimistic counts, a guest sees the counts as text, no `votes` draws
- * nothing), less one: nobody wrote a patch note here, so there is no "own"
- * case. A tally the server answers goes into the list on screen AND into the
+ * **Votes** (#4263): each note carries a `WikiVoteComponent` under its
+ * meta line, a group named for the note's title, on
+ * `{ kind: 'patch_note', tag }`: no optimistic counts, a guest sees the
+ * counts as text, and no `votes` draws nothing. A tally the server answers goes into the list on screen AND into the
  * service's kept first page, so the next visit draws today's count.
  */
 @Component({
@@ -86,16 +84,9 @@ export class WikiPatchNotesComponent {
         }));
     });
 
-    /**
-     * Settled = showing something that is not "Loading…": notes, the empty
-     * line or the unreachable line. The tab container holds the section's
-     * height until a panel it swaps to has settled (#4263).
-     */
-    readonly settled = computed(() => this.notes().length > 0 || !this.loading());
-
     constructor() {
-        // A first page already in hand (the discussion warmed it, or this
-        // panel was shown before) is drawn in the FIRST render: no "Loading…"
+        // A first page already in hand (the discussion warmed it, or the
+        // notes were drawn before) is drawn in the FIRST render: no "Loading…"
         // frame and no read. Otherwise read it.
         const head = this.patchNotes.firstPageInHand();
         if (head) this.show(head);
@@ -103,7 +94,7 @@ export class WikiPatchNotesComponent {
 
         // Signing in or out on the page changes every note's `mine` (a
         // guest's is always null), so the list is read again for the new
-        // viewer, as the comments beside it are. The service keeps its first
+        // viewer. The service keeps its first
         // page per viewer, so this is a real read. First run skipped: the
         // lines above already drew page one.
         let wasSignedIn = this.signedIn();
