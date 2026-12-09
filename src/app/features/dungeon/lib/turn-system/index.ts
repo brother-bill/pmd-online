@@ -45,7 +45,7 @@ export {
 } from './remote-peer-entity';
 export type { PeerMirrorPresence } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
-export { EnemySpawner, captureEnemyCarry } from './enemy-spawner';
+export { EnemySpawner, captureEnemyCarry, spawnMovesetFor } from './enemy-spawner';
 export type { SpawnOptions, EnemyCarry } from './enemy-spawner';
 export { DungeonTurnStore } from './dungeon-turn.store';
 export type {

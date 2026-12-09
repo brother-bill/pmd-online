@@ -2116,6 +2116,15 @@ export class TurnEngine implements TurnEngineContext {
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
             await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
+        } else if (action.moveName === undefined) {
+            // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
+            // typeless, free, and never a move, so it spends no PP and sets
+            // no weather. It is announced with no move name, which a puppet
+            // replays as the regular attack.
+            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+            }));
+            animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
@@ -6926,7 +6935,9 @@ export class TurnEngine implements TurnEngineContext {
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
-        const resolvedMove = moveName ?? enemy.moves[0] ?? 'Tackle';
+        // No move named is the regular attack: the host's wild draw swings it
+        // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
+        const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -6955,7 +6966,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
-        this.checkWeatherMove(resolvedMove);
+        if (moveName !== undefined) this.checkWeatherMove(moveName);
         await this.awaitAnimation(animDone, 'puppet-enemy-attack');
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
