@@ -1540,11 +1540,20 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: 'story.settings.controls.ref.mapWalk.gamepad',
         touch: 'story.settings.controls.ref.mapWalk.touch',
     },
+    // The two quick wheels (#6105, owner 2026-12-09): LT (Q, the L pill)
+    // fans out the moves, RT (the R pill) the eight quick slots, and the
+    // keyboard presses a slot straight away with Shift+1-8.
     {
         label: 'story.settings.controls.ref.quickMoves.label',
         keyboard: 'story.settings.controls.ref.quickMoves.keyboard',
         gamepad: 'story.settings.controls.ref.quickMoves.gamepad',
         touch: 'story.settings.controls.ref.quickMoves.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.quickItems.label',
+        keyboard: 'story.settings.controls.ref.quickItems.keyboard',
+        gamepad: 'story.settings.controls.ref.quickItems.gamepad',
+        touch: 'story.settings.controls.ref.quickItems.touch',
     },
     {
         label: 'story.settings.controls.ref.menu.label',
