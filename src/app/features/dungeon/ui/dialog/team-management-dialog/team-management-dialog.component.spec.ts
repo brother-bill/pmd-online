@@ -3,7 +3,7 @@ import { habitatOf } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -235,6 +235,8 @@ describe('team & guild register — the party as the first cells of one box of i
 
     /** The Feed panel's service, recorded: its rules are `gummi-feed.service`'s own spec. */
     let gummiFeed: { gainFor: (member: PmdRosterEntry, itemId: string) => number; feed: ReturnType<typeof vi.fn> };
+    /** The roster the save stub reads and writes, for specs that rearrange one Pokémon. */
+    let team: PmdRosterEntry[];
     /** What api-time says about Minecraft travel when the travel tab opens. */
     let minecraftList: ReturnType<typeof vi.fn<() => Promise<MinecraftListState>>>;
 
@@ -244,6 +246,7 @@ describe('team & guild register — the party as the first cells of one box of i
         release.mockClear();
         media = new FakeMediaMatcher();
         const entries = roster();
+        team = entries;
         const entry = (id: string) => entries.find(e => e.id === id)!;
         // The settings bag the Town look is kept in, written through below.
         const settings: Record<string, string | number | boolean> = {};
@@ -305,6 +308,12 @@ describe('team & guild register — the party as the first cells of one box of i
             setFavorite: vi.fn((id: string, favorite: boolean) => {
                 if (favorite) entry(id).favorite = true;
                 else delete entry(id).favorite;
+                return Promise.resolve(true);
+            }),
+            // Writes through, as the real one does: the suffix, or no key at all.
+            setForme: vi.fn((id: string, forme: string | null) => {
+                if (forme) entry(id).forme = forme;
+                else delete entry(id).forme;
                 return Promise.resolve(true);
             }),
             // Writes through, as the real one does, so the box re-reads the name.
@@ -1296,6 +1305,102 @@ describe('team & guild register — the party as the first cells of one box of i
         await settle();
         expect(storageIds()[0]).not.toBe(target);
         expect(pane().querySelector('.box-empty')).toBeNull();
+    });
+
+    // ─── Meloetta's forme, picked in town (owner 2026-12-07) ───
+
+    /**
+     * Poliwag (mon-0012, at the head of storage) becomes a Meloetta with
+     * `moves`, and `forme` stored when given, in the roster the box reads.
+     */
+    async function meloetta(moves: string[], forme?: string): Promise<HTMLElement> {
+        const muse = team.find(e => e.id === 'mon-0012')!;
+        Object.assign(muse, { species: 'Meloetta', dexNo: 648, moves });
+        if (forme) muse.forme = forme;
+        await windowOf(COLS * 3);
+        return cell('mon-0012');
+    }
+
+    function menuItem(label: string): HTMLElement {
+        const item = menuItems().find(i => i.querySelector('.item-label')!.textContent!.trim() === label);
+        expect(item, `no "${label}" in [${menuLabels().join(', ')}]`).toBeDefined();
+        return item!;
+    }
+
+    it('offers no forme switch on a species with one forme, and names no forme on its Info panel', async () => {
+        await pressCell(cell('mon-0012'));
+        expect(menuLabels()).toHaveLength(8);
+        expect(menuLabels().some(label => label.startsWith('Switch to'))).toBe(false);
+        press(document.activeElement!, 'Escape');
+        await settle();
+
+        await chooseFromMenu(cell('mon-0012'), 'Info');
+        expect(pane().querySelector('[data-testid="panel-forme"]')).toBeNull();
+    });
+
+    it('shows Meloetta the switch before it knows Relic Song, refused, with the reason in the hint', async () => {
+        await pressCell(await meloetta(['Round', 'Psychic']));
+        // Ninth, before Set free (which stays last).
+        expect(menuLabels()).toHaveLength(9);
+        expect(menuLabels()[7]).toBe('Switch to Pirouette Forme');
+        expect(menuLabels()[8]).toBe('Set free');
+        const item = menuItem('Switch to Pirouette Forme');
+        expect(item.getAttribute('aria-disabled')).toBe('true');
+        expect(item.querySelector('.item-hint')!.textContent).toContain('Learns Relic Song first');
+
+        pressActivationKey(item, 'Enter');
+        await settle();
+        expect(save['setForme']).not.toHaveBeenCalled();
+        // A refused item keeps the menu open, as the leader's refusals do.
+        expect(menu()).not.toBeNull();
+    });
+
+    it('switches a Meloetta that knows Relic Song on Enter, keeps it, and switches it back', async () => {
+        const target = await meloetta(['Round', 'Relic Song']);
+        const muse = () => team.find(e => e.id === 'mon-0012')!;
+
+        await pressCell(target);
+        const toPirouette = menuItem('Switch to Pirouette Forme');
+        expect(toPirouette.getAttribute('aria-disabled')).toBeNull();
+        expect(toPirouette.querySelector('.item-hint')!.textContent).toContain(
+            'Enters dungeons in that forme. Relic Song still switches it in battle',
+        );
+        toPirouette.focus();
+        expect(pressActivationKey(toPirouette, 'Enter')).toBe(true);
+        await settle();
+        // The roster keeps the dex suffix (schema v14).
+        expect(save['setForme']).toHaveBeenCalledWith('mon-0012', 'Pirouette');
+        expect(muse().forme).toBe('Pirouette');
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'Meloetta is in Pirouette Forme now and enters dungeons that way.',
+        );
+        // Nothing about the team or the town look moved.
+        expect(save.setLeader).not.toHaveBeenCalled();
+        expect(save['setTownLook']).not.toHaveBeenCalled();
+
+        // The menu now offers the way back, by name.
+        await pressCell(cell('mon-0012'));
+        const toAria = menuItem('Switch to Aria Forme');
+        toAria.focus();
+        pressActivationKey(toAria, 'Enter');
+        await settle();
+        expect(save['setForme']).toHaveBeenLastCalledWith('mon-0012', null);
+        expect('forme' in muse()).toBe(false);
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'Meloetta is in Aria Forme now and enters dungeons that way.',
+        );
+    });
+
+    it('names the forme it enters dungeons in on the Info panel, in words', async () => {
+        await chooseFromMenu(await meloetta(['Round', 'Relic Song'], 'Pirouette'), 'Info');
+        const line = () => pane().querySelector('[data-testid="panel-forme"]')!.textContent!.replace(/\s+/g, ' ');
+        expect(line()).toContain(enText('story.register.detail.forme'));
+        expect(line()).toContain('Pirouette Forme');
+    });
+
+    it('reads Aria on the Info panel for a Meloetta that has forgotten Relic Song, whatever was stored', async () => {
+        await chooseFromMenu(await meloetta(['Round', 'Psychic'], 'Pirouette'), 'Info');
+        expect(pane().querySelector('[data-testid="panel-forme"]')!.textContent).toContain('Aria Forme');
     });
 
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {

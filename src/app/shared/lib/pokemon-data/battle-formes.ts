@@ -124,6 +124,39 @@ export function isBattleFormeOf(species: string, formeSpecies: string): boolean 
 }
 
 /**
+ * The toggle a species' formes belong to (Meloetta: Relic Song, Aria and
+ * Pirouette), whatever its moveset holds, or undefined for every species
+ * without one. What decides whether a forme choice is SHOWN at all; whether
+ * it may be taken is `townFormeChoices`, which also wants the move.
+ */
+export function speciesFormeToggle(species: string): BattleFormeToggle | undefined {
+    return toggleForSpecies(species);
+}
+
+/**
+ * What `SaveService.setForme` stores for a forme species: null for a base
+ * forme (the key is deleted), the dex forme suffix for an alternate one
+ * ('Meloetta-Pirouette' → 'Pirouette', the species catalogue's `forme`, as
+ * the roster schema keeps it). Undefined for a name no toggle names.
+ */
+export function storedFormeValue(formeSpecies: string): string | null | undefined {
+    const id = toId(formeSpecies);
+    if (!id) return undefined;
+    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+        if (toId(toggle.base.species) === id) return null;
+        if (toId(toggle.alternate.species) === id) return alternateSuffix(toggle);
+    }
+    return undefined;
+}
+
+/** The alternate forme's dex suffix: 'Meloetta-Pirouette' → 'Pirouette'. */
+function alternateSuffix(toggle: BattleFormeToggle): string {
+    const prefix = `${toggle.base.species}-`;
+    const species = toggle.alternate.species;
+    return species.startsWith(prefix) ? species.slice(prefix.length) : species;
+}
+
+/**
  * The formes a player may pick for this Pokémon in town: both of its formes,
  * base first, when its species has a selectable forme AND its moveset holds
  * the move that switches it (a Meloetta that knows Relic Song). Empty for
@@ -142,6 +175,8 @@ export function townFormeChoices(entry: {
  * The species to build a body from at dungeon entry: the stored `forme`
  * while it is still one of the species' formes and the moveset still holds
  * the move that switches it, else the base (`entry.species`, unchanged).
+ * The roster keeps the dex suffix ('Pirouette', `storedFormeValue`); the
+ * whole forme species ('Meloetta-Pirouette') is read the same way.
  */
 export function entryFormeSpecies(entry: {
     readonly species: string;
@@ -152,6 +187,9 @@ export function entryFormeSpecies(entry: {
     if (!forme) return entry.species;
     const toggle = toggleForSpecies(entry.species);
     if (!toggle || !knowsMove(entry.moves, toggle)) return entry.species;
-    if (toId(forme) === toId(toggle.alternate.species)) return toggle.alternate.species;
+    const id = toId(forme);
+    if (id === toId(toggle.alternate.species) || id === toId(alternateSuffix(toggle))) {
+        return toggle.alternate.species;
+    }
     return entry.species;
 }
