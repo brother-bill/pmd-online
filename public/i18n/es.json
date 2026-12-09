@@ -18260,7 +18260,10 @@
                 "slot_empty": "Ranura rápida {{slot}}, vacía",
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
-                "none_left": "No te queda: {{item}}."
+                "none_left": "No te queda: {{item}}.",
+                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
+                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
+                "row_range": "{{from}}–{{to}}"
             },
             "leader": {
                 "aria": "{{name}}, tú"

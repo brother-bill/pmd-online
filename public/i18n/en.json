@@ -18715,7 +18715,10 @@
                 "slot_empty": "Quick slot {{slot}}, empty",
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Choose an item",
-                "none_left": "No {{item}} left."
+                "none_left": "No {{item}} left.",
+                "row_show": "Show quick slots {{from}} to {{to}}",
+                "row_shown": "Quick slots {{from}} to {{to}}.",
+                "row_range": "{{from}}–{{to}}"
             },
             "team": {
                 "aria": "Team",
