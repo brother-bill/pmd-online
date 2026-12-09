@@ -132,64 +132,53 @@ PageUp / PageDown stop there. The arrows wrap because the toolbar they
 extend wraps (one page in all behaves exactly as before), and page turns
 stop because their buttons say where the end is (§2.5).
 
-## §4 The dungeon HUD's quick item strip (built)
+## §4 The dungeon HUD's quick item strip (built, paging since removed)
 
 `DungeonQuickItemsComponent` (`features/dungeon/ui/hud/`), doc 69 §3 [I].
 
-- **Every usable stack, eight to a page.** `quickItemSlots` returns all of
-  them (berries, seeds, orbs, then the rest, sticky and unknown stacks left
-  out) and `quickItemPage` cuts the page on show, padded with empty cells.
-  The phone keeps its own bar (doc 69 H10): the strip still folds away
-  there.
-- **‹ › at each side, a "2/3" count centered under the slots**, disabled
-  at the ends, named "Previous items" / "Next items", each tooltip naming
-  its key and pad button ("Next items (Page Down or Right trigger (RT))").
-  They are `libGameBtn`s at least 24 CSS px wide and a slot tall, level
-  with each other: the count has a row of its own, so it never pushes one
-  arrow out of line (owner 2026-12-06; it sat under › at first). The count
-  is text, not a target, at no less than the HUD's 12px rendered floor.
-- **Pages snap.** No free scroll and no drag, so Shift+1-8 always press the
-  eight cells on show, and each slot's name carries its key on this page
-  ("Oran Berry, 3, Shift + 1").
-- **Said once per turn:** "Items page 2 of 3", through the HUD's one polite
-  voice (`HudAnnouncerService`), and the toolbar's name carries the page
-  ("Quick items, page 2 of 3") while there is more than one.
-- **One stop.** The slots are one `libRovingToolbar`. ‹ and › are
-  `tabindex="-1"`: the keys page the strip already, and a Tab stop each
-  would make the strip three. Screen readers still reach them as buttons.
-  F6 lands on the strip's current slot and the next F6 leaves it.
-- **Keys:** §3. PageUp / PageDown and LT / RT come through `appPmdPager`
-  on the strip, so they answer only while focus is in it. The arrows
-  off a page's end are handled in a capture listener before the roving
-  toolbar, which still answers moves inside a page. That listener cancels
-  the key's default only and never stops the event, so Phaser's window
-  listener still sees it (`scope-phaser-keyboard.ts`).
-- **Pointer:** ‹ ›, a wheel gesture (one page per gesture:
-  `BALANCE.quickBarWheelGapMs` folds a trackpad's inertia into the gesture
-  that started it) and a sideways swipe (`BALANCE.quickBarSwipeMinPx`;
-  `touch-action: pan-y pinch-zoom`, so a vertical pan and a pinch stay the
-  browser's). The click a swipe's lift may send presses no slot.
-- **No double firing.** Checked on 2026-12-04: the floor's own pad polling
-  (`dungeon-player.ts`) reads the stick, the d-pad and A, never the
-  triggers or bumpers, and the whole floor stands down in focus mode
-  (`isDungeonInputCaptured`). The move wheel opens on a held trigger, but
-  `tryOpen` refuses in focus mode. The ground menu answers the trigger
-  stream only while it is open, and focus mode cannot be entered over it.
-  `DialogService` pages only a pane that is driving input.
+**2026-12-09 (#6105, owner-approved): the strip no longer pages.** It was
+built on 2026-12-04 as the first strip to §3: every usable stack, eight to
+a page, with ‹ › and a "2/3" count, PageUp / PageDown and LT / RT through
+`appPmdPager`, a wheel gesture and a sideways swipe. That paging existed to
+reach the stacks past eight. The quick slots are now the player's own
+eight, filled from the bag (doc 69 [I], D13), and the bag key (`dhud.bag`)
+reaches every stack. So the strip is eight fixed cells again, and ‹ ›, the
+count, the wheel and swipe handlers, `quickItemPage`, `quickStripMove`'s
+cross-page cases and `BALANCE.quickBarWheelGapMs` / `quickBarSwipeMinPx`
+are gone. §3 stands for the next strip that does page.
 
-Specs: `quick-items.spec.ts` (the pages and every key of §3),
-`dungeon-quick-items-paging.spec.ts` (‹ ›, the count, the live text,
-Shift+N on page 2, one Tab stop, PageUp / PageDown, LT / RT, the wheel and
-a swipe), `dungeon-quick-items-focus.spec.ts` (in the real overlay: F6
-lands once, the d-pad crosses pages, RT pages, Escape hands focus back, and
-Shift+1 presses page 2's cell).
+What stays of the standard:
+
+- **One stop.** The eight cells are one `libRovingToolbar`, and every
+  cell is a `libGameBtn`, an empty one too (it opens the bag to fill it).
+  F6 lands on the strip's current cell, even when all eight are empty, and
+  the next F6 leaves it.
+- **Keys:** Left, Right, Home and End are the toolbar's own. Up and Down
+  move a row of the 4x2 grid (`quickStripRowMove`) and stay put off its
+  edge, decided in a capture listener before the toolbar. That listener
+  cancels the key's default only and never stops the event, so Phaser's
+  window listener still sees it (`scope-phaser-keyboard.ts`).
+- **A spent cell** (assigned, none left) is `aria-disabled`, so the
+  toolbar skips it and it is no Tab stop; the pointer and Shift+n still
+  press it, and it says "No Oran Berry left."
+- **Names carry the key:** "Oran Berry, 3, Shift + 1", and for an empty
+  cell "Quick slot 3, empty, Shift + 3. Choose an item".
+- **No double firing** (checked 2026-12-04, still true): the floor's own
+  pad polling reads the stick, the d-pad and A, and the whole floor stands
+  down in focus mode (`isDungeonInputCaptured`).
+
+Specs: `quick-items.spec.ts` (the cells, Up / Down, the names of all three
+kinds, a slot surviving its item running out, the bag sorted under it),
+`dungeon-quick-items-focus.spec.ts` (in the real overlay with the real
+ground menu: F6, the d-pad, Shift+n on all three kinds, and focus back on
+the slot after Back or after choosing an item) and
+`dungeon-ground-menu-quick-slots.spec.ts` (the picker and the choose mode by
+keyboard, pad and pointer).
 
 **Lib follow-up (not done here, `libs/kit` is out of this ticket's
-scope):** paging belongs in ngx-ui's `LibRovingToolbarDirective`. It wraps
-inside its items and knows nothing of pages, Up/Down rows or a
-`defaultPrevented` key, which is why the strip carries a capture listener.
-A `pageSize` input with a `pageChange` output (and Home/End over all pages)
-there would let the strip drop it.
+scope):** `LibRovingToolbarDirective` knows nothing of Up/Down rows, which
+is why the strip carries a capture listener, and it has no opt-in to keep
+an `aria-disabled` item focusable.
 
 ## §5 Checklist for a new surface
 
@@ -224,11 +213,13 @@ Found on 2026-12-04 by reading the code. Each is a ticket of its own.
    keyboard or pad cannot scroll the list (§2.6).
 5. **The move wheel and a focused strip outside focus mode:** the wheel
    opens on a held LT or RT and refuses only in focus mode, the ground menu
-   or a dialog. If a slot gets focus some other way (a screen reader moving
-   focus, a Tab from the page), one pull would both page the strip and open
-   the wheel (§2.4: one pull, one meaning).
+   or a dialog. If a slot got focus some other way (a screen reader moving
+   focus, a Tab from the page), one pull both paged the strip and opened
+   the wheel (§2.4: one pull, one meaning). Moot for the quick strip since
+   it stopped paging (2026-12-09, §4); it stands for the next paged strip.
 6. **`libRovingToolbar` itself** (ngx-ui): no Up/Down for a toolbar laid
-   out as a grid, and no paging (§4, lib follow-up).
+   out as a grid, no paging, and no way to keep an `aria-disabled` item
+   focusable (§4, lib follow-up).
 7. **The battle log** (HUD group `log`, the chat widget): it scrolls with a
    thin game scrollbar as its only sign of more (§2.5). Thin is visible, so
    this is a judgment call for the owner, not a clear breach.

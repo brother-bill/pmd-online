@@ -424,11 +424,65 @@ with the bag's reason either way, and the menu opens only on the player's
 turn.
 
 **2026-12-04 (owner: a bag with more than eight stacks had no way to reach
-the rest from the bar).** The slots are a paged strip now: every usable
-stack, eight to a page, with ‹ › at its sides (disabled at the ends) and a
-"2/3" count. Shift+1…8 press the page on show. The keys, the wheel, a swipe
-and LT / RT follow doc 86 §3-§4
-([86-input-focus-standards.md](86-input-focus-standards.md)).
+the rest from the bar).** The slots were a paged strip for five days: every
+usable stack, eight to a page, with ‹ › and a "2/3" count. Superseded by
+the next paragraph.
+
+**2026-12-09 (#6105, owner-approved: D13, quick-slot pinning).** The slots
+are the player's own eight, filled from the bag, and they no longer fill
+themselves. Slot n is always cell n and Shift+n
+(`DUNGEON_ITEM_ACTIONS[n-1]`), whatever the bag holds. The assignment is
+`QuickSlotsService` (`features/dungeon/services/quick-slots/`, one string
+in the profile's synced settings bag), read against the bag by
+`resolveQuickSlots` (`lib/quick-slots/quick-slots.ts`). A slot names an
+ITEM, not a bag index, so sorting the bag or using a stack never moves it.
+Paging, its ‹ ›, the count, the wheel and the swipe are gone: they existed
+to reach stacks past eight, and the bag key (`dhud.bag`, I by default)
+reaches them now. Each cell is a `libGameBtn` in the one "Quick items"
+roving toolbar, and is one of three kinds (`quickCells` in
+`ui/hud/quick-items.ts`):
+
+- **Filled:** the item and its count, "Oran Berry, 3, Shift + 1"; pressing
+  it opens the stack's action list as above. A stack with only sticky
+  piles left is still filled (it says "Stuck" where the count goes), and
+  pressing it gets the bag's sticky refusal.
+- **Spent** (assigned, none left): the item dimmed with 0,
+  `aria-disabled`, "Oran Berry, none left, Shift + 1". Pressing it says "No
+  Oran Berry left." through `HudAnnouncerService` and opens nothing. The
+  slot survives: picking one up fills it again.
+- **Empty:** a dashed cell with a plus, "Quick slot 3, empty, Shift + 3.
+  Choose an item". Pressing it (click, tap, Enter, Space, A, or Shift+3)
+  opens the bag in "choose for slot 3" mode
+  (`DungeonGroundMenuComponent.chooseForQuickSlot`): the Items page titled
+  "Choose for quick slot 3", where picking a stack, sticky and throw-only
+  ones included, fills the slot and closes to the floor. Back closes to
+  the floor too.
+
+The ground menu's item action list gains **Quick slot…** for every item,
+throw-only ammunition too. It opens a picker page (`MenuState`
+`'quick-slot'`): "Slot 1: Oran Berry" … "Slot 8: empty", plus "Remove from
+slot n" when the item has a slot. A row puts the item there (moving it if
+it sat elsewhere, replacing what the slot held) and says "Oran Berry is in
+quick slot 3." Its rows are 44 CSS px or more, and the page scrolls inside
+the design box where nine of them do not fit (a phone held sideways).
+
+In HUD focus mode, backing out of what any kind of slot opened, or
+choosing an item for an empty one, hands focus back to that slot with the
+mode on (`slotReturn`). Up and Down move a row of the 4x2 grid
+(`quickStripRowMove`); Left, Right, Home and End are the roving toolbar's.
+
+**Behavior (decided), #6105:**
+
+- After a picker row, the menu goes back past the action list: to the bag
+  with its cursor on that stack, so the next item is one press away, or to
+  the floor (and the slot) when a quick slot opened the action list.
+- A spent cell is skipped by the arrows and is no Tab stop: ngx-ui's
+  `libRovingToolbar` skips every `aria-disabled` item, which the WAI-ARIA
+  toolbar pattern allows. The pointer and its key still press it. If all
+  eight are spent, F6 passes over the strip.
+- Choosing an item for an empty slot needs the menu, so like the menu it
+  opens only on the player's turn. An empty bag opens nothing and says "The
+  bag is empty", as the Bag button and key do.
 
 ### [J] Bag and menu buttons, bottom bar far right
 
@@ -771,7 +825,7 @@ nothing they need.
 | Log [F] | `role="log"`, focusable, scrollable | See below |
 | Leader block [G] | `region` "{{name}}, you" | HP/belly meters keep `role="img"` + label; low HP and hunger thresholds go to the announcer |
 | Move cards [H] | `toolbar` "Moves", each a `libGameBtn` | Name reads "1, Tackle, Normal, Front, Physical 35, 35 of 35 PP"; sealed/no-PP states in the name |
-| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1" |
+| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1"; "Oran Berry, none left, Shift+1"; "Quick slot 3, empty, Shift+3. Choose an item" |
 | Bag/Menu [J] | buttons | |
 
 **The HUD announcer.** One visually-hidden `role="status"` (polite) owned by
@@ -1022,7 +1076,7 @@ foregrounded is an art ticket for later (§11 G7).
 | D10 | **HUD prefs** | `DungeonHudPrefs` in `UiSettingsService` | folds, minimap size |
 | D11 | **Dungeon input group** | `INPUT_ACTIONS` `dungeon` group | 1-4, Shift+1-8, M/P/L/J, F6 |
 | D12 | Per-dungeon **recruit** and **monster house** flags | `DungeonDef` optional `recruit?: 'yes'|'boss'|'no'`, `monsterHouse?: number`; the generator reads the latter. Until then the chips use the global rules | flag chips (accurate per dungeon) |
-| D13 | **Quick-slot pinning** (v2) | a save field (needs a schema bump) or a per-device pref | pinned [I] |
+| D13 | **Quick-slot pinning** (v2). **Built 2026-12-09** (#6105): one string in the profile's synced settings bag (`QUICK_SLOTS_SETTING`, no schema bump), `QuickSlotsService`; the strip and the ground menu's picker, see [I] | a save field (needs a schema bump) or a per-device pref | pinned [I] |
 | D14 | Dungeon **name i18n** | `DungeonDef.nameKey` (`dungeon.name.<id>`) read through `dungeonName` / `dungeonNameById` (`dungeon-registry.ts`). **Keyed 2026-11-18**: every registry dungeon has its en row; es and ja wait for the translation pass, and a def with no key (a raid, a story run, the dojo) still says `displayName` | es/ja gate |
 | D15 | A **"seen" dex** | not needed: the reveal is tied to the clear (Owner rule). Noted because a later "seen in the wild" reveal would need it | none |
 | D16 | **Story descent length** ("Story: N of M floors", doc 71 §15 items 3 and 4) | `storyDescentFor(dungeonId, beat)` in `story-descents.config.ts` (the floors) and the director's `bossBeatAt(dungeonId)` (whether the descent applies now); the full depth is the registry's `floors + 1`. **Built 2026-11-04** (G11): the detail pane's Floors tile and the Story row say both while a descent applies (eight Act 4 dungeons; the Silent Chasm's is 40 of 99), the full depth hidden until the first clear | Story tab, [P] Depth tile |

@@ -85,10 +85,11 @@ import { quickCells, quickStripRowMove, type QuickCell } from './quick-items';
     template: `
         <div class="strip" data-hud-group="items">
             <div class="slots" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.aria')">
-            <!-- Tracked by kind too: a cell that turns spent (or back) is a
-                 new element, so the roving toolbar recounts its one Tab stop
-                 (it watches the children, not an attribute). -->
-            @for (cell of cells(); track cell.slot + ':' + cell.kind) {
+            <!-- A cell that turns spent (or back) is a new element, so the
+                 roving toolbar recounts its one Tab stop (it watches the
+                 children, not an attribute). Empty to filled keeps the
+                 element: focus handed back to a slot just filled stays. -->
+            @for (cell of cells(); track cell.slot + (cell.kind === 'spent' ? ':spent' : '')) {
             <button
                 type="button"
                 libGameBtn
