@@ -18,6 +18,9 @@ import {
 import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { regionalForm, regionalFormNames } from './regional-forms';
+import { friendAreaFor } from '../../../shared/config/zones/friend-area';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry.generated';
+import { friendAreaPrice } from '../../../shared/lib/camp-housing/camps.config';
 
 const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
 
@@ -152,6 +155,28 @@ describe('buildSpawnIndex', () => {
         expect(mewtwo.otherShort).toContain('Weekly raid');
         expect(index.speciesByName.get('Pikachu')!.otherShort).toContain('Partner choice');
         expect(index.speciesByName.get(FISHING_POOLS.common[0].species)!.otherShort).toContain('Whiscash Pond (common)');
+    });
+});
+
+describe('each Pokémon’s Friend Area (#6139: which one to buy before recruiting)', () => {
+    it('is the area the game houses it in, by the zone registry’s name, at the Wares’ price', () => {
+        for (const species of index.species) {
+            // `habitatOf` only falls back for a slug `friendAreaFor` never gives: equal means no row hit the fallback.
+            expect(species.friendArea.slug, species.name).toBe(friendAreaFor(species.name));
+            expect(species.friendArea.name, species.name)
+                .toBe(ZONE_REGISTRY.find(zone => zone.slug === species.friendArea.slug)!.name);
+            expect(species.friendArea.price, species.name).toBe(friendAreaPrice(species.friendArea.slug));
+        }
+        // A regional form lives with its base form.
+        expect(index.speciesByName.get('Linoone-Galar')!.friendArea).toEqual(index.speciesByName.get('Linoone')!.friendArea);
+    });
+
+    it('marks a starter only where the index already offers it as a partner', () => {
+        for (const species of index.species) {
+            expect(species.starter, species.name).toBe(species.other.some(source => source.kind === 'partner'));
+        }
+        expect(index.speciesByName.get('Pikachu')!.starter).toBe(true);
+        expect(index.speciesByName.get('Gabite')!.starter).toBe(false);
     });
 });
 

@@ -21,7 +21,9 @@
  *  - the other ways in from the boss rows, the weekly raid schedule, the Pit's
  *    trial floors, the fishing pools and the partner list;
  *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: no table
- *    spawns one, so another game is the only way in.
+ *    spawns one, so another game is the only way in;
+ *  - the Friend Area it lives in, its name and its price from
+ *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
  */
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../../shared/config/dungeon-registry';
@@ -39,6 +41,7 @@ import { FAST_FRIEND_RECRUIT_BONUS } from '../../dungeon/lib/turn-system/iq-skil
 import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { evolutionLine } from './evolution-line';
+import { friendAreaHome } from './friend-area-home';
 import { REGION_JA, evolvesElsewhere, regionalForm, regionalFormNames } from './regional-forms';
 import { percentText } from './spawn-words';
 import type {
@@ -287,6 +290,8 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             recruitLine: recruitText(recruit),
             otherLines: (other.get(name) ?? []).map(otherSourceText),
             otherShort: (other.get(name) ?? []).map(otherSourceShort),
+            friendArea: friendAreaHome(name),
+            starter: (other.get(name) ?? []).some(source => source.kind === 'partner'),
         };
     });
     species.sort((a, b) => a.dexNo - b.dexNo || a.name.localeCompare(b.name));
