@@ -19775,6 +19775,13 @@
             "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
             "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
             "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla.",
+            "suspended": {
+                "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
+                "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "pit": "la Sima de las 104 Pruebas",
+                "raid": "la incursión semanal",
+                "unknown": "una mazmorra"
+            },
             "fresh": {
                 "body": "Tu partida en la nube tiene progreso, y este dispositivo tiene una partida nueva. Una partida nueva no puede reemplazar una partida con progreso, así que tu partida en la nube sigue aquí.",
                 "kept_device": "Antes se aparta la partida nueva de este dispositivo: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",

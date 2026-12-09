@@ -111,6 +111,7 @@ import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
+import { suspendedRunsToKeep } from './suspended-runs';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -134,6 +135,15 @@ export interface ImportBlobOptions {
      * restore's.
      */
     readonly keepPlaytime?: boolean;
+    /**
+     * Keep this device's parked runs (`suspended-runs.ts`): a Rest-and-leave
+     * run, a floor quicksave, each with the bag it carries. The blob has no
+     * field for them, so without this a restore throws the run and its bag
+     * away (Discord report 2026-12-09). The same condition again: only the
+     * same account's snapshot. Runs frozen awaiting rescue and the
+     * tutorial's recovery row are replaced as before.
+     */
+    readonly keepSuspendedRuns?: boolean;
 }
 
 /** What `SaveService.importBlob` kept of the local save it replaced. */
@@ -3440,7 +3450,11 @@ export class SaveService {
         // Retire its intent/grants BEFORE changing profile ownership: a crash
         // after the new profile insert must never replay old goods into it.
         // This does not make the whole multi-collection import rollback-atomic.
-        await this.db.clearRunState(undefined, true);
+        // A same-account restore keeps the plain parked runs, by leaving their
+        // rows where they are (never a clear and a re-insert, which a closed
+        // tab in between would turn into the very loss this prevents).
+        if (options.keepSuspendedRuns) await this.clearRunStatesExceptSuspended(collections);
+        else await this.db.clearRunState(undefined, true);
         await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
@@ -3513,6 +3527,19 @@ export class SaveService {
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
         return { recipesKept, playtimeRaised };
+    }
+
+    /**
+     * Every run-state row but the plain parked runs (`suspendedRunsToKeep`),
+     * removed. Direct, like the rest of the import: `replaceSave` holds every
+     * save write off.
+     */
+    private async clearRunStatesExceptSuspended(collections: Awaited<ReturnType<DatabaseService['collections']>>): Promise<void> {
+        const docs = await collections.pmdRunState.find().exec();
+        const kept = new Set(suspendedRunsToKeep(docs.map(doc => doc.toJSON() as PmdRunState)).map(row => row.id));
+        for (const doc of docs) {
+            if (!kept.has(doc.id)) await doc.remove();
+        }
     }
 
     /** `crafting.known` as the local town records hold it now (doc 53 §5). */

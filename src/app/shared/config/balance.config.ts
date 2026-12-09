@@ -5271,6 +5271,14 @@ export const BALANCE = {
      * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
+    /**
+     * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
+     * a 429) is asked again after each of these waits (`askRunGrant`), under
+     * the same Idempotency-Key, while the run lasts. Every dungeon entry must
+     * reach the server (2026-12-09: an entry with no run row); three retries
+     * at most, and only for an entry whose ask failed.
+     */
+    acquisitionRunRetryMs: [5_000, 30_000, 120_000],
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its
@@ -8527,6 +8535,14 @@ export const SAVE_SYNC = {
      * and a restore that lands later reloads into the restored save.
      */
     playWaitMs: 8_000,
+    /**
+     * Rest and leave's upload (`SyncService.pushSuspendedRun`, owner
+     * 2026-12-09): after a push that did not land, it is tried again after
+     * each of these waits in turn, then left to the ordinary checkpoint
+     * timer and the next boot's reconcile. Three more PUTs at most, and only
+     * for a Rest whose first one failed.
+     */
+    restRetryMs: [15_000, 60_000, 300_000],
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
