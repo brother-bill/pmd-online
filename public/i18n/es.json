@@ -18138,7 +18138,15 @@
                 "use": "Usar",
                 "give": "Dar",
                 "sell": "Vender",
-                "stairs": "Escaleras"
+                "stairs": "Escaleras",
+                "quick": "Ranura rápida…",
+                "quick_title": "Ranura rápida: {{item}}",
+                "quick_row": "Ranura {{slot}}: {{item}}",
+                "quick_row_empty": "Ranura {{slot}}: vacía",
+                "quick_remove": "Quitar de la ranura {{slot}}",
+                "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
+                "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
+                "quick_choose": "Elegir para la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18188,13 +18196,13 @@
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
-                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Objetos, página {{page}} de {{total}}",
-                "prev": "Objetos anteriores",
-                "next": "Objetos siguientes",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, no queda ninguno",
+                "slot_empty": "Ranura rápida {{slot}}, vacía",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Elige un objeto",
+                "none_left": "No te queda: {{item}}."
             },
             "leader": {
                 "aria": "{{name}}, tú"
