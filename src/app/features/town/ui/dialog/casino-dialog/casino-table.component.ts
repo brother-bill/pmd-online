@@ -42,6 +42,7 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
  * The paid table — heads-or-tails or blackjack, by `game`.
@@ -569,7 +570,7 @@ export class CasinoTableComponent {
     protected readonly lastHand = signal<CasinoRound | null>(null);
     /** Set once this visit has a hand on the felt; from then on a settled hand stays shown. */
     private feltLive = false;
-    private readonly lang = inject(DOCUMENT).documentElement.lang || 'en';
+    private readonly lang = documentLocale(inject(DOCUMENT));
     protected readonly round = computed(() =>
         this.state().round?.game === this.game() ? this.state().round : null,
     );

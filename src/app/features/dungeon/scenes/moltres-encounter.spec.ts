@@ -28,6 +28,8 @@ function harness(side: MoltresSide) {
     const ctx = {
         boss: { species: 'Moltres', dexNo: 146 },
         dungeonId: 'mt-blaze', firstVisit: true,
+        // Mt. Blaze's dungeon level: its reward is 500 on the curve.
+        dungeonLevel: 6,
         script: new StoryScript({ instant: key => key }, { hero: speaker, partner: speaker }),
         director: {
             fadeToWhite: vi.fn(async () => undefined), fadeFromWhite: vi.fn(async () => undefined),
@@ -130,7 +132,7 @@ describe('the Mt. Blaze quarrel', () => {
         const outro = h.play.outro(h.context);
         await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs);
         await outro;
-        expect(h.ctx.awardMoney).toHaveBeenCalledExactlyOnceWith(1000);
+        expect(h.ctx.awardMoney).toHaveBeenCalledExactlyOnceWith(500);
         finish(h.boss);
         await vi.advanceTimersByTimeAsync(0);
         expect(h.boss.destroy).toHaveBeenCalledTimes(1);
@@ -168,7 +170,7 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.said).toContain(`story.act1.moltres.outro.${side}`);
         // Its own after-battle track, not the reconciliation theme every outro shared (owner 2026-11-29).
         expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_OUTRO_BGM['mt-blaze'].track, { fadeInMs: 300, crossfadeMs: 300 });
-        expect(h.ctx.awardMoney).toHaveBeenCalledWith(1000);
+        expect(h.ctx.awardMoney).toHaveBeenCalledWith(500);
         expect(h.story.setChoice).toHaveBeenCalledTimes(1);
     });
 

@@ -39,7 +39,7 @@ async function bossCtx(dungeon: { id: string; boss: { species: string; dexNo: nu
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         scene: { isActive: () => true },
         logger: { debug: vi.fn(), warn: vi.fn() },
-        run: { dungeon: () => dungeon, runInstanceId: () => 1, runSeed: () => 7 },
+        run: { dungeon: () => dungeon, runInstanceId: () => 1, runSeed: () => 7, dl: () => 3 },
         bossArena: { playerSpawn: { x: 5, y: 9 }, bossSpawns: [{ x: 5, y: 3 }] },
         player: { sprite: {} },
         currentPokemonId: '0025',

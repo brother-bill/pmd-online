@@ -12,13 +12,16 @@ function noop<T extends object>(): T {
 
 function harness(pack: typeof EN | typeof ES | typeof JA) {
     const said: StoryLine[] = [];
-    const script = new StoryScript({ instant: key => {
+    // Only the reward's `{{money}}` is filled in: every other line is
+    // compared to the pack as written.
+    const script = new StoryScript({ instant: (key: string, params?: Record<string, string>) => {
         let value: unknown = pack;
         for (const part of key.split('.')) {
             if (!value || typeof value !== 'object') return key;
             value = (value as Record<string, unknown>)[part];
         }
-        return value ?? key;
+        const money = params?.['money'];
+        return typeof value === 'string' && money ? value.replace('{{money}}', money) : value ?? key;
     } }, {
         hero: { species: 'Riolu', dexNo: 447, name: 'Riolu' },
         partner: { species: 'Eevee', dexNo: 133, name: 'Eevee' },
@@ -40,6 +43,8 @@ function harness(pack: typeof EN | typeof ES | typeof JA) {
         walkAlliesTo: async () => undefined,
         walkInTarget: { x: 5, y: 5 }, bossTile: { x: 5, y: 2 },
         setGraypatch: gray, healGraypatch: heal, awardMoney: money, placeGoldenChest: chest,
+        // The Surrounded Sea's dungeon level: its reward is 940 on the curve.
+        dungeonLevel: 12,
     } as unknown as LugiaCutsceneContext;
     return { ctx, said, heal, money, gray, chest };
 }
@@ -63,9 +68,10 @@ describe('Lugia’s localized finale', () => {
             expect(h.said.slice(5, 9).map(line => line.text)).toEqual(Object.values(pack.story.act1.lugia.healed));
             expect(h.said.slice(5, 9).every(line => line.speaker?.dexNo === 249)).toBe(true);
             expect(h.said[9]).toMatchObject({ text: pack.story.act1.lugia.aftermath['6'], speaker: { dexNo: 133 } });
-            expect(h.said[10]).toEqual({ text: pack.story.act1.lugia.reward['1'] });
+            expect(pack.story.act1.lugia.reward['1']).toContain('{{money}}');
+            expect(h.said[10]).toEqual({ text: pack.story.act1.lugia.reward['1'].replace('{{money}}', '940') });
             expect(h.heal).toHaveBeenCalledExactlyOnceWith(3000);
-            expect(h.money).toHaveBeenCalledExactlyOnceWith(1000);
+            expect(h.money).toHaveBeenCalledExactlyOnceWith(940);
             expect(h.chest).not.toHaveBeenCalled();
         });
     }
@@ -82,6 +88,6 @@ describe('Lugia’s localized finale', () => {
         await outro;
         expect(h.said.slice(5, 9).every(line => line.speaker?.dexNo === 249)).toBe(true);
         expect(h.said[9].speaker?.dexNo).toBe(133);
-        expect(h.money).toHaveBeenCalledExactlyOnceWith(1000);
+        expect(h.money).toHaveBeenCalledExactlyOnceWith(940);
     });
 });

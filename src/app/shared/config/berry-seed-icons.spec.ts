@@ -21,8 +21,12 @@ import { itemIconChain } from '../lib/items/item-icon';
  *     two seeds as one picture (Sleep, Doom and Blinker are one dark-blue
  *     seed). PMDO shares some of these too, but a player cannot tell them
  *     apart at a glance.
- *   - **herb**: a seed wearing one of the dump's `Herb_*` leaves, which are
- *     PMDO's White, Mental and Power Herb, not seeds.
+ *
+ * A seed wears the seed sprite, the Reviver Seed's shape, in whichever of
+ * its seven colors (owner, 2026-12-09). Totter, Violent, Vile, Quick and
+ * Life wore the dump's `Herb_*` sprites until then, which are leaves (PMDO's
+ * White, Mental and Power Herb), and now share a seed color until their own
+ * recolors land.
  *
  * Pecha, Cheri, Chesto, Rawst and Aspear were the order's rows 1 to 5,
  * berries the dump draws no sprite for, wearing another berry's. Their own
@@ -38,7 +42,7 @@ import { itemIconChain } from '../lib/items/item-icon';
  * spec fails on that row, and the fix is the new texture here with
  * `verdict: 'own'` and no `order`.
  */
-type Verdict = 'own' | 'shared' | 'herb';
+type Verdict = 'own' | 'shared';
 
 interface IconAuditRow {
     texture: string;
@@ -70,11 +74,11 @@ const AUDIT: Record<string, IconAuditRow> = {
     eyedrop_seed: { texture: 'Seed_Blue.None', verdict: 'shared', order: 8 },
     golden_seed: { texture: 'Seed_Yellow.None', verdict: 'shared', order: 9 },
     max_reviver_seed: { texture: 'Seed_White.None', verdict: 'shared', order: 10 },
-    totter_seed: { texture: 'Herb_Red.None', verdict: 'herb', order: 11 },
-    violent_seed: { texture: 'Herb_Yellow.None', verdict: 'herb', order: 12 },
-    vile_seed: { texture: 'Herb_White.None', verdict: 'herb', order: 13 },
-    quick_seed: { texture: 'Herb_Green.None', verdict: 'herb', order: 14 },
-    life_seed: { texture: 'Herb_Blue.None', verdict: 'herb', order: 15 },
+    totter_seed: { texture: 'Seed_Red.None', verdict: 'shared', order: 11 },
+    violent_seed: { texture: 'Seed_Red.None', verdict: 'shared', order: 12 },
+    vile_seed: { texture: 'Seed_DarkBlue.None', verdict: 'shared', order: 13 },
+    quick_seed: { texture: 'Seed_Green.None', verdict: 'shared', order: 14 },
+    life_seed: { texture: 'Seed_Blue.None', verdict: 'shared', order: 15 },
 };
 
 const shelf = Object.values(ITEM_REGISTRY).filter(def => def.category === 'berry' || def.category === 'seed');
@@ -112,10 +116,16 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
             if (row.verdict === 'shared') {
                 expect({ ...facts, ok: def.category === 'seed' && ownTextures.has(row.texture) }).toEqual({ ...facts, ok: true });
             }
-            if (row.verdict === 'herb') {
-                expect({ ...facts, ok: def.category === 'seed' && row.texture.startsWith('Herb_') }).toEqual({ ...facts, ok: true });
-            }
         }
+    });
+
+    it('dresses every seed in the seed sprite the Reviver Seed wears, never a herb leaf', () => {
+        const reviverFamily = /^Seed_[A-Za-z]+\.None$/;
+        expect(ITEM_REGISTRY['reviver_seed'].texture).toMatch(reviverFamily);
+        const offFamily = shelf
+            .filter(def => def.category === 'seed' && !reviverFamily.test(def.texture))
+            .map(def => ({ id: def.id, texture: def.texture }));
+        expect(offFamily).toEqual([]);
     });
 
     it('numbers every bad row once in the art order, and no own row', () => {
