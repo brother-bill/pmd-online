@@ -98,6 +98,39 @@ describe('RangeResolver targeting', () => {
         expect(line.map(t => t.id)).toEqual(['near']);
     });
 
+    describe("a wild Pokémon's area move and the other wild Pokémon (EoS target nibble)", () => {
+        // Explorers of Sky: TARGET_ENEMIES keeps the bodies the user treats
+        // as enemies, so a wild user skips its own kind; TARGET_ALL_EXCEPT_USER
+        // and an explosion keep everyone but (for the target list) the user.
+        function wildRoom() {
+            const user = makeEntity('wild', 5, 5, 'enemy');
+            const otherWild = makeEntity('other-wild', 6, 5, 'enemy');
+            const leader = makeEntity('leader', 4, 5, 'player');
+            const partner = makeEntity('partner', 5, 6, 'ally');
+            const context = makeContext([user, otherWild, leader, partner], { roomIndex: () => 1 });
+            return { user, context };
+        }
+        const hit = (moveName: string) => {
+            const { user, context } = wildRoom();
+            return RangeResolver.findTargetsInRange(user, moveName, context).map(t => t.id).sort();
+        };
+
+        it('Discharge and Blizzard ("Enemies in the room") skip the other wild Pokémon', () => {
+            expect(hit('Discharge')).toEqual(['leader', 'partner']);
+            expect(hit('Blizzard')).toEqual(['leader', 'partner']);
+        });
+
+        it('Earthquake and Magnitude ("Enemies and allies in the room") hit the other wild Pokémon too', () => {
+            expect(hit('Earthquake')).toEqual(['leader', 'other-wild', 'partner']);
+            expect(hit('Magnitude')).toEqual(['leader', 'other-wild', 'partner']);
+        });
+
+        it('Explosion and Self-Destruct catch the other wild Pokémon in their square', () => {
+            expect(hit('Explosion')).toEqual(['leader', 'other-wild', 'partner']);
+            expect(hit('Self-Destruct')).toEqual(['leader', 'other-wild', 'partner']);
+        });
+    });
+
     it('room moves used in a hallway reach only 2 tiles', () => {
         const HALLWAY = 0xff;
         const user = makeEntity('user', 5, 5, 'player');

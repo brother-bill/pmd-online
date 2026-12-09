@@ -512,6 +512,18 @@ export class RangeResolver {
 
     /**
      * Check if an entity matches the move's target type relative to the attacker.
+     *
+     * Sides are relative to the USER, as in Explorers of Sky's
+     * `BuildMoveTargetList` (pmdsky-debug `enum move_target`; the target
+     * filter decompiled in vinzmyko/pmd-eos-battle-visuals,
+     * `move_target_resolution.md`): `TARGET_ENEMIES` keeps a body
+     * `GetTreatmentBetweenMonsters` treats as an enemy, and
+     * `TARGET_ALL_EXCEPT_USER` keeps every body but the user. So a wild
+     * Pokémon's Discharge or Blizzard ("Enemies in the room") skips the other
+     * wild Pokémon, and its Earthquake, Magnitude, Explosion or Self-Destruct
+     * ("Enemies and allies in the room", "All Pokémon within a 2-tile range")
+     * hits them as it hits the team (checked 2026-12-09, Discord player
+     * report; `range-resolver.spec.ts` pins both).
      */
     private static matchesTarget(
         attacker: DungeonEntity,
