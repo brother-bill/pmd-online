@@ -534,7 +534,7 @@
             "count": 6,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
-        "src/app/features/wiki/lib/friend-area-home.ts": {
+        "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },

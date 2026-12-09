@@ -45,12 +45,12 @@ export const SHINY_PATH = '/wiki/shiny/';
 /** The wiki's "Evolution & evolution items" section page. */
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
+import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH,
     STARTER_HOUSED_NOTE,
-    friendAreaHome,
     friendAreaPriceText,
-} from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
+} from '../../../../src/app/features/wiki/lib/friend-area-words.ts';
 
 /**
  * The phrases a player searches a species by (owner 2026-11-29): where to

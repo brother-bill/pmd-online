@@ -2,7 +2,7 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { FRIEND_AREAS_READER_HREF, STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-home';
+import { FRIEND_AREAS_READER_HREF, STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
 import type { DungeonSpawnRow, DungeonSpawns, SpawnIndex, SpeciesSpawns } from '../lib/spawn-index';
 import {
     DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchSpecies,

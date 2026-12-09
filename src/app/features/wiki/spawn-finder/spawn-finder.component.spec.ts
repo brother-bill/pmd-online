@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SpawnIndex } from '../lib/spawn-index';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { DEX_GENERATIONS } from '../lib/spawn-words';
-import { STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-home';
+import { STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
 import { liveSpawnIndex } from './spawn-finder-data';
 import { FINDER_RESULT_LIMIT, WikiSpawnFinderComponent } from './spawn-finder.component';
 import { WikiSpawnIndexService } from './spawn-index.service';

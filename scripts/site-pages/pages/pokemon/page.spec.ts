@@ -18,9 +18,10 @@ import { evolutionLine, requirementText } from '../../../../src/app/features/wik
 import { EVOLUTION_PATH, pages, portraitAlt } from './page.ts';
 import { pages as sectionPages } from '../wiki-sections/page.ts';
 import { friendAreaFor } from '../../../../src/app/shared/config/zones/friend-area.ts';
+import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
-    FRIEND_AREAS_PAGE_PATH, STARTER_HOUSED_NOTE, friendAreaHome, friendAreaPriceText,
-} from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
+    FRIEND_AREAS_PAGE_PATH, STARTER_HOUSED_NOTE, friendAreaPriceText,
+} from '../../../../src/app/features/wiki/lib/friend-area-words.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
