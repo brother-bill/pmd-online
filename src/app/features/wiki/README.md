@@ -194,6 +194,8 @@ page. `wiki.component.spec.ts` covers the rendered page.
 
 ## The rest of the folder
 
+The search field above the section nav is `lib/wiki-search.ts`, a pure search over `WIKI_SECTIONS` (every term required, case and accents folded, titles first), so it needs no index file or network and works the same in the Journal.
+
 The foot of the page is two tabs, Comments and Patch notes
 (`wiki-discussion/`, `wiki-comments/`, `wiki-patch-notes/`), with thumbs up
 and down from `wiki-votes/`. Wire shapes and limits come from

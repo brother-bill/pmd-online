@@ -39,7 +39,7 @@
         <p class="search-status" role="status" [attr.lang]="journalLanguage()">{{ searchStatus() }}</p>
         @if (searchShown().length > 0) {
             <ul class="search-results" [attr.aria-label]="searchText('story.wiki.search.results')">
-                @for (hit of searchShown(); track $index) {
+                @for (hit of searchShown(); track hit.sectionId + '|' + (hit.topicTitle ?? '')) {
                     <li>
                         <a [href]="'/wiki#' + hit.sectionId">{{ hit.topicTitle ?? hit.sectionTitle }}</a>
                         @if (hit.topicTitle) { <span class="search-section">{{ hit.sectionTitle }}</span> }
