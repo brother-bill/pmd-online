@@ -1700,6 +1700,29 @@ describe('UI magnification — the formulas behind the retired browser probes', 
                 }
             }
         });
+
+        /**
+         * #6128: moved or resized, the panel leaves the dock (design space)
+         * for screen space beside the canvas, and nothing scales it there.
+         * It keeps the docked panel's lengths, in em off the one host font,
+         * never a zoom (it would multiply env()) or a viewport-unit font; its
+         * handles keep the 24px target floor.
+         */
+        it('keeps the moved panel on the host font: em lengths, no zoom, 24px handles', () => {
+            const rule = (selector: string): string => {
+                const start = styles.indexOf(`${selector} {`);
+                expect(start, selector).toBeGreaterThan(-1);
+                return styles.slice(start, styles.indexOf('}', start));
+            };
+            const floating = rule('.chat-panel.floating');
+            expect(floating).not.toMatch(/zoom:/);
+            expect(floating).not.toMatch(/\d(vw|vh|vmin|vmax)\b/);
+            expect(floating).toMatch(/padding:\s*design-em\(/);
+            const handle = rule('.chat-panel.floating .log-handle');
+            expect(handle).toMatch(/min-width:\s*max\(24px, 1\.1em\);/);
+            expect(handle).toMatch(/min-height:\s*max\(24px, 1\.1em\);/);
+            expect(handle).toMatch(/font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*0\.72em\);/);
+        });
     });
 
     it('caps every dialog frame at the real viewport, whatever width it asks for', () => {

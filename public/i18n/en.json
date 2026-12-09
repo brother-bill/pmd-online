@@ -7185,7 +7185,17 @@
                 "hint": "Puts the chat panel back in its corner at its usual size. Remembered on this device.",
                 "done": "The chat is back in its corner."
             },
-            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
+            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild.",
+            "layout": {
+                "move": "Move the chat",
+                "moveHint": "Move the chat: drag it, or press it, then use the arrow keys or the d-pad",
+                "resize": "Resize the chat",
+                "resizeHint": "Resize the chat: drag up or right to grow it, or press it, then use the arrow keys or the d-pad",
+                "moved": "Chat moved.",
+                "resized": "Chat resized.",
+                "restored": "The chat is back where it was.",
+                "reset": "Reset position and size"
+            }
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",

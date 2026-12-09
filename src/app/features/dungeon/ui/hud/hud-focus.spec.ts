@@ -4,6 +4,7 @@ import {
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
+    padStepsPast,
     panelLevelUpIndex,
     stepInHudGroup,
 } from './hud-focus';
@@ -53,6 +54,38 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(stepInHudGroup(el('c'), -1)).toBeNull();
         document.body.insertAdjacentHTML('beforeend', '<button id="loose">x</button>');
         expect(stepInHudGroup(el('loose'), 1)).toBeNull();
+    });
+
+    it('lands on a group\'s marked entry before the controls ahead of it (the chat panel, #6128)', () => {
+        document.body.innerHTML = `
+            <section data-hud-group="log" tabindex="-1">
+                <div class="log-head">
+                    <button id="move" class="lib-game-drag-handle" aria-pressed="false">move</button>
+                    <button id="fold">fold</button>
+                    <button id="resize" class="lib-game-drag-handle" aria-pressed="false">resize</button>
+                </div>
+                <div id="log" role="log" tabindex="0" data-hud-entry></div>
+            </section>`;
+        const el = (id: string) => document.getElementById(id)!;
+        expect(hudFocusTarget(document, 'log')?.id).toBe('log');
+        // The pad walks back from the log to the head's controls, in order.
+        expect(stepInHudGroup(el('log'), -1)?.id).toBe('resize');
+        expect(stepInHudGroup(el('resize'), -1)?.id).toBe('fold');
+        expect(stepInHudGroup(el('fold'), -1)?.id).toBe('move');
+        // An entry that cannot take focus (at rest, tabindex -1) falls back to the first control.
+        el('log').setAttribute('tabindex', '-1');
+        expect(hudFocusTarget(document, 'log')?.id).toBe('move');
+    });
+
+    it('steps the d-pad past a move or resize handle until it is grabbed (#6128)', () => {
+        document.body.innerHTML = `
+            <button id="handle" class="lib-game-drag-handle" aria-pressed="false"></button>
+            <button id="plain"></button>`;
+        const handle = document.getElementById('handle')!;
+        expect(padStepsPast(handle)).toBe(true);
+        handle.setAttribute('aria-pressed', 'true');
+        expect(padStepsPast(handle)).toBe(false);
+        expect(padStepsPast(document.getElementById('plain')!)).toBe(false);
     });
 
     it('walks the groups in F6 order, skipping empty ones, and runs out after the last', () => {

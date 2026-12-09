@@ -10,6 +10,8 @@ import { HudDockItemDirective } from './hud-dock-item.directive';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
+    HUD_DOCK_START_BLOCK_SIZE_VAR,
+    HUD_DOCK_START_INLINE_SIZE_VAR,
     HudDockService,
     hudBarBlockSize,
     hudBarInlineStart,
@@ -164,6 +166,35 @@ describe('HudDockComponent — one dock, every corner item in it', () => {
         ui.fixture.destroy();
         expect(box.style.getPropertyValue(HUD_DOCK_BLOCK_SIZE_VAR)).toBe('');
         expect(ui.service.blockSize()).toBe(0);
+    });
+});
+
+describe('the start lane\'s reach — the docked chat, and the chat floating (#6128)', () => {
+    it('reaches as far as the docked chat, and nothing once the chat leaves the dock', async () => {
+        const ui = setup();
+        ui.host.chatSide.set('start');
+        ui.detect();
+        await ui.fixture.whenStable();
+        const box = ui.dock.parentElement!;
+        // A 1920x1080 canvas box; the docked chat 468x240 in its bottom-left corner.
+        box.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1920, bottom: 1080 }) as DOMRect;
+        const lane = ui.dock.querySelector<HTMLElement>('.hud-dock-start')!;
+        lane.getBoundingClientRect = () =>
+            ({ left: 0, top: 828, right: 468, bottom: 1068, width: 468, height: 240 }) as DOMRect;
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_START_BLOCK_SIZE_VAR)).toBe('252px');
+        expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('468px');
+        expect(ui.service.startBounds()).not.toBeNull();
+
+        // Moved or resized, the chat floats in screen space and registers no
+        // dock item: the lane goes, and its reach with it.
+        ui.host.chat.set(false);
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(ui.dock.querySelector('.hud-dock-start')).toBeNull();
+        expect(box.style.getPropertyValue(HUD_DOCK_START_BLOCK_SIZE_VAR)).toBe('0px');
+        expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('0px');
+        expect(ui.service.startBounds()).toBeNull();
     });
 });
 
