@@ -3515,6 +3515,7 @@ export const BALANCE = {
     /**
      * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
      * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * The Rainbow Gummi keeps its own 30 (its effect's `belly`).
      * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
      * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
      * one flat amount, unchanged since Gummis shipped. Read through
@@ -3633,6 +3634,14 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
+     * to be read again before it opens on the figure it already had
+     * (`DungeonTurnStore.rereadWallet`). One profile read from IndexedDB
+     * takes a few ms; the bound is only there so a save that never answers
+     * cannot hold the shop shut.
+     */
+    shopWalletReadMs: 1500,
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
@@ -3826,6 +3835,17 @@ export const BALANCE = {
          * back) never reads as a stalled scene.
          */
         timeLimitMs: 30_000,
+        /**
+         * Phaser's game loop counts as stopped once `game.loop.frame` has not
+         * moved for this long while the tab is visible and the loop is not
+         * parked (`game-loop-watch.ts`): a throw inside Phaser's frame step
+         * ends its requestAnimationFrame chain for good, and the curtain then
+         * offers Reload. Far above any frame a busy page draws, and a main
+         * thread blocked that long delays the watch's own ticks too.
+         */
+        loopStoppedAfterMs: 5_000,
+        /** How often the loop watch reads the frame count. */
+        loopCheckEveryMs: 1_000,
         /**
          * The request bound on every file a scene's preload queues
          * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no

@@ -555,7 +555,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1143,
+            "count": 1144,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -591,7 +591,7 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 203,
+            "count": 205,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
@@ -727,8 +727,8 @@
             "reason": "internal 1: Sentry sprite-fallback report message"
         },
         "src/app/shared/lib/rendering/orphaned-frames.ts": {
-            "count": 1,
-            "reason": "internal 1: Sentry orphaned-frame report message"
+            "count": 2,
+            "reason": "internal 2: Sentry orphaned-frame report messages (removal, draw)"
         },
         "src/app/shared/lib/rendering/render-graph.ts": {
             "count": 4,
@@ -753,6 +753,10 @@
         "src/app/shared/types/dungeon-object-types.ts": {
             "count": 3,
             "reason": "internal 3: ObjectConfig.name: internal name, used only to build the animation key"
+        },
+        "src/app/shell/phaser-game/game-loop-watch.ts": {
+            "count": 1,
+            "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
         },
         "src/app/shell/phaser-game/webgl-framebuffer-guard.ts": {
             "count": 3,

@@ -15,7 +15,7 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -778,9 +778,15 @@ export const ITEM_COUNTS = {
 };
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
-/** Items called Gummi that are food, not IQ (the Rainbow Gummi): `heal-belly`, never `iq-gain`. */
+/** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
 export const BELLY_GUMMIS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain');
+
+/** The Belly the Rainbow Gummi restores eaten in a dungeon, from its registry row. */
+function rainbowGummiBelly(): number {
+    const effect = getItemDef('rainbow_gummi')?.effect;
+    return effect?.kind === 'iq-gain' ? gummiDungeonBelly(effect) : 0;
+}
 
 /** The fixed IQ a special Gummi gives (`iq-gain` with `flat`), from its registry row. */
 function flatIq(id: string): number {
@@ -1775,6 +1781,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
+                'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
             ] },
@@ -1977,6 +1984,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
+                `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
             ] },
             { title: 'IQ skills', paragraphs: [

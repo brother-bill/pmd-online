@@ -229,7 +229,7 @@ export interface DebugDefeatOptions {
 /** A bound on `debugDefeatAllEnemies`' rounds: a fight that keeps standing someone up must still end. */
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
 
-const STRUGGLE_POWER = 1;
+export const STRUGGLE_POWER = 1;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
 
@@ -1138,6 +1138,10 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async resolveShopCheckout(): Promise<void> {
         this.recordShopCheckoutBoundary('checkout-enter');
+        if (this.store.unpaidItems().length === 0) return;
+        // The wallet as the save holds it now, so the sheet counts what the
+        // ground menu's purse shows (`rereadWallet`).
+        await this.store.rereadWallet();
         const sheet = checkoutSheet(this.store);
         if (sheet.lines.length === 0) return;
         const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
@@ -4056,7 +4060,9 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
         const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
-        if (chain.length <= 1) {
+        // A partner that must Struggle swings once: the chain is of moves,
+        // and an Encore holding a dry lock lets none of them be cast.
+        if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
             await this.performEntityAttack(entity, action);
             return;
         }
@@ -4083,6 +4089,10 @@ export class TurnEngine implements TurnEngineContext {
         entity: DungeonEntity,
         decided: EntityAction,
     ): Promise<void> {
+        if (this.partnerMustStruggle(entity, decided)) {
+            await this.performPartnerStruggle(entity, decided);
+            return;
+        }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
@@ -4094,6 +4104,50 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+    }
+
+    /**
+     * Does this partner have to Struggle (#6037)? The leader's rule
+     * (`mustStruggle`: every slot at 0 PP, or an Encore lock with none),
+     * asked only of the player's own AI partners, and whatever the AI
+     * decided: a dry partner no longer fights on with a free regular attack.
+     *
+     * Never for a body with no tracked slots (an escort, a decoy, a peer's
+     * mirror), for which `hasAnyUsableMove` is false without meaning "empty";
+     * never for a two-turn release (`mustStruggle` already frees it); and
+     * never for a partner whose every move the player switched off
+     * (`ally-move-switch.ts`), whose regular attack is a choice, not a
+     * penalty. Draws no RNG, so a party that never runs dry replays as
+     * before.
+     */
+    private partnerMustStruggle(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.type !== 'attack') return false;
+        if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return false;
+        if (entity.isRemotePeer || entity.isDecoy) return false;
+        const slots = this.ppTracker.getMoveSlotsForEntity(entity.id);
+        if (!slots || slots.length === 0) return false;
+        if (!this.mustStruggle(entity, action)) return false;
+        return !slots.every(slot => this.switchedOffFor(entity, slot.name));
+    }
+
+    /**
+     * A partner's Struggle, as the leader's branch runs it: the log line,
+     * the swing (the regular attack's, since no move of its own is cast),
+     * Struggle's fixed damage and recoil, no PP, and full EXP for what it
+     * hurt (Struggle is a move for EXP, owner 2026-12-07).
+     */
+    private async performPartnerStruggle(entity: DungeonEntity, action: EntityAction): Promise<void> {
+        const swing: EntityAction = { ...action, moveName: undefined };
+        const animDone = entity.executeAction(swing, this);
+        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+        this.addMessage('dungeon.log.move.struggle', { name: who(entity) });
+        const results = this.applyStruggleDamage(entity, action);
+        this.markMixedDamage(results);
+        await this.tracked('defeat', this.handleDefeatedEntities(results, entity));
+        await this.awaitAnimation(animDone, 'entity-attack');
     }
 
     /**

@@ -3,7 +3,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
 import { FRIEND_AREA_SLUGS, friendAreaPrice, type FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
-import { housingContext, housingFor, unaskedHomeless } from '../../../shared/lib/camp-housing/camp-housing';
+import { housingContext, housingFor, pleaSpeaksFor, unaskedHomeless } from '../../../shared/lib/camp-housing/camp-housing';
 import { newestRecruitFirst } from '../../../shared/lib/roster/recruit-order';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -68,17 +68,31 @@ export class CampsService {
     }
 
     /**
+     * A plea has been heard since this page loaded. The square asks for a
+     * home at most once a play session (Discord 2026-12-08: a recruit asking
+     * on every walk back from the pond read as nagging); the rest wait for
+     * the next session, and the Register lists them meanwhile.
+     */
+    private pleadedThisSession = false;
+
+    /**
      * The next homeless recruit who has not yet asked for its home — the
-     * newest — or null. Asking is once per recruit (`markAsked`).
+     * newest — or null, and null once a plea has been heard this session.
+     * Asking is once per recruit, and one plea speaks for every recruit
+     * waiting for the same camp (`markAsked`).
      */
     async nextPlea(): Promise<PmdRosterEntry | null> {
+        if (this.pleadedThisSession) return null;
         const roster = await this.save.getRoster();
         await this.save.ensureCampLedger(roster);
         return unaskedHomeless(roster, await this.save.getProfile())[0] ?? null;
     }
 
-    async markAsked(rosterId: string): Promise<void> {
-        await this.save.markCampAsked(rosterId);
+    /** `recruit` is asking now: it, and every other waiter for its camp, never asks again. */
+    async markAsked(recruit: Pick<PmdRosterEntry, 'id' | 'species'>): Promise<void> {
+        this.pleadedThisSession = true;
+        const roster = await this.save.getRoster();
+        await this.save.markCampAsked(pleaSpeaksFor(recruit, roster, await this.save.getProfile()));
         this.sync.markDirty();
     }
 

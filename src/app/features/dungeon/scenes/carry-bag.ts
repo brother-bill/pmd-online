@@ -13,6 +13,17 @@ export interface CarryRunBag {
 }
 
 /**
+ * One home-bag row the carry took out, as it left: `stickyQty` of the `qty`
+ * were stuck (the carry takes stuck copies first, `splitIntoStacks`). The
+ * shape `SaveService.returnLootToBag` takes back.
+ */
+export interface CarriedRow {
+    itemId: string;
+    qty: number;
+    stickyQty: number;
+}
+
+/**
  * Carry the persisted bag into the run (doc 08 §3/§4). The items MOVE with
  * the team: with multiple parked runs, a home copy would duplicate on every
  * exit-merge — so what was carried leaves the home bag until the run ends.
@@ -22,6 +33,10 @@ export interface CarryRunBag {
  * the home bag, so nothing is duplicated or lost. `moveOut: false` (no live
  * run to hand it back) fills the run bag and leaves home untouched.
  *
+ * Each row that did leave home is pushed onto `moved` the moment its removal
+ * lands, so a caller still knows what left when a later removal throws
+ * (`CarriedBag`).
+ *
  * Out of `DungeonScene.initTurnSystem` so a unit spec can drive the real
  * thing (`loot-return.spec.ts`) rather than a copy of it.
  */
@@ -29,22 +44,26 @@ export async function carryBagIntoRun(
     save: CarrySave,
     runBag: CarryRunBag,
     moveOut: boolean,
-): Promise<void> {
-    const carried: { itemId: string; qty: number }[] = [];
+    moved: CarriedRow[] = [],
+): Promise<CarriedRow[]> {
+    const carried: CarriedRow[] = [];
     for (const entry of await save.getBag()) {
         let taken = 0;
+        let stuck = 0;
         for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) break;
             taken += stack.count;
+            if (stack.sticky) stuck += stack.count;
         }
-        if (taken > 0) carried.push({ itemId: entry.itemId, qty: taken });
+        if (taken > 0) carried.push({ itemId: entry.itemId, qty: taken, stickyQty: stuck });
     }
-    if (!moveOut) return;
+    if (!moveOut) return moved;
     for (const entry of carried) {
         // includeSticky: the stuck pile MOVES into the run with the rest of
         // the bag — it is stuck to the bag, not to the hub
-        await save.removeFromBag(entry.itemId, entry.qty, { includeSticky: true });
+        if (await save.removeFromBag(entry.itemId, entry.qty, { includeSticky: true })) moved.push(entry);
     }
+    return moved;
 }
 
 /** The bag's rank cap — `SaveService.getBagCap` is the one reading of it. */
@@ -101,13 +120,184 @@ export async function stockRunBag(
     save: RunBagSave,
     runBag: RunBagStore,
     moveOut: boolean,
-): Promise<void> {
+    moved: CarriedRow[] = [],
+): Promise<CarriedRow[]> {
     try {
         runBag.setBagCap(await save.getBagCap());
     } catch {
         /* fresh profile: the store's cap stands */
     }
-    await carryBagIntoRun(save, runBag, moveOut);
+    return carryBagIntoRun(save, runBag, moveOut, moved);
+}
+
+/**
+ * Who answers for the bag a run carried in until that run settles (#6007):
+ *
+ * - `'save'`: an expedition, a raid or a story run, the runs that save at
+ *   every floor. The run is saved the moment the bag is in it (the entry
+ *   save), so the bag is in the home bag or in a saved run at every step.
+ * - `'hold'`: the Pit, which never saves at a floor (its level-5 copies
+ *   cannot resume from the roster). The carry is held until the run's own
+ *   settlement, a Rest or a save takes it over, and comes home if the scene
+ *   shuts down first.
+ * - `'untracked'`: the tutorial, whose way home carries its own recovery
+ *   record (`tutorialSkipSettlement`). The bag moves as it always has.
+ * - `'copy'`: no live run to hand the bag back, so it is copied in and
+ *   nothing leaves home (`carryBagIntoRun`'s `moveOut: false`).
+ *
+ * A dojo bout never carries (`stockDojoBag`), so it is not asked.
+ */
+export type CarryCustody = 'save' | 'hold' | 'untracked' | 'copy';
+
+/** The run, as the custody rule reads it — `DungeonRunService` satisfies it. */
+export interface CarryRun {
+    isActive(): boolean;
+    isPit(): boolean;
+    isTutorial?(): boolean;
+}
+
+export function carryCustodyFor(run: CarryRun): CarryCustody {
+    if (!run.isActive()) return 'copy';
+    if (run.isTutorial?.()) return 'untracked';
+    return run.isPit() ? 'hold' : 'save';
+}
+
+/** The run store as the entry save needs it — `DungeonTurnStore` satisfies it. */
+export interface EntryRunBag extends RunBagStore {
+    inventory(): readonly ParkedBagRow[];
+    /** Put the run bag back to `stacks` (a carry the save could not hold). */
+    restoreInventory(stacks: ParkedBagRow[]): void;
+}
+
+/** What `CarriedBag` writes and reports through — the scene's save service and crash reporter. */
+export interface CarriedBagHooks {
+    /** Put rows back in the home bag (`SaveService.returnLootToBag`). */
+    giveBack(rows: CarriedRow[]): Promise<unknown>;
+    /** A write that failed: reported, never thrown at the floor build. */
+    report(where: string, error: unknown): void;
+}
+
+/**
+ * How a carry ended: `'saved'` (a saved run holds it), `'returned'` (the save
+ * failed and the carry went home), `'held'` (custody `'hold'`, or a save that
+ * wrote nothing), `'untracked'` (custody `'untracked'`) or `'nothing'` (no
+ * row left home, custody `'copy'` included).
+ */
+export type CarryOutcome = 'saved' | 'returned' | 'held' | 'untracked' | 'nothing';
+
+/**
+ * The bag a run carried in, from the moment it leaves the home bag until a
+ * saved run or the run's own settlement holds it (#6007: players lost the
+ * whole bag when a floor failed to build after the carry, and the only
+ * save was the fire-and-forget quicksave at the END of the build).
+ *
+ * The invariant: a carried item is in the home bag or in a saved run. For a
+ * floor-saving run (`'save'`) the carry and the entry save are two writes
+ * back to back, the save awaited. If the save fails the run bag goes back to
+ * what it held before the carry and the carried rows go home, so the run
+ * goes on without them and nothing is in two places. What is still held when
+ * the scene shuts down (the Pit before its settlement, a carry whose entry
+ * save had not landed) goes home then (`returnUnsaved`).
+ *
+ * No Phaser here, so the ordering is unit-tested (`carry-bag.spec.ts`).
+ */
+export class CarriedBag {
+    /** Rows out of the home bag that no saved run or settlement holds yet. */
+    private unsaved: CarriedRow[] = [];
+    /** The entry save in flight, with its give-back: what a shutdown waits for. */
+    private settling: Promise<unknown> = Promise.resolve();
+
+    constructor(private readonly hooks: CarriedBagHooks) {}
+
+    /** What left the home bag that nothing but this holds. */
+    outstanding(): readonly CarriedRow[] {
+        return this.unsaved;
+    }
+
+    /**
+     * Stock the run bag (`stockRunBag`) and, for a floor-saving run, save the
+     * run before anything else is awaited. `saveRun` resolves true once a
+     * saved run holds the bag, false when it wrote nothing (then the carry is
+     * held, as for the Pit). A carry that throws part-way still answers for
+     * the rows that did leave.
+     */
+    async carryIn(
+        save: RunBagSave,
+        runBag: EntryRunBag,
+        custody: CarryCustody,
+        saveRun: () => Promise<boolean>,
+    ): Promise<CarryOutcome> {
+        // A carry nobody settled (a fresh entry over a run that never did)
+        // goes home first: the run bag it was in is about to be replaced.
+        await this.returnUnsaved();
+        const before = runBag.inventory().map(stack => ({ ...stack }));
+        const moved: CarriedRow[] = [];
+        try {
+            await stockRunBag(save, runBag, custody !== 'copy', moved);
+        } catch {
+            /* no bag yet; what did leave is in `moved` */
+        }
+        if (moved.length === 0) return 'nothing';
+        if (custody === 'untracked') return 'untracked';
+        this.unsaved.push(...moved);
+        if (custody === 'hold') return 'held';
+        const entry = this.saveOrReturn(runBag, before, saveRun);
+        this.settling = entry.catch(() => undefined);
+        return entry;
+    }
+
+    private async saveOrReturn(
+        runBag: EntryRunBag,
+        before: ParkedBagRow[],
+        saveRun: () => Promise<boolean>,
+    ): Promise<CarryOutcome> {
+        try {
+            if (!(await saveRun())) return 'held';
+            this.release();
+            return 'saved';
+        } catch (error) {
+            this.hooks.report('dungeon/entry-save', error);
+        }
+        runBag.restoreInventory(before);
+        await this.giveBackUnsaved();
+        return 'returned';
+    }
+
+    /**
+     * Something else answers for the carry now: a saved run holds it (a
+     * quicksave landed), or the run's own settlement took the run bag over.
+     */
+    release(): void {
+        this.unsaved = [];
+    }
+
+    /**
+     * The scene is going: whatever no saved run holds goes home. Waits for
+     * an entry save in flight first, so a carry is never both saved and
+     * given back.
+     */
+    async returnUnsaved(): Promise<void> {
+        await this.settling;
+        await this.giveBackUnsaved();
+    }
+
+    /**
+     * Row by row, each taken out of `unsaved` before its write, so two
+     * callers never give the same row back twice and a row whose write
+     * failed is the only one kept (for the next try).
+     */
+    private async giveBackUnsaved(): Promise<void> {
+        const rows = this.unsaved;
+        this.unsaved = [];
+        for (const row of rows) {
+            try {
+                await this.hooks.giveBack([row]);
+            } catch (error) {
+                this.unsaved.push(row);
+                this.hooks.report('dungeon/carry-give-back', error);
+            }
+        }
+    }
 }
 
 /** What a dojo bout's bag is made of — `DungeonRunService` answers both. */
