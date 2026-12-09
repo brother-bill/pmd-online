@@ -10,6 +10,7 @@ import {
     mayJoinParty,
     ownedCamps,
     planCampLedger,
+    pleaSpeaksFor,
     unaskedHomeless,
     type HousingEntry,
     type HousingProfile,
@@ -118,5 +119,24 @@ describe('camp housing (doc 65)', () => {
             storyFlags: { [campAskedFlag('zubat')]: true },
         });
         expect(list.map(e => e.id)).toEqual(['eevee', 'geodude']);
+    });
+
+    it('one plea speaks for every waiter for the same camp (Discord 2026-12-08)', () => {
+        const karp = (id: string, at: string) => ({ id, species: 'Magikarp', partySlot: -1, origin: 'pond', recruitedAt: at });
+        const roster = [
+            karp('karp-1', '2026-12-08T10:00:00.000Z'),
+            karp('karp-2', '2026-12-08T10:01:00.000Z'),
+            karp('karp-3', '2026-12-08T10:02:00.000Z'),
+            { ...geodude, recruitedAt: '2026-12-08T09:00:00.000Z' },
+            { ...hero, recruitedAt: '2026-12-01T00:00:00.000Z' },
+        ];
+        const profile: HousingProfile = { heroRosterId: 'hero', storyFlags: {} };
+        // Every Magikarp, the asker first; Onix wants another camp and keeps its own plea.
+        expect(pleaSpeaksFor(roster[2], roster, profile)).toEqual(['karp-3', 'karp-2', 'karp-1']);
+        // A housed one, or one that asked before, is not spoken for again.
+        const after = { ...profile, storyFlags: { [campAskedFlag('karp-2')]: true } };
+        expect(pleaSpeaksFor(roster[2], roster, after)).toEqual(['karp-3', 'karp-1']);
+        const owned = { ...profile, storyFlags: { [campOwnedFlag(habitatOf('Magikarp'))]: true } };
+        expect(pleaSpeaksFor(roster[2], roster, owned)).toEqual(['karp-3']);
     });
 });
