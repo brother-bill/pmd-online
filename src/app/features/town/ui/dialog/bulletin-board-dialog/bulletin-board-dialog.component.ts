@@ -48,7 +48,7 @@ import {
     rescueOfferPaid,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
-import { rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
+import { rescueRewardClaimed, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
@@ -107,6 +107,12 @@ interface BoardRow {
     detail: string;
     /** The reward item chip, gold, appended after the detail line. */
     bonus: string;
+    /**
+     * A line about the reward in place of the chip, in the info color: a
+     * shared SOS whose reward a first rescue already took says "Reward
+     * claimed: rescue points only" here (parent #6019). '' for none.
+     */
+    rewardNote?: string;
     /** The row's ONE control. Never empty — see `disabled`. */
     action: string;
     actionAria: string;
@@ -309,6 +315,12 @@ interface BoardRow {
                                      ON the row. -->
                                 @if (row.bonus) {
                                 <span class="bonus">{{ row.bonus }}</span>
+                                }
+                                <!-- A shared SOS a first rescue already paid
+                                     out says so before it is accepted: no
+                                     item, the rescue points only. -->
+                                @if (row.rewardNote) {
+                                <span class="reward-note">{{ row.rewardNote }}</span>
                                 }
                             </span>
                         </span>
@@ -679,6 +691,10 @@ interface BoardRow {
                 color: var(--pmd-gold-bright);
             }
 
+            .reward-note {
+                color: var(--pmd-info);
+            }
+
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
@@ -916,10 +932,21 @@ export class BulletinBoardDialogComponent {
         }
     }
 
-    /** ` · 31h 5m left` on an SOS, by its post time; '' when that is unreadable. */
+    /** ` · 31h 5m left` on an SOS, by the server's `closesAt` or its post time; '' when neither is readable. */
     private expiryDetail(job: RescueJob): string {
         const time = rescueSosTimeLeft(job, this.now());
         return time ? ` · ${this.t('story.rescue.time-left', { time })}` : '';
+    }
+
+    /**
+     * ` · 2 rescuers on the way` on my SOS (shared SOS: every live claim on
+     * it), from the server's `rescuersOnTheWay`; '' when none, or from an
+     * older server that does not send it.
+     */
+    private onTheWayDetail(job: RescueJob): string {
+        const count = job.rescuersOnTheWay ?? 0;
+        if (count <= 0) return '';
+        return ` · ${this.t(count === 1 ? 'story.rescue.rescuers-on-the-way-one' : 'story.rescue.rescuers-on-the-way-many', { count })}`;
     }
 
     private async withdrawSos(job: RescueJob): Promise<void> {
@@ -1141,6 +1168,7 @@ export class BulletinBoardDialogComponent {
                             dungeon: this.dungeonName(job.dungeonId),
                         }),
                         detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed' }[job.status])) +
+                            this.onTheWayDetail(job) +
                             (job.status === 'claimed' ? this.claimDetail(job, 'poster') : this.expiryDetail(job)),
                         // The thank-you this SOS offers, as rescuers see it
                         bonus: this.bonusLabel(this.runStates().find(state =>
@@ -1151,23 +1179,31 @@ export class BulletinBoardDialogComponent {
                         disabled: false,
                         run: () => this.withdrawSos(job),
                     }, ...(job.status === 'claimed' ? [this.releaseRow(job)] : [])]);
-                // An offer first, then the shallower floor, then the soonest
-                // to expire (`sortRescueJobs`), each row saying its time left.
-                return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => ({
-                    id: String(job.id),
-                    title: this.t('story.board.rescue-job.title', { team: job.teamName, species: job.leaderSpecies }),
-                    detail: this.t('story.board.rescue-job.detail', {
-                        dungeon: this.dungeonName(job.dungeonId),
-                        floor: job.floor,
-                        rp: this.rescueRp,
-                    }) + this.expiryDetail(job),
-                    bonus: this.bonusLabel(rescueOfferPaid(job)),
-                    action: this.t('story.board.action.claim'),
-                    actionAria: this.t('story.board.aria.claim-rescue', { team: job.teamName }),
-                    claim: true,
-                    disabled: false,
-                    run: () => this.claimRescue(job),
-                })));
+                // The reward still there first, then an offer, then the
+                // shallower floor, then the soonest to close
+                // (`sortRescueJobs`), each row saying its time left. A shared
+                // SOS a first rescue already paid out says so, with no offer
+                // item: accepting it now earns the rescue points alone.
+                return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => {
+                    const pointsOnly = rescueRewardClaimed(job);
+                    return {
+                        id: String(job.id),
+                        title: this.t('story.board.rescue-job.title', { team: job.teamName, species: job.leaderSpecies }),
+                        detail: this.t('story.board.rescue-job.detail', {
+                            dungeon: this.dungeonName(job.dungeonId),
+                            floor: job.floor,
+                            rp: this.rescueRp,
+                        }) + this.expiryDetail(job),
+                        bonus: pointsOnly ? '' : this.bonusLabel(rescueOfferPaid(job)),
+                        rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed') : '',
+                        action: this.t('story.board.action.claim'),
+                        actionAria: this.t(pointsOnly ? 'story.board.aria.claim-rescue-points-only' : 'story.board.aria.claim-rescue',
+                            { team: job.teamName }),
+                        claim: true,
+                        disabled: false,
+                        run: () => this.claimRescue(job),
+                    };
+                }));
             }
         }
     });
@@ -1621,7 +1657,11 @@ export class BulletinBoardDialogComponent {
             await this.loadRescues();
             return;
         }
-        const result = await this.save.acceptMission(rescueJobToMission(outcome.job));
+        // A claim's answer may not carry `rewardClaimed` (the board and
+        // `/mine` rows do), so the board row's word stands in for a missing
+        // one: a shared SOS already paid out is accepted as points only.
+        const claimed = { ...outcome.job, rewardClaimed: outcome.job.rewardClaimed ?? job.rewardClaimed };
+        const result = await this.save.acceptMission(rescueJobToMission(claimed));
         if (result === 'full' || result === 'expedition') {
             this.notice.set(result === 'expedition' ? this.expeditionNotice() : this.fullNotice());
             return;
@@ -1752,6 +1792,10 @@ export class BulletinBoardDialogComponent {
         // the job, the server's word at the moment of the rescue, not from
         // what the board said when this was claimed.
         let bonusItem = mission.reward.bonusItem ?? null;
+        // A shared SOS another rescuer reached first: their completion won
+        // the reward, this one the rescue points alone (`rewardWon: false`;
+        // absent from an older server, meaning won).
+        let pointsOnly = false;
         if (jobId !== null) {
             // Through the confirmer: a too-soon keeps being asked in the
             // background, and the square turns the job in once it is confirmed.
@@ -1763,13 +1807,14 @@ export class BulletinBoardDialogComponent {
                 await this.refresh();
                 return;
             }
-            bonusItem = rescueOfferPaid(result.job);
+            pointsOnly = result.reward === 'points-only';
+            bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
         }
         // A top-rank daily notice's treasure (owner 2026-12-04).
         const treasure = boardTreasure(mission);
         // Refused by the ledger (already claimed from another board, or
         // never completed): nothing past the keyed reward items is paid.
-        const payment = await this.payout.pay(doc, mission, { bonusItem, treasure });
+        const payment = await this.payout.pay(doc, mission, { bonusItem, treasure, pointsOnly });
         if (!payment) {
             this.notice.set(this.t('story.board.notice.already-turned-in'));
             await this.refresh();
@@ -1778,7 +1823,9 @@ export class BulletinBoardDialogComponent {
         const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
         this.notice.set(
-            (itemNames.length
+            (pointsOnly
+                ? this.t('story.board.notice.claimed-points-only', { rp: reward.rp })
+                : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
                 (completion?.kind === 'recorded' && completion.credited
@@ -1820,6 +1867,7 @@ export class BulletinBoardDialogComponent {
             { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
             quest && this.storyQuestService.lines(quest.outro),
             itemId => this.itemLabel(itemId),
+            { pointsOnly },
         );
         if (scene) {
             this.dialogRef.close();

@@ -106,6 +106,20 @@ describe('repairOrphanedObjects', () => {
         expect(fine.calls).toEqual([]);
     });
 
+    // Sentry PMD-ONLINE-BF and -BK: Phaser's update list keeps a destroyed
+    // body in `getActive()` until the scene's next step, so a body destroyed
+    // and its art freed in one call (a leader's species swap, the Colosseum
+    // re-seating its stands) was reported as a live orphan.
+    it('skips a body destroyed this step that the update list still returns', () => {
+        const destroyed = { ...sprite(deadFrame()).object, scene: undefined, active: false };
+        const setTexture = vi.spyOn(destroyed, 'setTexture');
+        const layer = { ...sprite(deadFrame(), 'SpriteGPULayer').object, scene: undefined, active: false };
+        const live = { ...sprite(deadFrame()).object, scene: { sys: {} } };
+        const found = repairOrphanedObjects([sceneWith('ColosseumScene', 5, [live], [destroyed, layer, live])], 'colosseum-crowd-pack');
+        expect(found).toEqual([{ scene: 'ColosseumScene', live: true, type: 'Sprite', texture: 'colosseum-crowd-pack' }]);
+        expect(setTexture).not.toHaveBeenCalled();
+    });
+
     it('repairs an object once even when it is on both lists', () => {
         const both = sprite(deadFrame());
         expect(repairOrphanedObjects([sceneWith('S', 5, [both.object], [both.object])])).toHaveLength(1);
@@ -127,6 +141,36 @@ describe('installOrphanedFrameGuard', () => {
         };
         return { game: { textures, scene: { scenes } }, remove, listeners };
     }
+
+    // What `GameObject.destroy` leaves on the update list until the next step.
+    const destroyedBody = (frame: object, type: string) => Object.assign(sprite(frame, type).object, { scene: undefined, active: false });
+
+    // Sentry PMD-ONLINE-BK: `ColosseumCrowd.seat` destroys every stand's
+    // SpriteGPULayer (`clear`), then repacks `colosseum-crowd-pack` (`pack`),
+    // in one call, and the layers were still in the update list's queue.
+    it('reports nothing for a Colosseum re-seat: the stands were destroyed before their pack went', () => {
+        const pack = liveFrame();
+        const stands = [destroyedBody(pack, 'SpriteGPULayer'), destroyedBody(pack, 'SpriteGPULayer')];
+        const { game: g, remove } = game([sceneWith('ColosseumScene', 5, [], stands)]);
+        const reported: unknown[] = [];
+        installOrphanedFrameGuard(g, orphan => reported.push(orphan));
+        remove('colosseum-crowd-pack', pack);
+        expect(reported).toEqual([]);
+    });
+
+    // Sentry PMD-ONLINE-BF / -BG: `HubWorldPlayer.switchPokemon` destroys the
+    // old body, mounts the new one, then destroys the old manager, whose last
+    // hold on its Idle sheet takes the sheet with it.
+    it.each(['HubWorldScene', 'DistrictSouthScene'])('reports nothing for a leader\'s species swap in %s, and still a live body on the sheet', key => {
+        const idle = liveFrame();
+        const oldBody = destroyedBody(idle, 'Sprite');
+        const follower = sprite(idle);
+        const { game: g, remove } = game([sceneWith(key, 5, [follower.object], [oldBody, follower.object])]);
+        const reported: unknown[] = [];
+        installOrphanedFrameGuard(g, orphan => reported.push(orphan));
+        remove('Idle_Anim_0025_0000', idle);
+        expect(reported).toEqual([{ scene: key, live: true, type: 'Sprite', texture: 'Idle_Anim_0025_0000' }]);
+    });
 
     it('repairs in the removing call, before anything can draw, and reports only a running scene\'s objects', () => {
         const walker = sprite(liveFrame());

@@ -3,7 +3,7 @@ import type { OnDestroy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { RescueService } from './rescue.service';
+import { RescueService, rescueRewardWon } from './rescue.service';
 import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
 /**
@@ -23,7 +23,9 @@ import type { RescueCompletionResult, RescueJob } from './rescue.service';
  *
  * api-time answers a repeated completion of a job this account already
  * rescued with the job again (`completeRescue`'s replay), so a confirmation
- * asked twice, here and at a turn-in, pays and credits once.
+ * asked twice, here and at a turn-in, pays and credits once. The replay
+ * carries the same `rewardWon`, so a cached answer and a fresh one name the
+ * same reward (`reward: 'full' | 'points-only'`).
  *
  * Root-provided on purpose: the retry has to outlive the dungeon scene that
  * started it. It is per account: a sign-in as somebody else drops every
@@ -55,7 +57,7 @@ export class RescueConfirmService implements OnDestroy {
     confirm(jobId: number): Promise<RescueCompletionResult> {
         this.checkAccount();
         const done = this.confirmedJobs.get(jobId);
-        if (done) return Promise.resolve({ kind: 'success', job: done });
+        if (done) return Promise.resolve({ kind: 'success', job: done, reward: rescueRewardWon(done) });
         const flight = this.inFlight.get(jobId);
         if (flight) return flight;
         return this.attempt(jobId, 0);

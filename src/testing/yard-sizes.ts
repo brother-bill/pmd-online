@@ -1,4 +1,4 @@
-import { YARD_PLOTS } from '../app/shared/config/home/yard-plots.config';
+import { YARD_PLOT_LARGEST, yardPlotsUpTo } from '../app/shared/config/home/yard-plots.config';
 import type { MapPoint, MapRect } from '../app/core/scenes/district-kit/district-map';
 import { CELL_PX } from '../app/shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../app/shared/lib/home-layout/placement';
@@ -8,7 +8,9 @@ import { yardOrigin } from '../app/features/home/scenes/base-ground';
  * Every size a base camp's yard can stand at (#4606), for the specs that
  * keep a camp's own points off it: each house tier's default
  * (`exteriorSize`, tiers 1 to 4, one row per distinct size) and every
- * `YARD_PLOTS` row, offered or not.
+ * `YARD_PLOTS` row up to `YARD_PLOT_LARGEST`, offered or not. A row past it
+ * is in the table but no camp sells it yet (#6142), so no yard stands there;
+ * the camp raised to it brings its own ground into this sweep.
  */
 export interface YardSweepSize {
     readonly label: string;
@@ -23,7 +25,7 @@ export const YARD_SWEEP: readonly YardSweepSize[] = (() => {
         if (sizes.some(known => known.w === size.w && known.h === size.h)) continue;
         sizes.push({ label: `tier ${tier} default ${size.w}×${size.h}`, ...size });
     }
-    for (const plot of YARD_PLOTS) sizes.push({ label: `${plot.id} ${plot.w}×${plot.h}`, w: plot.w, h: plot.h });
+    for (const plot of yardPlotsUpTo(YARD_PLOT_LARGEST)) sizes.push({ label: `${plot.id} ${plot.w}×${plot.h}`, w: plot.w, h: plot.h });
     return sizes;
 })();
 

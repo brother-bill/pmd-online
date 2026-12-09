@@ -175,7 +175,8 @@ export function decodeCampHeightfield(
 
 /**
  * The largest yard a camp can hold (`YARD_PLOT_LARGEST`, 15×15, a bought
- * yard upgrade, #4606) round a door, as the rect it covers on the map in
+ * yard upgrade, #4606; the largest any camp's limit sells, #6142) round a
+ * door, as the rect it covers on the map in
  * px, laid out by the plot's own `yardOrigin`. Every yard is laid out round
  * the same door cell with odd sides, so any yard a player has, bought or a
  * tier's own, sits inside it. The heightmap is flat at the door's height

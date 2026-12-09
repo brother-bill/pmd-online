@@ -2,7 +2,8 @@ import { PutHomeRequestSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
-import { YARD_PLOTS, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import { YARD_PLOTS, campYardLimit, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import { CAMP_IDS } from '../../config/terrain-registry';
 import { growHomeRooms } from './home-growth';
 import {
     EXTERIOR_ID,
@@ -63,42 +64,66 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
     it('owns nothing on the tier default and offers the first size', () => {
         expect(ownedYardPlot(1)).toBeUndefined();
         expect(ownedYardPlot(1, exteriorSize(1))).toBeUndefined();
-        expect(nextYardPlot(1, exteriorSize(1))?.id).toBe('ring');
+        expect(nextYardPlot(1, exteriorSize(1), 'forest')?.id).toBe('ring');
     });
 
     it('reads the owned size off the saved yard, and offers the next one', () => {
         expect(ownedYardPlot(1, { w: 9, h: 9 })?.id).toBe('ring');
-        expect(nextYardPlot(1, { w: 9, h: 9 })?.id).toBe('farm-strip');
+        expect(nextYardPlot(1, { w: 9, h: 9 }, 'forest')?.id).toBe('farm-strip');
         expect(ownedYardPlot(1, { w: 13, h: 9 })?.id).toBe('farm-strip');
-        expect(nextYardPlot(1, { w: 13, h: 9 })?.id).toBe('wide');
+        expect(nextYardPlot(1, { w: 13, h: 9 }, 'forest')?.id).toBe('wide');
         expect(ownedYardPlot(1, { w: 13, h: 13 })?.id).toBe('wide');
         // `full` is on sale since the 3D camp draws it (#4606), so a `wide` yard is offered it…
-        expect(nextYardPlot(1, { w: 13, h: 13 })?.id).toBe('full');
-        // …and a yard that holds it owns it, with nothing past it.
+        expect(nextYardPlot(1, { w: 13, h: 13 }, 'forest')?.id).toBe('full');
+        // …and a yard that holds it owns it, with nothing past it: every
+        // camp's limit is `full` today (#6142).
         expect(ownedYardPlot(1, { w: 15, h: 15 })?.id).toBe('full');
-        expect(nextYardPlot(1, { w: 15, h: 15 })).toBeUndefined();
+        expect(nextYardPlot(1, { w: 15, h: 15 }, 'forest')).toBeUndefined();
     });
 
     it('owns the largest size the yard holds, not one it only half holds', () => {
         expect(ownedYardPlot(1, { w: 15, h: 9 })?.id).toBe('farm-strip');
         expect(ownedYardPlot(1, { w: 9, h: 15 })?.id).toBe('ring');
-        expect(nextYardPlot(1, { w: 9, h: 15 })?.id).toBe('farm-strip');
+        expect(nextYardPlot(1, { w: 9, h: 15 }, 'forest')?.id).toBe('farm-strip');
     });
 
     it('counts a tier default that is already as big as a size as owning it', () => {
         // Tier 4's yard is 13×13: the 7×7 default (#4606) changed tiers 0-2 only.
         expect(exteriorSize(4)).toEqual({ w: 13, h: 13 });
         expect(ownedYardPlot(4)?.id).toBe('wide');
-        expect(nextYardPlot(4)?.id).toBe('full');
+        expect(nextYardPlot(4, undefined, 'forest')?.id).toBe('full');
     });
 
-    it('owns each size once grown to it, and is offered the next size on sale', () => {
-        for (const [index, row] of YARD_PLOTS.entries()) {
-            const yard = { w: row.w, h: row.h };
-            expect(ownedYardPlot(1, yard)?.id).toBe(row.id);
-            const next = YARD_PLOTS.slice(index + 1).find(later => later.offered);
-            expect(nextYardPlot(1, yard)?.id).toBe(next?.id);
+    it('owns each size once grown to it, and is offered the next size the camp sells', () => {
+        for (const terrain of CAMP_IDS) {
+            const limit = campYardLimit(terrain);
+            for (const [index, row] of YARD_PLOTS.entries()) {
+                const yard = { w: row.w, h: row.h };
+                expect(ownedYardPlot(1, yard)?.id).toBe(row.id);
+                const next = YARD_PLOTS.slice(index + 1).find(later => later.offered && yardHolds(limit, later));
+                expect(nextYardPlot(1, yard, terrain)?.id, `${terrain} ${row.id}`).toBe(next?.id);
+            }
         }
+    });
+
+    it('never offers a row past the camp\'s limit, which is 15×15 on every camp today (#6142)', () => {
+        for (const terrain of CAMP_IDS) {
+            expect(campYardLimit(terrain).id, terrain).toBe('full');
+            expect(nextYardPlot(1, { w: 15, h: 15 }, terrain), terrain).toBeUndefined();
+            for (const tier of tiers) {
+                for (const yard of [exteriorSize(tier), ...YARD_PLOTS]) {
+                    const next = nextYardPlot(tier, yard, terrain);
+                    if (next) expect(yardHolds(campYardLimit(terrain), next), `${terrain} tier ${tier} ${yard.w}×${yard.h}`).toBe(true);
+                }
+            }
+        }
+    });
+
+    it('still owns a row past the camp\'s limit a yard already holds, and offers nothing', () => {
+        // A yard grown on a camp that held it, then moved to one that does not.
+        expect(ownedYardPlot(1, { w: 19, h: 19 })?.id).toBe('grand');
+        expect(nextYardPlot(1, { w: 19, h: 19 }, 'forest')).toBeUndefined();
+        expect(nextYardPlot(1, { w: 17, h: 17 }, 'garden')).toBeUndefined();
     });
 });
 
@@ -237,6 +262,8 @@ describe('growHomeRooms to a bought yard (#4606)', () => {
 
 describe('the fullest home at the largest yard (#4606)', () => {
     const tier = HOME_TIER_COUNT - 1;
+    // The table's last row (19×19), not the largest any camp sells today: the
+    // wire has to carry every row before any camp is raised to it (#6142).
     const largest = YARD_PLOTS[YARD_PLOTS.length - 1];
     const objects = Object.keys(FURNITURE_REGISTRY).filter(id => FURNITURE_REGISTRY[id].layer === 'object').sort();
     /** Every standing piece the house takes, and every one the yard takes, in catalog order. */
@@ -294,7 +321,7 @@ describe('the fullest home at the largest yard (#4606)', () => {
     it('places every slot the tier and the largest size allow', () => {
         const home = fullestHome(catalog);
         expect(home.rooms[0].placed.length + home.rooms[1].placed.length).toBe(slotCap(tier, false));
-        expect(home.rooms[2]).toMatchObject({ w: 15, h: 15 });
+        expect(home.rooms[2]).toMatchObject({ w: 19, h: 19 });
         expect(home.rooms[2].placed).toHaveLength(yardPlotExteriorSlots(largest.id));
     });
 
@@ -305,7 +332,7 @@ describe('the fullest home at the largest yard (#4606)', () => {
         expect(boundHomeSnapshot(home)).toEqual(home);
     });
 
-    it('keeps the whole house and the 15×15 yard when every piece has the longest id', () => {
+    it('keeps the whole house and the 19×19 yard when every piece has the longest id', () => {
         // The bound's own worst case: it drops the residents, then the yard's
         // last pieces, and never a room or an indoor piece, so a visitor still
         // walks the full house and the full yard.
@@ -317,7 +344,7 @@ describe('the fullest home at the largest yard (#4606)', () => {
         expect(bounded.rooms[2].placed.length).toBeGreaterThan(slotCap(tier, true) / 2);
     });
 
-    it('survives the visitor sanitiser and api-time\'s PUT schema at 15×15', () => {
+    it('survives the visitor sanitiser and api-time\'s PUT schema at 19×19', () => {
         for (const ids of [catalog, heaviest]) {
             const home = JSON.parse(JSON.stringify(fullestHome(ids))) as HomeSnapshot;
             const read = sanitizeHomeSnapshot(home)!;

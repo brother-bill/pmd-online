@@ -1,4 +1,4 @@
-import { FRIEND_PLOT_CONFIG, FriendPlotSchema, HOME_LAYOUT_RULES_MAX } from '@singularity/pmd-contracts';
+import { FRIEND_PLOT_CONFIG, FriendPlotSchema, HOME_LAYOUT_RULES_MAX, HOME_LIMITS } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
@@ -170,8 +170,12 @@ export const MAX_SNAPSHOT_RESIDENTS = Math.max(...BALANCE.homeResidentsByTier);
 /** Free-text bounds: a team name is a label, not a payload (doc 22 §4). */
 export const MAX_NAME_LENGTH = TEAM_NAME_MAX_LENGTH;
 export const MAX_TILESET_LENGTH = 32;
-/** A room is at most 12×8 (doc 22 §1.1); anything larger is a bad payload. */
-const MAX_ROOM_SIDE = 16;
+/**
+ * The widest or tallest room the wire allows: the contract's
+ * `HOME_LIMITS.maxRoomSide`. Indoor rooms are at most 12×8 (doc 22 §1.1); the
+ * yard is what reaches past that, as a bought upgrade (#4606, #6142).
+ */
+const MAX_ROOM_SIDE = HOME_LIMITS.maxRoomSide;
 
 /**
  * Legacy vocabulary. T2a's schema comment wrote `'party' | 'open'` before

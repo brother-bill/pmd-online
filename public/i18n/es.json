@@ -521,7 +521,9 @@
                 "offer-back": "Tu oferta, {{item}}, volvió al almacén.",
                 "ok": "Aceptar",
                 "close": "Cerrar"
-            }
+            },
+            "rescuers-on-the-way-one": "1 rescatador en camino",
+            "rescuers-on-the-way-many": "{{count}} rescatadores en camino"
         },
         "campaign": {
             "act1": {
@@ -5055,7 +5057,9 @@
                     "ring": "Patio anillo",
                     "farm-strip": "Franja de huerto",
                     "wide": "Patio amplio",
-                    "full": "Patio completo"
+                    "full": "Patio completo",
+                    "broad": "Patio extenso",
+                    "grand": "Patio grandioso"
                 },
                 "buy-label": "Comprar la ampliación {{item}}, {{w}} por {{h}} casillas ({{cells}} casillas), por {{price}} Poké",
                 "preview-label": "Tu patio ahora: {{w}} por {{h}} casillas ({{cells}} casillas). Tras la ampliación: {{nw}} por {{nh}} casillas ({{ncells}} casillas), alrededor de tu casa.",
@@ -5065,6 +5069,7 @@
                     "house": "Tu casa"
                 },
                 "maxed": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que vende Persian.",
+                "maxed-ground": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que permite {{camp}}.",
                 "bought": "Persian: «Hecho, querido. Tu patio ya mide {{w}} por {{h}} casillas. Fíjate bien dónde va la valla».",
                 "save-failed": "No se pudo guardar la ampliación del patio. Tus Poké han vuelto a la cámara. Inténtalo de nuevo.",
                 "refused": {
@@ -9943,7 +9948,8 @@
                 "rescue": {
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
                     "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
-                    "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!"
+                    "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
+                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!"
                 }
             },
             "handout": {
@@ -10935,7 +10941,8 @@
                 "claim-rescue": "Reclamar el rescate de {{team}}",
                 "claim-reward": "Reclamar la recompensa de {{title}}",
                 "open-codes": "Abrir los códigos de rescate",
-                "review-expedition": "Revisar la expedición en {{name}}"
+                "review-expedition": "Revisar la expedición en {{name}}",
+                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -10994,7 +11001,8 @@
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
-                "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos."
+                "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
+                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -11005,7 +11013,8 @@
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
-                "title": "🆘 {{team}} ({{species}})"
+                "title": "🆘 {{team}} ({{species}})",
+                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate"
             },
             "tab": {
                 "accepted": "Aceptadas",

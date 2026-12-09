@@ -5,6 +5,7 @@ import type Phaser from 'phaser';
 import { ConnectionHealthService } from '@singularity/ngx-ui';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { texturesOnScreen } from '../../../../shared/lib/rendering/district-texture-budget';
 
 export type DungeonLoadState = 'not-loaded' | 'loading' | 'loaded' | 'error';
 
@@ -32,6 +33,17 @@ export const TILESET_STAND_IN = 'TinyWoods';
 export interface TilesetChoice {
     readonly mapName: string;
     readonly standInFor?: string;
+}
+
+/** Every texture a live scene of `scene`'s game draws (none when it has no scene manager, as a spec's double). */
+function texturesLiveScenesDraw(scene: Phaser.Scene): ReadonlySet<string> {
+    try {
+        const manager = (scene as { scene?: { manager?: { scenes?: unknown } } }).scene?.manager;
+        const scenes = Array.isArray(manager?.scenes) ? manager.scenes : [];
+        return texturesOnScreen(scenes as Parameters<typeof texturesOnScreen>[0]);
+    } catch {
+        return new Set();
+    }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -204,7 +216,23 @@ export class DungeonLoaderService {
     }
 
     /**
-     * Free a tileset's atlas. Never the last stand-in (`TILESET_STAND_IN`):
+     * Free a tileset's two textures, unless a live scene still draws either.
+     *
+     * The service is the game's, not a scene's: the dungeon and the home's
+     * room swatches (`PlotScene.loadSwatchAtlases`) load through it, and
+     * every dungeon build ends by unloading every tileset but its own. So
+     * "not the floor's own" is not "nobody's", and a removed atlas under a
+     * drawn tile is a dead frame on screen (Sentry PMD-ONLINE-BJ,
+     * 2026-12-08, mostly `dungeon:atlas:TinyWoods`, which is the first
+     * dungeon, the stand-in for any tileset that will not load and a common
+     * room swatch). The display lists of every live scene (running, paused
+     * or asleep; containers and tilemaps read through, `texturesOnScreen`)
+     * are the set of owners: a tileset any of them shows stays loaded, and
+     * stays in this cache, so the next unload frees it once nothing does.
+     * A scene being shut down is not live, so its own floor's atlas still
+     * goes at its shutdown.
+     *
+     * And never the last stand-in (`TILESET_STAND_IN`):
      * it is what every floor whose own tileset will not load falls back to,
      * and for a Tiny Woods run it is the floor's own tileset, with nothing
      * behind it. Freed between runs, a re-entry on a slow link had to fetch
@@ -216,6 +244,8 @@ export class DungeonLoaderService {
         if (mapName === TILESET_STAND_IN) return;
         const entry = this.loaded.get(mapName);
         if (!entry) return;
+        const drawn = texturesLiveScenesDraw(scene);
+        if ((entry.atlasKey && drawn.has(entry.atlasKey)) || (entry.imageKey && drawn.has(entry.imageKey))) return;
 
         // Remove textures from caches if present
         if (entry.atlasKey && scene.textures.exists(entry.atlasKey)) {

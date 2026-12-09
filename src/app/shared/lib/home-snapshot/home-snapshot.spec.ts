@@ -1,4 +1,4 @@
-import { HOME_LAYOUT_RULES_MAX, PmdHomeSchema } from '@singularity/pmd-contracts';
+import { HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
@@ -140,6 +140,19 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         ];
         const out = sanitizeHomeSnapshot(outside)!;
         expect(out.rooms[0].placed.map(p => p.instanceId)).toEqual(['d']);
+    });
+
+    it('carries a room up to the contract\'s side and drops one past it (#6142)', () => {
+        // The bought yard reaches past 16 a side now (17×17 and 19×19), so the
+        // ceiling is the contract's `HOME_LIMITS.maxRoomSide`, not a copy.
+        const side = HOME_LIMITS.maxRoomSide;
+        expect(side).toBeGreaterThanOrEqual(19);
+        const yard = (w: number, h: number) => ({ id: EXTERIOR_ID, w, h, placed: [] });
+        const home = validSnapshot();
+        home.rooms = [home.rooms[0], yard(19, 19), yard(side, side)];
+        expect(sanitizeHomeSnapshot(home)!.rooms.map(room => [room.w, room.h])).toEqual([[8, 6], [19, 19], [side, side]]);
+        home.rooms = [home.rooms[0], yard(side + 1, 9), yard(9, side + 1)];
+        expect(sanitizeHomeSnapshot(home)!.rooms.map(room => [room.w, room.h])).toEqual([[8, 6]]);
     });
 
     // ─── surfaces, in both shapes (doc 31 §2.2, D3) ───

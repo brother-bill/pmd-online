@@ -1686,7 +1686,9 @@
                 "offer-back": "Your offer, {{item}}, is back in storage.",
                 "ok": "OK",
                 "close": "Close"
-            }
+            },
+            "rescuers-on-the-way-one": "1 rescuer on the way",
+            "rescuers-on-the-way-many": "{{count}} rescuers on the way"
         },
         "campaign": {
             "act1": {
@@ -6810,7 +6812,9 @@
                     "ring": "Ring yard",
                     "farm-strip": "Farm strip",
                     "wide": "Wide yard",
-                    "full": "Full yard"
+                    "full": "Full yard",
+                    "broad": "Broad yard",
+                    "grand": "Grand yard"
                 },
                 "buy-label": "Buy the {{item}} upgrade, {{w}} by {{h}} cells ({{cells}} cells), for {{price}} Poké",
                 "preview-label": "Your yard now: {{w}} by {{h}} cells ({{cells}} cells). After this upgrade: {{nw}} by {{nh}} cells ({{ncells}} cells), around your house.",
@@ -6820,6 +6824,7 @@
                     "house": "Your house"
                 },
                 "maxed": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as Persian sells.",
+                "maxed-ground": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as {{camp}} allows.",
                 "bought": "Persian: “Done, dear. Your yard is {{w}} by {{h}} cells now. Do mind where the fence goes.”",
                 "save-failed": "The yard upgrade could not be saved. Your Poké are back in the vault. Please try again.",
                 "refused": {
@@ -11732,7 +11737,8 @@
                 "rescue": {
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
-                    "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!"
+                    "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
                 }
             },
             "handout": {
@@ -17127,7 +17133,8 @@
                 "abandon": "Abandon {{title}}",
                 "review-expedition": "Review expedition in {{name}}",
                 "open-codes": "Open rescue codes",
-                "claim-rescue": "Claim rescue for {{team}}"
+                "claim-rescue": "Claim rescue for {{team}}",
+                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -17148,7 +17155,8 @@
             "my-sos-title": "{{label}} · {{dungeon}}",
             "rescue-job": {
                 "title": "🆘 {{team}} ({{species}})",
-                "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP"
+                "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP",
+                "reward-claimed": "Reward claimed: rescue points only"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -17170,7 +17178,8 @@
                 "abandoned": "Mission abandoned.",
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
-                "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!"
+                "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",

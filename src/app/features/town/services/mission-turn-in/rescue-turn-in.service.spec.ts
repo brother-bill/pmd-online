@@ -77,7 +77,7 @@ describe('RescueTurnInService', () => {
         const board = rescueJobToMission(job(1, { leaderSpecies: 'Eevee' }));
         const code = codeMission();
         missions = [doc(board), doc(code), doc(rescueJobToMission(job(9)), 'accepted')];
-        confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }) });
+        confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }), reward: 'full' });
 
         const done = await turnIn.turnInCompleted(() => true);
 
@@ -95,6 +95,32 @@ describe('RescueTurnInService', () => {
             { missionId: board.id, byCode: false },
             { missionId: code.id, byCode: true },
         ]);
+    });
+
+    it('pays a shared SOS another rescuer reached first its points alone, and its scene says why', async () => {
+        const turnIn = setup();
+        const board = rescueJobToMission(job(1, { rewardItemId: 'oran_berry' }));
+        missions = [doc(board)];
+        const scenes: { thankers: { lines: { key: string }[] }[]; rewards: { kind: string }[] }[] = [];
+        play.mockImplementation(async spec => { scenes.push(spec); return { granted: true, accepted: [] }; });
+        confirm.mockResolvedValue({
+            kind: 'success', job: job(1, { status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null }), reward: 'points-only',
+        });
+
+        await turnIn.turnInCompleted(() => true);
+
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: null, treasure: null, pointsOnly: true });
+        expect(scenes[0].thankers[0].lines.map(line => line.key)).toContain('story.reward.thanks.rescue.points-only');
+        expect(scenes[0].rewards.map(reward => reward.kind)).toEqual(['rp']);
+    });
+
+    it('pays an older server\'s completion (no rewardWon) in full', async () => {
+        const turnIn = setup();
+        const board = rescueJobToMission(job(1));
+        missions = [doc(board)];
+        confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }), reward: 'full' });
+        await turnIn.turnInCompleted(() => true);
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false });
     });
 
     it.each<[string, RescueCompletionResult]>([
