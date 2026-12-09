@@ -5975,6 +5975,12 @@
                     "auto": "Automático",
                     "always": "Siempre"
                 },
+                "faceLayout": {
+                    "label": "Disposición de los botones táctiles",
+                    "hint": "Dónde se colocan X, Y, A y B en los botones táctiles. Cada botón conserva su letra y lo que hace.",
+                    "nintendo": "Nintendo (X arriba)",
+                    "xbox": "Xbox (Y arriba)"
+                },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
                 "quickSlotsInstant": {

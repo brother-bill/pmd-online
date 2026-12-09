@@ -45,7 +45,10 @@ const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
             interface: Record<string, string>;
             language: Record<string, string>;
             dev: Record<string, string>;
-            controls: { onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string } };
+            controls: {
+                onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string };
+                faceLayout: Record<string, string> & { label: string; hint: string; nintendo: string; xbox: string };
+            };
         };
     };
 };
@@ -53,6 +56,7 @@ const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
 const onScreenStrings = en.story.settings.controls.onScreen;
+const faceLayoutStrings = en.story.settings.controls.faceLayout;
 
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
@@ -77,6 +81,7 @@ function configureSettings(
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.controls.onScreen.')) return onScreenStrings[key.split('.').at(-1)!];
+                if (key.startsWith('story.settings.controls.faceLayout.')) return faceLayoutStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -402,6 +407,8 @@ describe('Settings screen options', () => {
 
     const controlsRadios = () =>
         Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-on-screen-controls"]'));
+    const faceLayoutRadios = () =>
+        Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-touch-face-layout"]'));
     const fullScreenBox = () => document.querySelector<HTMLInputElement>('#full-screen-toggle');
     const fullScreenHint = () => document.getElementById('full-screen-hint')?.textContent?.trim();
     const refusal = () => document.querySelector('.full-screen-refused')?.textContent?.trim();
@@ -417,6 +424,8 @@ describe('Settings screen options', () => {
         await open({ touch: false }, 'controls');
         expect(document.querySelector('#quick-slots-instant-toggle')).not.toBeNull();
         expect(controlsRadios()).toEqual([]);
+        expect(faceLayoutRadios()).toEqual([]);
+        expect(document.querySelector('.touch-face-layout-row')).toBeNull();
         await showTab('interface');
         expect(document.querySelector('#always-daytime-toggle')).not.toBeNull();
         expect(fullScreenBox()).toBeNull();
@@ -436,6 +445,32 @@ describe('Settings screen options', () => {
         expect(settings.onScreenControls()).toBe('always');
         auto.click();
         expect(settings.onScreenControls()).toBe('auto');
+    });
+
+    it('offers the touch button layout only on a touch screen, Nintendo first and checked', async () => {
+        await open({ touch: true }, 'controls');
+        const [nintendo, xbox] = faceLayoutRadios();
+        expect(faceLayoutRadios()).toHaveLength(2);
+        expect(nameFromLabel(nintendo)).toBe(faceLayoutStrings.nintendo);
+        expect(nameFromLabel(xbox)).toBe(faceLayoutStrings.xbox);
+        expect(settings.touchFaceLayout()).toBe('nintendo');
+        expect(nintendo.checked).toBe(true);
+        expect(xbox.checked).toBe(false);
+    });
+
+    it('picks the Xbox layout through the setter, from a named, described group', async () => {
+        await open({ touch: true }, 'controls');
+        const group = document.querySelector('.touch-face-layout-row [role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(faceLayoutStrings.label);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(faceLayoutStrings.hint);
+        const setLayout = vi.spyOn(settings, 'setTouchFaceLayout');
+        const [nintendo, xbox] = faceLayoutRadios();
+        xbox.click();
+        expect(setLayout).toHaveBeenCalledWith('xbox');
+        expect(settings.touchFaceLayout()).toBe('xbox');
+        nintendo.click();
+        expect(setLayout).toHaveBeenLastCalledWith('nintendo');
+        expect(settings.touchFaceLayout()).toBe('nintendo');
     });
 
     it("starts following the browser's full screen when it opens", async () => {

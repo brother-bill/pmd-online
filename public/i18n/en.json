@@ -7817,6 +7817,12 @@
                     "auto": "Auto",
                     "always": "Always"
                 },
+                "faceLayout": {
+                    "label": "Touch button layout",
+                    "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
+                    "nintendo": "Nintendo (X on top)",
+                    "xbox": "Xbox (Y on top)"
+                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."

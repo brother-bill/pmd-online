@@ -5975,6 +5975,12 @@
                     "auto": "自動",
                     "always": "常に表示"
                 },
+                "faceLayout": {
+                    "label": "タッチボタンの配置",
+                    "hint": "タッチボタンのX・Y・A・Bの並び方です。どのボタンも、文字と役割はそのままです。",
+                    "nintendo": "Nintendo（Xが上）",
+                    "xbox": "Xbox（Yが上）"
+                },
                 "referenceAria": "そうさ一覧",
                 "title": "そうさ",
                 "quickSlotsInstant": {
