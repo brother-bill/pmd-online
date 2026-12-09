@@ -1,6 +1,8 @@
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { mixSeed } from '../../../../shared/lib/util/rng';
+import { dmaTypeForTerrain } from '../dungeon-renderer/dungeon-tile-selector';
+import { canEnterTile, GROUNDED_TRAVERSAL } from '../turn-system/terrain-traversal';
 
 /**
  * Floor-progression guarantee: the stairs must be reachable from the
@@ -42,10 +44,22 @@ const CARDINALS: readonly (readonly [number, number])[] = [
     [0, -1],
 ];
 
-/** A grounded leader can stand here (generator TerrainType, not DmaType). */
+/**
+ * A grounded leader can stand here, by the ENGINE's own rule: the tile's
+ * DmaType as the renderer records it for the built floor
+ * (`dmaTypeForTerrain`), asked of `canEnterTile` for a walker that crosses
+ * nothing (`GROUNDED_TRAVERSAL`). The secondary kind is any of the three: a
+ * grounded walker enters no water, lava or chasm, so the answer is the same
+ * in every dungeon (`floor-reachability.spec` holds it to that for every
+ * terrain type and every kind). One predicate, so the guarantee the
+ * generator makes is the one the player's steps are judged by.
+ */
 export function isGroundTile(listTiles: Tile[][], x: number, y: number): boolean {
     const tile = listTiles[x]?.[y];
-    return tile?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
+    if (!tile) return false;
+    const type = dmaTypeForTerrain(tile.terrain_flags.terrain_type);
+    // -1 is no tile the generator makes; the renderer would draw nothing there
+    return type >= 0 && canEnterTile(type, GROUNDED_TRAVERSAL, 'water');
 }
 
 /**

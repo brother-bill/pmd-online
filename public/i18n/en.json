@@ -18717,6 +18717,9 @@
                     "buried": "an item buried in the wall",
                     "trap": "a trap",
                     "wall": "a wall",
+                    "water": "water",
+                    "lava": "lava",
+                    "chasm": "a chasm",
                     "floor": "open ground",
                     "unexplored": "unexplored"
                 }

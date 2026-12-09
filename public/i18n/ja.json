@@ -18305,6 +18305,9 @@
                     "buried": "壁に埋まった道具",
                     "trap": "ワナ",
                     "wall": "壁",
+                    "water": "水",
+                    "lava": "溶岩",
+                    "chasm": "裂け目",
                     "floor": "通れる床",
                     "unexplored": "未探索"
                 }
