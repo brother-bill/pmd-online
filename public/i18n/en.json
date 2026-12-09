@@ -6812,7 +6812,9 @@
                     "ring": "Ring yard",
                     "farm-strip": "Farm strip",
                     "wide": "Wide yard",
-                    "full": "Full yard"
+                    "full": "Full yard",
+                    "broad": "Broad yard",
+                    "grand": "Grand yard"
                 },
                 "buy-label": "Buy the {{item}} upgrade, {{w}} by {{h}} cells ({{cells}} cells), for {{price}} Poké",
                 "preview-label": "Your yard now: {{w}} by {{h}} cells ({{cells}} cells). After this upgrade: {{nw}} by {{nh}} cells ({{ncells}} cells), around your house.",
@@ -6822,6 +6824,7 @@
                     "house": "Your house"
                 },
                 "maxed": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as Persian sells.",
+                "maxed-ground": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as {{camp}} allows.",
                 "bought": "Persian: “Done, dear. Your yard is {{w}} by {{h}} cells now. Do mind where the fence goes.”",
                 "save-failed": "The yard upgrade could not be saved. Your Poké are back in the vault. Please try again.",
                 "refused": {

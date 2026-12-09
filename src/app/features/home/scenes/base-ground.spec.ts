@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
@@ -80,10 +81,11 @@ describe('the yard is the ground around the door (doc 33 §3)', () => {
     });
 
     it('never grows past the wire cap a snapshot will carry', () => {
-        // `MAX_ROOM_SIDE` in home-snapshot.ts is 16; a yard wider than that
-        // would be dropped by the sanitiser on arrival, so the owner would
-        // see their yard and every visitor would see a bare camp.
-        expect(Math.max(...BALANCE.yardRadiusByTier) * 2 + 1).toBeLessThanOrEqual(16);
+        // `MAX_ROOM_SIDE` in home-snapshot.ts is the contract's
+        // `HOME_LIMITS.maxRoomSide`; a yard wider than that would be dropped
+        // by the sanitiser on arrival, so the owner would see their yard and
+        // every visitor would see a bare camp.
+        expect(Math.max(...BALANCE.yardRadiusByTier) * 2 + 1).toBeLessThanOrEqual(HOME_LIMITS.maxRoomSide);
     });
 
     it('gives the tier more grid than it gives slots', () => {

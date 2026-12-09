@@ -5057,7 +5057,9 @@
                     "ring": "Patio anillo",
                     "farm-strip": "Franja de huerto",
                     "wide": "Patio amplio",
-                    "full": "Patio completo"
+                    "full": "Patio completo",
+                    "broad": "Patio extenso",
+                    "grand": "Patio grandioso"
                 },
                 "buy-label": "Comprar la ampliación {{item}}, {{w}} por {{h}} casillas ({{cells}} casillas), por {{price}} Poké",
                 "preview-label": "Tu patio ahora: {{w}} por {{h}} casillas ({{cells}} casillas). Tras la ampliación: {{nw}} por {{nh}} casillas ({{ncells}} casillas), alrededor de tu casa.",
@@ -5067,6 +5069,7 @@
                     "house": "Tu casa"
                 },
                 "maxed": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que vende Persian.",
+                "maxed-ground": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que permite {{camp}}.",
                 "bought": "Persian: «Hecho, querido. Tu patio ya mide {{w}} por {{h}} casillas. Fíjate bien dónde va la valla».",
                 "save-failed": "No se pudo guardar la ampliación del patio. Tus Poké han vuelto a la cámara. Inténtalo de nuevo.",
                 "refused": {
