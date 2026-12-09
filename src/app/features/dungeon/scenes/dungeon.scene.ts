@@ -143,6 +143,7 @@ import {
     repointPartyCarry,
     statsAfterRebuild,
     switchDungeonLeader,
+    townEntryForme,
 } from '../lib/turn-system';
 import type {
     BoardCarry,
@@ -858,10 +859,12 @@ export class DungeonScene extends BaseScene {
      * built in it (`resolveLeaderForme`: `formeSpecies` and the stats a
      * fresh build starts from) and the sprite drawn in it
      * (`leaderSpriteVariant`). Like `leaderMega` it rides across floor
-     * rebuilds, and a new scene visit or a fresh run clears it; unlike a
+     * rebuilds; a new scene visit or a fresh run sets it back to the forme
+     * chosen in town (`townEntryForme`, the roster's `forme`); unlike a
      * Mega it is the member's own, so a leader switch takes the promoted
      * member's (`PartyCarry.formeSpecies`) and the old leader keeps its own
-     * as an ally. A battle state: never written to the roster.
+     * as an ally. A battle state: a switch mid-run is never written to
+     * the roster.
      */
     private leaderForme?: string;
     /** The Mega Evolution hints this run already gave (`megaFloorHint`; reset on a fresh run). */
@@ -1546,6 +1549,10 @@ export class DungeonScene extends BaseScene {
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
+                // The forme chosen in town, before `onCreate` draws the
+                // leader, so floor 1's first sprite is already in its art
+                // (`initTurnSystem`'s fresh entry sets the same value).
+                this.leaderForme = townEntryForme(this.leaderEntry);
             }
         } catch {
             /* fresh install without a roster — keep the debug default */
@@ -3361,8 +3368,12 @@ export class DungeonScene extends BaseScene {
             // un-evolved (the leader re-megas in battle). Floor advances
             // (freshEntry=false) keep it, so the mega rides across floors.
             this.leaderMega = undefined;
-            // So is a move's forme (Relic Song): every run starts in the base.
-            this.leaderForme = undefined;
+            // So is a move's forme (Relic Song), except that a run starts in
+            // the forme chosen in town (`townEntryForme`: the roster's
+            // `forme`, the base when the move is forgotten). Floor advances
+            // keep whatever the run switched it to, so a later floor never
+            // goes back to the town choice.
+            this.leaderForme = this.leaderEntry ? townEntryForme(this.leaderEntry) : undefined;
             this.megaHintsShown.clear();
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
@@ -9367,14 +9378,16 @@ export class DungeonScene extends BaseScene {
               : await getDefaultMoveset(entry.species, entry.level);
         // The forme a move switched it into this run (Relic Song), carried
         // with it: its stats already are, and its sprite is drawn in it.
-        const forme = carry ? carriedForme(entry, carry) : undefined;
+        // With no carry (the run's first floor) it is the forme chosen in
+        // town, its stats built in it below.
+        const forme = carry ? carriedForme(entry, carry) : townEntryForme(entry);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
             ...spriteVariantFor(forme ? { ...entry, species: forme } : entry),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
 
-        const stats = carry ? this.carriedAllyStats(entry, carry) : createRosterStats(entry);
+        const stats = carry ? this.carriedAllyStats(entry, carry) : createRosterStats(entry, forme);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);

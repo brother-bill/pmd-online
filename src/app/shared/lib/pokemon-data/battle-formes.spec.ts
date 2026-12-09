@@ -68,6 +68,15 @@ describe('battle formes (Relic Song switches Meloetta)', () => {
             );
         });
 
+        it('reads the forme suffix the roster stores (schema v14) the same as the forme species', () => {
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Pirouette' })).toBe(
+                'Meloetta-Pirouette',
+            );
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Psychic'], forme: 'Pirouette' })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Aria' })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Pikachu', moves: ['Relic Song'], forme: 'Pirouette' })).toBe('Pikachu');
+        });
+
         it('falls back to the base when nothing is stored, the base is stored, or the move is forgotten', () => {
             expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'] })).toBe('Meloetta');
             expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Meloetta' })).toBe('Meloetta');

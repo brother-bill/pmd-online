@@ -17,6 +17,7 @@ import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
     DEFAULT_PMD_STAT_STAGES,
+    entryFormeSpecies,
     getPMDAbilityDesc,
     hasIqSkill,
     stageToMultiplier,
@@ -688,6 +689,10 @@ export interface RosterStatusEntry {
     heldItem?: string | null;
     heldItemSticky?: boolean;
     statBoosts?: Partial<Record<VitaminStat, number>>;
+    /** Its moveset: a forme a move switches (Relic Song) is only kept while it knows the move. */
+    moves?: readonly string[];
+    /** The forme chosen for it in town (schema v14), read through `entryFormeSpecies`. */
+    forme?: string;
 }
 
 /**
@@ -695,6 +700,8 @@ export interface RosterStatusEntry {
  * walk into a dungeon with, built the way dungeon entry builds them
  * (`dungeon.scene`: species + level, then the vitamins, then the IQ skills, in
  * that order, because the IQ trades are multiplicative and must land last).
+ * A Pokémon kept in a forme (a Meloetta in Pirouette) shows that forme's
+ * stats, types and ability, the forme it enters in (`entryFormeSpecies`).
  *
  * The two floor-state fields are deliberately dropped rather than defaulted:
  * `statStages` and `travelSpeed` describe what happened to you on a FLOOR —
@@ -704,7 +711,8 @@ export interface RosterStatusEntry {
  * speed rule, which is the whole of "no dungeon-only rows".
  */
 export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
-    const stats = createRosterStats({ ...entry, xp: 0 });
+    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme });
+    const stats = createRosterStats({ ...entry, xp: 0 }, forme);
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {
         speciesName: entry.species,

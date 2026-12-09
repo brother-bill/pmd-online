@@ -142,6 +142,10 @@ export function townFormeChoices(entry: {
  * The species to build a body from at dungeon entry: the stored `forme`
  * while it is still one of the species' formes and the moveset still holds
  * the move that switches it, else the base (`entry.species`, unchanged).
+ *
+ * `forme` is read in either spelling: the dex forme suffix the roster
+ * stores (`'Pirouette'`, schema v14) or the whole forme species
+ * (`'Meloetta-Pirouette'`, what the party wire carries).
  */
 export function entryFormeSpecies(entry: {
     readonly species: string;
@@ -152,6 +156,9 @@ export function entryFormeSpecies(entry: {
     if (!forme) return entry.species;
     const toggle = toggleForSpecies(entry.species);
     if (!toggle || !knowsMove(entry.moves, toggle)) return entry.species;
-    if (toId(forme) === toId(toggle.alternate.species)) return toggle.alternate.species;
+    const alternate = toId(toggle.alternate.species);
+    if (toId(forme) === alternate || toId(toggle.base.species) + toId(forme) === alternate) {
+        return toggle.alternate.species;
+    }
     return entry.species;
 }
