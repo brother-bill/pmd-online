@@ -897,8 +897,13 @@ export class EnemyAI {
             entity.isAlly && !context.neutralSides
                 ? allyTacticRules(context.getAllyTactic?.(entity.id))
                 : null;
+        // Who it follows: the leader, except a shared mission escort on a
+        // co-op host, which follows the teammate `followTargetFor` names
+        // (the host's leader or a peer's mirror). Undefined everywhere else.
         const leader =
-            entity.isAlly && !context.neutralSides ? context.getEntitiesById?.('player') : undefined;
+            entity.isAlly && !context.neutralSides
+                ? (context.followTargetFor?.(entity) ?? context.getEntitiesById?.('player'))
+                : undefined;
 
         // The leash (owner 2026-12-06): a partner that has lost the leader,
         // too far off or out of its sight, walks back along his route before
@@ -1585,7 +1590,10 @@ export class EnemyAI {
         leader: DungeonEntity | undefined,
         lastResortWalkable: ((pos: GridPosition) => boolean) | null,
     ): EntityAction {
-        const trail = this.trailLeader(entity, context, moveWalkable, orders);
+        const trail =
+            leader && !this.isRouteLeader(leader, context)
+                ? null
+                : this.trailLeader(entity, context, moveWalkable, orders);
         if (trail) return trail;
         return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
     }
@@ -1655,15 +1663,16 @@ export class EnemyAI {
         const from = entity.position;
         const dist = chebyshev(from, leader.position);
         if (dist <= 1) return null;
-        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
-        const inView =
-            dist <= BALANCE.allyLeashTiles &&
-            dist <= this.sightRangeAt(entity, context, this.isInRoom(from, isWalkable)) &&
-            DungeonPathfinder.hasLineOfSight(from, leader.position, isWalkable);
+        const inView = dist <= BALANCE.allyLeashTiles && this.seesTeammate(entity, leader, context);
         if (inView) return null;
+        // The route is the host's leader's walk: a teammate the escort
+        // follows instead (`followTargetFor`) has none here, so it is found
+        // by the floor-sized search alone.
+        const onRoute = this.isRouteLeader(leader, context);
         for (const walkable of lastResortWalkable ? [moveWalkable, lastResortWalkable] : [moveWalkable]) {
             const step =
-                this.routeStep(entity, context, walkable) ?? this.farPathStep(entity, leader.position, context, walkable);
+                (onRoute ? this.routeStep(entity, context, walkable) : null) ??
+                this.farPathStep(entity, leader.position, context, walkable);
             if (step && context.canMoveTo(entity, step)) {
                 return {
                     type: 'move',
@@ -1673,6 +1682,56 @@ export class EnemyAI {
             }
         }
         return null;
+    }
+
+    /**
+     * Does `entity` see `mate` from where it stands: within its sight range
+     * (`corridorSight` in a corridor, `roomSight` in a room, as fog and
+     * weather leave it) and down a clear line? The leash's sight, and what
+     * keeps a co-op escort on the teammate it follows
+     * (`EscortFollowTargets`).
+     */
+    static seesTeammate(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): boolean {
+        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        const from = entity.position;
+        return (
+            chebyshev(from, mate.position) <= this.sightRangeAt(entity, context, this.isInRoom(from, isWalkable)) &&
+            DungeonPathfinder.hasLineOfSight(from, mate.position, isWalkable)
+        );
+    }
+
+    /**
+     * Steps from `entity` to `mate` by the leash's own walk (`farPathStep`'s
+     * step rule: the other bodies in the way, corners by
+     * `movementWallBlocker`, a floor-sized search), 0 when they stand on
+     * one tile, or Infinity when there is no way. How a co-op escort picks
+     * the nearest teammate (`EscortFollowTargets`).
+     */
+    static teammatePathLength(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): number {
+        const from = entity.position;
+        const to = mate.position;
+        if (from.x === to.x && from.y === to.y) return 0;
+        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        const pathWalkable = this.pathWalkable(entity, to, context, isWalkable);
+        if (!pathWalkable(to)) return Infinity;
+        const blocker = movementWallBlocker(entity, context);
+        const path = DungeonPathfinder.findPathBySteps(
+            from,
+            to,
+            (a, b) => pathWalkable(b) && movementCornersClear(a, b, blocker),
+            BALANCE.allyLeashSearchNodes,
+        );
+        return path.length > 0 ? path.length : Infinity;
+    }
+
+    /**
+     * Is `leader` the body whose walk the context tracks (`leaderRoute`,
+     * `leaderVacatedTile`)? Always, but for a co-op escort following a
+     * peer's mirror (`followTargetFor`): that teammate's steps are not the
+     * host leader's, so his route and the tile he left are no trail to it.
+     */
+    private static isRouteLeader(leader: DungeonEntity, context: TurnEngineContext): boolean {
+        return leader === context.getEntitiesById?.('player');
     }
 
     /**
@@ -2287,6 +2346,8 @@ export class EnemyAI {
     ): boolean {
         if (!leader || leader.id === entity.id || leader.stats.hp <= 0) return false;
         if (chebyshev(entity.position, leader.position) > 1) return false;
+        // A followed teammate's own step is not reported here: beside him is with him.
+        if (!this.isRouteLeader(leader, context)) return true;
         return !context.leaderVacatedTile?.();
     }
 
