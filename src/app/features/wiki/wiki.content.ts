@@ -70,6 +70,7 @@ import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -1924,6 +1925,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section(REGISTER_SECTION_ID, 'The Guild Register: registered Pokémon, what the seal is for, and registered goods.'),
             ] },
             { title: 'Town and home', links: [
+                section(SHOPS_SECTION_ID, 'Money and shops: who sells what, and whether carried Poké, the bank, the Post or tickets pay.'),
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
                 section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: the homes your recruits need before they can join the party.'),
                 section('crafting', 'Crafting stations, recipes and materials from dungeons.'),
@@ -2356,6 +2358,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'Materials and tools exist only in PMD Online. See Crafting for what they make.' },
         ],
     },
+    SHOPS_SECTION,
     TREASURE_SECTION,
     {
         id: 'party', title: 'Your team',
