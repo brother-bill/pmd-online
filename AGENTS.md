@@ -792,20 +792,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
     keeps the loopback relay.
-  - **The Zosma crowd probe is `e2e/perf/`, not the suite** (#5460 step 1,
-    doc 50 §5.3). `cd e2e && npx playwright test --config=perf.config.ts
-    perf/zosma-crowd.spec.ts` (`pnpm run test:e2e:perf` from the app root),
-    after `pnpm run e2e:build`. It starts a local relay with
-    `WORLD_CAPACITY_MAX` seats (`startWorldRelay({ capacity })`), boots one
-    guest into the Square through `useWorldRelay`, and fills the `hub` room
-    with the relay's own harness (`load-sweep.mjs --url`, through
-    `startRelayBots`, which hands it the relay's ticket secret). For N = 0,
-    30, 50, 100 and 200 it prints frame time p50/p95/p99 from an in-page rAF
-    sampler, `frameStats()`, the ghosts drawn, the JS heap, long tasks and
-    the renderer string. It asserts no time: a fleet box and a CI runner
-    render with software GL, so a row means something only against the
-    N = 0 row of the same run. It fails only when the relay, the bots or the
-    client cannot connect. About four minutes; no workflow runs it.
   - **The suite reads the asset CDN through a disk mirror** (2026-10-29,
     after a Cloudflare wobble failed 47 and 65 specs at boot in build-sites
     runs 40656350368 and 40667441749). `e2e/helpers/asset-mirror-core.ts`:
@@ -898,14 +884,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `onEnd`). It appends the total, the slowest tests and the slowest files
     to the step summary. It also writes `e2e-timings.json` into the
     `playwright-report-pmd-online` artifact, the per-test source for
-    anything finer. It also samples the host's CPU and memory pressure every
-    10 s (`e2e/reporters/host-pressure.ts`: `/proc/pressure`, load, its own
-    cgroup's throttling and the other cgroups' CPU), keeps the samples in
-    `e2e-timings.json` under `host`, gives each test that ran out of time the
-    pressure in its own window, and adds a "Host CPU pressure" section to the
-    summary: before blaming a timed-out spec, read whether the box was
-    starving it. `PMD_E2E_HOST_SAMPLE_SEC=0` turns it off.
-    Under CI the config's `globalTimeout` (45 minutes,
+    anything finer. Under CI the config's `globalTimeout` (45 minutes,
     `CI_GLOBAL_TIMEOUT_MINUTES` in `suite-budget-core.ts`: the job limit
     minus the steps before Playwright and a margin for the upload) stops the
     run before the job limit cancels it. Run 39024848147 was canceled

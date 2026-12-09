@@ -406,14 +406,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `onEnd`). It appends the total, the slowest tests and the slowest files
     to the step summary. It also writes `e2e-timings.json` into the
     `playwright-report-pmd-online` artifact, the per-test source for
-    anything finer. It also samples the host's CPU and memory pressure every
-    10 s (`e2e/reporters/host-pressure.ts`: `/proc/pressure`, load, its own
-    cgroup's throttling and the other cgroups' CPU), keeps the samples in
-    `e2e-timings.json` under `host`, gives each test that ran out of time the
-    pressure in its own window, and adds a "Host CPU pressure" section to the
-    summary: before blaming a timed-out spec, read whether the box was
-    starving it. `PMD_E2E_HOST_SAMPLE_SEC=0` turns it off.
-    Under CI the config's `globalTimeout` (45 minutes,
+    anything finer. Under CI the config's `globalTimeout` (45 minutes,
     `CI_GLOBAL_TIMEOUT_MINUTES` in `suite-budget-core.ts`: the job limit
     minus the steps before Playwright and a margin for the upload) stops the
     run before the job limit cancels it. Run 39024848147 was canceled
