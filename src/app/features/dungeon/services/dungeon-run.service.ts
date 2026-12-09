@@ -7,7 +7,8 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
-import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
+import type { PmdRunState } from '../../../core/services/database/database.service';
+import { parkedRunResume, type RunResume } from './parked-resume';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bandFloorFor,
@@ -74,46 +75,8 @@ import { slotScopedKey } from '../../../core/services/save-slots/save-slot-point
  * and to route floor 5's stairs onto the boss floor. Null dungeon = the
  * legacy free-roam debug mode (endless floors, debug spawn pool).
  */
-/** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
-export interface RunResume {
-    floor: number;
-    belly: number;
-    /** One entry per bag STACK, sticky flag included (doc 30 §1.4). */
-    inventory: { itemKey: string; count: number; sticky?: boolean }[];
-    /** Party vitals at the quicksave (doc 09 §1 runState). */
-    party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
-    turnCount?: number;
-    /** Turns already spent on the saved FLOOR (doc 30 §1.3 floor clock). */
-    turnsOnFloor?: number;
-    /** Hostility on the saved floor; absent on older saves, which resume calm. */
-    shopHostile?: boolean;
-    /** Cumulative stolen value for the run-end rank penalty; legacy saves default to zero. */
-    shopTheftValue?: number;
-    /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
-    lootedTiles?: string[];
-    /**
-     * "x,y" → times sprung, for the saved floor's traps with a use limit
-     * (the Summon Trap). A spent one stays spent on resume.
-     */
-    trapUses?: Record<string, number>;
-    /** Run-locked money found before the park. */
-    money?: number;
-    /** Pit resumes rebuild the level-5 copies from this, not the roster. */
-    pitParty?: PmdPitPartyMember[];
-    /** Well rested's max-belly bonus the run started with; absent = 0. */
-    restedBellyBonus?: number;
-    /** Max belly the run's apples raised (the store's `maxBellyRaise`); absent = 0. */
-    maxBellyRaise?: number;
-    /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
-    cafeMeal?: CafeMealRun;
-    /**
-     * Another team rescued this run (an answered SOS or a code rescue): it
-     * resumes with the whole team at full HP, PP and belly rather than as
-     * the collapse snapshot left it (`applyResumedVitals`). Absent = a plain
-     * parked run.
-     */
-    rescued?: boolean;
-}
+/** Quicksave payload handed to the scene on a resumed run: `parked-resume.ts`, re-exported here. */
+export type { RunResume } from './parked-resume';
 
 /**
  * ════ The previous expedition's combat log ════════════════════════════════
@@ -454,6 +417,7 @@ export class DungeonRunService {
 
     private seedForNewRun(runSeed?: number): number {
         this._runInstanceId = crypto.randomUUID();
+        this._followingParty = false;
         this._contentsSalt = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
@@ -765,6 +729,23 @@ export class DungeonRunService {
      */
     private readonly leftRuns = new Set<string>();
 
+    /**
+     * This client joined the run as a follower of another member's start
+     * (`HubWorldScene.followPartyRun`), not as its starter. Every run start
+     * and `endRun` clear it.
+     */
+    private _followingParty = false;
+
+    /** The run just started is a teammate's, followed (`HubWorldScene.followPartyRun`). */
+    markFollowingParty(): void {
+        this._followingParty = true;
+    }
+
+    /** Is this a party run this client followed another member into? */
+    isFollowingParty(): boolean {
+        return this._followingParty && this._partyRun();
+    }
+
     /** Did this session leave that party run? (`HubWorldScene.followPartyRun`) */
     leftThisSession(dungeonId: string, runSeed: number): boolean {
         return this.leftRuns.has(`${dungeonId}:${runSeed}`);
@@ -786,6 +767,7 @@ export class DungeonRunService {
         this._partyRun.set(false);
         this._contentsSalt = null;
         this._resume = null;
+        this._followingParty = false;
         this._joiningInProgress = false;
         this._missionPlan = null;
         this._sharedMissions = null;
@@ -806,6 +788,28 @@ export class DungeonRunService {
         this._restedBellyBonus = expedition ? (resume.restedBellyBonus ?? 0) : 0;
         const meal = expedition ? cafeMealRunOf(resume.cafeMeal) : undefined;
         this._cafeMeal.set(meal ? { dish: meal.dish, lastFloor: cafeMealLastFloor(resume.floor, meal.floorsLeft) } : null);
+    }
+
+    /**
+     * Arm the resume of THIS run from its own saved state: Try again on a
+     * dungeon whose build failed (`dungeon-load-recovery.ts`). The same
+     * payload the expedition board's Resume arms (`parkedRunResume`, with
+     * the run's Well rested bonus and café meal, and the Pit's copies), on
+     * the saved floor, so the rebuild is the run as it was saved: same seed,
+     * its bag already in it.
+     */
+    resumeSaved(state: PmdRunState): void {
+        this.setResume({
+            ...parkedRunResume(state, state.floorNumber),
+            restedBellyBonus: state.restedBellyBonus,
+            ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
+            ...(state.pitParty ? { pitParty: state.pitParty } : {}),
+        });
+    }
+
+    /** Is a resume armed for the next build (`setResume`), not yet consumed? */
+    hasResume(): boolean {
+        return this._resume !== null;
     }
 
     /** A run started or ended: Well rested and the café meal start over, armed only for an expedition's start. */

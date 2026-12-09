@@ -16,7 +16,8 @@
  * What it does: imports every `pages/<name>/page.ts` (found by reading the
  * folder, so a page ticket edits nothing here), renders each page through
  * `layout.ts`, writes the hashed stylesheet, any page's hashed module script and `sitemap.xml` (each URL's
- * `lastmod` from `lastmod.ts`'s record, which `--record-dates` updates), then runs
+ * `lastmod` from `lastmod.ts`'s record, which `--record-dates` updates) and, when a
+ * module emits the search page, the search index (`search-index.ts`), then runs
  * `check.ts` over what it wrote (and over the links the app's index.html and
  * llms.txt make into it) and exits 1 on any problem. It never writes
  * the app's own files: `check.ts` fails the build if it did.
@@ -30,6 +31,7 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { checkSite, pathProblem, type CheckedPage } from './check.ts';
 import { buildDate, pageHash, readPageDates, resolveLastmods, writePageDates } from './lastmod.ts';
 import { createSiteContext, renderPage } from './layout.ts';
+import { budgetProblems, isIndexedPath, searchEntry, searchIndexLogLine, writeSearchIndex, type SearchEntry, type WrittenSearchIndex } from './search-index.ts';
 import type { PageModule, SitePage } from './page.ts';
 import {
     APP_ROOT,
@@ -38,6 +40,7 @@ import {
     isStaticSitePath,
     PAGE_DATES,
     PAGES_DIR,
+    SEARCH_PATH,
     SITE_ORIGIN,
     SITEMAP_SEED,
     spaLinkTargets,
@@ -132,6 +135,8 @@ export interface BuildResult {
     sitemap: SitemapEntry[];
     /** Paths whose text is not the record's (new or changed since it was last written). */
     unrecordedDates: string[];
+    /** The search index, written when a module emits the search page; null otherwise. */
+    searchIndex: WrittenSearchIndex | null;
     problems: string[];
 }
 
@@ -189,16 +194,38 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
 
     // A path the check refuses (`/`, `/x`, `/../`) is never written: `/`
     // would land on the app's own index.html. The check still reports it.
+    // The search page goes last: the index it reads is built from every
+    // other page's output, so its path is known only then.
     const rendered = new Set<string>();
     const hashes: Record<string, string> = { '/': pageHash(readFileSync(join(outDir, 'index.html'), 'utf8')) };
     const images = new Map<string, string[]>([[`${origin}/`, [DEFAULT_SHARE_IMAGE.url]]]);
-    for (const { page } of emitted) {
-        if (rendered.has(page.path) || pathProblem(page.path)) continue;
+    const searchPage = site.page(SEARCH_PATH);
+    const entries: SearchEntry[] = [];
+    const renderOne = (page: SitePage, context = site): void => {
         rendered.add(page.path);
-        const text = renderPage(page, site, { stylesheet, script: page.script && scripts.get(page.script) });
+        const text = renderPage(page, context, { stylesheet, script: page.script && scripts.get(page.script) });
         hashes[page.path] = pageHash(text);
         if (page.image) images.set(origin + page.path, [page.image.url]);
         write(outDir, `${page.path}index.html`, text, written);
+        if (searchPage && isIndexedPath(page.path, SEARCH_PATH)) entries.push(searchEntry(page.path, text));
+    };
+    for (const { page } of emitted) {
+        if (rendered.has(page.path) || page.path === SEARCH_PATH || pathProblem(page.path)) continue;
+        renderOne(page);
+    }
+    let searchIndex: WrittenSearchIndex | null = null;
+    const indexProblems: string[] = [];
+    if (searchPage && !pathProblem(searchPage.path)) {
+        searchIndex = writeSearchIndex(entries);
+        if (existsSync(cssDir)) {
+            for (const name of readdirSync(cssDir)) {
+                if (/^search-index\.[0-9a-f]+\.json$/.test(name) && `/${STYLESHEET_DIR}/${name}` !== searchIndex.path) rmSync(join(cssDir, name));
+            }
+        }
+        write(outDir, searchIndex.path, searchIndex.json, written);
+        log(searchIndexLogLine(searchIndex));
+        indexProblems.push(...budgetProblems(searchIndex));
+        renderOne(searchPage, { ...site, searchIndex: searchIndex.path });
     }
 
     const datesFile = options.pageDates === undefined ? PAGE_DATES : options.pageDates;
@@ -234,7 +261,8 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
         isStaticPath: isStaticSitePath,
         log,
     });
-    return { pages, written, stylesheet, sitemapUrls: urls, sitemap, unrecordedDates: lastmods.unrecorded, problems };
+    problems.push(...indexProblems);
+    return { pages, written, stylesheet, sitemapUrls: urls, sitemap, unrecordedDates: lastmods.unrecorded, searchIndex, problems };
 }
 
 /** `--dist <dir>`: the build's output path or its served root. */

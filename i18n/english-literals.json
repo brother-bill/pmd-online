@@ -306,6 +306,10 @@
             "count": 9,
             "reason": "internal 9: art-candidate audit failure reasons (tooling), never rendered"
         },
+        "src/app/features/home/scenes/room-input.ts": {
+            "count": 2,
+            "reason": "internal 2: Error messages for the log and crash reports (door step timeout, refused handoff), never rendered"
+        },
         "src/app/features/home/services/home-deeds.service.ts": {
             "count": 2,
             "reason": "internal 2: i18n key built from tier (a key, not prose)"
@@ -555,7 +559,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1144,
+            "count": 1232,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

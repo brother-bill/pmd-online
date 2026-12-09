@@ -10838,6 +10838,7 @@
             },
             "retry": "Reintentar",
             "exit": "Menú principal",
+            "exit_town": "Volver al pueblo",
             "reload": "Recargar",
             "progress": "Progreso de carga"
         },

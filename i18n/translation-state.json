@@ -8532,6 +8532,7 @@
         "story.ledger.scene.square-yard": ["54a2d051c21072f8","54a2d051c21072f8"],
         "story.ledger.title": ["d0fefea0d673db79","d0fefea0d673db79"],
         "story.loading.exit": ["45c892de4963e29c","45c892de4963e29c"],
+        "story.loading.exit_town": ["e00bb9f790091bf4","e00bb9f790091bf4"],
         "story.loading.place.club": ["7ff58aab2854319f","7ff58aab2854319f"],
         "story.loading.place.colosseum": ["bcd364c0649d6879","bcd364c0649d6879"],
         "story.loading.place.guildHall": ["ea472b94629afc2e","ea472b94629afc2e"],
