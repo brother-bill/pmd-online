@@ -8819,7 +8819,8 @@
                 "records": "Récords",
                 "settings": "Ajustes",
                 "lookAround": "Echar un vistazo",
-                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!"
+                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
+                "juiceBar": "Bar de zumos"
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9118,6 +9119,59 @@
                 "onlyHeadChef": "Solo el jefe de cocina puede cambiar la canción.",
                 "nowPlaying": "Suena para todos: {{title}}",
                 "close": "Cerrar"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Bar de zumos",
+                    "member": "¿Quién se toma el zumo de {{item}}?"
+                },
+                "items": "Objetos que Spinda puede licuar",
+                "hint": {
+                    "items": "Spinda convierte en zumo las vitaminas y las semillas que suben el nivel o los PS. Elige una de tu bolsa o del almacén.",
+                    "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
+                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo."
+                },
+                "empty": "No hay nada que licuar. Las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "en tu bolsa",
+                    "storage": "en el almacén",
+                    "storageLocked": "bloqueado en el almacén"
+                },
+                "effect": {
+                    "stat": "sube {{stat}} en {{amount}}",
+                    "level": "sube el nivel en {{delta}}"
+                },
+                "left": "Quedan {{count}} {{source}}",
+                "noRoster": "Aún no hay Pokémon en tu equipo.",
+                "level": "Nv. {{level}}",
+                "you": "(tú)",
+                "party": "(grupo)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} hasta ahora",
+                    "level": "Nv. {{level}} → {{after}}",
+                    "levelMax": "ya está en Nv. {{max}}",
+                    "unusable": "no puede tomarlo"
+                },
+                "other": "Otros objetos",
+                "done": {
+                    "drank": "{{name}} se tomó el zumo de {{item}}.",
+                    "drankMany": "{{name}} se tomó {{count}} zumos de {{item}}.",
+                    "stat": "¡{{stat}} subió {{amount}}!",
+                    "level": "¡Su nivel subió de {{before}} a {{after}}!",
+                    "learned": "¡{{name}} aprendió {{move}}!",
+                    "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+                    "kept": "{{name}} no aprendió {{move}}."
+                },
+                "lastOne": "Era el último {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda no puede licuar {{item}}.",
+                    "noMember": "Ese Pokémon ya no está en tu equipo.",
+                    "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
+                    "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
+                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                }
             }
         },
         "rescue_code": {

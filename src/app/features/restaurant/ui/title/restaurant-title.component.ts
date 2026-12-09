@@ -13,7 +13,7 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 /**
  * Spinda's Café's title card (doc 45 §13.1, §16.5) — what walking in shows:
  * the logotype, then *Continue — Day N* (when there is a run to continue),
- * *New run*, *Cook together*, *Records* and *Settings*.
+ * *New run*, *Cook together*, *Juice Bar*, *Records* and *Settings*.
  *
  * A CDK dialog in the `PmdDialogFrame` chrome (screen space): a column of
  * `.lib-game-btn`s, so the pad's d-pad walks them through `DialogService`'s
