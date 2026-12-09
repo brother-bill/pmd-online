@@ -11,7 +11,7 @@ import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
-import { trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
+import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
@@ -4932,9 +4932,20 @@ export class TurnEngine implements TurnEngineContext {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
     }
 
-    /** A revealed trap occupies this tile — partners route around it by default. */
+    /**
+     * A hazard occupies this tile: a trap, not a boon tile (`trapIsHazard`,
+     * so a Wonder Tile answers false). Drives Trap Avoider, trailing and
+     * coasting; `hasTrapAt` still decides whether a step fires the tile.
+     */
+    hasTrapHazardAt(pos: GridPosition): boolean {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        return !!trap && trapIsHazard(trap.trapType);
+    }
+
+    /** A revealed hazard occupies this tile (never a Wonder Tile): partners route around it by default. */
     hasRevealedTrapAt(pos: GridPosition): boolean {
-        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap?.revealed;
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        return !!trap?.revealed && trapIsHazard(trap.trapType);
     }
 
     /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
@@ -8557,6 +8568,7 @@ export class TurnEngine implements TurnEngineContext {
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             breaksInto: (entity, pos) => this.breaksInto(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
+            hasTrapHazardAt: pos => this.hasTrapHazardAt(pos),
             hasRevealedTrapAt: pos => this.hasRevealedTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),

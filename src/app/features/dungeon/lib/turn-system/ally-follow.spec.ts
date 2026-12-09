@@ -288,6 +288,25 @@ describe('ally follow — in the leader\'s footsteps', () => {
             expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
         });
     });
+
+    describe('the leader has just stepped off a Wonder Tile', () => {
+        // A Wonder Tile is in the trap records (`hasTrapAt`) but is no
+        // hazard (`hasTrapHazardAt`): the partner trails onto it.
+        const wonderOn = (context: object, at: GridPosition) => {
+            const on = (pos: GridPosition) => pos.x === at.x && pos.y === at.y;
+            Object.assign(context, { hasTrapAt: on, hasTrapHazardAt: () => false });
+        };
+
+        it('follows him onto it when he turns', () => {
+            const { partner, context } = turned({ x: 2, y: 2 });
+            wonderOn(context, { x: 2, y: 2 });
+            expect(EnemyAI.decide(partner, context)).toMatchObject({
+                type: 'move',
+                direction: 'right',
+                targetPosition: { x: 2, y: 2 },
+            });
+        });
+    });
 });
 
 /**

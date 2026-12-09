@@ -1680,9 +1680,11 @@ export class EnemyAI {
         if (chebyshev(from, tile) !== 1) return null;
         // A sprung trap stays armed and a partner trips it too
         // (`TileInteractionHandler.checkTrapTile`). The leader's tile is the
-        // one tile on the floor known to hold one when he has just set it
-        // off, so nobody trails onto a trap: that step is the old rule's.
-        if (context.hasTrapAt?.(tile)) return null;
+        // one tile on the floor known to hold one when they have just set it
+        // off, so nobody trails onto a hazard: that step is the old rule's.
+        // A Wonder Tile is no hazard (`trapIsHazard`), so a partner trails
+        // onto it like any floor.
+        if (context.hasTrapHazardAt ? context.hasTrapHazardAt(tile) : context.hasTrapAt?.(tile)) return null;
         if (!moveWalkable(tile) || !context.canMoveTo(entity, tile)) return null;
         if (!movementCornersClear(from, tile, movementWallBlocker(entity, context))) return null;
         return {
@@ -1778,22 +1780,30 @@ export class EnemyAI {
      * around. Only overlays MOVEMENT — sight/room checks keep the plain
      * walkable so the ally still perceives the floor past a hazard.
      *
-     * Two layers. The IQ skills (Trap Avoider: every trap, hidden ones too;
-     * Lava Evader; House Avoider) are firm. Under them, a partner keeps off a
-     * trap the team can SEE with no skill at all (#5608): before, it walked
-     * onto an armed, revealed trap exactly as the leader would. That layer is
-     * soft: `lastResortAvoid` is the overlay without it, which a walk back to
-     * the leader falls back on when every route crosses a seen trap (a
-     * one-tile corridor), so the partner follows over it rather than stand
-     * stuck. Null `lastResortAvoid` means there is no soft layer to drop:
-     * Trap Avoider already covers every trap, and a Colosseum fighter
-     * (`neutralSides`) has no leader and no partner rules.
+     * Two layers. The IQ skills (Trap Avoider: every hazard, hidden ones
+     * too; Lava Evader; House Avoider) are firm. Under them, a partner keeps
+     * off a hazard the team can SEE with no skill at all (#5608): before, it
+     * walked onto an armed, revealed trap exactly as the leader would. That
+     * layer is soft: `lastResortAvoid` is the overlay without it, which a
+     * walk back to the leader falls back on when every route crosses a seen
+     * hazard (a one-tile corridor), so the partner follows over it rather
+     * than stand stuck. Null `lastResortAvoid` means there is no soft layer
+     * to drop: Trap Avoider already covers every hazard, and a Colosseum
+     * fighter (`neutralSides`) has no leader and no partner rules.
+     *
+     * A hazard is a trap that is not a boon tile (`trapIsHazard`): a Wonder
+     * Tile is in `hasTrapAt` and always revealed, but neither layer avoids it
+     * (`hasTrapHazardAt`, `hasRevealedTrapAt`).
      */
     private static buildHazardAvoider(
         entity: DungeonEntity,
         context: TurnEngineContext,
     ): { avoid: (pos: GridPosition) => boolean; lastResortAvoid: ((pos: GridPosition) => boolean) | null } | null {
-        const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
+        // A context without the hazard predicate falls back to every trap.
+        const hazardAt = context.hasTrapHazardAt
+            ? (pos: GridPosition) => context.hasTrapHazardAt!(pos)
+            : context.hasTrapAt && ((pos: GridPosition) => context.hasTrapAt!(pos));
+        const avoidTraps = iqTrapAvoider(entity) && !!hazardAt;
         const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
         const avoidHouse = iqHouseAvoider(entity) && !!context.isArmedMonsterHouseAt;
         const avoidSeenTraps =
@@ -1801,7 +1811,7 @@ export class EnemyAI {
         const firm =
             avoidTraps || avoidLava || avoidHouse
                 ? (pos: GridPosition) =>
-                      (avoidTraps && context.hasTrapAt!(pos)) ||
+                      (avoidTraps && hazardAt!(pos)) ||
                       (avoidLava && context.isLavaAt!(pos)) ||
                       (avoidHouse && context.isArmedMonsterHouseAt!(pos))
                 : null;
