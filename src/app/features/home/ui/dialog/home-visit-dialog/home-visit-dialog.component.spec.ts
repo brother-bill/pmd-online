@@ -24,6 +24,8 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { MODEL_HOMES } from '../../../config/model-homes';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadPmdDex } from '../../../../../shared/lib/pokemon-data/pmd-generations';
 import {
     answerPmdRequest,
     failPmdRequestOffline,
@@ -32,6 +34,24 @@ import {
     type PmdApiAnswer,
     type PmdApiResponder,
 } from '../../../../../../testing/pmd-api-testing';
+
+/**
+ * The slice of `PortraitLoaderService` that `loadSpeciesArt` calls, answered
+ * from memory. The real one fetches (not HttpClient), so unstubbed it would
+ * reach the network from jsdom. Only the dex numbers in `withArt` have a
+ * portrait set; every other species has no art.
+ */
+function standInPortraits(withArt: readonly string[] = ['0133']) {
+    return {
+        getManifest: vi.fn(async (dexId: string) =>
+            withArt.includes(dexId)
+                ? { id: dexId, default_variant: '0000', variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } } }
+                : null,
+        ),
+        preloadTraits: vi.fn(async () => undefined),
+        buildImageUrl: vi.fn((dexId: string, v: { path: string }, trait: string) => `stand-in/${dexId}/${v.path}/${trait}.png`),
+    };
+}
 
 /**
  * UI audit 2026-09-11 #2: the road sign was the one dialog left writing
@@ -65,6 +85,7 @@ describe('home-visit dialog accessible name', () => {
                 { provide: PartySessionService, useValue: { peers: signal([]), selfId: 'me' } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, whenSettled: async () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: PortraitLoaderService, useValue: standInPortraits() },
                 {
                     provide: LibGamepadService,
                     useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
@@ -189,7 +210,10 @@ describe('home-visit dialog Friends tab', () => {
         await settle();
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        // The portraits' species lookups read the dex, a lazy chunk: loaded
+        // here, so no test ends with its import still in flight.
+        await loadPmdDex();
         pad = new Subject();
         version = signal(1);
         user = signal({ id: 1 });
@@ -231,6 +255,7 @@ describe('home-visit dialog Friends tab', () => {
                 } },
                 { provide: SaveService, useValue: { getProfile: async () => ({ money: 0 }) } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: PortraitLoaderService, useValue: standInPortraits() },
                 {
                     provide: LibGamepadService,
                     useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
@@ -272,6 +297,46 @@ describe('home-visit dialog Friends tab', () => {
         expect(q('#pmd-visit-deeds-title')!.textContent!.trim()).toBe('story.home.plots.deeds.title');
         // A verified empty list says how to get a deed, not nothing.
         expect(slot.querySelector('.deed-list')!.textContent!.trim()).toBe('story.home.plots.deeds.none');
+    });
+
+    /**
+     * #6113: two Glaceon in town must be told apart. Every Friends row puts
+     * the pseudonym on its third line and its leader's portrait first; the
+     * slot stays, empty, for no leader and for no art, so the rows keep one
+     * stride.
+     */
+    it('every Friends row carries the pseudonym and its leader\'s portrait', async () => {
+        lists = {
+            friends: [
+                { ...card(328, { leaderSpecies: null }), since: '2026-10-14' },
+                // No team name: the name line is already the alias.
+                { ...card(5, { teamName: '', leaderSpecies: 'Glaceon' }), since: '2026-10-14' },
+            ],
+            incoming: [{ id: 41, from: card(2), to: card(1), createdAt: '2026-10-14' }],
+            outgoing: [{ id: 42, from: card(1), to: card(3), createdAt: '2026-10-14' }],
+        };
+        open();
+        await settle();
+        await friendsTab();
+        expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual([
+            'Team 2', 'Team 328', 'Calm Eevee #5', 'Team 3',
+        ]);
+        expect(cards().map(node => node.querySelector('.card-blurb')?.textContent!.trim())).toEqual([
+            'Calm Eevee #2', 'Calm Eevee #328', '', 'Calm Eevee #3',
+        ]);
+        // A slot on every row, decorative; a picture only where there is a
+        // leader with art (Eevee has a set here, Glaceon none).
+        const portraits = cards().map(node => node.querySelector('.card-portrait'));
+        expect(portraits.every(slot => slot?.getAttribute('aria-hidden') === 'true')).toBe(true);
+        expect(portraits.map(slot => slot!.querySelector('img')?.getAttribute('src') ?? null)).toEqual([
+            'stand-in/0133/0000/Normal.png', null, null, 'stand-in/0133/0000/Normal.png',
+        ]);
+        expect(portraits[0]!.querySelector('img')!.getAttribute('alt')).toBe('');
+        // The species is still named in words, and the card's name still
+        // begins with the team: the portrait adds no text and no focus stop.
+        expect(cards()[2].querySelector('.card-detail')!.textContent!.trim()).toBe('Glaceon · story.home.visit.friends.friend');
+        expect(cards()[0].textContent!.trim()).toMatch(/^Team 2\b/);
+        expect(qa('.rows .card-portrait [tabindex], .rows .card-portrait button')).toHaveLength(0);
     });
 
     describe('My deeds', () => {
@@ -636,6 +701,9 @@ describe('home-visit dialog Friends tab', () => {
         await settle();
         const names = cards().map(node => node.querySelector('.card-name')!.textContent!.trim());
         expect(names).toEqual(['Live Team', 'Team 1', 'Team 9']);
+        // The Directory keeps its look: no portrait slot, no third line.
+        expect(qa('.rows .card-portrait')).toHaveLength(0);
+        expect(qa('.rows .card-blurb')).toHaveLength(0);
         const actionsFor = async (index: number) => {
             cards()[index].focus();
             await settle();
@@ -651,6 +719,8 @@ describe('home-visit dialog Friends tab', () => {
 
         tab('model').click();
         await settle();
+        expect(cards().length).toBeGreaterThan(0);
+        expect(qa('.rows .card-portrait')).toHaveLength(0);
         cards()[0].focus();
         await settle();
         expect(q('.row-actions')).toBeNull();
