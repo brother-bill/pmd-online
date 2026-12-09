@@ -11,9 +11,10 @@ import {
     serializedSaveBytes,
     pmdDaily,
     pmdSave,
+    saveBlobHash,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
@@ -386,6 +387,15 @@ export class SyncService {
      * `slot` and would store this save OVER slot 1's.
      */
     private serverKeepsSlots = false;
+
+    /**
+     * The save this page's last PUT stored, as a world ticket names it
+     * (`WorldTicketRequestSchema`: slot, revision, `saveBlobHash`), and the
+     * account it was stored for. Null until a PUT lands, after one the server
+     * did not store as sent (`adjusted`), and when this context cannot hash.
+     * Read by `worldTicketSave`.
+     */
+    private storedSave: (WorldTicketRequest & { readonly userId: number }) | null = null;
 
     /**
      * Has this session already told the player their save is too big for the
@@ -885,11 +895,52 @@ export class SyncService {
                 // The register signs its attestation's mirror from the save
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
+                this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
             }
             return stored ? 'pushed' : 'failed';
         } catch {
             return 'failed';
         }
+    }
+
+    /**
+     * The save a world ticket names (`POST /pmd/world/ticket`, whose body is
+     * `WorldTicketRequestSchema`): api-time mints a ticket only when its
+     * stored save of the slot is at that revision with that hash, so a world
+     * session never starts from a save the server has not seen. So this
+     * pushes first, through `pushSnapshot` and every gate it keeps, and names
+     * what that push stored. A reconcile that found the save in sync answers
+     * without a PUT, so a second push is the one that lands.
+     *
+     * Null when no push lands (signed out, an offer on screen, a preview, the
+     * server unreachable or refusing), or the server stored something else
+     * (`adjusted`): the ticket is then one failed attempt, and the next one
+     * pushes again.
+     */
+    async worldTicketSave(): Promise<WorldTicketRequest | null> {
+        for (let push = 0; push < 2; push++) {
+            const before = this.storedSave;
+            if (!(await this.pushSnapshot())) return null;
+            const stored = this.storedSave;
+            if (stored !== null && stored !== before && stored.userId === this.userId()) {
+                return { slot: stored.slot, revision: stored.revision, blobHash: stored.blobHash };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The save as this device holds it, named the way a world ticket names a
+     * save, with nothing pushed: the slot, the revision this page last
+     * adopted (0 when none) and the hash of the save built now. For a ticket
+     * no api-time checks (the e2e's test relay, `ticketsWithoutSession`).
+     */
+    async localWorldTicketSave(): Promise<WorldTicketRequest> {
+        return {
+            slot: this.slot,
+            revision: this.adoptedRevision() ?? 0,
+            blobHash: await saveBlobHash(await this.buildSaveBlob()),
+        };
     }
 
     /**
@@ -2228,4 +2279,28 @@ function isSuccessStatus(status: number | null): boolean {
 function echoedSavedAt(body: unknown): string | null {
     const savedAt = (body as { savedAt?: unknown } | null)?.savedAt;
     return typeof savedAt === 'string' ? savedAt : null;
+}
+
+/**
+ * What a PUT that landed stored, as a world ticket names it: the hash of the
+ * blob sent, which api-time stores verbatim (the revision handshake's
+ * `basedOnRevision` and `expectedAccountId` ride beside it, never in it). Null
+ * for a push the server stored clamped (`adjusted`): its copy is not this
+ * device's save until the client adopts it, and a ticket must not vouch for a
+ * save the player does not hold. Null as well where the page cannot hash (no
+ * `crypto.subtle` outside a secure context).
+ */
+async function storedSaveOf(
+    sent: PmdSaveBlob,
+    body: unknown,
+    userId: number,
+    slot: WorldTicketRequest['slot'],
+    revision: number,
+): Promise<(WorldTicketRequest & { readonly userId: number }) | null> {
+    if (isRecord(body) && body['adjusted'] !== undefined) return null;
+    try {
+        return { userId, slot, revision, blobHash: await saveBlobHash(sent) };
+    } catch {
+        return null;
+    }
 }
