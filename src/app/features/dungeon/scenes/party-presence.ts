@@ -450,7 +450,10 @@ export class PartyPresence {
                 peerSpriteIdentity(latest, 'dungeon') !== identity ||
                 this.ghosts.has(peerId)
             ) {
-                manager.destroy();
+                // Never `manager.destroy()`: the loader shares this manager
+                // with every caller of the same species, coat and set on the
+                // floor, and destroying it freed their sheets under them. The
+                // cache frees it at the scene's shutdown.
                 return;
             }
             const driver = new PMDAnimationDriver(stage, manager);
