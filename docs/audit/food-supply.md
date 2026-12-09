@@ -382,3 +382,17 @@ its cost.
   That is EoS-faithful: the first dungeons cannot starve a careful player.
   The pressure the player asked for exists only from the long Act 2
   dungeons on, and the honest reply to the request says so.
+
+## 11. Owner decision (2026-12-09)
+
+**A + C.** The green counter's daily Apple staple is gone
+(`GREEN_COUNTER_STAPLES` is empty, and the Apple is back in the day's roll at
+its `shopWeight` of 10), and the early boss drop pays one Apple, not two
+(`BOSS_DROP_POOLS`, DL < 25). Everything else stays as it is:
+
+- the per-clear delivery of 2 Apples, 2 Oran Berries and 1 Elixir;
+- the floor pool. The owner's EoS ROM puts EoS's floor Apple share at about
+  6.3% of item tiles, against ours at about 4.8% (Apple, Big Apple and Huge
+  Apple are 6.1% of draws in §2.1, and 78% of item tiles are draws), so ours
+  is already under it;
+- every belly mechanic in §1.

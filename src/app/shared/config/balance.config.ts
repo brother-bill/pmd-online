@@ -7261,11 +7261,10 @@ export const BALANCE = {
     },
     /**
      * Copies of each staple the green counter lists every day and on every
-     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
-     * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter. Two since the dec7 review
-     * (owner, 2026-12-06): every clear's delivery brings two more
-     * (`shopFoodRestock`).
+     * paid refresh (`GREEN_COUNTER_STAPLES`). The list is empty since the
+     * owner took the daily Apple off (2026-12-09, food supply audit), so this
+     * prices nothing today; it stays as the size a staple would be listed
+     * at. It was the Apple's two a day (dec7 review, 2026-12-06).
      */
     greenCounterStapleQty: 2,
     /**

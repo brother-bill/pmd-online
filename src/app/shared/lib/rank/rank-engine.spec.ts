@@ -115,6 +115,17 @@ describe('rank engine (doc 04)', () => {
         expect(bossDropItem(5, -1, true).itemId).toBe('oran_berry');
     });
 
+    it('an early boss pays one Apple, not two (owner 2026-12-09, food supply audit)', () => {
+        const rolls = Array.from({ length: 200 }, (_, i) => i / 200);
+        for (const dl of [1, 5, 24]) {
+            for (const first of [true, false]) {
+                const apples = rolls.map(roll => bossDropItem(dl, roll, first)).filter(d => d.itemId === 'apple_red');
+                expect(apples.length, `dl ${dl}`).toBeGreaterThan(0);
+                for (const drop of apples) expect(drop.qty, `dl ${dl}`).toBe(1);
+            }
+        }
+    });
+
     it('a boss drops a Reviver Seed only on its first defeat (owner 2026-11-04)', () => {
         expect(BALANCE.reviverSeedSupply.bossDropSeedFirstDefeatOnly).toBe(true);
         const rolls = Array.from({ length: 200 }, (_, i) => i / 200);
