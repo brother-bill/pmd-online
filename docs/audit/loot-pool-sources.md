@@ -4,9 +4,9 @@ Status: **report only, no loot code changed.** Written 2026-12-09 for the
 player request "dungeon-specific loot pools (themes, level groups)" (sorbon
 and bloodpoison1999, Discord pull 2026-12-08). The owner approved the request
 on 2026-12-09, provided this verification comes first. **The owner chose
-option A the same day (§7). Phase 2 waits for the operator's EoS
-summary.** Coordinate with #6022 (food supply), which reads the same code
-(§5).
+option A the same day (§7). The operator's EoS facts are on ticket #6021,
+and the phase 2 plan built on them is §8.** Coordinate with #6022 (food
+supply), which reads the same code (§5).
 
 The four questions the owner asked, answered in order:
 
@@ -367,6 +367,205 @@ plan, from §2 and §5:
 - **Food floor.** The Highland theme's apple multiplier may not take a
   floor's belly from loot below #6022's target. `opening-run-sim.ts`
   measures it.
+
+## §8 Phase 2 plan
+
+Written 2026-12-09, after the operator attached the EoS facts to ticket
+#6021 (in its body): (1) a per-dungeon summary of every EoS floor-item
+list, and (2) the full floor, Monster House and buried lists, with odds and
+GUARANTEED items, for the 39 exact namesakes and the near-namesakes (the
+Aegis Caves, Far Amp Plains, Sky Peak Summit Pass, Deep Boulder Quarry and
+Deep Limestone Cavern). This plan rests on the two facts the operator gave
+in their handoff:
+
+- **The Golden Seed is on no EoS floor-item list.** EoS touches therefore
+  never add one. Golden Seeds from DL 41 up are the owner's own call
+  (§7), and they come from the band table alone.
+- **The Joy Seed is on 327 of EoS's 1,696 floors** (19%), so it can turn up
+  as a namesake's signature item. The band gate wins: a namesake below
+  DL 15 never gets one. Surrounded Sea (D10, DL 12) is the case that
+  matters.
+
+The per-dungeon signature lists below come from #6021 by a fixed rule. The
+lists themselves are written in step 2 of the work, which reads the ticket
+body. This plan was written in a container that could not reach the ticket
+(no logged-in `fleet` CLI), so no EoS number below is quoted from it.
+
+### What a floor draws (the new `rollFloorItem`)
+
+1. `rng() < moneyPileChance` → a Poké pile, unchanged.
+2. **`rng() < treasureShare` → a treasure row.** A treasure row is a Key,
+   a floor-loot deposit box or anything else `treasure-rates.ts`
+   publishes. It is drawn from a fixed treasure sub-pool with today's
+   relative weights. `treasureShare` is today's combined share of those
+   rows (10 of 491 entries: the Key and the four floor boxes), held as a constant in `balance.config.ts`.
+3. Otherwise → one draw from **the floor's pool**, `floorLootPool(key)`.
+
+A floor item therefore costs one more gameplay draw than today, which moves
+every later draw on the floor. That is covered by the version bump below.
+Splitting off step 2 is a technical choice: it keeps every published
+treasure odd one number for the whole game, as it is today. A Key cannot be
+likelier in a cave than in a meadow because the apples left. The Luminous
+Spring's "where to find it" and the wiki's treasure page then need no new
+wording.
+
+### The pool key and the tables
+
+- **Key:** `{ theme, band, dungeonId | null, floor }`. The theme is the
+  loot theme of the run's dungeon's **first** `themeTag` (the §3 table the
+  owner approved). It is read the way `secondaryTerrainFor` reads the tags:
+  a run with no tags (a debug floor, or the dojo if it has none) gets the
+  `neutral` theme, whose multipliers are all 1. The band comes from the
+  run's dungeon level, so the Pit's band climbs with `pitDungeonLevel`. A
+  raid or a story run uses the tags its def carries. `dungeonId` and
+  `floor` matter only on a namesake row.
+- **`BALANCE.floorLoot`** (new, in `balance.config.ts`):
+  - `bands`: `[{ maxDL: 14, band: 'beginner' }, { maxDL: 40, band: 'middle' },
+    { maxDL: 69, band: 'late' }, { maxDL: 100, band: 'deep' }]`.
+  - `themeMultipliers[theme][itemId]`: absent means 1.
+  - `bandMultipliers[band][itemId]`: `golden_seed` 0 at beginner and
+    middle, 1 at late and 2 at deep; `joy_seed` 0 at beginner, 1 at middle
+    and late, 1.5 at deep. Deep is where the request's "special dungeons by
+    level" lands (§7, choice 3).
+  - `signatureBoost`: the multiplier a signature item gets (starting value
+    3).
+  - `minBellyPerItemTile`: the food floor (below).
+  - `poolResolution`: 4 (today's `floorLootPoolResolution` is 2), so a 0.5
+    multiplier on a weight-1 row still has a whole entry.
+- **Entries per row:** `0` when any multiplier is 0 (a gated seed). Else
+  `max(1, round(base × theme × band × signature × poolResolution))`. Here
+  `base` is today's `lootWeight ?? shopWeight`, at least 1, as in
+  `floorLootEntries`. Rows go in `ITEM_REGISTRY` order, as today. The
+  multipliers never apply to treasure rows, which are not in this pool.
+- **Starting theme multipliers.** These are tuning values, held by the specs
+  below, not by this list:
+
+  | Theme | Up | Down |
+  |---|---|---|
+  | Orchard | Apple, Big Apple ×2; Oran, Sitrus and the cure berries ×1.5 | Gravelerock, Geo Pebble ×0.5 |
+  | Highland | Gravelerock, Geo Pebble, Iron Thorn, Silver Spike, Golden Thorn ×2 | Apple ×0.4; berries ×0.75 |
+  | Cavern | seeds ×1.5; orbs ×1.25 | Apple, Big Apple ×0.5 |
+  | Shore | Oran, Rawst, Aspear, Leppa ×1.5 | Apple ×0.75 |
+  | Heat | Rawst, Cheri ×2; throwables ×1.5 | Apple ×0.75 |
+  | Mystic | orbs ×1.5; Wonder Orb ×2 | Apple ×0.75 |
+
+- **The cache.** Pools are built lazily and kept in a `Map` keyed on the
+  key's string. There are 7 × 4 theme-band pools, plus one per distinct
+  floor range on a namesake row. They are pure functions of the config, so
+  every peer builds the same pool from the run's dungeon and level, with no
+  new wire field and no `parse*` change.
+
+### Signature items: the EoS touch (from #6021)
+
+For each exact namesake (§3's 39) and each near-namesake the operator
+covered:
+
+1. From #6021's floor lists, take each item's share of that dungeon's
+   floor-item weight, by EoS floor range.
+2. From #6021's per-dungeon summary, take the same item's mean share over
+   all 1,696 EoS floors.
+3. **The signature items are the top five by the ratio of (1) to (2), among
+   items with a ratio of at least 2.** Drop any item that is not a
+   non-treasure `floorLoot` row in our `ITEM_REGISTRY` (EoS has items we
+   do not), and any item gated out of the row's band (Golden, and Joy
+   below DL 15).
+4. **Their floor ranges are EoS's, laid onto our floor count with
+   `rescaleFloorBand`**, the same mapping the spawn tables use. An item EoS
+   puts on B1F–B5F of a 20-floor dungeon covers our first quarter.
+5. The result is a committed table,
+   `features/dungeon/config/eos-signature-loot.generated.ts`, with a header
+   naming #6021 as its source. It holds facts only: item ids, ranges and
+   ratios. No EoS text or list is copied in whole. With no ROM in the
+   repository there is no generator to re-run: the header says the table is
+   regenerated by hand from a new operator summary.
+
+**Out of scope for phase 2:** EoS's Monster House and buried lists, and
+its GUARANTEED items. Monster Houses keep drawing from the floor's pool,
+and walls keep `BURIED_LOOT_TABLE`. The generator already has a
+`guaranteed_item_id` path (`dungeon.ts`), so a guaranteed signature item is
+a small follow-up if the owner wants one. #6021 already holds the data for
+both.
+
+### The food floor (with #6022)
+
+`minBellyPerItemTile` is the floor for each pool's expected belly per
+non-treasure item tile, counting Apples 50, Big Apple 100, Huge Apple
+`maxBellyCeiling`, Grimy Food 30, and Gummis and Nectar 20 each. Today's
+one pool gives 6.0 per item tile (§4, which includes the treasure share).
+Until #6022 sets its target, the provisional floor is **4.5**, 75% of
+today. On the starting multipliers the Highland pool is the one that tests
+it. A spec fails any (theme, band, signature range) pool below the floor,
+so the tuning cannot quietly starve a team on Mt. Steel. If #6022 lands
+first, its number replaces 4.5 and its base food weights are the `base`
+above.
+
+### Files and readers
+
+| File | Change |
+|---|---|
+| `shared/config/balance.config.ts` | `BALANCE.floorLoot` (above). `floorLootPoolResolution` moves there |
+| `shared/config/item-registry.ts` | `FLOOR_LOOT_POOL` stays as the neutral beginner pool, for readers that want "the" pool. `floorLootEntries` takes the multipliers |
+| new `shared/lib/items/floor-loot-pool.ts` | `lootThemeFor(themeTags)`, `lootBandFor(dl)`, `floorLootPool(key)`, `TREASURE_SUBPOOL` (in `shared/`, because `treasure-rates.ts` and the wiki read it) |
+| `features/dungeon/lib/dungeon-state.ts` | `processGenerationResult` and `rerollFloorItems` take the pool key as a **required** argument, so the boss floor, secret room and dojo arena callers each choose one. `rollFloorItem` does the three steps |
+| `features/dungeon/scenes/dungeon.scene.ts`, `boss-floor.ts` | build the key from `this.run.dungeon()`, `this.run.dl()` and the floor number |
+| `shared/lib/items/treasure-rates.ts` | `floorItemTileOdds` for a treasure row: `(1 − moneyPileChance) × treasureShare × its sub-pool share`, one number as today. For other items, `floorItemTileOdds(itemId, key)`. `itemSources().floor` becomes "in any pool" |
+| `features/wiki/wiki-treasure.content.ts`, Luminous Spring | no wording change (treasure odds stay one number) |
+| `src/testing/opening-sim/opening-run-sim.ts`, `src/testing/treasure-sim/treasure-floor-sim.ts` | the three-step draw |
+| `features/dungeon/config/secret-bazaar.config.ts:140` | unchanged: it filters on the `floorLoot` flag, which no row loses |
+| `features/dungeon/lib/dungeon-generator/generator-version.ts` | **v15**, with a history entry naming this change, and #6022's if it shares the bump |
+| `features/dungeon/lib/dungeon-generator/floor-purity.spec.ts` | `PINNED_GENERATOR_VERSION = 15`, and the three literals re-pinned in the same commit. All three cases should move: Tiny Woods (Orchard, beginner), Surrounded Sea (Shore, beginner, a namesake) and Sky Tower (Highland, middle) |
+
+No `pmd-contracts` catalog is regenerated: the gift catalog reads item rows,
+and no row's `floorLoot` flag changes. api-time checks no floor item.
+
+### Rescue codes
+
+A v14 code is refused by name through the codec's existing mismatch path:
+`rescue-code.spec.ts` already proves the refusal for any other version.
+Phase 2 adds one literal case, a code minted with `generator: 14` refused
+on v15 with the message naming 14. A rescuer on v15 walking a v15 code gets
+the same pool as the fallen team, because the key is built from the
+dungeon, level and floor the code already carries.
+
+### Specs (`test:dir` on each folder, plus the full suite: `src/testing` changes)
+
+- `floor-loot-pool.spec.ts`:
+  - every registry dungeon gets a theme and a band;
+  - Golden Seed entries are 0 below DL 41 and Joy Seed entries 0 below
+    DL 15, signature or not;
+  - the treasure rows are in no theme pool;
+  - every pool clears `minBellyPerItemTile`;
+  - one pinned pool's length and order;
+  - the cache returns the same array for the same key.
+- `eos-signature-loot.spec.ts`:
+  - every row names a registry dungeon and a non-treasure `floorLoot` item;
+  - every range sits inside that dungeon's floors;
+  - no Golden Seed anywhere;
+  - no Joy Seed on a row below DL 15.
+- `dungeon-state` spec: the draw spends three gameplay draws on an item
+  tile and one on a pile.
+- `treasure-rates.spec.ts`: the real draw, per band, against the published
+  odds.
+- `floor-purity.spec.ts` and `rescue-code.spec.ts`, as above.
+- `combat-replay.golden.spec.ts` should not move, because combat RNG does
+  not run through floor items. A move means the stream leaked.
+
+### Order of work
+
+1. Write `BALANCE.floorLoot`, `floor-loot-pool.ts` and its spec. No floor
+   moves yet.
+2. Derive `eos-signature-loot.generated.ts` from #6021 by the rule above,
+   with its spec.
+3. The three-step draw, its callers, the sims, treasure-rates and the wiki
+   reader.
+4. v15: re-pin the purity literals, add the rescue-code case, run the full
+   suite, then run the opening sim and record each band's belly per floor
+   and Golden/Joy Seeds per run in the pull request, against §4.
+
+Decided in this plan (not owner calls): the separate treasure draw, the
+`neutral` theme for untagged runs, the required pool-key argument, the
+signature rule's top five and ratio of 2, the 4.5 provisional food floor,
+and leaving Monster House, buried and GUARANTEED EoS data for a follow-up.
 
 ## Sources
 
