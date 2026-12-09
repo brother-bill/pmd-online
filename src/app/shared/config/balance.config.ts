@@ -4536,6 +4536,24 @@ export const BALANCE = {
      */
     allyStatusMinTargetHp: 0.25,
     /**
+     * A partner at range with no damaging move that reaches (owner
+     * 2026-12-09, enemy-ai `partnerRangedSupport`): what the turn spent
+     * closing in (or holding) is worth, in the currency of a status move's
+     * share. A status or team-support move whose own range reaches is
+     * scored as its share of this, and one weighted draw takes the turn:
+     * Growl's generic 0.5 is cast one turn in three, the rest of the time
+     * the partner walks on. Enemies do not read it.
+     */
+    allyRangedStatusTurn: 1,
+    /**
+     * A partner's stat drop (Growl, Leer, Screech, Sand Attack…) is worth a
+     * turn only on a foe with a lowered stage still above this, on the PMD
+     * 0–20 scale (neutral 10): two Growls, and then it attacks. Before, the
+     * generic status read never looked at stages, so a partner could call
+     * the same drop for as long as the foe stood. Enemies do not read it.
+     */
+    allyDebuffMinStage: 8,
+    /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
      * foe closes in and nothing is adjacent yet.
