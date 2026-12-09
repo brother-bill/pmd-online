@@ -72,6 +72,7 @@ export {
 export type { BattleForme, BattleFormeToggle } from './battle-formes';
 export {
     battleFormeDisplayName,
+    battleFormeSpecies,
     entryFormeSpecies,
     formeAfterMove,
     isBattleFormeOf,

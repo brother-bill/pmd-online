@@ -64,6 +64,31 @@ describe('PlayerAliasService', () => {
         expect(service.alias()).toEqual({ name: 'Brave Charizard #4821', avatar: 'Charizard' });
     });
 
+    it('exposes my Helper flag (MyPlayerCard.helper) as the Helper badge (#6137)', async () => {
+        const { service, http } = build(true);
+        expect(service.badges()).toEqual([]);
+
+        const loaded = service.load();
+        answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: true } });
+        await loaded;
+        // The card's own list arrives with the pmd-shared pin that carries
+        // badges; playerBadgesOf merges it with this flag (its spec).
+        expect(service.badges().map(badge => badge.id)).toEqual(['helper']);
+
+        // Once the card is here, loadOnce asks for nothing more.
+        await service.loadOnce();
+        http.expectNone(CARD_URL);
+    });
+
+    it('reads a card from an api-time without badges or Helper as no badges', async () => {
+        const { service, http } = build(true);
+        const loaded = service.loadOnce();
+        answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+        await loaded;
+        expect(service.alias()).not.toBeNull();
+        expect(service.badges()).toEqual([]);
+    });
+
     it('asks for nothing at all when there is no account', async () => {
         const { service, http } = build(false);
 
@@ -139,6 +164,22 @@ describe('PlayerAliasService', () => {
 
             user.set({ id: CARD.userId + 1 });
             expect(service.helper()).toBe(false);
+        });
+
+        it("shows no badges off another account's card, and loadOnce asks again for the new one (#6137)", async () => {
+            const { service, http, user, auth } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: true } });
+            await loaded;
+            expect(service.badges().map(badge => badge.id)).toEqual(['helper']);
+
+            user.set({ id: CARD.userId + 1 });
+            auth.accountVersion += 1;
+            expect(service.badges()).toEqual([]);
+            const again = service.loadOnce();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, userId: CARD.userId + 1 } });
+            await again;
+            expect(service.badges()).toEqual([]);
         });
 
         it('asks again for a new account rather than joining the read begun for the last one', async () => {

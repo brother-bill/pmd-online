@@ -1,9 +1,10 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { DungeonEntity, EntityAction, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { createEntityStats } from './entity-stats-factory';
+import { createEntityStats, reformStats } from './entity-stats-factory';
 import { applyIqStatTrades } from './iq-skills';
-import { megaFormeByName } from '../../../../shared/lib/pokemon-data';
+import { carriedForme } from './leader-switch';
+import { battleFormeSpecies, isBattleFormeOf, megaFormeByName } from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
@@ -64,6 +65,15 @@ export class RemotePeerEntity implements DungeonEntity {
     /** Owner-reported mega forme ('' / undefined = base). Presence keeps the
      *  combat stats above in sync with it, so this is display/parity only. */
     megaForme?: string;
+    /**
+     * The forme a move put the owner's body in (Relic Song's
+     * 'Meloetta-Pirouette', `DungeonEntity.formeSpecies`), absent for the
+     * base forme. Its owner's to change: presence `fm` and the combat sheet
+     * re-state it (`mirrorForme`), and the floor host re-forms the mirror
+     * only while it resolves the owner's own strike (`reformMirror`). The
+     * mirror's types follow it.
+     */
+    formeSpecies?: string;
     /** Owner mid-step right now (presence `mv`) — solid, not swappable. */
     midStep = false;
     /** The owner's held item, from its `CombatSheet` (target-side hooks read it). */
@@ -120,6 +130,8 @@ export interface PeerMirrorPresence {
     spd?: number;
     /** Mega forme suffix ('' = base). */
     mega?: string;
+    /** A move's forme species ('' = base; `PeerPresence.fm`). */
+    fm?: string;
     /** Comma-joined StatusType names ('' = none). */
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
@@ -193,6 +205,18 @@ export function applyPeerPresenceToMirror(
     if (peer.spa !== undefined && peer.spa > 0) mirror.stats.spAtk = peer.spa;
     if (peer.spd !== undefined && peer.spd > 0) mirror.stats.spDef = peer.spd;
     mirror.megaForme = peer.mega ? peer.mega : undefined;
+    // A move's forme (Relic Song): the four stats above are already the
+    // forme's, and the types follow it. Absent (an older peer) keeps the
+    // mirror's, as every field here does.
+    if (peer.fm !== undefined) {
+        const forme = mirrorForme(mirror, peer.fm);
+        if (forme !== mirror.formeSpecies) {
+            mirror.formeSpecies = forme;
+            const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), mirror.stats.level);
+            mirror.stats.types = rebuilt.types;
+            mirror.stats.traversal = rebuilt.traversal;
+        }
+    }
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
     // is the old swap-always behaviour, not a teammate nobody can pass.
@@ -206,6 +230,52 @@ export function applyPeerPresenceToMirror(
         if (key in stages) stages[key] = stage;
     }
 }
+/**
+ * The forme a peer says its body is in (presence `fm`, `CombatSheet.
+ * formeSpecies`), as the mirror keeps it: one of the mirror's own species'
+ * formes the battle-formes table names, in the table's spelling, or
+ * undefined for the base forme and for anything else.
+ */
+function mirrorForme(mirror: RemotePeerEntity, claimed: string | undefined): string | undefined {
+    return carriedForme({ species: mirror.speciesName }, { formeSpecies: battleFormeSpecies(claimed) });
+}
+
+/** The species the mirror's numbers and types are built from: its Mega's, its move forme's, or its own. */
+function mirrorStatsSpecies(mirror: RemotePeerEntity): string {
+    const mega = mirror.megaForme ? megaFormeByName(mirror.speciesName, mirror.megaForme) : undefined;
+    return mega?.megaSpecies ?? mirror.formeSpecies ?? mirror.speciesName;
+}
+
+/**
+ * The floor host resolving the owner's own strike switched the mirror's
+ * forme (Relic Song, `resolvePartyStrike`): the same body in `formeSpecies`
+ * (`reformStats`, the engine's `changeForme` rule), changed IN PLACE, because
+ * the resolver watches this very `stats` object's HP. HP is left as it is
+ * (the formes the table names share their base HP). False when it is not one
+ * of the mirror's species' formes, or the mirror is already in it. Draws
+ * nothing and logs nothing: the owner re-forms its own body from the
+ * strike's `self.forme` and tells the party itself.
+ */
+export function reformMirror(mirror: RemotePeerEntity, formeSpecies: string): boolean {
+    if (!isBattleFormeOf(mirror.speciesName, formeSpecies)) return false;
+    const target = mirrorForme(mirror, formeSpecies);
+    if (target === mirror.formeSpecies) return false;
+    const stats = mirror.stats;
+    const reformed = reformStats(stats, mirror.formeSpecies ?? mirror.speciesName, target ?? mirror.speciesName);
+    stats.maxHp = reformed.maxHp;
+    stats.atk = reformed.atk;
+    stats.def = reformed.def;
+    stats.spAtk = reformed.spAtk;
+    stats.spDef = reformed.spDef;
+    stats.speed = reformed.speed;
+    stats.types = reformed.types;
+    stats.ability = reformed.ability;
+    stats.secondAbility = reformed.secondAbility;
+    stats.traversal = reformed.traversal;
+    mirror.formeSpecies = target;
+    return true;
+}
+
 /** What `applyCombatSheet` resolved the body's level to, and why. */
 export interface CombatSheetFold {
     /** The level the host resolves at. */
@@ -227,8 +297,10 @@ export interface CombatSheetFold {
  * - `level` and the four battle stats are what the damage calc rolls the
  *   attacker with (`attackerStats`, owner 2026-12-07), so the cap applies
  *   to them, and `speciesName` its types and abilities;
- * - `types` are rebuilt from the species, or its mega forme, since Curse and
- *   the type-keyed IQ checks read them and no sheet carries them;
+ * - `types` are rebuilt from the species, its mega forme or the forme a
+ *   move put it in (`formeSpecies`, Relic Song's Pirouette), since Curse
+ *   and the type-keyed IQ checks read them and no sheet carries them; a
+ *   capped body's numbers are rebuilt in that forme too;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
  *   travel speed, HP, the moveset and its links, the charge in progress,
  *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
@@ -236,7 +308,8 @@ export interface CombatSheetFold {
  *
  * A field the sheet leaves out keeps whatever the mirror holds (the
  * contract's rule), except `statStages`, which is a whole map when present:
- * a stage it does not name is neutral.
+ * a stage it does not name is neutral, and `formeSpecies`, whose absence is
+ * the base forme.
  *
  * `runCap` is the run's one first-clear cap (doc 55 §4.7). A sheet level
  * above it, or above the body's own `levelCap`, resolves AT the cap, and the
@@ -252,6 +325,9 @@ export function applyCombatSheet(
     const stats = mirror.stats;
     if (sheet.species) mirror.speciesName = sheet.species;
     if (sheet.megaForme !== undefined) mirror.megaForme = sheet.megaForme || undefined;
+    // A move's forme, whole: a sheet without one is a body in its base
+    // forme (`CombatSheet.formeSpecies`), never "keep the mirror's".
+    mirror.formeSpecies = mirrorForme(mirror, sheet.formeSpecies);
 
     const sentLevel = sheet.level ?? stats.level;
     const caps = [sheet.levelCap, runCap].filter((cap): cap is number => cap !== undefined);
@@ -261,10 +337,10 @@ export function applyCombatSheet(
     stats.level = level;
     if (sheet.levelCap !== undefined || clamped) stats.levelCap = cap;
 
-    // The body the species and forme say, at the level it resolves at:
-    // the source of the types always, and of the numbers when capped.
-    const forme = mirror.megaForme ? megaFormeByName(mirror.speciesName, mirror.megaForme) : undefined;
-    const rebuilt = createEntityStats(forme?.megaSpecies ?? mirror.speciesName, level);
+    // The body the species and forme (a Mega's, or a move's) say, at the
+    // level it resolves at: the source of the types always, and of the
+    // numbers when capped.
+    const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), level);
     stats.types = rebuilt.types;
     stats.traversal = rebuilt.traversal;
 

@@ -5425,6 +5425,11 @@
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
             },
+            "layoutReset": {
+                "label": "Restablecer posición y tamaño del chat",
+                "hint": "Devuelve el panel del chat a su esquina con su tamaño habitual. Se recuerda en este dispositivo.",
+                "done": "El chat ha vuelto a su esquina."
+            },
             "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
         },
         "party": {
@@ -8157,6 +8162,17 @@
                     "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Buscar en la wiki",
+                "placeholder": "Un tema, un movimiento, un objeto…",
+                "results": "Resultados de la búsqueda",
+                "status": {
+                    "none": "Nada en la wiki coincide con «{{query}}».",
+                    "one": "1 tema coincide.",
+                    "many": "{{count}} temas coinciden.",
+                    "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
+                }
             }
         },
         "restaurant": {
@@ -16294,7 +16310,22 @@
             },
             "stats": "Récords",
             "team": "Equipo de rescate: {{team}}",
-            "helper": "Ayudante"
+            "badges": {
+                "label": "Insignias",
+                "badge": "Insignia: {{name}}",
+                "sos-rescuer": {
+                    "name": "Rescatador SOS",
+                    "about": "Responde a las peticiones de rescate SOS de otros jugadores."
+                },
+                "helper": {
+                    "name": "Ayudante",
+                    "about": "Ayuda a los jugadores nuevos a orientarse."
+                },
+                "playtester": {
+                    "name": "Probador",
+                    "about": "Prueba partes nuevas del juego antes de que salgan."
+                }
+            }
         },
         "tradeSummary": {
             "empty": {

@@ -15,6 +15,7 @@ import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
@@ -68,6 +69,7 @@ import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turn
 import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
+import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -1923,6 +1925,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Town and home', links: [
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
+                section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: the homes your recruits need before they can join the party.'),
                 section('crafting', 'Crafting stations, recipes and materials from dungeons.'),
                 section('flowers', 'Flowers that grow on the server’s clock, and breeding for new colors.'),
                 section('fishing', 'Fishing at Whiscash Pond.'),
@@ -2403,11 +2406,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
-            difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
+            difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
+            links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
             { title: 'What raises the recruit chance', paragraphs: [
                 'Five things set the chance, and they add up: the species, your leader’s level, your team rank, a Friend Bow on your leader and your leader’s Fast Friend skill. Nothing else moves it.',
                 `IQ alone does not help. Gummis raise IQ, and IQ counts only once it brings your leader Fast Friend, at IQ ${FAST_FRIEND?.iqvReq ?? ''} for IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}. See Gummis and IQ below.`,
@@ -2628,9 +2632,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Your base', paragraphs: [
-                'Your base stands on one of several camps. Change of Ground at Sudowoodo’s moves it.',
+                `Your base stands on a base camp: one of ${CAMPS.length} grounds you choose for it. Change of Ground at Sudowoodo’s moves it.`,
+                'A base camp is not a Friend Area. Friend Areas are the homes your recruits live in, and you buy them one by one.',
                 'Visitors see your home but cannot change it.',
-            ], figure: { kind: 'capture', media: 'base-camp',
+            ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
             { title: 'Furniture', paragraphs: [
                 'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
@@ -2661,6 +2666,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
         ],
     },
+    FRIEND_AREAS_SECTION,
     {
         id: 'crafting', title: 'Crafting',
         summary: 'Bring home materials, learn recipes, and make tools, furniture and clothes.',

@@ -57,6 +57,20 @@ trade or friendship (@pkmn's `evoType`), beside what the Spring takes
 instead: a Link Cable, the held item, an IQ or a Luminous Ribbon. A new evolution-item source
 belongs in `itemSources` first, so the Spring and this page learn it together.
 
+## Friend Areas
+
+`wiki-friend-areas.content.ts` writes the `friend-areas` section (player
+report 2026-12-08, "some things are vague, e.g. how to buy friend areas").
+Its tables read the code: the price of each area is `friendAreaPrice` over
+`FRIEND_AREA_PRICE_TIER` (`shared/lib/camp-housing/camps.config.ts`), its
+name and group are the zone registry's, and how many of the original 386
+live there is `RT_FRIEND_AREA_BY_SPECIES`. Where a later Pokémon lives is
+`friendAreaFor` and `TYPE_FALLBACK_ZONE`. A Friend Area is never the base
+camp (`CAMPS`), and the Home section's "Your base" topic says so too.
+`wiki-friend-areas.content.spec.ts` holds the rest to the code: the joining
+gate (`mayJoinParty`), the free starter areas, who asks first
+(`unaskedHomeless`), the Wares row and the plot's visit list.
+
 ## Where Pokémon live
 
 The `where-pokemon-live` section carries a topic with `finder:
@@ -224,6 +238,8 @@ and checks that every link points at a section, a shipped file or an https
 page. `wiki.component.spec.ts` covers the rendered page.
 
 ## The rest of the folder
+
+The search field above the section nav is `lib/wiki-search.ts`, a pure search over `WIKI_SECTIONS` (every term required, case and accents folded, titles first), so it needs no index file or network and works the same in the Journal.
 
 The foot of the page is two tabs, Comments and Patch notes
 (`wiki-discussion/`, `wiki-comments/`, `wiki-patch-notes/`), with thumbs up

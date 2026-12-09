@@ -74,7 +74,7 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <p class="pill">
+        <p class="pill" data-hud-obstacle>
             <!-- &ngsp; keeps a real space between the spans (the template
                  drops plain whitespace), so a reader hears "Floor 2/4 Turn
                  44", never "2/4Turn"; the flex row draws no extra gap -->

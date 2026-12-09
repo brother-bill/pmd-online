@@ -207,8 +207,22 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
         ['a link flag that is not a boolean', { moveLinks: [1] }],
         ['an empty charging move', { charging: '' }],
         ['a damage memory for a category that does not exist', { lastDamageTaken: { status: 3 } }],
+        ['a forme species that is not a label', { formeSpecies: 7 }],
+        ['an empty forme species', { formeSpecies: '' }],
     ])('refuses %s', (_why, raw) => {
         expect(parseCombatSheet(raw)).toBeNull();
+    });
+
+    it("keeps a move's forme the battle-formes table names, in the table's spelling", () => {
+        const sheet = { species: 'Meloetta', formeSpecies: 'Meloetta-Pirouette' };
+        expect(parseCombatSheet(wire(sheet))).toEqual(sheet);
+        expect(parseCombatSheet({ formeSpecies: 'meloetta pirouette' })).toEqual({ formeSpecies: 'Meloetta-Pirouette' });
+    });
+
+    it('clamps a forme the table does not name to none, the base forme, rather than refuse the body', () => {
+        expect(parseCombatSheet({ species: 'Aegislash', formeSpecies: 'Aegislash-Blade' })).toEqual({
+            species: 'Aegislash',
+        });
     });
 });
 
@@ -260,10 +274,20 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         { kind: 'peerCue', peerId: 'bbb-peer', cue: 'levelUp', level: 13 },
         { kind: 'peerCue', peerId: 'bbb-peer', cue: 'megaEvolve', forme: 'Mega' },
         { kind: 'peerCue', peerId: 'bbb-peer', cue: 'give', itemKey: 'power_band', targetPeerId: 'ccc-friend' },
+        { kind: 'peerCue', peerId: 'bbb-peer', cue: 'formeChange', forme: 'Meloetta-Pirouette' },
+        { ...STRIKE_RESOLVED, moveName: 'Relic Song', self: { forme: 'Meloetta-Pirouette' } },
     ];
 
     it.each(bodies.map(body => [body.kind, body] as const))('%s round-trips', (_kind, body) => {
         expect(event(body)).toEqual({ seq: 7, floor: 2, body });
+    });
+
+    it("keeps a strike's self forme only when the battle-formes table names it, and refuses a non-label", () => {
+        const spelled = event({ ...STRIKE_RESOLVED, self: { forme: 'meloetta' } })?.body;
+        expect(spelled?.kind === 'strikeResolved' ? spelled.self : undefined).toEqual({ forme: 'Meloetta' });
+        const unknown = event({ ...STRIKE_RESOLVED, self: { heal: 2, forme: 'Aegislash-Blade' } })?.body;
+        expect(unknown?.kind === 'strikeResolved' ? unknown.self : undefined).toEqual({ heal: 2 });
+        expect(event({ ...STRIKE_RESOLVED, self: { forme: 3 } })).toBeNull();
     });
 
     it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {
