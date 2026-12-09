@@ -8402,7 +8402,6 @@
                 "fetch": "coger {{item}}",
                 "cook": "cocinar",
                 "emptyStove": "fogón: trae comida",
-                "bringPlate": "trae un plato",
                 "needsStove": "necesita un fogón libre"
             },
             "lobby": {
@@ -8695,13 +8694,14 @@
                     "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
                     "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
                     "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla, la sartén o el fogón listo para recoger la comida. Luego llévala a la mesa.",
+                    "plateCooked": "¡Fuera del fuego! Ahora emplátalo: pulsa {{interact}} en el escurridor de platos, o sobre un plato que esté en una encimera.",
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
                     "hintTouch": "Un toque para ocultar",
-                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre el fogón cuando coincida con el ticket.",
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Cuando coincida con el ticket, pulsa {{interact}} sobre el fogón para retirarlo, o para emplatarlo ahí mismo si llevas un plato en la mano.",
                     "stove": "¡Esto va directo al fogón! Llévalo a un fogón libre y pulsa {{interact}} para ponerlo."
                 }
             },

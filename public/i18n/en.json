@@ -10167,7 +10167,6 @@
                 "fetch": "take {{item}}",
                 "cook": "cook",
                 "emptyStove": "stove: bring food",
-                "bringPlate": "bring a plate",
                 "needsStove": "needs a free stove"
             },
             "lobby": {
@@ -10460,13 +10459,14 @@
                     "pan": "This one fries! Carry it to the pan on the stove and press {{interact}} to put it in.",
                     "frying": "It's frying. The ring fills: take it off in the green ✓ window. Amber ! means it's about to burn.",
                     "panDone": "✓ Done! With a plate in hand, press {{interact}} on the ready pot, pan or stove to take the cooked dish. Then carry it to the table.",
+                    "plateCooked": "Off the heat! Now plate it: press {{interact}} at the plate rack, or on a plate set on a counter.",
                     "serve": "Serve it: carry the plate to the table that ordered it and press {{interact}}.",
                     "bus": "They've eaten: press {{interact}} at the table to pick up the dirty plate.",
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
                     "hintKeys": "Enter or a click to hide",
                     "hintPad": "Ⓐ to hide",
                     "hintTouch": "Tap to hide",
-                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. Grab a plate, then press {{interact}} on the stove when it matches the ticket.",
+                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. When it matches the ticket, press {{interact}} on the stove to take it off, or to plate it right there with a plate in hand.",
                     "stove": "This one cooks straight on the stove! Carry it to a free stove and press {{interact}} to put it down."
                 }
             },
