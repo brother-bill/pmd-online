@@ -5430,7 +5430,17 @@
                 "hint": "Devuelve el panel del chat a su esquina con su tamaño habitual. Se recuerda en este dispositivo.",
                 "done": "El chat ha vuelto a su esquina."
             },
-            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
+            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio.",
+            "layout": {
+                "move": "Mover el chat",
+                "moveHint": "Mover el chat: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "resize": "Cambiar el tamaño del chat",
+                "resizeHint": "Cambiar el tamaño del chat: arrastra hacia arriba o a la derecha para agrandarlo, o púlsalo y usa las flechas o la cruceta",
+                "moved": "Chat movido.",
+                "resized": "Tamaño del chat cambiado.",
+                "restored": "El chat ha vuelto a donde estaba.",
+                "reset": "Restablecer posición y tamaño"
+            }
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",

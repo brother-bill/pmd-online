@@ -45,6 +45,7 @@ import {
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
+    padStepsPast,
     panelLevelUpIndex,
     stepInHudGroup,
     type HudFocusGroup,
@@ -1172,6 +1173,13 @@ export class DungeonHudOverlayComponent {
         const arrow = PAD_ARROWS[action];
         if (arrow) {
             if (!active) return;
+            const forward = arrow === 'ArrowDown' || arrow === 'ArrowRight';
+            // An ungrabbed move or resize handle (the chat's, #6128): A
+            // grabs it, so the d-pad walks on rather than nudging it.
+            if (padStepsPast(active)) {
+                stepInHudGroup(active, forward ? 1 : -1)?.focus();
+                return;
+            }
             const event = new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true });
             active.dispatchEvent(event);
             // Nothing answered the arrow (the party panel is buttons, not a
@@ -1179,7 +1187,6 @@ export class DungeonHudOverlayComponent {
             // group, as Tab would. Without it the pad reached the panel's
             // first button only (integration pass 2026-11-06).
             if (event.defaultPrevented || this.document.activeElement !== active) return;
-            const forward = arrow === 'ArrowDown' || arrow === 'ArrowRight';
             stepInHudGroup(active, forward ? 1 : -1)?.focus();
             return;
         }

@@ -6684,6 +6684,27 @@ export const BALANCE = {
      * never squeezes its cards.
      */
     chatComposerObstacleGapPx: 16,
+    /**
+     * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
+     * `chat-panel-geometry.ts`).
+     *
+     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
+     *   `em` (12px times the UI magnification), so it holds the footer (Quick
+     *   Chat folded to its icon, the field's 120px, three icons) and two lines
+     *   of the log at every UI size. A drag stops there, and a re-solve
+     *   shrinks the panel no further before it moves it instead.
+     * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
+     *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
+     * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
+     *   and one with Shift held, real CSS px.
+     */
+    chatFloat: {
+        minWidthEm: 12,
+        minHeightEm: 4.5,
+        marginPx: 16,
+        stepPx: 16,
+        largeStepPx: 64,
+    },
 
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
