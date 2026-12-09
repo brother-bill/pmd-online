@@ -8038,6 +8038,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Re-read the minimap's markers from the floor state now. The leader's
+     * step does this on its own; an item change that is not a step (a
+     * teammate's drop or claim, a joiner's ledger, a pickup from the ground
+     * menu) calls this, or the map would show the old floor until the next
+     * step.
+     */
+    refreshMinimap(): void {
+        this.syncMinimapPois();
+    }
+
+    /**
      * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
      * per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
