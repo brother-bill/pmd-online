@@ -2,7 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import { YARD_PLOTS, campYardLimit, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
-import type { BaseTerrainId } from '../../config/terrain-registry';
+import type { CampId as BaseTerrainId } from '../../config/camp-id';
 import type { YardPlot } from '../../config/home/yard-plots.config';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
