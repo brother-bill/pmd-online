@@ -412,3 +412,81 @@ describe('DungeonLoaderService on a degraded link (iPhone audit F5)', () => {
         expect(loader.loadedNames()).toEqual([]);
     });
 });
+
+/**
+ * Sentry PMD-ONLINE-8D (2026.12.08, 10 in a day): "Tileset not found:
+ * TinyWoods, and no stand-in loaded", out of `buildDungeon` on a re-entry.
+ * Tiny Woods is the last stand-in (`TILESET_STAND_IN`), so a Tiny Woods
+ * floor has nothing behind its own atlas; the scene freed that atlas on the
+ * way out, and a re-entry whose fetch failed found neither it nor anything
+ * else. Beside it, PMD-ONLINE-BJ: the same atlas removed under a live
+ * sprite. The stand-in now stays, and a tileset whose texture went some
+ * other way is fetched again rather than answered 'loaded' over nothing.
+ */
+describe('DungeonLoaderService across runs (Sentry PMD-ONLINE-8D)', () => {
+    const OTHER = 'MtBlaze';
+
+    beforeEach(() => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('never frees the last stand-in, by name or in a sweep', async () => {
+        const { fake, loader } = setup();
+        expect((await loader.load(fake.scene, MAP))?.state).toBe('loaded');
+        expect((await loader.load(fake.scene, OTHER))?.state).toBe('loaded');
+
+        loader.unloadAllExcept(fake.scene, OTHER);
+        loader.unload(fake.scene, MAP);
+
+        expect(fake.liveTextureKeys()).toEqual(expect.arrayContaining([ATLAS, IMAGE]));
+        expect(loader.get(MAP)?.state).toBe('loaded');
+        // Every other tileset is still freed as before.
+        loader.unloadAllExcept(fake.scene, MAP);
+        expect(fake.liveTextureKeys()).not.toContain(`dungeon:atlas:${OTHER}`);
+        expect(loader.get(OTHER)).toBeUndefined();
+    });
+
+    it('a Tiny Woods re-entry whose fetch would fail builds on the atlas it kept, asking nothing', async () => {
+        const { fake, loader } = setup();
+        expect(await loader.loadOrStandIn(fake.scene, MAP, [MAP])).toEqual({ mapName: MAP });
+        // Leave (the visit's loads are over), sweep, come back on a link
+        // that now fails the atlas.
+        fake.fireSceneEvent('shutdown');
+        loader.unloadAllExcept(fake.scene, OTHER);
+        fake.failLoads(ATLAS, IMAGE);
+        const requests = fake.loads.length;
+
+        expect(await loader.loadOrStandIn(fake.scene, MAP, [MAP])).toEqual({ mapName: MAP });
+        expect(fake.loads).toHaveLength(requests);
+    });
+
+    it('fetches a tileset again when its texture went from under the cache, and answers once it is back', async () => {
+        const { fake, loader } = setup();
+        expect((await loader.load(fake.scene, OTHER))?.state).toBe('loaded');
+        fake.scene.textures.remove(`dungeon:atlas:${OTHER}`);
+
+        const again = await loader.load(fake.scene, OTHER);
+
+        expect(again?.state).toBe('loaded');
+        expect(fake.scene.textures.exists(`dungeon:atlas:${OTHER}`)).toBe(true);
+        // The atlas twice; the plain image, still in the cache, once.
+        expect(fake.loads.map(file => file.key)).toEqual([
+            `dungeon:atlas:${OTHER}`, `dungeon:tiles:${OTHER}`, `dungeon:atlas:${OTHER}`,
+        ]);
+    });
+
+    it('a tileset whose texture went and will not come back is worn by a stand-in, never answered loaded', async () => {
+        const { fake, loader } = setup();
+        expect((await loader.load(fake.scene, OTHER))?.state).toBe('loaded');
+        expect((await loader.load(fake.scene, MAP))?.state).toBe('loaded');
+        fake.scene.textures.remove(`dungeon:atlas:${OTHER}`);
+        fake.failLoads(`dungeon:atlas:${OTHER}`);
+
+        expect(await loader.loadOrStandIn(fake.scene, OTHER, [MAP])).toEqual({ mapName: MAP, standInFor: OTHER });
+        expect(loader.get(OTHER)?.state).toBe('error');
+    });
+});
