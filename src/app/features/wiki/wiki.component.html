@@ -22,6 +22,33 @@
         <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.</p>
         <p>Contains story spoilers.</p>
     </header>
+    <!--
+        Search the whole page (lib/wiki-search.ts), with no index file and no
+        network, so the Journal has it too. Above the section nav and outside
+        the two columns. Its words follow the player's language; the results
+        are the page's own English. Results are plain links to their section,
+        which followWikiLink scrolls to. Escape clears it (onSearchEscape).
+    -->
+    <div class="search" role="search" (keydown.escape)="onSearchEscape($event)">
+        <label class="search-field">
+            <span [attr.lang]="journalLanguage()">{{ searchText('story.wiki.search.label') }}</span>
+            <input #searchInput type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                [attr.lang]="journalLanguage()" [placeholder]="searchText('story.wiki.search.placeholder')"
+                [value]="searchQuery()" (input)="onSearchInput($event)">
+        </label>
+        <p class="search-status" role="status" [attr.lang]="journalLanguage()">{{ searchStatus() }}</p>
+        @if (searchShown().length > 0) {
+            <ul class="search-results" [attr.aria-label]="searchText('story.wiki.search.results')">
+                @for (hit of searchShown(); track $index) {
+                    <li>
+                        <a [href]="'/wiki#' + hit.sectionId">{{ hit.topicTitle ?? hit.sectionTitle }}</a>
+                        @if (hit.topicTitle) { <span class="search-section">{{ hit.sectionTitle }}</span> }
+                        <span class="search-snippet">{{ hit.snippet }}</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
     <div class="layout">
         <!--
             Part of the page, never a scroll box of its own. It stays in view

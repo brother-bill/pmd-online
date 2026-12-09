@@ -9904,6 +9904,17 @@
                     "monsterHouseSkipped": "None yet (set to {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Search the wiki",
+                "placeholder": "A topic, a move, an item…",
+                "results": "Search results",
+                "status": {
+                    "none": "Nothing in the wiki matches “{{query}}”.",
+                    "one": "1 topic matches.",
+                    "many": "{{count}} topics match.",
+                    "more": "{{count}} topics match. Showing the first {{shown}}: add a word to narrow it."
+                }
             }
         },
         "restaurant": {

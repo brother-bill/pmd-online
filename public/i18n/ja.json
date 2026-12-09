@@ -8139,6 +8139,17 @@
                     "monsterHouseSkipped": "いまは なし（せっていは {{percent}}%）"
                 },
                 "listSeparator": "、"
+            },
+            "search": {
+                "label": "ウィキを検索",
+                "placeholder": "トピック、わざ、どうぐ…",
+                "results": "検索結果",
+                "status": {
+                    "none": "「{{query}}」に一致する項目はありません。",
+                    "one": "1件の項目が一致しました。",
+                    "many": "{{count}}件の項目が一致しました。",
+                    "more": "{{count}}件の項目が一致しました。最初の{{shown}}件を表示しています。語を足すと絞り込めます。"
+                }
             }
         },
         "restaurant": {
