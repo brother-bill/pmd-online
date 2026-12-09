@@ -10,6 +10,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
  * - `arrival` — opened unasked on a hub entry, for the pending gifts that
@@ -602,7 +603,7 @@ export class GiftsDialogComponent {
     /** "Oran Berry ×3, Reviver Seed ×1 and Max Elixir ×2", joined the way the active pack's language lists things. */
     private rowsText(rows: readonly { readonly itemId: string; readonly qty: number }[]): string {
         const parts = rows.map(row => this.rowText(row.itemId, row.qty));
-        const lang = this.document.documentElement.lang || 'en';
+        const lang = documentLocale(this.document);
         try {
             return new Intl.ListFormat(lang, { type: 'conjunction' }).format(parts);
         } catch {
@@ -618,7 +619,7 @@ export class GiftsDialogComponent {
 
     /** "5,000", grouped the way the active pack's language writes numbers. */
     private formatNumber(value: number): string {
-        const lang = this.document.documentElement.lang || 'en';
+        const lang = documentLocale(this.document);
         try {
             return value.toLocaleString(lang);
         } catch {

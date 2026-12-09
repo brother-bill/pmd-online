@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import {
+    battleFormeDisplayName,
+    entryFormeSpecies,
+    formeAfterMove,
+    isBattleFormeOf,
+    townFormeChoices,
+} from './battle-formes';
+import { getPMDSpecies } from './pmd-species-adapter';
+import { formeFormVariant } from './pmd-portrait';
+
+describe('battle formes (Relic Song switches Meloetta)', () => {
+    describe('formeAfterMove', () => {
+        it('Relic Song takes Aria to Pirouette and Pirouette back to Aria', () => {
+            expect(formeAfterMove({ species: 'Meloetta' }, 'Relic Song')).toBe('Meloetta-Pirouette');
+            expect(formeAfterMove({ species: 'Meloetta', formeSpecies: 'Meloetta-Pirouette' }, 'Relic Song')).toBe(
+                'Meloetta',
+            );
+        });
+
+        it('reads the move and the species the loose way a roster or moveset may spell them', () => {
+            expect(formeAfterMove({ species: 'meloetta' }, 'relic song')).toBe('Meloetta-Pirouette');
+            expect(formeAfterMove({ species: ' Meloetta ' }, 'RelicSong')).toBe('Meloetta-Pirouette');
+            expect(formeAfterMove({ species: 'Meloetta', formeSpecies: 'meloetta-pirouette' }, 'Relic Song')).toBe(
+                'Meloetta',
+            );
+        });
+
+        it('changes nothing for another species, or another move', () => {
+            expect(formeAfterMove({ species: 'Chatot' }, 'Relic Song')).toBeNull();
+            expect(formeAfterMove({ species: 'Meloetta' }, 'Hyper Voice')).toBeNull();
+            expect(formeAfterMove({ species: 'Meloetta' }, '')).toBeNull();
+        });
+    });
+
+    it('names each forme in English, like a Mega', () => {
+        expect(battleFormeDisplayName('Meloetta-Pirouette')).toBe('Pirouette Forme');
+        expect(battleFormeDisplayName('Meloetta')).toBe('Aria Forme');
+        expect(battleFormeDisplayName('Pikachu')).toBeUndefined();
+    });
+
+    it('knows which formes are a species own', () => {
+        expect(isBattleFormeOf('Meloetta', 'Meloetta-Pirouette')).toBe(true);
+        expect(isBattleFormeOf('Meloetta', 'Meloetta')).toBe(true);
+        expect(isBattleFormeOf('Meloetta', 'Deoxys-Attack')).toBe(false);
+        expect(isBattleFormeOf('Pikachu', 'Meloetta-Pirouette')).toBe(false);
+    });
+
+    describe('townFormeChoices', () => {
+        it('offers both formes, base first, to a Meloetta that knows Relic Song', () => {
+            expect(townFormeChoices({ species: 'Meloetta', moves: ['Round', 'Relic Song'] })).toEqual([
+                { species: 'Meloetta', displayName: 'Aria Forme' },
+                { species: 'Meloetta-Pirouette', displayName: 'Pirouette Forme' },
+            ]);
+        });
+
+        it('offers nothing to a Meloetta without Relic Song, or to anyone else', () => {
+            expect(townFormeChoices({ species: 'Meloetta', moves: ['Round', 'Psychic'] })).toEqual([]);
+            expect(townFormeChoices({ species: 'Meloetta', moves: [] })).toEqual([]);
+            expect(townFormeChoices({ species: 'Chatot', moves: ['Relic Song'] })).toEqual([]);
+        });
+    });
+
+    describe('entryFormeSpecies', () => {
+        it('builds a Meloetta that knows Relic Song in its stored forme', () => {
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Meloetta-Pirouette' })).toBe(
+                'Meloetta-Pirouette',
+            );
+        });
+
+        it('falls back to the base when nothing is stored, the base is stored, or the move is forgotten', () => {
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'] })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Meloetta' })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Psychic'], forme: 'Meloetta-Pirouette' })).toBe(
+                'Meloetta',
+            );
+        });
+
+        it('never builds a forme that is not the species own', () => {
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Deoxys-Attack' })).toBe(
+                'Meloetta',
+            );
+            expect(entryFormeSpecies({ species: 'Pikachu', moves: ['Relic Song'], forme: 'Meloetta-Pirouette' })).toBe(
+                'Pikachu',
+            );
+        });
+    });
+
+    it('every forme in the table is a dex species, and the alternate has its own art form', () => {
+        const pirouette = getPMDSpecies('Meloetta-Pirouette');
+        expect(pirouette?.types).toEqual(['Normal', 'Fighting']);
+        expect(getPMDSpecies('Meloetta')?.types).toEqual(['Normal', 'Psychic']);
+        expect(formeFormVariant('Meloetta-Pirouette')).toBe('0001');
+    });
+});

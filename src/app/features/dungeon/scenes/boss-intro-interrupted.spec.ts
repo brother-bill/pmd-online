@@ -139,7 +139,7 @@ function harness(options: Options = {}) {
         _cutsceneActive: false,
         bossIntroDone: false,
         run: {
-            dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'run', partyVotesEnabled: () => true,
+            dungeon: () => definition, dl: () => 3, runSeed: () => 42, runInstanceId: () => 'run', partyVotesEnabled: () => true,
             setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false,
         },
         bossArena: {},

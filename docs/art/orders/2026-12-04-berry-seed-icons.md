@@ -37,6 +37,17 @@ PixelLab (style ref `Berry_Oran`, the look approved by the owner) and published
 them on 2026-12-07, and the registry wears them the same day. Rows 6 to 15
 are still open.
 
+**2026-12-09, rows 11 to 15 off the herbs** (owner: Totter and Violent Seed
+drew as leaves; a seed must look like a seed, like the Reviver Seed). Until
+their own recolors land, the five seeds that wore a `Herb_*` leaf wear the
+dump's seed sprite in a color another seed already has, so they are now
+"shared", not "herb". The herbs use the seed sprites' own palettes, so each
+keeps its herb's color where that is not a problem: Totter red, Quick green,
+Life blue. Vile takes PMDO's own sprite for it, the dark-blue seed. Violent
+takes red, because its yellow herb would have made it the Reviver Seed's
+exact picture. `berry-seed-icons.spec.ts` now also fails on any seed that is
+not wearing a `Seed_*` sprite.
+
 | # | Item | Wears today | What is wrong |
 |---|---|---|---|
 | 1 | Pecha Berry | `Berry_Payapa` | Stand-in: no Pecha sprite exists, so it wears Payapa's (pink) |
@@ -49,11 +60,11 @@ are still open.
 | 8 | Eyedrop Seed | `Seed_Blue` | Shared: the same picture as the Heal Seed |
 | 9 | Golden Seed | `Seed_Yellow` | Shared: the same picture as the Reviver Seed (PMDO does the same) |
 | 10 | Max Reviver Seed | `Seed_White` | Shared: the same picture as the Joy Seed |
-| 11 | Totter Seed | `Herb_Red` | Herb: a leaf, PMDO's Power Herb, not a seed |
-| 12 | Violent Seed | `Herb_Yellow` | Herb: a leaf, not a seed |
-| 13 | Vile Seed | `Herb_White` | Herb: a leaf, PMDO's White Herb (PMDO draws Vile as the dark-blue seed) |
-| 14 | Quick Seed | `Herb_Green` | Herb: a leaf, not a seed |
-| 15 | Life Seed | `Herb_Blue` | Herb: a leaf, PMDO's Mental Herb |
+| 11 | Totter Seed | `Seed_Red` | Shared with the Blast Seed (wore `Herb_Red`, a leaf, PMDO's Power Herb, until 2026-12-09) |
+| 12 | Violent Seed | `Seed_Red` | Shared with the Blast and Totter Seed (wore `Herb_Yellow`, a leaf, until 2026-12-09) |
+| 13 | Vile Seed | `Seed_DarkBlue` | Shared: PMDO's own sprite for it, also the Sleep, Doom and Blinker Seed's (wore `Herb_White`, PMDO's White Herb, until 2026-12-09) |
+| 14 | Quick Seed | `Seed_Green` | Shared with the Warp Seed (wore `Herb_Green`, a leaf, until 2026-12-09) |
+| 15 | Life Seed | `Seed_Blue` | Shared with the Heal and Eyedrop Seed (wore `Herb_Blue`, PMDO's Mental Herb, until 2026-12-09) |
 
 None of the 15 can be fixed from the sprites the CDN has. The dump draws no
 sprite for the five berries, and all seven seed colors and all five herbs

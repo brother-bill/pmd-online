@@ -88,6 +88,10 @@ function makeContext(entities: DungeonEntity[], walls: GridPosition[] = []) {
     const wallKeys = new Set(walls.map(w => `${w.x},${w.y}`));
     const statusEngine = new StatusEngine(() => 0.5);
     const context: TurnEngineContext = {
+        // The rows these specs pin weigh moves in the tuned picker (a boss's);
+        // a wild Pokémon only asks them whether a drawn move is worth it
+        // (`EnemyAI.eosMoveDraw`, wild-move-draw.spec.ts).
+        enemyMovePicker: 'tuned',
         getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
         canMoveTo: () => true,
         isWalkable: pos => !wallKeys.has(`${pos.x},${pos.y}`),

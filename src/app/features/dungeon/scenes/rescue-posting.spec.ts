@@ -41,7 +41,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         const subject = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => opts.signedIn ?? true, accountVersion: 1 }, dungeonTurnStore: store, nameText: (key: string) => key,
             dialogService: { confirm, open: routed.open },
-            run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
+            run: { runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, cafeMealOn: () => null },
             rescue: { post }, db: { saveRunState, getRunState: vi.fn().mockResolvedValue(frozen) },
             rescueOffers: { options, setOffer },
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },
@@ -170,7 +170,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => true }, dungeonTurnStore: store, nameText: (key: string) => key,
             dialogService: { confirm: async () => true, open: routedOpen(open).open },
-            run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
+            run: { runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },
             rescueOffers: { options: vi.fn().mockResolvedValue([]) },
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },

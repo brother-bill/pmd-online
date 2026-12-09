@@ -12,7 +12,8 @@ import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
-import { bossLevel, dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { bossLevel, dungeonExpLadderScale, dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
@@ -56,6 +57,21 @@ describe('DungeonRunService', () => {
             expect(service.enemyLevelFor(floor)).toBe(enemyLevelForFloor(dungeonLevel(thunder.index), floor, thunder.floors));
         }
         expect(service.bossLevel()).toBe(bossLevel(dungeonLevel(thunder.index)));
+    });
+
+    it("pays the run's dungeon's EXP share, and the main quest's in the tutorial and the Pit (owner 2026-12-09)", () => {
+        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        for (const index of [1, 5, 7, 12]) {
+            const def = getDungeonByIndex(index)!;
+            service.startRun(def);
+            expect(service.expLadderScale(), def.id).toBe(dungeonExpLadderScale(def));
+        }
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.expLadderScale()).toBe(1);
+        service.startTutorialRun(42);
+        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        service.startPitRun(7);
+        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {
