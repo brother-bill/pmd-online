@@ -244,6 +244,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-quick-items
                         class="bar-cell"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
+                        (choose)="onChooseQuickSlot($event.slot)"
                         (openBag)="leaveFocusAfterAction(); groundMenu()?.openFromHud('items')"
                         (openMenu)="leaveFocusAfterAction(); groundMenu()?.openFromHud('main')" />
                 </div>
@@ -855,8 +856,9 @@ export class DungeonHudOverlayComponent {
         }
         const item = DUNGEON_ITEM_ACTIONS.indexOf(action);
         if (item >= 0) {
-            const bagIndex = this.quickItems()?.bagIndexFor(item) ?? null;
-            if (bagIndex !== null) this.onQuickSlot(item, bagIndex);
+            // The cell's own press, whatever it holds: a filled slot, one
+            // with none left, or an empty one (#6105).
+            this.quickItems()?.press(item);
             return true;
         }
         switch (action) {
@@ -969,7 +971,7 @@ export class DungeonHudOverlayComponent {
     }
 
     /**
-     * A quick slot was activated (a click, Enter / Space / A on it, Shift+1-8):
+     * A filled quick slot was pressed (a click, Enter / Space / A on it, Shift+1-8):
      * the ground menu opens its stack's action list. From HUD focus mode the
      * slot held focus, so backing out of that list hands it back to the slot,
      * with the mode on again as it was (WCAG 2.4.3). A slot pressed with the
@@ -980,6 +982,17 @@ export class DungeonHudOverlayComponent {
         const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
         this.leaveFocusAfterAction();
         this.groundMenu()?.activateQuickSlot(bagIndex, { returnFocus });
+    }
+
+    /**
+     * An EMPTY quick slot was pressed (#6105), the same ways: the ground
+     * menu opens the bag to choose that slot's item. Choosing one, or
+     * backing out, hands focus back to the slot when it held it, as above.
+     */
+    protected onChooseQuickSlot(slot: number): void {
+        const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.chooseForQuickSlot(slot, { returnFocus });
     }
 
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */

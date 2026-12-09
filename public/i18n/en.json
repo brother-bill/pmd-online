@@ -18539,7 +18539,15 @@
                 "use": "Use",
                 "give": "Give",
                 "sell": "Sell",
-                "stairs": "Stairs"
+                "stairs": "Stairs",
+                "quick": "Quick slot…",
+                "quick_title": "Quick slot: {{item}}",
+                "quick_row": "Slot {{slot}}: {{item}}",
+                "quick_row_empty": "Slot {{slot}}: empty",
+                "quick_remove": "Remove from slot {{slot}}",
+                "quick_assigned": "{{item}} is in quick slot {{slot}}.",
+                "quick_removed": "{{item}} is out of quick slot {{slot}}.",
+                "quick_choose": "Choose for quick slot {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18627,18 +18635,18 @@
             },
             "items": {
                 "aria": "Quick items",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
                 "bag": "Bag",
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
                 "bag_empty_aria": "Bag, empty",
-                "aria_paged": "Quick items, page {{page}} of {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Items page {{page}} of {{total}}",
-                "prev": "Previous items",
-                "next": "Next items",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, none left",
+                "slot_empty": "Quick slot {{slot}}, empty",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Choose an item",
+                "none_left": "No {{item}} left."
             },
             "team": {
                 "aria": "Team",

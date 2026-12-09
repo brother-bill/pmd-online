@@ -16,7 +16,8 @@ import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { quickItemSlots } from './quick-items';
+import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { slotsUsed } from '../../../../shared/lib/items/item-stacking';
 
 /**
@@ -117,18 +118,22 @@ describe('DungeonTurnStore.sortInventory', () => {
         expect(view.store.inventory()).toBe(after);
     });
 
-    it('leaves the quick slots on the same items (they are rebuilt by item, not index)', () => {
+    it('leaves the quick slots on the same items: a slot names an item, never a bag index (#6105)', () => {
         const view = render(pickUp);
-        const slotItems = () => quickItemSlots(view.store.inventory())
-            .map(slot => `${slot.itemKey}@${view.store.inventory()[slot.bagIndex].itemKey}`);
-        const before = slotItems();
+        const quick = TestBed.inject(QuickSlotsService);
+        void quick.assign(0, 'oran_berry');
+        void quick.assign(1, 'iron_thorn');
+        void quick.assign(5, 'power_band');
+        const cells = () => resolveQuickSlots(quick.slots(), view.store.inventory());
+        const before = cells().map(cell => cell?.itemKey ?? null);
         view.store.sortInventory();
-        // Every slot still names an item, and its bag index still points at it
-        for (const entry of slotItems()) {
-            const [item, at] = entry.split('@');
-            expect(at).toBe(item);
+        // The same item in each slot, and each bag index now points at it, wherever it landed
+        expect(cells().map(cell => cell?.itemKey ?? null)).toEqual(before);
+        for (const cell of cells()) {
+            if (cell?.bagIndex == null) continue;
+            expect(view.store.inventory()[cell.bagIndex].itemKey).toBe(cell.itemKey);
         }
-        expect(new Set(slotItems().map(e => e.split('@')[0]))).toEqual(new Set(before.map(e => e.split('@')[0])));
+        expect(cells()[0]?.bagIndex).not.toBeNull();
     });
 });
 

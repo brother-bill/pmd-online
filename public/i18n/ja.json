@@ -18127,7 +18127,15 @@
                 "use": "つかう",
                 "give": "わたす",
                 "sell": "うる",
-                "stairs": "かいだん"
+                "stairs": "かいだん",
+                "quick": "クイックスロット…",
+                "quick_title": "クイックスロット：{{item}}",
+                "quick_row": "スロット{{slot}}：{{item}}",
+                "quick_row_empty": "スロット{{slot}}：からっぽ",
+                "quick_remove": "スロット{{slot}}から はずす",
+                "quick_assigned": "{{item}}を クイックスロット{{slot}}に セットした。",
+                "quick_removed": "{{item}}を クイックスロット{{slot}}から はずした。",
+                "quick_choose": "クイックスロット{{slot}}に セットする"
             },
             "buffer": {
                 "kind": {
@@ -18177,13 +18185,13 @@
                 "bag_empty": "バッグは からっぽ",
                 "bag_empty_aria": "バッグ、からっぽ",
                 "menu": "メニュー",
-                "slot_aria": "{{item}}、{{count}}こ、{{key}}",
-                "aria_paged": "クイックどうぐ、{{total}}ページちゅう {{page}}ページめ",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "どうぐ {{total}}ページちゅう {{page}}ページめ",
-                "prev": "まえの どうぐ",
-                "next": "つぎの どうぐ",
-                "page_hint": "{{label}}（{{key}} または {{pad}}）"
+                "slot_count": "{{item}}、{{count}}こ",
+                "slot_stuck": "{{item}}、{{marker}}",
+                "slot_none_left": "{{item}}、のこり なし",
+                "slot_empty": "クイックスロット{{slot}}、からっぽ",
+                "slot_key": "{{label}}、{{key}}",
+                "slot_choose": "{{label}}。どうぐを えらぶ",
+                "none_left": "{{item}}は もう ない！"
             },
             "leader": {
                 "aria": "{{name}}（きみ）"

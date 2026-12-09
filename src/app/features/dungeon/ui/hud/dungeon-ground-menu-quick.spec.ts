@@ -17,6 +17,12 @@ import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { QUICK_SLOTS_SETTING } from '../../lib/quick-slots/quick-slots';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
+import { HudAnnouncerService } from './hud-announcer.service';
 
 /**
  * The bottom bar's doors into the ground menu (doc 69 §3 [I] [J], ticket
@@ -27,6 +33,11 @@ import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
  * menu's own Use path. Bag / Menu open the menu where they say. Over the
  * REAL run store, so stacks, sticky rules and the refusal line are the
  * store's own.
+ *
+ * The player's own slots (#6105, doc 69 D13): an item's "Quick slot…" picks
+ * its slot (assign, move, remove), and an empty slot opens the bag in a
+ * "choose for slot n" mode, by keyboard, pad and pointer, over the REAL
+ * slot store saving into a fake profile.
  */
 
 function lookup(key: string): string {
@@ -67,6 +78,21 @@ function render(
                 },
             },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            {
+                provide: DatabaseService,
+                useValue: fakeDatabaseService({
+                    profile: [
+                        {
+                            id: 'main',
+                            teamName: 'Rescue Team',
+                            money: 0,
+                            rankPoints: 0,
+                            storyFlags: {},
+                            updatedAt: '2026-12-01T00:00:00.000Z',
+                        },
+                    ],
+                }).service,
+            },
         ],
     });
     if (instant) TestBed.inject(UiSettingsService).setQuickSlotsInstant(true);
@@ -123,6 +149,16 @@ function render(
             await settle();
         },
         pad: (action: string) => pad.next({ type: 'down', action }),
+        quick: TestBed.inject(QuickSlotsService),
+        announced: () => TestBed.inject(HudAnnouncerService).message(),
+        click: async (label: string) => {
+            const row = rows().find(r => r.textContent?.trim() === label);
+            expect(row, label).toBeDefined();
+            row!.click();
+            await settle();
+        },
+        cursorLabel: () => rows().find(row => row.classList.contains('active'))?.textContent?.trim(),
+        bagRows: () => [...host().querySelectorAll<HTMLElement>('.item-entry')],
     };
 }
 
@@ -137,7 +173,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         expect(view.state()).toBe('item-action');
         expect(view.pending()).toBe('oran_berry');
         expect(view.title()).toBe('Oran Berry');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[0]);
         expect(view.rows()[0].classList).toContain('active');
         expect(view.submitAction).not.toHaveBeenCalled();
@@ -183,7 +219,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         const view = render(store => store.addToInventory('iron_thorn', 5));
         view.menu.activateQuickSlot(0);
         await view.settle();
-        expect(view.labels()).toEqual(['Give', 'Throw']);
+        expect(view.labels()).toEqual(['Give', 'Throw', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[1]);
         view.pad('dungeonGroundMenuConfirm');
         await view.settle();
@@ -250,7 +286,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         expect(view.store.messages().length).toBe(before + 1);
     });
 
-    it('works from an open menu page too, back still closes to the floor, and an empty slot does nothing', async () => {
+    it('works from an open menu page too, back still closes to the floor, and a bag slot with nothing in it does nothing', async () => {
         const view = render(store => store.addToInventory('oran_berry', 1));
         view.act(() => view.menu.openFromHud('main'));
         view.act(() => view.menu.activateQuickSlot(7));
@@ -345,5 +381,221 @@ describe('Bag and Menu open the ground menu where they say', () => {
         const view = render(() => undefined, { dialogUp: true });
         view.act(() => view.menu.openFromHud('main'));
         expect(view.state()).toBe('closed');
+    });
+});
+
+/** Bag → the stack → its action list, the way a player gets there. */
+async function openActions(view: ReturnType<typeof render>, stack = 0) {
+    view.act(() => view.menu.openFromHud('items'));
+    await view.settle();
+    view.bagRows()[stack].click();
+    await view.settle();
+    expect(view.state()).toBe('item-action');
+}
+
+const EMPTY_SLOTS = Array.from({ length: 8 }, (_, i) => `Slot ${i + 1}: empty`);
+
+describe('“Quick slot…” puts an item in one of the eight slots (#6105)', () => {
+    it('by keyboard: the picker lists the eight slots, and Enter on one fills it, says so and saves it', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        await openActions(view);
+        await view.keyOnFocus('End');
+        expect(view.focused()?.textContent?.trim()).toBe('Quick slot…');
+        await view.press();
+        expect(view.state()).toBe('quick-slot');
+        expect(view.title()).toBe('Quick slot: Oran Berry');
+        expect(view.labels()).toEqual(EMPTY_SLOTS);
+        // The cursor starts on the first empty slot, holding focus
+        expect(view.focused()).toBe(view.rows()[0]);
+        await view.keyOnFocus('ArrowDown');
+        await view.keyOnFocus('ArrowDown');
+        await view.press('Enter');
+        expect(view.quick.slots()[2]).toBe('oran_berry');
+        expect(view.announced()).toBe('Oran Berry is in quick slot 3.');
+        // The question is answered: back on the item's actions, on Quick slot…
+        expect(view.state()).toBe('item-action');
+        expect(view.cursorLabel()).toBe('Quick slot…');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        const profile = await TestBed.inject(SaveService).getProfile();
+        expect(profile.settings?.[QUICK_SLOTS_SETTING]).toBe(',,oran_berry,,,,,');
+    });
+
+    it('by pad: the cursor starts on the item’s own slot, and choosing another MOVES it there', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 2);
+            store.addToInventory('iron_thorn', 3);
+        });
+        await view.quick.assign(0, 'oran_berry');
+        await view.quick.assign(1, 'iron_thorn');
+        await openActions(view);
+        for (let i = 0; i < 3; i++) view.pad('dungeonGroundMenuDown');
+        await view.settle();
+        expect(view.cursorLabel()).toBe('Quick slot…');
+        view.pad('dungeonGroundMenuConfirm');
+        await view.settle();
+        expect(view.labels()).toEqual([
+            '▶Slot 1: Oran Berry',
+            'Slot 2: Iron Thorn',
+            ...EMPTY_SLOTS.slice(2),
+            'Remove from slot 1',
+        ]);
+        expect(view.cursorLabel()).toBe('▶Slot 1: Oran Berry');
+        for (let i = 0; i < 4; i++) view.pad('dungeonGroundMenuDown');
+        view.pad('dungeonGroundMenuConfirm');
+        await view.settle();
+        expect(view.quick.slots()).toEqual([null, 'iron_thorn', null, null, 'oran_berry', null, null, null]);
+        expect(view.announced()).toBe('Oran Berry is in quick slot 5.');
+    });
+
+    it('by pointer: “Remove from slot n” empties it, and a slot another item held is replaced', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 2);
+            store.addToInventory('iron_thorn', 3);
+        });
+        await view.quick.assign(3, 'oran_berry');
+        await view.quick.assign(0, 'iron_thorn');
+        await openActions(view);
+        await view.click('Quick slot…');
+        await view.click('Remove from slot 4');
+        expect(view.quick.slots()[3]).toBeNull();
+        expect(view.announced()).toBe('Oran Berry is out of quick slot 4.');
+        expect(view.state()).toBe('item-action');
+        await view.click('Quick slot…');
+        // No slot now: no Remove row
+        expect(view.labels()).not.toContain('Remove from slot 4');
+        await view.click('Slot 1: Iron Thorn');
+        expect(view.quick.slots()[0]).toBe('oran_berry');
+        expect(view.quick.slots()).not.toContain('iron_thorn');
+    });
+
+    it('throw-only ammunition can have a slot', async () => {
+        const view = render(store => store.addToInventory('iron_thorn', 5));
+        await openActions(view);
+        await view.click('Quick slot…');
+        await view.click('Slot 8: empty');
+        expect(view.quick.slots()[7]).toBe('iron_thorn');
+    });
+
+    it('Back (Escape, B) from the picker returns to the item’s actions and assigns nothing', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        await openActions(view);
+        await view.click('Quick slot…');
+        await view.keyOnFocus('Escape');
+        expect(view.state()).toBe('item-action');
+        await view.click('Quick slot…');
+        view.pad('dungeonGroundMenuBack');
+        await view.settle();
+        expect(view.state()).toBe('item-action');
+        expect(view.quick.slots().every(slot => slot === null)).toBe(true);
+    });
+});
+
+describe('an empty quick slot opens the bag to choose its item (#6105)', () => {
+    it('by keyboard: the Items page titled for the slot, and Enter on a stack fills it, closes to the floor and hands focus back', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 2);
+            store.addToInventory('iron_thorn', 3);
+        });
+        const returnFocus = vi.fn();
+        view.menu.chooseForQuickSlot(2, { returnFocus });
+        await view.settle();
+        expect(view.state()).toBe('items');
+        expect(view.title()).toContain('Choose for quick slot 3');
+        expect(view.focused()).toBe(view.bagRows()[0]);
+        await view.keyOnFocus('ArrowDown');
+        await view.keyOnFocus('Enter');
+        expect(view.quick.slots()[2]).toBe('iron_thorn');
+        expect(view.state()).toBe('closed');
+        expect(view.announced()).toBe('Iron Thorn is in quick slot 3.');
+        expect(returnFocus).toHaveBeenCalledTimes(1);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('by pad: the A that pressed the slot picks nothing; the next A picks the cursor’s stack', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 2);
+            store.addToInventory('iron_thorn', 3);
+        });
+        view.menu.chooseForQuickSlot(0);
+        view.pad('dungeonGroundMenuConfirm');
+        await view.settle();
+        expect(view.state()).toBe('items');
+        expect(view.quick.slots()[0]).toBeNull();
+        view.pad('dungeonGroundMenuConfirm');
+        await view.settle();
+        expect(view.quick.slots()[0]).toBe('oran_berry');
+        expect(view.state()).toBe('closed');
+    });
+
+    it('by pointer: a click on a stack fills the slot', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        view.menu.chooseForQuickSlot(6);
+        await view.settle();
+        view.bagRows()[0].click();
+        await view.settle();
+        expect(view.quick.slots()[6]).toBe('oran_berry');
+    });
+
+    it('a stuck stack can be chosen: the slot names the item, and the bag’s rules apply when it is pressed', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 1);
+            store.makeRandomItemSticky();
+        });
+        const before = view.store.messages().length;
+        view.menu.chooseForQuickSlot(1);
+        await view.settle();
+        await view.keyOnFocus('Enter');
+        expect(view.quick.slots()[1]).toBe('oran_berry');
+        expect(view.store.messages().length).toBe(before);
+    });
+
+    it('Back (Escape, B, the backdrop) closes to the floor, hands focus back and fills nothing', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        const back = vi.fn();
+        view.menu.chooseForQuickSlot(0, { returnFocus: back });
+        await view.settle();
+        await view.keyOnFocus('Escape');
+        expect(view.state()).toBe('closed');
+        view.menu.chooseForQuickSlot(0, { returnFocus: back });
+        await view.settle();
+        view.pad('dungeonGroundMenuBack');
+        await view.settle();
+        expect(view.state()).toBe('closed');
+        view.menu.chooseForQuickSlot(0, { returnFocus: back });
+        await view.settle();
+        view.fixture.nativeElement.querySelector('.ground-menu-backdrop').click();
+        await view.settle();
+        expect(back).toHaveBeenCalledTimes(3);
+        expect(view.quick.slots()[0]).toBeNull();
+    });
+
+    it('the Items page opened afterwards is the plain bag again: a pick opens the stack’s actions', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        view.menu.chooseForQuickSlot(0);
+        await view.settle();
+        await view.keyOnFocus('Escape');
+        await openActions(view);
+        expect(view.quick.slots()[0]).toBeNull();
+        expect(view.title()).toBe('Oran Berry');
+    });
+
+    it('an empty bag opens nothing and says so; nor does a slot that does not exist', () => {
+        const view = render(() => undefined);
+        view.act(() => view.menu.chooseForQuickSlot(0));
+        expect(view.state()).toBe('closed');
+        expect(view.announced()).toBe('The bag is empty');
+        const full = render(store => store.addToInventory('oran_berry', 1));
+        full.act(() => full.menu.chooseForQuickSlot(8));
+        expect(full.state()).toBe('closed');
+    });
+
+    it('opens only on the player’s turn, and never over a dialog', () => {
+        const view = render(store => store.addToInventory('oran_berry', 1));
+        view.store.setPhase('enemy');
+        view.act(() => view.menu.chooseForQuickSlot(0));
+        expect(view.state()).toBe('closed');
+        const covered = render(store => store.addToInventory('oran_berry', 1), { dialogUp: true });
+        covered.act(() => covered.menu.chooseForQuickSlot(0));
+        expect(covered.state()).toBe('closed');
     });
 });
