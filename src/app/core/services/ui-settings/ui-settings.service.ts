@@ -36,6 +36,8 @@ interface StoredSettings {
     quickSlotsInstant?: boolean;
     /** Written only while Hide — see `chatUi`. */
     chatUi?: ChatUi;
+    /** Written only while Xbox — see `touchFaceLayout`. */
+    touchFaceLayout?: TouchFaceLayout;
 }
 
 /**
@@ -82,6 +84,22 @@ export function isOnScreenControls(value: unknown): value is OnScreenControls {
 }
 
 /**
+ * Settings → Controls, where the touch deck puts its four face buttons
+ * (#6009: on a phone, X and Y sat swapped against a controller). Owner
+ * decision 2026-12-08: the deck defaults to the full Nintendo layout, A
+ * right, B bottom, X top, Y left; Xbox is the option, Y top, X left, B right,
+ * A bottom. Each button keeps its letter and its action either way; only
+ * the positions move.
+ */
+export type TouchFaceLayout = 'nintendo' | 'xbox';
+export const TOUCH_FACE_LAYOUT_CHOICES: readonly TouchFaceLayout[] = ['nintendo', 'xbox'];
+export const TOUCH_FACE_LAYOUT_DEFAULT: TouchFaceLayout = 'nintendo';
+
+export function isTouchFaceLayout(value: unknown): value is TouchFaceLayout {
+    return (TOUCH_FACE_LAYOUT_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
  * Whether a touch screen shows its deck: always on Always, and on Auto while
  * the last input was a touch (`InputDeviceService.isTouch`).
  */
@@ -119,6 +137,7 @@ export class UiSettingsService {
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
+    private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -192,6 +211,13 @@ export class UiSettingsService {
      */
     readonly chatUi = this._chatUi.asReadonly();
 
+    /**
+     * Where the touch deck puts A, B, X and Y (`TouchFaceLayout`): Nintendo,
+     * the default, or Xbox. Positions only; every button keeps its letter
+     * and its action.
+     */
+    readonly touchFaceLayout = this._touchFaceLayout.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -223,6 +249,9 @@ export class UiSettingsService {
                 }
                 if (isChatUi(stored.chatUi)) {
                     this._chatUi.set(stored.chatUi);
+                }
+                if (isTouchFaceLayout(stored.touchFaceLayout)) {
+                    this._touchFaceLayout.set(stored.touchFaceLayout);
                 }
             }
         } catch {
@@ -278,6 +307,12 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setTouchFaceLayout(value: TouchFaceLayout): void {
+        if (!isTouchFaceLayout(value)) return;
+        this._touchFaceLayout.set(value);
+        this.persist();
+    }
+
     /** The effective dungeon HUD prefs for this layout (doc 69 §3.1). */
     dungeonHudPrefs(phone: boolean): DungeonHudPrefs {
         return resolveDungeonHudPrefs(this._dungeonHud(), phone);
@@ -330,6 +365,9 @@ export class UiSettingsService {
                         : { onScreenControls: this._onScreenControls() }),
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                     ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
+                    ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
+                        ? {}
+                        : { touchFaceLayout: this._touchFaceLayout() }),
                 } satisfies StoredSettings),
             );
         } catch {

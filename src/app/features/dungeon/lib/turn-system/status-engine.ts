@@ -2008,8 +2008,13 @@ export class StatusEngine {
             // there was gone before the turn it was meant to cost (doc 83
             // §3.8). A cringe from a foe's hit is spent the same way.
             if (status.turnsLeft > 0 && STATUS_ACTIONS[status.type].turn !== 'lostOnce') {
-                // Self-Curer IQ skill removes an extra turn per tick (ends sooner).
-                status.turnsLeft = Math.max(0, status.turnsLeft - 1 - iqStatusDurationBonus(entity));
+                // Self-Curer IQ skill removes an extra turn per tick from a BAD
+                // status (ends sooner). The holder's own beneficial states are
+                // left alone, as Natural Cure leaves them in `apply`: a Self-Curer
+                // that halved its owner's Aqua Ring cut 9-16 turns to 5-8, one
+                // heal or two (Discord #bugs, 2026-12-09).
+                const extra = STATUS_META[status.type].beneficial ? 0 : iqStatusDurationBonus(entity);
+                status.turnsLeft = Math.max(0, status.turnsLeft - 1 - extra);
                 if (status.turnsLeft === 0) {
                     expired.push(status.type);
                 } else if (status.type === 'perishSong') {

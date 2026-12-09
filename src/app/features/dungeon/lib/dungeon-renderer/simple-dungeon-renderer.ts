@@ -2,7 +2,7 @@ import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { DungeonTileset } from './dungeon-tileset';
 import { DungeonDataManager } from './dungeon-data-manager';
-import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
+import { DungeonTileSelector, dmaTypeForTerrain } from './dungeon-tile-selector';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -20,13 +20,6 @@ export class SimpleDungeonRenderer {
             animation?: Phaser.GameObjects.Sprite;
         }
     >();
-
-    private terrainTypeMap: Record<number, number> = {
-        [TerrainType.TERRAIN_WALL]: DmaType.WALL,
-        [TerrainType.TERRAIN_SECONDARY]: DmaType.SECONDARY,
-        [TerrainType.TERRAIN_NORMAL]: DmaType.FLOOR,
-        [TerrainType.TERRAIN_CHASM]: DmaType.SECONDARY,
-    };
 
     width: number;
     height: number;
@@ -145,7 +138,7 @@ export class SimpleDungeonRenderer {
             x,
             y,
             {
-                type: this.terrainTypeMap[tile.terrain_flags.terrain_type] ?? -1,
+                type: dmaTypeForTerrain(tile.terrain_flags.terrain_type),
                 variant: '0', // Initial variant, will be properly selected in dataManager
                 roomIndex: tile.room_index,
                 breakable: canBreakWall(tileMap, { x, y }),
