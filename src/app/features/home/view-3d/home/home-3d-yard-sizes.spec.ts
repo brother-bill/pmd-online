@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -35,9 +36,9 @@ function houseOn(room: Pick<RoomLayout, 'w' | 'h'>) {
 
 const SIZES = YARD_PLOTS.filter(plot => plot.id === 'farm-strip' || plot.id === 'full');
 
-it('names the 13×9 strip and the 15×15 top size, both under the contract\'s 16 a side', () => {
+it('names the 13×9 strip and the 15×15 top size, both under the contract\'s room side', () => {
     expect(SIZES.map(plot => [plot.w, plot.h])).toEqual([[13, 9], [15, 15]]);
-    expect(YARD_PLOT_MAX_SIDE).toBeLessThan(16);
+    expect(YARD_PLOT_MAX_SIDE).toBeLessThan(HOME_LIMITS.maxRoomSide);
 });
 
 describe.each(SIZES.map(plot => [plot.id, plot] as const))('the %s yard in the room scene', (_id, plot) => {

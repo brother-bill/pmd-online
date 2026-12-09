@@ -5801,8 +5801,10 @@ export const BALANCE = {
      * 13×13 (16 through `exteriorSlotCap`, since a 13×13 yard holds the
      * `wide` size). The grid is always roomier than the slot cap,
      * deliberately — WHERE a piece goes should be the decision, not whether
-     * there is a free cell left. Capped by `MAX_ROOM_SIDE` (16) in the
-     * snapshot, which 13 is comfortably inside.
+     * there is a free cell left. Capped by `MAX_ROOM_SIDE` in the snapshot
+     * (the contract's `HOME_LIMITS.maxRoomSide`, 24), which 13 is
+     * comfortably inside. A bought yard goes past the tier's own, up to the
+     * camp's limit (`YARD_LIMIT_BY_CAMP`, 15×15 on every camp today, #6142).
      *
      * Tiers 0 to 2 share a 7×7 default (radius 3, #4606): one ring more than
      * the 5×5 it was, so a first yard fits a 2×2 piece a walker can go round.
@@ -5814,10 +5816,18 @@ export const BALANCE = {
      * Yard upgrades (#4606), keyed by `YARD_PLOTS` id
      * (`shared/config/home/yard-plots.config.ts`).
      *
-     * - `price`: Poké at the counter. They climb from just over Change of
-     *   Ground (`terrainRepickPrice`, 5000) to just under the last deed
-     *   (`homeLoanTier4`, 45000): more ground is a long-game sink, never the
-     *   thing a player saves up for instead of the next tier.
+     * - `price`: Poké at the counter. Each row costs more than the one
+     *   before, and more for each cell it adds than the row before did.
+     *   The rows every camp sells, up to `full` (15×15), climb from just
+     *   over Change of Ground (`terrainRepickPrice`, 5000) to just under the
+     *   last deed (`homeLoanTier4`, 45000): more ground is a long-game sink,
+     *   never the thing a player saves up for instead of the next tier.
+     *   `broad` (17×17) and `grand` (19×19) go past the last deed (#6142).
+     *   They are sold only after `full` is bought, and only on a camp whose
+     *   ground holds them, so they are the end of the ladder rather than a
+     *   rival to a deed. Squeezing them under 45000 would leave the 64 and
+     *   72 cells they add at about 50 Poké a cell, against `full`'s 250,
+     *   so the biggest yards would be the cheapest ground.
      * - `exteriorSlots`: the outdoor pieces a yard of that size holds. They
      *   rise with each size, and `exteriorSlotCap` never lets one fall below
      *   the tier's own `homeExteriorSlotsByTier`.
@@ -5829,6 +5839,8 @@ export const BALANCE = {
         'farm-strip': { price: 14000, exteriorSlots: 12 },
         wide: { price: 24000, exteriorSlots: 16 },
         full: { price: 38000, exteriorSlots: 20 },
+        broad: { price: 56000, exteriorSlots: 24 },
+        grand: { price: 78000, exteriorSlots: 28 },
     },
     /**
      * The pilot camp's prop colliders (ticket #3303 step 3,

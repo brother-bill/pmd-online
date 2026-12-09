@@ -34,6 +34,7 @@ import {
 import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-layout/placement';
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
+import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
 import { onboardingOwed, type OnboardingOwed } from '../../../shared/lib/save-repair/onboarding-owed';
 import {
@@ -758,7 +759,8 @@ export class SaveService {
      *
      * `'stale'` when this row is not the next one on sale for this home
      * (another tab bought it, the save has no cabin yet, the row is not
-     * offered): nothing is charged.
+     * offered, or it is past the camp's limit, `campYardLimit`): nothing is
+     * charged.
      */
     buyYardPlot(plotId: YardPlotId, price: number): Promise<'bought' | 'stale' | 'short'> {
         return this.queueHomeWrite(async () => {
@@ -771,7 +773,8 @@ export class SaveService {
             // Tier 0 is the campsite: no editable yard to grow.
             if (!plot || tier < 1) return 'stale';
             const yardRoom = (home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID);
-            if (nextYardPlot(tier, savedSize(yardRoom))?.id !== plot.id) return 'stale';
+            // The camp is read here too: a row past this camp's limit is not on sale (#6142).
+            if (nextYardPlot(tier, savedSize(yardRoom), sanitizeBaseTerrain(home.terrain))?.id !== plot.id) return 'stale';
             const paid = await this.mutateProfile(current => {
                 const banked = current.bankMoney ?? 0;
                 const clean = Math.floor(price);
