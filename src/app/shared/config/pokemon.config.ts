@@ -536,10 +536,17 @@ const mostPokemon: PokemonConfig[] = [
     { id: '0493', name: 'Arceus' },
 ];
 
-// Gen V+ (494-1025) - names resolved from @pkmn/data
+// Gen V+ (494-1025) - names resolved from @pkmn/data, the BASE species of
+// each dex number only. The dex lists every forme under its number too
+// (Decidueye-Hisui, Samurott-Hisui, Zacian-Crowned…), and a map that kept
+// the last one named dex 0724 'Decidueye-Hisui'. A name is a sprite form
+// to the loader (`speciesFormVariant`), so a leader switch to a plain
+// Decidueye, which loads through this list, drew the Hisuian sprite
+// (Discord #bugs 2026-12-08).
 const _gen9 = pmdGenerations.get(9);
 const _numToName = new Map<number, string>();
 for (const species of _gen9.species) {
+    if (species.name !== species.baseSpecies) continue;
     _numToName.set(species.num, species.name);
 }
 for (let i = 494; i <= 1025; i++) {

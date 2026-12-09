@@ -26,6 +26,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { TrapType } from '../../../shared/config/trap-table';
 import { hash32, unitHash } from '../../../shared/lib/util/rng';
 import type { DungeonStateManager } from './dungeon-state';
+import { isGroundTile, stairsGroundRegion } from './dungeon-generator/floor-reachability';
 
 /**
  * The wares a stall laid, and which kind of stall it was: `band` is the
@@ -68,22 +69,38 @@ export function layShopWares(
  * Which tile this floor's sealed staircase goes on, or null when no tile can
  * take it.
  *
- * Placed on a walkable room tile rather than by the generator, which only
+ * Placed on a walkable tile rather than by the generator, which only
  * ever marks one exit. The candidates are plain ground that nothing else
  * owns: no stairs, item or trap, no shop carpet, and no Monster House (the
  * seal is a reward, not a trap). They are scanned x-then-y, so the list is
  * sorted by construction, and the floor seed's own hash picks one: the same
  * tile on every client however many gameplay rolls each has spent.
+ *
+ * And only ground a walker can reach the stairs from (`stairsGroundRegion`,
+ * the rule a warp's landing and a mission's staging follow). A staircase
+ * drawn in a pocket of ground that water, lava or a chasm closes off is a
+ * staircase only a swimmer or a flier can use (owner and Discord report
+ * 2026-12-08, "the stairs are walled off by water depending on the team"):
+ * about one sealed floor in thirty-five put it there before. The real
+ * stairs reach the spawn on foot (`generateReachableFloor`), so this is
+ * ground the whole team can walk to. A floor with no staircase to flood
+ * from keeps the old rule.
  */
 export function sealedStairsSite(
     listTiles: Tile[][],
     state: DungeonStateManager,
     floorSeed: number,
 ): GridPosition | null {
+    const reachable = stairsGroundRegion(
+        listTiles.length,
+        (x, y) => isGroundTile(listTiles, x, y),
+        state.getStairLocations(),
+    );
     const candidates: GridPosition[] = [];
     for (let x = 0; x < listTiles.length; x++) {
         for (let y = 0; y < listTiles[x].length; y++) {
             if (listTiles[x][y].terrain_flags.terrain_type !== 1) continue;
+            if (reachable && !reachable.has(x, y)) continue;
             const tile = state.getTileStateAt(x, y);
             if (tile?.hasStairs || tile?.hasItem || tile?.hasTrap) continue;
             if (state.isShopTileAt(x, y)) continue;

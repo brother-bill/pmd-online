@@ -9252,6 +9252,7 @@
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
+                "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido"
             },
@@ -18251,6 +18252,9 @@
                     "buried": "un objeto enterrado en la pared",
                     "trap": "una trampa",
                     "wall": "una pared",
+                    "water": "agua",
+                    "lava": "lava",
+                    "chasm": "un abismo",
                     "floor": "suelo libre",
                     "unexplored": "sin explorar"
                 }
