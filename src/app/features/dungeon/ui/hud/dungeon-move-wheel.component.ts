@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
@@ -41,7 +41,10 @@ const PAD = {
  * move slots at up/right/down/left, then pick a direction to fire that
  * move immediately in the current facing — no menu round-trip.
  *
- * Hold: Q, or either trigger (LT / RT).
+ * Hold: Q, or LT (the L pill on touch). RT is the quick item wheel's
+ *       (`DungeonItemWheelComponent`, owner 2026-12-09, #6105), and neither
+ *       wheel opens while the other is open: both hold the store's one wheel
+ *       flag, and each opens only while it is down.
  * Pick: arrows / WASD · d-pad · left stick · face buttons (Y=up, B=right,
  *       A=down, X=left — the on-pad diamond matches the on-screen one).
  *
@@ -65,6 +68,7 @@ const PAD = {
 @Component({
     selector: 'app-dungeon-move-wheel',
     standalone: true,
+    imports: [LibGameButtonDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
@@ -88,6 +92,8 @@ const PAD = {
                 @for (spoke of spokes(); track spoke.dir) {
                 <button
                     type="button"
+                    libGameBtn
+                    variant="card"
                     class="spoke {{ spoke.dir }}"
                     [class.empty]="!spoke.slot"
                     [attr.aria-label]="spoke.slot ? spokeAriaLabel(spoke.slot) : t('dungeon.hud.wheel.empty')"
@@ -113,179 +119,11 @@ const PAD = {
         </div>
         }
     `,
+    // The layout both quick wheels share (#6105): read it before changing
+    // any length here.
+    styleUrls: ['./quick-wheel.scss'],
     styles: [
         `
-            @use 'sass:math';
-            @use './dungeon-hud-chrome' as chrome;
-
-            :host {
-                display: block;
-                pointer-events: none;
-            }
-            .wheel-backdrop {
-                /* Fixed to the VIEWPORT: this component now lives outside the
-                   HUD's scaled design box, so it is free of the canvas strip
-                   that used to clip it on a portrait phone. */
-                position: fixed;
-                inset: 0;
-                /* Above the virtual gamepad (--pmd-z-touch-deck) so spokes are
-                   tappable while the deck is on screen. */
-                z-index: var(--pmd-z-wheel);
-                display: grid;
-                place-items: center;
-                background: rgba(0, 0, 0, 0.35);
-                box-sizing: border-box;
-                /* The gutter the wheel stops short of, and the ONLY length in
-                   this file that is neither magnified nor a share of the box:
-                   a safe-area inset is a physical property of the device
-                   (notch, home bar) and must never be multiplied by anything
-                   — the same rule app-chat-widget states next to its own
-                   env() docking. */
-                padding: calc(10px + env(safe-area-inset-top))
-                    calc(10px + env(safe-area-inset-right))
-                    calc(10px + env(safe-area-inset-bottom))
-                    calc(10px + env(safe-area-inset-left));
-            }
-            /* Only on touch does the backdrop take input — it is the
-               tap-outside-to-dismiss target there. On desktop the wheel is a
-               hold, so swallowing clicks would just eat gameplay input. */
-            .wheel-backdrop.tappable {
-                pointer-events: auto;
-                touch-action: none;
-            }
-            .wheel {
-                position: relative;
-                /*
-                 * The wheel takes the WHOLE game screen, and its text comes
-                 * from the one magnification model — read
-                 * shared/config/ui-scale.config.ts before touching either.
-                 *
-                 * What it used to be: a 'min(86vmin, 620px)' square holding
-                 * 'clamp(12px, 2.2vmin, 19px)' labels. Both halves of that
-                 * were wrong on a desktop monitor. The square stopped growing
-                 * at 620px, so on a 2560x1440 screen the compass occupied a
-                 * quarter of it; and the labels stopped at 19px in a game
-                 * whose every other surface renders text at ~36-52px there
-                 * (playtest 2026-09-21: "very tiny on my screen"). On a
-                 * hold-to-open chooser that is read under time pressure, that
-                 * is the feature not working.
-                 *
-                 * Geometry: 100% of the backdrop, which is the viewport minus
-                 * the gutter above. This component is one of the overlay's
-                 * screen-space SIBLINGS, so the box is real px and vh/vw here
-                 * are real too (no pane 'zoom', so no --ui-dialog-zoom-inv).
-                 * The viewport is used rather than the canvas box on purpose:
-                 * it is a superset of it on every layout — so filling it
-                 * fills the game area by construction — and on a portrait
-                 * phone the canvas is a 390x180 strip, which is the clipping
-                 * that moved this component out here in the first place.
-                 *
-                 * Text: ONE magnified length, every other size in 'em' off
-                 * it, the way app-chat-widget does it — out here
-                 * '--ui-font-scale' resolves to the ':root' 1, so the usual
-                 * 'calc(14px * var(--ui-font-scale, 1))' idiom would draw an
-                 * inert 14px. 14px is the ground menu's move row
-                 * (pmd-menu-panel.scss), which lists these same move names:
-                 * the wheel is the fast path to that menu, so it must not
-                 * read smaller than it. There is no 'max()' floor under this
-                 * and there must not be one — MIN_UI_MAGNIFICATION (1.3) is
-                 * the single legibility floor and it already puts the worst
-                 * case at 18.2px.
-                 */
-                width: 100%;
-                height: 100%;
-                font-size: calc(14px * var(--ui-magnification, 3));
-                /* Explicit and unitless, never 'normal': the used font size
-                   now varies with the viewport and the player's setting, and
-                   'normal' is re-rounded to whole device pixels at every one
-                   of them. Not UI_FONT_LINE_HEIGHT (0.625) — the spokes carry
-                   arrows and circled pad letters the game font has no
-                   coverage for, so they are sized by the taller fallback face
-                   and need a box that fits it. */
-                line-height: 1.2;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
-                transition: opacity 120ms ease;
-            }
-            .spoke {
-                position: absolute;
-                /* Tappable on every device: the host is pointer-events:none,
-                   so this is what lets a finger cast without needing a second
-                   one held on the L/R pill. */
-                pointer-events: auto;
-                touch-action: manipulation;
-                cursor: pointer;
-                font: inherit;
-                appearance: none;
-                /* A FIXED width, not min-width. min-width was the overlap bug:
-                   a long move name ("Thunderbolt", or a wrapped "Hits allies")
-                   grew the box with no ceiling until neighbouring spokes ran
-                   into each other. Every spoke is now the same size and long
-                   names wrap inside it.
-
-                   'em' first, so the card is sized by the text it holds and
-                   grows with the magnification rather than with the monitor;
-                   the 32% ceiling is what keeps four of them clear of each
-                   other on a narrow screen (up/down span 34-66%, left and
-                   right 0-32% and 68-100%). */
-                width: min(11em, 32%);
-                /* The dungeon HUD's panel (owner 2026-11-23: the menus did
-                   not match the HUD's dark navy): the same mixin as the
-                   status panel and the Action menu, so the fill, the soft
-                   blue frame, the drop and the text colour are the family's.
-                   This is screen space, so the frame, the corner and the
-                   drop are then restated in em of the row's 14 design px:
-                   1em / 14 is one design px of the HUD's frame here. */
-                @include chrome.panel-frame;
-                border-width: max(1px, calc(1em / 14));
-                border-radius: math.div(chrome.$radius, 14px) * 1em;
-                box-shadow: 0 math.div(chrome.$drop-y, 14px) * 1em 1em chrome.$drop-colour;
-                padding: 0.45em 0.5em;
-                text-align: center;
-                display: flex;
-                flex-direction: column;
-                gap: 0.15em;
-            }
-            .spoke.empty {
-                border-color: rgba(255, 255, 255, 0.25);
-                opacity: 0.6;
-            }
-            /* Each spoke is anchored to an EDGE of the box rather than to a
-               percentage inside it (it used to be 10%/90% with a
-               translate(-50%, -50%), which pushed a 30%-wide box 5% past the
-               edge — harmless inside a 620px square floating in the middle of
-               the screen, off the screen once the box IS the screen). The
-               compass now spans the whole game area, and no spoke can be
-               clipped by its own width or by its own wrapped text. */
-            .spoke.up {
-                left: 50%;
-                top: 0;
-                transform: translateX(-50%);
-            }
-            .spoke.right {
-                right: 0;
-                top: 50%;
-                transform: translateY(-50%);
-            }
-            .spoke.down {
-                left: 50%;
-                bottom: 0;
-                transform: translateX(-50%);
-            }
-            .spoke.left {
-                left: 0;
-                top: 50%;
-                transform: translateY(-50%);
-            }
-            .key {
-                /* Arrows and the circled pad letters (ⒶⒷⓍⓎ) are not in
-                   Pokemon-MD, so this line is drawn by the fallback face and
-                   states its own box. */
-                font-size: 0.8em;
-                line-height: 1.25;
-                color: var(--pmd-gold-bright);
-            }
             .move {
                 font-size: 1em;
                 line-height: 1.15;
@@ -318,20 +156,6 @@ const PAD = {
                 line-height: 1.2;
                 opacity: 0.7;
             }
-            .hint {
-                position: absolute;
-                left: 50%;
-                top: 50%;
-                transform: translate(-50%, -50%);
-                /* The middle of the compass is the one place a spoke never
-                   reaches; 30% keeps it clear of the left/right cards on the
-                   narrowest screen the app supports (320px). */
-                width: min(16em, 30%);
-                font-size: 0.8em;
-                line-height: 1.25;
-                color: rgba(255, 255, 255, 0.75);
-                text-align: center;
-            }
         `,
     ],
 })
@@ -351,6 +175,12 @@ export class DungeonMoveWheelComponent {
     protected readonly open = signal(false);
     /** Blocks a re-cast until the hold is released (one move per hold). */
     protected readonly casted = signal(false);
+    /**
+     * This wheel set the store's wheel flag and has not let it go. The item
+     * wheel holds the same flag, so a release of LT or Q while the item
+     * wheel is up must not clear the flag that wheel holds.
+     */
+    private holding = false;
 
 
     /** Phones/tablets (hover:none + pointer:coarse) — drives the latch. */
@@ -372,9 +202,15 @@ export class DungeonMoveWheelComponent {
 
     /** Read at render (a method, not a computed) so a language switch re-reads it. */
     protected hint(): string {
+        // "LT · moves (RT · items)", in the printing of the pad in hand
+        // (ZL and ZR on a Switch pad, L2 and R2 on a DualSense).
+        const triggers = {
+            lt: this.inputDevice.padGlyph(LibGamepadButton.LT),
+            rt: this.inputDevice.padGlyph(LibGamepadButton.RT),
+        };
         return this.inputDevice.choose(
             this.t('dungeon.hud.wheel.hint.keyboard'),
-            this.t('dungeon.hud.wheel.hint.gamepad'),
+            this.t('dungeon.hud.wheel.hint.gamepad', triggers),
             this.t('dungeon.hud.wheel.hint.touch'),
         );
     }
@@ -436,9 +272,13 @@ export class DungeonMoveWheelComponent {
 
     protected readonly spokes = computed(() => {
         const slots = this.moveSlots();
+        // The face button that picks each spoke, as the pad in hand prints it
+        const pad = (button: number) => this.inputDevice.padGlyph(button);
         const glyph: Record<WheelDir, string> = {
-            up: this.inputDevice.choose('↑', 'Ⓨ'), right: this.inputDevice.choose('→', 'Ⓑ'),
-            down: this.inputDevice.choose('↓', 'Ⓐ'), left: this.inputDevice.choose('←', 'Ⓧ'),
+            up: this.inputDevice.choose('↑', pad(LibGamepadButton.Y)),
+            right: this.inputDevice.choose('→', pad(LibGamepadButton.B)),
+            down: this.inputDevice.choose('↓', pad(LibGamepadButton.A)),
+            left: this.inputDevice.choose('←', pad(LibGamepadButton.X)),
         };
         return (['up', 'right', 'down', 'left'] as WheelDir[]).map(dir => ({
             dir,
@@ -509,9 +349,9 @@ export class DungeonMoveWheelComponent {
     }
 
     private registerPad(): void {
-        // Hold EITHER trigger (LT or RT) to fan the wheel out.
+        // Hold LT to fan the wheel out. RT is the quick item wheel's (#6105).
         this.gamepad.registerAction(PAD.HOLD, {
-            gamepad: { buttons: [LibGamepadButton.LT, LibGamepadButton.RT] },
+            gamepad: { buttons: [LibGamepadButton.LT] },
         });
         // Cast via the d-pad OR the face buttons — same diamond either way:
         //   up = d-pad up / Y      right = d-pad right / B
@@ -562,9 +402,13 @@ export class DungeonMoveWheelComponent {
         if (this.open()) return;
         if (!this.store.dungeonActive() || !this.store.isPlayerTurn()) return;
         if (this.store.groundMenuOpen() || this.store.hudFocusActive() || this.dialogService.hasOpenDialogs()) return;
+        // The flag held by anyone (the item wheel, or this wheel's own hold
+        // still down after a cast): never two wheels at once
+        if (this.store.moveWheelOpen()) return;
         if (this.moveSlots().length === 0) return;
         this.casted.set(false);
         this.open.set(true);
+        this.holding = true;
         this.store.setMoveWheelOpen(true);
         this.playSound('menuSelect');
     }
@@ -572,8 +416,12 @@ export class DungeonMoveWheelComponent {
     private close(): void {
         // No early-return on !open(): after a cast the wheel is hidden but
         // capture is still armed — the hold release must always clear it.
+        // Only OUR hold, though: an LT or Q released while the item wheel
+        // is up leaves the flag that wheel holds alone.
         this.latched.set(false);
         this.open.set(false);
+        if (!this.holding) return;
+        this.holding = false;
         this.store.setMoveWheelOpen(false);
     }
 

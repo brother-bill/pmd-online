@@ -1590,6 +1590,7 @@ describe('Settings tabs', () => {
             ['Talk / Interact', 'E or Space, or click the prompt'],
             ['Walk on the map', 'Click a spot, or Shift+M → arrows → Enter'],
             ['Quick moves', 'Hold Q → direction'],
+            ['Quick items', 'Shift+1–8'],
             ['Menu / Items', 'Esc'],
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
@@ -1603,12 +1604,20 @@ describe('Settings tabs', () => {
             'Ⓐ',
             'Ⓧ in town · Ⓐ in a dungeon',
             'L3 → d-pad → Ⓐ',
-            'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
+            'Hold LT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
+            'Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad',
             'START / Ⓧ',
             'Ⓨ',
             'Ⓑ',
             '',
             'No button until you set one in Change controls',
+        ]);
+        // The two quick wheels by touch (#6105): L the moves, R the items.
+        TestBed.inject(InputDeviceService).use('touch');
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(rows().slice(4, 6)).toEqual([
+            ['Quick moves', 'L → tap a move'],
+            ['Quick items', 'Hold R → tap an item, or tap a slot'],
         ]);
     });
 });

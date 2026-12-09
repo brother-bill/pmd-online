@@ -855,8 +855,8 @@ in the Controls dialog):
 
 | Action | Default key | Pad |
 |---|---|---|
-| Use move 1–4 | 1–4 | wheel (LT/RT hold) as today |
-| Use quick item 1–8 | Shift+1–8 | (menu) |
+| Use move 1–4 | 1–4 | hold LT (move wheel) |
+| Use quick item 1–8 | Shift+1–8 | hold RT (item wheel) |
 | Minimap size | M | View/Back |
 | Fold party cards | P | |
 | Fold log | L | |
@@ -864,7 +864,18 @@ in the Controls dialog):
 | HUD focus mode | F6 | R3 |
 | Open the bag (again, or on any page of the menu: close it) | I | (none: X → Items, or R3 to Bag) |
 
-The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. The
+The ground menu (Tab/Esc/Start/X) is unchanged. The two quick wheels (#6105,
+owner 2026-12-09, option A) split the triggers: holding LT (or Q, or the
+deck's L pill) fans out the move wheel, and holding RT (or the R pill) the
+quick item wheel (`DungeonItemWheelComponent`). The item wheel lays out
+like the pad: slots 1–4 on a face-button diamond (Ⓨ up, Ⓑ right, Ⓐ down,
+Ⓧ left, the move wheel's order, the left stick too) and slots 5–8 on a
+d-pad diamond. A pick is the bar slot's own press, routed through
+`QuickSlotsService.press` to the overlay. While either wheel is open it
+holds the store's one wheel flag (`moveWheelOpen`, "a quick wheel is
+open"), so neither opens over the other and A never attacks while it
+picks. The item wheel lets go of the flag before it hands the slot to the
+ground menu. The
 bag key (`dhud.bag`, #6105) is the bottom bar's Bag button as a key: the
 ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
 `DUNGEON_ACTIONS`), opening the bag with the main page under it, and an
