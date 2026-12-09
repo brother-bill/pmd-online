@@ -15,6 +15,13 @@
  *     in the playwright-report artifact the workflow already uploads.
  *   - `onEnd` appends the total against the budget, the slowest tests and the
  *     slowest files to `$GITHUB_STEP_SUMMARY` when that is set.
+ *   - From its construction (before the webServer starts) to `onEnd` it
+ *     samples the host's CPU and memory pressure every 10 s
+ *     (`host-pressure.ts`, `PMD_E2E_HOST_SAMPLE_SEC`, 0 for off). The
+ *     samples go into `e2e-timings.json` under `host`, every test that ran
+ *     out of time carries the pressure in its own window, and the summary
+ *     sets the timed-out tests against the passed ones: was the host
+ *     starving the run when those specs missed?
  *   - Under CI the config's `globalTimeout` (`CI_GLOBAL_TIMEOUT_MINUTES`) stops
  *     the run before the job limit does, so `onEnd` still runs. Its status is
  *     then `timedout`: the summary leads with that, and both it and the
@@ -31,6 +38,15 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter';
+import { HostSampler } from './host-pressure';
+import {
+    hostSampleSeconds,
+    isTimeoutFailure,
+    medianPressure,
+    pressureOver,
+    type HostPressureRecord,
+    type WindowPressure,
+} from './host-pressure-core';
 import {
     budgetMinutes,
     budgetWarning,
@@ -63,6 +79,21 @@ export default class SuiteBudgetReporter implements Reporter {
     private timer?: ReturnType<typeof setTimeout>;
     private warned = false;
     private readonly timings = new Map<string, TestTiming>();
+    /** When each test's latest attempt began, and its window once it ended. */
+    private readonly attemptStart = new Map<string, number>();
+    private readonly windows = new Map<string, { start: number; end: number }>();
+    private readonly sampleSeconds = hostSampleSeconds(process.env);
+    private readonly host?: HostSampler;
+
+    /**
+     * Playwright passes the config's reporter options here; a spec passes
+     * a `HostSampler` over a fake tree instead of the real one.
+     */
+    constructor(options: { hostSampler?: HostSampler } = {}) {
+        if (options.hostSampler) this.host = options.hostSampler;
+        else if (this.sampleSeconds > 0) this.host = new HostSampler();
+        this.host?.start(this.sampleSeconds);
+    }
 
     /** It prints one line in a whole run; `list`/`line` keep the terminal. */
     printsToStdio(): boolean {
@@ -85,6 +116,7 @@ export default class SuiteBudgetReporter implements Reporter {
 
     onTestBegin(test: TestCase): void {
         this.started.add(test.id);
+        this.attemptStart.set(test.id, Date.now());
     }
 
     onTestEnd(test: TestCase, result: TestResult): void {
@@ -96,6 +128,13 @@ export default class SuiteBudgetReporter implements Reporter {
         };
         entry.status = result.status;
         entry.durationMs += result.duration;
+        const end = Date.now();
+        // A boot on its fixture's own clock is outside `duration`, so the
+        // window runs from the attempt's begin, not from end minus duration.
+        this.windows.set(test.id, { start: this.attemptStart.get(test.id) ?? end - result.duration, end });
+        const errors = (result.errors ?? []).map(e => e.message ?? '');
+        if (isTimeoutFailure(result.status, errors)) entry.timedOut = true;
+        else delete entry.timedOut;
         const bootMs = bootMsOf(result.annotations ?? []);
         if (bootMs) entry.bootMs = (entry.bootMs ?? 0) + bootMs;
         this.timings.set(test.id, entry);
@@ -107,6 +146,7 @@ export default class SuiteBudgetReporter implements Reporter {
         // The timer and onEnd can be due on the same turn of the loop.
         if (isOverBudget(totalMs, this.budgetMs)) this.warnOnce();
 
+        const host = this.hostRecord();
         const timings = suiteTimings({
             budgetMs: this.budgetMs,
             totalMs,
@@ -115,6 +155,7 @@ export default class SuiteBudgetReporter implements Reporter {
             globalTimeoutMs: this.config?.globalTimeout ?? 0,
             tests: [...this.timings.values()],
             notRun: this.notRun(),
+            host,
         });
 
         const folder = this.reportFolder();
@@ -123,6 +164,42 @@ export default class SuiteBudgetReporter implements Reporter {
 
         const summary = process.env['GITHUB_STEP_SUMMARY'];
         if (summary) appendFileSync(summary, summaryMarkdown(timings));
+    }
+
+    /**
+     * Stops the sampler and measures each window: every timed-out test's
+     * own, and the medians the summary compares.
+     */
+    private hostRecord(): HostPressureRecord | undefined {
+        const host = this.host;
+        if (!host) return undefined;
+        host.stop();
+        const samples = host.samples;
+        const passed: WindowPressure[] = [];
+        const timedOut: WindowPressure[] = [];
+        for (const [id, entry] of this.timings) {
+            const window = this.windows.get(id);
+            const pressure = window && pressureOver(samples, window.start, window.end);
+            if (!pressure) continue;
+            if (entry.timedOut) {
+                entry.pressure = pressure;
+                timedOut.push(pressure);
+            } else if (entry.status === 'passed') {
+                passed.push(pressure);
+            }
+        }
+        const record: HostPressureRecord = {
+            intervalMs: host.intervalMs,
+            meta: host.meta,
+            samples,
+        };
+        const run = samples.length > 1 ? pressureOver(samples, samples[0].t, samples[samples.length - 1].t) : undefined;
+        if (run) record.run = run;
+        const passedMedian = medianPressure(passed);
+        if (passedMedian) record.passedMedian = passedMedian;
+        const timedOutMedian = medianPressure(timedOut);
+        if (timedOutMedian) record.timedOutMedian = timedOutMedian;
+        return record;
     }
 
     private warnOnce(): void {
