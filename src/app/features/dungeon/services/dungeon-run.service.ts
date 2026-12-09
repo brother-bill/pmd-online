@@ -14,6 +14,7 @@ import {
     bandFloorFor,
     bossLevel,
     dungeonBossLevel,
+    dungeonExpLadderScale,
     dungeonLevel,
     enemyLevelForFloor,
     openingFloorLevelEase,
@@ -1123,6 +1124,20 @@ export class DungeonRunService {
         const def = this._dungeon();
         if (!def || this._descent()) return ramp;
         return Math.max(1, ramp - openingFloorLevelEase(def.id, floorNumber));
+    }
+
+    /**
+     * The share of EoS's EXP award a kill on this run pays
+     * (`dungeonExpLadderScale`, `BALANCE.openingExpPace`). It belongs to the
+     * dungeon it names, rescues and jobs there included, as the opening ease
+     * does; the tutorial, the Pit, a raid and a story descent pay the main
+     * quest's `BALANCE.eosExpLadderScale`.
+     */
+    expLadderScale(): number {
+        if (this.isTutorial() || this.isPit() || this.isRaid()) return BALANCE.eosExpLadderScale;
+        const def = this._dungeon();
+        if (!def || this._descent()) return BALANCE.eosExpLadderScale;
+        return dungeonExpLadderScale(def);
     }
 
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */

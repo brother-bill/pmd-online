@@ -43,6 +43,7 @@ import { graphicsNoticeKeys } from '../../../shared/lib/rendering/graphics-advic
 import { filmRect } from '../../../shared/lib/video/film-fit';
 import type { FilmRect } from '../../../shared/lib/video/film-fit';
 import { abortMediaFetch } from '../../../shared/lib/video/abort-media-fetch';
+import { documentLocale } from '../../../shared/lib/util/intl-locale';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -395,7 +396,7 @@ export class TitleScene extends BaseScene {
         const counter = populationLine(
             population,
             (key, params) => String(this.trans.instant(key, params)),
-            document.documentElement.lang,
+            documentLocale(document),
         );
         return counter ? `${counter}\n${legal}` : legal;
     }

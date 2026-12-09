@@ -45,6 +45,38 @@ function moveId(name: string): string {
  * level, a repeated move sitting at its LATEST occurrence — so a moveset only
  * moves where a duplicate used to be.
  */
+/**
+ * A WILD Pokémon's moveset the way Explorers of Sky builds one at spawn
+ * (`GetMonsterMoves`, pmdsky-debug overlay29; docs/audit/wild-move-variance.md
+ * §1): walk the level-up list in order, fill the four slots, and once they
+ * are full let each newer move overwrite a RANDOM slot. The latest move is
+ * always kept; the other three are whatever survived the overwrites, so two
+ * Pokémon of one species and level rarely share a set.
+ *
+ * `learnset` is ascending `[level, move]` pairs, already cut to the moves
+ * this game implements (an unimplemented move never takes a slot, so it
+ * never leaves one empty). A move the list relists while it is still held
+ * takes no draw and no slot, as `pmdDefaultMoveset` skips it too; pmdsky-debug
+ * does not say what EoS does there. `rand` is called once per overwrite and
+ * nowhere else, so a learnset of four moves or fewer draws nothing. Slot
+ * order is the fill order, with an overwrite landing in the slot it took.
+ */
+export function rollEosMoveset(
+    learnset: readonly (readonly [number, string])[],
+    level: number,
+    rand: () => number,
+    slots = 4,
+): string[] {
+    const held: string[] = [];
+    for (const [learnLevel, move] of learnset) {
+        if (learnLevel > level) break;
+        if (held.some(m => moveId(m) === moveId(move))) continue;
+        if (held.length < slots) held.push(move);
+        else held[Math.min(slots - 1, Math.floor(rand() * slots))] = move;
+    }
+    return held;
+}
+
 export function pmdDefaultMoveset(speciesName: string, level: number, keep = 4): string[] | null {
     const ls = pmdLevelUpMoves(speciesName);
     if (!ls) return null;

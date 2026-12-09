@@ -128,8 +128,8 @@ export async function playLugiaOutro(ctx: LugiaCutsceneContext): Promise<void> {
 
     // Quiet reward — no comedy chest in a grief scene (doc 13 §12 rule 7)
     // Paid on the first clear only (owner 2026-12-06).
-    const paid = payStoryReward(ctx, 1000);
-    await ctx.say([script.narrator(paid ? 'story.act1.lugia.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
+    const paid = payStoryReward(ctx);
+    await ctx.say([paid ? script.with(paid).narrator('story.act1.lugia.reward.1') : script.narrator(BOSS_REWARD_GIVEN_KEY)]);
 
     if (lone) {
         void director.emote(lone.sprite, '♪', 900);

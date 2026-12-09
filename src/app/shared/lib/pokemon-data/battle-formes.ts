@@ -1,0 +1,140 @@
+/**
+ * Formes a MOVE switches a Pokémon between (player report, Discord: Relic
+ * Song never switched Meloetta between Aria and Pirouette). In the main
+ * series Meloetta changes forme each time it uses Relic Song, hit or miss,
+ * and goes back to Aria when the battle ends.
+ *
+ * ONE table, keyed by the move's id: the species it applies to, its base
+ * forme (the roster's identity, and the body's `speciesName`) and the other
+ * forme the move flips it to. Using the move in the other forme flips it
+ * back. A Mega is a different thing (`pmd-mega.ts`: a held stone, the
+ * leader's own act) and is not in here.
+ *
+ * Pure data and lookups: no dex read, no RNG, nothing on module load.
+ * English display names, like a Mega's `displayName`.
+ */
+
+/** One forme a toggle switches between. */
+export interface BattleForme {
+    /** Dex species name of the forme: 'Meloetta', 'Meloetta-Pirouette'. */
+    readonly species: string;
+    /** What the player reads: 'Aria Forme', 'Pirouette Forme'. */
+    readonly displayName: string;
+}
+
+/** A move that flips its user between two formes. */
+export interface BattleFormeToggle {
+    /** The move's display name, as a moveset holds it ('Relic Song'). */
+    readonly move: string;
+    /** The species' own forme, the one a body is built in by default. */
+    readonly base: BattleForme;
+    /** The forme the move switches the base forme to. */
+    readonly alternate: BattleForme;
+}
+
+/** Every forme toggle, by move id (`moveId`: lower case, letters and digits). */
+const BATTLE_FORME_TOGGLES: Readonly<Record<string, BattleFormeToggle>> = {
+    relicsong: {
+        move: 'Relic Song',
+        base: { species: 'Meloetta', displayName: 'Aria Forme' },
+        alternate: { species: 'Meloetta-Pirouette', displayName: 'Pirouette Forme' },
+    },
+};
+
+/** A move or species name reduced the dex's way: 'Relic Song' → 'relicsong'. */
+function toId(name: string): string {
+    return typeof name === 'string' ? name.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+}
+
+/** The toggle `moveName` belongs to, or undefined for every other move. */
+function toggleForMove(moveName: string): BattleFormeToggle | undefined {
+    return BATTLE_FORME_TOGGLES[toId(moveName)];
+}
+
+/** The toggle whose base forme is `species` (a roster spelling, matched loosely). */
+function toggleForSpecies(species: string): BattleFormeToggle | undefined {
+    const id = toId(species);
+    if (!id) return undefined;
+    return Object.values(BATTLE_FORME_TOGGLES).find(toggle => toId(toggle.base.species) === id);
+}
+
+/** True when `moves` holds the toggle's move (any spelling the moveset uses). */
+function knowsMove(moves: readonly string[] | undefined, toggle: BattleFormeToggle): boolean {
+    const id = toId(toggle.move);
+    return (moves ?? []).some(move => toId(move) === id);
+}
+
+/**
+ * The forme species a body is in after it uses `moveName`, or null when the
+ * move changes nothing for it. `species` is the body's identity (the base
+ * species, `DungeonEntity.speciesName`), `formeSpecies` the forme it is in
+ * now (absent = the base). Relic Song: Meloetta → Meloetta-Pirouette, and
+ * Meloetta-Pirouette → Meloetta. Any other species or move: null.
+ */
+export function formeAfterMove(
+    body: { readonly species: string; readonly formeSpecies?: string },
+    moveName: string,
+): string | null {
+    const toggle = toggleForMove(moveName);
+    if (!toggle || toId(toggle.base.species) !== toId(body.species)) return null;
+    const inAlternate = body.formeSpecies !== undefined && toId(body.formeSpecies) === toId(toggle.alternate.species);
+    return inAlternate ? toggle.base.species : toggle.alternate.species;
+}
+
+/**
+ * The display name of a forme species ('Pirouette Forme', 'Aria Forme'),
+ * or undefined for a species no toggle names.
+ */
+export function battleFormeDisplayName(formeSpecies: string): string | undefined {
+    const id = toId(formeSpecies);
+    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+        if (toId(toggle.base.species) === id) return toggle.base.displayName;
+        if (toId(toggle.alternate.species) === id) return toggle.alternate.displayName;
+    }
+    return undefined;
+}
+
+/**
+ * True when `formeSpecies` is one of `species`' toggled formes, the base
+ * included. Meloetta: 'Meloetta' and 'Meloetta-Pirouette'. Every other
+ * species: false.
+ */
+export function isBattleFormeOf(species: string, formeSpecies: string): boolean {
+    const toggle = toggleForSpecies(species);
+    if (!toggle) return false;
+    const id = toId(formeSpecies);
+    return id === toId(toggle.base.species) || id === toId(toggle.alternate.species);
+}
+
+/**
+ * The formes a player may pick for this Pokémon in town: both of its formes,
+ * base first, when its species has a selectable forme AND its moveset holds
+ * the move that switches it (a Meloetta that knows Relic Song). Empty for
+ * everyone else, a Meloetta without Relic Song included.
+ */
+export function townFormeChoices(entry: {
+    readonly species: string;
+    readonly moves: readonly string[];
+}): readonly BattleForme[] {
+    const toggle = toggleForSpecies(entry.species);
+    if (!toggle || !knowsMove(entry.moves, toggle)) return [];
+    return [toggle.base, toggle.alternate];
+}
+
+/**
+ * The species to build a body from at dungeon entry: the stored `forme`
+ * while it is still one of the species' formes and the moveset still holds
+ * the move that switches it, else the base (`entry.species`, unchanged).
+ */
+export function entryFormeSpecies(entry: {
+    readonly species: string;
+    readonly moves: readonly string[];
+    readonly forme?: string;
+}): string {
+    const forme = entry.forme;
+    if (!forme) return entry.species;
+    const toggle = toggleForSpecies(entry.species);
+    if (!toggle || !knowsMove(entry.moves, toggle)) return entry.species;
+    if (toId(forme) === toId(toggle.alternate.species)) return toggle.alternate.species;
+    return entry.species;
+}

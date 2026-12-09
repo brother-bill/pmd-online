@@ -106,6 +106,7 @@ import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-wal
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
 import { View3dHandoverService, reportNextFrame } from '../../services/view-3d-handover.service';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -665,7 +666,7 @@ export class Camp3dViewComponent implements OnInit {
         // Editing, the yard, then where the cursor is and what stands there
         // (#4474 part 3: the Cursor pane's last two lines).
         if (this.editing()) {
-            return `${this.yardDescription()} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), this.documentRef.documentElement.lang)}`;
+            return `${this.yardDescription()} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), documentLocale(this.documentRef))}`;
         }
         const terrain = this.facts ? getTerrain(this.facts.terrainId) : undefined;
         const camp = terrain ? this.t(terrain.nameKey) : this.t('story.home.view3d.none');

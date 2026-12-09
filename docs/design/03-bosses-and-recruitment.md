@@ -230,8 +230,16 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
 - **Scaled to our ladder, ×0.4** (`BALANCE.eosExpLadderScale`): EoS's story
   dungeons climb about two levels each and ours 0.95, so EoS's full pace
   ran a first clear of every dungeon four to nine levels over the next
-  one's recommendation by dungeon 20. 0.4 is the largest share that holds
-  doc 02 §3's ±3 at four kills a floor (`progression.spec.ts`).
+  one's recommendation by dungeon 20.
+- **Except the opening, at EoS's full pace** (owner 2026-12-09,
+  `BALANCE.openingExpPace`, `docs/audit/early-xp.md`): dungeons 1-5 pay
+  ×1.0, sliding linearly to the main quest's ×0.4 at dungeon 10
+  (`dungeonExpLadderScale`, which the run hands the engine through
+  `TurnEngine.setExperienceLadderScale`). At 0.4 a run from Frosty Forest
+  on was worth 0.4-0.8 of a level against EoS's 1.1-1.7, so a team that
+  fainted on a boss came back barely stronger. Rescues and jobs in a
+  dungeon pay its share. The tutorial, the Pit, raids and story descents
+  pay 0.4. Doc 02 §3's band holds both (`progression.spec.ts`).
 - Growth: one medium-fast (level³) curve for every species, the
   contract's `pmdXpForLevel` shared with brobot and on every save. EoS's
   per-species curves are one shape scaled per species; EoS's pace reaches

@@ -4,6 +4,8 @@ import {
     eosAbilities,
     getPMDSpecies,
     pmdDefaultMoveset,
+    pmdLevelUpMoves,
+    rollEosMoveset,
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
     iqGroupFor,
@@ -11,7 +13,7 @@ import {
 import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { traversalFor } from './terrain-traversal';
-import { filterImplementedMoves } from './move-support';
+import { filterImplementedMoves, isMoveImplemented } from './move-support';
 import type { EntityStats } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 
@@ -285,6 +287,53 @@ export async function getDefaultMoveset(
     } catch {
         return ['Tackle'];
     }
+}
+
+/**
+ * The implemented level-up moves a species learns, ascending by level, from
+ * the same source `getDefaultMoveset` reads: the EoS table for generations
+ * 1-4, @pkmn's level-up learnset otherwise (its first level-up source per
+ * move). Empty when neither knows the species.
+ */
+async function implementedLevelUpList(speciesName: string, genNum: number): Promise<[number, string][]> {
+    const eos = pmdLevelUpMoves(speciesName);
+    if (eos) return eos.filter(([, move]) => isMoveImplemented(move, genNum)).map(([lv, move]) => [lv, move]);
+    const gen = gens.get(genNum);
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        const out: [number, string][] = [];
+        for (const [moveId, sources] of Object.entries(learnset?.learnset ?? {})) {
+            for (const source of sources) {
+                const match = source.match(/^\d+L(\d+)$/);
+                if (!match) continue;
+                const move = gen.moves.get(moveId);
+                if (move && isMoveImplemented(move.name, genNum)) out.push([parseInt(match[1], 10), move.name]);
+                break;
+            }
+        }
+        // Stable: moves learned at one level keep the learnset's order.
+        return out.sort((a, b) => a[0] - b[0]);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * A wild Pokémon's moveset (owner 2026-12-09, phase 2 of
+ * docs/audit/wild-move-variance.md): Explorers of Sky's spawn rule,
+ * `rollEosMoveset`, over the species' implemented level-up moves, drawn on
+ * `rand` (the spawn's own stream, `wildMovesetRng`, never the gameplay
+ * stream). Falls back to Tackle like `getDefaultMoveset` when the species
+ * knows nothing by this level.
+ */
+export async function getWildMoveset(
+    speciesName: string,
+    level: number,
+    rand: () => number,
+    genNum = 9,
+): Promise<string[]> {
+    const moves = rollEosMoveset(await implementedLevelUpList(speciesName, genNum), level, rand);
+    return moves.length > 0 ? moves : ['Tackle'];
 }
 
 /**
