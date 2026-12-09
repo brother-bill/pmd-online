@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
-import { carveGroundPath, clearWayOut, groundRegion, isReachableOnFoot } from './floor-reachability';
+import { carveGroundPath, clearWayOut, groundRegion, isGroundTile, isReachableOnFoot } from './floor-reachability';
 import type { GridPoint } from './floor-reachability';
-import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
+import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
+import { dmaTypeForTerrain } from '../dungeon-renderer/dungeon-tile-selector';
+import { canEnterTile, GROUNDED_TRAVERSAL, traversalFor } from '../turn-system/terrain-traversal';
+import type { SecondaryTerrainKind } from '../turn-system/terrain-traversal';
+import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
 
 /** Build a tile grid from rows of characters: '.' ground, '#' wall, '~' water, 'v' chasm. */
 function grid(rows: string[]): Tile[][] {
@@ -69,6 +73,42 @@ describe('isReachableOnFoot', () => {
             '#.',
         ]);
         expect(isReachableOnFoot(tiles, { x: 0, y: 0 }, { x: 1, y: 1 })).toBe(false);
+    });
+});
+
+describe('isGroundTile is the engine\'s rule for a grounded walker', () => {
+    const KINDS: readonly SecondaryTerrainKind[] = ['water', 'lava', 'chasm'];
+    const TERRAINS = [
+        TerrainType.TERRAIN_WALL,
+        TerrainType.TERRAIN_NORMAL,
+        TerrainType.TERRAIN_SECONDARY,
+        TerrainType.TERRAIN_CHASM,
+    ];
+
+    // The report (2026-12-08) asked where the generator's check and the live
+    // floor disagree. They read one table (`dmaTypeForTerrain`, what the
+    // renderer records for every cell) and one rule (`canEnterTile`), so for
+    // every terrain the generator makes and every kind a dungeon's secondary
+    // tiles can be, the check says what a step says.
+    it.each(TERRAINS.flatMap(terrain => KINDS.map(kind => ({ terrain, kind }))))(
+        'terrain $terrain in a $kind dungeon',
+        ({ terrain, kind }) => {
+            const tile = new Tile();
+            tile.terrain_flags.terrain_type = terrain;
+            const engine = canEnterTile(dmaTypeForTerrain(terrain), GROUNDED_TRAVERSAL, kind);
+            expect(isGroundTile([[tile]], 0, 0)).toBe(engine);
+            // …and a real species that crosses nothing gets the same answer
+            expect(canEnterTile(dmaTypeForTerrain(terrain), traversalFor(['Normal']), kind)).toBe(engine);
+        },
+    );
+
+    it('is plain ground only: walls, secondary terrain and chasms are not', () => {
+        expect(TERRAINS.filter(terrain => {
+            const tile = new Tile();
+            tile.terrain_flags.terrain_type = terrain;
+            return isGroundTile([[tile]], 0, 0);
+        })).toEqual([TerrainType.TERRAIN_NORMAL]);
+        expect(isGroundTile([], 0, 0)).toBe(false);
     });
 });
 
@@ -191,6 +231,53 @@ describe('generateReachableFloor', () => {
         // the default 5s would be a wall-clock assertion on a loaded runner;
         // this ceiling is headroom, not a budget.
     }, 30_000);
+
+    it('every registry dungeon, built with the scene\'s arguments: the ENGINE walks a grounded leader from spawn to stairs', () => {
+        // The other half of the 2026-12-08 report. Every one of the 104
+        // dungeons (water, lava and chasm), floors 1 and 2 of one run, built
+        // as `DungeonScene.buildDungeon` builds them (DL, the dungeon's own
+        // override row, the hidden-stairs roll), then walked the way the live
+        // floor is: each cell's DmaType from the renderer's table and
+        // `canEnterTile` for a Normal type in that dungeon's kind. The hidden
+        // staircase, where a floor has one, is held to the same rule: a
+        // detour a grounded team can see and never reach is the same report.
+        let floors = 0;
+        const stranded: string[] = [];
+        for (const def of DUNGEON_REGISTRY) {
+            const kind = secondaryTerrainFor(def.themeTags);
+            const walker = traversalFor(['Normal']);
+            for (let floor = 1; floor <= 2; floor++) {
+                const seed = floorSeedFrom(def.index * 0x9e37, floor);
+                const { result } = DungeonGenerator.generateReachableFloor({
+                    seed,
+                    hiddenStairs: floorHasHiddenStairs(seed),
+                    dungeonLevel: dungeonLevel(def.index),
+                    dungeon: def,
+                });
+                floors++;
+                const step = result.generationSteps[result.generationSteps.length - 1];
+                const tiles = step.dungeon_data.list_tiles;
+                const info = step.dungeon_generation_info;
+                const region = groundRegion(
+                    tiles.length,
+                    (x, y) => {
+                        const tile = tiles[x]?.[y];
+                        return !!tile && canEnterTile(dmaTypeForTerrain(tile.terrain_flags.terrain_type), walker, kind);
+                    },
+                    [{ x: info.player_spawn_x, y: info.player_spawn_y }],
+                );
+                if (!region.has(info.stairs_spawn_x, info.stairs_spawn_y)) {
+                    stranded.push(`${def.id} floor ${floor} seed=${seed}: stairs`);
+                }
+                if (info.hidden_stairs_spawn_x >= 0 && !region.has(info.hidden_stairs_spawn_x, info.hidden_stairs_spawn_y)) {
+                    stranded.push(`${def.id} floor ${floor} seed=${seed}: hidden stairs`);
+                }
+            }
+        }
+        expect(floors).toBe(DUNGEON_REGISTRY.length * 2);
+        expect(stranded).toEqual([]);
+        // ~210 floors, about a second here; headroom for a loaded runner.
+    }, 60_000);
 
     it('is deterministic: same seed → same attempts, layout, and stairs', () => {
         const config = { seed: floorSeedFrom(0xbadd, 7), ...layoutFor(10) };

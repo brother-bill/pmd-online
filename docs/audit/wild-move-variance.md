@@ -1,0 +1,456 @@
+# Wild move variance audit
+
+Phase 1 of the "wild Pokémon movesets" player request: a report only, no
+code change. Players reported on Discord (2026-12-08) that dungeon Pokémon
+all know the same moves. One proposal was 1-2 support moves, 1-2 strong (not
+strongest) moves and 1 random learnable move. A second report said Phanpy
+gets only Tackle, Growl, Defense Curl and Flail up to Lv 10, with no STAB.
+
+The owner's call (2026-12-09): the complaint is that the same Pokémon on the
+same floor have exactly the same moves and use them the same way (all of
+them spamming the area move, say). Explain why Explorers of Sky (EoS) feels
+like it has more variance, compare it with what this game does, measure it,
+and recommend, EoS-faithful first. #6106 (enemy AI move choice) waits on
+this report.
+
+Every claim about EoS below cites its source. [P] is pmdsky-debug's symbol
+notes and [D] is the pret/pmd-sky decompilation, both pinned to the commits
+listed under [Sources](#sources). Claims about this game cite files in this
+repository as of `f3776df24`.
+
+Phase 2 (the owner's approval of §6, the same day) shipped both halves; §7
+says what changed and what it measured.
+
+## Summary
+
+The complaint is accurate, and EoS really does have more variance. It comes
+from two places, and neither of them is the level spread:
+
+1. **EoS randomizes the moveset itself.** At spawn it walks the species'
+   level-up list in order. Once all four slots are full, each newer move
+   overwrites a RANDOM slot, so a wild Pokémon always knows its latest move,
+   and the other three are a random draw from what it learned before
+   ([P] `GetMonsterMoves`). This game keeps the last four moves, every time.
+   Measured on Lush Prairie (DL 40): every species on every floor has exactly
+   one moveset today. The EoS rule gives a median of 76 distinct movesets per
+   species and floor in 1,000 spawns, and the commonest one turns up only
+   about 10% of the time.
+2. **EoS's AI throws its regular attack into the same weighted draw as the
+   moves, and draws BEFORE it checks range.** The regular attack's weight is
+   100, 20, 30, 40 or 50 for 0 to 4 usable moves ([D] `AI_REGULAR_ATTACK_WEIGHTS`).
+   A drawn move that cannot reach anyone is not swapped for one that can:
+   the turn falls back to the regular attack, or to no attack at all
+   ([D] `ChooseAiMove`). This game's enemies never use a regular attack. At
+   range they fire the FIRST ranged move in slot order that reaches, every
+   turn. Measured: the commonest move takes 71% (Tiny Woods), 61% (Lush
+   Prairie) and 93% (Deep Limestone Cavern) of enemy attack turns. In the
+   late dungeon a room or line move with 90-120 BP takes 84-100% of its
+   user's turns.
+
+Two smaller findings:
+
+- **The level spread is not where EoS's variance comes from.** EoS gives
+  each spawn-list entry one level ([P] `monster_spawn_entry`). This game
+  also gives a floor one level, so the two agree here.
+- **Enemies DO pay PP here.** The brief assumed they did not. They pay PP
+  and Struggle when they run dry, as in EoS. What is free is the `Tackle`
+  this game's AI falls back to when the base-power cap hides every move, a
+  move the enemy does not know. It took 13% of enemy turns on Lush Prairie.
+
+The recommendation (end of this document): port EoS's moveset rule as-is,
+and give enemies EoS's move draw: the regular attack in the draw, draw
+before the range check, and no ranged first-match. The Phanpy report is
+EoS-faithful: EoS's own table teaches it no Ground move by level-up, so it
+is a learnset question and stays out of this work.
+
+## 1. How EoS fills a spawned wild Pokémon's moves
+
+- **The rule.** `GetMonsterMoves` "Determines the moveset of a newly spawned
+  monster given its species and level. The function loops the monster's
+  learnset, adding moves to the list in level-up order. Once all four slots
+  are filled up, a random existing move gets replaced to make room for the
+  new one. This means that the monster will always have the latest move it
+  can learn given its level." ([P] overlay29 `GetMonsterMoves`.) It is
+  called from `InitEnemyStatsAndMoves`, which "Initializes the HP, Atk, Sp.
+  Atk, Def, Sp. Def and moveset of a newly spawned enemy" ([P] overlay29).
+- **So the moveset is random**, but not uniform. The latest move is always
+  there. A move learned shortly before it has survived fewer overwrites, so
+  it is more likely to stay than an early one. A Pokémon whose level has
+  taught it four moves or fewer has no randomness at all.
+- **Not documented:** whether a move the list already holds (EoS relists
+  some, such as Charmeleon's Ember) takes a slot again. The emulation in §4
+  skips the repeat, as this game's `pmdDefaultMoveset` does.
+- **Level spread.** A floor's spawn list is made of `monster_spawn_entry`
+  records, each with ONE level (`level_mult_512: Spawn level << 9`) beside
+  its species and weights ([P] `headers/types/dungeon_mode/dungeon_mode.h`;
+  read by `GetMonsterLevelFromSpawnEntry`, [P] arm9). pmdsky-debug documents
+  no random roll on top of it. So one species on one floor is one level
+  unless the list carries it twice, and EoS's variance has to come from
+  somewhere else.
+- **Wild IQ skills.** Not established for EoS by these sources (see
+  Weak-Type Picker in §2). The Rescue Team notes say Rescue Team's wild
+  Pokémon always have Item Catcher, PP Checker and Status Checker
+  ([RT]: an earlier game, so a hint only).
+
+## 2. How EoS's enemy AI picks a move each turn
+
+All of this is `ChooseAiMove` ([D] `src/dungeon_ai_itcm.c`) and
+`AiConsiderMove` ([D] `src/dungeon_ai_attack.c`). Both are the decomp's
+NONMATCHING C, a reconstruction that behaves like the original but does not
+match it byte for byte. The tables cited are matched data.
+
+1. **No attack at all** in a fixed room without moves, while running away,
+   under Keep Your Distance, or on a confused turn
+   (`AI_CONFUSED_NO_ATTACK_CHANCE`, [P] overlay10).
+2. **PP and Struggle.** The function adds up the PP of every move. At 0 it
+   considers Struggle and uses it if it has a target (`total_pp == 0`), so
+   an enemy's PP is real in EoS too. A single dry move is not removed at
+   this step for a monster without Exclusive Move-User:
+   `CanAiUseMove(monster, i, has_exclusive_move_user)` passes that flag as
+   `extra_checks`, and only `extra_checks` checks PP ([P] `CanMonsterUseMove`,
+   `CanAiUseMove`). What the use path does with a dry move is not in the
+   matched code. That is an open question, and it does not bear on
+   variance.
+3. **One weight per move.** A usable move (enabled for the AI, which
+   `InitMove` sets on every move, [P] arm9) weighs `GetMoveAiWeight(move)`,
+   the move data's `ai_weight` byte ([P] `GetMoveAiWeight`; the field is
+   "Possibly. Weight for AI's random move selection" in [P]
+   `headers/types/common/common.h`). **The per-move values are ROM data and
+   are not in either source.** The Rescue Team notes give "default weights
+   from 10-30" there ([RT]).
+4. **The regular attack is a candidate too.** Without Exclusive Move-User it
+   weighs `AI_REGULAR_ATTACK_WEIGHTS[num_usable_moves]` =
+   `{ 100, 20, 30, 40, 50 }` ([D] `src/dungeon_ai_parameters.c`, [P]
+   overlay10). The Rescue Team notes give the same table ([RT]).
+5. **One draw, before any range check:** `DungeonRandInt(total_weight)` over
+   the moves and the regular attack. Only then does `AiConsiderMove` ask
+   whether the DRAWN move has a target in range and pick its direction. If
+   it has none, the loop `break`s. The turn becomes the regular attack when
+   one can be aimed (`TargetRegularAttack`), and otherwise no attack is set.
+   The AI does not go back and pick another move.
+6. **Target checks per move** (`IsAiTargetEligible`). These are the move's
+   AI target and range (enemies, party, user and so on) and its AI
+   condition. An `AI_CONDITION_RANDOM` move passes only on a roll against
+   its own chance (`DungeonRandInt(100) >= use_chance` fails it). Other
+   conditions ask for a target at 25% HP, a target with a status, a sleeping
+   target or a Ghost.
+7. **No "most targets" preference.** Among the targets a move can reach,
+   `AiConsiderMove` keeps the directions with the highest weight and draws
+   among them. The weight is 1 unless the user is an ally with Exp.
+   Go-Getter, Efficiency Expert or Weak-Type Picker ([D]
+   `WeightMoveWithIqSkills`). An area move is not scored by how many it
+   catches.
+8. **Weak-Type Picker is the one deterministic case.** With it, only the
+   move or moves with the highest weight can be drawn, and the regular
+   attack weighs 2. The decomp says this "has the side effect of making the
+   AI use a STAB ranged move consistently when at a distance". That is EoS's
+   own version of spamming, and it needs the IQ skill.
+
+**What that means per turn.** Take an adjacent target that every move can
+reach, and give the moves equal weights W (a guess: the true per-move
+values are unknown). Each move's share of turns is then
+W / (n·W + R[n]), and the regular attack takes the rest:
+
+| Usable moves (n) | R[n] | W = 10 | W = 20 | W = 30 |
+|---|---|---|---|---|
+| 1 | 20 | move 33%, regular 67% | 50%, 50% | 60%, 40% |
+| 2 | 30 | each 20%, regular 60% | 29%, 43% | 33%, 33% |
+| 3 | 40 | each 14%, regular 57% | 20%, 40% | 23%, 31% |
+| 4 | 50 | each 11%, regular 56% | 15%, 38% | 18%, 29% |
+
+At range it varies even more. A ranged move that is one of four fires only
+on the turns its draw comes up, and a drawn melee move gives no attack at
+all. With its moves and the regular attack sharing the draw, and with no
+first-match step, no single move takes most of an EoS enemy's turns unless
+its moveset is one move or its move weights are very uneven.
+
+## 3. What this game does today
+
+**Movesets.** `EnemySpawner` gives every spawn
+`getDefaultMoveset(species, level)`
+([enemy-spawner.ts:354](../../src/app/features/dungeon/lib/turn-system/enemy-spawner.ts),
+also :513 and :684 for later and reinforcement spawns). For a species in
+the EoS table that is `pmdDefaultMoveset`: the last four DISTINCT level-up
+moves at or below the level
+([pmd-learnset.ts:48](../../src/app/shared/lib/pokemon-data/pmd-learnset.ts)).
+Generation 5+ species take the last four implemented @pkmn level-up moves
+([entity-stats-factory.ts:236-284](../../src/app/features/dungeon/lib/turn-system/entity-stats-factory.ts)).
+No draw is made. So the moveset is a pure function of species and level,
+and NOT the highest base power, as the player assumed.
+
+**Levels.** A run passes one level per floor, with `levelMin === levelMax`
+([dungeon.scene.ts:3511](../../src/app/features/dungeon/scenes/dungeon.scene.ts)).
+That is `enemyLevelFor`: DL to DL + `dungeonFloorLevelSpan` (4) across the
+floors, less the opening ease (`enemyLevelForFloor`, `dungeonEnemyLevel` in
+`shared/config/dungeon-registry.ts`). An explicit EoS level is clamped to
+±`SPAWN_LEVEL_VARIANCE` (2) of the floor, but to one fixed value
+(`clampSpawnLevel`). `rollLevel` can roll a range, and no run asks it to.
+So **one species on one floor has one level, so one moveset**, as in EoS,
+except that EoS then randomizes the moveset.
+
+**Move choice** (`EnemyAI`,
+[enemy-ai.ts](../../src/app/features/dungeon/lib/turn-system/enemy-ai.ts);
+its header, lines 99-105, says this table "is part of a dungeon's
+difficulty and of every combat golden"):
+
+- **At range: first match, every turn.** `tryRangedAttack` (line 2242) walks
+  the moves in slot order, skipping melee, self and status moves, and moves
+  above the base-power cap. It FIRES the first one whose range reaches the
+  target. There is no draw outside the Colosseum's `neutralSides`. A room
+  move such as Silver Wind, Blizzard or Earth Power reaches a target
+  anywhere in the room, so it fires on every turn the target is in view and
+  not adjacent. That is the "all spam the area move" behavior.
+- **Adjacent: one weighted draw over the moves** (`pickBestMove`, line
+  2455). A damaging move weighs its base power (40 when it has none) ×1.5
+  per super-effective target or ×0.5 per resisted one. A status move weighs
+  a share of the best damaging weight: `BALANCE.aiStatusMoveScore` (0.5) or
+  its own situational row. **The regular attack is never a candidate.** When
+  nothing is left the answer is `'Tackle'` (lines 2463 and 2536).
+- **The base-power cap is this game's own rule.** `enemyMoveBpCapByDL`
+  (40 to DL 10, 60 to DL 25, 80 to DL 50, then none,
+  `balance.config.ts:2248`) hides the stronger moves. An enemy whose every
+  damaging move is capped falls back to that `'Tackle'`. EoS has no such
+  cap.
+- **"Reach the most targets"** (`areaMultiplier` / `areaValue`, lines
+  2023-2346) applies only on `neutralSides` boards (the Colosseum, the
+  Pit). In a regular dungeon nothing scores an area move by the bodies it
+  catches. The spam comes from the first-match rule above.
+- **PP.** Enemies spend PP. The tracker is initialized for every spawn
+  (`turn-engine.ts:1430`, `:3106`), the enemy turn checks and deducts it
+  (`:2115-2116`), dry moves are left out of the AI's choice
+  (`canEntityUseMove`), and an enemy with nothing left Struggles
+  (`mustStruggle`). The fallback `'Tackle'` is free: the tracker allows a
+  move the enemy does not hold (`pp-tracker.ts:47`, "Unknown move, allow").
+
+## 4. Measured
+
+Method: an uncommitted probe on the scoped vitest config, run on
+2026-12-09 at `f3776df24`. It read three dungeons from the shipped spawn
+tables:
+
+- **Tiny Woods**, the first dungeon: DL 3, 3 floors.
+- **Lush Prairie**, mid game: index 40, DL 40, 20 floors.
+- **Deep Limestone Cavern**, late game: index 97, DL 94, 68 floors.
+
+For each species and floor the probe took the shipped level and
+`getDefaultMoveset`. It then drew 1,000 spawns under the EoS rule of §1 over
+the same level-up list (EoS table or @pkmn), filtered by
+`filterImplementedMoves`, and counted distinct movesets. For turns it played
+40 seeded runs of each dungeon through `OpeningRunSim`, which runs the
+shipped `EnemyAI`, `CombatResolver` and `PPTracker` in an open room against
+a Mew and Celebi team at DL + 6. It counted every enemy attack turn, bosses
+excluded.
+
+**Distinct movesets per species and floor**
+
+| Dungeon | Species-floor pairs (EoS table / @pkmn) | Pairs with more than one moveset, today | Pairs with more than one, EoS rule | Median distinct movesets, EoS rule | Median share of the commonest, EoS rule |
+|---|---|---|---|---|---|
+| Tiny Woods | 60 (12 / 48) | 0 | 0 | 1 | 100% |
+| Lush Prairie | 220 (160 / 60) | 0 | 180 | 76 | 10% |
+| Deep Limestone Cavern | 884 (612 / 272) | 0 | 884 | 135 | 10% |
+
+Tiny Woods' Pokémon are level 1-2 and know one to three moves, so EoS's
+rule has nothing to shuffle there. The 40 pairs on Lush Prairie that stay
+at one moveset are Silcoon and Cascoon, which only know Harden.
+
+Some examples under the EoS rule (floor 1):
+
+| Species, Lv | Today, every spawn | Three commonest under the EoS rule |
+|---|---|---|
+| Beautifly 38 | Whirlwind, Attract, Silver Wind, Giga Drain | the same (11%); Attract, Giga Drain, Mega Drain, Silver Wind (8%); Attract, Giga Drain, Silver Wind, Stun Spore (6%) |
+| Kirlia 40 | Calm Mind, Psychic, Imprison, Future Sight | the same (10%); Future Sight, Imprison, Magical Leaf, Psychic (7%); Future Sight, Imprison, Lucky Chant, Psychic (6%) |
+| Probopass 94 | Stone Edge, Zap Cannon, Lock-On, Earth Power | Discharge, Earth Power, Lock-On, Zap Cannon (10%); today's (9%); Earth Power, Lock-On, Power Gem, Zap Cannon (5%) |
+| Houndoom 94 | Embargo, Flamethrower, Crunch, Nasty Plot | the same (10%); Crunch, Feint Attack, Flamethrower, Nasty Plot (9%); Crunch, Fire Fang, Flamethrower, Nasty Plot (6%) |
+
+**Share of enemy attack turns on the top move (today)**
+
+| Dungeon | Enemy attack turns | Top move's share | Turns on the fallback `Tackle` |
+|---|---|---|---|
+| Tiny Woods | 324 | 71% | 0% |
+| Lush Prairie | 1,975 | 61% | 13% |
+| Deep Limestone Cavern (floor 1 only: the team reached floor 1.1 on average) | 373 | 93% | 0% |
+
+The busiest cases:
+
+- **Tiny Woods** is all melee. The top move is the only damaging move,
+  50-100% of its user's turns (Applin: Astonish 100%; Wingull: Water Gun
+  52%, Growl 48%).
+- **Lush Prairie**: Beautifly used Silver Wind (a room move) on 64-77% of
+  its turns. Kirlia's Psychic is over the DL 40 cap (90 > 80 BP), so it
+  attacked with Tackle, which it does not know, on 67% of its turns.
+- **Deep Limestone Cavern**: Nidoking Earth Power 100%, Aurorus Blizzard
+  100%, Houndoom Flamethrower 100%, Exeggutor Leaf Storm 100%, Tentacruel
+  Hydro Pump 99%, Palossand Shadow Ball 96%, Probopass Zap Cannon 84%.
+
+Caveats: the sim is an open room, not corridors, and a run against a
+strong team ends fights early. Read the turn shares as a comparison, not
+as a promise. The late dungeon's sample is its first floor.
+
+## 5. Differences, side by side
+
+| | EoS | This game |
+|---|---|---|
+| Moveset at spawn | Latest move, plus three random survivors of the level-up list | The last four distinct moves, always |
+| Same species, same floor | One level, many movesets | One level, one moveset |
+| Choice when adjacent | One weighted draw: per-move `ai_weight` plus the regular attack (20-50) | One weighted draw by base power × type, status moves as a share; no regular attack |
+| Choice at range | The same draw; a drawn move that cannot reach gives no attack | The first ranged move in slot order that reaches, every turn |
+| Area moves | No bonus for catching more targets | No bonus in a dungeon (only on `neutralSides`); room moves win by first-match |
+| Status moves | `ai_weight` plus the move's AI condition (a random chance, HP, status, sleep) | 0.5 × the best damaging weight, or a situational row |
+| Strong moves early | No cap | Base-power cap by DL; the fallback is a free `Tackle` |
+| PP | Real; Struggle at 0 total | Real; Struggle at 0 total; the fallback `Tackle` costs nothing |
+
+## 6. Recommendation (EoS-faithful first)
+
+1. **Port `GetMonsterMoves`.** Same table, same order, a random overwrite
+   once four slots are full, latest move always kept. A seeded draw per
+   spawn on the spawner's stream belongs with the shiny and level draws
+   ([enemy-spawner.ts:63](../../src/app/features/dungeon/lib/turn-system/enemy-spawner.ts)
+   explains why that order is load-bearing). It changes what a given seed
+   spawns, so rescue and resume floors built from a seed would differ from
+   ones built before the change. Multiplayer needs one addition. A follower
+   builds a host's enemy from species and level
+   (`multiplayer/lib/enemy-roster.ts`) and re-derives its moves. Enemy
+   combat is resolved on the host, but the follower's copy (its animation
+   set, its move display) would disagree, so the moves, or the spawn's draw,
+   have to travel in the shared roster. This
+   answers the player's "1 random learnable move" in EoS's own terms, and it
+   applies to the @pkmn species too. Leave bosses (`getBossMoveset`, held
+   kits) out of it.
+2. **Give enemies EoS's move draw (#6106).** The regular attack becomes a
+   candidate at `{ 100, 20, 30, 40, 50 }`. Draw first, then check the
+   drawn move's reach, and fall back to the regular attack or no attack, as
+   `ChooseAiMove` does. `tryRangedAttack`'s first-match goes, and the
+   fallback `'Tackle'` becomes the typeless regular attack the team already
+   has. The open input is **per-move weights**, since EoS's `ai_weight` is
+   not in this repository. Either read them from a ROM's move data (as the
+   PP figures came from an EoS reference, `scripts/generate-move-data.ts`),
+   or start from a flat weight and say so. The scoring we have today
+   (type effectiveness, the status rows) could stay as a multiplier on top,
+   but that is not EoS, so it should be a decision rather than a default.
+   This changes `combat-replay.golden.spec.ts`'s outputs on purpose, so the
+   golden is regenerated in the same PR.
+3. **Then re-tune, measured.** The regular attack is weaker than the moves
+   it replaces, so enemies will hit less often with moves. Before touching
+   `enemyDamageScalar`, run `pnpm sim:opening` before and after. Whether the
+   base-power cap stays (EoS has none) is part of that retune, not of this
+   change.
+4. **Not recommended:** the player's "1-2 support, 1-2 strong, 1 random"
+   template. It is not how EoS builds a moveset, and rule 1 already gives
+   the variety it asks for.
+5. **Phanpy** stays out of this: its EoS table has no Ground move by
+   level-up (Tackle, Growl, Defense Curl, Odor Sleuth, Flail, Take Down
+   …), so the report is about the starter's learnset, not wild movesets.
+
+## 7. Phase 2: what shipped (owner 2026-12-09)
+
+The owner approved §6 as proposed: Explorers of Sky's random wild movesets,
+and its per-turn draw between the moves and the regular attack for wild
+Pokémon, with a flat per-move weight until EoS's own are sourced, then a
+measured retune. That absorbs the enemy half of #6106; the partner half is
+#6042.
+
+**Movesets.** `rollEosMoveset` (`shared/lib/pokemon-data/pmd-learnset.ts`)
+is `GetMonsterMoves`: fill four slots in level-up order, then let each
+newer move overwrite a random slot. `getWildMoveset`
+(`entity-stats-factory.ts`) runs it over the species' implemented level-up
+moves, EoS table or @pkmn. Every wild spawn path asks `spawnMovesetFor`
+(`enemy-spawner.ts`): the opening roster, Monster House waves,
+reinforcements, trap summons and a party follower's roster repair.
+
+- **Peers stay deterministic.** The draws come from a stream per body, the
+  floor's layout seed mixed with a salt and then with a hash of the body's
+  id (`features/dungeon/lib/wild-moveset.ts`). Every client knows the floor
+  seed and the shared id, so a host and its followers roll the same moves
+  for a body whichever order they build bodies in, and nothing goes on the
+  wire. Nothing is drawn from the gameplay stream, so the roster, the items
+  and every golden keep their draws. The contents salt plays no part: a
+  rescue or a resume meets the same Pokémon with the same moves
+  (`floor-contents.ts`).
+- **`GENERATOR_VERSION` 15.** The moves are part of the floor a rescue
+  code promises. `floor-fingerprint.ts` gained a `wildMovesets` field that
+  rolls a fixed probe learnset on each opening body's stream, which pins
+  both the seed derivation and the roll. All three pinned floors moved in
+  that field only: with it left out, every hash is v14's.
+- **Unchanged:** bosses (`getBossMoveset`, held kits), mission bodies,
+  Kecleon, the tutorial's authored floor, and anything built outside a run.
+  With no floor seed, `spawnMovesetFor` is the level kit.
+
+**The move draw.** `EnemyAI.eosMoveDraw` is `ChooseAiMove` for a wild
+Pokémon: not the team, not a boss, and not on a `neutralSides` board.
+
+- **One draw** over the moves it can use now, each at
+  `BALANCE.enemyMoveAiWeight` (20, the middle of the Rescue Team notes'
+  10-30), plus the regular attack at `BALANCE.enemyRegularAttackWeights[n]`
+  (EoS's `{ 100, 20, 30, 40, 50 }`).
+- **Only then the reach check.** A drawn move that cannot reach becomes the
+  regular attack beside the target, and no attack (a step) further off.
+- **A drawn status move** is cast when the tuned picker's situation row says
+  it is worth it (the AI condition's role in EoS).
+- **What it replaces:** the ranged first-match and the base-power-scored
+  melee draw.
+
+The base-power cap still applies; a capped move is not drawable, so it is
+left to the retune. The engine resolves a nameless enemy attack as the
+regular attack: no PP, no weather, announced with no move name. A puppet
+used to replay a nameless attack as the enemy's first move, and now
+replays it as the regular attack (`enemy-regular-attack.spec.ts`).
+
+**PP.** Enemies already spend PP and Struggle at none, as EoS's does:
+`ChooseAiMove` goes to Struggle when the PP of every move adds up to 0
+(`total_pp == 0`, [D] `src/dungeon_ai_itcm.c` L95), and the Rescue Team
+notes filter out moves with no PP ([RT]). Kept as it was.
+
+**Measured after** (same probe and runs as §4, 2026-12-09):
+
+| Dungeon | Species-floor pairs with more than one moveset (before → after) | Top move's share of enemy attack turns (before → after) | Regular attack | Mean floor reached by the probe team (before → after) |
+|---|---|---|---|---|
+| Tiny Woods | 0 of 60 → 0 of 60 | 71% → 44% | 43% | 3.0 → 3.0 |
+| Lush Prairie | 0 of 220 → 180 of 220 (median 78 movesets) | 61% → 14% | 53% | 6.3 → 19.8 |
+| Deep Limestone Cavern | 0 of 884 → 884 of 884 (median 134) | 93% → 19% | 40% | 1.1 → 2.6 |
+
+"Top move" counts named moves only; the regular attack is its own column.
+No enemy with 20 or more attack turns spent more than 24% of them on one
+move in the mid and late dungeons. Before, Beautifly spent 64-77% of its
+turns on Silver Wind, and six late-game species spent 96-100% on one move
+(§4).
+
+**The retune comes next, and it is needed past the opening dungeons.**
+`pnpm sim:opening` (4 runs per pair, every sixth partner) barely moves:
+
+- **Tiny Woods** clears 94-100% before and after, condition by condition.
+- **Frosty Forest** clears 27-28% solo with the tutorial and 75-78% in a
+  party, as before. Fewer runs end on its regular floors, and the guardian,
+  unchanged, decides.
+
+Deeper in, wild Pokémon are much weaker. The probe team, at the dungeon's
+level plus 6, now nearly clears all 20 floors of Lush Prairie where it
+used to fall on the sixth. The regular attack takes 40-53% of their turns
+and is weaker than the moves it replaces. That retune (enemy damage, the
+base-power cap, and the per-move weights once they are sourced) is the
+owner's next step and is not in this change.
+
+## Sources
+
+- [P] pmdsky-debug, commit `5ab2adc61b3eacbece68a0df9ab41a1eabbac262`:
+  - [`symbols/overlay29.yml`](https://github.com/UsernameFodder/pmdsky-debug/blob/5ab2adc61b3eacbece68a0df9ab41a1eabbac262/symbols/overlay29.yml):
+    `InitEnemyStatsAndMoves` (L4097), `GetMonsterMoves` (L5191), `AiConsiderMove` (L7656),
+    `IsAiTargetEligible` (L7688), `WeightMoveWithIqSkills` (L7702), `TargetRegularAttack` (L7715),
+    `CanAiUseMove` (L8466), `CanMonsterUseMove` (L8480), `UpdateMovePp` (L8493).
+  - [`symbols/arm9.yml`](https://github.com/UsernameFodder/pmdsky-debug/blob/5ab2adc61b3eacbece68a0df9ab41a1eabbac262/symbols/arm9.yml):
+    `GetMoveAiWeight` (L3901), `GetMonsterLevelFromSpawnEntry` (L11808), `InitMove`.
+  - [`symbols/overlay10.yml`](https://github.com/UsernameFodder/pmdsky-debug/blob/5ab2adc61b3eacbece68a0df9ab41a1eabbac262/symbols/overlay10.yml):
+    `AI_CONFUSED_NO_ATTACK_CHANCE` (L1320), `AI_REGULAR_ATTACK_WEIGHTS` (L3157).
+  - [`headers/types/dungeon_mode/dungeon_mode.h`](https://github.com/UsernameFodder/pmdsky-debug/blob/5ab2adc61b3eacbece68a0df9ab41a1eabbac262/headers/types/dungeon_mode/dungeon_mode.h):
+    `struct monster_spawn_entry` (L1271).
+  - [`headers/types/common/common.h`](https://github.com/UsernameFodder/pmdsky-debug/blob/5ab2adc61b3eacbece68a0df9ab41a1eabbac262/headers/types/common/common.h):
+    move data `ai_weight` (L197).
+- [D] pret/pmd-sky decompilation, commit `0952645cc9ef21b19945f9c1fd36499704dabd81`:
+  - [`src/dungeon_ai_itcm.c`](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/src/dungeon_ai_itcm.c):
+    `ChooseAiMove` (L42-L299; the Struggle path L95, the regular attack weight L200, the draw L233).
+  - [`src/dungeon_ai_attack.c`](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/src/dungeon_ai_attack.c):
+    `AiConsiderMove` (L48), `IsAiTargetEligible` (L799; random condition L855), `WeightMoveWithIqSkills` (L906).
+  - [`src/dungeon_ai_parameters.c`](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/src/dungeon_ai_parameters.c):
+    `AI_REGULAR_ATTACK_WEIGHTS = { 100, 20, 30, 40, 50 }`.
+- [RT] AnonymousRandomPerson, ["Rescue Team AI raw notes"](https://gist.github.com/a2656f25ab0e0d06268e64f215be5187)
+  (Rescue Team, not Explorers of Sky: used only where noted, as a hint for
+  what EoS's ROM data likely holds).

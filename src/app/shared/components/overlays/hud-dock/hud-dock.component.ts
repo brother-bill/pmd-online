@@ -114,6 +114,13 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
  * No focus or hover styles here (pmd/no-component-interaction-styles): every
  * control in the dock is a `libGameBtn` and takes the app's one ring.
  *
+ * ── Out of the row ─────────────────────────────────────────────────────
+ *
+ * A `float` item (`HudDockSide`) is drawn in its own lane, positioned off
+ * the host but out of its flow, and `publish()` never measures it: the
+ * quick mute's speaker sat in the row and moved the HUD each time the game
+ * was muted (owner 2026-12-09).
+ *
  * ── Fills ──────────────────────────────────────────────────────────────
  *
  * Everything docked sits over the game itself, so the host carries
@@ -145,6 +152,16 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
         @if (dock.startItems().length > 0) {
         <div class="hud-dock-start" #startLane>
             @for (item of dock.startItems(); track item.id) {
+            <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
+            }
+        </div>
+        }
+        <!-- Out of every row and never measured (HudDockSide 'float'): it
+             takes no room, so nothing that reads the dock's reach moves
+             when it comes or goes. -->
+        @if (dock.floatItems().length > 0) {
+        <div class="hud-dock-float">
+            @for (item of dock.floatItems(); track item.id) {
             <div class="hud-dock-item" data-screen-notice-avoid><ng-container [ngTemplateOutlet]="item.template" /></div>
             }
         </div>
@@ -212,6 +229,24 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 pointer-events: none;
             }
 
+            /* The float lane (owner 2026-12-09), out of the flow like the
+               start lane, and left out of every reach publish() writes. On
+               a desktop it stands over the end row, at the box's right
+               edge, and over the dungeon's bar on a floor (the end row is
+               empty there, and the bar's right end is the corner): the
+               bar's reach is from the box's bottom edge, the host's 12px
+               inset is taken off it. */
+            .hud-dock-float {
+                position: absolute;
+                right: 0;
+                bottom: max(calc(100% + 0.5em), calc(var(--hud-bar-block-size, 0px) - 12px + 0.5em));
+                display: flex;
+                flex-direction: row-reverse;
+                align-items: end;
+                gap: 0.5em;
+                pointer-events: none;
+            }
+
             /* Same query as TOUCH_DEVICE_QUERY in touch-device.service.ts. */
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
                 :host {
@@ -231,6 +266,13 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     position: static;
                     width: auto;
                     max-width: 100%;
+                }
+
+                /* The dock hangs under the strip, where the story box is
+                   placed under it; the float lane goes up into the strip's
+                   own bottom-right corner instead, over the game view. */
+                .hud-dock-float {
+                    bottom: calc(100% + var(--pmd-touch-shoulder-h, 64px) + 16px);
                 }
             }
 
@@ -289,6 +331,16 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     flex-wrap: wrap;
                     align-items: start;
                 }
+
+                /* Under the row, which hangs from the top here, and left of
+                   the deck's right-hand column (--pmd-touch-end-band, safe
+                   area included; the host already stands its own inset in). */
+                .hud-dock-float {
+                    top: calc(100% + 0.5em);
+                    right: max(0px, calc(var(--pmd-touch-end-band, 0px) - 12px - env(safe-area-inset-right)));
+                    bottom: auto;
+                    align-items: start;
+                }
             }
 
             /* A phone on its side resting the chat as its icon (off a floor:
@@ -301,6 +353,12 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
                 :host(:has(.chat-icon)) {
                     right: max(calc(12px + env(safe-area-inset-right)), var(--pmd-touch-end-band, 0px));
+                }
+
+                /* The host already stands left of the band: the float lane
+                   takes the host's own edge, not the band a second time. */
+                :host(:has(.chat-icon)) .hud-dock-float {
+                    right: 0;
                 }
             }
         `,

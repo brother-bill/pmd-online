@@ -9,7 +9,8 @@ import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
+import { createEntityStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
+import { wildMovesetRng } from '../wild-moveset';
 import { chance, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -56,6 +57,32 @@ export interface SpawnOptions {
      * exactly as before.
      */
     shinyRoll?: () => boolean;
+    /**
+     * The floor's layout seed (`DungeonRunService.floorSeed`), on a run's
+     * floor. Present → each wild Pokémon rolls Explorers of Sky's random
+     * moveset on its own stream off this seed and its id (`wild-moveset.ts`),
+     * so every client and every visit gives a body the same moves and the
+     * gameplay stream is untouched. Absent (free-roam/debug, the specs) →
+     * the level kit, `getDefaultMoveset`, exactly as before.
+     */
+    movesetSeed?: number;
+}
+
+/**
+ * A wild spawn's moveset: EoS's roll for a run's floor (`movesetSeed`), the
+ * level kit otherwise. Every path that builds a wild body asks here, the
+ * party follower's roster repair included, so the host's body and each
+ * follower's copy of it know the same moves.
+ */
+export function spawnMovesetFor(
+    species: string,
+    level: number,
+    enemyId: string,
+    options?: Pick<SpawnOptions, 'movesetSeed'>,
+): Promise<string[]> {
+    return options?.movesetSeed === undefined
+        ? getDefaultMoveset(species, level)
+        : getWildMoveset(species, level, wildMovesetRng(options.movesetSeed, enemyId));
 }
 
 /**
@@ -348,10 +375,10 @@ export class EnemySpawner {
                 // The moveset now decides which animations get loaded
                 // (animationsForMoves), so it is resolved BEFORE the sprite
                 // rather than alongside it. It reads bundled learnset data
-                // and draws no rng, so the seeded stream is untouched and
-                // this costs no extra round trip — the spawns still load
-                // in parallel with each other.
-                const moves = await getDefaultMoveset(task.species.name, task.level);
+                // and draws only its own stream (`spawnMovesetFor`), so the
+                // seeded gameplay stream is untouched and this costs no
+                // extra round trip — the spawns still load in parallel.
+                const moves = await spawnMovesetFor(task.species.name, task.level, `enemy-${task.index}`, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     task.species.id,
@@ -503,14 +530,14 @@ export class EnemySpawner {
                 if (!species) return null;
                 const level = spawnLevelFor(species, options);
                 const shiny = rollShiny(options);
-                return { pos, species, level, shiny, index: i };
+                return { pos, species, level, shiny, id: `enemy-mh${i}-${waveStamp}` };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
 
         const results = await Promise.allSettled(
             spawnTasks.map(async task => {
                 // Moveset first — it picks the animation set (see spawnEnemies).
-                const moves = await getDefaultMoveset(task.species.name, task.level);
+                const moves = await spawnMovesetFor(task.species.name, task.level, task.id, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     task.species.id,
@@ -524,12 +551,12 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, index, manager, moves } = result.value;
+            const { pos, species, level, shiny, id, manager, moves } = result.value;
             if (!manager) continue;
             const stats = createEntityStats(species.name, level);
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
-                `enemy-mh${index}-${waveStamp}`,
+                id,
                 species.name,
                 species.id.padStart(4, '0'),
                 { ...pos },
@@ -681,7 +708,9 @@ export class EnemySpawner {
             // species met as a reinforcement or a trap summon is the same
             // level it would have been at the floor's start.
             const level = spawnLevelFor(species, options);
-            const moves = await getDefaultMoveset(species.name, level);
+            // The id names the body's moveset stream, so it is fixed first.
+            const id = `enemy-r${existingEnemyCount}-${Date.now()}`;
+            const moves = await spawnMovesetFor(species.name, level, id, options);
             const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
                 shiny,
                 animations: animationsForMoves(moves),
@@ -692,7 +721,7 @@ export class EnemySpawner {
 
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
-                `enemy-r${existingEnemyCount}-${Date.now()}`,
+                id,
                 species.name,
                 species.id.padStart(4, '0'),
                 { ...pos },

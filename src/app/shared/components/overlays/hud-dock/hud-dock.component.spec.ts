@@ -11,6 +11,7 @@ import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
     HudDockService,
+    hudBarBlockSize,
     hudBarInlineStart,
     hudBlockEnd,
     hudInlineEnd,
@@ -44,12 +45,16 @@ const read = (relative: string) => readFileSync(join(appRoot, relative), 'utf8')
         @if (walk()) {
         <ng-template appHudDockItem [dockOrder]="order()"><span class="item walk">walk</span></ng-template>
         }
+        @if (speaker()) {
+        <ng-template appHudDockItem [dockOrder]="40" dockSide="float"><span class="item speaker">speaker</span></ng-template>
+        }
     `,
 })
 class DockHost {
     readonly house = signal(true);
     readonly chat = signal(true);
     readonly walk = signal(true);
+    readonly speaker = signal(false);
     readonly chatText = signal('chat');
     readonly order = signal(10);
     readonly chatSide = signal<'end' | 'start'>('end');
@@ -216,6 +221,109 @@ describe('the end row\'s inline reach — where the touch landscape clock stands
             expect(rule, path).toMatch(/right:\s*calc\(var\(--hub-clock-edge\) \+ var\(--hud-dock-inline-size, 0px\) \/ var\(--ui-scale, 1\)\)/);
             expect(rule, path).not.toMatch(/--hud-dock-block-size/);
         }
+    });
+});
+
+describe('HudDockComponent — the float lane takes no room (owner 2026-12-09)', () => {
+    // The quick mute's speaker sat in the end row: muting widened the row
+    // (the touch landscape clock stepped left) or wrapped it (the dungeon
+    // frame and the home editor stepped up). Out of the row it moves nothing.
+    const styles = () => read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+
+    it('renders a float item in its own lane, out of the end row and the start lane', () => {
+        const ui = setup();
+        ui.host.speaker.set(true);
+        ui.detect();
+        const lane = ui.dock.querySelector('.hud-dock-float')!;
+        expect(lane.querySelector('.speaker')).not.toBeNull();
+        expect(ui.dock.querySelector(':scope > .hud-dock-item .speaker')).toBeNull();
+        expect(ui.service.endItems().map(item => item.order())).toEqual([0, 10, 20]);
+        expect(ui.service.floatItems()).toHaveLength(1);
+        expect(ui.dock.getAttribute('role')).toBe('group');
+
+        ui.host.speaker.set(false);
+        ui.detect();
+        expect(ui.dock.querySelector('.hud-dock-float')).toBeNull();
+    });
+
+    it('is a named group with nothing else docked', () => {
+        const ui = setup();
+        ui.host.house.set(false);
+        ui.host.chat.set(false);
+        ui.host.walk.set(false);
+        ui.host.speaker.set(true);
+        ui.detect();
+        expect(ui.dock.getAttribute('role')).toBe('group');
+    });
+
+    it('leaves every reach the dock publishes where it was', async () => {
+        const ui = setup();
+        await ui.fixture.whenStable();
+        const box = ui.dock.parentElement!;
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 390, left: 0, right: 844 }) as DOMRect;
+        ui.dock.getBoundingClientRect = () => ({ top: 12, bottom: 139, left: 12, right: 832, width: 820, height: 127 }) as DOMRect;
+        const place = (cls: string, left: number, right: number) => {
+            ui.dock.querySelector<HTMLElement>(`.${cls}`)!.getBoundingClientRect = () =>
+                ({ left, right, top: 12, bottom: 52, width: right - left, height: 40 }) as DOMRect;
+        };
+        place('chat', 478, 832);
+        place('walk', 400, 470);
+        place('house', 300, 390);
+        window.dispatchEvent(new Event('resize'));
+        const published = () => [
+            box.style.getPropertyValue(HUD_DOCK_BLOCK_SIZE_VAR),
+            box.style.getPropertyValue(HUD_DOCK_INLINE_SIZE_VAR),
+            JSON.stringify(ui.service.clearance()),
+            JSON.stringify(ui.service.bounds()),
+        ];
+        const before = published();
+
+        ui.host.speaker.set(true);
+        ui.detect();
+        await ui.fixture.whenStable();
+        // Far left of the row, where an item in it would have stood.
+        place('speaker', 100, 290);
+        window.dispatchEvent(new Event('resize'));
+        expect(published()).toEqual(before);
+    });
+
+    it('is positioned out of the flow, over the end row and over the dungeon bar on a desktop', () => {
+        const rule = /\n {12}\.hud-dock-float \{([^}]*)\}/.exec(styles())?.[1] ?? '';
+        expect(rule).toMatch(/position:\s*absolute/);
+        expect(rule).toMatch(/bottom:\s*max\(calc\(100% \+ 0\.5em\), calc\(var\(--hud-bar-block-size, 0px\) - 12px \+ 0\.5em\)\)/);
+    });
+
+    it('goes into the canvas strip on a portrait phone, and under the row, clear of the deck, in landscape', () => {
+        const css = styles();
+        const portrait = css.slice(css.indexOf('(orientation: portrait) {'), css.indexOf('(orientation: landscape) {'));
+        expect(portrait).toMatch(/\.hud-dock-float \{\s*bottom: calc\(100% \+ var\(--pmd-touch-shoulder-h, 64px\) \+ 16px\);/);
+        const landscape = css.slice(css.indexOf('(orientation: landscape) {'), css.indexOf('(max-height: 500px)'));
+        expect(landscape).toMatch(/\.hud-dock-float \{\s*top: calc\(100% \+ 0\.5em\);/);
+        expect(landscape).toContain('var(--pmd-touch-end-band, 0px)');
+    });
+
+    it('is where the quick mute docks its speaker', () => {
+        expect(read('src/app/features/settings/ui/mute-shortcut/mute-shortcut.component.ts')).toContain(
+            'appHudDockItem [dockOrder]="40" dockSide="float"',
+        );
+    });
+});
+
+describe('hudBarBlockSize — how far the dungeon bar reaches up, for the float lane', () => {
+    const box = { top: 100, bottom: 1180 };
+
+    it('is the bar top from the box bottom edge, rounded up', () => {
+        expect(hudBarBlockSize({ top: 1043.4, bottom: 1164, height: 120.6 }, box)).toBe(137);
+    });
+
+    it('is null for a bar with no box or outside the canvas box', () => {
+        expect(hudBarBlockSize({ top: 0, bottom: 0, height: 0 }, box)).toBeNull();
+        expect(hudBarBlockSize({ top: 1200, bottom: 1300, height: 100 }, box)).toBeNull();
+        expect(hudBarBlockSize({ top: 0, bottom: 90, height: 90 }, box)).toBeNull();
+    });
+
+    it('stops at the box top for a bar taller than the box', () => {
+        expect(hudBarBlockSize({ top: 50, bottom: 1150, height: 1100 }, box)).toBe(1080);
     });
 });
 

@@ -28,6 +28,8 @@ import { minimapRevealsFor } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
+import type { SecondaryTerrainKind } from '../../lib/turn-system/terrain-traversal';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 const PIXELS_PER_TILE = 6;
 const MAX_WIDTH = 600;
@@ -36,6 +38,38 @@ const MAX_HEIGHT = 400;
 const BLINK_MS = 450;
 /** Explored WALL fill. */
 export const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
+
+/**
+ * Explored secondary terrain (water, lava or a chasm, owner 2026-12-09: the
+ * map never drew it, so a player could not see that the way was cut or
+ * where the liquid lay). One colour per kind, which is the dungeon's
+ * (`secondaryTerrainFor`), and every kind drawn as the same striped tile
+ * (`SECONDARY_BANDS`), a texture nothing else on the map has: the solid
+ * wall block and the striped liquid tell apart with the colours stripped
+ * out (1.4.1), and the spoken cursor line names the kind in words. Each
+ * holds 3:1 against the outline that rings its bands and against the plate
+ * over a black floor, as the markers do (dungeon-minimap.component.spec).
+ */
+export const SECONDARY_FILLS: Readonly<Record<SecondaryTerrainKind, string>> = {
+    water: '#4f8cff',
+    lava: '#ff7b29',
+    chasm: '#b07cff',
+};
+
+/**
+ * The bands a secondary tile is drawn as, `[top, height]` in pixels inside
+ * its six: two two-pixel stripes with a pixel of outline under each, so a
+ * lake reads as ripples across the map.
+ */
+export const SECONDARY_BANDS: readonly (readonly [number, number])[] = [
+    [0, 2],
+    [3, 2],
+];
+
+/** Generator terrain the engine reads as the floor's secondary kind (`dmaTypeForTerrain`). */
+function isSecondaryTerrain(terrainType: number): boolean {
+    return terrainType === TerrainType.TERRAIN_SECONDARY || terrainType === TerrainType.TERRAIN_CHASM;
+}
 
 /**
  * Every marker's colour, by what it marks. The families differ in SHAPE as
@@ -225,12 +259,13 @@ function shinyStar(ctx: MinimapContext, tx: number, ty: number): void {
     ctx.fill();
 }
 
-/** The walls, painted once and composited under every marker frame. */
+/** The walls and the secondary terrain, painted once and composited under every marker frame. */
 interface WallLayer {
     readonly canvas: OffscreenCanvas | HTMLCanvasElement;
     readonly ctx: MinimapContext;
     explored: ExploredGrid;
     terrain: number[][] | null;
+    kind: SecondaryTerrainKind;
     w: number;
     h: number;
 }
@@ -238,7 +273,9 @@ interface WallLayer {
 /**
  * Floor minimap, PMD-style glass overlay (2026-07-18 redesign) on the
  * dungeon HUD's map plate (layout B of #3114): the canvas itself stays
- * transparent — only explored WALLS draw, as white blocks — and sits on the
+ * transparent — only explored WALLS draw, as white blocks, and explored
+ * water, lava or chasm, as striped tiles in the kind's colour
+ * (`SECONDARY_FILLS`) — and sits on the
  * family's lighter plate fill, every mark ringed in a dark outline, so the
  * map reads on a snow floor as well as a cave.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
@@ -249,8 +286,8 @@ interface WallLayer {
  * only), blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
  *
- * TWO LAYERS. The walls only change when the explored set, the floor or the
- * size does, so they are painted into an off-DOM layer and rebuilt then; a
+ * TWO LAYERS. The walls and the liquid only change when the explored set,
+ * the floor, its secondary kind or the size does, so they are painted into an off-DOM layer and rebuilt then; a
  * blink tick or an entity move composites that layer and redraws only the
  * markers. The blink used to rescan every tile of the floor twice a second.
  *
@@ -458,6 +495,13 @@ export class DungeonMinimapComponent implements OnDestroy {
     readonly size = input<MinimapSize>('large');
 
     /**
+     * What this dungeon's secondary tiles are (`secondaryTerrainFor` of the
+     * run's dungeon, the scene's own rule), from the overlay: their colour
+     * on the map and their name in the cursor's line.
+     */
+    readonly secondaryTerrain = input<SecondaryTerrainKind>('water');
+
+    /**
      * A spot picked on the map for the leader to walk to: a click or tap
      * there, or the cursor and Enter, Space or Ⓐ. The overlay asks the scene
      * (`DungeonTurnStore.requestMapWalk`) and hands focus back to the game.
@@ -523,13 +567,14 @@ export class DungeonMinimapComponent implements OnDestroy {
             const reveals = this.reveals();
             const blinded = this.blinded();
             const cursor = this.cursor();
+            const kind = this.secondaryTerrain();
 
             const canvas = this.canvasRef()?.nativeElement;
             if (!canvas) return;
 
             this.render(
                 canvas, entities, explored, terrainData, stairs, items, buried, traps, downed,
-                blink, reveals, blinded, cursor,
+                blink, reveals, blinded, cursor, kind,
             );
         });
         // Blinded, the map is gone, and so is its cursor.
@@ -606,7 +651,9 @@ export class DungeonMinimapComponent implements OnDestroy {
         if (this.store.minimapItems().some(item => item.x === x && item.y === y) && shows('items', x, y)) return 'item';
         if (this.store.minimapBuried().some(item => item.x === x && item.y === y) && shows('buried', x, y)) return 'buried';
         if (!explored.has(x, y)) return 'unexplored';
-        return (this.store.terrainData()?.[x]?.[y] ?? 0) === 0 ? 'wall' : 'floor';
+        const terrain = this.store.terrainData()?.[x]?.[y] ?? 0;
+        if (isSecondaryTerrain(terrain)) return this.secondaryTerrain();
+        return terrain === 0 ? 'wall' : 'floor';
     }
 
     private render(
@@ -628,6 +675,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         reveals: readonly MinimapReveal[],
         blinded: boolean,
         cursor: GridPosition | null = null,
+        kind: SecondaryTerrainKind = 'water',
     ): void {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -654,7 +702,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // straight back when the Blinker does.
         if (blinded) return;
 
-        const layer = this.wallsFor(explored, terrainData, w, h, tilesWide, tilesHigh);
+        const layer = this.wallsFor(explored, terrainData, kind, w, h, tilesWide, tilesHigh);
         if (layer) ctx.drawImage(layer.canvas, 0, 0);
 
         this.paintMarkers(
@@ -665,13 +713,14 @@ export class DungeonMinimapComponent implements OnDestroy {
     }
 
     /**
-     * The wall layer for this explored set, floor and size — the cached one
-     * when none of the three has changed, which is every blink and every
-     * turn that revealed nothing. Null only where no 2D context exists.
+     * The wall layer for this explored set, floor, secondary kind and size —
+     * the cached one when none of them has changed, which is every blink and
+     * every turn that revealed nothing. Null only where no 2D context exists.
      */
     private wallsFor(
         explored: ExploredGrid,
         terrainData: number[][] | null,
+        kind: SecondaryTerrainKind,
         w: number,
         h: number,
         tilesWide: number,
@@ -682,6 +731,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             layer &&
             layer.explored === explored &&
             layer.terrain === terrainData &&
+            layer.kind === kind &&
             layer.w === w &&
             layer.h === h
         ) {
@@ -691,7 +741,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const surface = createLayerCanvas(w, h);
             const layerCtx = surface.getContext('2d') as MinimapContext | null;
             if (!layerCtx) return null;
-            layer = { canvas: surface, ctx: layerCtx, explored, terrain: terrainData, w, h };
+            layer = { canvas: surface, ctx: layerCtx, explored, terrain: terrainData, kind, w, h };
             this.wallLayer = layer;
         } else if (layer.canvas.width !== w || layer.canvas.height !== h) {
             // Resizing reallocates, and clears, the bitmap
@@ -702,24 +752,40 @@ export class DungeonMinimapComponent implements OnDestroy {
         }
         layer.explored = explored;
         layer.terrain = terrainData;
+        layer.kind = kind;
         layer.w = w;
         layer.h = h;
 
-        // Explored WALL tiles only, as white outline blocks — floors, water
-        // and everything else stay transparent so the game shows through
+        // Explored WALL tiles as white outline blocks; floors and everything
+        // else stay transparent so the game shows through
         const lctx = layer.ctx;
         lctx.fillStyle = WALL_FILL;
+        const liquid: [number, number][] = [];
         for (let tx = 0; tx < tilesWide; tx++) {
             for (let ty = 0; ty < tilesHigh; ty++) {
                 if (!explored.has(tx, ty)) continue;
                 const tileType = terrainData?.[tx]?.[ty] ?? 0;
-                if (tileType !== 0) continue; // only walls draw
+                if (isSecondaryTerrain(tileType)) {
+                    liquid.push([tx, ty]);
+                    continue;
+                }
+                if (tileType !== 0) continue; // plain ground draws nothing
                 lctx.fillRect(
                     tx * PIXELS_PER_TILE,
                     ty * PIXELS_PER_TILE,
                     PIXELS_PER_TILE,
                     PIXELS_PER_TILE,
                 );
+            }
+        }
+        // …then explored water, lava or chasm as striped tiles in the
+        // kind's colour. A floor with none of it sets no second fill.
+        if (liquid.length > 0) {
+            lctx.fillStyle = SECONDARY_FILLS[kind];
+            for (const [tx, ty] of liquid) {
+                for (const [top, height] of SECONDARY_BANDS) {
+                    lctx.fillRect(tx * PIXELS_PER_TILE, ty * PIXELS_PER_TILE + top, PIXELS_PER_TILE, height);
+                }
             }
         }
         return layer;

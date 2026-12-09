@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { splitCarriedSpend } from './carried-money';
 import { CARRIED_WALLET, type CarriedWallet } from './carried-wallet';
 import { SaveCarriedWallet } from './carried-wallet.provider';
@@ -116,6 +117,82 @@ describe('DungeonTurnStore — reading the wallet when a run starts', () => {
         await Promise.resolve();
         await Promise.resolve();
         expect(store.walletMoney()).toBe(0);
+    });
+});
+
+/**
+ * Discord #bugs, 2026-12-08: a Kecleon shop counted only the Poké found in
+ * the dungeon while the ground menu's purse showed the wallet too. Each shop
+ * reads the wallet again as it opens (`rereadWallet`).
+ */
+describe('DungeonTurnStore — reading the wallet again as a shop opens', () => {
+    function withReads(...answers: (() => Promise<number>)[]) {
+        const wallet: CarriedWallet & { debits: number[] } = {
+            debits: [],
+            read: vi.fn(() => (answers.shift() ?? (async () => 0))()),
+            debit(amount: number) {
+                this.debits.push(amount);
+            },
+        };
+        TestBed.configureTestingModule({ providers: [{ provide: CARRIED_WALLET, useValue: wallet }] });
+        return { store: TestBed.inject(DungeonTurnStore), wallet };
+    }
+
+    /** `startDungeon` sends the run's first read; let it answer. */
+    async function settled() {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+    }
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('money paid into the wallet mid-run counts at the next shop', async () => {
+        const { store, wallet } = withReads(async () => 200, async () => 1200);
+        store.startDungeon('Temporal Tower');
+        await settled();
+        expect(store.carriedMoney()).toBe(200);
+
+        await store.rereadWallet();
+        expect(store.carriedMoney()).toBe(1200);
+        expect(store.spendCarriedMoney(1000)).toBe(true);
+        expect(wallet.debits).toEqual([1000]);
+    });
+
+    it('a first read that failed binds nothing, and the shop’s read binds the wallet', async () => {
+        const { store, wallet } = withReads(() => Promise.reject(new Error('closed')), async () => 3000);
+        store.startDungeon('Temporal Tower');
+        await settled();
+        expect(store.spendCarriedMoney(120)).toBe(false);
+
+        await store.rereadWallet();
+        expect(store.spendCarriedMoney(120)).toBe(true);
+        expect(wallet.debits).toEqual([120]);
+    });
+
+    it('a read the save never answers keeps the bound figure and lets the shop open', async () => {
+        const { store } = withReads(async () => 500, () => new Promise<number>(() => undefined));
+        store.startDungeon('Temporal Tower');
+        await settled();
+
+        vi.useFakeTimers();
+        const reread = store.rereadWallet();
+        await vi.advanceTimersByTimeAsync(BALANCE.shopWalletReadMs);
+        await reread;
+        expect(store.carriedMoney()).toBe(500);
+    });
+
+    it('a purchase while the read is out is not undone by the read', async () => {
+        let answer!: (money: number) => void;
+        const { store } = withReads(async () => 500, () => new Promise<number>(resolve => (answer = resolve)));
+        store.startDungeon('Temporal Tower');
+        await settled();
+
+        const reread = store.rereadWallet();
+        expect(store.spendCarriedMoney(100)).toBe(true);
+        answer(500);
+        await reread;
+        expect(store.walletMoney()).toBe(400);
     });
 });
 

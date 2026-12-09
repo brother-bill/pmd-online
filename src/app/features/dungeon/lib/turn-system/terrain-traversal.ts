@@ -39,7 +39,13 @@ export interface TerrainTraversal {
     burnsOnLava: boolean;
 }
 
-const GROUNDED: TerrainTraversal = {
+/**
+ * A walker with no way across anything: no Water, Fire, Flying or Ghost
+ * type, no Levitate, no Absolute Mover. What `traversalOf` gives a body with
+ * no stats, and the walker the floor's stairs guarantee is made for
+ * (`isGroundTile`, `features/dungeon/lib/dungeon-generator/floor-reachability.ts`).
+ */
+export const GROUNDED_TRAVERSAL: Readonly<TerrainTraversal> = {
     walls: false,
     water: false,
     lava: false,
@@ -83,14 +89,14 @@ export function traversalOf(stats?: {
     secondAbility?: string;
     traversal?: TerrainTraversal;
 }): TerrainTraversal {
-    if (!stats || !Array.isArray(stats.types)) return GROUNDED;
+    if (!stats || !Array.isArray(stats.types)) return GROUNDED_TRAVERSAL;
     if (!stats.traversal) {
         (stats as { traversal?: TerrainTraversal }).traversal = traversalFor(stats.types, [
             stats.ability,
             stats.secondAbility,
         ]);
     }
-    return stats.traversal ?? GROUNDED;
+    return stats.traversal ?? GROUNDED_TRAVERSAL;
 }
 
 /**

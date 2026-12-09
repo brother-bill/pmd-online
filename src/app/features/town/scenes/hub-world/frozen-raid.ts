@@ -2,6 +2,7 @@ import { RAID_FLOORS, raidForWeekKey } from '../../../../shared/config/raid-conf
 import type { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
+import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 
 /** How resuming a parked raid resolved (the scene narrates each outcome). */
 export type FrozenRaidOutcome = 'stale-week' | 'unavailable' | 'resumed';
@@ -33,19 +34,7 @@ export async function resumeFrozenRaid(
         return 'stale-week';
     }
     if (!run.startRaidRun(week, state.runSeed)) return 'unavailable';
-    run.setResume({
-        floor: Math.min(state.floorNumber, RAID_FLOORS),
-        belly: state.belly,
-        inventory: state.inventory,
-        party: state.party,
-        turnCount: state.turnCount,
-        turnsOnFloor: state.turnsOnFloor,
-        shopHostile: state.shopHostile,
-        shopTheftValue: state.shopTheftValue,
-        lootedTiles: state.lootedTiles,
-        trapUses: state.trapUses,
-        maxBellyRaise: state.maxBellyRaise,
-    });
+    run.setResume(parkedRunResume(state, Math.min(state.floorNumber, RAID_FLOORS)));
     return 'resumed';
 }
 

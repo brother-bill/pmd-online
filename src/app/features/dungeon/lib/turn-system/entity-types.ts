@@ -441,6 +441,15 @@ export interface DungeonEntity {
      */
     megaForme?: string;
     /**
+     * The dex species of the forme this body fights in when a move switched
+     * it (`battle-formes.ts`: Relic Song takes Meloetta to
+     * 'Meloetta-Pirouette'), absent for the base forme. Stats, types and
+     * ability already reflect it (`reformStats`); `speciesName` stays the
+     * identity, as with `megaForme`. Set only through the engine's
+     * `changeForme`, on a party-side body.
+     */
+    formeSpecies?: string;
+    /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
      * owning client — the engine must never award it XP, process its turn,
@@ -573,6 +582,16 @@ export interface TurnEngineContext {
      * enemy BP cap. Absent on every dungeon path, so no shipped number moves.
      */
     neutralSides?: boolean;
+    /**
+     * How a wild Pokémon picks its move. Absent or `'eos-draw'`: Explorers of
+     * Sky's draw over its moves and the regular attack (`EnemyAI.eosMoveDraw`,
+     * owner 2026-12-09). `'tuned'`: the picker bosses keep (base power × type,
+     * status moves as shares, the first ranged move that reaches). No floor
+     * sets it. A harness that measures the TEAM against a fixed foe AI does
+     * (the partner fight sim, whose before-and-after table was measured on
+     * the tuned picker), and so do the specs of that picker's scoring rows.
+     */
+    enemyMovePicker?: 'eos-draw' | 'tuned';
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;
@@ -585,13 +604,25 @@ export interface TurnEngineContext {
      * nobody breaks walls.
      */
     breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
-    /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
+    /**
+     * A trap record sits on this tile, Wonder Tile included: whether a step
+     * here gets a trap check. Partner pathing reads `hasTrapHazardAt`.
+     */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
-     * A trap the team can SEE sits on this tile (its record is `revealed`).
-     * Partners route around these by default, Trap Avoider or not; a partner
-     * whose only way to the leader crosses one still takes it as a last
-     * resort (`EnemyAI.decide`). Hidden traps stay `hasTrapAt`'s alone.
+     * A HAZARD sits on this tile: a trap record whose row is not a boon tile
+     * (`trapIsHazard`, so a Wonder Tile answers false), hidden or revealed.
+     * What Trap Avoider keeps off, what a trailing partner will not step onto
+     * and what a coasting sprite will not lean toward. A context without it
+     * falls back to `hasTrapAt`.
+     */
+    hasTrapHazardAt?(pos: GridPosition): boolean;
+    /**
+     * A hazard the team can SEE sits on this tile (its trap record is
+     * `revealed`, and `trapIsHazard`: never a Wonder Tile). Partners route
+     * around these by default, Trap Avoider or not; a partner whose only way
+     * to the leader crosses one still takes it as a last resort
+     * (`EnemyAI.decide`). Hidden hazards stay `hasTrapHazardAt`'s alone.
      */
     hasRevealedTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
@@ -816,6 +847,15 @@ export interface TurnEngineContext {
      * there the trade is recorded for the strike's outcome rather than made.
      */
     swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
+    /**
+     * A move switched `body`'s forme (Relic Song, `formeAfterMove`): the
+     * engine re-forms its stats, types and ability into `formeSpecies`
+     * (`reformStats`), records it on `formeSpecies`, logs it and tells the
+     * scene, which redraws the sprite. True when the body changed. Only a
+     * party-side body changes; the engine refuses an enemy and a teammate
+     * player's mirror. Absent (the Colosseum, a headless run): no change.
+     */
+    changeForme?(body: DungeonEntity, formeSpecies: string): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine

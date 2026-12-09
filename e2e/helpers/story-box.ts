@@ -179,7 +179,7 @@ export async function expectPartyChoiceFits(page: Page, where: string): Promise<
             choice: {
                 id: 'savings',
                 options: [
-                    { key: 'take', label: 'Take it. (1,000 Poké)' },
+                    { key: 'take', label: 'Take it. (270 Poké)' },
                     { key: 'refuse', label: 'Refuse. Keep your savings, Bidoof.' },
                 ],
                 party: {

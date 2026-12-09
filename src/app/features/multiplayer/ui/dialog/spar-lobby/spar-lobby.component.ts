@@ -38,7 +38,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <p class="blurb">{{ t('story.dojo.lobby.blurb') }}</p>
 
             @if (session.unavailable()) {
-            <p class="notice" role="status">{{ t('story.dojo.lobby.offline') }}</p>
+            <p class="notice" role="status">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.dojo.lobby.offline') }}</p>
             }
 
             <!-- ─── seats ─── -->

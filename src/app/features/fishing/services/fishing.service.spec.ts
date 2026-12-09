@@ -19,6 +19,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { RegistryService } from '../../../core/services/registry/registry.service';
 
 /** Reach the private landing-resolution seam directly — the lake machine
  *  phases are specced in fishing-machine-3d.spec.ts; this file pins SAVE
@@ -50,7 +51,13 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     let seams: FishingSeams;
     let savedRecord: PmdFishingRecord | null;
     let rosterEntries: { partySlot: number; level?: number }[];
-    const addToRoster = vi.fn(async () => ({}));
+    const addToRoster = vi.fn(async (species: string) => ({ id: `${species.toLowerCase()}-1`, species }));
+    const releaseFromRoster = vi.fn(async (ids: readonly string[]) => ({
+        freed: ids.map(id => ({ id, species: 'Magikarp', registered: true })),
+        refused: [] as { id: string; reason: string }[],
+        stored: [] as string[],
+    }));
+    const registryRelease = vi.fn(async () => undefined);
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
     const grant = vi.fn(async () => 'bag' as const);
@@ -63,6 +70,8 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         rosterEntries = [];
         fishingRecord = emptyFishingRecord();
         addToRoster.mockClear();
+        releaseFromRoster.mockClear();
+        registryRelease.mockClear();
         markBeat.mockClear();
         earnMoney.mockClear();
         grant.mockClear();
@@ -74,6 +83,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                     useValue: {
                         getRoster: async () => rosterEntries,
                         addToRoster,
+                        releaseFromRoster,
                         earnMoney,
                         addToBag: async () => true,
                         getProfile: async () => ({ rankPoints: 0, settings: {} }),
@@ -127,6 +137,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 },
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: RegistryService, useValue: { release: registryRelease } },
             ],
         });
         service = TestBed.inject(FishingService);
@@ -230,6 +241,73 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(earnMoney).toHaveBeenCalledWith(BALANCE.fishPearlMoney);
     });
 
+    // ─── Keep or let it go (Discord 2026-12-08) ───
+
+    describe('keep or let it go', () => {
+        const land = async () => {
+            seams.pendingCatch = pokemonCatch();
+            await seams.resolveLanding();
+        };
+
+        it('lets the Pokémon on the card go: off the roster, and through the register', async () => {
+            await land();
+            expect(await service.releaseCatch()).toBe(true);
+            expect(releaseFromRoster).toHaveBeenCalledWith(['magikarp-1']);
+            expect(registryRelease).toHaveBeenCalledWith([expect.objectContaining({ id: 'magikarp-1' })]);
+            expect(service.lastCatch()?.choice).toBe('released');
+            expect(service.messages()).toContain('story.fishing.msg.released');
+            // The catch still counts: the Log and the ticket are the pond's.
+            expect(savedRecord?.totalCatches).toBe(1);
+            // Decided once: a second press does nothing.
+            expect(await service.releaseCatch()).toBe(false);
+            expect(service.keepCatch()).toBe(false);
+            expect(releaseFromRoster).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the Pokémon on the card without a write', async () => {
+            await land();
+            expect(service.keepCatch()).toBe(true);
+            expect(service.lastCatch()?.choice).toBe('kept');
+            expect(service.messages()).toContain('story.fishing.msg.kept');
+            expect(await service.releaseCatch()).toBe(false);
+            expect(releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it('a card cast over or left is a catch kept, never a release', async () => {
+            await land();
+            service.end();
+            expect(await service.releaseCatch()).toBe(false);
+            expect(releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it('offers no choice when storage was full and nothing joined', async () => {
+            rosterEntries = Array.from({ length: BALANCE.rosterStorageCap }, () => ({ partySlot: -1 }));
+            await land();
+            expect(service.lastCatch()?.choice).toBeUndefined();
+            expect(await service.releaseCatch()).toBe(false);
+        });
+
+        it('says it is kept when the save refuses the release', async () => {
+            await land();
+            releaseFromRoster.mockResolvedValueOnce({
+                freed: [],
+                refused: [{ id: 'magikarp-1', reason: 'leader' }],
+                stored: [],
+            });
+            expect(await service.releaseCatch()).toBe(false);
+            expect(service.lastCatch()?.choice).toBe('kept');
+            expect(service.messages()).not.toContain('story.fishing.msg.released');
+        });
+
+        it('offers no choice for junk', async () => {
+            const berry = FISHING_JUNK.find(j => j.kind === 'berry')!;
+            seams.pendingCatch = { kind: 'junk', junk: berry, berryItemId: 'pecha_berry' };
+            await seams.resolveLanding();
+            expect(service.lastCatch()?.choice).toBeUndefined();
+            expect(await service.releaseCatch()).toBe(false);
+        });
+    });
+
     // ─── The catch card (presentation projection, 2026-09-20) ───
 
     it('publishes a catch card from the same roll the landing resolves', async () => {
@@ -242,6 +320,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             shiny: true,
             sizeCm: 61,
             tier: 'rare',
+            choice: 'open',
         });
         // Leaving the pond takes the card with it — a stale card over a
         // fresh cast would be the overlay claiming a fish nobody caught.

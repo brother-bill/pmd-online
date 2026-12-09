@@ -11,21 +11,26 @@ too so pure story players still rank up slowly.
 
 PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 
-| Tier | Name | RP needed | Bag slots | Storage cap | Recruit bonus | Tier reward |
+| Tier | Name | RP needed | Bag slots | Storage cap² | Recruit bonus | Tier reward |
 |---|---|---|---|---|---|---|
-| 1 | Normal | 0 | 16 | 80 | +0% | — |
-| 2 | Bronze | 100 | 20 | 96 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
-| 3 | Silver | 300 | 24 | 128 | +1% | Silver badge + 1,000 Poké + Power Band |
-| 4 | Gold | 800 | 28 | 192 | +1.5% | Gold badge + 2,000 Poké + Friend Bow¹ |
-| 5 | Diamond | 2,000 | 32 | 256 | +2% | Diamond badge + 4,000 Poké + rare orb bundle |
-| 6 | Super | 4,000 | 36 | 320 | +2.5% | Super badge + 6,000 Poké |
-| 7 | Ultra | 7,500 | 40 | 384 | +3% | Ultra badge + 10,000 Poké + rare held item |
-| 8 | Hyper | 12,000 | 44 | 448 | +4% | Hyper badge + 15,000 Poké |
-| 9 | Master | 20,000 | 48 | 512 | +5% | Master badge + 25,000 Poké |
-| 10 | Guildmaster | 35,000 | 56 | 999 | +5% | Guildmaster badge + cosmetic team flair (MP-visible) |
+| 1 | Normal | 0 | 16 | 64 | +0% | — |
+| 2 | Bronze | 100 | 20 | 80 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
+| 3 | Silver | 300 | 24 | 96 | +1% | Silver badge + 1,000 Poké + Power Band |
+| 4 | Gold | 800 | 28 | 128 | +1.5% | Gold badge + 2,000 Poké + Friend Bow¹ |
+| 5 | Diamond | 2,000 | 32 | 160 | +2% | Diamond badge + 4,000 Poké + rare orb bundle |
+| 6 | Super | 4,000 | 36 | 192 | +2.5% | Super badge + 6,000 Poké |
+| 7 | Ultra | 7,500 | 40 | 224 | +3% | Ultra badge + 10,000 Poké + rare held item |
+| 8 | Hyper | 12,000 | 44 | 256 | +4% | Hyper badge + 15,000 Poké |
+| 9 | Master | 20,000 | 48 | 288 | +5% | Master badge + 25,000 Poké |
+| 10 | Guildmaster | 35,000 | 56 | 320 | +5% | Guildmaster badge + cosmetic team flair (MP-visible) |
 
 ¹ Friend Bow (+10% recruit) intentionally arrives at Gold, when revisit-
 recruiting bosses becomes a core loop.
+
+² Kangaskhan's limit in spaces, a stack of up to 99 counting as one, the
+way the bag counts slots (doc 57 §2, 2026-12-09). Until 2026-12-06 it was
+counted per copy (80 to 999), and from then until 2026-12-09 it ran 48 to
+256.
 
 The ladder lives in `shared/config/rank.config.ts` (`RANK_TIER_ROWS`) —
 tuning must be data-only — EXCEPT the RP column, which is the server's:

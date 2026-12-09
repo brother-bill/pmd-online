@@ -28,6 +28,7 @@ import { CAMP_3D_TERRAINS } from '../../../../src/app/shared/config/camp-3d-pilo
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    GLOBAL_ACTIONS,
     HOME_3D_CAMERA_ACTIONS,
     INPUT_ACTION_GROUPS,
     INPUT_ACTIONS,
@@ -102,12 +103,17 @@ export const TOUCH_DECK: Readonly<Record<number, string>> = {
 };
 
 /**
- * Actions the touch pad reaches by a control of their own rather than by
+ * Actions a touch screen reaches by a control of their own rather than by
  * their pad button: the report is the pad's "!" button, which opens the
- * report rather than pressing Select.
+ * report rather than pressing Select. The quick mute has no touch control
+ * (`mute-shortcut.component.ts`): a finger mutes with the Master slider in
+ * Settings, and while the game is muted the HUD dock's speaker button turns
+ * sound back on, both named in the game's own words.
  */
-export const TOUCH_OWN_CONTROL: Readonly<Partial<Record<InputAction, string>>> = {
-    [INPUT_ACTIONS.ISSUE_REPORT]: '! (Report)',
+export const TOUCH_OWN_CONTROL: Readonly<Partial<Record<InputAction, (t: Translate) => string>>> = {
+    [INPUT_ACTIONS.ISSUE_REPORT]: () => '! (Report)',
+    [INPUT_ACTIONS.AUDIO_MUTE]: t =>
+        `${t('story.settings.audio.master')} slider in ${t('common_settings')}, or the ${t('story.settings.audio.mute.indicator')} button while muted`,
 };
 
 /** An action with no touch pad control: its button or panel on screen takes the tap. */
@@ -171,10 +177,10 @@ export function controllerText(action: InputAction, t: Translate): string {
     return buttons.length === 0 ? capitalized(t('story.controls.none')) : buttons.map(button => padButtonName(button, t)).join(', ');
 }
 
-/** The touch cell: the touch pad's control for the action, else a tap on its own on-screen control. */
-export function touchText(action: InputAction): string {
+/** The touch cell: the action's own touch control, else the touch pad's control for it, else a tap on its own on-screen control. */
+export function touchText(action: InputAction, t: Translate = translator()): string {
     const own = TOUCH_OWN_CONTROL[action];
-    if (own) return own;
+    if (own) return own(t);
     const controls = DEFAULT_INPUT_BINDINGS[action].buttons.flatMap(button => TOUCH_DECK[button] ?? []);
     return controls.length > 0 ? controls.join(', ') : TOUCH_ON_SCREEN;
 }
@@ -190,9 +196,40 @@ export function controlSections(t: Translate = translator()): ControlSection[] {
             label: t(ACTION_LABEL_KEYS[action]),
             keyboard: keyboardText(action, t),
             controller: controllerText(action, t),
-            touch: touchText(action),
+            touch: touchText(action, t),
         })),
     }));
+}
+
+/**
+ * What a Mac's keyboard calls the key that stands in for Ctrl: a press with
+ * Cmd held reads as Ctrl (`eventToken` takes `ctrlKey || metaKey`).
+ */
+export const MAC_CTRL = 'Cmd';
+
+/** The quick mute, for the guide's Settings section: its name, its default keys, and the words of the controls around it. */
+export interface MuteShortcut {
+    /** The action, as the Controls dialog names it. */
+    label: string;
+    /** Every default key, named as the dialog names it, joined with "or". */
+    keys: string;
+    /** The same keys with Cmd for Ctrl, or null when no default key holds Ctrl. */
+    macKeys: string | null;
+}
+
+/** The quick mute (`INPUT_ACTIONS.AUDIO_MUTE`, one of `GLOBAL_ACTIONS`) at its shipped default. */
+export function muteShortcut(t: Translate = translator()): MuteShortcut {
+    const action = INPUT_ACTIONS.AUDIO_MUTE;
+    if (!GLOBAL_ACTIONS.includes(action)) throw new Error('guide: the quick mute is no longer a global action');
+    const keys = DEFAULT_INPUT_BINDINGS[action].keys;
+    if (keys.length === 0) throw new Error('guide: the quick mute has no default key');
+    const named = (list: readonly string[]) => list.map(key => keyName(key, t)).join(' or ');
+    const onMac = keys.map(key => key.split('+').map(part => (part === 'ctrl' ? MAC_CTRL.toLowerCase() : part)).join('+'));
+    return {
+        label: t(ACTION_LABEL_KEYS[action]),
+        keys: named(keys),
+        macKeys: keys.some(key => key.split('+').includes('ctrl')) ? named(onMac) : null,
+    };
 }
 
 export interface BasicRow {

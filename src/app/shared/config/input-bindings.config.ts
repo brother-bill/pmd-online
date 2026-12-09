@@ -209,6 +209,13 @@ export const INPUT_ACTIONS = {
      * arrows or the d-pad move the cursor, Enter, Space or Ⓐ walks there.
      */
     DUNGEON_MAP_WALK: 'dhud.map-walk',
+    /**
+     * Open the ground menu straight on the bag, as the bottom bar's Bag
+     * button does (#6105); again, or on any other page, closes the menu.
+     * The ground menu reads it, not the HUD overlay's matcher, so it is not
+     * in `DUNGEON_ACTIONS` (see `DUNGEON_MENU_ACTIONS`).
+     */
+    DUNGEON_BAG: 'dhud.bag',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -434,6 +441,15 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // which nothing reads on a floor (R3 is HUD focus mode, its twin): the
     // pad's one press to the map's cursor, where the d-pad moves it.
     [INPUT_ACTIONS.DUNGEON_MAP_WALK]: { keys: ['shift+m'], buttons: [LibGamepadButton.L3] },
+    // I for "inventory", the PC convention, and bound by nothing on a floor
+    // or globally. No pad button: every one already has a job on a floor
+    // (Ⓐ attacks, Ⓑ runs, Ⓧ and START open the menu, Ⓨ aims, LT / RT hold
+    // the move wheel, LB the emotes, RB Quick Chat, SELECT chat and the
+    // report, L3 the map's cursor, R3 HUD focus mode), and a pad already
+    // reaches the bag two ways: Ⓧ then Items, or R3 to the bar's Bag. A
+    // button bound here in Change controls works (the ground menu registers
+    // the binding, so a remap is live at once).
+    [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i'], buttons: [] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -576,6 +592,15 @@ export const DUNGEON_ACTIONS: readonly InputAction[] = [
 ];
 
 /**
+ * The ground menu's own direct key on a floor: the bag (#6105). Live beside
+ * the HUD's keys, so it sits in the `dungeon` group and is checked against
+ * them, but the HUD overlay's matcher never reads it: the menu does
+ * (`DungeonGroundMenuComponent.onGlobalKeydown`), because it must also
+ * answer while the menu is open, when the overlay's keys are not live.
+ */
+export const DUNGEON_MENU_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.DUNGEON_BAG];
+
+/**
  * Actions live on EVERY surface at once. Each is listed in its own Controls
  * section, and a remap is checked against every group, both ways: neither
  * a global action nor a surface's action may take a route the other holds.
@@ -641,8 +666,15 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     },
     // A bag page (the ground menu's Items, the town menu's Bag) pages on
     // the dialogs' page pair, so Sort is checked against it. The page rows
-    // stay the dialogs' and are named here in a note.
-    { id: 'bag', actions: [...BAG_ACTIONS, ...DIALOG_PAGE_ACTIONS] },
+    // stay the dialogs' and are named here in a note. The dungeon's bag
+    // key is live on the ground menu's Items page too (it closes the menu),
+    // so it may not take Sort's or a page key's route; its row is listed
+    // under In a dungeon, and named here in a note.
+    {
+        id: 'bag',
+        actions: [...BAG_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DUNGEON_MENU_ACTIONS],
+        listedBelow: DUNGEON_MENU_ACTIONS,
+    },
     // The 3D view's camera is live beside the docked editor and its pane
     // tabs and pages, so a remap is checked against all of them. After the
     // dialogs, so the tab and page rows stay theirs and are named here in a
@@ -676,7 +708,9 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // checked against them (doc 69 §6.2); the dialog lists it under Walking.
     // After the town surfaces, so a refusal there still names the town's own
     // action first.
-    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...WALK_ACTIONS] },
+    // The bag key is the ground menu's, not the overlay's, but live on the
+    // same floor, so it is checked against the HUD's keys here.
+    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS, ...WALK_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 

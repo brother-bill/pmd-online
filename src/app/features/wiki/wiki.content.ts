@@ -1,13 +1,14 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MissionSchema, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
-import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
@@ -15,10 +16,12 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
-import { RANK_TIERS } from '../../shared/config/rank.config';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
+import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
+import { RESCUE_REWARD_ITEMS } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
@@ -778,9 +781,15 @@ export const ITEM_COUNTS = {
 };
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
-/** Items called Gummi that are food, not IQ (the Rainbow Gummi): `heal-belly`, never `iq-gain`. */
+/** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
 export const BELLY_GUMMIS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain');
+
+/** The Belly the Rainbow Gummi restores eaten in a dungeon, from its registry row. */
+function rainbowGummiBelly(): number {
+    const effect = getItemDef('rainbow_gummi')?.effect;
+    return effect?.kind === 'iq-gain' ? gummiDungeonBelly(effect) : 0;
+}
 
 /** The fixed IQ a special Gummi gives (`iq-gain` with `flat`), from its registry row. */
 function flatIq(id: string): number {
@@ -798,8 +807,8 @@ export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(ti
 export const RANK_BADGE_GLYPH = RANK_TIERS.filter(tier => !tier.badge.image).map(tier => tier.name);
 
 export const RANK_TABLE: WikiTable = {
-    caption: 'The rank ladder',
-    headings: ['Rank', 'Rank points', 'Bag slots', 'Kangaskhan storage', 'Recruit bonus', 'Trade Post stalls', 'Reward'],
+    caption: 'The rank ladder: what each rank opens',
+    headings: ['Rank', 'Rank points', 'Bag slots', 'Kangaskhan storage (spaces)', 'Recruit bonus', 'Trade Post stalls', 'Reward'],
     rows: RANK_TIERS.map(tier => {
         const rewards: string[] = [];
         if (tier.rewardMoney > 0) rewards.push(`${commas(tier.rewardMoney)} Poké`);
@@ -819,6 +828,127 @@ export const RANK_TABLE: WikiTable = {
         ];
     }),
 };
+
+/** The difficulty stars a board notice can carry, low to high. */
+const BOARD_STARS = Object.keys(BOARD_REWARD_TUNING.base).map(Number).sort((a, b) => a - b) as BoardDifficulty[];
+
+/** The random change a notice's pay takes, its lowest and highest step. */
+const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
+const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
+
+/** The deepest floor a notice can point at: the mission schema's own cap. */
+const BOARD_MAX_FLOOR = MissionSchema.shape.targetFloor.maxValue ?? 1;
+
+/**
+ * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
+ * itself, asked for every target floor and every jitter step (one draw
+ * picks the step, so a stream that always answers the step's middle reaches it).
+ */
+export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
+    const steps = BOARD_REWARD_TUNING.jitterSteps;
+    const paid: number[] = [];
+    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+        steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
+    }
+    return [Math.min(...paid), Math.max(...paid)];
+}
+
+/** Low and high of a list of point awards. */
+const rpSpan = (points: readonly number[]): readonly [number, number] => [Math.min(...points), Math.max(...points)];
+
+/** What a side quest pays, lowest to highest (each quest's own reward row). */
+export const SIDE_QUEST_RP = rpSpan(STORY_QUESTS.map(quest => quest.reward.rp));
+
+/** What a first clear pays, over every dungeon on the quest (`firstClearRp` at its dungeon level). */
+export const FIRST_CLEAR_RP = rpSpan(DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index))));
+
+/** "10–19", or "30" when both ends meet. */
+const rpText = ([low, high]: readonly [number, number]): string => (low === high ? String(low) : `${low}–${high}`);
+
+/** Where rank points come from, every number read from the code that pays it. */
+export const RP_SOURCE_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'Where rank points come from',
+    headings: ['Source', 'Rank points', 'What sets it'],
+    rows: [
+        ...BOARD_STARS.map(star => [
+            `A bulletin board job, ${star} star${star > 1 ? 's' : ''}`,
+            rpText(boardRpRange(star)),
+            star === BOARD_STARS[0]
+                ? `${BOARD_REWARD_TUNING.base[star].rp}, plus ${percent(BOARD_REWARD_TUNING.floorDepthBonus)} for each floor below the first, then a random change from ${percent(-JITTER_LOW)} less to ${percent(JITTER_HIGH)} more. Every kind of job pays the same at the same stars and floor.`
+                : `${BOARD_REWARD_TUNING.base[star].rp}, with the same floor bonus and random change.`,
+        ]),
+        [`A side quest (${STORY_QUESTS.length} of them)`, rpText(SIDE_QUEST_RP), 'Each quest pays its own fixed amount, more for the later ones.'],
+        ['Rescuing another player', String(RP_AWARDS.playerRescue), 'The same for an SOS from the board and for a rescue code, at any stars.'],
+        ['Clearing a dungeon for the first time', rpText(FIRST_CLEAR_RP),
+            `${RP_AWARDS.firstClearBase}, plus 1 for every ${RP_AWARDS.firstClearDlDivisor} dungeon levels. Clearing it again pays nothing.`],
+        ['Stealing from a Kecleon shop', `Minus up to ${BALANCE.kecleonTheftRpPenaltyCap}`,
+            `${BALANCE.kecleonTheftRpPenaltyPer100} for every 100 Poké of loot, rounded up. Never below zero.`],
+    ],
+};
+
+// ─── Rescues ───
+
+const itemName = (id: string): string => getItemDef(id)?.name ?? id;
+
+/** How long an SOS stays on the board, in hours (the board's own mirror of the server's expiry). */
+export const SOS_HOURS = BALANCE.rescueJobLifetimeMs / 3_600_000;
+
+/** The rescuer's item, as the ladder pays it: each rung once, earliest dungeons first. */
+export const RESCUE_ITEM_TEXT = `${listAnd([...new Set(RESCUE_REWARD_ITEMS)].map(itemName))}, better the further into the game the dungeon is. In the earliest dungeons the Reviver Seed comes one rescue in ${BALANCE.reviverSeedSupply.rescueSeedOneIn}, and a ${itemName(BALANCE.reviverSeedSupply.rescueStandInItem)} otherwise.`;
+
+/** What collapsing costs once no rescue comes: `collapseMoneyLossPct` and `collapseItemLossPct`. */
+export const COLLAPSE_COST_TEXT = `${BALANCE.collapseMoneyLossPct >= 1 ? 'all the Poké you carry' : `${percent(BALANCE.collapseMoneyLossPct)} of the Poké you carry`} and ${percent(BALANCE.collapseItemLossPct)} of every stack in the bag, rounded against you. What is left of the bag goes to storage`;
+
+/** An SOS on the board, from the collapse to the revived team (`maybePostRescue`, the bulletin board, `resolveRescueStatus`). */
+export const SOS_STEPS = {
+    caption: 'An SOS on the board, from the collapse to the rescue',
+    steps: [
+        { label: 'The team collapses', detail: 'Your leader faints in a dungeon on the quest and the run stops. There is no SOS from the Pit, a raid or the dojo.' },
+        { label: 'Post an SOS', detail: 'Signed in, you can post an SOS to the bulletin board instead of going home: for anyone, or for your friends only. You may offer one item from your bag or storage as thanks.' },
+        { label: 'A rescuer takes it', detail: 'Another player takes your SOS from the board. Only a player who has opened that dungeon sees it.' },
+        { label: 'Into the same dungeon', detail: 'They play your run again from its seed, so the floors are the ones you saw.' },
+        { label: 'They reach your team', detail: 'Your team waits on the floor where it fell, or the last floor before the boss if it fell there.' },
+        { label: 'Your team is revived', detail: 'The game tells you in town, and your team carries on from that floor, every member at full HP and PP.' },
+    ],
+} as const;
+
+/** What an SOS costs and pays on each side, every number read from the code that pays it. */
+export const RESCUE_SIDES_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'An SOS: what each side gets and loses',
+    headings: ['When', 'The fallen team', 'The rescuer'],
+    rows: [
+        ['While the SOS is up',
+            'The bag stays as it was and nothing is lost yet. An item you offered is set aside and cannot be used.',
+            'Must set out soon after taking the SOS, or it goes back on the board. Once they set out, the claim lasts some hours. Giving it up puts it back for someone else, and they cannot take that SOS again.'],
+        ['When the rescue lands',
+            'Your team carries on from the floor where it fell, rested, with its bag.',
+            `${RP_AWARDS.playerRescue} rank points, the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
+        ['After the rescue',
+            `You may send a thank-you as well: one item, or up to ${commas(RESCUE_THANKS_POKE_CAP)} Poké.`,
+            'Is paid when back in the square, and finds the thank-you there the next time.'],
+        ['If nobody comes',
+            `After ${SOS_HOURS} hours the SOS expires. Your team is carried home and loses ${COLLAPSE_COST_TEXT}. An offered item comes back to storage whole.`,
+            'Nothing.'],
+        ['If you withdraw the SOS',
+            'The same as when nobody comes.',
+            'The rescue is called off.'],
+    ],
+};
+
+/** A rescue code, start to finish (`rescue-code.service.ts`): no board, no account, no connection. */
+export const RESCUE_CODE_STEPS = {
+    caption: 'A rescue by code, from the collapse to the all-clear',
+    steps: [
+        { label: 'The team collapses', detail: 'Signed out, or when the board cannot take your SOS, the game gives you a rescue code instead. A board SOS shows its code too.' },
+        { label: 'Share the code', detail: `${RESCUE_CODE_LENGTH} letters and digits, sent any way you like.` },
+        { label: 'A friend types it in', detail: 'The game builds the same dungeon from it. A typo is caught and refused, and so is a code for a dungeon your friend has not opened.' },
+        { label: 'They reach your team', detail: 'On the same floor as a board rescue.' },
+        { label: 'The all-clear code', detail: 'Your friend gets a code back and sends it to you.' },
+        { label: 'Type the all-clear in', detail: 'Your team carries on from the floor where it fell, rested, as after a board rescue.' },
+    ],
+} as const;
 
 // ─── Town features ───
 
@@ -1398,6 +1528,19 @@ export const SHINY_TABLE: WikiTable = {
 
 export const REGISTER_SECTION_ID = 'register';
 
+/** How a Pokémon comes to carry the seal (`RegistryService`, the recruit offer in `dungeon.scene.ts`, `pmd/registry`). */
+export const REGISTER_STEPS = {
+    caption: 'How a Pokémon comes to carry the guild seal',
+    steps: [
+        { label: 'Sign in', detail: 'Only a signed-in player’s Pokémon are filed.' },
+        { label: 'A Pokémon joins you', detail: 'From the personality quiz, a raid win, an expedition, a staff gift, or a trip from brobot or Minecraft.' },
+        { label: 'Say yes to a recruit', detail: 'A wild Pokémon is filed only after you accept it. Turning one away asks the server nothing and uses up nothing.' },
+        { label: 'The server files it', detail: 'It writes the Pokémon into the Guild Register as it joins: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
+        { label: 'The seal', detail: 'Its card and its row at Chansey’s desk say Registered from then on.' },
+        { label: 'The register follows your save', detail: 'Each time your save reaches the server, its copy takes your Pokémon’s level, moves and held item, which is what a spar checks.' },
+    ],
+} as const;
+
 /** What the guild seal changes (dojo `unattested`, `minecraftSendBlock`, the Post's vault rows). */
 export const SEAL_TABLE: WikiTable = {
     wholeWords: true,
@@ -1407,8 +1550,7 @@ export const SEAL_TABLE: WikiTable = {
         ['Dungeons, the Pit, home and everything you play alone', 'Yes', 'Yes'],
         ['A party with friends', 'Yes', 'Yes'],
         ['Sparring another player in the dojo', 'Yes, as your leader', 'No'],
-        ['Traveling to the Minecraft server', 'Yes', 'No'],
-        ['Selling at the Trade Post', 'Only from your Post Vault', 'No'],
+        ['Traveling to the Minecraft server', 'Yes, from storage, holding nothing, and never your starter or partner', 'No'],
     ],
 };
 
@@ -1715,7 +1857,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], more: { paragraphs: [
                 `Damage is multiplied by the attacker’s stage and divided by the defender’s, so the most stages can do to one hit is ${stageFactor(offenseStageMultiplier(20) / defenseStageMultiplier(0))}: a +10 attacker into a −10 defender. A critical hit ignores the attacker’s drops and the defender’s raises.`,
             ] }, table: STAT_STAGES,
-            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ${stageFactor(offenseStageMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0)))}, not ×2, and the most Attack can rise is ${stageFactor(offenseStageMultiplier(20))}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Shell Smash is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises.` },
+            difference: `A move raises or lowers as many stages as in Explorers of Sky, mostly the main series’ count, and each stage is worth less: one Swords Dance is ${stageFactor(offenseStageMultiplier(10 + (EOS_STAT_STAGES['swordsdance']?.boosts?.atk ?? 0)))}, not ×2, and the most Attack can rise is ${stageFactor(offenseStageMultiplier(20))}, not ×4. A move Explorers of Sky never had moves one stage per main-series stage, at most ${BALANCE.nonEosStages.singleStatCap} for a lone stat and ${BALANCE.nonEosStages.multiStatCap} each when it moves several, so Quiver Dance is +${BALANCE.nonEosStages.multiStatCap} to each stat it raises. Shell Smash is the exception: +${BALANCE.nonEosStages.singleStatCap} to each, for its lowered defenses.` },
             { title: 'Accuracy', paragraphs: [
                 'Hit chance = move accuracy × your accuracy multiplier ÷ the target’s evasion multiplier. Example: an 80% move at +2 accuracy against neutral evasion is 80% × 1.25 = 100%.',
                 'Moves with no accuracy, and the Sure-Hit Attacker IQ skill, never miss. Compound Eyes adds two accuracy stages.',
@@ -1775,6 +1917,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
+                'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
             ] },
@@ -1857,7 +2000,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'The bag on a floor, with Oran Berries and a Reviver Seed. The line under the list says what the chosen item does.' } },
             { title: 'Kecleon’s shop in the square', bullets: [
                 'The Kecleon brothers’ counters in Pokémon Square sell a new stock every game day, the same for every player. A higher team rank gets a bigger stock.',
-                `The green counter sells food, seeds, orbs and ordinary held items, and always has Apples, ${BALANCE.greenCounterStapleQty} a day. The purple counter sells TMs. The Mega counter always has every Mega stone.`,
+                'The green counter sells food, seeds, orbs and ordinary held items. The purple counter sells TMs. The Mega counter always has every Mega stone.',
                 `Every dungeon clear brings the green counter a delivery of ${new Intl.ListFormat('en', { type: 'conjunction' }).format(BALANCE.shopFoodRestock.rows.map(row => `${getItemDef(row.itemKey)?.name ?? row.itemKey} ×${row.qty}`))}, which replaces the one before. Each further delivery on the same game day adds another ${Math.round(BALANCE.shopFoodRestock.priceStep * 100)}% of the list price (×${1 + BALANCE.shopFoodRestock.priceStep}, then ×${1 + 2 * BALANCE.shopFoodRestock.priceStep}, and so on), and prices go back down with the next day’s stock.`,
                 'Kecleon also keeps shops on some dungeon floors (see Inside a floor).',
             ], figure: { kind: 'capture', media: 'town-shop',
@@ -1932,7 +2075,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every species uses the same level curve.',
                 `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there, at ${percent(BALANCE.eosExpLadderScale)} of the pace, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
+            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons pay that full pace, and it eases down to ${percent(BALANCE.eosExpLadderScale)} of it by dungeon ${BALANCE.openingExpPace.mainQuestFromIndex}, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -1977,6 +2120,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
+                `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
             ] },
             { title: 'IQ skills', paragraphs: [
@@ -2056,12 +2200,22 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'rank', title: 'Team rank & jobs',
         summary: 'Rank gives you bag space, storage, better recruiting and more Trade Post stalls.',
-        sources: ['src/app/shared/config/rank.config.ts', 'src/app/features/dungeon/lib/rescue-code/rescue-code.ts'],
+        sources: [
+            'src/app/shared/config/rank.config.ts',
+            'src/app/shared/lib/rank/rank-engine.ts',
+            'src/app/features/story/config/story-quests.ts',
+            'src/app/features/dungeon/services/rescue.service.ts',
+            'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
+            'src/app/features/dungeon/services/rescue-code.service.ts',
+            'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            'src/app/core/services/save/rescue-offer-escrow.service.ts',
+        ],
         topics: [
             { title: 'The ladder', paragraphs: [
-                `Rank points come from jobs, side quests, rescues and first clears. The one thing that takes them away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
+                `Rank points come from jobs, side quests, rescues and first clears, and the table below says how many each pays. A job pays when you turn it in at the bulletin board; a finished rescue is turned in for you when you are back in the square. The one thing that takes points away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
+                'Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once. The ladder table lists all four for every rank.',
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
-            ], table: RANK_TABLE },
+            ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
@@ -2069,9 +2223,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
             { title: 'Rescues', paragraphs: [
-                'A fallen team can post an SOS on the board, if signed in. A rescuer enters the same dungeon and reaches the fallen team. While you wait for rescue, you cannot start a new story expedition. The Pit stays open.',
-                `A fallen team can also share a rescue code of ${RESCUE_CODE_LENGTH} letters and digits. A friend types it in and the game builds the same dungeon. It needs no account or connection. A typo is caught and refused.`,
-            ], difference: 'Rescue codes are this game’s own format. Wonder Mail from the original games does not work.' },
+                'When your team collapses in a dungeon, another player can come and get you. Until somebody does, the run is kept as it was, and the collapse penalty waits.',
+            ], diagram: SOS_STEPS, table: RESCUE_SIDES_TABLE, bullets: [
+                'While your team waits, you cannot set out on a new expedition, join the weekly raid, follow your party into a dungeon or spar in the dojo. The Pit stays open.',
+                'You cannot take jobs or rescues from the board while your team waits, because a run is still out.',
+                'The board takes only a few SOS calls from you at once, and a few more in a day. Past that, the SOS goes out as a rescue code.',
+                'The item you offered cannot be changed once the SOS is up.',
+                'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
+            ] },
+            { title: 'Rescue codes', paragraphs: [
+                'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
+                'A code rescue pays the rescuer the same rank points and item as a board one, but carries no offered item and no thank-you. A code SOS does not expire: it waits until you give up on it, and then the collapse penalty applies.',
+                'If the same team is also on the board, whoever reaches you first brings you home.',
+            ], diagram: RESCUE_CODE_STEPS, difference: 'Rescue codes are this game’s own format. Wonder Mail from the original games does not work.' },
         ],
     },
     {
@@ -2452,41 +2616,50 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: REGISTER_SECTION_ID, title: 'The Guild Register',
         summary: 'Chansey’s register of the Pokémon the server has seen join you. Registered ones carry the guild seal, and only they spar other players or travel to Minecraft.',
         inShort: [
-            'Signed in, your starter, your partner and a weekly raid prize are registered. So are some recruits, and Pokémon that travel here.',
-            'A registered Pokémon plays like any other. The seal is for spars with other players, the Trade Post and Minecraft travel.',
+            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are some recruits, and Pokémon that travel here.',
+            'A registered Pokémon plays like any other. The seal is for spars with other players and for Minecraft travel.',
         ],
         sources: [
             'src/app/core/services/registry/registry.service.ts',
             'src/app/shared/config/registry.config.ts',
+            'src/app/features/dungeon/scenes/dungeon.scene.ts',
+            'src/app/core/services/grant/gift.service.ts',
             'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts',
             'src/app/core/services/transfer/minecraft-transfer.service.ts',
             'src/app/features/multiplayer/services/dojo-session.service.ts',
         ],
         topics: [
             { title: 'What the seal means', paragraphs: [
-                'A registered Pokémon is one the server saw join you, so other players can trust where it came from. Its card and its row at Chansey’s desk carry the guild seal and the word Registered. Every other Pokémon says Unregistered. It is still yours, and it plays the same.',
-                'The team desk has a Register tab that lists the registered ones, and a sort that puts them first.',
+                'A registered Pokémon is one the server made for you or filed as it joined you, so other players can trust where it came from. Its card and its row at Chansey’s desk carry the guild seal and the word Registered. Every other Pokémon says Unregistered. It is still yours, and it plays the same.',
+                'Chansey’s desk can show only the registered Pokémon or only the unregistered ones, and sort the registered first.',
+                'In the dojo only your leader’s seal is checked. If your leader has leveled up, learned a move or evolved since your save last reached the server, Chansey asks to see it again: let your save sync, then spar.',
             ], table: SEAL_TABLE },
             { title: 'How a Pokémon gets registered', paragraphs: [
-                'Four kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit the server did not file.',
+                'Five kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit the server did not file.',
             ], bullets: [
                 'Your starter and your partner from the personality quiz.',
                 'A legendary you win in the weekly raid.',
-                'Some wild recruits on an expedition: the server files a recruit as it joins, a few each run and each day. A shiny recruit is never filed this way.',
+                'Some wild recruits on an expedition: the server files a recruit as it joins, a few each run and each day. A Pokémon you met as a shiny is never filed this way.',
+                'A Pokémon the game’s staff gives you, once you accept it from the mailbox in the square.',
                 'A Pokémon that travels here from brobot, the Twitch bot, or from the Minecraft server.',
             ] },
+            { title: 'How to register, step by step', paragraphs: [
+                'There is no form and no fee. A Pokémon is registered as it joins you, or it stays unregistered. These are the steps, and only the first and the third are yours.',
+            ], diagram: REGISTER_STEPS },
             { title: 'Accounts and being offline', paragraphs: [
-                'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered.',
-                `Offline, a new Pokémon joins your team at once, and its registration waits until you are back. A recruit’s filing waits up to ${Math.round(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000)} hours. If it runs out, the Pokémon stays on your team without a seal.`,
+                'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered. Sign in later and your starter and partner are filed then; a recruit that joined a guest stays unregistered.',
+                'Offline, your starter, your partner or a raid prize joins your team at once, and its registration waits until you are back.',
+                `A wild recruit is asked for as it joins, so one that joins while you are offline stays unregistered. One the server already said yes to waits up to ${Math.round(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000)} hours for its filing. If that runs out, the Pokémon stays on your team without a seal.`,
             ] },
             { title: 'Evolving, setting free and the roster cap', bullets: [
-                'Evolving keeps the seal.',
-                'Setting a registered Pokémon free ends its registration for good. It can never be registered again.',
+                'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',
+                'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
                 `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',
                 'Withdrawing a good moves it into your save, and it never goes back into the Vault.',
+                'The seal on a Pokémon on your team or in storage does not let you sell it: Pokémon sell at the Post only from the Vault.',
             ], links: [
                 section('trading-rescues', 'Trading & the Trade Post'),
                 section('multiplayer', 'Playing together: what needs an account'),

@@ -106,6 +106,12 @@ const LANDED_IN_KEYS: Record<CatchDestination, string> = {
     held: 'story.fishing.ui.landedIn.held',
 };
 
+/** What the card says once Keep or Let it go was chosen. */
+const CHOICE_KEYS: Record<'kept' | 'released', string> = {
+    kept: 'story.fishing.ui.choice.kept',
+    released: 'story.fishing.ui.choice.released',
+};
+
 /** The result line's glyph and word: never colour alone (1.4.1). */
 const RESULTS: Partial<Record<LakePhase, { glyph: string; key: string }>> = {
     landed: { glyph: '★', key: 'story.fishing.ui.phase.landed' },
@@ -378,6 +384,22 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                         @if (caught.landedIn) {
                             <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
                         }
+                        <!-- Keep or let it go (Discord 2026-12-08): a catch
+                             not chosen for is kept, so Cast stays the
+                             everyday path and these are the choice beside it. -->
+                        @if (caught.choice === 'open') {
+                            <p class="result-where" id="lake-choice-prompt">{{ t('story.fishing.ui.choice.prompt', { species: caught.label }) }}</p>
+                            <div class="result-choice" role="group" aria-labelledby="lake-choice-prompt">
+                                <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="keepCatch()">
+                                    {{ t('story.fishing.ui.choice.keep') }}
+                                </button>
+                                <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="releaseCatch()">
+                                    {{ t('story.fishing.ui.choice.release') }}
+                                </button>
+                            </div>
+                        } @else if (caught.choice === 'kept' || caught.choice === 'released') {
+                            <p class="result-where">{{ t(choiceKeys[caught.choice]) }}</p>
+                        }
                     }
                 </div>
             }
@@ -564,6 +586,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             .result-head {
                 color: var(--pmd-gold, #ffd54a);
             }
+            .result-choice {
+                display: flex;
+                justify-content: center;
+                gap: 6px;
+                margin-top: 4px;
+            }
             .lake-action {
                 position: absolute;
                 right: 8px;
@@ -744,6 +772,7 @@ export class LakesideViewComponent {
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
     protected readonly landedInKeys = LANDED_IN_KEYS;
+    protected readonly choiceKeys = CHOICE_KEYS;
 
     /** The session's phase as this view sees it. */
     protected readonly phase = computed<LakePhase>(() => {
@@ -1066,6 +1095,18 @@ export class LakesideViewComponent {
             default:
                 break;
         }
+    }
+
+    /** Keep the catch on the card; focus goes back to Cast, the next thing to do. */
+    protected keepCatch(): void {
+        this.fishing.keepCatch();
+        this.actionButton().nativeElement.focus();
+    }
+
+    /** Let the catch on the card go; focus goes back to Cast at once, not after the write. */
+    protected releaseCatch(): void {
+        this.actionButton().nativeElement.focus();
+        void this.fishing.releaseCatch();
     }
 
     /** A camera button: one step of the gesture it stands for. */

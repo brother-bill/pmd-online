@@ -212,7 +212,9 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   At the full pace a first clear of every dungeon ran four to nine levels
   over the next one's recommendation by dungeon 20, against doc 02 §3's
   ±3. 0.4 is the largest share that holds it, and the opening keeps
-  roughly EoS's pace (6.5 kills a level against Beach Cave's 8).
+  roughly EoS's pace (6.5 kills a level against Beach Cave's 8). Since
+  2026-12-09 the first five dungeons pay EoS's full pace instead ("The
+  opening's pace and walls", below).
 - **Species EoS never had** (Tiny Woods' pool is mostly Gen 5 on) take a
   derived base EXP: the median of the 15 EoS species nearest in BST at the
   same evolution stage. EoS's own yields follow neither BST (r = 0.58) nor
@@ -282,6 +284,61 @@ clear solo and 83% as a party of two, from Lv 7 with the tutorial's bag. A
 team that loses and comes back a level higher meets an Articuno below it.
 The gate's recommended level reads the same `dungeonBossLevel`, so it moved
 with it. Tiny Woods, Frosty Forest's floors and Mt. Thunder are unchanged.
+
+### The opening's pace and walls (owner 2026-12-09)
+
+Players on the wiki (2026-12-09) still called the beginning a grind: faint,
+repeat. The audit (`docs/audit/early-xp.md`) found Tiny Woods fine, but a
+run from Frosty Forest on was worth 0.4-0.8 of a level, against 1.1-1.7 in
+EoS's matching dungeons, and from Mt. Blaze on no team in the sim cleared at
+the level it arrives with: 70-97% of runs ended on the boss. The owner
+chose its option D, both halves:
+
+- **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
+  through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
+  (0.88, 0.76, 0.64, 0.52 between). Read through `dungeonExpLadderScale`,
+  which the run hands the engine every floor. The tutorial, the Pit, raids
+  and story descents keep ×0.4. Tiny Woods now pays a Lv 5 10-69 EXP a kill
+  (it was 4-28), three kills a level: its species carry derived base EXP
+  about three times Beach Cave's, now unscaled.
+- **Moltres and Mewtwo eased as Articuno is**: two levels off (Lv 11 → 9,
+  12 → 10), half the HP wall (2.25× with a partner) and their EoS level kit
+  (Moltres Wing Attack, Ember, Fire Spin; Mewtwo Disable, Confusion,
+  Barrier). Each now stands one level under its dungeon's last floor.
+- **Doc 02 §3's guard is a band**: a first-clear team between three under
+  the next recommended level and three over the next boss (it was ±3 of the
+  recommended level, which any faster opening failed).
+
+Measured with the opening sim (3 seeds a pair, every fifth partner, 2 foes a
+floor), each dungeon started where the clears of the one before leave a
+solo team that played the tutorial (rounded). "Before" is the same build
+with the old values put back at run time. Before, no team cleared Mt.
+Blaze, so Western Cave was started from Mt. Blaze's level.
+
+| clear rate: solo played / solo skipped / party of 2 | before | after |
+|---|---|---|
+| Tiny Woods (new save) | 100 / 98 / 100 | 100 / 100 / 100 |
+| Frosty Forest | from Lv 8: 71 / 24 / 95 | from Lv 9: 89 / 41 / 100 |
+| Mt. Thunder | from Lv 9: 10 / 1 / 56 | from Lv 10: 40 / 10 / 89 |
+| Mt. Blaze | from Lv 10: 0 / 0 / 3 | from Lv 11: 61 / 19 / 99 |
+| Western Cave | from Lv 10: 0 / 0 / 0 | from Lv 12: 41 / 16 / 92 |
+
+Levels one run is worth to a solo team that played the tutorial, from the
+same start both times (the change alone):
+
+| | before | after |
+|---|---|---|
+| Tiny Woods, new save (Lv 6.4) | +1.3 | +2.2 |
+| Frosty Forest, from Lv 7 | +0.8 | +1.6 |
+| Mt. Thunder, from Lv 8 | +0.4 | +1.0 |
+| Mt. Blaze, from Lv 9 | +0.6 | +1.4 |
+| Western Cave, from Lv 10 | +0.4 | +1.1 |
+
+What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.
+Thunder 10% of the time and Mt. Blaze 19%. Zapdos is the least eased of the
+five bosses (Lv 10, its HP wall halved, the guardian kit in the game where
+the sim gives every boss its level kit, so the sim reads it softer than it
+plays). It was not part of this change.
 
 ## Damage audit 2026-12-06
 

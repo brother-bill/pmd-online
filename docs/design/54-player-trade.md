@@ -192,6 +192,18 @@ so a partner who reloads can still prove who it is for a trade it no longer
 remembers. A third party who saw a broadcast `give` cannot forge a reply.
 The counterparty itself is untrusted anyway (§5).
 
+Two tabs of one browser share the secret, so they derive the **same** key
+for a trade, and they also share one save and one `pmdTrades` ledger. A
+"trade" between them would move items within a single bag, and the
+partner's commit would find the requester's own escrow row under its id
+(Sentry PMD-ONLINE-AV, 2026-12-08). So a `ready` whose `rk` equals my own
+key calls the trade off (`cancel`) before anything moves
+(`isSameInstall`). The requester always hears the partner's `ready` before
+it escrows, so this check runs before any write. As a backstop for a tab on
+an older build, the ledger refuses a commit over a requester row (the
+partner answers `void`, the requester refunds) and an escrow over a partner
+row, and leaves either row as it was.
+
 ### 3.2 Messages
 
 One party action, `trade`. Every payload is `{ k: <kind>, id: <tradeId>, … }`
@@ -359,6 +371,7 @@ redeploy to carry it.
 | Partner committed and **never meets the requester again** | partner: whole; requester: escrow | held; see §4.4 |
 | Duplicate, reordered or replayed message | — | answered from the row or ignored by id; grants refuse a replayed id |
 | Third party forges `take` or `void` | — | refused: wrong `rk` |
+| Two tabs of one browser trade with each other | one save, one ledger, one secret | the first `ready` heard carries the hearer's own `rk`: `cancel`, nothing moved (§3.1) |
 
 No row in this table creates or destroys an item. TR-1 makes that a
 property test: two simulated clients, seeded drop/duplicate/reorder/reload

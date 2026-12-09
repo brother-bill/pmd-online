@@ -27,11 +27,13 @@ import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
 import {
+    HUD_BAR_BLOCK_SIZE_VAR,
     HUD_BAR_INLINE_START_VAR,
     HUD_PARTY_BLOCK_END_VAR,
     HUD_PARTY_INLINE_END_VAR,
     HUD_PILL_BLOCK_END_VAR,
     HUD_PILL_INLINE_START_VAR,
+    hudBarBlockSize,
     hudBarInlineStart,
     hudBlockEnd,
     hudInlineEnd,
@@ -69,6 +71,8 @@ import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-ico
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { LevelUpPanelComponent } from '../level-up-panel/level-up-panel.component';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { DungeonRunService } from '../../services/dungeon-run.service';
+import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -216,7 +220,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <app-dungeon-floor-banner />
             </div>
             <div class="hud-region map-slot" [class.folded]="layout.hudFolded()">
-                <app-dungeon-minimap [size]="minimapSize()" (walk)="onMapWalk($event)" />
+                <app-dungeon-minimap
+                    [size]="minimapSize()"
+                    [secondaryTerrain]="secondaryTerrain()"
+                    (walk)="onMapWalk($event)" />
             </div>
             <div class="hud-region requests-slot" [class.folded]="layout.hudFolded()">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
@@ -661,6 +668,7 @@ export class DungeonHudOverlayComponent {
     protected readonly store = inject(DungeonTurnStore);
     protected readonly layout = inject(PhoneLayoutService);
     private readonly ui = inject(UiSettingsService);
+    private readonly run = inject(DungeonRunService);
     private readonly bindings = inject(InputBindingsService);
     private readonly dialogs = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
@@ -675,6 +683,8 @@ export class DungeonHudOverlayComponent {
     private readonly quickItems = viewChild(DungeonQuickItemsComponent);
 
     protected readonly minimapSize = computed(() => this.ui.dungeonHudPrefs(this.layout.phone()).minimap);
+    /** What the minimap draws this dungeon's water, lava or chasm as: the scene's own rule. */
+    protected readonly secondaryTerrain = computed(() => secondaryTerrainFor(this.run.dungeon()?.themeTags));
 
     /** The party panel is collapsed to its column of faces (P, or its tab). */
     protected readonly sideCompact = computed(
@@ -728,17 +738,24 @@ export class DungeonHudOverlayComponent {
      */
     /**
      * Where the bar starts, for the floor's log in the dock's start corner
-     * (HUD_BAR_INLINE_START_VAR): it grows up to the bar. Written on the
-     * canvas box the dock publishes its own reaches on, and removed while
-     * the bar is not on screen.
+     * (HUD_BAR_INLINE_START_VAR): it grows up to the bar. With it, how far
+     * the bar reaches up (HUD_BAR_BLOCK_SIZE_VAR), which the dock's float
+     * lane (the quick mute's speaker) stands over. Written on the canvas box
+     * the dock publishes its own reaches on, and removed while the bar is
+     * not on screen.
      */
     private publishBarStart(bar: HTMLElement | null): void {
         const box = this.host.closest<HTMLElement>('#game-container');
         if (!box) return;
         const panel = bar?.querySelector<HTMLElement>('.bottom-bar') ?? null;
-        const start = panel ? hudBarInlineStart(panel.getBoundingClientRect(), box.getBoundingClientRect()) : null;
+        const panelRect = panel?.getBoundingClientRect();
+        const boxRect = box.getBoundingClientRect();
+        const start = panelRect ? hudBarInlineStart(panelRect, boxRect) : null;
         if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
+        const reach = panelRect && start !== null ? hudBarBlockSize(panelRect, boxRect) : null;
+        if (reach === null) box.style.removeProperty(HUD_BAR_BLOCK_SIZE_VAR);
+        else box.style.setProperty(HUD_BAR_BLOCK_SIZE_VAR, `${reach}px`);
     }
 
     /**

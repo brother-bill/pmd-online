@@ -1080,8 +1080,12 @@ Tidy Up, so the rule is EoS's own shape, in `BALANCE.nonEosStages`:
 - **A lone stat moves at most 2 steps** (`singleStatCap`), as EoS's Swords
   Dance, Nasty Plot, Iron Defense and Feather Dance do. Cotton Guard is +2.
 - **Each of several stats moves at most 1 step** (`multiStatCap`), as EoS's
-  Bulk Up, Calm Mind, Dragon Dance, Tickle and Ancient Power do. Shell Smash,
-  Fillet Away and Geomancy are +1 to each stat they raise.
+  Bulk Up, Calm Mind, Dragon Dance, Tickle and Ancient Power do. Fillet Away
+  and Geomancy are +1 to each stat they raise.
+- **Shell Smash is the exception** (`perStatCapMoves`; Behavior (decided),
+  move-effects ticket, 2026-12-08, after player reports that it raised each
+  stat by one). Each of its raises is held to the single-stat cap instead:
+  +2 Attack, +2 Sp. Atk and one speed level, for its −1 Defense and Sp. Def.
 - Raises and drops on a target are counted apart. A drop on the user itself
   is the move's price (Shell Smash's defenses, Make It Rain's Sp. Atk): it is
   converted but never capped.

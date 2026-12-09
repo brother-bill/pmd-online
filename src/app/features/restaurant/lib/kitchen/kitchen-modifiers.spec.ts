@@ -503,6 +503,18 @@ describe('the upgrades that answer the days (§15.1)', () => {
         expect(s.customers[0].phase).toBe('eating');
         expect(cellAt(s, 14, 7).holds).toEqual([]);
     });
+
+    it('serving hatch: refuses a cooked dish lifted off the stove — it goes on a plate first (#6134)', () => {
+        let s = openOn(5, { upgrades: ['serving_hatch'], layout: edit([[14, 7, 'W']]) });
+        stand(s, 0, 14, 6);
+        const steak = s.nextId++;
+        s.items[steak] = { id: steak, kind: 'ing', itemId: 'steak', via: [], progress: 0 };
+        const mix = give(s, 0, { kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 });
+        s = stepKitchen(s, [ia(0, 14, 7)]);
+        expect(s.chefs[0].bonk).toBe(1);
+        expect(s.chefs[0].held).toBe(mix);
+        expect(cellAt(s, 14, 7).holds).toEqual([]);
+    });
 });
 
 describe('the radio (§16.1)', () => {

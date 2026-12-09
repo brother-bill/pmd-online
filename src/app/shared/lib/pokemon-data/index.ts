@@ -68,6 +68,16 @@ export {
     megaFormeByStone,
 } from './pmd-mega';
 
+// Formes a move switches (Relic Song: Meloetta's Aria and Pirouette)
+export type { BattleForme, BattleFormeToggle } from './battle-formes';
+export {
+    battleFormeDisplayName,
+    entryFormeSpecies,
+    formeAfterMove,
+    isBattleFormeOf,
+    townFormeChoices,
+} from './battle-formes';
+
 // Ability effects (PMD-authentic descriptions + structured mechanics)
 export type { PMDAbilityEffect, PMDAbilityMechanic } from './pmd-ability-effects';
 export {
@@ -93,7 +103,7 @@ export type { IqSkill } from './pmd-iq';
 export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
-export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset } from './pmd-learnset';
+export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
 
 // Damage calculator
 export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';
@@ -101,6 +111,7 @@ export type { PMDDamageExplanation, PMDDamageModifierId, PMDDamageTrace } from '
 export {
     MovePowerError,
     hiddenPowerFor,
+    weatherBallFor,
     moveDamageRule,
     naturalGiftFor,
     rollMagnitude,

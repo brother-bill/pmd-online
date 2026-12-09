@@ -23,6 +23,7 @@ import type { BaseTerrainId } from '../../../../../shared/config/terrain-registr
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { DOCUMENT } from '@angular/common';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -653,7 +654,7 @@ export class PersianBankDialogComponent {
     }
 
     private formatNumber(value: number): string {
-        const lang = this.document.documentElement.lang || 'en';
+        const lang = documentLocale(this.document);
         return value.toLocaleString(lang);
     }
 

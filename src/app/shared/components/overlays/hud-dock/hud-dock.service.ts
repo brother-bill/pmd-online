@@ -2,11 +2,22 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { Signal, TemplateRef } from '@angular/core';
 
 /**
- * Which bottom corner of the canvas an item docks to: `end` (the default,
- * bottom-right, where every item lived until doc 69) or `start`
- * (bottom-left: the dungeon's battle log, doc 69 §3 [F]).
+ * Where an item docks: `end` (the default, the bottom-right row, where every
+ * item lived until doc 69), `start` (bottom-left: the dungeon's battle log,
+ * doc 69 §3 [F]) or `float`.
+ *
+ * `float` is out of every row and never measured (owner 2026-12-09: the
+ * quick mute's speaker, docked in the row, moved the HUD each time it came
+ * or went). It takes no room, so nothing that reads the dock's reaches
+ * (the dungeon frame, the hub clock, the home editor, the story box under a
+ * portrait phone's dock) moves for it. It stands over the game view instead:
+ * on a desktop over the end row (and over the dungeon's bar,
+ * `HUD_BAR_BLOCK_SIZE_VAR`), in touch landscape under the row, left of the
+ * deck's right-hand column, and on a portrait phone in the canvas strip's
+ * bottom-right corner, since the dock itself is under the strip there. Only
+ * for something small that comes and goes.
  */
-export type HudDockSide = 'end' | 'start';
+export type HudDockSide = 'end' | 'start' | 'float';
 
 /**
  * How far, in screen px, what the dock draws reaches into the canvas box from
@@ -80,6 +91,24 @@ export const HUD_DOCK_START_INLINE_SIZE_VAR = '--hud-dock-start-inline-size';
  * the grown log, so a log that widened cannot squeeze a bar that grows.
  */
 export const HUD_BAR_INLINE_START_VAR = '--hud-bar-inline-start';
+
+/**
+ * How far the dungeon's bottom bar reaches up from the canvas box's bottom
+ * edge, in screen px (its top's distance from that edge), published beside
+ * `HUD_BAR_INLINE_START_VAR` and unset with it. The dock's `float` items
+ * stand above it on a floor, where the end row is empty and the bar's right
+ * end is the corner.
+ */
+export const HUD_BAR_BLOCK_SIZE_VAR = '--hud-bar-block-size';
+
+/** `HUD_BAR_BLOCK_SIZE_VAR`'s value: the bar's top from the box's bottom edge, whole px; null off the box. */
+export function hudBarBlockSize(
+    bar: Pick<DOMRectReadOnly, 'top' | 'bottom' | 'height'>,
+    box: Pick<DOMRectReadOnly, 'top' | 'bottom'>,
+): number | null {
+    if (bar.height <= 0 || bar.top >= box.bottom || bar.bottom <= box.top) return null;
+    return Math.ceil(box.bottom - Math.max(bar.top, box.top));
+}
 
 /**
  * Where the dungeon's party column would END if nothing held it short: its
@@ -189,8 +218,8 @@ export function hudBarInlineStart(
  * and its camp are never up at once — 11 the camp's "[F6] On-screen
  * buttons", the way to its 3D row off touch (the same host), 20 the
  * house's Decorate, 21 its Residents, 30 the square's Friends
- * (`HubMenuComponent`), 40 the quick mute's speaker, while muted
- * (`MuteShortcutComponent`).
+ * (`HubMenuComponent`). Out of the row (`float`): 40 the quick mute's
+ * speaker, while muted (`MuteShortcutComponent`).
  */
 @Injectable({ providedIn: 'root' })
 export class HudDockService {
@@ -207,6 +236,9 @@ export class HudDockService {
 
     /** The bottom-left corner's items, corner first. */
     readonly startItems = computed(() => this.items().filter(item => item.side() === 'start'));
+
+    /** The items out of every row (`float`), lowest order nearest the corner. */
+    readonly floatItems = computed(() => this.items().filter(item => item.side() === 'float'));
 
     /** What `HUD_DOCK_BLOCK_SIZE_VAR` holds, for a reader in TypeScript. */
     readonly blockSize = signal(0);

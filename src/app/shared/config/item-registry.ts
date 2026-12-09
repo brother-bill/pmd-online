@@ -84,8 +84,11 @@ export type ItemEffect =
     | { kind: 'room-effect'; effect: RoomEffect }
     | { kind: 'teach-move'; move: string }
     // Gummi → IQ (doc 16): type gummis carry `gummiType` (gain is type-derived
-    // vs the eater), special gummis carry a `flat` amount (Wonder +15, Nectar +10).
-    | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number }
+    // vs the eater), special gummis carry a `flat` amount (Wonder +15, Nectar +10),
+    // and the Rainbow Gummi `allTypes`: a Gummi of every type, so the eater
+    // gets the best type-derived gain (`iqGainFor`). `belly` is what it
+    // restores eaten in a dungeon when that is not `GUMMI_DUNGEON_BELLY`.
+    | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number; allTypes?: true; belly?: number }
     | { kind: 'held' }
     /**
      * Cleanse Orb (doc 30 §1.4): unsticks every pile in the bag AND every
@@ -383,10 +386,19 @@ const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
 /**
  * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
  * and Nectar) restores when it is eaten in a dungeon, on top of its IQ. Read
- * by `item-use-handler.ts` and by the Info text below, so the two cannot
- * drift. The number is `BALANCE.gummiDungeonBelly`.
+ * by `item-use-handler.ts` and by the Info text below (both through
+ * `gummiDungeonBelly`), so the two cannot drift. The number is
+ * `BALANCE.gummiDungeonBelly`.
  */
 export const GUMMI_DUNGEON_BELLY = BALANCE.gummiDungeonBelly;
+
+/**
+ * Belly this Gummi restores eaten in a dungeon: its own `belly` (the Rainbow
+ * Gummi's 30), else `GUMMI_DUNGEON_BELLY`.
+ */
+export function gummiDungeonBelly(effect: { belly?: number }): number {
+    return effect.belly ?? GUMMI_DUNGEON_BELLY;
+}
 
 /**
  * Does eating this item from the bag also fill the belly a little
@@ -893,7 +905,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'huge_apple', name: 'Huge Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 10 }, shopWeight: 0, floorLoot: true, lootWeight: 1, stackable: true }),
         def({ id: 'golden_apple', name: 'Golden Apple', category: 'food', texture: 'Apple_Gold.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 50 }, shopWeight: 0, stackable: true }),
         def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
-        def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
+        def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'iq-gain', allTypes: true, belly: 30 }, shopWeight: 1, stackable: true }),
         // Crafting v2 (doc 53 §15). The order asked for a belly fill AND a
         // heal on each; an item has one effect, so each keeps its main one
         // (the Meal Box its belly, the Berry Snack its heal). Neither drops
@@ -929,8 +941,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // The catalogue pass (2026-09-20). The seed shelf is where PMD keeps
         // its verbs, so this is where the new EFFECTS live rather than new
         // numbers: two stage-movers, a speed-up and two permanent rewards.
-        // They wear the dump's unused `Herb_*` sprites, which are seed-sized
-        // and were sitting on the CDN unclaimed.
+        // They wear the dump's seed sprite, the Reviver Seed's shape (owner
+        // 2026-12-09: a seed must look like a seed). They wore its `Herb_*`
+        // sprites before, which are leaves, PMDO's White, Mental and Power
+        // Herb. The seed comes in seven colors and every one was already
+        // worn, so each of these shares one until its own recolor lands
+        // (`docs/art/orders/2026-12-04-berry-seed-icons.md`, rows 11 to 15):
+        // the herb's own color where the seed has it (Totter red, Quick
+        // green, Life blue), PMDO's own dark-blue seed for the Vile, and red
+        // for the Violent, whose yellow herb would have made it the Reviver
+        // Seed's exact picture.
         //
         // Totter Seed: the Totter Orb's single target, and the cheap answer
         // to one dangerous foe rather than to a room. Thrown, it confuses
@@ -950,23 +970,23 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Heal Seeds they sit beside.
         def({ id: 'blinker_seed', name: 'Blinker Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'blinker' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'eyedrop_seed', name: 'Eyedrop Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'cure-status', statuses: ['blinker'] }, throwable: { applyEffectOnHit: true }, shopWeight: 4, floorLoot: true, stackable: true }),
-        def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Herb_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         // Violent Seed: the eater's own Attack and Sp. Attack go up together,
         // so it helps a mixed attacker and a boss fight rather than a build.
-        def({ id: 'violent_seed', name: 'Violent Seed', category: 'seed', texture: 'Herb_Yellow.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: BALANCE.violentSeedStages }, shopWeight: 2, floorLoot: true, stackable: true }),
+        def({ id: 'violent_seed', name: 'Violent Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: BALANCE.violentSeedStages }, shopWeight: 2, floorLoot: true, stackable: true }),
         // Vile Seed: the mirror image, thrown. Both defences of whoever it
         // hits drop for the floor — the answer to a wall you cannot dent.
-        def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Herb_White.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
+        def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
         // Quick Seed: one member moves at double speed for
         // `BALANCE.travelSpeedBoostTurns` turns (timed, like every item
         // speed-up, `travel-speed.ts`) — the All-Mach Orb's effect for two
         // thirds of the price, spent on one body instead of the team.
-        def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Herb_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Seed_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
         // Life Seed: the only permanent max-HP gain in the game. Deliberately
         // NOT throwable — a permanent reward should be a choice about who
         // eats it, made in the bag, not a thing that lands on whoever is
         // standing in the way.
-        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Herb_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
+        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
         // Golden Seed: the Joy Seed's rare big brother — five levels at once,
         // and the deepest-floor find in the pool.
         def({ id: 'golden_seed', name: 'Golden Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 5000, sellPrice: 1200, effect: { kind: 'level-change', delta: BALANCE.goldenSeedLevels }, shopWeight: 1, floorLoot: true, stackable: true }),
@@ -1532,9 +1552,12 @@ function describeItemEffect(effect: ItemEffect): string {
         case 'iq-gain':
             // Fed at base (the team menu) or eaten in a dungeon, the IQ is the
             // same (`SaveService.applyGummiIq`); only the dungeon fills belly.
-            return effect.flat
-                ? `Raises the eater's IQ by ${effect.flat}. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`
-                : `A ${effect.gummiType}-type Gummi: raises the eater's IQ, most for a ${effect.gummiType}-type eater. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`;
+            {
+                const belly = `Eaten in a dungeon, it also restores ${gummiDungeonBelly(effect)} belly.`;
+                if (effect.flat) return `Raises the eater's IQ by ${effect.flat}. ${belly}`;
+                if (effect.allTypes) return `A Gummi of every type: raises the eater's IQ as much as a Gummi of its own type does. ${belly}`;
+                return `A ${effect.gummiType}-type Gummi: raises the eater's IQ, most for a ${effect.gummiType}-type eater. ${belly}`;
+            }
         case 'cleanse-sticky':
             return 'Frees every sticky item in the bag and on the team.';
         case 'held':
