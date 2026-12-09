@@ -6,7 +6,9 @@ import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type Sent
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, SaveNotWrittenError } from '../database/save-database-closed';
+import { SaveDatabaseOpenError } from '../database/open-save-database';
+import { SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
 import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { AppUpdateService } from '../app-update/app-update.service';
@@ -258,6 +260,66 @@ describe('CrashReportService (pmd-online)', () => {
             build: 'dev',
             visibility: 'visible',
         });
+    });
+
+    it('a call site\'s own capture of a write the closed save refused is the closed save, not an error (PMD-ONLINE-45)', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        const closed = TestBed.inject(SaveDatabaseClosedService);
+        closed.markReopening();
+        closed.markClosed();
+
+        // What `tutorial-skip/recovery` and `district/road-out` send from
+        // their own catch: the refusal the storage guard gives every write.
+        reports.captureException(new SaveNotWrittenError(), { tags: { where: 'tutorial-skip/recovery' } });
+        reports.captureException(new SaveNotWrittenError(), { tags: { where: 'district/road-out' } });
+        await flush();
+        expect(sentry.captureException).not.toHaveBeenCalled();
+
+        // Anything else from the same call site is still a fault.
+        reports.captureException(new TypeError('x is undefined'), { tags: { where: 'tutorial-skip/recovery' } });
+        await flush();
+        expect(sentry.captureException).toHaveBeenCalledOnce();
+    });
+
+    it('a failed open is reported by the open, whatever its cause says', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        const source = Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
+        const failure = new SaveDatabaseOpenError('DatabaseClosedError', null, source.message, source);
+        expect(failure.cause).toBe(source);
+
+        reports.captureException(failure, { tags: { 'save_db.code': failure.code } });
+        await flush();
+        expect(sentry.captureException).toHaveBeenCalledWith(failure, expect.anything());
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+    });
+
+    it('a write the full storage refused is one degradation a page, not an error (PMD-ONLINE-9R)', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const message = vi.spyOn(reports, 'captureMessage');
+        // Dexie's BulkError over the browser's refusal, as a bulkPut rejects with it.
+        const quota = Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' });
+        const bulk = Object.assign(new Error('Table.bulkPut(): 1 of 1 operations failed'), { name: 'BulkError', failures: [quota] });
+
+        reports.reportRejection('save/roster')(bulk);
+        reports.reportRejection('save/profile')(quota);
+        reports.captureException(quota, { tags: { where: 'tutorial-skip/recovery' } });
+
+        expect(message).toHaveBeenCalledOnce();
+        expect(message).toHaveBeenCalledWith(SAVE_QUOTA_REPORT.message, {
+            tags: { at: 'save/roster', where: SAVE_QUOTA_REPORT.where },
+            fingerprint: [SAVE_QUOTA_REPORT.where, SAVE_QUOTA_REPORT.message],
+            level: 'warning',
+        });
+        // Not the closed save: the next write may well fit.
+        expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
     });
 
     /** What Chrome rejects with when the player clears the site's data (PMD-ONLINE-14). */
