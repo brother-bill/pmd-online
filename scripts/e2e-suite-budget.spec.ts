@@ -251,6 +251,8 @@ async function runReporter(budgetMin: string, drive: (r: SuiteBudgetReporter, ou
     process.env['PMD_E2E_BUDGET_MIN'] = budgetMin;
     process.env['GITHUB_STEP_SUMMARY'] = summary;
     process.env['PLAYWRIGHT_HTML_OUTPUT_DIR'] = report;
+    // The host sampler has its own spec (e2e-host-pressure.spec.ts).
+    process.env['PMD_E2E_HOST_SAMPLE_SEC'] = '0';
     const out: string[] = [];
     const write = mock.method(process.stdout, 'write', (chunk: string) => { out.push(chunk); return true; });
     mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });

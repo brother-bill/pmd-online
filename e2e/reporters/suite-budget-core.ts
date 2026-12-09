@@ -9,6 +9,7 @@
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { hostPressureMarkdown, type HostPressureRecord, type WindowPressure } from './host-pressure-core';
 
 /** Overridden by `PMD_E2E_BUDGET_MIN`; see `budgetMinutes`. */
 export const DEFAULT_BUDGET_MINUTES = 20;
@@ -79,6 +80,16 @@ export interface TestTiming {
      * `durationMs`; this is where it went. Absent when there was none.
      */
     bootMs?: number;
+    /**
+     * The last attempt ran out of time (`timedOut`, or an expect, wait or
+     * locator timeout) rather than failing an assertion. Absent otherwise.
+     */
+    timedOut?: true;
+    /**
+     * The host's CPU and memory pressure over that attempt's window, from
+     * the samples in `host`. Only on a test that timed out.
+     */
+    pressure?: WindowPressure;
 }
 
 /** A test the run reached `onEnd` without a result for. */
@@ -119,6 +130,12 @@ export interface SuiteTimings {
      * Empty unless the run was stopped early (the whole-run timeout, Ctrl-C).
      */
     notRun: UnfinishedTest[];
+    /**
+     * The host's pressure, sampled through the run (`host-pressure-core.ts`):
+     * the whole run, the passed and the timed-out tests' medians, and every
+     * sample. Absent when sampling was off (`PMD_E2E_HOST_SAMPLE_SEC=0`).
+     */
+    host?: HostPressureRecord;
 }
 
 /**
@@ -229,8 +246,9 @@ export function suiteTimings(input: {
     globalTimeoutMs?: number;
     tests: readonly TestTiming[];
     notRun?: readonly UnfinishedTest[];
+    host?: HostPressureRecord;
 }): SuiteTimings {
-    return {
+    const timings: SuiteTimings = {
         budgetMs: input.budgetMs,
         totalMs: input.totalMs,
         setupMs: input.setupMs,
@@ -241,6 +259,8 @@ export function suiteTimings(input: {
         files: rankFiles(input.tests),
         notRun: [...(input.notRun ?? [])].sort((a, b) => a.file.localeCompare(b.file) || a.title.localeCompare(b.title)),
     };
+    if (input.host) timings.host = input.host;
+    return timings;
 }
 
 /** A table cell: a pipe would split it, a newline would end the row. */
@@ -319,6 +339,7 @@ export function summaryMarkdown(timings: SuiteTimings): string {
             `| ${i + 1} | ${cell(f.file)} | ${f.tests} | ${formatDuration(f.durationMs)} |`),
         '',
         ...notRun,
+        ...(timings.host ? [hostPressureMarkdown(timings.host, timings.tests.filter(t => t.timedOut)), ''] : []),
         `Every test is in \`${TIMINGS_FILE}\` inside the playwright-report artifact.`,
         '',
     ];

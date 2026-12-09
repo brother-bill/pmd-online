@@ -283,17 +283,24 @@ async function expectClosedSave(page: Page, sent: () => string[]): Promise<strin
     return write;
 }
 
-/** Reload from `dialog`: a fresh save opens and the game starts on it, with nothing more reported. */
+/**
+ * Reload from `dialog`: a fresh save opens and the game starts on it, with
+ * nothing more reported. The boot is a whole page boot, so like
+ * `loadWithClear`'s its waits are bounded by the slow test's timeout, not
+ * 60s each: under PMD_E2E_CPU_THROTTLE=6 the armed boot to the open alone
+ * took 55s on the fleet box (2026-12-08), and the Reload's boot then ran
+ * out a 60s wait with the dialog and the report already right.
+ */
 async function expectReloadToFreshSave(page: Page, dialog: Locator, sent: () => string[]): Promise<void> {
     await Promise.all([page.waitForEvent('load'), dialog.getByRole('button', { name: 'Reload' }).click()]);
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 0 });
     const fresh = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
         return { quizCompleted: await api.isQuizCompleted(), roster: (await api.getRoster()).length };
     });
     expect(fresh).toEqual({ quizCompleted: false, roster: 0 });
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'MainMenuScene', undefined, {
-        timeout: 60_000,
+        timeout: 0,
     });
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     // Still exactly the one report: nothing raw arrived late.
