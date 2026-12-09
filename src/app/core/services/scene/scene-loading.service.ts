@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { CONNECTION_HEALTH } from './connection-health';
@@ -33,7 +33,11 @@ export interface LoadingCurtain {
     indicator: boolean;
     /** Past `slowAfterMs`: say the connection is slow. */
     slow: boolean;
-    /** The scene failed to build: offer Retry. (The time limit lifts the curtain instead.) */
+    /**
+     * The scene failed to build, or Phaser's loop stopped: offer the way
+     * out. (The time limit lifts the curtain instead, unless the opener
+     * asked it to stall: `BeginLoading.onExpire`.)
+     */
     stalled: boolean;
     /** 0..1 when the scene's loader can say, null when it cannot. */
     progress: number | null;
@@ -41,10 +45,26 @@ export interface LoadingCurtain {
     canRetry: boolean;
     /** The way out is on offer (back to the main menu). */
     canExit: boolean;
+    /** What the way out's button says; null for the default (`story.loading.exit`, "Main menu"). */
+    exitLabel: LoadingText | null;
+    /**
+     * Phaser's game loop has stopped (`loopStopped`): nothing behind the
+     * card can arrive, retry or leave, so the card offers Reload instead.
+     */
+    canReload: boolean;
 }
 
 /** The line under the title, once there is one (`story.loading.status.*`). */
-export type LoadingStatus = 'loading' | 'slow' | 'offline' | 'stalled';
+export type LoadingStatus = 'loading' | 'slow' | 'offline' | 'stalled' | 'stopped';
+
+/** What the time limit does to a curtain over a scene that has begun `create` (`BeginLoading.onExpire`). */
+export type LoadingExpiry = 'reveal' | 'stall';
+
+/** How the card's Reload leaves the page; specs pass their own. */
+export const SCENE_LOADING_RELOAD = new InjectionToken<() => void>('SCENE_LOADING_RELOAD', {
+    providedIn: 'root',
+    factory: () => () => window.location.reload(),
+});
 
 export interface BeginLoading {
     title?: LoadingTitle | null;
@@ -58,6 +78,23 @@ export interface BeginLoading {
     retry?: (() => void) | null;
     /** Give up on the target and go somewhere that works (the main menu). */
     exit?: () => void;
+    /**
+     * What the way out's button says, when `exit` goes somewhere other than
+     * the main menu (a dungeon run given up goes back to town). Kept across
+     * a same-target `begin`, like `exit`.
+     */
+    exitLabel?: LoadingText;
+    /**
+     * What the time limit does once the target has begun `create`.
+     * `'reveal'` (the default) lifts the curtain off the live scene, the
+     * revert of #1172. `'stall'` stalls the card instead, for a scene that
+     * keeps its own picture dark until it is ready (the dungeon's camera
+     * stays at alpha 0 until its floor is built), where lifting onto a hung
+     * build is a black screen for good. A stall needs a way out to offer:
+     * with neither Retry nor the way out, the limit still lifts the card.
+     * Kept across a same-target `begin` unless given again.
+     */
+    onExpire?: LoadingExpiry;
     /** The least time the title stays up (a dungeon floor's card); loading counts toward it. */
     holdMs?: number;
     /**
@@ -77,8 +114,9 @@ export interface BeginLoading {
  * - **Never a dead screen.** Past `indicatorAfterMs` the card grows a progress
  *   line, past `slowAfterMs` (or with the connection already reported slow
  *   or offline) it says why, and at `timeLimitMs` it comes up whatever
- *   happened, the way the boot's caps move on. A build that throws offers
- *   Try again and Main menu instead.
+ *   happened, the way the boot's caps move on (or stalls, for an opener
+ *   that asked: `onExpire`). A build that throws offers Try again and the
+ *   way out instead, and a Phaser loop that stopped offers Reload.
  * - **Never in the way.** The curtain takes no pointer input (only its stall
  *   buttons do), so a scene that is ready under it is never blocked.
  * - **One visit at a time.** Every `begin` bumps `visit`; an `arrive`, a
@@ -92,6 +130,7 @@ export interface BeginLoading {
 @Injectable({ providedIn: 'root' })
 export class SceneLoadingService {
     private readonly health = inject(CONNECTION_HEALTH);
+    private readonly reloadPage = inject(SCENE_LOADING_RELOAD);
 
     private readonly state = signal<LoadingCurtain | null>(null);
     readonly curtain = this.state.asReadonly();
@@ -100,7 +139,7 @@ export class SceneLoadingService {
     readonly status = computed<LoadingStatus | null>(() => {
         const curtain = this.state();
         if (!curtain || curtain.revealing) return null;
-        if (curtain.stalled) return 'stalled';
+        if (curtain.stalled) return curtain.canReload ? 'stopped' : 'stalled';
         const health = this.health();
         if (health === 'offline') return 'offline';
         if (!curtain.indicator) return null;
@@ -115,6 +154,9 @@ export class SceneLoadingService {
     private holdMs = 0;
     private retryFn?: () => void;
     private exitFn?: () => void;
+    private onExpire: LoadingExpiry = 'reveal';
+    /** Phaser's loop stopped (`loopStopped`) and has not stepped since. */
+    private loopHalted = false;
     private timers: ReturnType<typeof setTimeout>[] = [];
     private cancelWait?: () => void;
     private loaded = 0;
@@ -141,11 +183,13 @@ export class SceneLoadingService {
                 title: options.title ?? current.title,
                 canRetry: options.retry === null ? false : current.canRetry || !!options.retry,
                 canExit: current.canExit || !!options.exit,
+                exitLabel: options.exitLabel ?? current.exitLabel,
             });
             if (options.retry) this.retryFn = options.retry;
             else if (options.retry === null) this.retryFn = undefined;
             if (options.exit) this.exitFn = options.exit;
             if (options.holdMs !== undefined) this.holdMs = options.holdMs;
+            if (options.onExpire) this.onExpire = options.onExpire;
             return current.visit;
         }
         this.reset();
@@ -154,6 +198,7 @@ export class SceneLoadingService {
         this.holdMs = options.holdMs ?? 0;
         this.retryFn = options.retry ?? undefined;
         this.exitFn = options.exit;
+        this.onExpire = options.onExpire ?? 'reveal';
         this.loaded = 0;
         this.queued = 0;
         const reduced = prefersReducedMotion();
@@ -170,9 +215,14 @@ export class SceneLoadingService {
             progress: null,
             canRetry: !!options.retry,
             canExit: !!options.exit,
+            exitLabel: options.exitLabel ?? null,
+            canReload: false,
         });
         this.log.push({ visit, target, outcome: 'pending' });
-        this.armTimers(visit);
+        // A loop that has already stopped will never build the target:
+        // offer Reload at once rather than a card that waits for nothing.
+        if (this.loopHalted) this.stallOnStoppedLoop(visit);
+        else this.armTimers(visit);
         return visit;
     }
 
@@ -311,7 +361,14 @@ export class SceneLoadingService {
         const current = this.state();
         const retry = this.retryFn;
         if (!current || !retry) return;
-        this.begin(current.target, { title: current.title, retry, exit: this.exitFn, holdMs: this.holdMs });
+        this.begin(current.target, {
+            title: current.title,
+            retry,
+            exit: this.exitFn,
+            exitLabel: current.exitLabel ?? undefined,
+            holdMs: this.holdMs,
+            onExpire: this.onExpire,
+        });
         retry();
     }
 
@@ -321,6 +378,36 @@ export class SceneLoadingService {
         if (!this.state() || !exit) return;
         this.clear();
         exit();
+    }
+
+    /** Reload from the card: the one way out once Phaser's loop has stopped. */
+    reload(): void {
+        if (!this.state()?.canReload) return;
+        this.reloadPage();
+    }
+
+    /**
+     * Phaser's game loop has stopped stepping (the shell's watchdog,
+     * `game-loop-watch.ts`): a throw inside Phaser's frame step ends its
+     * requestAnimationFrame chain for good. Nothing behind the card can
+     * arrive, and Retry and the way out are scene handoffs that need the
+     * loop too, so a curtain down now, or put down later, stalls with
+     * Reload. A curtain already lifting is left to finish: its fade is CSS.
+     */
+    loopStopped(): void {
+        this.loopHalted = true;
+        const current = this.state();
+        if (current && !current.revealing) this.stallOnStoppedLoop(current.visit);
+    }
+
+    /**
+     * The loop stepped again after `loopStopped` (it never does after a
+     * throw, but a debugger pause looks the same): later curtains load as
+     * usual. A card already offering Reload keeps it, which is always a
+     * safe way out.
+     */
+    loopResumed(): void {
+        this.loopHalted = false;
     }
 
     /**
@@ -410,22 +497,38 @@ export class SceneLoadingService {
     }
 
     /**
-     * The time limit. The curtain ALWAYS comes up here (the revert of #1172:
-     * a scene that does long work inside its create, the Colosseum playing a
-     * resumed bout, held it down for good). A scene that has begun `create`
-     * is live and owns the screen from now on, whatever it is doing; a
-     * handoff that never landed leaves the player where they were, and a
-     * door's pending handoff sees its visit gone and does not fire.
+     * The time limit. By default the curtain comes up here (the revert of
+     * #1172: a scene that does long work inside its create, the Colosseum
+     * playing a resumed bout, held it down for good). A scene that has begun
+     * `create` is live and owns the screen from now on, whatever it is
+     * doing; a handoff that never landed leaves the player where they were,
+     * and a door's pending handoff sees its visit gone and does not fire.
+     *
+     * An opener that asked for `onExpire: 'stall'` gets the stalled card
+     * over its created scene instead, when it has a way out to offer: its
+     * own picture is dark until it is ready, so a lift would show black.
      */
     private expire(visit: number): void {
         const current = this.state();
         if (current?.visit !== visit || current.revealing) return;
-        if (this.createdVisit === visit) {
+        if (this.createdVisit !== visit) {
+            this.clear();
+        } else if (this.onExpire === 'stall' && (current.canRetry || current.canExit)) {
+            this.stall(visit);
+        } else {
             this.holdMs = 0;
             void this.arrive(current.target);
-        } else {
-            this.clear();
         }
+    }
+
+    /** Stall `visit` for good with Reload: no timer may lift it onto a loop that draws nothing. */
+    private stallOnStoppedLoop(visit: number): void {
+        const current = this.state();
+        if (current?.visit !== visit || current.revealing) return;
+        this.clearTimers();
+        this.revealHolds = this.revealHolds.filter(hold => hold.visit !== visit);
+        this.write({ ...current, canReload: true });
+        this.stall(visit);
     }
 
     private stall(visit: number): void {
@@ -433,7 +536,8 @@ export class SceneLoadingService {
         if (current?.visit !== visit || current.revealing) return;
         // The time limit stays armed: a failed build offers Try again and
         // Main menu, and if the player takes neither the curtain still comes
-        // up at the limit (`expire`). Every exit clears.
+        // up at the limit (`expire`), or stays stalled under `onExpire:
+        // 'stall'`. Every exit clears.
         this.write({ ...current, indicator: true, slow: true, stalled: true });
         this.mark(visit, 'stalled');
     }

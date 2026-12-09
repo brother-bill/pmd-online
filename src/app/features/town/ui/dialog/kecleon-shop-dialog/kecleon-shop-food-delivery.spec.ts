@@ -12,7 +12,6 @@ import { DailyCycleService } from '../../../../../core/services/daily-cycle/dail
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock, foodRestockStock } from '../../../../../shared/config/shops/shop.config';
-import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { FoodRestockRecord } from '../../../../../shared/lib/records/food-restock';
 
 /**
@@ -22,10 +21,18 @@ import type { FoodRestockRecord } from '../../../../../shared/lib/records/food-r
  * a ware on both shelves is one cell, and the rest of the delivery sits
  * after the roll. Driven through the REAL dialog on a save whose town
  * records outlive one opening.
+ *
+ * The counter has no daily Apple since 2026-12-09 (owner, food supply
+ * audit), so the day is one whose ROLL lists Apples and not an Elixir: the
+ * first such day of 2026-12, found from the shipped roll rather than pinned.
  */
 describe('KecleonShopDialogComponent — the delivery after a clear', () => {
-    const DAY = '2026-12-04';
+    const DAY = Array.from({ length: 31 }, (_, d) => `2026-12-${String(d + 1).padStart(2, '0')}`).find(day => {
+        const keys = dailyShopStock(day, 0, 'items', 0).map(row => row.itemKey);
+        return keys.includes('apple_red') && !keys.includes('elixir');
+    })!;
     const dayStock = dailyShopStock(DAY, 0, 'items', 0);
+    const dayApples = dayStock.find(row => row.itemKey === 'apple_red')?.qty ?? 0;
     const onShelf = new Set(dayStock.map(row => row.itemKey));
     const delivery = foodRestockStock();
     const offShelf = delivery.filter(row => !onShelf.has(row.itemKey));
@@ -121,6 +128,8 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
     }
 
     it('is the delivery the owner set, the Apple on the day shelf and the Elixir off it', () => {
+        expect(DAY).toBeDefined();
+        expect(dayApples).toBeGreaterThan(0);
         expect(delivery.map(row => [row.itemKey, row.qty])).toEqual([
             ['apple_red', 2],
             ['oran_berry', 2],
@@ -134,7 +143,7 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         const el = await open();
         expect(labels(el).length).toBe(dayStock.length);
         expect(labels(el).some(label => label.includes('story.shop.food.row'))).toBe(false);
-        expect(labelFor(el, 'apple_red')).toContain(`"count":${BALANCE.greenCounterStapleQty}`);
+        expect(labelFor(el, 'apple_red')).toContain(`"count":${dayApples}`);
         expect(notice(el)).not.toContain('story.shop.food');
     });
 
@@ -186,13 +195,13 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         expect(dearer).toBeGreaterThan(list);
         expect(labelFor(el, 'apple_red')).not.toContain('story.shop.food.markup');
 
-        for (let i = 0; i < BALANCE.greenCounterStapleQty; i++) await buy(el, 'apple_red');
-        expect(save.money).toBe(10_000 - list * BALANCE.greenCounterStapleQty);
+        for (let i = 0; i < dayApples; i++) await buy(el, 'apple_red');
+        expect(save.money).toBe(10_000 - list * dayApples);
         expect(save.town.shopRefreshes!.food!.sold).toEqual({});
         expect(labelFor(el, 'apple_red')).toContain('story.shop.food.markup');
 
         await buy(el, 'apple_red');
-        expect(save.money).toBe(10_000 - list * BALANCE.greenCounterStapleQty - dearer);
+        expect(save.money).toBe(10_000 - list * dayApples - dearer);
         expect(save.town.shopRefreshes!.food!.sold).toEqual({ apple_red: 1 });
     });
 
@@ -205,7 +214,7 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         expect(notice(el)).toContain('story.shop.food.deliveredMarkup');
         expect(notice(el)).toContain('"percent":50');
 
-        deliver(RUN, { ofDay: 3, day: '2026-12-03', told: true });
+        deliver(RUN, { ofDay: 3, day: '2026-11-30', told: true });
         el = await open();
         expect(labelFor(el, 'elixir')).toContain(`"price":${elixir}`);
         expect(labelFor(el, 'elixir')).not.toContain('story.shop.food.markup');

@@ -677,14 +677,16 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(line).not.toMatch(/poison or sleep/);
     });
 
-    it('reads the Gummi belly and IQ from the registry, and names the Gummi that is only food', () => {
-        expect(BELLY_GUMMIS.map(item => item.id)).toEqual(['rainbow_gummi']);
+    it('reads the Gummi belly and IQ from the registry; every Gummi raises IQ, the Rainbow Gummi too (Discord 2026-12-08)', () => {
+        expect(BELLY_GUMMIS).toEqual([]);
         const food = section('items').topics.find(t => t.title === 'Food, berries and drinks')!.paragraphs!.join(' ');
-        expect(food).toContain('except the Rainbow Gummi, which only fills the Belly');
+        expect(food).toContain('Gummis raise IQ (see Recruitment & IQ).');
+        expect(food).not.toContain('Rainbow Gummi');
         const iq = section('recruitment').topics.find(t => t.title === 'Gummis and IQ')!.paragraphs!.join(' ');
         expect(iq).toContain(`restores ${GUMMI_DUNGEON_BELLY} Belly`);
         const flat = (id: string) => { const e = getItemDef(id)!.effect; return e.kind === 'iq-gain' ? e.flat : undefined; };
         expect(iq).toContain(`A Wonder Gummi gives +${flat('wonder_gummi')} and Nectar +${flat('nectar')}`);
+        expect(iq).toContain('A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores 30 Belly.');
     });
 
     it('quotes the engine’s Fast Friend bonus and the boss roll’s own terms (odds-claims: no level band or Fast Friend on a boss)', () => {
