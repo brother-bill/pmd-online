@@ -27,8 +27,10 @@ import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
 import {
+    HUD_BAR_BLOCK_SIZE_VAR,
     HUD_BAR_INLINE_START_VAR,
     HUD_PARTY_BLOCK_END_VAR,
+    hudBarBlockSize,
     hudBarInlineStart,
     hudPartyBlockEnd,
 } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
@@ -717,17 +719,24 @@ export class DungeonHudOverlayComponent {
      */
     /**
      * Where the bar starts, for the floor's log in the dock's start corner
-     * (HUD_BAR_INLINE_START_VAR): it grows up to the bar. Written on the
-     * canvas box the dock publishes its own reaches on, and removed while
-     * the bar is not on screen.
+     * (HUD_BAR_INLINE_START_VAR): it grows up to the bar. With it, how far
+     * the bar reaches up (HUD_BAR_BLOCK_SIZE_VAR), which the dock's float
+     * lane (the quick mute's speaker) stands over. Written on the canvas box
+     * the dock publishes its own reaches on, and removed while the bar is
+     * not on screen.
      */
     private publishBarStart(bar: HTMLElement | null): void {
         const box = this.host.closest<HTMLElement>('#game-container');
         if (!box) return;
         const panel = bar?.querySelector<HTMLElement>('.bottom-bar') ?? null;
-        const start = panel ? hudBarInlineStart(panel.getBoundingClientRect(), box.getBoundingClientRect()) : null;
+        const panelRect = panel?.getBoundingClientRect();
+        const boxRect = box.getBoundingClientRect();
+        const start = panelRect ? hudBarInlineStart(panelRect, boxRect) : null;
         if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
+        const reach = panelRect && start !== null ? hudBarBlockSize(panelRect, boxRect) : null;
+        if (reach === null) box.style.removeProperty(HUD_BAR_BLOCK_SIZE_VAR);
+        else box.style.setProperty(HUD_BAR_BLOCK_SIZE_VAR, `${reach}px`);
     }
 
     /**
