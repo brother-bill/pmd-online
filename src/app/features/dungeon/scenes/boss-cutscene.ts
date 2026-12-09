@@ -18,7 +18,7 @@ import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
-import { GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
+import { bossStoryRewardMoney, GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
 import type { BoundGuardianVoice, GuardianTemplateSlot } from '../config/guardian-voices.config';
 
 /** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
@@ -79,6 +79,11 @@ export interface BossCutsceneContext {
      */
     awardMoney(amount: number): void;
     /**
+     * The run's dungeon level (`DungeonRunService.dl()`): what the boss's
+     * story reward is sized by (`storyRewardMoney`).
+     */
+    dungeonLevel: number;
+    /**
      * Whether this save is still owed the boss's story reward: the first
      * clear is, every later clear is not (owner 2026-12-06). Absent (a
      * stand-in context) reads as owed; `awardMoney` is the gate either way.
@@ -91,18 +96,35 @@ export interface BossCutsceneContext {
     bossTile: GridPosition;
 }
 
+/** The Poké this boss's story reward is worth on this run (`bossStoryRewardMoney`). */
+export function storyRewardMoney(ctx: Pick<BossCutsceneContext, 'dungeonLevel'>, share = 1): number {
+    return bossStoryRewardMoney(ctx.dungeonLevel, share);
+}
+
+/**
+ * The params a reward line reads: `{{money}}`, the sum written the way the
+ * active language writes numbers (`<html lang>` follows the pack).
+ */
+export function storyMoneyParams(amount: number): { money: string } {
+    const lang = typeof document === 'undefined' ? '' : document.documentElement.lang;
+    return { money: amount.toLocaleString(lang || 'en') };
+}
+
 /**
  * Pay a boss's story reward if this save is still owed it, and say which:
- * true when it paid. A scene says its reward line on true and
- * `BOSS_REWARD_GIVEN_KEY` on false, one line for one line.
+ * the reward line's params (`{{money}}`) when it paid, null when it did not.
+ * A scene says its reward line with those params, and
+ * `BOSS_REWARD_GIVEN_KEY` on null, one line for one line. The sum is
+ * `storyRewardMoney` (`share` of it).
  */
 export function payStoryReward(
-    ctx: Pick<BossCutsceneContext, 'awardMoney' | 'storyRewardOwed'>,
-    amount: number,
-): boolean {
-    if (ctx.storyRewardOwed && !ctx.storyRewardOwed()) return false;
+    ctx: Pick<BossCutsceneContext, 'awardMoney' | 'storyRewardOwed' | 'dungeonLevel'>,
+    share = 1,
+): { money: string } | null {
+    if (ctx.storyRewardOwed && !ctx.storyRewardOwed()) return null;
+    const amount = storyRewardMoney(ctx, share);
     ctx.awardMoney(amount);
-    return true;
+    return storyMoneyParams(amount);
 }
 
 /**
@@ -357,8 +379,10 @@ export async function playBossOutro(
     let picks: StoryTextResult = preSavings;
     let take = true;
     if (choiceId) {
+        // The offer names the sum the chest would pay (`storyRewardMoney`).
+        const offer = script.with(storyMoneyParams(storyRewardMoney(ctx)));
         picks = await ctx.say([
-            script.choice(choiceId, 'story.act1.bidoof.savings', ['take', 'refuse']),
+            offer.choice(choiceId, 'story.act1.bidoof.savings', ['take', 'refuse']),
         ]);
         take = picks[choiceId] !== 'refuse';
     }
@@ -375,14 +399,14 @@ export async function playBossOutro(
         // the same one line so a party's dialogue stays in step.
         await player.cinematicWalkTo(ctx.bossTile.x, ctx.bossTile.y + 1, 72);
         await director.wait(300);
-        const paid = payStoryReward(ctx, 1000);
+        const paid = payStoryReward(ctx);
         if (paid) void sfx.play('DUN_Money');
         chest?.destroy();
 
         await ctx.say([
             { text: script.t(line('chest.1'), bossName) },
             paid
-                ? { text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), bossName)}` }
+                ? { text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), { ...bossName, ...paid })}` }
                 : { text: script.t(GUARDIAN_CHEST_EMPTY_KEY, bossName) },
             script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : line('chest.4'), undefined, bossName),
         ]);

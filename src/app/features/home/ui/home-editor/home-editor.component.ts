@@ -50,6 +50,7 @@ import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
  * The header's icons, ngx-ui's `lib-icon` names, as the piece toolbar's are
@@ -1250,7 +1251,7 @@ export class HomeEditorComponent {
      * to "hard to distinguish things": the room is 16px props.
      */
     protected readonly roomDescription = computed(() => {
-        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || undefined;
+        const lang = documentLocale(this.host.nativeElement.ownerDocument);
         const words = editorCursorWords(this.store, (key, params) => this.t(key, params), lang);
         return `${this.roomName()}, ${this.t('story.home.editor.slots', this.slotParams())}. ${words}`;
     });

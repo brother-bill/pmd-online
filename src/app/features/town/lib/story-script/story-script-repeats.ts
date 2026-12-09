@@ -57,7 +57,7 @@ export const ALLOWED_REPEATS: readonly AllowedRepeat[] = [
     {
         keys: ['story.keeper.reward.revisit', 'story.act1.mewtwo.reward.1'],
         reason:
-            "The reward chest's note, not dialogue: every Keeper revisit announces its 1,000 Poké the same way, and Mewtwo's first win uses the same words.",
+            "The reward chest's note, not dialogue: every Keeper revisit announces its Poké the same way, and Mewtwo's first win uses the same words.",
     },
     {
         keys: ['story.keeper.deoxys.forme.*'],

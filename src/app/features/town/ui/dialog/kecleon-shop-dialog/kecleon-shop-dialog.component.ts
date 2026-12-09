@@ -124,6 +124,7 @@ import type { ItemShelfDetail } from '../../../../../shared/components/item-icon
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 interface BagRow {
     itemId: string;
@@ -1240,7 +1241,7 @@ export class KecleonShopDialogComponent {
     protected readonly waresDay = computed<WaresDayLines | null>(() => {
         const stock = this.serverStock();
         if (!stock) return null;
-        return waresDayLines(stock, (key, params) => this.t(key, params), this.document.documentElement.lang);
+        return waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
     });
 
     /**
@@ -1376,7 +1377,7 @@ export class KecleonShopDialogComponent {
     private readonly shelvedStock = computed(() => {
         const stock = this.pricedStock();
         if (this.kind !== 'wares') return stock;
-        const lang = this.document.documentElement.lang || undefined;
+        const lang = documentLocale(this.document);
         return [...stock].sort(
             (a, b) =>
                 compareBySet(a.itemKey, b.itemKey) ||
@@ -1730,7 +1731,7 @@ export class KecleonShopDialogComponent {
         this.freshFactor.set(factor);
         this.freshStock.set(withSalesApplied(delivered, food.sold));
         if (food.told || delivered.length === 0) return;
-        const items = new Intl.ListFormat(this.document.documentElement.lang || undefined, {
+        const items = new Intl.ListFormat(documentLocale(this.document), {
             type: 'conjunction',
         }).format(delivered.map(row => this.rowName(row.itemKey)));
         this.notice.set(

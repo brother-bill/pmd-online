@@ -190,22 +190,24 @@ describe('partner move scoring', () => {
         for (const action of decisions(rattata, partnerRoom(rattata, [geodude]), 10)) {
             expect(action.type).not.toBe('attack');
         }
-        // The same kit on an ENEMY still fires the first move that reaches.
+        // The same kit on the tuned enemy picker (a boss's) still fires the
+        // first move that reaches. A wild Pokémon draws instead
+        // (wild-move-draw.spec.ts).
         const foeRattata = body('foe-1', { x: 1, y: 2 }, 'Rattata', kit, 'foe');
         const leader = body('player', { x: 5, y: 2 }, 'Geodude', ['Tackle'], 'leader');
-        const enemyRoom = room([leader, foeRattata]);
+        const enemyRoom = room([leader, foeRattata], { enemyMovePicker: 'tuned' });
         for (const action of decisions(foeRattata, enemyRoom, 10)) {
             expect(action).toEqual({ type: 'attack', direction: 'right', moveName: 'Flamethrower' });
         }
     });
 
-    it("leaves the enemies' picks unchanged for the same seed", () => {
-        // The enemy table: base power, ×1.5 super-effective, ×0.5 resisted,
-        // one weighted draw. Flamethrower 90 × 0.5, Water Gun 40 × 1.5.
+    it("leaves the tuned enemy picker's picks unchanged for the same seed", () => {
+        // The tuned table (a boss's): base power, ×1.5 super-effective, ×0.5
+        // resisted, one weighted draw. Flamethrower 90 × 0.5, Water Gun 40 × 1.5.
         const kit = ['Flamethrower', 'Water Gun'];
         const foe = body('foe-1', { x: 4, y: 2 }, 'Rattata', kit, 'foe');
         const leader = body('player', { x: 5, y: 2 }, 'Geodude', ['Tackle'], 'leader');
-        const context = room([leader, foe]);
+        const context = room([leader, foe], { enemyMovePicker: 'tuned' });
         const picked = new Set<string | undefined>();
         for (let seed = 1; seed <= 60; seed++) {
             seedGameplayRng(seed);

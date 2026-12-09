@@ -74,7 +74,8 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   Tab reaches the X after the footer.
  * - The d-pad and arrow walk skip it (`FOCUSABLE_SELECTOR` in
  *   `dialog.service.ts`): B and Escape already close, so a pad player never
- *   needs to stand on it. Tab, Shift+Tab and a pointer reach it.
+ *   needs to stand on it. Tab, Shift+Tab and a pointer reach it. The one
+ *   exception is `explicitClose` (below), where B closes nothing.
  * - It shows only under a `DialogRef`, with `closable` true and the
  *   dialog not opened with `disableClose`. A dialog that switches
  *   `disableClose` at runtime binds `[closable]` to the same state, because
@@ -82,6 +83,20 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   the restaurant's editor, the story box, which is advanced, never
  *   closed). The press re-checks `disableClose` anyway, because
  *   `DialogRef.close()` itself ignores it.
+ * - `explicitClose` is the dialog that must not close by accident but may
+ *   close on purpose (the Expeditions In Progress dialog, #6130): it is
+ *   opened with `disableClose`, so Escape, the pad's B and a backdrop click
+ *   do nothing (the CDK's and `DialogService`'s handling of `disableClose`,
+ *   untouched here), and the player leaves by one of its actions or the X.
+ *   With `explicitClose` and `closable` both true the X shows under a
+ *   `DialogRef` despite `disableClose`, a press calls `ref.close()`
+ *   (result `undefined`) despite it, and the X carries
+ *   `data-pmd-frame-close-walk`, which makes it a stop in the d-pad and
+ *   arrow walk, because a pad player must still reach Close. It keeps
+ *   `data-pmd-frame-close`, stays last in the DOM (so autofocus and the
+ *   focus trap are unchanged) and draws the global game ring like any
+ *   other control. With `explicitClose` false (the default) nothing here
+ *   differs.
  * - Its column is its own, so a title never runs under it, and the body
  *   (with its scrollbar) always starts below the header row. A dialog that
  *   titles itself in the body has a header row holding only the X; passing
@@ -383,6 +398,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 variant="ghost"
                 class="frame-close"
                 data-pmd-frame-close
+                [attr.data-pmd-frame-close-walk]="explicitClose() ? '' : null"
                 [attr.aria-label]="closeLabel()"
                 (click)="closeFromX()">
                 <svg class="frame-close-glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
@@ -1063,6 +1079,13 @@ export class PmdDialogFrameComponent {
      */
     readonly closable = input(true);
     /**
+     * The X closes even a dialog opened with `disableClose`, and is a stop
+     * in the pad's walk; Escape, B and the backdrop still do nothing. For a
+     * dialog the player leaves only by an action or the X (#6130). See
+     * "The X: the one Close".
+     */
+    readonly explicitClose = input(false);
+    /**
      * The projected footer has nothing to show right now (an empty live
      * region): draw no footer band, so the body gets its height. The
      * consumer keeps its footer element in place and collapses its own
@@ -1117,7 +1140,10 @@ export class PmdDialogFrameComponent {
      * as `{ close: vi.fn() }`.
      */
     protected readonly showClose = computed(
-        () => !!this.dialogRef && this.closable() && !this.dialogRef.config?.disableClose,
+        () =>
+            !!this.dialogRef &&
+            this.closable() &&
+            (this.explicitClose() || !this.dialogRef.config?.disableClose),
     );
 
     /** The X's name (`UI_TEXT`: the key itself where no pack is provided). */
@@ -1160,10 +1186,13 @@ export class PmdDialogFrameComponent {
         this.pinObserver.observe(row);
     }
 
-    /** `DialogRef.close()` ignores `disableClose`, so the X asks first. */
+    /**
+     * `DialogRef.close()` ignores `disableClose`, so the X asks first,
+     * unless the frame says the X is the explicit Close (`explicitClose`).
+     */
     protected closeFromX(): void {
         const ref = this.dialogRef;
-        if (!ref || ref.disableClose) return;
+        if (!ref || (ref.disableClose && !this.explicitClose())) return;
         ref.close();
     }
 

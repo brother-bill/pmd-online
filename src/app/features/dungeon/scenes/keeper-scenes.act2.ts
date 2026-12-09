@@ -47,7 +47,7 @@ const heroThinks = (key: string, emotion: 'Thinking' | 'Doubtful' = 'Thinking'):
 const cast = (id: string) => (key: string, emotion?: string): KeeperLine => ({ who: `cast:${id}`, key, emotion });
 
 /** The plain gift line on a revisit, as Act 1's. */
-const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+const REVISIT_REWARD = { key: 'story.keeper.reward.revisit' };
 
 /**
  * The legendaries' set pieces from the title film (owner R12,
@@ -164,7 +164,7 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
             leave: [k('story.keeper.ho-oh.first.ember.leave.1')],
         },
     },
-    reward: { money: 1000, key: 'story.keeper.ho-oh.first.reward' },
+    reward: { key: 'story.keeper.ho-oh.first.reward' },
     // Lugia's cameo (doc 68 §2.3): two Keepers who have not spoken in a
     // lifetime, and neither says anything. Told over the summit's view of the
     // sea, Lugia's own sprite gliding small and far below (art pass 2), over
@@ -214,7 +214,7 @@ export const CELEBI_FIRST: KeeperSceneSpec = {
         k('story.keeper.celebi.first.outro.4'),
         k('story.keeper.celebi.first.outro.5', 'Joyous'),
     ],
-    reward: { money: 1000, key: 'story.keeper.celebi.first.reward' },
+    reward: { key: 'story.keeper.celebi.first.reward' },
     after: [partner('story.keeper.celebi.first.after.1')],
 };
 
@@ -283,7 +283,7 @@ export const LATIAS_FIRST: KeeperSceneSpec = {
             ],
         },
     },
-    reward: { money: 1000, key: 'story.keeper.latias.first.reward' },
+    reward: { key: 'story.keeper.latias.first.reward' },
 };
 
 export const LATIAS_REVISIT: KeeperSceneSpec = {
@@ -378,7 +378,7 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
             ],
         },
     ],
-    reward: { money: 1000, key: 'story.keeper.latios.first.reward' },
+    reward: { key: 'story.keeper.latios.first.reward' },
     after: [
         {
             // Said to Chime, so only while Chime is there to hear it.
@@ -450,7 +450,7 @@ export const TEAM_RASCAL_CHASE: KeeperSceneSpec = {
             let: [partner('story.act2.rascal.chase.report.reply.let.1', 'Sad')],
         },
     },
-    reward: { money: 500, key: 'story.act2.rascal.chase.reward' },
+    reward: { key: 'story.act2.rascal.chase.reward', share: 0.5 },
 };
 
 // ─── Movement 3: Shore (doc 68 §2.5) ───
@@ -518,7 +518,7 @@ export const KYOGRE_FIRST: KeeperSceneSpec = {
             sand: [k('story.keeper.kyogre.first.side.sand.1', 'Surprised')],
         },
     },
-    reward: { money: 1000, key: 'story.keeper.kyogre.first.reward' },
+    reward: { key: 'story.keeper.kyogre.first.reward' },
     after: [
         {
             when: MET_GROUDON,
@@ -587,7 +587,7 @@ export const GROUDON_FIRST: KeeperSceneSpec = {
             sand: [k('story.keeper.groudon.first.side.sand.1', 'Surprised')],
         },
     },
-    reward: { money: 1000, key: 'story.keeper.groudon.first.reward' },
+    reward: { key: 'story.keeper.groudon.first.reward' },
     after: [
         {
             when: MET_KYOGRE,
@@ -668,7 +668,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
         narrator('story.keeper.rayquaza.first.outro.7'),
         k('story.keeper.rayquaza.first.outro.8'),
     ],
-    reward: { money: 1000, key: 'story.keeper.rayquaza.first.reward' },
+    reward: { key: 'story.keeper.rayquaza.first.reward' },
     after: [
         narrator('story.keeper.rayquaza.first.after.1'),
         {
@@ -777,7 +777,7 @@ export const UXIE_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k('story.keeper.uxie.first.challenge.1')],
     outro: [k('story.keeper.uxie.first.outro.1'), k('story.keeper.uxie.first.outro.2', 'Sad')],
-    reward: { money: 1000, key: 'story.keeper.uxie.first.reward' },
+    reward: { key: 'story.keeper.uxie.first.reward' },
     after: [narrator('story.keeper.uxie.first.after.1')],
 };
 
@@ -837,7 +837,7 @@ export const MESPRIT_FIRST: KeeperSceneSpec = {
             ],
         },
     },
-    reward: { money: 1000, key: 'story.keeper.mesprit.first.reward' },
+    reward: { key: 'story.keeper.mesprit.first.reward' },
     after: [narrator('story.keeper.mesprit.first.after.1')],
 };
 
@@ -879,7 +879,7 @@ export const AZELF_FIRST: KeeperSceneSpec = {
         k('story.keeper.azelf.first.outro.1c'),
         k('story.keeper.azelf.first.outro.2'),
     ],
-    reward: { money: 1000, key: 'story.keeper.azelf.first.reward' },
+    reward: { key: 'story.keeper.azelf.first.reward' },
     after: [narrator('story.keeper.azelf.first.after.1')],
 };
 
@@ -916,7 +916,7 @@ export const HO_OH_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${HO_W}.first.challenge.1`, 'Angry'), partner(`${HO_W}.first.challenge.2`, 'Surprised')],
     outro: [FIRE_LIT, k(`${HO_W}.first.outro.1`), k(`${HO_W}.first.outro.2`)],
-    reward: { money: 1000, key: `${HO_W}.first.reward` },
+    reward: { key: `${HO_W}.first.reward` },
 };
 
 export const HO_OH_WILD_REVISIT: KeeperSceneSpec = {
@@ -938,7 +938,7 @@ export const CELEBI_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${CE_W}.first.challenge.1`, 'Joyous')],
     outro: [k(`${CE_W}.first.outro.1`, 'Happy'), k(`${CE_W}.first.outro.2`)],
-    reward: { money: 1000, key: `${CE_W}.first.reward` },
+    reward: { key: `${CE_W}.first.reward` },
     after: [partner(`${CE_W}.first.after.1`)],
 };
 
@@ -962,7 +962,7 @@ export const LATIAS_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${LA_W}.first.challenge.1`, 'Determined')],
     outro: [k(`${LA_W}.first.outro.1`, 'Pain'), k(`${LA_W}.first.outro.2`, 'Worried')],
-    reward: { money: 1000, key: `${LA_W}.first.reward` },
+    reward: { key: `${LA_W}.first.reward` },
 };
 
 export const LATIAS_WILD_REVISIT: KeeperSceneSpec = {
@@ -985,7 +985,7 @@ export const LATIOS_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${LO_W}.first.challenge.1`, 'Determined')],
     outro: [k(`${LO_W}.first.outro.1`)],
-    reward: { money: 1000, key: `${LO_W}.first.reward` },
+    reward: { key: `${LO_W}.first.reward` },
     after: [partner(`${LO_W}.first.after.1`, 'Worried')],
 };
 
@@ -1010,7 +1010,7 @@ export const KYOGRE_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${KY_W}.first.challenge.1`, 'Determined'), SURGE],
     outro: [k(`${KY_W}.first.outro.1`)],
-    reward: { money: 1000, key: `${KY_W}.first.reward` },
+    reward: { key: `${KY_W}.first.reward` },
 };
 
 export const KYOGRE_WILD_REVISIT: KeeperSceneSpec = {
@@ -1034,7 +1034,7 @@ export const GROUDON_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${GR_W}.first.challenge.1`, 'Determined'), ROAR],
     outro: [k(`${GR_W}.first.outro.1`), k(`${GR_W}.first.outro.2`, 'Angry')],
-    reward: { money: 1000, key: `${GR_W}.first.reward` },
+    reward: { key: `${GR_W}.first.reward` },
 };
 
 export const GROUDON_WILD_REVISIT: KeeperSceneSpec = {
@@ -1058,7 +1058,7 @@ export const RAYQUAZA_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${RA_W}.first.challenge.1`, 'Determined'), STORM],
     outro: [k(`${RA_W}.first.outro.1`, 'Happy'), k(`${RA_W}.first.outro.2`)],
-    reward: { money: 1000, key: `${RA_W}.first.reward` },
+    reward: { key: `${RA_W}.first.reward` },
 };
 
 export const RAYQUAZA_WILD_REVISIT: KeeperSceneSpec = {
@@ -1082,7 +1082,7 @@ export const JIRACHI_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${JI_W}.first.challenge.1`, 'Joyous')],
     outro: [narrator(`${JI_W}.first.outro.1`)],
-    reward: { money: 1000, key: `${JI_W}.first.reward` },
+    reward: { key: `${JI_W}.first.reward` },
     after: [partner(`${JI_W}.first.after.1`)],
 };
 
@@ -1106,7 +1106,7 @@ export const UXIE_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${UX_W}.first.challenge.1`, 'Determined')],
     outro: [k(`${UX_W}.first.outro.1`)],
-    reward: { money: 1000, key: `${UX_W}.first.reward` },
+    reward: { key: `${UX_W}.first.reward` },
 };
 
 export const UXIE_WILD_REVISIT: KeeperSceneSpec = {
@@ -1129,7 +1129,7 @@ export const MESPRIT_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${ME_W}.first.challenge.1`, 'Joyous')],
     outro: [k(`${ME_W}.first.outro.1`, 'Pain'), k(`${ME_W}.first.outro.2`, 'Happy')],
-    reward: { money: 1000, key: `${ME_W}.first.reward` },
+    reward: { key: `${ME_W}.first.reward` },
 };
 
 export const MESPRIT_WILD_REVISIT: KeeperSceneSpec = {
@@ -1153,7 +1153,7 @@ export const AZELF_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${AZ_W}.first.challenge.1`, 'Determined')],
     outro: [k(`${AZ_W}.first.outro.1`, 'Happy')],
-    reward: { money: 1000, key: `${AZ_W}.first.reward` },
+    reward: { key: `${AZ_W}.first.reward` },
 };
 
 export const AZELF_WILD_REVISIT: KeeperSceneSpec = {
@@ -1197,7 +1197,7 @@ export const REGIROCK_FIRST: KeeperSceneSpec = {
         k('story.keeper.regirock.first.outro.1'),
         k('story.keeper.regirock.first.outro.2'),
     ],
-    reward: { money: 1000, key: 'story.keeper.regirock.first.reward' },
+    reward: { key: 'story.keeper.regirock.first.reward' },
     after: [partner('story.keeper.regirock.first.after.1')],
 };
 
@@ -1236,7 +1236,7 @@ export const REGICE_FIRST: KeeperSceneSpec = {
         k('story.keeper.regice.first.outro.1'),
         k('story.keeper.regice.first.outro.2'),
     ],
-    reward: { money: 1000, key: 'story.keeper.regice.first.reward' },
+    reward: { key: 'story.keeper.regice.first.reward' },
     after: [partner('story.keeper.regice.first.after.1')],
 };
 
@@ -1269,7 +1269,7 @@ export const REGISTEEL_FIRST: KeeperSceneSpec = {
         k('story.keeper.registeel.first.outro.1'),
         k('story.keeper.registeel.first.outro.2'),
     ],
-    reward: { money: 1000, key: 'story.keeper.registeel.first.reward' },
+    reward: { key: 'story.keeper.registeel.first.reward' },
     after: [partner('story.keeper.registeel.first.after.1', 'Happy')],
 };
 
@@ -1325,7 +1325,7 @@ export const DEOXYS_FIRST: KeeperSceneSpec = {
         k('story.keeper.deoxys.first.outro.2'),
     ],
     formeChanges: DEOXYS_FORME_CHANGES,
-    reward: { money: 1000, key: 'story.keeper.deoxys.first.reward' },
+    reward: { key: 'story.keeper.deoxys.first.reward' },
     after: [partner('story.keeper.deoxys.first.after.1'), partner('story.keeper.deoxys.first.after.2', 'Worried')],
 };
 

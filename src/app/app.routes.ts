@@ -29,4 +29,13 @@ export const appRoutes: Route[] = [
         // page has AppComponent do it (boot-splash.ts).
         data: { [OWNS_BOOT_SPLASH]: true },
     },
+    {
+        // Any other path is the game's front door. Mistyped and pasted links
+        // reach us ('/%20wiki', '/%E2%80%8B', a zero-width space), and with no
+        // route for them the router threw NG04002 into the crash reporter
+        // (2026-12-06) instead of opening anything. Query and fragment ride
+        // along, so '/oops?dev' still opens the Dev tools gate.
+        path: '**',
+        redirectTo: '',
+    },
 ];

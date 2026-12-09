@@ -941,8 +941,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // The catalogue pass (2026-09-20). The seed shelf is where PMD keeps
         // its verbs, so this is where the new EFFECTS live rather than new
         // numbers: two stage-movers, a speed-up and two permanent rewards.
-        // They wear the dump's unused `Herb_*` sprites, which are seed-sized
-        // and were sitting on the CDN unclaimed.
+        // They wear the dump's seed sprite, the Reviver Seed's shape (owner
+        // 2026-12-09: a seed must look like a seed). They wore its `Herb_*`
+        // sprites before, which are leaves, PMDO's White, Mental and Power
+        // Herb. The seed comes in seven colors and every one was already
+        // worn, so each of these shares one until its own recolor lands
+        // (`docs/art/orders/2026-12-04-berry-seed-icons.md`, rows 11 to 15):
+        // the herb's own color where the seed has it (Totter red, Quick
+        // green, Life blue), PMDO's own dark-blue seed for the Vile, and red
+        // for the Violent, whose yellow herb would have made it the Reviver
+        // Seed's exact picture.
         //
         // Totter Seed: the Totter Orb's single target, and the cheap answer
         // to one dangerous foe rather than to a room. Thrown, it confuses
@@ -962,23 +970,23 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Heal Seeds they sit beside.
         def({ id: 'blinker_seed', name: 'Blinker Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'blinker' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'eyedrop_seed', name: 'Eyedrop Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'cure-status', statuses: ['blinker'] }, throwable: { applyEffectOnHit: true }, shopWeight: 4, floorLoot: true, stackable: true }),
-        def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Herb_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'totter_seed', name: 'Totter Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'apply-status', status: 'confusion' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
         // Violent Seed: the eater's own Attack and Sp. Attack go up together,
         // so it helps a mixed attacker and a boss fight rather than a build.
-        def({ id: 'violent_seed', name: 'Violent Seed', category: 'seed', texture: 'Herb_Yellow.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: BALANCE.violentSeedStages }, shopWeight: 2, floorLoot: true, stackable: true }),
+        def({ id: 'violent_seed', name: 'Violent Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: BALANCE.violentSeedStages }, shopWeight: 2, floorLoot: true, stackable: true }),
         // Vile Seed: the mirror image, thrown. Both defences of whoever it
         // hits drop for the floor — the answer to a wall you cannot dent.
-        def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Herb_White.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
+        def({ id: 'vile_seed', name: 'Vile Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: -BALANCE.vileSeedStages }, throwable: { applyEffectOnHit: true }, shopWeight: 2, floorLoot: true, stackable: true }),
         // Quick Seed: one member moves at double speed for
         // `BALANCE.travelSpeedBoostTurns` turns (timed, like every item
         // speed-up, `travel-speed.ts`) — the All-Mach Orb's effect for two
         // thirds of the price, spent on one body instead of the team.
-        def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Herb_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'quick_seed', name: 'Quick Seed', category: 'seed', texture: 'Seed_Green.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'travel-speed' }, shopWeight: 3, floorLoot: true, stackable: true }),
         // Life Seed: the only permanent max-HP gain in the game. Deliberately
         // NOT throwable — a permanent reward should be a choice about who
         // eats it, made in the bag, not a thing that lands on whoever is
         // standing in the way.
-        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Herb_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
+        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
         // Golden Seed: the Joy Seed's rare big brother — five levels at once,
         // and the deepest-floor find in the pool.
         def({ id: 'golden_seed', name: 'Golden Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 5000, sellPrice: 1200, effect: { kind: 'level-change', delta: BALANCE.goldenSeedLevels }, shopWeight: 1, floorLoot: true, stackable: true }),

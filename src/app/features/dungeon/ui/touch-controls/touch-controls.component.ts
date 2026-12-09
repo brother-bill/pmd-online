@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, comput
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     canvasTouchesClaimed,
@@ -179,8 +180,14 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                 </div>
             </div>
 
-            <div #diamond class="diamond" data-screen-notice-avoid data-hud-obstacle>
-                @for (btn of faceButtons; track btn.index) {
+            <div
+                #diamond
+                class="diamond"
+                [class.xbox]="xboxFaces()"
+                data-screen-notice-avoid
+                data-hud-obstacle
+            >
+                @for (btn of faceButtons(); track btn.index) {
                     <button
                         type="button"
                         class="face"
@@ -291,14 +298,28 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             .face-x { border-color: rgba(110, 160, 235, 0.6); }
             .face-y { border-color: rgba(235, 210, 110, 0.6); }
 
-            /* Nintendo layout: A on the right, B on the bottom */
+            /*
+             * The face diamond follows Settings, Touch buttons layout
+             * (UiSettingsService.touchFaceLayout). Nintendo, the default:
+             * X top, Y left, A right, B bottom. Xbox: Y top, X left,
+             * B right, A bottom. Only the places move; every button keeps
+             * its letter, pad index and name, and the outer box is three
+             * face sizes square either way, so the band math is unchanged.
+             */
             .diamond {
                 display: grid;
                 grid-template-areas:
-                    '. y .'
-                    'x . a'
+                    '. x .'
+                    'y . a'
                     '. b .';
                 gap: 2px;
+            }
+
+            .diamond.xbox {
+                grid-template-areas:
+                    '. y .'
+                    'x . b'
+                    '. a .';
             }
 
             .stick-base {
@@ -594,13 +615,29 @@ export class TouchControlsComponent {
         start: this.trans.instant('touch_controls.start'),
     };
 
-    /** Xbox-style diamond: Y top, X left, B right, A bottom (matches HUD hints). */
-    protected readonly faceButtons = [
-        { index: LibGamepadButton.Y, key: 'y', label: 'Y', aria: this.trans.instant('touch_controls.y') },
-        { index: LibGamepadButton.X, key: 'x', label: 'X', aria: this.trans.instant('touch_controls.x') },
-        { index: LibGamepadButton.B, key: 'b', label: 'B', aria: this.trans.instant('touch_controls.b') },
-        { index: LibGamepadButton.A, key: 'a', label: 'A', aria: this.trans.instant('touch_controls.a') },
-    ] as const;
+    private readonly uiSettings = inject(UiSettingsService);
+    /** Settings, Touch buttons layout: Xbox places instead of Nintendo's. */
+    protected readonly xboxFaces = computed(() => this.uiSettings.touchFaceLayout() === 'xbox');
+
+    /**
+     * The four face buttons. Each is placed by its own grid area (its key),
+     * so the layout lives in the stylesheet: Nintendo by default (X top,
+     * Y left, A right, B bottom), Xbox when the setting says so (Y top,
+     * X left, B right, A bottom). A button's letter, pad index and name
+     * never change, so every prompt naming a letter stays true.
+     */
+    private readonly faces = {
+        a: { index: LibGamepadButton.A, key: 'a', label: 'A', aria: this.trans.instant('touch_controls.a') },
+        b: { index: LibGamepadButton.B, key: 'b', label: 'B', aria: this.trans.instant('touch_controls.b') },
+        x: { index: LibGamepadButton.X, key: 'x', label: 'X', aria: this.trans.instant('touch_controls.x') },
+        y: { index: LibGamepadButton.Y, key: 'y', label: 'Y', aria: this.trans.instant('touch_controls.y') },
+    } as const;
+
+    /** The buttons in the layout's reading order (top, left, right, bottom), which is the Tab order. */
+    protected readonly faceButtons = computed(() => {
+        const f = this.faces;
+        return this.xboxFaces() ? [f.y, f.x, f.b, f.a] : [f.x, f.y, f.a, f.b];
+    });
 
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly dialogs = inject(DialogService);
