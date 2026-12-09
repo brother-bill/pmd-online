@@ -1,4 +1,4 @@
-# 87. The guild redesign: a Pelipper Post Office, Ampharos's Guild, Sentry Duty, and player guilds
+# 87. The guild redesign: a Pelipper Post Office, the guild under the square, Sentry Duty, and player guilds
 
 _Provenance: **a design written by an automated job** (fleet job 8977,
 2026-12-09, ticket #6144), from a player's wiki comment and the owner's
@@ -10,10 +10,13 @@ the description or pawprint could be a nice call back"
 thinking of moving pelipper's office into that building and just having the
 guild camp setup elsewhere. Would need to find art for that though." The
 owner's decision on the ticket: "approved in principle, but BRAINSTORM FIRST,
-no implementation yet", with four directions to explore (§2 to §5). **Nothing
-here is built and nothing is decided.** The job's recommendations are marked
-**Rec.**; the calls are the owner's, in §8, and no build ticket is filed
-before the owner answers them. §9 lists the tickets that would follow._
+no implementation yet". **The owner answered the doc on 2026-12-09** (§0.1),
+and this revision (fleet job 8986, the same day) folds those answers in. The
+owner's words are marked **Owner**. The job's choices are marked **Behavior
+(decided)**: those are the recommendations the owner's answer did not
+change, and each build ticket in §9 says which ones it carries. One part,
+the guild entrance (§3), **waits for a second owner gate on its designs**
+before it is built._
 
 ## §0 In one screen
 
@@ -22,536 +25,495 @@ before the owner answers them. §9 lists the tickets that would follow._
   in the square at a house the v5 square art draws in his shape, and stands
   in the guild hall. What the player saw is the **building**: on the Guild
   Grounds, the door into the guild is PMDO's post office, a
-  Pelipper-shaped house. So the fix is mostly a matter of which door leads
-  where, not a recast.
-- **Direction 1 (§2), Rec.:** the Guild Grounds' Pelipper building opens
-  into a new **Pelipper Post Office** room painted from the owner's Rescue
-  Team art. Two Pelippers work its counter: one for the Market (Market,
-  Stall, Imports) and one for the mail (Vault, Parcels). The Landing's
-  Pelipper moves in, and the five-counter Trade Post dialog is split
-  between them with no change to the dialog itself.
-- **Direction 2 (§3), Rec.:** the square's Ampharos house becomes the door
-  into **today's guild hall**, unchanged inside. Ampharos keeps his desk at
-  the door, so every story line that points at it stays true. Inside, the
-  hall's floor goes to Sentret, the induction's clerk. The exterior gets a
-  guild banner and the Lampkeepers' lantern sign (art, §6).
-- **Direction 3 (§4), Rec.:** **Sentry Duty**, Sentret's daily game in the
-  hall. Visitors come to the guild's front step, a set of clues is shown,
-  and you name the visitor from four choices. It launches on clues the game
-  already has (type, Friend Area, weight, the evolution line, the sprite's
-  silhouette), so no art blocks it. A footprint card set for a curated pool
-  is ordered as owned art and added when it lands.
-- **Direction 4 (§5), Rec.:** **player guilds in four phases**, each
-  shippable alone. A guild starts as a named roster with an emblem, a
-  leader and officers (api-time only). Then a guild chat channel and a guild
-  tag on the player card (pmd-world). Then a shared board of guild jobs.
-  Then, last and optional, a guild hall built as a shared 3D base camp.
-  Moderation (names, emblems, reports, leader removal) goes in from phase 1.
-  It is not the story guild: the story guild is the Lampkeepers, and a
-  player guild is a "team of teams" the Lampkeepers keep on their roll.
-- **Art.** Direction 1 needs one painting (the owner's, cropped, with a
-  collision mask). Direction 2 needs three or four props on the v5 square.
-  Direction 3 needs nothing at launch. Direction 4 needs emblem parts in
-  phase 1 and nothing more until phase 4. Full list in §6.
+  Pelipper-shaped house.
+- **The post office (§2), Owner:** the Guild Grounds' Pelipper building
+  opens into a Pelipper Post Office room painted from the owner's Rescue
+  Team art. Two Pelippers work it: the Landing's Pelipper moves in, and a
+  new second Pelipper is his coworker. **Owner:** the two have "a close,
+  humorous, slightly cynical relationship": coworkers who do not really want
+  to be there but need to make a living and enjoy each other's company
+  (§2.3).
+- **The guild entrance (§3), Owner:** not the door of Ampharos's house,
+  which his desk blocks. Next to Ampharos, in the square, there is a hole
+  going underground: the guild's way in. It becomes a large, lit staircase
+  down into **today's guild hall, unchanged inside**. The story names the
+  hole and makes sense of it. **The entrance's look waits for an owner gate
+  on 3D-first concept captures** (§3.4, ticket G-2).
+- **Story and camera (§4), Owner:** every line and camera move that names
+  where the guild or the post is changes with it: the guild tour, its Skip,
+  the hall's greetings, the post intro, the campaign's home for that beat,
+  the Dev tools story catalog and the wiki. §4 lists each one.
+- **Sentry Duty (§5):** Sentret's daily game in the hall. Name the visitor
+  from four choices, on clues the game already has (type, weight, Friend
+  Area, family, a silhouette). No art blocks it; owned footprint art for a
+  curated pool comes later.
+- **Player guilds (§6), Owner:** there is no separate guild hall. The
+  Lampkeepers' hall is where every player guild is registered: the guild
+  roll is the right-hand board on its back wall. Phase 1 is a roll in
+  api-time with names, tags, part-built emblems, roles and moderation.
+- **Tickets (§9):** eleven, in four lanes that run side by side. The map
+  prep, the entrance design, the Sentry Duty engine and the guild contract
+  can start at once.
+
+### 0.1 The owner's answer (2026-12-09)
+
+1. "NO separate guild hall. Direction 4 (player-managed guilds) uses the
+   Lampkeeper's guild (the current guild interior, reached as described in
+   4 below) as the shared hall where everyone registers their guild."
+2. "Post office: the north Pelipper building becomes the Post Office
+   interior (pelipper-post-office-interior.png, banner/strip cropped) with
+   two Pelippers; the landing Pelipper moves inside. The NEW second Pelipper
+   has a close, humorous, slightly cynical relationship with its coworker:
+   two coworkers who don't really want to be there but need to make a
+   living and enjoy each other's company. Write their dialogue in that
+   voice."
+3. "Story lines and camera transitions must be updated for every change
+   (building swap, Pelipper move, guild entrance)."
+4. "Guild entrance: Ampharos behind his desk blocks the door to his little
+   house, so DON'T use that door. In the Pokémon Square hub, next to
+   Ampharos, there is a hole/tunnel going underground; that's where the
+   guild grounds originally were (the old Pelipper-building interior). Use
+   it as the guild entrance. Make it pretty: large, a staircase, lit up. The
+   story must reference the hole or make sense of it (update what it says
+   today)."
+5. "The hole/entrance redesign needs owner approval of the designs
+   (concept/preview captures, 3D-first) BEFORE that section is built: make
+   it its own ticket with an owner design gate."
+
+What the answer settles in §8 of the first draft: Q1 (the words) as read
+there; Q2 (the post office, 1A); Q3 (Ampharos stays at his desk, the 3A
+shape); Q5 (the exterior) is replaced by the entrance, and the banner and
+sign ideas go to the entrance's design (§3.4); Q7 (player guilds) with the
+hall answered. **Behavior (decided)**, the recommendations the answer left
+standing: the Guild Grounds keep their name (Q4); Sentry Duty with clues
+first and footprints later, one rewarded run a day (Q6); a player guild is
+called a "Guild" on screen, and the story guild is always named in full,
+"the Lampkeepers' Guild" (Q8); phases 2 and 3 of player guilds are decided
+after phase 1 has players.
 
 ## §1 What is there today
 
 ### 1.1 The words
 
-Three things share the word "camp", and the brief uses two of them:
-
 | Word | What it is in the code |
 |---|---|
 | **The Guild Grounds** | The district north of the square, `Scenes.DistrictNorth`. Its map, `public/maps/north.json`, is **PMDO's `base_camp_2` / `TownBase` painting** converted 1:1 (`guild-grounds-stations.ts:517-533`, `NORTH_DESCRIPTOR`, image `feature/district/north-v3.png`). So the Grounds are a "base camp" in PMDO's file names only. |
-| **The guild hall** | `Scenes.GuildHall`, the room the A1-4 induction plays in, walkable since R83 (`guild-hall-stations.ts:7-30`). Its painting is Explorers of Sky's "Guild middle level" (`GUILD_HALL_IMAGE`, `feature/zone/eos/g01p03a-png-878/frame0.png`); its walkable layer is `public/maps/guild-hall.json`. |
-| **A base camp** | One of the seven West-road grounds a player's own base stands on (`CAMP_3D_TERRAINS`, doc 67, doc 22). Not a Friend Area (doc 65's "Words" note). Nothing guild-related lives on one today. |
-
-**The owner's "the north Pelipper building that today opens into the base
-camp"** is read here as the Pelipper-shaped building on the Guild Grounds
-(PMDO's base camp painting), which opens into the guild hall. "The guild
-camp set up elsewhere" is read as the guild's home moving to Ampharos's
-building (§3). If the owner meant something else by either, §8 Q1 asks.
+| **The guild hall** | `Scenes.GuildHall`, the room the A1-4 induction plays in, walkable since R83 (`guild-hall-stations.ts:7-30`). Its painting is Explorers of Sky's "Guild middle level" (`GUILD_HALL_IMAGE`, `feature/zone/eos/g01p03a-png-878/frame0.png`); its walkable layer is `public/maps/guild-hall.json`. In EoS that level is underground, which suits a staircase down from the square. |
+| **A base camp** | One of the seven West-road grounds a player's own base stands on (`CAMP_3D_TERRAINS`, doc 67, doc 22). Nothing in this doc changes one. |
 
 ### 1.2 Who stands where
 
 | Place | Building | Door leads to | Keeper | Code |
 |---|---|---|---|---|
-| Guild Grounds, north lawn | PMDO's post office (a Pelipper roof), on its `entrance_post_office` marker at (416,176) | the guild hall | none; the prompt reads "The Guild" (`story.district.north.station.guildhall`) | `guild-grounds-stations.ts:64-82`; spawn back out at `guild-door`, fallback (416,240) (`:589-603`) |
-| Guild hall | EoS's guild middle level | back to the Grounds, walking down off the front (`exits.grounds`) | Ampharos at the ladder's foot (`'ampharos'`, `swappable`); the notice board opens the Team Log | `guild-hall-stations.ts:41-115` |
-| The square, south-east | a leaf house; on v5 it is drawn as Ampharos (his head for a roof, his tail light on top: contract ids `guild-ampharos`, `counter-lampkeepers`) | nothing (no door) | Ampharos's guild desk: the tour, the guild's books | `square-stations.ts:81-87`, `:276-310`; `square-v4-layout.ts:41-46`; doc 60's Ampharos row |
+| Guild Grounds, north lawn | PMDO's post office (a Pelipper roof), on its `entrance_post_office` marker at (416,176) | the guild hall | none; the prompt reads "The Guild" (`story.district.north.station.guildhall`) | `guild-grounds-stations.ts:64-82`; spawn back out at `guild-door`, fallback (416,240) (`:592`, `:602`) |
+| Guild hall | EoS's guild middle level | back to the Grounds, walking down off the front (`exits.grounds`) | Ampharos at the ladder's foot (`'ampharos'`, `swappable`); the left notice board opens the Team Log | `guild-hall-stations.ts:41-115` |
+| The square, south-east | a leaf house; on v5 it is drawn as Ampharos (contract ids `guild-ampharos`, `counter-lampkeepers`) | nothing | Ampharos's guild desk, at (760,479) on v5 and (752,474) on the shipped square: the tour, the guild's books | `square-stations.ts:81-87`, `:276-310`; `square-v4-layout.ts:41-46`; `square-v5-reach.spec.ts:131-143` |
 | The Landing | PMDO's camp signpost, used as a counter | nothing | **Pelipper**, the Trade Post (`feature: 'post'`) | `landing-stations.ts:40-53`; `landing.scene.ts:781-830`; `post-intro-cutscene.ts` |
 
-Two consequences for the design:
-
-- **There is one Pelipper in the game.** "Both Pelippers sit in that office"
-  comes from the owner's art, a Rescue Team post office with two Pelippers
-  at the counter. The second one is new (§2.2).
+- **There is one Pelipper in the game.** The second is new (§2.3).
 - **The square has two art versions.** The v5 square (its contract and
-  atlas, `square-v5-layout.ts`) draws Ampharos's house. The shipped
-  fallback (`5327.png`, `square-layout.ts:130`) draws a plain leaf house
-  there, with a fenced yard and no counter. Presence is always sent in
-  5327's pixels (`square-presence.ts:6-32`). A new door has to stand on
-  both.
+  atlas, `square-v5-layout.ts`, from the CDN's
+  `feature/hub-world/square-v5/`) draws Ampharos's house. The shipped
+  fallback (`5327.png`, `square-layout.ts:130`) draws a plain leaf house.
+  Presence is always sent in 5327's pixels (`square-presence.ts:6-32`). An
+  entrance has to stand on both.
+- **The hole is not in the code.** Nothing in `square-stations.ts`,
+  `square-pois.ts`, the v4/v5 layouts, `public/maps/square.json` or any
+  language pack names a hole, a tunnel or stairs in the square. The old well
+  (`square-old-well.ts:36`, (547,352), the plaza's corner, Act 2's well
+  scene) is a different thing in a different place. The v5 contract's
+  committed fixture (`src/testing/fixtures/square-v5.json`) has no object
+  for it either: around Ampharos it holds only his house (`guild-ampharos`,
+  x 715, foot 472), his counter (`counter-lampkeepers`, x 731, y 483) and the
+  lamp `e-guild-s` (824,393). So the hole the owner means is painted into
+  the ground layer, and the story says nothing about it today. This
+  job could not see either painting or the v5 contract (the fleet sandbox
+  does not reach the CDN), so the entrance's design ticket starts by
+  finding it and capturing it (§3.4).
+- **A post office map already exists, unused.** `public/maps/postoffice.json`
+  is PMDO's post office interior, imported with the West redo
+  (`b5cdbfbb3`, doc 33) and listed as "an imported map with no scene or
+  code path" (`map-preview-registry.ts:141-142`, kind `other` in
+  `map-kinds.ts:59`). It has `Main_Desk`, `Side_Desk`, `Rescue_Owner` and
+  `Connect_Owner` layers: two desks and two keepers, the layout this doc
+  needs. It is PMDO's art, not the owner's Rescue Team room, so it is a
+  reference for the stations, and the owner's painting replaces it (§2.4).
 
 ### 1.3 How the induction reaches the hall
 
 The guild's A1-4 beat is offered at Ampharos's square desk. Taking the tour
-plays the square leg, then goes to the Grounds (`'grounds'`), then into the
-hall. Skipping it goes straight to the hall (`hub-world.scene.ts:1395-1419`,
-`guildTourHandOffData('hall', Scenes.DistrictNorth)`). The hall plays the
-induction on that arrival and records the beat (`guild-hall.scene.ts`,
-`tellInduction`). A walk in through the door never plays it. Ampharos and
-the clerk Sentret are the induction's cast (`guild-induction-cutscene.ts:45-48`).
-Two story backdrops also paint the hall (`story-backdrops.ts:49`, used by
-`act4-square-cutscenes.ts:1779` and `keeper-scenes.act4.ts:775`); they are
-pictures, not the map, and nothing below moves them.
+plays the square leg (`story.act1.guild.tour.square.*`, ending on "Now,
+NORTH!! The Guild Grounds are up that road"), then the Grounds leg
+(`tour.grounds.*`, ending on "And THERE is the guild! The tree-hut"), then
+the hall. Skipping goes straight to the hall
+(`hub-world.scene.ts:1395-1419`, `guildTourHandOffData('hall',
+Scenes.DistrictNorth)`, "by the door's curtain, as if up the north road and
+in"), and the Skip's line says "The hall is up the north road, through the
+tree-hut door" (`tour.skip.1`). The camera pans between stops
+(`guild-tour-cutscene.ts:105-113`, `GUILD_TOUR_PAN_MS`, a cut under reduced
+motion) and ends on the hall's door (`:196`). The hall plays the induction
+on that arrival and records the beat (`guild-hall.scene.ts`,
+`tellInduction`). The story-script catalog repeats the tour for the Dev
+tools reader (`story-script-catalog.ts:957`, `:970`). Two story backdrops
+paint the hall (`story-backdrops.ts:49`); they are pictures, and stay.
 
 ### 1.4 The art the owner supplied
 
 `~/pokemon-assets/inbox/guild-redesign/pelipper-post-office-interior.png`,
 on the owner's machine: the Rescue Team post office interior (a round room,
 a counter across the middle, straw beds, mail bags), with a credits banner
-and a sprite strip under it that are to be cropped off. **This job could not
-open it** (the fleet sandbox does not reach that folder), so this doc
-describes the room from the brief, and the crop's measurements are the first
-step of its ticket (§9, G-2). The crop is not committed into `docs/`:
-third-party reference art was taken out of `docs/reference/` on 2026-11-25,
-and a painting the game ships goes to the CDN like every other.
+and a sprite strip under it that are to be cropped off. **No fleet job can
+open that folder.** The map ticket (G-1) needs the file copied to where a
+job can read it, or uploaded to the CDN's `feature/` prefix, which agents
+cannot write (`guild-grounds-stations.ts:530-531`). The crop is never
+committed into `docs/`: third-party reference art left `docs/reference/` on
+2026-11-25.
 
-## §2 Direction 1: the north building becomes the Pelipper Post Office
+## §2 The Pelipper Post Office (Owner, decided)
 
-### 2.1 Options
+### 2.1 What changes
 
-| | What | Cost | Against |
-|---|---|---|---|
-| **1A (Rec.)** | A new interior map, `Scenes.PostOffice`, painted from the owner's art. The Grounds' door (`guildhall`) leads there and is relabeled "Pelipper Post Office". Both Pelippers inside. The Landing's Pelipper and the Trade Post move in. | One map (crop, collision mask, Stations layer), one `DistrictDescriptor`, a small scene, the post intro moved, the Landing's row removed | The Landing loses its first station; §2.3 |
-| 1B | As 1A, but the Trade Post stays at the Landing, and the post office holds only the mail counters (Vault, Parcels) | The same map, and the Trade Post split across two places | Two places for one dialog; a player looks for the Market in the wrong one |
-| 1C | No interior: the Grounds' door becomes a counter (a Pelipper at the doorway), as the Landing's signpost is today | Cheapest: a station row | Throws away the owner's art, and a closed building with a keeper at its door is what doc 32 §3 already calls scenery |
+- The Guild Grounds' `guildhall` door leads into a new interior,
+  `Scenes.PostOffice`, and its prompt reads "Pelipper Post Office".
+- The Landing's Pelipper and his Trade Post move inside, and a second
+  Pelipper works beside him.
+- **Behavior (decided):** the Trade Post dialog is not split into two
+  dialogs. Its five counters (`POST_TABS = ['market', 'stall', 'vault',
+  'imports', 'parcels']`, `trade-post-dialog.component.ts:39`) are shared
+  out by which bird you speak to:
 
-### 2.2 The two Pelippers (Rec.)
+  | Pelipper | Counters | The dialog opens on |
+  |---|---|---|
+  | **The postmaster**, the Landing's Pelipper (his lines and his intro, moved) | Market, Stall, Imports | Market |
+  | **The sorter**, the new one | Vault, Parcels | Vault |
 
-The Trade Post dialog already has five counters behind one tab strip
-(`POST_TABS = ['market', 'stall', 'vault', 'imports', 'parcels']`,
-`trade-post-dialog.component.ts:39`). The two Pelippers split them along the
-line the game already draws, buying and selling against keeping and
-sending:
+  The strip still shows all five, so nothing is hidden behind the wrong
+  bird. The dialog takes one new input, the tab it opens on.
+  `GUEST_BROWSABLE_TABS` (Market, Imports) is unchanged.
+- **Behavior (decided):** the gate is unchanged. Both counters read
+  `TOWN_FEATURES`' `post` row (the Charter and team rank tier 4, the slow
+  path through Buried Relic, `town-features.ts:182-191`) through
+  `FeatureGateService.isRemembered`. The door is always open, and until the
+  gate opens the two birds answer with the gate's own "not yet" line, as the
+  Landing's counter does today.
 
-| Pelipper | Counters | Opens on |
-|---|---|---|
-| **The clerk** (the Landing's Pelipper, moved in; same lines, same intro) | Market, Stall, Imports | Market |
-| **The mail Pelipper** (new) | Vault, Parcels | Vault |
+### 2.2 What the Landing keeps
 
-Each one opens the same dialog on its own first tab, and the strip still
-shows all five, so nothing is hidden behind the wrong bird. This needs one
-input to the dialog (which tab opens first), not a second dialog. The
-guest-browsable rule (`GUEST_BROWSABLE_TABS`, Market and Imports) is
-unchanged. The second Pelipper needs a personality row in doc 60 and three
-greetings in en, es and ja; **Rec.:** a sleepy night-shift bird who sorts by
-smell, so its tic cannot collide with the clerk's "postal regulation 7-C".
+With Pelipper gone, the Landing's first station (`SOUTH_STATIONS`: post,
+spring, fishing) goes. **Behavior (decided):** a Wingull courier on the
+pier says where the post went, in walk-up lines with no dialog, so a
+returning player is told. The Landing's lore stays: Pelipper still "flies
+the sea route" (`en.json`, the Act 2 sea lines), because a postmaster who
+works north and flies south is a courier.
 
-Both counters keep the existing gate: `TOWN_FEATURES`' `post` row (the
-Charter and team rank tier 4, slow path through Buried Relic,
-`town-features.ts:182-191`), read through
-`FeatureGateService.isRemembered`. **Rec.:** the door is always open,
-because a building whose door is locked reads as broken, and the counters
-answer with the gate's own "not yet" line until the rank is reached, as the
-Landing's counter does today.
+### 2.3 The two Pelippers' voice (Owner)
 
-### 2.3 What the Landing keeps
+Two coworkers who do not really want to be there, need the pay, and like
+each other. Dry, never mean to the player; the cynicism is about the job,
+never about each other. The postmaster keeps his shipped tic, postal
+regulation 7-C (doc 60). **The sorter's tic, Behavior (decided):** counting
+down to the end of the shift ("Four hours. Three hours and fifty-nine
+minutes"), which collides with nobody in doc 60 §6. Sample lines, English,
+for the build ticket to start from (it adds es and ja and may rewrite):
 
-Pelipper is the Landing's first station (`SOUTH_STATIONS`: post, spring,
-fishing). With Pelipper gone, the camp signpost is a sign again.
-**Rec.:** a Wingull courier on the pier who says the post moved north, with
-a walk-up line and no dialog, so a returning player is told where it went.
-The post intro (`square.post-intro`, `post-intro-cutscene.ts`) is
-re-staged in the post office: same lines, the camera on the counter.
+- Postmaster, greeting: "Trade Post. I'm Pelipper. That's also Pelipper.
+  We get each other's letters. We read them. It's the only fun mail."
+- Sorter, greeting: "Vault and parcels, this side. Market's his side. We
+  split the room down the middle so we only have to talk at lunch."
+- Postmaster: "Postal regulation 7-C: the counter is staffed at all times."
+  Sorter: "By one of us. It doesn't say which. It doesn't say awake."
+- Sorter: "Three hours, forty minutes. Then I go home and sit in a
+  different straw bed, which is the dream."
+- Postmaster, a parcel: "Sign here." Sorter: "Not there. They signed the
+  bed again." Postmaster: "Leave it. It's a nice bed. It's theirs now."
+- Sorter, closing: "We close when the bags are empty." Postmaster: "The
+  bags are never empty." Sorter: "Exactly. Job security. Pass the tea."
+- Sorter, on the guild under the square: "Guild's down the stairs by
+  Ampharos. Bright. Loud. Inspiring. We're up here. With the bags."
+
+The two face each other across the counter, and a walk-up to either one
+sometimes plays a two-line exchange before the dialog (the shipped
+`cycleLineIndex` greeting rotation, one line a visit).
 
 ### 2.4 The room
 
 Built the way the guild hall was built (`guild-hall-stations.ts:16-30`):
-the painting drawn 1:1, a hand-drawn floor mask through
+the owner's painting drawn 1:1, a hand-drawn floor mask through
 `author:zone-collision`, the counter and the beds ruled out, a Stations
-layer with `clerk`, `mail` and `spawn`, and the obstacle fixture emitted
-with `pnpm run emit:map-obstacles post-office` for the reach spec. Town zoom
-3, no lighting cycle (an interior), presence `zone` with its own `zoneId`
-and a place label (`location-label.ts`), the hall's shape. The music:
-**Rec.:** Rescue Team's post office theme, if the music catalog has it,
-otherwise the Grounds' track, so walking in changes nothing.
+layer with `postmaster`, `sorter` and `spawn` (PMDO's `postoffice.json` is
+the reference for where two desks go), and the obstacle fixture from
+`pnpm run emit:map-obstacles postoffice`. The new map replaces PMDO's at
+`public/maps/postoffice.json`, so `map-kinds.ts` keeps one name and moves
+it to the interior kind. Town zoom 3, no lighting cycle, presence `zone`
+with its own `zoneId` and a place label (`location-label.ts`). **Behavior
+(decided):** the music is the Grounds' track, so walking in changes nothing,
+unless the catalog has Rescue Team's post office theme.
 
-The painting is uploaded to the CDN's `feature/` prefix by the operator
-(agents cannot upload there, `guild-grounds-stations.ts:530-531`), or
-shipped in-repo the way `north.json` was. Its ticket says which.
+## §3 The guild entrance under the square (Owner, design gated)
 
-## §3 Direction 2: Ampharos's building becomes the Guild
+### 3.1 What the owner decided
 
-### 3.1 The interior swap
+The guild's way in is **the hole next to Ampharos in the square**, not the
+door of his house (his desk blocks it). It becomes **large, a staircase, lit
+up**, and it leads down into today's guild hall, unchanged inside. The story
+references the hole and makes sense of it. **Its designs are approved by the
+owner before it is built** (3D-first concept and preview captures).
 
-The guild hall moves behind the square's Ampharos house. Inside, the room
-is the same map and painting. What changes:
+### 3.2 What the build needs, whatever the design
 
-- **A door in the square.** A `guild-door` station on the house (v5: beside
-  the counter at (760,479); 5327: the yard gate beside
-  `SQUARE_GUILD_DOORSTEP`, (752,474)), at least 64 px from the desk, both
-  points proved by `hub-station-reach.spec.ts`. The square has no interior
-  doors today, so this is its first: `HubWorldScene` gets a
-  `spawns[Scenes.GuildHall]` row and a `spawnFacings` row, which a
-  `DistrictScene` already supports.
-- **The hall's exit** goes to `Scenes.HubWorld` instead of
-  `Scenes.DistrictNorth` (`guild-hall-stations.ts:99-114`).
-- **The tour.** The square leg and the Grounds leg stay. The tour ends by
-  walking back to the square and in at the new door, or (simpler, **Rec.**)
-  the Grounds leg ends with Ampharos saying the hall is at his house and
-  the handoff going straight to the hall, as the Skip does. The Skip's
-  handoff (`guildTourHandOffData('hall', Scenes.DistrictNorth)`) names the
-  square instead.
-- **The Grounds' door** becomes the post office's (§2), so the Grounds have
-  no guild door left.
+- **A station at the hole** on both squares (v5 and 5327), at least 64 px
+  from Ampharos's desk, proved by `hub-station-reach.spec.ts` and
+  `square-v5-reach.spec.ts`. Its walk-up prompt is readable text
+  ("The Lampkeepers' Guild"), and walking into the stairs (a walk-into
+  intent, like a road) goes down. The square has no interior entrance
+  today, so `HUB_DESCRIPTOR` gets its first `spawns[Scenes.GuildHall]`
+  and `spawnFacings` rows (`square-stations.ts:583-612`).
+- **The hall's way out** goes up the stairs to the square, not off the
+  front to the Grounds (`guild-hall-stations.ts:99-114`). **Behavior
+  (decided):** the hall's `spawn` stays where it is, and the exit stays the
+  front of the room, now leading up. Whether the painted ladder alcove is
+  the stairs' foot is the design's call.
+- **Light.** Lit at night through the v5 square's station lanterns
+  (`square-v5-station-lights.ts`), the Lampkeepers' torches. The 5327
+  fallback gets the entrance and its prompt, and no new art.
+- **The Grounds' door** stops leading to the hall when the post office
+  lands (§2). Until then both ways in work, and the hall's exit takes the
+  player to the square.
+- **The hall's floor.** **Behavior (decided):** Ampharos stays at his desk
+  above, and Sentret, the induction's clerk, keeps the hall's floor (§5),
+  so one Ampharos is never two scenes' keeper a staircase apart. Ampharos
+  still appears in the hall in scenes.
 
-### 3.2 Where Ampharos stands
+### 3.3 Making sense of the hole (Behavior (decided), for the owner to read at the gate)
 
-| | Ampharos | The hall's floor | Story edits |
-|---|---|---|---|
-| **3A (Rec.)** | Stays at his desk in the square, at the door | Sentret, the induction's clerk, takes the `ampharos` station's place (`clerk`) and runs Sentry Duty (§4); Ampharos appears in the hall only in scenes | None: A1-3's camera on the desk, the tour's offer and every "his desk" line stay true |
-| 3B | Moves inside, to the ladder | Ampharos | The desk becomes Sentret's: Team Alakazam's ending (`team-alakazam-cutscene.ts`), the tour's offer and doc 60's row change, and the en/es/ja lines that point at "his desk" |
-| 3C | Both: at the desk and in the hall | Ampharos | None, but one Ampharos in two places a door apart is the duplicate the owner reported on 2026-09-20 (`guild-grounds-stations.ts:194-200`) |
+Today nothing names it. The fiction the game already has is a town that
+forgets and remembers: features come back as the town remembers them
+(`FeatureGateService.isRemembered`), and the old well "has been there the
+whole time". **The hole is the Lampkeepers' old front door**: the stairs
+the guild always used, gone dark when the town forgot, so the guild made do
+with the tree-hut on the Grounds. When the guild's books open to the hero
+(A1-3, Team Alakazam's scene), the stairs light again. So the hole is dark
+and roped off before A1-3, and lit and open after it. That gives the story
+three lines to add: a walk-up line at the dark hole before A1-3 ("Stairs.
+Going down. Dark all the way."), a beat at the end of Team Alakazam's scene
+where the lamps on the stairs come on, and the tour's new last stop (§4).
+The owner's note that "that's where the guild grounds originally were" is
+the same story, told from the guild's side.
 
-3A keeps the guild leader where most players are, in the square, and gives
-the hall a keeper with a reason to be there. In EoS the guild master sits in
-his room and the crew works the floor; 3A is the same shape.
+### 3.4 The design gate (ticket G-2)
 
-### 3.3 Making the exterior read as an official guild
+Docs and captures only:
 
-What a player has to read at a glance: this is the guild, it is official,
-and it is Ampharos's. In EoS, Wigglytuff's guild is a tent in his shape at
-the top of a stair, flanked by two torches, with a sign. The v5 house is
-already in Ampharos's shape. Options, cheapest first (a mockup is the first
-step of the art ticket, not this doc):
+1. **Find the hole** on the v5 square and on 5327, with the Dev tools'
+   click logger, and capture both at day and night.
+2. **Three concepts, 3D-first.** Each one is a 3D blockout of the entrance
+   (the stairwell, its rim, the lights, and a sign, a banner or an arch for
+   the Lampkeepers, which carries the first draft's exterior ideas), built
+   with the 3D tools the camp already uses (doc 67's model pipeline,
+   doc 79's look, doc 80's scale standard). Each is rendered from the
+   square's own camera angle and composited onto the captures, day and
+   night, plus one view from inside the hall looking up. The square stays a
+   2D painting; the chosen entrance is drawn into the v5 atlas from the
+   approved model, and the model stays for a 3D square later.
+3. **A short section in this doc** with the three concepts, the art each
+   needs, and a recommendation, then an **owner gate**. Captures of art the
+   game does not own go on the pull request, not into `docs/`.
 
-1. **A guild banner** on the house: the Lampkeepers' emblem (§3.4) on a
-   cloth hung from the roof line. One prop.
-2. **Two lanterns on posts** at the door, lit at night through the v5
-   square's station lanterns (`square-v5-station-lights.ts`), the
-   Lampkeepers' torches. Two props, the light code exists.
-3. **A sign** over the door: "Lampkeepers' Guild", drawn into the art as
-   painted lettering (art-sized, so a plain world label, not a readable one;
-   the readable name stays the walk-up prompt).
-4. **A stone step or plinth** in front of the door, so the house reads as
-   raised above its neighbors. It changes the collision layer and the
-   desk's reach, so it is the costliest.
+## §4 Story lines and camera moves that change (Owner)
 
-**Rec.:** 1 + 2 + 3, on v5 only. The 5327 fallback keeps the plain house
-and gets the door and its prompt, nothing else: it is the square a client
-sees when v5 cannot load, and it already draws no counter.
+| What | Where | Changes in |
+|---|---|---|
+| The tour's square leg ends "Now, NORTH!! The Guild Grounds are up that road" | `story.act1.guild.tour.square.north`, `guild-tour-cutscene.ts:171`, `story-script-catalog.ts:957` | G-3: the Grounds are still the next stop, so the line stays, but the square leg gains the stairs as a stop ("And under the square, the guild. We will come back to it.") |
+| The Grounds leg ends on the tree-hut door: "And THERE is the guild! The tree-hut…", the Partner's "That's the GUILD!" | `tour.grounds.hall`, `tour.grounds.partner`, `guild-tour-cutscene.ts:192-198`, `story-script-catalog.ts:970` | G-3: the last stop becomes the post office ("And that is the post. Pelipper and Pelipper."), and the tour ends back at the stairs, the camera panning down the square's north road to them, then into the hall |
+| The Skip: "The hall is up the north road, through the tree-hut door"; the handoff "as if up the north road" | `tour.skip.1`, `hub-world.scene.ts:1411-1414` | G-3: "down the stairs, right behind me"; the handoff names the square, and the arrival is the stairs' foot |
+| The hall's greeting: "walk straight down off the front of the hall… and you are on the Guild Grounds again" | `story.district.guildHall.ampharos.greeting.2` | G-4 moves the floor to Sentret with new greetings; G-3 makes sure no line says the Grounds are outside |
+| Team Alakazam's scene ends with the camera on Ampharos's desk | `team-alakazam-cutscene.ts` | G-3: the stairs light at its end (§3.3), the camera holding on desk and stairs together |
+| The Grounds' door prompt "The Guild" | `story.district.north.station.guildhall` | G-5: "Pelipper Post Office" |
+| Pelipper's introduction: the camera pans to the Landing's counter, a letter lands, "!" | `post-intro-cutscene.ts`, `landing.scene.ts:797-830` | G-5: played in the post office, the camera on the postmaster, the sorter given one line |
+| The post intro's campaign home is the Landing | `square.campaign.ts:110-117` (`home: { kind: 'district', id: Scenes.DistrictSouth }`), its nudge and summons lines | G-5: the post office, and the nudge and summons name it |
+| The Dev tools story catalog and the stage catalog say "the Landing (south road)" | `story-dev-catalog.ts:134-137`, `story-stage-catalog.ts:61` | G-5 |
+| The wiki: "The Post, at the Landing" | `wiki-shops.content.ts:170`, `:175` | G-5 |
 
-### 3.4 The emblem
+## §5 Sentry Duty (Behavior (decided))
 
-The guild needs a mark the banner, the sign and the player card share.
-**Rec.:** a lit lantern inside a ring, in `--pmd-gold`, drawn once as
-owned art (PixelLab or by hand) at 24 px and 64 px. The same art kit is
-where a player guild's emblem parts come from (§5.3), so the story guild's
-emblem is the first one built with it.
-
-### 3.5 The Guild Grounds keep their name
-
-After the swap the Grounds hold the dojo, the Play Yard, the café, the
-Colosseum, the quiz tent, the relearner, the studio and the post office, but
-not the guild. **Rec.:** keep the name: the guild's training grounds, which
-is what EoS's guild has outside its door, and renaming a district costs the
-wiki, the loading titles, the place labels and every "Guild Grounds" line
-in three packs. §8 Q4 asks.
-
-## §4 Direction 3: Sentry Duty
-
-### 4.1 The callback
+### 5.1 The callback
 
 In Explorers of Sky, sentry duty is guild work: the hero stands under the
 grate at the guild's entrance, a visitor steps on it, Diglett calls out a
-footprint, and the hero names whose it is while Loudred shouts the answer up
-to the visitor. A run is a handful of visitors; a high score is paid in
-items. It teaches the player the species' shapes and ends the day's work.
+footprint, and the hero names whose it is while Loudred shouts the answer
+up. A run is a handful of visitors; a high score is paid in items. Here the
+visitors come down the new stairs (§3), which is the same picture.
 
-### 4.2 The game here (Rec.)
+### 5.2 The game
 
-- **Host:** Sentret, the clerk, on the hall's floor (§3.2, 3A). Sentret is
-  the Scout Pokémon, which stands on its tail to keep watch, so the name of
-  the job and the keeper are one joke. Loudred, already on the Grounds
-  (`rps`, `guild-grounds-stations.ts:356-378`), shouts the answers in the
-  result lines only, so he is not a second keeper.
-- **A round:** ten visitors. For each, the clues come one at a time, from
-  vague to exact, and the player picks the visitor from four choices. A
-  right answer on the first clue scores 3, on the second 2, on the third 1.
-  A wrong answer shows the next clue and removes the wrong choice. No
-  timer.
-- **Clues the game already has** (no art needed):
-  1. The **silhouette** of the visitor's own SpriteCollab sprite, in one
-     flat color (a shadow fill is a tint of the sprite the visitor walks in
-     with), shown beside the first text clue (§4.4).
-  2. Its **type or types**, and its **weight**, from the dex (`@pkmn/data`
-     species: `types`, `weightkg`), said as a word in five bands ("very
-     light" to "very heavy"). The pinned `@pkmn/data` carries no height, so
-     there is no height clue.
+- **Host:** Sentret, the clerk, on the hall's floor. Sentret is the Scout
+  Pokémon, which stands on its tail to keep watch, so the job and the keeper
+  are one joke. Loudred, already on the Grounds (`rps`,
+  `guild-grounds-stations.ts:356-378`), shouts the answers in the result
+  lines only.
+- **A round:** ten visitors. The clues come one at a time, vague to exact,
+  and the player picks the visitor from four choices. Right on the first
+  text clue scores 3, the second 2, the third 1. A wrong answer shows the
+  next clue and takes the wrong choice away. No timer.
+- **Clues the game already has:**
+  1. The **silhouette** of the visitor's SpriteCollab sprite (a flat tint),
+     beside the first text clue; it never scores on its own (§5.4).
+  2. Its **type or types** and its **weight** (`@pkmn/data`: `types`,
+     `weightkg`), in five words from "very light" to "very heavy". The
+     pinned `@pkmn/data` carries no height.
   3. **Where it lives**: its Friend Area (`habitatOf`, doc 65).
-  4. **Its family**: "it evolves from …" or "it evolves into …", from the
-     dex's `prevo` / `evos`, shown only when the named species is not one
-     of the four choices.
-  The dex has no flavor text and the game ships none, so a written
-  "description" is not on the list; writing one per species is a content
-  job of over a thousand rows in three languages, and nobody has asked for
-  it.
-- **The footprint** (the callback itself) is a fifth clue, first in the
-  list, for the species that have one (§4.3). Without it the game is whole.
-- **The visitors:** drawn from species the player has met (recruited,
-  fought or seen in a Friend Area), with sprites (`hasSprite`), so the
-  answers are learnable. The choices are drawn from the same pool,
-  preferring the same type so the silhouette is not the whole answer.
-- **One run a day**, seeded by the day key (`mixSeed` of the day and the
-  player's id, `rng.ts`), so a replay is the same ten visitors and cannot
-  be farmed. Further runs are free practice with no reward.
-- **The reward:** **Rec.:** on the day's run, Poké and a guild reward item
-  by score band (as EoS did), plus a small rank point grant, all bounded in
-  `balance.config.ts` (`sentryDuty*` keys). §8 Q6 asks for the numbers'
-  shape.
+  4. **Its family**: "it evolves from …" or "… into …" (`prevo` / `evos`),
+     only when that species is not one of the four choices.
+  The dex has no flavor text and the game ships none, so there is no
+  written description clue; writing a thousand of them in three languages
+  is not this ticket.
+- **The footprint**, the callback itself, is the first clue for the
+  species that have one (§5.3).
+- **The visitors:** species the player has met, with sprites (`hasSprite`).
+  The wrong choices prefer the same type.
+- **One rewarded run a day**, seeded by the day key and the player
+  (`mixSeed`, `rng.ts`); more runs are practice with no reward. The reward
+  is Poké and an item by score band plus a small rank point grant, every
+  number a `sentryDuty*` key in `balance.config.ts`, bounded by what a day
+  of the Play Yard pays.
 - **The engine:** a pure, seeded, serializable state machine on the
-  `MinigameDef` contract (doc 26 §2) with one seat, so a party version
-  (each seat guesses, the fastest right answer scores) is a later lobby
-  option and not a rewrite. It plays in a dialog over the hall, like the
-  yard's tables.
+  `MinigameDef` contract (doc 26 §2) with one seat, so a party version is a
+  later lobby option. It plays in a dialog over the hall.
 
-### 4.3 Footprints
+### 5.3 Footprints
 
-| Option | What | Against |
-|---|---|---|
-| 4A | The mainline footprint images | Game Freak's art, for Gens 1 to 5 only, and not in any pack the game ships under (`docs/asset-attribution.md`) |
-| **4B (Rec.)** | An owned footprint set for a curated pool: the 40 to 60 species most players meet in the first two acts, drawn as owned art (PixelLab or by hand, CC BY-NC-SA 4.0 like the rest, `owned-art.json`) | An art order; grows by batches |
-| 4C | No footprints, clues only | Loses the callback the player asked for |
+Owned art (PixelLab or by hand, CC BY-NC-SA 4.0 like the rest,
+`owned-art.json`) for a curated pool of the 40 to 60 species most players
+meet in the first two acts, each with a written description. The mainline
+footprints are Game Freak's and cover Gens 1 to 5 only
+(`docs/asset-attribution.md`). The art order is ticket G-7; wiring it is a
+follow-up once the art is uploaded.
 
-4B ships after the clues version, and the game shows the footprint clue
-only where a footprint exists.
+### 5.4 Accessibility
 
-### 4.4 Accessibility
+Every clue that scores is text. The silhouette never scores alone, so a
+player who cannot see it loses no points; a footprint scores, and carries
+its written description. The choices are `libGameBtn` cards (keyboard, pad,
+touch, Enter and Space), the score and each result go to a `role="status"`
+region, there is no time pressure (doc 26 §8), and reduced motion skips the
+visitor's walk down the stairs.
 
-Every clue that scores is text. The silhouette is shown beside the first
-text clue and never scores on its own, so a player who cannot see it loses
-no points. A footprint does score, so each one in the curated pool comes
-with a written description ("three round toes and a heel"), and that is
-the one hand-written part. The choices are
-`libGameBtn` cards (keyboard, pad, touch, Enter and Space), the score and
-each result go to a `role="status"` region, there is no time pressure
-(doc 26 §8), and reduced motion skips the visitor's walk-in.
+## §6 Player guilds
 
-### 4.5 Where else it could go
+Another player asked for guilds players run themselves. **Owner: there is
+no separate guild hall**; the Lampkeepers' hall is the shared hall where
+every player guild is registered. Contract paths below are in
+`@singularity/pmd-contracts` (`libs/pmd-shared/pmd-contracts/src`). api-time's
+own code was not readable from this job's sandbox, so its side is described
+from those contracts, which its routes implement.
 
-The hall is **Rec.**, because it is the guild's work and the hall has no
-game. The Grounds' Play Yard (doc 26) is the alternative, as a table; it
-would make it a yard game paid in tickets, which loses the "guild work"
-reading.
+### 6.1 What there is to build on
 
-## §5 Direction 4: player guilds
-
-Another player asked for guilds players run themselves. This section says
-what one would be, what the servers would need, and how to get there in
-steps that each ship alone. Contract paths below are in
-`@singularity/pmd-contracts` (`libs/pmd-shared/pmd-contracts/src` in the
-superproject). api-time's own code was not readable from this job's
-sandbox, so its side is described from those contracts, which are what its
-routes implement.
-
-### 5.1 What there is to build on
-
-- **Teams already have names.** A team name is 1 to 32 characters, passes
-  the shared word filter, defaults to "Rescue Team"
-  (`shared/lib/team/team-name.ts:33-84`), and leaves the device in the
-  save, the home snapshot, presence and SOS posts. The public player card,
-  `/pmd/players/{id}`, shows it (`http/pmd-home/routes.ts:185-216`). In
-  Zosma a stranger sees only the alias (`apps/pmd-world/src/relay.ts:687-691`).
-- **Friends** are a request-and-accept relation in api-time
-  (`http/pmd-friends/routes.ts`). There is **no block relation** (doc 84
-  §5 needs one too), and mutes are local hashes of team names
-  (`chat-protocol.ts:163-174`).
-- **Reports** exist twice: `POST /pmd/players/report`, stored for the
-  operator and never a sanction, with reasons `chat`, `name`,
-  `harassment`, `cheating` and `other` and a limit of 10 a day per reporter
-  (`player-report.ts:36-48`, `http/pmd-home/routes.ts:267-309`), and the
-  relay's own `report` frame, a log line over hashed recent lines
-  (`apps/pmd-world/src/reports.ts`). Bans are an operator list the relay
-  re-reads (`bans.ts:5-24`), and api-time sends notices and bans through
+- **Teams have names** (1 to 32 characters, word-filtered, default "Rescue
+  Team", `shared/lib/team/team-name.ts:33-84`), shown on the public player
+  card (`http/pmd-home/routes.ts:185-216`). In Zosma a stranger sees only
+  the alias (`apps/pmd-world/src/relay.ts:687-691`).
+- **Friends** are a request-and-accept relation (`http/pmd-friends/routes.ts`).
+  There is **no block relation** (doc 84 §5 needs one too); mutes are local
+  hashes of team names (`chat-protocol.ts:163-174`).
+- **Reports:** `POST /pmd/players/report`, stored for the operator, never a
+  sanction, reasons `chat`, `name`, `harassment`, `cheating`, `other`, 10 a
+  day per reporter (`player-report.ts:36-48`); the relay's own `report`
+  frame (`apps/pmd-world/src/reports.ts`). Bans are an operator list
+  (`bans.ts:5-24`), and api-time sends notices and bans through
   `/pmd/online/standing`.
-- **Badges** are per player and granted by the server: `sos-rescuer`,
-  `helper` (the owner, or the Discord Helper role) and `playtester`
-  (`shared/lib/player-badges/player-badges.ts:3-14`). They show on the
-  player card and in home visits.
-- **SOS posts can already be friends-only** (the SOS dialog's
-  `friends-only` option, `public/i18n/en.json:1663`).
-- **The closest thing to a player role on a server is the café's head chef**
-  (doc 75): one per world, in the relay's memory only, with a rotation,
-  a tenure limit, an account-age gate through the ticket's `ca` claim, and a
-  word-filtered name (`apps/pmd-world/src/cafe.ts:19-67`).
-- **Zosma has no groups.** Its rooms are a fixed list (`hub`, `north`,
-  `south`, `club`, `restaurant`, `world.ts:142-144`), its phase-1 actions are
-  `presence`, `chat`, `emote`, `rhythm`, `pInvite` and `pInviteRe`
-  (`WORLD_ACTIONS`, `world.ts:380-389`), and the party tag `pt` is
-  cosmetic. Worlds fill Zosma first, so most players share one world.
+- **Badges** are per player, granted by the server: `sos-rescuer`, `helper`,
+  `playtester` (`shared/lib/player-badges/player-badges.ts:3-14`).
+- **SOS posts can already be friends-only** (`public/i18n/en.json:1663`).
+- **Zosma has no groups**: fixed rooms (`world.ts:142-144`), phase-1
+  actions `presence`, `chat`, `emote`, `rhythm`, `pInvite`, `pInviteRe`
+  (`WORLD_ACTIONS`, `world.ts:380-389`), and a cosmetic party tag `pt`.
+  The café's head chef (doc 75, `cafe.ts:19-67`) is the closest thing to a
+  role, and it lives in the relay's memory only.
 
-Nothing in the repository mentions a player guild or a clan today.
+### 6.2 What a player guild is (Behavior (decided))
 
-### 5.2 What a player guild is (Rec.)
+| Part | Rule |
+|---|---|
+| **Name** | 3 to 24 characters, word-filtered, unique (case-folded), one rename a week |
+| **Tag** | 2 to 4 letters or digits, unique, word-filtered |
+| **Emblem** | Built from parts, never uploaded: 8 shapes, 12 symbols, two brand colors |
+| **Members** | Signed-in accounts, one guild each, a cap of 30 |
+| **Roles** | A leader, up to 4 officers, members. The leader invites, removes, promotes and renames; officers invite and remove members |
+| **Joining** | An invite to a friend from the leader or an officer, or an application one of them accepts; 24 hours before a leaver or a removed member can join again |
+| **Leaving** | Any time. A leader who leaves names a successor or the longest-serving officer takes over; so does a leader away 30 days; an empty guild is deleted |
+| **Where** | **The Lampkeepers' hall (Owner).** The guild roll is the RIGHT-hand board on the hall's back wall, beside the left one that keeps the Team Log (`story.district.guildHall.ampharos.greeting.1` already names the two boards). Founding, the roll of every guild, a guild's card, invites and applications all open there |
 
-| Part | Rec. | Why |
+**Its relation to the story guild:** a player guild is a team of teams on
+the Lampkeepers' roll. "Guild Register" is taken (doc 28, verified
+Pokémon), so the board is "the Guild Roll". Founding needs the Charter and
+team rank tier 3. **Its relation to the badges:** a guild grants none; its
+card counts members holding each, and a guild may mark itself "open to new
+players", listed first for accounts under a week old. **Not built, on
+purpose:** a shared bank or storage (a second trade channel outside doc
+28's verified Market), and any ranking from client claims (doc 26 §5); a
+guild card shows only server facts (confirmed rescues, raid claims).
+
+### 6.3 Moderation and abuse, from phase 1
+
+- Names and tags through `filterChatText` on the server, the rename limit,
+  and an operator reset to "Guild <number>" with renames locked
+  (`admin:access`).
+- A `guild` reason in `PLAYER_REPORT_REASONS`; Report on the guild card.
+- Operator disband; members lose nothing, because a guild owns nothing.
+- "Don't ask again" on an invite, stored as a per-account block of that
+  guild (a small part of doc 84's block relation, which the two share).
+- Farming: one guild per account, the 24-hour wait, no reward that grows
+  with guilds joined. Founding needs an account 7 days old.
+
+### 6.4 The phases
+
+| Phase | What ships | Systems |
 |---|---|---|
-| **Name** | 3 to 24 characters, word-filtered, unique (case-folded), one rename a week | The team name's rules, tighter, because a guild name is shown to strangers |
-| **Tag** | 2 to 4 letters or digits, unique, word-filtered, shown beside a member's alias | Strangers in Zosma see aliases, not team names |
-| **Emblem** | Chosen from parts, never uploaded: one of 8 shapes, one of 12 symbols, two colors from the brand palette | An uploaded image is a moderation queue; parts cannot spell anything |
-| **Members** | Accounts, not teams. One guild per account. A cap of 30, signed-in players only | A guest has no account to hold a seat; one guild each stops the guild-hopping farm below |
-| **Roles** | Leader (one), officers (up to 4), members. The leader invites, removes, promotes and renames; officers invite and remove members | Small and fixed; no custom permissions |
-| **Joining** | An invite from the leader or an officer to a friend, or an application the leader or an officer accepts. 24 hours before an account that left or was removed can join again | Invites only between friends keeps invite spam to people who already accepted each other |
-| **Leaving** | Any time. A leader who leaves names a successor, or the longest-serving officer takes over; a leader away 30 days is replaced the same way; a guild with nobody left is deleted | No guild is ever stuck without a leader |
-| **Board** | Phase 3 (§5.4) | |
-| **Hall** | Phase 4, optional (§5.4) | |
+| **1. The roll** (ticketed) | Found, invite, apply, join, leave, roles, emblems, the guild card at the hall's Guild Roll; the guild name and tag on the player card | pmd-contracts, api-time, pmd-online |
+| 2. In Zosma | The tag beside a member's alias; a Guild chat channel beside Team and Town (doc 84), the tag stamped from a ticket claim, never from presence | pmd-contracts, pmd-world, api-time |
+| 3. The board | Guild-only SOS beside friends-only; a weekly goal from confirmed rescues and clears, paid in a cosmetic | api-time, pmd-online |
 
-**Its relation to the story guild.** The Lampkeepers' Guild is the town's
-story guild, and stays the only one Ampharos runs. A player guild is a team
-of teams that the Lampkeepers keep on their register: it is founded at
-Ampharos's desk (a "Charter a guild" row, behind the Charter and a team rank
-**Rec.:** tier 3), and its card lives in the hall, on the notice board, next
-to the Team Log. **The word "Guild Register" is taken** (doc 28: verified
-Pokémon and items), so the player's list of guilds is "the guild roll" in
-the UI, and §8 Q8 asks what a player guild is called on screen.
+There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
+are decided after phase 1 has players.
 
-**Its relation to the badges.** A guild grants no badge and needs none. The
-guild card shows how many members hold each badge, which makes a
-rescue-minded guild visible. A Helper gets no power over a guild, but a
-guild may mark itself "open to new players", and the roll lists those first
-for an account under a week old. **Rec.:** no "Helper guild" type.
+## §7 Art: what each part needs and what exists
 
-**What a guild does not have, on purpose:**
-
-- **No shared bank or shared storage.** Doc 28 binds trade to verified goods
-  through the Market. A guild chest would be a second trade channel outside
-  it, and the first thing a farm or a scam would use.
-- **No guild-against-guild ranking** from anything a client claims. A P2P
-  result cannot be verified (doc 26 §5). The only numbers a guild card shows
-  are ones api-time already holds as fact: confirmed rescues (the rescue
-  routes) and raid claims.
-
-### 5.3 Moderation and abuse (from phase 1, not after)
-
-- **Names and tags** go through `filterChatText` on the server, with the
-  rename limit. The operator can reset a guild's name and tag to
-  "Guild <number>" and lock renames from the admin tools (`admin:access`).
-- **Reports:** a `guild` reason added to `PLAYER_REPORT_REASONS`, so a
-  report on a guild's name reaches the same operator queue; the guild card
-  has Report like the player card.
-- **Disband:** the operator can disband a guild; members keep everything
-  they own, because a guild owns nothing.
-- **Harassment:** a removed member can be reported from the removal
-  notice. An invite can be declined with "don't ask again", stored on the
-  server as a per-account block of that guild (a small part of the block
-  relation doc 84 needs, so the two should share it).
-- **Farming:** one guild per account, the 24-hour rejoin wait, and no
-  reward that grows with the number of guilds a player has been in.
-- **Account age:** founding a guild needs an account at least 7 days old
-  (the `ca` claim idea, but in api-time, since founding is an api-time
-  call).
-
-### 5.4 The phases
-
-| Phase | What ships | Systems | Needs |
-|---|---|---|---|
-| **1. The roll** | Found, invite, apply, join, leave, roles, emblem, the guild card; the guild's name and tag on the player card | pmd-contracts (a new `http/pmd-guilds/routes.ts`), api-time (two tables, the routes, the admin actions, the report reason), pmd-online (a dialog at Ampharos's desk and in the hall, the card) | Emblem parts (§6) |
-| **2. In Zosma** | The tag beside a member's alias; a Guild chat channel beside Team and Town (doc 84) | pmd-contracts (a ticket claim `g` with the guild id, and a phase-2 action), pmd-world (stamp the tag from the ticket, never from presence; fan `chat` with `c: 'g'` to the sender's guild in the same world; a rate bucket), api-time (mint the claim) | Doc 84 step 2's relay work, which this shares |
-| **3. The board** | Guild-only SOS (a scope beside friends-only); a weekly guild goal summed from confirmed rescues and clears, paid in a cosmetic (a banner color, an emblem part) | api-time (the rescue routes' scope, the goal), pmd-online (the board tab) | None |
-| **4. The hall (optional)** | A guild's own 3D camp, decorated by its officers with the home builder and visited like a home | api-time (a guild layout, like a home layout), pmd-online (the camp, doc 67; the editor, doc 77; the visit, P2P as a home visit is) | A hall model set (§6) |
-
-**Rec.:** build phase 1 with all of §5.3, and decide 2 to 4 after it has
-been played. A guild channel in Zosma is chat to a group of up to 30, which
-is the moderation surface doc 84 already asked the owner to be careful
-with.
-
-## §6 Art: what each option needs and what exists
-
-| Option | Needs | Exists |
+| Part | Needs | Exists |
 |---|---|---|
-| 1A post office | The interior painting cropped from the owner's art; a collision mask and Stations layer (authored, not art); a second Pelipper (the sprite exists: SpriteCollab 0279); a Wingull for the Landing (sprite exists) | The owner's image (§1.4); the authoring tools (`author:zone-collision`, `emit:map-obstacles`) |
-| 1A's exterior | Nothing: PMDO's building is already a post office | `north-v3.png` |
-| 3A guild door | Nothing for the door itself (a station, a prompt) | Both squares |
-| 3.3 exterior | A guild banner, two lantern posts, a painted sign, on the v5 atlas (owned art) | The v5 Ampharos house; the v5 station lantern code |
-| 3.4 emblem | A lantern-in-a-ring mark at 24 and 64 px | Nothing |
-| 4 Sentry Duty | Nothing at launch; later a footprint card per curated species, with a written description of each | Every sprite (silhouettes), the dex data, `habitatOf` |
-| 5 phase 1 | Emblem parts: 8 shapes, 12 symbols, the color tokens | Nothing |
-| 5 phase 4 | A guild-hall model set for a 3D camp (a big tent or a lodge, a banner, a board) | The 3D camp, its model registry and its builder (doc 67) |
-
-## §7 3D first
-
-The owner's rule for camp changes is 3D first. Directions 1 to 3 change no
-camp: the post office and the guild hall are interiors drawn from 2D
-paintings, as the Club and the café are, and the square and the Grounds are
-2D districts. The one camp in this doc is phase 4's guild hall (§5), which
-is specified on the 3D camp (doc 67, doc 79's look, doc 80's scale
-standard) and has no 2D version.
+| Post office room | The owner's painting, cropped; a floor mask and Stations layer (authoring, not art) | The owner's image (§1.4); PMDO's `postoffice.json` as a layout reference; the tools (`author:zone-collision`, `emit:map-obstacles`) |
+| The two Pelippers, the Wingull | Nothing | SpriteCollab 0279 and Wingull |
+| The Grounds' building | Nothing: PMDO's building is a post office already | `north-v3.png` |
+| The guild entrance | The approved concept (G-2): a stairwell, its rim, lights, a sign or arch, drawn into the v5 atlas from a 3D model | The hole in the painting; the v5 station lantern code |
+| Sentry Duty | Nothing at launch; later a footprint card per curated species | Every sprite, the dex data, `habitatOf` |
+| Player guilds | Emblem parts: 8 shapes, 12 symbols | Nothing |
 
 ## §8 Questions for the owner
 
-1. **The words.** Is "the north Pelipper building" the post office on the
-   Guild Grounds (it opens into the guild hall today, and the Grounds' map
-   is PMDO's base camp), and is "the guild camp elsewhere" the guild moving
-   to Ampharos's house? **Rec.:** yes to both, as §1.1 reads them.
-2. **The post office (§2.1).** 1A, the Landing's Pelipper and the whole
-   Trade Post move in, two Pelippers splitting its counters (§2.2)?
-   **Rec.:** 1A, with the Wingull courier left at the Landing.
-3. **Ampharos (§3.2).** 3A, he keeps his desk at the new door and Sentret
-   keeps the hall, or 3B, he moves inside? **Rec.:** 3A.
-4. **The Grounds' name (§3.5).** Keep "Guild Grounds"? **Rec.:** keep it.
-5. **The exterior (§3.3).** Banner, lanterns and sign on the v5 square, and
-   the emblem (§3.4) as owned art? **Rec.:** yes, ordered as one art batch.
-6. **Sentry Duty (§4).** Clues first with owned footprints later (4B), one
-   rewarded run a day, Poké and an item by score band plus a small rank
-   grant? **Rec.:** yes; the numbers are the build ticket's, bounded by the
-   yard's daily ticket value.
-7. **Player guilds (§5).** Build phase 1 (and its moderation, §5.3) now,
-   and decide phases 2 to 4 after it has players? **Rec.:** yes.
-8. **The on-screen word for a player guild (§5.2).** "Guild" (the players'
-   own word; the story guild is then always "the Lampkeepers"), or another
-   word so the two never blur ("Society", after EoS's Expedition Society,
-   or "Brigade")? **Rec.:** "Guild", with the story guild always named in
-   full.
+All answered on 2026-12-09 (§0.1). One gate is left, and it is on the
+designs, not on this doc: **the guild entrance's concepts (G-2)**. Nothing
+in §3's look is built before the owner picks one.
 
-## §9 Tickets (after the owner answers, not before)
+## §9 Tickets
 
-Listed with their likely touches, in the order they can land. None is
-filed until §8 is answered, and an answer that changes a recommendation
-changes its ticket. Paths are under `apps/pmd-online/` unless they say
-otherwise. Every ticket's touches include the specs beside the files it
-changes and the three language packs (`public/i18n/en.json`, `es.json`,
-`ja.json`, plus `i18n/translation-state.json`) when it adds text.
+Paths are under `apps/pmd-online/` unless they say otherwise. Every
+pmd-online ticket that adds text also touches the three packs and
+`i18n/translation-state.json`, so those tickets queue on them one at a
+time.
 
-**The swap (directions 1 and 2).** G-1 is first: it makes the hall
-reachable from the square before G-3 takes the Grounds' door away from it.
-
-| # | Ticket | Likely touches | Depends on |
+| # | Ticket | App | Depends on |
 |---|---|---|---|
-| G-1 | **The guild door in the square.** A `guild-door` station at the Ampharos house on both squares; the hall's exit goes back to the scene the player came from; the tour's and the Skip's handoff name the square; the hall's floor station becomes Sentret's (3A) | `features/town/scenes/hub-world/square-stations.ts`, `square-v4-layout.ts`, `hub-world.scene.ts`, `features/town/scenes/district/guild-hall-stations.ts`, `guild-hall.scene.ts`, `guild-tour-handoff.ts`, `guild-hall.spec.ts`, `guild-tour.spec.ts`, `town-doors.spec.ts`, `src/testing/station-reach.ts`, `features/town/scenes/hub-world/hub-station-reach.spec.ts`, `square-v5-reach.spec.ts`, `e2e/tests/guild-grounds-round-trip.spec.ts` | — |
-| G-2 | **The post office painting.** Crop the owner's art, author its floor mask and Stations layer, emit its obstacle fixture; an operator step uploads the painting | `public/maps/post-office.json`, `src/testing/fixtures/post-office-obstacles.json` | the operator copies the owner's file to where the job can read it |
-| G-3 | **The Pelipper Post Office.** `Scenes.PostOffice` (descriptor, scene, scene registry and catalog rows, place label, loading title); the Grounds' door retargeted and relabeled; two Pelippers; the Trade Post dialog's first-tab input; the Landing's Pelipper removed and the Wingull courier added; the post intro re-staged | `shared/enums/scenes.ts`, `shell/game-scenes.ts`, `shared/config/scene-registry.ts`, `shared/config/maps/map-kinds.ts`, `shared/config/loading-titles.ts`, `features/multiplayer/lib/location-label.ts`, `features/town/scenes/district/post-office*.ts` (new), `guild-grounds-stations.ts`, `landing-stations.ts`, `landing.scene.ts`, `post-intro-cutscene.ts`, `features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts`, `docs/design/60-character-bible.md` | G-1, G-2 |
-| G-4 | **The exterior and emblem art order** (§3.3, §3.4): a PixelLab order with sizes and a mockup | `docs/art/orders/<date>-guild-exterior.md` (new) | — |
-| G-5 | **Wire the exterior art** on the v5 square: banner, lantern posts with their night light, sign | `features/town/scenes/hub-world/square-v5-*.ts`, `square-v5-station-lights.ts` | G-4's art uploaded |
+| G-1 | The post office map: the owner's painting cropped, `public/maps/postoffice.json` rebuilt on it, its obstacle fixture, `map-kinds.ts` and the preview registry | pmd-online | the operator making the owner's file readable |
+| G-2 | **The guild entrance design**: find the hole, three 3D-first concepts with captures, a recommendation, **owner gate** | pmd-online (docs) | — |
+| G-3 | The guild entrance build: the station at the hole, the stairs art and lights, the hall's way out, the tour, the Skip, Team Alakazam's ending, the dark-hole line | pmd-online | G-2's approval |
+| G-4 | Sentry Duty in the hall: Sentret on the floor with new greetings, the dialog, the reward | pmd-online | G-6 |
+| G-5 | The Pelipper Post Office: the scene, the Grounds' door, both Pelippers in their voice, the Trade Post's opening tab, the Landing's Wingull, the post intro and every §4 row it owns | pmd-online | G-1, G-3 |
+| G-6 | The Sentry Duty engine | pmd-online | — |
+| G-7 | The footprint art order | pmd-online (docs) | — |
+| G-8 | The guild contract | singularity | — |
+| G-9 | The guild service in api-time | api-time | G-8 |
+| G-10 | The Guild Roll in the game | pmd-online | G-8, G-9 |
+| G-11 | The emblem parts art order | pmd-online (docs) | — |
 
-**Sentry Duty (direction 3).**
-
-| # | Ticket | Likely touches | Depends on |
-|---|---|---|---|
-| G-6 | **The engine.** A pure, seeded `MinigameDef` with one seat: the visitor draw, the clue order, the scoring, the day seed; `sentryDuty*` numbers | `features/town/lib/sentry-duty/**` (new), `shared/config/balance.config.ts` | — |
-| G-7 | **The game in the hall.** Sentret's station opens the dialog; the day's run and its reward; the status region; text for every clue | `features/town/ui/dialog/sentry-duty-dialog/**` (new), `guild-hall-stations.ts`, `guild-hall.scene.ts`, `app.config.ts` if it is opened by key | G-1, G-6 |
-| G-8 | **The footprint art order** for the curated pool, each with its written description | `docs/art/orders/<date>-sentry-footprints.md` (new) | — |
-| G-9 | **Wire the footprints** as the first clue where one exists | `features/town/lib/sentry-duty/**` | G-6, G-8's art uploaded |
-
-**Player guilds, phase 1 (direction 4).** The shared contract goes first.
-
-| # | Ticket | App | Likely touches | Depends on |
-|---|---|---|---|---|
-| G-10 | **The guild contract:** routes and schemas, the `guild` report reason | singularity (`libs/pmd-shared/pmd-contracts`) | `libs/pmd-shared/pmd-contracts/src/http/pmd-guilds/**` (new), `http/pmd.ts`, `player-report.ts` | — |
-| G-11 | **The guild service:** tables, routes, limits, admin reset and disband | api-time | api-time's pmd module (named by that ticket's planning run, which can read it) | G-10 |
-| G-12 | **The guild in the game:** the dialog at Ampharos's desk and in the hall, the guild card, the name and tag on the player card, Report | pmd-online | `features/town/ui/dialog/guild-roll-dialog/**` (new), `features/town/ui/player-card/player-card.component.ts`, `square-stations.ts`, `guild-hall-stations.ts`, `app.config.ts` | G-10, G-11, G-1 |
-| G-13 | **The emblem parts art order** | pmd-online | `docs/art/orders/<date>-guild-emblems.md` (new) | — |
-
-Phases 2 to 4 are not ticketed: §8 Q7 recommends deciding them after phase
-1 has players.
+G-5 waits for G-3 because it takes the Grounds' door away from the hall:
+before G-3 the hall would have no way in.
