@@ -573,15 +573,20 @@ describe('room-targeted orbs', () => {
     }
 
     for (const hallway of [false, true]) {
-        it.each(orbs)(`$item targets only ${hallway ? 'nearby hallway foes' : 'foes in the user room'}`, async ({ item, status }) => {
+        it.each(orbs)(`$item targets only ${hallway ? 'nearby hallway foes' : 'foes in the user room and its mouth'}`, async ({ item, status }) => {
             const user = makeEntity();
             user.position = { x: hallway ? 10 : 5, y: 3 };
             const first = hallway ? enemy('first', 12, 3) : enemy('first', 1, 1);
             const second = hallway ? enemy('second', 11, 3) : enemy('second', 4, 3);
             const outside = hallway ? enemy('outside', 13, 3) : enemy('outside', 7, 3);
-            // From the hallway, a room tile 3 steps away (EoS reaches room
-            // tiles inside the 2-tile pocket: the next test).
+            // From the hallway, a room tile 3 steps away: out (EoS reaches
+            // room tiles inside the 2-tile pocket: the next test). From the
+            // room, the corridor tile beside it: in. An orb is a move in
+            // Explorers of Sky (MOVE_TOTTER, MOVE_PETRIFY, ...), and a room
+            // move from a room takes the room grown by one tile on every
+            // side (`IsPositionActuallyInSight`, range-resolver.ts).
             const boundary = hallway ? enemy('boundary', 7, 3) : enemy('boundary', 6, 3);
+            const hit = hallway ? [first, second] : [first, boundary, second];
             const { handler, context, store } = makeHandler([item], user);
             context.isWalkable = ({ x, y }) =>
                 (x >= 1 && x <= 18 && y === 3) ||
@@ -599,18 +604,17 @@ describe('room-targeted orbs', () => {
             expect(await handler.useItem(item, user, context)).toBe(true);
             expect(store.inventory()[0].count).toBe(0);
             if (status) {
-                expect(hasStatus(first, status)).toBe(true);
-                expect(hasStatus(second, status)).toBe(true);
-                expect(hasStatus(outside, status)).toBe(false);
-                expect(hasStatus(boundary, status)).toBe(false);
-                expect(context.reportEnemyItemEffect).toHaveBeenCalledTimes(2);
-                expect(context.reportEnemyItemEffect).toHaveBeenNthCalledWith(1, first.id, [status]);
-                expect(context.reportEnemyItemEffect).toHaveBeenNthCalledWith(2, second.id, [status]);
+                for (const target of [first, second, outside, boundary]) {
+                    expect(hasStatus(target, status)).toBe(hit.includes(target));
+                }
+                expect(context.reportEnemyItemEffect).toHaveBeenCalledTimes(hit.length);
+                hit.forEach((target, i) =>
+                    expect(context.reportEnemyItemEffect).toHaveBeenNthCalledWith(i + 1, target.id, [status]),
+                );
                 expect(context.warpEntity).not.toHaveBeenCalled();
             } else {
-                expect(context.warpEntity).toHaveBeenCalledTimes(2);
-                expect(context.warpEntity).toHaveBeenNthCalledWith(1, first);
-                expect(context.warpEntity).toHaveBeenNthCalledWith(2, second);
+                expect(context.warpEntity).toHaveBeenCalledTimes(hit.length);
+                hit.forEach((target, i) => expect(context.warpEntity).toHaveBeenNthCalledWith(i + 1, target));
                 expect(context.reportEnemyItemEffect).not.toHaveBeenCalled();
             }
         });
@@ -632,7 +636,8 @@ describe('room-targeted orbs', () => {
 
     it('spends a Totter Orb with no local foes and reports no effect', async () => {
         const user = makeEntity();
-        const outside = enemy('outside', 6, 5);
+        // Two tiles into the next room: past the user room's 1-tile ring.
+        const outside = enemy('outside', 7, 5);
         const { handler, context, store, keys } = makeHandler(['totter_orb'], user);
         context.getRoomIndex = ({ x }) => x <= 5 ? 0 : 1;
         context.getAllEnemies = () => [outside];
