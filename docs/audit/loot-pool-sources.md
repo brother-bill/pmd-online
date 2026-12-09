@@ -3,9 +3,10 @@
 Status: **report only, no loot code changed.** Written 2026-12-09 for the
 player request "dungeon-specific loot pools (themes, level groups)" (sorbon
 and bloodpoison1999, Discord pull 2026-12-08). The owner approved the request
-on 2026-12-09, provided this verification comes first. The owner's decision
-on the recommendation (§6) comes before any phase 2 code. Coordinate with
-#6022 (food supply), which reads the same code (§5).
+on 2026-12-09, provided this verification comes first. **The owner chose
+option A the same day (§7). Phase 2 waits for the operator's EoS
+summary.** Coordinate with #6022 (food supply), which reads the same code
+(§5).
 
 The four questions the owner asked, answered in order:
 
@@ -317,6 +318,55 @@ Open choices inside A, for the owner:
 3. Whether "special dungeons" (the request's word) means the Deep band, or a
    named list of dungeons with a bonus Joy/Golden row (the Buried Relics,
    Joyous Tower, Golden Chamber).
+
+## §7 Owner decision
+
+**2026-12-09, owner:** option A. Our own theme × level-band tables: six
+themes from `themeTags`, four bands, Golden Seeds on floors from DL 41 up,
+Joy Seeds from DL 15 up. Add **a sprinkle of faithful EoS touches**
+wherever a dungeon shares an EoS name: that dungeon's signature items.
+
+How the open choices in §6 resolve:
+
+1. Six themes, as in §3.
+2. Golden and Joy Seeds are **absent** from floor loot below their bands
+   ("from DL 41 up", "from DL 15 up"), not just rarer. Boss drops and
+   first-clear items are unchanged.
+3. "Special dungeons": no separate named list. The Deep band and the EoS
+   signature items cover it. The phase 2 pull request says so, so the owner
+   can add a list in review.
+
+**Where the EoS facts come from.** The operator extracts the real EoS
+floor item lists from the owner's own ROM with SkyTemple, on their own
+machine. What reaches this repository is a summary of facts only: item
+names, weights and floor ranges, per dungeon. Never the ROM, and never a
+dump. That summary replaces source 5 (§1) as the reference for the
+namesake rows.
+
+**Phase 2 starts only once that summary is attached to the ticket.** Its
+plan, from §2 and §5:
+
+- **Tables.** A `(theme, band)` pool built from the base row's weight times
+  a theme multiplier and a band multiplier, in `balance.config.ts`. On a
+  namesake row, a short list of signature items from the summary is added
+  as extra weight. It is never a whole copied table, because the depth
+  inversions in §3 still hold. The pool is chosen from the run's dungeon id
+  and level, so every peer derives it with no new wire field.
+- **Floors move once.** Bump `GENERATOR_VERSION` from 14 to 15, with a
+  history entry. Re-pin the `floor-purity.spec.ts` literals in the same
+  commit. Outstanding rescue codes are then refused by name, which the
+  existing codec already does for an older version. A spec asserts that a
+  v14 code gets that refusal. If #6022 lands close by, the two share the
+  one bump.
+- **Published odds.** `floorItemTileOdds` and `itemSources`
+  (`treasure-rates.ts`) take a dungeon or band. The wiki's treasure page
+  and the Luminous Spring read per band, and `treasure-rates.spec.ts` runs
+  the real draw for each band.
+- **The other readers.** `opening-run-sim.ts`, `treasure-floor-sim.ts`,
+  the wiki's `lib/floor-generation.ts` and `secret-bazaar.config.ts`.
+- **Food floor.** The Highland theme's apple multiplier may not take a
+  floor's belly from loot below #6022's target. `opening-run-sim.ts`
+  measures it.
 
 ## Sources
 
