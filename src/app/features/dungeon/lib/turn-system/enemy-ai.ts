@@ -97,12 +97,17 @@ import { activeAbilities, activeAbility } from './ability-engine';
  * - Action priority: ranged attack → melee attack → pursue → track memory → wander
  *
  * How a move is chosen depends on who is choosing:
- * - An ENEMY (and a Colosseum fighter, and a teammate's mirror) fires the
- *   first ranged damaging move in slot order that reaches its target, and
- *   in melee makes one weighted draw over its moves (`pickBestMove`: base
- *   power ×1.5 super-effective, ×0.5 resisted, status moves as shares of
- *   the best). That table is part of a dungeon's difficulty and of every
- *   combat golden, so it stays as it is.
+ * - A WILD Pokémon on a dungeon floor draws as Explorers of Sky's AI does
+ *   (`eosMoveDraw`, owner 2026-12-09, docs/audit/wild-move-variance.md):
+ *   one weighted draw over its moves and the regular attack, then a check
+ *   that the drawn move reaches; one that cannot is the regular attack
+ *   beside the target and no attack further off.
+ * - A BOSS (and a Colosseum fighter, and a teammate's mirror) keeps the
+ *   tuned picker: it fires the first ranged damaging move in slot order
+ *   that reaches its target, and in melee makes one weighted draw over its
+ *   moves (`pickBestMove`: base power ×1.5 super-effective, ×0.5 resisted,
+ *   status moves as shares of the best). That table is part of a guardian's
+ *   difficulty, so it stays as it is.
  * - A PARTNER (`isScoredPartner`: the player's own ally outside the
  *   Colosseum) scores every usable damaging move and the typeless regular
  *   attack in every facing from where it stands, by expected damage on the
@@ -546,6 +551,23 @@ function isPartner(entity: DungeonEntity, context?: TurnEngineContext): boolean 
 }
 
 /**
+ * Does this body choose its move by Explorers of Sky's draw (`eosMoveDraw`)?
+ * A wild Pokémon on a dungeon floor: not the team, not a boss (a guardian
+ * keeps its tuned picker and approach rule), not on a `neutralSides`
+ * board (the Colosseum, the Pit), whose sides score what an area move
+ * catches, and not where the context asks for the tuned picker
+ * (`TurnEngineContext.enemyMovePicker`).
+ */
+function drawsLikeEos(entity: DungeonEntity, context: TurnEngineContext): boolean {
+    return (
+        isEnemy(entity) &&
+        !entity.isBoss &&
+        context.neutralSides !== true &&
+        context.enemyMovePicker !== 'tuned'
+    );
+}
+
+/**
  * Is this foe still worth a partner's status or setup turn? Not under
  * `BALANCE.allyStatusMinTargetHp` of its max HP: that foe is a hit or two
  * from gone, and the turn is better spent on the hit.
@@ -897,8 +919,13 @@ export class EnemyAI {
             entity.isAlly && !context.neutralSides
                 ? allyTacticRules(context.getAllyTactic?.(entity.id))
                 : null;
+        // Who it follows: the leader, except a shared mission escort on a
+        // co-op host, which follows the teammate `followTargetFor` names
+        // (the host's leader or a peer's mirror). Undefined everywhere else.
         const leader =
-            entity.isAlly && !context.neutralSides ? context.getEntitiesById?.('player') : undefined;
+            entity.isAlly && !context.neutralSides
+                ? (context.followTargetFor?.(entity) ?? context.getEntitiesById?.('player'))
+                : undefined;
 
         // The leash (owner 2026-12-06): a partner that has lost the leader,
         // too far off or out of its sight, walks back along his route before
@@ -1037,7 +1064,17 @@ export class EnemyAI {
                 return this.followLeader(entity, context, moveWalkable, orders, leader, lastResortWalkable);
             }
 
-            if (!movementOnly) {
+            // A wild Pokémon chooses as Explorers of Sky's does (`eosMoveDraw`):
+            // one draw over its moves and the regular attack, and no attack
+            // at all when the draw cannot reach. It skips the three rungs
+            // below and, without an attack, walks on to the pursue rung.
+            const eosDraw = !movementOnly && drawsLikeEos(entity, context);
+            if (eosDraw) {
+                const drawn = this.eosMoveDraw(entity, player, context, isWalkable);
+                if (drawn) return drawn;
+            }
+
+            if (!movementOnly && !eosDraw) {
                 // A raid boss answers a stacked teammate before anything
                 // else (owner 2026-12-03): Haze's effect, on a cooldown.
                 const reset = this.raidStageReset(entity, context);
@@ -1585,7 +1622,10 @@ export class EnemyAI {
         leader: DungeonEntity | undefined,
         lastResortWalkable: ((pos: GridPosition) => boolean) | null,
     ): EntityAction {
-        const trail = this.trailLeader(entity, context, moveWalkable, orders);
+        const trail =
+            leader && !this.isRouteLeader(leader, context)
+                ? null
+                : this.trailLeader(entity, context, moveWalkable, orders);
         if (trail) return trail;
         return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
     }
@@ -1635,7 +1675,10 @@ export class EnemyAI {
      *  1. the newest tile of his route (`leaderRoute`) one legal step away
      *     and further along it than the ally stands, so it walks where he
      *     walked and cuts the loops he made;
-     *  2. A* to him (the ally is off his route, or the route is blocked);
+     *  2. A* to him (the ally is off his route, or the route is blocked),
+     *     widened to a floor-sized search (`farPathStep`) when the usual one
+     *     runs out, so a room or two away and a winding corridor between
+     *     still give a step;
      *  3. both again over `lastResortWalkable`, the overlay without the
      *     soft seen-trap layer, when every way crosses a trap it can see.
      * Null leaves the turn to the rest of the ladder (a foe blocking the
@@ -1652,15 +1695,16 @@ export class EnemyAI {
         const from = entity.position;
         const dist = chebyshev(from, leader.position);
         if (dist <= 1) return null;
-        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
-        const inView =
-            dist <= BALANCE.allyLeashTiles &&
-            dist <= this.sightRangeAt(entity, context, this.isInRoom(from, isWalkable)) &&
-            DungeonPathfinder.hasLineOfSight(from, leader.position, isWalkable);
+        const inView = dist <= BALANCE.allyLeashTiles && this.seesTeammate(entity, leader, context);
         if (inView) return null;
+        // The route is the host's leader's walk: a teammate the escort
+        // follows instead (`followTargetFor`) has none here, so it is found
+        // by the floor-sized search alone.
+        const onRoute = this.isRouteLeader(leader, context);
         for (const walkable of lastResortWalkable ? [moveWalkable, lastResortWalkable] : [moveWalkable]) {
             const step =
-                this.routeStep(entity, context, walkable) ?? this.pathStep(entity, leader.position, context, walkable);
+                (onRoute ? this.routeStep(entity, context, walkable) : null) ??
+                this.farPathStep(entity, leader.position, context, walkable);
             if (step && context.canMoveTo(entity, step)) {
                 return {
                     type: 'move',
@@ -1670,6 +1714,56 @@ export class EnemyAI {
             }
         }
         return null;
+    }
+
+    /**
+     * Does `entity` see `mate` from where it stands: within its sight range
+     * (`corridorSight` in a corridor, `roomSight` in a room, as fog and
+     * weather leave it) and down a clear line? The leash's sight, and what
+     * keeps a co-op escort on the teammate it follows
+     * (`EscortFollowTargets`).
+     */
+    static seesTeammate(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): boolean {
+        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        const from = entity.position;
+        return (
+            chebyshev(from, mate.position) <= this.sightRangeAt(entity, context, this.isInRoom(from, isWalkable)) &&
+            DungeonPathfinder.hasLineOfSight(from, mate.position, isWalkable)
+        );
+    }
+
+    /**
+     * Steps from `entity` to `mate` by the leash's own walk (`farPathStep`'s
+     * step rule: the other bodies in the way, corners by
+     * `movementWallBlocker`, a floor-sized search), 0 when they stand on
+     * one tile, or Infinity when there is no way. How a co-op escort picks
+     * the nearest teammate (`EscortFollowTargets`).
+     */
+    static teammatePathLength(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): number {
+        const from = entity.position;
+        const to = mate.position;
+        if (from.x === to.x && from.y === to.y) return 0;
+        const isWalkable = (pos: GridPosition) => context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        const pathWalkable = this.pathWalkable(entity, to, context, isWalkable);
+        if (!pathWalkable(to)) return Infinity;
+        const blocker = movementWallBlocker(entity, context);
+        const path = DungeonPathfinder.findPathBySteps(
+            from,
+            to,
+            (a, b) => pathWalkable(b) && movementCornersClear(a, b, blocker),
+            BALANCE.allyLeashSearchNodes,
+        );
+        return path.length > 0 ? path.length : Infinity;
+    }
+
+    /**
+     * Is `leader` the body whose walk the context tracks (`leaderRoute`,
+     * `leaderVacatedTile`)? Always, but for a co-op escort following a
+     * peer's mirror (`followTargetFor`): that teammate's steps are not the
+     * host leader's, so his route and the tile he left are no trail to it.
+     */
+    private static isRouteLeader(leader: DungeonEntity, context: TurnEngineContext): boolean {
+        return leader === context.getEntitiesById?.('player');
     }
 
     /**
@@ -2284,6 +2378,8 @@ export class EnemyAI {
     ): boolean {
         if (!leader || leader.id === entity.id || leader.stats.hp <= 0) return false;
         if (chebyshev(entity.position, leader.position) > 1) return false;
+        // A followed teammate's own step is not reported here: beside him is with him.
+        if (!this.isRouteLeader(leader, context)) return true;
         return !context.leaderVacatedTile?.();
     }
 
@@ -2525,6 +2621,148 @@ export class EnemyAI {
         return move.range === 'floor' && move.target !== 'all'
             ? RangeResolver.findTargetsInRange(entity, moveName, context)
             : targets;
+    }
+
+    /**
+     * A wild Pokémon's turn against `target`, as Explorers of Sky's
+     * `ChooseAiMove` takes it (pret/pmd-sky `src/dungeon_ai_itcm.c`;
+     * docs/audit/wild-move-variance.md §2):
+     *
+     * 1. ONE weighted draw over the moves it can use now and the regular
+     *    attack. Each move weighs `BALANCE.enemyMoveAiWeight` (a flat stand-in
+     *    for EoS's per-move `ai_weight`, which is ROM data we do not have).
+     *    The regular attack weighs `BALANCE.enemyRegularAttackWeights[n]`
+     *    for `n` usable moves, EoS's `AI_REGULAR_ATTACK_WEIGHTS`.
+     * 2. Only THEN is the drawn move asked whether it reaches
+     *    (`eosMoveAction`). A move that cannot is not swapped for one that
+     *    can: the turn becomes the regular attack when the target is beside
+     *    it, and no attack otherwise (the caller walks on).
+     *
+     * "Usable" is `canEntityUseMove` (PP, Disable, Taunt and the other locks)
+     * and the enemy base-power cap, which is this game's and not EoS's: a
+     * capped move is not one the body can draw. With nothing usable the
+     * regular attack weighs 100 and is all that is left; with no PP left at
+     * all the engine turns that swing into Struggle (`mustStruggle`), as EoS
+     * does at zero PP. Draws one gameplay number per turn it is asked.
+     */
+    private static eosMoveDraw(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const dungeonLevel = context.getDungeonLevel?.() ?? 1;
+        const usable = (entity.moves ?? []).filter(name => {
+            if (context.canEntityUseMove?.(entity.id, name) === false) return false;
+            try {
+                return isMoveBpAllowedForEnemy(capPower(getPMDMove(name)), dungeonLevel, false);
+            } catch {
+                return false;
+            }
+        });
+        const regularWeights = BALANCE.enemyRegularAttackWeights;
+        const weights = [
+            ...usable.map(() => BALANCE.enemyMoveAiWeight),
+            regularWeights[Math.min(usable.length, regularWeights.length - 1)]!,
+        ];
+        const pick = weightedIndex(weights);
+        if (pick < usable.length) {
+            const cast = this.eosMoveAction(entity, usable[pick]!, target, context, isWalkable);
+            if (cast) return cast;
+        }
+        return this.regularAttackAction(entity, target, isWalkable);
+    }
+
+    /**
+     * The drawn move, aimed at `target`, or null when it has nothing to do
+     * there (EoS's `AiConsiderMove` finding no target): out of reach, a hit
+     * on its own side, a one-hit KO that cannot work, or a status move whose
+     * situation row says it is wasted (the state already up, the weather
+     * already falling: the rows `pickBestMove` reads). A move cast on its
+     * user (range or target `self`, Pursuit and Future Sight included) always
+     * has its target, as EoS's `RANGE_USER` does.
+     */
+    private static eosMoveAction(
+        entity: DungeonEntity,
+        moveName: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        let move: ReturnType<typeof getPMDMove>;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return null;
+        }
+        const dx = target.position.x - entity.position.x;
+        const dy = target.position.y - entity.position.y;
+        const direction = directionFromOffset(dx, dy);
+        if (this.wouldHitOwnSide(entity, moveName, direction, context)) return null;
+        const selfCast = move.range === 'self' || move.target === 'self';
+        const statusMoves: string[] = [];
+        const supportMoves: string[] = [];
+        if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) {
+            const worth: { name: string; score: number }[] = [];
+            const aimed = statusMoves.length > 0 && !selfCast;
+            if (aimed && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
+            this.addStatusCandidates(entity, [target], statusMoves, supportMoves, 1, worth, context);
+            return worth.length > 0 ? { type: 'attack', direction, moveName } : null;
+        }
+        if (moveDamageRule(move.id) === 'ohko' && strikeMoveAccuracy(move, entity, target) === null) return null;
+        if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
+        return { type: 'attack', direction, moveName };
+    }
+
+    /**
+     * Does `moveName`, thrown in `direction`, catch `target`? The range is
+     * RangeResolver's, and beside the target on a diagonal a move that does
+     * not cut corners is stopped by a wall corner, as the melee rung's
+     * corner rule has it.
+     */
+    private static eosReaches(
+        entity: DungeonEntity,
+        moveName: string,
+        move: ReturnType<typeof getPMDMove>,
+        target: DungeonEntity,
+        direction: Direction8,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        if (isAdjacent(entity.position, target.position) && !move.cutsCorners && !this.diagonalClear(entity, target, isWalkable)) {
+            return false;
+        }
+        const facing = entity.direction;
+        entity.direction = direction;
+        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        entity.direction = facing;
+        return caught.some(t => t.id === target.id);
+    }
+
+    /** The regular attack at an adjacent target, or null when it is not beside it or a corner is in the way. */
+    private static regularAttackAction(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        if (!isAdjacent(entity.position, target.position) || !this.diagonalClear(entity, target, isWalkable)) return null;
+        const direction = directionFromOffset(target.position.x - entity.position.x, target.position.y - entity.position.y);
+        return { type: 'attack', direction, moveName: undefined };
+    }
+
+    /** True unless `target` is diagonal to `entity` with a wall on either corner between them. */
+    private static diagonalClear(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        const dx = target.position.x - entity.position.x;
+        const dy = target.position.y - entity.position.y;
+        if (dx === 0 || dy === 0) return true;
+        return (
+            isWalkable({ x: entity.position.x + dx, y: entity.position.y }) &&
+            isWalkable({ x: entity.position.x, y: entity.position.y + dy })
+        );
     }
 
     /**
@@ -3253,7 +3491,26 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): GridPosition | null {
-        const pathWalkable = (pos: GridPosition) => {
+        return DungeonPathfinder.getNextStep(
+            entity.position,
+            target,
+            this.pathWalkable(entity, target, context, isWalkable),
+            movementWallBlocker(entity, context),
+        );
+    }
+
+    /**
+     * The tiles `pathStep` and `farPathStep` search over: `isWalkable`, less
+     * the other bodies, except the target's own tile and the calm
+     * shopkeeper an ally trades places with.
+     */
+    private static pathWalkable(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): (pos: GridPosition) => boolean {
+        return pos => {
             if (!isWalkable(pos)) return false;
             const occupant = context.getEntityAt(pos);
             if (occupant && occupant.id !== entity.id) {
@@ -3263,7 +3520,38 @@ export class EnemyAI {
             }
             return true;
         };
-        return DungeonPathfinder.getNextStep(entity.position, target, pathWalkable, movementWallBlocker(entity, context));
+    }
+
+    /**
+     * `pathStep` for the leash, and where its 200 nodes run out (a room or
+     * two away, #6135: an ally lost off the leader's route got no step and
+     * fell to `pursueTarget`'s greedy walk into a dead end) the same step
+     * rule (`pathWalkable`, corners by `movementWallBlocker`) searched by
+     * `DungeonPathfinder.findPathBySteps` with `BALANCE.allyLeashSearchNodes`.
+     * `pathStep` goes first because the two break ties between equal-cost
+     * steps differently: where it answers, the step is the one it always
+     * was. Enemies keep `pathStep` alone; the combat goldens depend on it.
+     */
+    private static farPathStep(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const near = this.pathStep(entity, target, context, isWalkable);
+        if (near) return near;
+        const pathWalkable = this.pathWalkable(entity, target, context, isWalkable);
+        // As `findPath`: a target the ally cannot stand on has no path, and
+        // the floor-sized search is not spent finding that out.
+        if (!pathWalkable(target)) return null;
+        const blocker = movementWallBlocker(entity, context);
+        const path = DungeonPathfinder.findPathBySteps(
+            entity.position,
+            target,
+            (from, to) => pathWalkable(to) && movementCornersClear(from, to, blocker),
+            BALANCE.allyLeashSearchNodes,
+        );
+        return path[0] ?? null;
     }
 
     /**

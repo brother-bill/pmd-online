@@ -2,8 +2,9 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { parseHtml } from './check.ts';
 import { html } from './html.ts';
+import { pageHash } from './lastmod.ts';
 import { breadcrumbTrail, createSiteContext, MAIN_ID, navPages, renderPage } from './layout.ts';
-import { FOOTER_NOTICE, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
 import { FIXTURE_SPA, fixturePage } from './spec-fixtures.ts';
 
 const top = fixturePage({ path: '/wiki/top/', h1: 'Top page', hub: { label: 'Top', order: 1 }, nav: { label: 'Top nav', order: 2 } });
@@ -84,4 +85,37 @@ test('a body or jsonLd given as a function is handed the site', () => {
     const text = renderPage(page, createSiteContext([page, top], FIXTURE_SPA), { stylesheet: '/s.css' });
     assert.ok(text.includes('<p>2 pages</p>'));
     assert.ok(text.includes('"name": "2"'));
+});
+
+test('the header has a search form only while the search page exists: a GET to it, with a labeled search field', () => {
+    const lone = fixturePage();
+    const without = parseHtml(renderPage(lone, createSiteContext([lone], FIXTURE_SPA), { stylesheet: '/s.css' }));
+    assert.equal(without.querySelector('form'), null, 'no search page, no form');
+
+    const searchPage = fixturePage({ path: SEARCH_PATH });
+    const doc = parseHtml(renderPage(lone, createSiteContext([lone, searchPage], FIXTURE_SPA), { stylesheet: '/s.css' }));
+    const form = doc.querySelector('header form')!;
+    assert.ok(form, 'the form is in the header');
+    assert.equal(form.getAttribute('role'), 'search');
+    assert.equal(form.getAttribute('action'), SEARCH_PATH);
+    assert.equal(form.getAttribute('method'), 'get');
+    const input = form.querySelector('input')!;
+    assert.equal(input.getAttribute('type'), 'search');
+    assert.equal(input.getAttribute('name'), 'q');
+    const label = input.closest('label');
+    assert.ok(label && form.contains(label), 'the field is labeled by the label around it');
+    assert.equal(label.textContent?.trim(), 'Search the wiki');
+    const submit = form.querySelector('button')!;
+    assert.equal(submit.getAttribute('type'), 'submit');
+    assert.equal(submit.textContent, 'Search');
+    assert.equal(form.querySelector('[id]'), null, 'no id a page could repeat');
+    assert.equal(form.querySelectorAll('[for]').length, 0);
+});
+
+test("the search form leaves every page's lastmod hash as it was", () => {
+    const page = fixturePage();
+    const before = renderPage(page, createSiteContext([page], FIXTURE_SPA), { stylesheet: '/s.css' });
+    const after = renderPage(page, createSiteContext([page, fixturePage({ path: SEARCH_PATH })], FIXTURE_SPA), { stylesheet: '/s.css' });
+    assert.notEqual(after, before);
+    assert.equal(pageHash(after), pageHash(before));
 });

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
-import type { PlayerCard } from '@singularity/pmd-contracts';
+import { MyPlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
+import type { MyPlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
@@ -11,6 +11,12 @@ export interface PlayerAlias {
     name: string;
     /** Species for the portrait — resolve it with `getPMDSpriteInfo`. */
     avatar: string;
+}
+
+/** One `GET /pmd/players/me` in flight, for one account. */
+interface CardRead {
+    account: string;
+    promise: Promise<PlayerAlias | null>;
 }
 
 /**
@@ -30,6 +36,11 @@ export interface PlayerAlias {
  *
  * Signed out there is nothing to ask for and `alias()` stays null; the dialog
  * shows the sign-in button in that state anyway.
+ *
+ * The same answer says whether the owner granted this account Helper
+ * (`MyPlayerCardSchema`'s `helper`, owner 2026-12-08), which only the player
+ * themselves is told. `HelperBadgeService` reads it as `helper()` and asks
+ * for the card whenever an account session is ready or starts.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerAliasService {
@@ -38,13 +49,26 @@ export class PlayerAliasService {
     /** `GET /pmd/players/me`, through its route definition (`pmdRouteSend`). */
     private readonly http = inject(HttpClient);
 
-    private readonly _card = signal<PlayerCard | null>(null);
-    private inFlight: Promise<PlayerAlias | null> | null = null;
+    private readonly _card = signal<MyPlayerCard | null>(null);
+    /** The read in flight, and whose account it asks for (`accountKey`). */
+    private inFlight: CardRead | null = null;
 
     /** The player's pseudonym, once fetched. Null until then. */
     readonly alias = computed<PlayerAlias | null>(() => {
         const card = this._card();
         return card ? { name: card.alias, avatar: card.aliasAvatar } : null;
+    });
+
+    /**
+     * True only when the latest card says the owner granted this account
+     * Helper, and that card is the signed-in account's own (a card fetched
+     * for the previous account never speaks for the next). A card from an
+     * api-time that predates the field, no card, or a card for someone else
+     * reads false.
+     */
+    readonly helper = computed(() => {
+        const card = this._card();
+        return card !== null && card.helper === true && card.userId === this.auth.user()?.id;
     });
 
     /**
@@ -54,10 +78,19 @@ export class PlayerAliasService {
      */
     load(): Promise<PlayerAlias | null> {
         if (!this.auth.isSignedIn()) return Promise.resolve(null);
-        this.inFlight ??= this.fetch().finally(() => {
-            this.inFlight = null;
-        });
-        return this.inFlight;
+        // Shared between concurrent callers of ONE account: a read begun for
+        // the previous account answers nothing for this one (`PmdReadService`
+        // drops it), so a switch asks again rather than waiting on it.
+        const account = this.accountKey();
+        if (this.inFlight?.account === account) return this.inFlight.promise;
+        const flight: CardRead = {
+            account,
+            promise: this.fetch().finally(() => {
+                if (this.inFlight === flight) this.inFlight = null;
+            }),
+        };
+        this.inFlight = flight;
+        return flight.promise;
     }
 
     /** Drop the cached card — the next `load()` asks again (sign-out/in). */
@@ -71,11 +104,17 @@ export class PlayerAliasService {
             '/pmd/players/me',
             pmdRouteSend(this.http, pmdHome.pmdGetMyPlayerCard, {}),
             body => {
-                const parsed = PlayerCardSchema.safeParse(body);
+                const parsed = MyPlayerCardSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
             },
         );
+        // A failed read (offline, a refusal, a malformed body) keeps the last
+        // answer: it never clears the name, and never turns Helper on.
         if (data) this._card.set(data);
         return this.alias();
+    }
+
+    private accountKey(): string {
+        return `${this.auth.accountVersion}:${this.auth.user()?.id ?? ''}`;
     }
 }

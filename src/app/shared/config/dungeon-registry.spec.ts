@@ -8,6 +8,7 @@ import {
     buriedItemDensityFor,
     dungeonBossLevel,
     dungeonEnemyLevel,
+    dungeonExpLadderScale,
     dungeonLevel,
     enemyLevelForFloor,
     floorsForDungeon,
@@ -108,6 +109,21 @@ describe('dungeon registry', () => {
             expect(dungeonBossLevel(getDungeonByIndex(2)!)).toBe(7);
         });
 
+        it("eases Mt. Blaze's Moltres and Western Cave's Mewtwo as Articuno is: two levels off, half the wall, the level kit (owner 2026-12-09)", () => {
+            for (const [index, ramp, eased] of [[4, 11, 9], [5, 12, 10]] as const) {
+                const def = getDungeonByIndex(index)!;
+                expect(bossLevel(dungeonLevel(index))).toBe(ramp);
+                expect(dungeonBossLevel(def)).toBe(eased);
+                expect(BALANCE.openingBossHpScale[def.id]).toBe(0.5);
+                expect(def.boss.kit).toBe('level');
+                // Below the last floor's Lv 10 and 11: the owner's two levels,
+                // with a legendary's stats still making it the wall.
+                expect(dungeonBossLevel(def)).toBe(dungeonEnemyLevel(def, def.floors) - 1);
+            }
+            expect(getDungeonByIndex(2)!.boss.kit).toBe('level');
+            expect(getDungeonByIndex(3)!.boss.kit).toBeUndefined();
+        });
+
         it('never steps a floor down, and every boss stands above its last floor', () => {
             for (const index of [1, 2, 3]) {
                 const floors = levels(index);
@@ -143,6 +159,22 @@ describe('dungeon registry', () => {
                 const before = levels(index - 1);
                 expect(levels(index)[0] - before[before.length - 1]).toBeLessThanOrEqual(1);
             }
+        });
+    });
+
+    describe("the opening's EXP pace (BALANCE.openingExpPace, owner 2026-12-09)", () => {
+        it("pays EoS's full pace through dungeon 5 and the main quest's 0.4 from dungeon 10", () => {
+            for (const index of [1, 2, 3, 4, 5]) expect(dungeonExpLadderScale(getDungeonByIndex(index)!)).toBe(1);
+            for (const def of DUNGEON_REGISTRY.filter(d => d.index >= 10)) {
+                expect(dungeonExpLadderScale(def), def.id).toBe(BALANCE.eosExpLadderScale);
+            }
+        });
+
+        it('slides linearly between, never rising', () => {
+            const between = [6, 7, 8, 9].map(index => dungeonExpLadderScale(getDungeonByIndex(index)!));
+            between.forEach((scale, i) => expect(scale).toBeCloseTo(1 - (0.6 * (i + 1)) / 5, 10));
+            const all = DUNGEON_REGISTRY.map(def => dungeonExpLadderScale(def));
+            for (let i = 1; i < all.length; i++) expect(all[i]).toBeLessThanOrEqual(all[i - 1]);
         });
     });
 

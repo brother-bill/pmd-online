@@ -25,6 +25,15 @@
  * rolls are spent, pin the enemy layout without dragging a scene, a
  * texture registry or a sprite loader into a determinism test.
  *
+ * The wild Pokémon's MOVESETS (EoS's random roll, `rollEosMoveset`) are
+ * drawn on a stream of their own per body, off the floor seed and the
+ * body's id (`wild-moveset.ts`), so they move no stream above. They are part
+ * of what a floor is, and a rescue code promises them, but a real learnset
+ * needs @pkmn's async data. So `wildMovesets` rolls one fixed probe learnset
+ * on each opening body's stream instead: that pins both the seed derivation
+ * and the roll, which is everything a moveset is made of besides the
+ * learnset tables themselves.
+ *
  * `contentsSalt` is a rescue run's or a resume's (`floor-contents.ts`): the
  * item fields (`items`, `buried`) move with it, and nothing else does: not
  * the layout, not the wild Pokémon's tiles, not `stream` (the roster's
@@ -39,6 +48,8 @@ import type { Tile } from '../app/shared/lib/floor-generator';
 import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
 import { layBonusWonderTile } from '../app/features/dungeon/lib/floor-dressing';
 import { floorContentsSeed } from '../app/features/dungeon/lib/floor-contents';
+import { wildMovesetRng } from '../app/features/dungeon/lib/wild-moveset';
+import { rollEosMoveset } from '../app/shared/lib/pokemon-data/pmd-learnset';
 import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
@@ -66,7 +77,20 @@ export interface FloorFingerprint {
     spawnTiles: string;
     /** The next 32 draws of the floor's stream — what the enemy roster rolls on. */
     stream: string;
+    /**
+     * `PROBE_LEARNSET` rolled by `rollEosMoveset` on each opening body's
+     * moveset stream (`enemy-0` … up to `BALANCE.maxEnemiesPerFloor`).
+     */
+    wildMovesets: string;
 }
+
+/**
+ * Eight one-letter "moves", one a level: enough overwrites past the fourth
+ * slot that the roll's every draw shows in the result.
+ */
+const PROBE_LEARNSET: readonly (readonly [number, string])[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(
+    (move, i) => [i + 1, move] as const,
+);
 
 /**
  * `"x,y"` of every tile the generator flagged for a wild Pokémon, in scan
@@ -212,5 +236,8 @@ export function fingerprintFloor(
         spawnTiles: monsterSpawnTiles(tiles).join('|'),
         stream: Array.from({ length: 32 }, () => Math.floor(gameplayRng() * 0x10000).toString(16))
             .join(','),
+        wildMovesets: Array.from({ length: BALANCE.maxEnemiesPerFloor }, (_, i) =>
+            rollEosMoveset(PROBE_LEARNSET, PROBE_LEARNSET.length, wildMovesetRng(floorSeed, `enemy-${i}`)).join(''),
+        ).join('|'),
     };
 }

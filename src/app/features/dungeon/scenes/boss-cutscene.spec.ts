@@ -25,7 +25,7 @@ const LEADER = { rosterId: 'recruit', species: 'Riolu', dexNo: 447, name: 'Riolu
 
 const trans = {
     instant: (key: string, params?: Record<string, string>) =>
-        `${key}|player=${params?.['player']}|partner=${params?.['partner']}`,
+        `${key}|player=${params?.['player']}|partner=${params?.['partner']}${params?.['money'] ? `|money=${params['money']}` : ''}`,
 };
 
 /** Every director/music/sfx call resolves at once — only the lines matter. */
@@ -92,11 +92,12 @@ describe('playBossIntro with a swapped leader', () => {
 });
 
 describe('playBossOutro: the life savings pay on the first clear only (owner 2026-12-06)', () => {
-    function outroCtx(owed: boolean | undefined) {
+    function outroCtx(owed: boolean | undefined, savingsChoice?: string) {
         const script = new StoryScript(trans, bossCutsceneCast(null, LEADER));
         const batches: string[][] = [];
         const awardMoney = vi.fn();
         const sfx = { play: vi.fn(() => Promise.resolve()) };
+        const options: string[][] = [];
         const ctx = {
             director: noop(),
             music: noop(),
@@ -113,27 +114,41 @@ describe('playBossOutro: the life savings pay on the first clear only (owner 202
             script,
             say: async (lines: (string | StoryLine)[]) => {
                 batches.push(lines.map(l => (typeof l === 'string' ? l : l.text)));
-                return {};
+                for (const l of lines) {
+                    if (typeof l !== 'string' && l.choice) options.push(l.choice.options.map(o => o.label));
+                }
+                return savingsChoice ? { [savingsChoice]: 'take' } : {};
             },
             spawnLoneBoss: async () => ({ destroy: () => undefined, sprite: {} }),
             placeGoldenChest: async () => ({ destroy: () => undefined }),
             awardMoney,
+            dungeonLevel: 3,
             ...(owed === undefined ? {} : { storyRewardOwed: () => owed }),
             walkAlliesTo: async () => undefined,
             walkInTarget: { x: 5, y: 5 },
             bossTile: { x: 5, y: 2 },
         } as unknown as BossCutsceneContext;
-        return { ctx, batches, awardMoney, sfx };
+        return { ctx, batches, awardMoney, sfx, options };
     }
 
     const chestBatch = (batches: string[][]) => batches.find(b => b[0]?.startsWith('story.guardian.chest.1'));
 
-    it('pays 1,000 and shows the savings on the first clear', async () => {
+    it("pays the curve's sum for Tiny Woods (DL 3, 270) and names it on the first clear", async () => {
         const { ctx, batches, awardMoney, sfx } = outroCtx(true);
         await playBossOutro(ctx);
-        expect(awardMoney).toHaveBeenCalledWith(1000);
+        expect(awardMoney).toHaveBeenCalledExactlyOnceWith(270);
         expect(sfx.play).toHaveBeenCalledWith('DUN_Money');
         expect(chestBatch(batches)?.[1]).toContain('story.guardian.chest.3');
+        expect(chestBatch(batches)?.[1]).toContain('money=270');
+    });
+
+    it("Bidoof's offer names the sum the chest then pays", async () => {
+        const { ctx, awardMoney, options } = outroCtx(true, 'bidoof-savings');
+        await playBossOutro(ctx, { savingsChoice: 'bidoof-savings' });
+        expect(options).toHaveLength(1);
+        expect(options[0][0]).toContain('story.act1.bidoof.savings-opt.take');
+        expect(options[0][0]).toContain('money=270');
+        expect(awardMoney).toHaveBeenCalledExactlyOnceWith(270);
     });
 
     it('pays nothing on a later clear: the box is empty, in the same number of lines', async () => {
@@ -152,17 +167,24 @@ describe('playBossOutro: the life savings pay on the first clear only (owner 202
     it('a stand-in context with no answer reads as owed (the boss floor gates the money itself)', async () => {
         const { ctx, awardMoney } = outroCtx(undefined);
         await playBossOutro(ctx);
-        expect(awardMoney).toHaveBeenCalledWith(1000);
+        expect(awardMoney).toHaveBeenCalledWith(270);
     });
 });
 
 describe('payStoryReward', () => {
-    it('pays and answers true while owed, and touches nothing otherwise', () => {
-        const owed = { awardMoney: vi.fn(), storyRewardOwed: () => true };
-        expect(payStoryReward(owed, 1000)).toBe(true);
-        expect(owed.awardMoney).toHaveBeenCalledWith(1000);
-        const paid = { awardMoney: vi.fn(), storyRewardOwed: () => false };
-        expect(payStoryReward(paid, 1000)).toBe(false);
+    it("pays the run's curve and answers the line's params while owed, and touches nothing otherwise", () => {
+        const owed = { awardMoney: vi.fn(), storyRewardOwed: () => true, dungeonLevel: 7 };
+        expect(payStoryReward(owed)).toEqual({ money: '580' });
+        expect(owed.awardMoney).toHaveBeenCalledExactlyOnceWith(580);
+        const paid = { awardMoney: vi.fn(), storyRewardOwed: () => false, dungeonLevel: 7 };
+        expect(payStoryReward(paid)).toBeNull();
         expect(paid.awardMoney).not.toHaveBeenCalled();
+    });
+
+    it('a share scales the sum, and a four-digit sum is written with the separator', () => {
+        const ctx = { awardMoney: vi.fn(), dungeonLevel: 100 };
+        expect(payStoryReward(ctx)).toEqual({ money: '6,310' });
+        expect(payStoryReward(ctx, 0.5)).toEqual({ money: '3,150' });
+        expect(ctx.awardMoney.mock.calls).toEqual([[6310], [3150]]);
     });
 });

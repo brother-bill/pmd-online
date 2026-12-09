@@ -45,7 +45,7 @@ import {
     type PendingRestore,
     type SetAsideReason,
 } from './save-owner';
-import { freshOverMature, hasRealProgress } from './save-progress';
+import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
@@ -147,6 +147,21 @@ export interface SaveConflict {
      * look older than it is.
      */
     readonly localPlayedAt: string;
+    /**
+     * Raised by api-time's 409 `save.freshOverProgress` (api-time #773): this
+     * device's save is a new game (`hasRealProgress`, the contract's rule)
+     * and the cloud slot has progress, so the server will not store it, fork
+     * or not. The only answer offered is the cloud save
+     * (`SaveConflictDialogComponent` says why, and that starting over on
+     * purpose is Settings → Save slots → Reset this save); `keepLocalSave`
+     * refuses, because pushing it again is the same refusal.
+     */
+    readonly freshOverProgress?: boolean;
+    /**
+     * The slot's revision the refusal answered with (`slotRevision`), adopted
+     * with the cloud save so the next push is based on it.
+     */
+    readonly serverRevision?: number;
 }
 
 /**
@@ -395,6 +410,13 @@ export class SyncService {
     private session = 0;
     /** The session a reconcile last got the server's answer for; null before any. */
     private reconciledSession: number | null = null;
+    /**
+     * A push was refused 409 `save.freshOverProgress` and there was no cloud
+     * save to offer (`raiseFreshOverProgress`): the session owes a reconcile
+     * again, even when the refusal came inside a reconcile pass, which would
+     * otherwise record itself as answered.
+     */
+    private pullOwedAfterRefusal = false;
     /** The pass reconciling the current session (`reconcileSession`). */
     private sessionPass: Promise<void> | null = null;
     /** A session started, or a push asked, while `sessionPass` ran: look again after it. */
@@ -819,6 +841,12 @@ export class SyncService {
                     return 'failed';
                 }
                 if (isSuperseded(refusal)) return (await this.adoptSuperseded()) ? 'adopted' : 'failed';
+                // A new game over a slot with progress: never retried, the
+                // cloud save offered and the new game put aside.
+                if (isFreshOverProgress(refusal)) {
+                    await this.raiseFreshOverProgress(refusal, blob, session);
+                    return 'failed';
+                }
                 await this.raiseConflictFrom(refusal, blob);
                 return 'failed';
             }
@@ -960,6 +988,45 @@ export class SyncService {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
         if (server) this.raiseConflict(server, local);
+    }
+
+    /**
+     * api-time refused the push 409 `save.freshOverProgress`: `local` is a new
+     * game, and the slot holds a save with real progress (by the contract's
+     * `hasRealSaveProgress`, which `hasRealProgress` is). Nothing was stored,
+     * and sending it again, fork or not, is the same refusal, so:
+     *
+     * - the new game is put aside on this device first, as the reconcile's
+     *   `restoreOverFresh` puts it (`fresh-over-mature`, never replacing a
+     *   copy put aside that has progress);
+     * - the cloud save is offered, from the refusal's body (a second GET when
+     *   that does not read), with the dialog's fresh-over-progress wording and
+     *   no "keep this device's save" (`SaveConflict.freshOverProgress`);
+     * - no checkpoint pushes while it is asked (`offerOpen`).
+     *
+     * With no cloud save to offer (an unreadable body and no answer to the
+     * GET), this session owes a reconcile again: the next checkpoint pulls
+     * instead of pushing, and that reconcile restores over the new game
+     * (`freshOverMature`). Never a loop of refused PUTs.
+     */
+    private async raiseFreshOverProgress(body: unknown, local: PmdSaveBlob, session: number): Promise<void> {
+        const refusal = readFreshOverProgress(body);
+        const server = refusal?.blob ? oneSlot(refusal.blob) : await this.pullSnapshot();
+        if (session !== this.session) return;
+        if (!server) {
+            this.reconciledSession = null;
+            this.pullOwedAfterRefusal = true;
+            return;
+        }
+        const deviceKept = this.setAsideLocalSave(local, 'fresh-over-mature', true);
+        this._conflict.set({
+            server,
+            local,
+            deviceKept,
+            localPlayedAt: this.onServerClock(local.profile.updatedAt),
+            freshOverProgress: true,
+            ...(refusal?.blob ? { serverRevision: responseRevision(refusal) } : {}),
+        });
     }
 
     /**
@@ -1477,11 +1544,16 @@ export class SyncService {
         const session = this.session;
         const importsBefore = this.imports;
         const noticeBefore = this.notices.notice();
+        this.pullOwedAfterRefusal = false;
         const work = this.resolveNow(session).then(({ outcome, answered }) => {
             // Recorded before the gate opens, so a checkpoint waiting on it
             // finds the session reconciled. A session that started during
-            // the pass is not the one it answered for.
-            if (answered && session === this.session) {
+            // the pass is not the one it answered for, and a pass whose push
+            // was refused as a new game with nothing to offer instead
+            // answered nothing (`pullOwedAfterRefusal`).
+            const refused = this.pullOwedAfterRefusal;
+            this.pullOwedAfterRefusal = false;
+            if (answered && session === this.session && !refused) {
                 this.reconciledSession = session;
                 this.cloudSaveReached();
                 // The first answered reconcile makes the save this account's
@@ -1904,10 +1976,16 @@ export class SyncService {
             // The device save is put aside again as it is NOW (the player may
             // have played on while the question was up). If the browser
             // refuses, the copy put aside when the question was raised stays.
-            await this.setAsideCurrentSave('chose-cloud');
+            // A new game (`freshOverProgress`) is put aside as the reconcile
+            // puts one, never over a copy put aside that has progress.
+            await (pending.freshOverProgress
+                ? this.setAsideCurrentSave('fresh-over-mature', true)
+                : this.setAsideCurrentSave('chose-cloud'));
             await this.restoreFromServer(pending.server);
             // The account's own cloud save is what this device holds now.
             this.claimOwnership();
+            // At the revision the refusal that raised the question named.
+            if (pending.serverRevision !== undefined) this.adoptRevision(pending.serverRevision, this.userId());
             // Cleared only after the import lands: a push racing in between
             // would be pushing a half-replaced save.
             this._conflict.set(null);
@@ -1929,6 +2007,11 @@ export class SyncService {
     async keepLocalSave(): Promise<boolean> {
         const pending = this._conflict();
         if (!pending) return false;
+        // api-time refuses a new game over a save with progress whatever the
+        // fork says (409 `save.freshOverProgress`), so there is nothing to
+        // push: the question stays up. Starting over on purpose is Settings
+        // → Save slots → Reset this save (`resetSlot`), which it allows.
+        if (pending.freshOverProgress) return false;
         this._conflict.set(null);
         try {
             // The player chose this save for the account signed in: it is

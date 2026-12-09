@@ -141,7 +141,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 [attr.aria-labelledby]="strip.tabId('party')">
             <app-zosma-row (rosterRequested)="openRoster()" />
             @if (session.unavailable()) {
-            <p class="notice">{{ t('story.party.dialog.unavailable') }}</p>
+            <p class="notice">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.party.dialog.unavailable') }}</p>
             } @if (session.isActive()) {
             <p class="code-row">
                 {{ t('story.party.dialog.code-label') }} <strong class="code">{{ session.shareCode() }}</strong>

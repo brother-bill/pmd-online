@@ -7,7 +7,7 @@ import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
  * exactly the run the scene would load.
  */
 
-export type RestaurantTitleChoice = 'new' | 'continue' | 'together' | 'records' | 'settings';
+export type RestaurantTitleChoice = 'new' | 'continue' | 'together' | 'juiceBar' | 'records' | 'settings';
 
 export interface RestaurantTitleData {
     /** The newest checkpoint's day to play next, or null with nothing to continue. */
@@ -38,7 +38,9 @@ export function titleDataOf(runs: readonly RestaurantCheckpoint[] | undefined, t
 /**
  * The card's rows, top to bottom. *Continue* leads when there is a run to
  * continue — it is what a returning player came back for — and is absent,
- * not disabled, when there is none.
+ * not disabled, when there is none. The Juice Bar (owner 2026-12-09,
+ * #6030, option B) sits above Records: it is not cooking, so it is never
+ * the lead row and the kitchen's first-visit tutorial does not gate it.
  */
 export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[] {
     const rows: RestaurantTitleOption[] = [];
@@ -53,6 +55,7 @@ export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[]
     rows.push(
         { choice: 'new', labelKey: data.firstVisit ? 'story.restaurant.title.firstShift' : 'story.restaurant.title.newRun' },
         { choice: 'together', labelKey: 'story.restaurant.title.together' },
+        { choice: 'juiceBar', labelKey: 'story.restaurant.title.juiceBar' },
         { choice: 'records', labelKey: 'story.restaurant.title.records' },
         { choice: 'settings', labelKey: 'story.restaurant.title.settings' },
     );

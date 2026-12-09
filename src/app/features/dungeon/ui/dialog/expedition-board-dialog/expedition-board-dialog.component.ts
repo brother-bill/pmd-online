@@ -15,6 +15,8 @@ import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 
 /** One parked expedition, decorated with its rescue-job status. */
 export interface ExpeditionRow {
@@ -37,6 +39,16 @@ export interface ExpeditionRow {
     name?: string;
 }
 
+/** One kind of item the run carries: its stacks added together. */
+export interface HeldItem {
+    key: string;
+    count: number;
+    /** The item's name and count, which is how a screen reader reads it. */
+    label: string;
+    /** The visible count (`×3`); hidden from a screen reader, which reads `label`. */
+    countText: string;
+}
+
 export interface ExpeditionBoardData {
     rows: ExpeditionRow[];
 }
@@ -48,16 +60,22 @@ export type ExpeditionBoardResult =
 /**
  * Hub expedition board (doc 05 §4 extension): every parked run — story
  * dungeons, the pit and the weekly raid — waits here. Resume any of them, abandon one
- * (loot returns to the bag), or "Later" keeps them all parked so the
- * player can go do something else for a change of pace.
+ * (loot returns to the bag), or the frame's X keeps them all parked so the
+ * player can go do something else for a change of pace (#6130).
+ *
+ * The opener passes `disableClose`, so a stray outside click, Escape or the
+ * pad's B never dismisses the board; the X is the one explicit Close
+ * (`explicitClose`), and it closes with `undefined`, which parks everything.
+ * It hides while a withdraw or release request is in flight
+ * (`[closable]="!busy()"`), so a close can never race `rescue.cancel()`.
  */
 @Component({
     selector: 'app-expedition-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.expeditions.label')">
+        <app-pmd-dialog-frame [label]="t('story.expeditions.label')" [explicitClose]="true" [closable]="!busy()">
             <h2 class="title" pmdDialogHeader>{{ t('story.expeditions.title') }}</h2>
             <ul class="rows">
                 @for (row of data.rows; track row.state.id) {
@@ -67,6 +85,25 @@ export type ExpeditionBoardResult =
                         <small class="detail">{{ detailText(row) }}</small>
                         @if (offerText(row); as offer) {
                         <small class="detail offer">{{ offer }}</small>
+                        }
+                        @let held = heldItems(row);
+                        @if (held.length > 0) {
+                        <!-- What the run carries (#6130): a list named for the
+                             run, each item read as its name and count. Not
+                             interactive. -->
+                        <span class="held" role="list" [attr.aria-label]="t('story.expeditions.held', { name: displayName(row) })">
+                            @for (item of held; track item.key) {
+                            <span class="held-item" role="listitem">
+                                @if (showsIcon(item.key)) {
+                                <app-item-icon class="held-art" [itemId]="item.key" (failed)="iconFailed(item.key)" />
+                                } @else {
+                                <span class="held-art glyph" aria-hidden="true">?</span>
+                                }
+                                <span class="sr-only">{{ item.label }}</span>
+                                <span class="held-count" aria-hidden="true">{{ item.countText }}</span>
+                            </span>
+                            }
+                        </span>
                         }
                     </span>
                     @if (sosText(row); as sos) {
@@ -111,13 +148,6 @@ export type ExpeditionBoardResult =
                 }
             </ul>
             @if (notice()) { <p role="status">{{ notice() }}</p> }
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action later"
-                (click)="dialogRef.close(undefined)">
-                {{ t('story.expeditions.later') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -161,6 +191,42 @@ export type ExpeditionBoardResult =
                 color: var(--pmd-info);
             }
 
+            /* Wraps inside the name column, so a full bag grows the row
+               downward and never widens the dialog. */
+            .held {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 2px 6px;
+                margin-top: 2px;
+                min-width: 0;
+            }
+
+            .held-item {
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+            }
+
+            .held-art {
+                flex: 0 0 auto;
+                width: 20px;
+                height: 20px;
+            }
+
+            .held-art.glyph {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .held-count {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+
             .actions {
                 display: flex;
                 gap: 6px;
@@ -174,11 +240,6 @@ export type ExpeditionBoardResult =
             .action.resume {
                 border-color: var(--pmd-gold-bright);
                 color: var(--pmd-gold-bright);
-            }
-
-            .action.later {
-                margin-top: 10px;
-                align-self: flex-end;
             }
         `,
     ],
@@ -209,6 +270,8 @@ export class ExpeditionBoardDialogComponent {
     protected readonly busy = signal(false);
     protected readonly notice = signal('');
     private readonly closed = signal(false);
+    /** Items whose every icon link failed: drawn as the "?" glyph instead. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     /**
      * A row's SOS as this visit changed it (a release puts it back on the
      * board), keyed by the run's id. The rows themselves are the opener's
@@ -256,6 +319,32 @@ export class ExpeditionBoardDialogComponent {
                 : this.t('story.expeditions.rescued'));
         }
         return parts.join(' · ');
+    }
+
+    /**
+     * What the run carries, one entry per item kind with its stacks'
+     * counts added, in the bag's order. Run money is not shown.
+     */
+    protected heldItems(row: ExpeditionRow): readonly HeldItem[] {
+        const counts = new Map<string, number>();
+        for (const stack of row.state.inventory ?? []) {
+            if (!stack?.itemKey || !(stack.count > 0)) continue;
+            counts.set(stack.itemKey, (counts.get(stack.itemKey) ?? 0) + stack.count);
+        }
+        return [...counts].map(([key, count]) => ({
+            key,
+            count,
+            label: this.t('story.expeditions.held-item', { name: getItemDef(key)?.name ?? key, count: String(count) }),
+            countText: this.t('story.expeditions.held-count', { count: String(count) }),
+        }));
+    }
+
+    protected showsIcon(itemKey: string): boolean {
+        return hasItemIcon(itemKey) && !this.brokenIcons().has(itemKey);
+    }
+
+    protected iconFailed(itemKey: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemKey));
     }
 
     /** What this SOS offers, or what it gave: '' when it offers nothing. */

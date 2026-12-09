@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { SAVE_ERRORS, SAVE_SCHEMA_VERSION, hasRealSaveProgress, saveProgressSummary } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import { SaveService, type ImportBlobResult } from '../save/save.service';
@@ -10,11 +10,11 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SLOT_POINTER_KEY, unfreezeSaveSlotForTests } from '../save-slots/save-slot-pointer';
 import { FRESH_SET_ASIDE_NOTICE, SyncService } from './sync.service';
-import { LAST_SYNCED_KEY } from './last-synced';
-import { PARKED_SAVE_KEY_PREFIX, SAVE_OWNER_KEY, SET_ASIDE_SAVE_KEY } from './save-owner';
+import { LAST_SYNCED_KEY, clearLastSynced } from './last-synced';
+import { PARKED_SAVE_KEY_PREFIX, SAVE_OWNER_KEY, SET_ASIDE_SAVE_KEY, clearSaveOwner } from './save-owner';
 import { hasRealProgress } from './save-progress';
-import { SAVE_REVISION_KEY } from './save-revision';
-import { answerPmdApiAsSent, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { SAVE_REVISION_KEY, readAdoptedRecord } from './save-revision';
+import { answerPmdApiAsSent, type PmdApiAnswer, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /**
@@ -128,10 +128,15 @@ function playedGuestSave(): PmdSaveBlob {
 }
 
 describe('the fixtures', () => {
-    it('are a new game and a game with progress, by the one shared rule', () => {
+    it("are a new game and a game with progress, by the one shared rule, which is api-time's", () => {
         expect(hasRealProgress(freshGuestSave())).toBe(false);
         expect(hasRealProgress(playedGuestSave())).toBe(true);
         expect(hasRealProgress(matureSave(1))).toBe(true);
+        // The fake api-time below refuses by the contract's rule; the client
+        // decides by the same one (`save-progress.ts`).
+        for (const save of [freshGuestSave(), playedGuestSave(), matureSave(1), matureSave(2)]) {
+            expect(hasRealProgress(save)).toBe(hasRealSaveProgress(save));
+        }
     });
 });
 
@@ -142,7 +147,13 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
     let signedIn: boolean;
     let sessions: Subject<void>;
     /** Answers a PUT instead of storing it, when a test sets it (a server refusal). */
-    let refusePut: (() => PmdApiAnswer) | null;
+    let refusePut: (() => PmdApiReply) | null;
+    /** Answers a GET instead of the cloud save, when a test sets it. */
+    let answerGet: (() => PmdApiReply) | null;
+    /** Runs as a PUT arrives, before api-time weighs it: another device's push landing first. */
+    let beforePut: (() => void) | null;
+    /** The slot's revision (`slotRevision`): a reset raises it. */
+    let revision: number;
 
     const settle = async () => {
         for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0));
@@ -158,17 +169,42 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
         return { status, body };
     }
 
-    /** The account's cloud save, for the slot asked. Every answer names it. */
-    function serve(method: string, body: Record<string, unknown> | null): PmdApiAnswer {
-        const echo = { revision: 0, accountId: 1, ...(slot === 1 ? {} : { slot }) };
-        if (method === 'GET') {
-            return json(200, { blob: cloud, savedAt: cloud?.savedAt ?? null, schemaVersion: cloud ? SAVE_SCHEMA_VERSION : null, ...echo });
+    /**
+     * The account's cloud save, for the slot asked, as api-time keeps it
+     * since #773: a PUT is stored as sent, unless it is a save with no real
+     * progress over a slot that has some (409 `save.freshOverProgress`, by
+     * the contract's `hasRealSaveProgress`). `POST /pmd/save/reset` empties
+     * the slot and raises its revision. Every answer names the slot.
+     */
+    function serve(method: string, url: string, body: Record<string, unknown> | null): PmdApiReply {
+        const echo = () => ({ revision, slotRevision: revision, accountId: 1, ...(slot === 1 ? {} : { slot }) });
+        if (method === 'POST' && url.includes('/pmd/save/reset')) {
+            cloud = null;
+            revision++;
+            return json(200, { blob: null, savedAt: null, schemaVersion: null, ...echo() });
         }
+        if (method === 'GET') {
+            if (answerGet) return answerGet();
+            return json(200, { blob: cloud, savedAt: cloud?.savedAt ?? null, schemaVersion: cloud ? SAVE_SCHEMA_VERSION : null, ...echo() });
+        }
+        beforePut?.();
         if (refusePut) return refusePut();
-        // A PUT is stored as sent: exactly what happened to the player.
         const { basedOnRevision: _base, expectedAccountId: _account, ...stored } = body ?? {};
+        if (cloud && hasRealSaveProgress(cloud) && !hasRealSaveProgress(stored)) {
+            return json(409, {
+                code: SAVE_ERRORS.freshOverProgress,
+                message: 'A new game cannot replace a save with progress',
+                blob: cloud,
+                savedAt: cloud.savedAt,
+                schemaVersion: SAVE_SCHEMA_VERSION,
+                storedProgress: saveProgressSummary(cloud),
+                incomingProgress: saveProgressSummary(stored),
+                ...echo(),
+            });
+        }
+        // Otherwise stored as sent: exactly what happened to the player.
         cloud = stored as unknown as PmdSaveBlob;
-        return json(200, { savedAt: cloud.savedAt, schemaVersion: SAVE_SCHEMA_VERSION, blob: null, ...echo });
+        return json(200, { savedAt: cloud.savedAt, schemaVersion: SAVE_SCHEMA_VERSION, blob: null, ...echo() });
     }
 
     function makeService(options: { clockOffsetMs?: number | null } = {}): SyncService {
@@ -177,7 +213,7 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                 answerPmdApiAsSent(request => {
                     const body = sentJson(request) as Record<string, unknown> | null;
                     calls.push({ url: request.urlWithParams, method: request.method, body });
-                    return serve(request.method, body);
+                    return serve(request.method, request.urlWithParams, body);
                 }),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
                 {
@@ -257,6 +293,9 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
         signedIn = false;
         sessions = new Subject<void>();
         refusePut = null;
+        answerGet = null;
+        beforePut = null;
+        revision = 0;
         // Clear site data: every local note is gone, the slot pointer with them.
         localStorage.clear();
         if (slot !== 1) {
@@ -381,31 +420,165 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
         expect(localStorage.getItem(slotKey(`${PARKED_SAVE_KEY_PREFIX}2`))).toContain('Team Other');
     });
 
-    it('puts the "Which save" question when the server refuses a fresh-over-mature PUT, instead of failing silently', async () => {
-        // The cloud had nothing at the GET; by the PUT another device had
-        // stored a mature save, and api-time refuses the new game over it,
-        // with the stored save in the body as for `save.sync.stale`.
-        cloud = null;
-        const stored = matureSave(slot);
-        refusePut = () =>
-            json(409, {
-                code: 'save.sync.wouldReplaceProgress',
-                message: 'Refusing a new game over a save with progress',
-                savedAt: stored.savedAt,
-                schemaVersion: SAVE_SCHEMA_VERSION,
-                blob: stored,
-                ...(slot === 1 ? {} : { slot }),
-            });
-        const sync = makeService();
-        await signIn(sync);
+    describe("api-time's 409 save.freshOverProgress (api-time #773)", () => {
+        /**
+         * The cloud had nothing at the GET, so the new game was pushed; by
+         * the PUT another device had stored a mature save at revision 3, and
+         * api-time refuses the new game over it, with the stored save in the
+         * body.
+         */
+        function matureLandsFirst(): void {
+            cloud = null;
+            beforePut = () => {
+                beforePut = null;
+                cloud = matureSave(slot);
+                revision = 3;
+            };
+        }
 
-        expect(sync.conflict()?.server.profile.teamName).toBe('Team Mature');
-        expect(sync.conflict()?.local.profile.teamName).toBe('Team Fresh');
-        expect(sync.conflict()?.deviceKept).toBe(true);
-        // And no checkpoint pushes while it is asked.
-        const before = puts().length;
-        expect(await sync.pushSnapshot()).toBe(false);
-        expect(puts()).toHaveLength(before);
+        it('offers the cloud save, with the new game put aside, and pushes nothing more while it asks', async () => {
+            matureLandsFirst();
+            const sync = makeService();
+            await signIn(sync);
+
+            expect(puts()).toHaveLength(1);
+            expect(teamsPushed()).toEqual(['Team Fresh']);
+            const conflict = sync.conflict();
+            expect(conflict?.freshOverProgress).toBe(true);
+            expect(conflict?.server.profile.teamName).toBe('Team Mature');
+            expect(conflict?.local.profile.teamName).toBe('Team Fresh');
+            expect(conflict?.serverRevision).toBe(3);
+            // The new game is kept on the device, as the reconcile keeps one.
+            expect(conflict?.deviceKept).toBe(true);
+            expect(setAside()).toMatchObject({ reason: 'fresh-over-mature', blob: { profile: { teamName: 'Team Fresh' } } });
+
+            // Never retried: no checkpoint pushes while it is asked.
+            expect(await sync.pushSnapshot()).toBe(false);
+            sync.markDirty();
+            await settle();
+            expect(puts()).toHaveLength(1);
+        });
+
+        it('refuses "keep this device\'s save": a fork is the same refusal, so nothing is sent', async () => {
+            matureLandsFirst();
+            const sync = makeService();
+            await signIn(sync);
+
+            expect(await sync.keepLocalSave()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(calls.some(call => call.url.includes('fork=true'))).toBe(false);
+            // Still asking: the only answer is the cloud save.
+            expect(sync.conflict()?.freshOverProgress).toBe(true);
+        });
+
+        it('"Use the cloud save" restores it at the refused revision, the new game still put aside', async () => {
+            matureLandsFirst();
+            const sync = makeService();
+            await signIn(sync);
+
+            await sync.keepServerSave();
+
+            expect(sync.conflict()).toBeNull();
+            expect(state.profile.teamName).toBe('Team Mature');
+            expect(state.roster).toHaveLength(33);
+            expect(readAdoptedRecord(slot)?.revision).toBe(3);
+            expect(setAside()).toMatchObject({ reason: 'fresh-over-mature', blob: { profile: { teamName: 'Team Fresh' } } });
+            // The next checkpoint sends the cloud's own save, based on it, and lands.
+            await sync.pushSnapshot();
+            expect(teamsPushed().at(-1)).toBe('Team Mature');
+            expect(puts().at(-1)?.body?.['basedOnRevision']).toBe(3);
+            expect(cloud?.roster).toHaveLength(33);
+        });
+
+        it('with a body it cannot read, asks with the save a second GET finds', async () => {
+            cloud = null;
+            refusePut = () => {
+                cloud = matureSave(slot);
+                return json(409, { code: SAVE_ERRORS.freshOverProgress, message: 'refused' });
+            };
+            const sync = makeService();
+            await signIn(sync);
+
+            expect(sync.conflict()?.freshOverProgress).toBe(true);
+            expect(sync.conflict()?.server.profile.teamName).toBe('Team Mature');
+            expect(sync.conflict()?.serverRevision).toBeUndefined();
+            expect(puts()).toHaveLength(1);
+        });
+
+        it('with nothing to offer, the next checkpoint pulls instead of pushing again, and restores over the new game', async () => {
+            cloud = null;
+            refusePut = () => {
+                cloud = matureSave(slot);
+                answerGet = () => 'offline';
+                return json(409, { code: SAVE_ERRORS.freshOverProgress, message: 'refused' });
+            };
+            const sync = makeService();
+            await signIn(sync);
+            expect(sync.conflict()).toBeNull();
+            expect(puts()).toHaveLength(1);
+
+            // Still unreachable: the checkpoint asks the server, it does not push.
+            const getsBefore = calls.filter(call => call.method === 'GET').length;
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(calls.filter(call => call.method === 'GET').length).toBeGreaterThan(getsBefore);
+
+            // Answered: the reconcile restores the cloud save, as at sign-in,
+            // with the new game put aside, and still sends no second PUT.
+            refusePut = null;
+            answerGet = null;
+            await sync.pushSnapshot();
+            await settle();
+            expect(puts()).toHaveLength(1);
+            expect(state.profile.teamName).toBe('Team Mature');
+            expect(state.roster).toHaveLength(33);
+            // (Set by the refusal above, which the compiler cannot see.)
+            expect((cloud as PmdSaveBlob | null)?.profile.teamName).toBe('Team Mature');
+            expect(setAside()).toMatchObject({ reason: 'fresh-over-mature', blob: { profile: { teamName: 'Team Fresh' } } });
+        });
+    });
+
+    describe('a deliberate reset (Settings → Save slots → Reset this save) is the way to start over', () => {
+        it('reset, then a new game, then a push: api-time takes it', async () => {
+            // A device that plays the account's mature save, in sync with it.
+            signedIn = true;
+            state = matureSave(slot);
+            localStorage.setItem(slotKey(SAVE_OWNER_KEY), JSON.stringify({ userId: 1 }));
+            revision = 2;
+            const first = makeService();
+            await settle();
+            await first.settled();
+            expect(first.conflict()).toBeNull();
+
+            // Settings → Reset this save: api-time empties the slot, the page
+            // clears its copy (`SaveSlotsService.clearLocalSlot`) and reloads.
+            const outcome = await first.resetSlot(() => {
+                clearLastSynced();
+                clearSaveOwner();
+                return Promise.resolve(true);
+            });
+            expect(outcome).toBe('reset');
+            expect(cloud).toBeNull();
+            expect(readAdoptedRecord(slot)).toEqual({ revision: 3, userId: 1, reset: true });
+
+            // The reload: a new page, and the player starts a new game.
+            TestBed.resetTestingModule();
+            unfreezeSaveSlotForTests();
+            calls = [];
+            state = freshGuestSave();
+            const sync = makeService();
+            await settle();
+            await sync.settled();
+
+            // The boot's reconcile pushes the new game, based on the reset's
+            // revision, and api-time stores it: an empty slot has no progress
+            // to refuse for.
+            expect(sync.conflict()).toBeNull();
+            expect(teamsPushed()).toEqual(['Team Fresh']);
+            expect(puts()[0].body?.['basedOnRevision']).toBe(3);
+            expect(cloud?.profile.teamName).toBe('Team Fresh');
+            expect(cloud?.roster).toHaveLength(2);
+        });
     });
 
     describe('a 47-minute-slow device clock', () => {

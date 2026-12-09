@@ -4,7 +4,8 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { gridOf, initKitchen } from '../../../lib/kitchen/kitchen-machine';
-import type { KitchenState } from '../../../lib/kitchen/kitchen-machine';
+import type { KitchenGrid } from '../../../lib/kitchen/kitchen-grid';
+import type { KitchenItem, KitchenState } from '../../../lib/kitchen/kitchen-machine';
 import { padGlyph } from '../../../../../core/services/input/input-device.service';
 import { TOUCH_PAD_ID } from '../../input/kitchen-bindings';
 import { promptGlyph } from './prompt-glyphs';
@@ -196,7 +197,10 @@ describe('station prompts (§16.3)', () => {
         expect(stoveBands(s, pan)?.burns).toBe(false);
     });
 
-    it('a steak straight on a bare stove (#4264 item 3): what it is for, "cook", its bands — and "bring a plate", never "take off"', () => {
+    // #6134 (owner): free hands now lift cooked griddle food off as the dish, so
+    // the band says "✓ E take off" — every prompt names the key that does it.
+    // It said "bring a plate" (no key) under #4264's "comes off only onto a plate".
+    it('a steak straight on a bare stove (#4264 item 3): what it is for, "cook", its bands, and "take off" with free hands (#6134)', () => {
         const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
         s.schedule = [];
         const grid = gridOf(s);
@@ -214,16 +218,29 @@ describe('station prompts (§16.3)', () => {
         expect(stoveBands(s, food)).toMatchObject({ dish: 'steak', at: 0, band: -1 });
         expect(stoveArcs(s, food)).toBeNull();
         expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: null, word: 'cooking' });
-        food.progress = medium;
-        // Empty hands cannot lift it: the stove asks for a plate.
-        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: '✓', word: 'bringPlate', band: 'medium' });
+        // A plate brought early: still cooking, said to it too.
         const plate = s.nextId++;
         s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
         s.chefs[0].held = plate;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: null, word: 'cooking' });
+        // Anything else in hand has no business there while it cooks.
+        const other = s.nextId++;
+        s.items[other] = { id: other, kind: 'ing', itemId: 'steak', via: [], progress: 0 };
+        s.chefs[0].held = other;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toBeNull();
+        food.progress = medium;
+        // Free hands lift it off as the dish: the interact key, "take off" and the band.
+        s.chefs[0].held = -1;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: '✓', word: 'take', band: 'medium' });
+        // A plate in hand plates it there.
+        s.chefs[0].held = plate;
         expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: '✓', word: 'plate', band: 'medium' });
-        // Burnt: the smoke says it (no word), as for a pan.
+        // Burnt: free hands lift it as it is, for the bin; the smoke is the mark.
         s.chefs[0].held = -1;
         food.burnt = true;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: null, word: 'take' });
+        // A plate cannot take burnt food: nothing to say to it.
+        s.chefs[0].held = plate;
         expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toBeNull();
     });
 
@@ -240,6 +257,87 @@ describe('station prompts (§16.3)', () => {
         expect(stationPrompt(t, gridOf(t), at(7, 1), 0, 'hold', false)).toEqual({ verb: null, mark: '!', word: 'needsStove' });
         // The empty pan beside it still fries it, as before.
         expect(stationPrompt(t, gridOf(t), at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: null, word: 'fry' });
+    });
+});
+
+/**
+ * #6134: a steak lifted off the stove by hand is a cooked dish (a `mix`) in
+ * hand. It is plated on a counter or pass, either way round, or at the plate
+ * rack, and each says so with the interact key. Diner: counters along row 5,
+ * the rack at (22,2) with four clean plates. The Diner has no pass, so the
+ * pass rows relabel a counter.
+ */
+describe('plating a dish lifted off the stove (#6134)', () => {
+    const COUNTER = at(1, 5);
+    const RACK = at(22, 2);
+    const PLATE_UP = { verb: 'interact', mark: null, word: 'plate' };
+
+    function steakDay(): KitchenState {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        return s;
+    }
+    function add(s: KitchenState, item: Omit<KitchenItem, 'id' | 'progress'>): number {
+        const id = s.nextId++;
+        s.items[id] = { progress: 0, ...item, id } as KitchenItem;
+        return id;
+    }
+    /** A medium steak as the stove gives it to free hands. */
+    function liftedSteak(s: KitchenState): number {
+        const steak = add(s, { kind: 'ing', itemId: 'steak', via: [] });
+        return add(s, { kind: 'mix', vessel: 'pan', contents: [steak], done: 1 });
+    }
+    const cellOf = (s: KitchenState, c: number) => s.cells[gridOf(s).stationAt[c]];
+    const prompt = (s: KitchenState, c: number, grid = gridOf(s)) => stationPrompt(s, grid, c, 0, 'hold', false);
+    /** The Diner's grid with the counter at `c` relabeled a pass. */
+    function withPass(s: KitchenState, c: number): KitchenGrid {
+        const grid = gridOf(s);
+        const i = grid.stationAt[c];
+        const stations = grid.stations.map((station, j) => (j === i ? { ...station, kind: 'pass' as const } : station));
+        return { ...grid, stations };
+    }
+
+    it.each([['counter'], ['pass']])('the dish in hand over a plate on a %s: plate up', where => {
+        const s = steakDay();
+        const grid = where === 'pass' ? withPass(s, COUNTER) : gridOf(s);
+        s.chefs[0].held = liftedSteak(s);
+        // Nothing set down: nothing to plate on.
+        expect(prompt(s, COUNTER, grid)).toBeNull();
+        const plate = add(s, { kind: 'plate', contents: [] });
+        cellOf(s, COUNTER).holds = [plate];
+        expect(prompt(s, COUNTER, grid)).toEqual(PLATE_UP);
+        // A plate that already holds a steak takes no second one.
+        s.items[plate].contents = [liftedSteak(s)];
+        expect(prompt(s, COUNTER, grid)).toBeNull();
+    });
+
+    it.each([['counter'], ['pass']])('a plate in hand over the dish set down on a %s: plate up', where => {
+        const s = steakDay();
+        const grid = where === 'pass' ? withPass(s, COUNTER) : gridOf(s);
+        const dish = liftedSteak(s);
+        cellOf(s, COUNTER).holds = [dish];
+        // Free hands just pick it back up: no prompt.
+        expect(prompt(s, COUNTER, grid)).toBeNull();
+        s.chefs[0].held = add(s, { kind: 'plate', contents: [] });
+        expect(prompt(s, COUNTER, grid)).toEqual(PLATE_UP);
+        // Raw steak set down is no dish yet: a plate there does nothing.
+        cellOf(s, COUNTER).holds = [add(s, { kind: 'ing', itemId: 'steak', via: [] })];
+        expect(prompt(s, COUNTER, grid)).toBeNull();
+    });
+
+    it('the plate rack: plate up onto a fresh plate while it has clean ones', () => {
+        const s = steakDay();
+        expect(cellOf(s, RACK).count).toBeGreaterThan(0);
+        // Free hands take a plate there as ever; the prompt is the dish's.
+        expect(prompt(s, RACK)).toBeNull();
+        s.chefs[0].held = liftedSteak(s);
+        expect(prompt(s, RACK)).toEqual(PLATE_UP);
+        cellOf(s, RACK).count = 0;
+        expect(prompt(s, RACK)).toBeNull();
+        // Raw steak in hand: the rack is not where it goes.
+        cellOf(s, RACK).count = 4;
+        s.chefs[0].held = add(s, { kind: 'ing', itemId: 'steak', via: [] });
+        expect(prompt(s, RACK)).toBeNull();
     });
 });
 
@@ -316,7 +414,7 @@ describe('the right station, told (R23)', () => {
     });
 
     it('every word a prompt can say has a line in en / es / ja', () => {
-        const words = ['needsPan', 'needsPot', 'needsPress', 'noCook', 'noChop', 'chopHere', 'chopDone', 'chopFirst', 'fry', 'boil', 'fetch'];
+        const words = ['needsPan', 'needsPot', 'needsPress', 'noCook', 'noChop', 'chopHere', 'chopDone', 'chopFirst', 'fry', 'boil', 'fetch', 'take', 'plate'];
         for (const [lang, pack] of packs()) {
             for (const w of words) expect(typeof lookup(pack, `story.restaurant.prompt.${w}`), `${lang} ${w}`).toBe('string');
         }

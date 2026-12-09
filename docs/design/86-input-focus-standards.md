@@ -5,7 +5,8 @@ from the owner's request to improve the dungeon HUD's quick item bar "and
 write down the game's input and focus standards so every list and HUD group
 behaves the same way on keyboard, gamepad, mouse and touch"). §2 is that
 agreement, written down. §3 to §5 apply it, and the quick item strip (§4)
-is the first surface built to it (fleet job 8048). The choices that job
+is the first surface built to it (fleet job 8048; no longer paged since
+#6105, see §4). The choices that job
 made are marked **Behavior (decided)**. §6 lists the surfaces that do not
 conform yet. It is a list, not fixes._
 
@@ -136,60 +137,53 @@ stop because their buttons say where the end is (§2.5).
 
 `DungeonQuickItemsComponent` (`features/dungeon/ui/hud/`), doc 69 §3 [I].
 
-- **Every usable stack, eight to a page.** `quickItemSlots` returns all of
-  them (berries, seeds, orbs, then the rest, sticky and unknown stacks left
-  out) and `quickItemPage` cuts the page on show, padded with empty cells.
-  The phone keeps its own bar (doc 69 H10): the strip still folds away
-  there.
-- **‹ › at each side, a "2/3" count centered under the slots**, disabled
-  at the ends, named "Previous items" / "Next items", each tooltip naming
-  its key and pad button ("Next items (Page Down or Right trigger (RT))").
-  They are `libGameBtn`s at least 24 CSS px wide and a slot tall, level
-  with each other: the count has a row of its own, so it never pushes one
-  arrow out of line (owner 2026-12-06; it sat under › at first). The count
-  is text, not a target, at no less than the HUD's 12px rendered floor.
-- **Pages snap.** No free scroll and no drag, so Shift+1-8 always press the
-  eight cells on show, and each slot's name carries its key on this page
-  ("Oran Berry, 3, Shift + 1").
-- **Said once per turn:** "Items page 2 of 3", through the HUD's one polite
-  voice (`HudAnnouncerService`), and the toolbar's name carries the page
-  ("Quick items, page 2 of 3") while there is more than one.
-- **One stop.** The slots are one `libRovingToolbar`. ‹ and › are
-  `tabindex="-1"`: the keys page the strip already, and a Tab stop each
-  would make the strip three. Screen readers still reach them as buttons.
-  F6 lands on the strip's current slot and the next F6 leaves it.
-- **Keys:** §3. PageUp / PageDown and LT / RT come through `appPmdPager`
-  on the strip, so they answer only while focus is in it. The arrows
-  off a page's end are handled in a capture listener before the roving
-  toolbar, which still answers moves inside a page. That listener cancels
-  the key's default only and never stops the event, so Phaser's window
-  listener still sees it (`scope-phaser-keyboard.ts`).
-- **Pointer:** ‹ ›, a wheel gesture (one page per gesture:
-  `BALANCE.quickBarWheelGapMs` folds a trackpad's inertia into the gesture
-  that started it) and a sideways swipe (`BALANCE.quickBarSwipeMinPx`;
-  `touch-action: pan-y pinch-zoom`, so a vertical pan and a pinch stay the
-  browser's). The click a swipe's lift may send presses no slot.
+**2026-12-09 (#6105, doc 69 D13): the strip is no longer paged.** Its
+slots are the player's own eight now, filled from the bag, so there is no
+ninth stack for it to reach: the Bag key (`dhud.bag`, I by default) opens
+the bag itself. The pages of 2026-12-04 (‹ ›, the "2/3" count, "Items page
+2 of 3", PageUp / PageDown and LT / RT through `appPmdPager`, the wheel and
+the swipe, and `BALANCE.quickBarWheelGapMs` / `quickBarSwipeMinPx`) are
+gone. §3 still stands for any strip that does page.
+
+- **Eight fixed cells.** Cell n is slot n, always, pressed by Shift+n
+  (`DUNGEON_ITEM_ACTIONS`), and each name carries its key ("Oran Berry, 3,
+  Shift + 1"). Every cell is a `libGameBtn`, the empty ones too ("Quick
+  slot 3, empty, Shift + 3. Choose an item"), so a strip with nothing
+  assigned is still a stop F6 reaches. A cell whose item has run out is
+  `aria-disabled` ("Oran Berry, none left, Shift + 1"), and ngx-ui's roving
+  toolbar steps over it; its click and its key still answer, with "No Oran
+  Berry left." The phone keeps its own bar (doc 69 H10): the strip still
+  folds away there.
+- **One stop.** The cells are one `libRovingToolbar`: Left / Right, Home
+  and End are its own, wrapping round all eight. F6 lands on its current
+  cell and the next F6 leaves it.
+- **Up / Down move a row** of the 4×2 grid, and stay put at its edge or
+  over a spent cell. They are handled in a capture listener on the strip,
+  which cancels the key's default only and never stops the event, so
+  Phaser's window listener still sees it (`scope-phaser-keyboard.ts`).
+- **Focus:** a cell pressed in HUD focus mode gets focus back when the
+  player backs out of what it opened (its action list, or the bag in
+  "choose for slot n" mode), and after choosing a slot's item. One button
+  per cell whatever it holds, so the element focus returns to is the one
+  that was pressed.
 - **No double firing.** Checked on 2026-12-04: the floor's own pad polling
   (`dungeon-player.ts`) reads the stick, the d-pad and A, never the
   triggers or bumpers, and the whole floor stands down in focus mode
-  (`isDungeonInputCaptured`). The move wheel opens on a held trigger, but
-  `tryOpen` refuses in focus mode. The ground menu answers the trigger
-  stream only while it is open, and focus mode cannot be entered over it.
-  `DialogService` pages only a pane that is driving input.
+  (`isDungeonInputCaptured`). The A that pressed a cell in focus mode does
+  not also press the ground menu's first row (`holdPadConfirmThisPress`).
 
-Specs: `quick-items.spec.ts` (the pages and every key of §3),
-`dungeon-quick-items-paging.spec.ts` (‹ ›, the count, the live text,
-Shift+N on page 2, one Tab stop, PageUp / PageDown, LT / RT, the wheel and
-a swipe), `dungeon-quick-items-focus.spec.ts` (in the real overlay: F6
-lands once, the d-pad crosses pages, RT pages, Escape hands focus back, and
-Shift+1 presses page 2's cell).
+Specs: `quick-items.spec.ts` (the cells, their names, every kind of press,
+Up / Down, one Tab stop, a slot surviving its item running out),
+`dungeon-quick-items-focus.spec.ts` (the real strip, ground menu and slot
+store in the real overlay: F6 reaches an all-empty strip, Shift+n on all
+three kinds of cell, focus back on the slot after Back by key and pad),
+`dungeon-ground-menu-quick.spec.ts` (Quick slot… and the choose mode by
+keyboard, pad and pointer).
 
 **Lib follow-up (not done here, `libs/kit` is out of this ticket's
-scope):** paging belongs in ngx-ui's `LibRovingToolbarDirective`. It wraps
-inside its items and knows nothing of pages, Up/Down rows or a
-`defaultPrevented` key, which is why the strip carries a capture listener.
-A `pageSize` input with a `pageChange` output (and Home/End over all pages)
-there would let the strip drop it.
+scope):** a grid mode (Up / Down a row) belongs in ngx-ui's
+`LibRovingToolbarDirective`, which would let the strip drop its capture
+listener.
 
 ## §5 Checklist for a new surface
 

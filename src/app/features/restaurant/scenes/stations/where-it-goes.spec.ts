@@ -6,7 +6,8 @@ import { whereItGoes } from './where-it-goes';
 
 /**
  * "Where does this go?" (R23). On the Diner: pot (7,1), pan (8,1), press
- * (10,1), boards (13,1) and (14,1), sink (22,1), counters along row 5.
+ * (10,1), boards (13,1) and (14,1), sink (22,1), the plate rack (22,2),
+ * counters along row 5.
  */
 const W = 24;
 const at = (x: number, y: number) => y * W + x;
@@ -120,6 +121,43 @@ describe('where the held item goes next (R23)', () => {
         expect(lit(s)).toEqual([PAN]);
         // Burnt: only the bin takes it now.
         s.items[steak].burnt = true;
+        expect(lit(s)).toEqual([]);
+    });
+
+    it('a steak lifted off the stove (#6134): the rack with clean plates, and a plate set down on a counter', () => {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        s.phase = 'service';
+        const RACK = at(22, 2);
+        const COUNTER = at(1, 5);
+        const steak = add(s, { kind: 'ing', itemId: 'steak', via: [] });
+        const dish = add(s, { kind: 'mix', vessel: 'pan', contents: [steak], done: 1 });
+        hold(s, dish);
+        expect(cellOf(s, RACK).count).toBeGreaterThan(0);
+        expect(lit(s)).toEqual([RACK]);
+        const plate = add(s, { kind: 'plate', contents: [] });
+        cellOf(s, COUNTER).holds = [plate];
+        expect(lit(s)).toEqual([RACK, COUNTER]);
+        // No clean plates left: only the plate set down.
+        cellOf(s, RACK).count = 0;
+        expect(lit(s)).toEqual([COUNTER]);
+        // A plate that already holds a steak takes no second one.
+        s.items[plate].contents = [add(s, { kind: 'mix', vessel: 'pan', contents: [add(s, { kind: 'ing', itemId: 'steak', via: [] })], done: 0 })];
+        expect(lit(s)).toEqual([]);
+    });
+
+    it('an empty plate: the lifted steak set down on a counter (#6134)', () => {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        s.phase = 'service';
+        const COUNTER = at(1, 5);
+        hold(s, add(s, { kind: 'plate', contents: [] }));
+        expect(lit(s)).toEqual([]);
+        const steak = add(s, { kind: 'ing', itemId: 'steak', via: [] });
+        cellOf(s, COUNTER).holds = [add(s, { kind: 'mix', vessel: 'pan', contents: [steak], done: 1 })];
+        expect(lit(s)).toEqual([COUNTER]);
+        // Raw steak set down is no dish yet: the plate does not light it.
+        cellOf(s, COUNTER).holds = [add(s, { kind: 'ing', itemId: 'steak', via: [] })];
         expect(lit(s)).toEqual([]);
     });
 

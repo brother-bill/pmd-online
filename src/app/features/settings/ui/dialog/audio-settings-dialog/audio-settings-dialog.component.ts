@@ -21,7 +21,7 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -543,6 +543,33 @@ import type { Provider } from '@angular/core';
                             <p id="on-screen-controls-hint" class="chat-hint">
                                 {{ t('story.settings.controls.onScreen.hint') }}
                             </p>
+                            <!-- Where the deck puts X, Y, A and B (UiSettingsService.touchFaceLayout):
+                                 Nintendo by default, Xbox swaps the pairs. Each button keeps its
+                                 letter and its action; only the position moves. -->
+                            <div class="choice-group touch-face-layout-row">
+                                <span id="touch-face-layout-label" class="group-label">{{ t('story.settings.controls.faceLayout.label') }}</span>
+                                <div
+                                    class="choice-grid"
+                                    role="radiogroup"
+                                    aria-labelledby="touch-face-layout-label"
+                                    aria-describedby="touch-face-layout-hint">
+                                    @for (choice of touchFaceLayoutChoices; track choice.value) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-touch-face-layout"
+                                                [value]="choice.value"
+                                                [checked]="choice.value === uiSettings.touchFaceLayout()"
+                                                (change)="onTouchFaceLayout(choice.value)" />
+                                            {{ t(choice.key) }}
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="touch-face-layout-hint" class="chat-hint">
+                                {{ t('story.settings.controls.faceLayout.hint') }}
+                            </p>
                         }
                         <!-- A dungeon HUD quick slot opens the stack's action list by
                              default; on, it uses the stack in one press (owner report
@@ -567,6 +594,29 @@ import type { Provider } from '@angular/core';
                         </label>
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
+                        </p>
+                        <!-- A move that would catch a teammate asks first, once a
+                             dungeon run; off, it never asks (owner request
+                             2026-12-09). -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="warn-friendly-fire-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="warn-friendly-fire-hint"
+                                [checked]="uiSettings.warnFriendlyFire()"
+                                (change)="onWarnFriendlyFireToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.warnFriendlyFire.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.warnFriendlyFire()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="warn-friendly-fire-hint" class="chat-hint">
+                            {{ t('story.settings.controls.warnFriendlyFire.hint') }}
                         </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
                             @for (row of controlReference; track row.label) {
@@ -1175,6 +1225,11 @@ export class AudioSettingsDialogComponent {
         { value: 'auto', key: 'story.settings.controls.onScreen.auto' },
         { value: 'always', key: 'story.settings.controls.onScreen.always' },
     ];
+    /** "Touch button layout" choices, in order: Nintendo (the default) first. */
+    protected readonly touchFaceLayoutChoices: readonly { value: TouchFaceLayout; key: string }[] = [
+        { value: 'nintendo', key: 'story.settings.controls.faceLayout.nintendo' },
+        { value: 'xbox', key: 'story.settings.controls.faceLayout.xbox' },
+    ];
     protected readonly chatUiChoices: readonly { value: ChatUi; key: string }[] = [
         { value: 'show', key: 'story.chat.ui.show' },
         { value: 'hide', key: 'story.chat.ui.hide' },
@@ -1324,8 +1379,18 @@ export class AudioSettingsDialogComponent {
         this.blip();
     }
 
+    protected onWarnFriendlyFireToggle(event: Event): void {
+        this.uiSettings.setWarnFriendlyFire((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected onOnScreenControls(value: OnScreenControls): void {
         this.uiSettings.setOnScreenControls(value);
+        this.blip();
+    }
+
+    protected onTouchFaceLayout(value: TouchFaceLayout): void {
+        this.uiSettings.setTouchFaceLayout(value);
         this.blip();
     }
 

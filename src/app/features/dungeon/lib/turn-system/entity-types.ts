@@ -441,6 +441,15 @@ export interface DungeonEntity {
      */
     megaForme?: string;
     /**
+     * The dex species of the forme this body fights in when a move switched
+     * it (`battle-formes.ts`: Relic Song takes Meloetta to
+     * 'Meloetta-Pirouette'), absent for the base forme. Stats, types and
+     * ability already reflect it (`reformStats`); `speciesName` stays the
+     * identity, as with `megaForme`. Set only through the engine's
+     * `changeForme`, on a party-side body.
+     */
+    formeSpecies?: string;
+    /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
      * owning client — the engine must never award it XP, process its turn,
@@ -573,6 +582,16 @@ export interface TurnEngineContext {
      * enemy BP cap. Absent on every dungeon path, so no shipped number moves.
      */
     neutralSides?: boolean;
+    /**
+     * How a wild Pokémon picks its move. Absent or `'eos-draw'`: Explorers of
+     * Sky's draw over its moves and the regular attack (`EnemyAI.eosMoveDraw`,
+     * owner 2026-12-09). `'tuned'`: the picker bosses keep (base power × type,
+     * status moves as shares, the first ranged move that reaches). No floor
+     * sets it. A harness that measures the TEAM against a fixed foe AI does
+     * (the partner fight sim, whose before-and-after table was measured on
+     * the tuned picker), and so do the specs of that picker's scoring rows.
+     */
+    enemyMovePicker?: 'eos-draw' | 'tuned';
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;
@@ -709,6 +728,15 @@ export interface TurnEngineContext {
      * step from the next): a warp or a knockback starts it over.
      */
     leaderRoute?(): readonly GridPosition[];
+    /**
+     * The teammate a shared mission escort follows on a co-op floor, in
+     * place of the leader (`getEntitiesById('player')`). Only the floor
+     * host answers it, and only for an `escort-` body in round mode while a
+     * teammate's mirror stands on the floor: it is the host's own leader or
+     * a peer's mirror (`EscortFollowTargets`). Undefined everywhere else,
+     * so a solo partner or escort follows the leader exactly as before.
+     */
+    followTargetFor?(entity: DungeonEntity): DungeonEntity | undefined;
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
@@ -828,6 +856,15 @@ export interface TurnEngineContext {
      * there the trade is recorded for the strike's outcome rather than made.
      */
     swapTeammates?(user: DungeonEntity, mate: DungeonEntity): boolean;
+    /**
+     * A move switched `body`'s forme (Relic Song, `formeAfterMove`): the
+     * engine re-forms its stats, types and ability into `formeSpecies`
+     * (`reformStats`), records it on `formeSpecies`, logs it and tells the
+     * scene, which redraws the sprite. True when the body changed. Only a
+     * party-side body changes; the engine refuses an enemy and a teammate
+     * player's mirror. Absent (the Colosseum, a headless run): no change.
+     */
+    changeForme?(body: DungeonEntity, formeSpecies: string): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine

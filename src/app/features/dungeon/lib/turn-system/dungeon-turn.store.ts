@@ -960,7 +960,7 @@ export const DungeonTurnStore = signalStore(
          * Free, local and never on the wire: no party message names a bag
          * INDEX (every item action and floor message carries an `itemKey`),
          * so a peer's bag order is nobody else's business, and the quick
-         * slots are rebuilt from the bag by item (`quickItemSlots`). The
+         * slots name items, not stacks (`resolveQuickSlots`). The
          * order reaches the save with the bag at the next quicksave
          * (`RunResume.inventory` keeps stack order). Returns false when the
          * bag was already in order.

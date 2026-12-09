@@ -58,11 +58,44 @@ import { ReceiveBudgets } from '../../../shared/lib/net/receive-budget';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
+ * Thrown by the default `JOIN_ROOM` in a browser with no WebRTC: no
+ * `RTCPeerConnection` at all, which is what a browser with WebRTC switched off
+ * looks like (Firefox's `media.peerconnection.enabled`, some privacy
+ * extensions and embedded web views).
+ */
+export class WebRtcUnavailableError extends Error {
+    constructor() {
+        super('WebRTC is not available in this browser');
+        this.name = 'WebRtcUnavailableError';
+    }
+}
+
+/** Does this browser have WebRTC (an `RTCPeerConnection` class to build links from)? */
+export function hasWebRtc(scope: { RTCPeerConnection?: unknown } = globalThis): boolean {
+    return typeof scope.RTCPeerConnection === 'function';
+}
+
+/**
+ * `joinRoom`, refusing at once where there is no WebRTC. Trystero's
+ * `joinRoom` returns without building a connection; it calls
+ * `new RTCPeerConnection` later, from a relay's message handler, the first
+ * time a peer answers. Without the class that is an uncaught
+ * `ReferenceError: RTCPeerConnection is not defined` outside every catch
+ * (PMD-ONLINE-AF, 2026-12-06), and a party that never forms. Thrown here,
+ * the join's own catch sees it, and the party dialog says multiplayer is
+ * unavailable in this browser instead.
+ */
+export const joinRoomWhereWebRtcIs: typeof joinRoom = (...args) => {
+    if (!hasWebRtc()) throw new WebRtcUnavailableError();
+    return joinRoom(...args);
+};
+
+/**
  * How this service opens a room, as an injectable rather than a direct import.
  *
- * The default IS `joinRoom` — nothing about production changes. What changes is
- * that a test can supply a fake transport by providing this token, instead of
- * module-mocking `trystero`.
+ * The default is `joinRoom` behind the WebRTC check above
+ * (`joinRoomWhereWebRtcIs`). What the token adds is that a test can supply a
+ * fake transport by providing it, instead of module-mocking `trystero`.
  *
  * That distinction is worth a token because module mocking is not reliable
  * here. `@angular/build:unit-test` runs vitest with `isolate: false` and
@@ -79,7 +112,7 @@ import { TurnCredentialsService } from './turn-credentials.service';
  */
 export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom', {
     providedIn: 'root',
-    factory: () => joinRoom,
+    factory: () => joinRoomWhereWebRtcIs,
 });
 
 /**
@@ -506,10 +539,12 @@ export interface PeerPresence {
      */
     pt?: string;
     /**
-     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`,
-     * granted by the owner); 0 or absent otherwise, and on older peers. A
+     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`):
+     * owner-granted, announced by a client whose own `/pmd/players/me` said
+     * `helper: true`. 0 or absent otherwise, and on older peers. A
      * `WORLD_PRESENCE_KEYS` entry, so strangers in Zosma see it. The peer
-     * announces it itself, so it is shown, never trusted for anything.
+     * announces it itself and nothing here can check it, so it is shown,
+     * never trusted for anything.
      */
     helper?: number;
     lastSeen: number;
@@ -597,7 +632,7 @@ interface PresencePayload {
     wid: string;
     /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
     cs: string;
-    /** 1 = we wear the opt-in Helper badge — see PeerPresence.helper. */
+    /** 1 = the server says the owner granted us Helper — see PeerPresence.helper. */
     helper: number;
 }
 
@@ -974,9 +1009,11 @@ export class PartySessionService {
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
         });
-        // The Helper badge (#5812) is identity too, granted by the owner: a
-        // change is announced at once rather than on the next heartbeat, to
-        // the party and the world alike.
+        // The Helper badge (#5812) is identity too, granted by the owner and
+        // learned from the account's own card (`HelperBadgeService`), which
+        // answers some time after the join: a change (the card arriving, a
+        // sign-out) is announced at once rather than on the next heartbeat,
+        // to the party and the world alike.
         effect(() => {
             const helper = this.helperBadge.on() ? 1 : 0;
             untracked(() => {
@@ -1014,6 +1051,7 @@ export class PartySessionService {
      */
     private readonly _statusClock = signal(0);
     private readonly _unavailable = signal(false);
+    private readonly _noWebRtc = signal(false);
     /** Makes `hasLivePeers()` reactive without treating presence as connectivity. */
     private readonly peerConnectionRevision = signal(0);
     /**
@@ -1054,6 +1092,12 @@ export class PartySessionService {
     });
     /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
     readonly unavailable = this._unavailable.asReadonly();
+    /**
+     * The last join was refused because this browser has no WebRTC
+     * (`WebRtcUnavailableError`), so `unavailable` will not clear by retrying:
+     * the dialogs say so rather than "right now".
+     */
+    readonly noWebRtc = this._noWebRtc.asReadonly();
     /**
      * Join attempts begun this session (`MpEventLogService`), kept after the
      * party ends, so Play Together can offer the diagnostics of one that failed.
@@ -1504,10 +1548,11 @@ export class PartySessionService {
                     this.eventLog.pairingFailure(joinFailureCategory(details.error));
                 },
             });
-        } catch {
+        } catch (error) {
             this.eventLog.pairingFailure('unavailable');
             this.eventLog.endAttempt();
             this._unavailable.set(true);
+            this._noWebRtc.set(error instanceof WebRtcUnavailableError);
             return false;
         }
         this.room = room;
@@ -2050,6 +2095,7 @@ export class PartySessionService {
 
         this._shareCode.set(code);
         this._unavailable.set(false);
+        this._noWebRtc.set(false);
         // Survive a reload (owner, 2026-09-21). Written on every join, not
         // only on a rejoin: the code a refresh needs is the one from the
         // party you were in, whichever way you got into it.

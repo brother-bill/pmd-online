@@ -74,6 +74,10 @@
             "count": 3,
             "reason": "internal 3: browser error text matched to detect a deleted database"
         },
+        "src/app/core/services/database/save-storage-unavailable.ts": {
+            "count": 2,
+            "reason": "internal 2: degradation report message (CrashReportService), never rendered"
+        },
         "src/app/core/services/save-slots/save-slot-pointer.ts": {
             "count": 1,
             "reason": "internal 1: IndexedDB database name"
@@ -308,7 +312,7 @@
         },
         "src/app/features/home/scenes/room-input.ts": {
             "count": 2,
-            "reason": "internal: Error.message for crash reports (DoorStepTimeout, DoorHandoffRefused); the player never reads it"
+            "reason": "internal 2: Error messages for the log and crash reports (door step timeout, refused handoff), never rendered"
         },
         "src/app/features/home/services/home-deeds.service.ts": {
             "count": 2,
@@ -367,8 +371,8 @@
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {
-            "count": 5,
-            "reason": "internal 2: Error context label (trystero call); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
+            "count": 6,
+            "reason": "internal 2: Error context label (trystero call); internal 1: WebRtcUnavailableError.message, caught by instanceof in joinParty, never rendered (the dialog shows story.party.dialog.no-webrtc); stays-english 1: placeholder presence name before the profile loads; same value as DEFAULT_TEAM_NAME (see team-name.ts); stays-english 2: multiplayer event-log line (mesh-gap, party-mesh.ts); only surfaces verbatim in the party connection report"
         },
         "src/app/features/multiplayer/services/party-vote.service.ts": {
             "count": 2,
@@ -563,7 +567,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1149,
+            "count": 1335,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -669,6 +673,10 @@
         "src/app/shared/lib/http/online-features.ts": {
             "count": 1,
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
+        },
+        "src/app/shared/lib/pokemon-data/battle-formes.ts": {
+            "count": 3,
+            "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
             "count": 3,

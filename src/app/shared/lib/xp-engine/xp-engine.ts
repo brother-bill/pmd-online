@@ -20,7 +20,9 @@
  *   EoS's award moves a Pokémon through the same level of EoS's curve. Kills
  *   per level follow EoS's at every level; only the number in the log differs.
  * - **One departure**: the award is scaled to this game's dungeon ladder,
- *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`).
+ *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`),
+ *   except in the opening, which pays EoS's pace and slides down to it
+ *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`).
  */
 
 import { pmdXpForLevel } from '@singularity/pmd-contracts';
@@ -102,14 +104,20 @@ export function eosExpToGame(receiverXp: number, eosExp: number): number {
 
 /**
  * The XP one team member receives for a defeat: EoS's award for the species
- * at `enemyLevel`, scaled to this game's dungeon ladder
- * (`BALANCE.eosExpLadderScale`, the one departure, and why), converted for a
+ * at `enemyLevel`, scaled to this game's dungeon ladder (`ladderScale`, the
+ * one departure, and why: `BALANCE.eosExpLadderScale`), converted for a
  * receiver holding `receiverXp` (its REAL total — a first-clear-capped
- * body's banked one, doc 02 §3.1).
+ * body's banked one, doc 02 §3.1). A run passes its dungeon's share
+ * (`dungeonExpLadderScale`); anywhere else pays the main quest's.
  */
-export function xpYield(speciesName: string, enemyLevel: number, receiverXp: number): number {
+export function xpYield(
+    speciesName: string,
+    enemyLevel: number,
+    receiverXp: number,
+    ladderScale: number = BALANCE.eosExpLadderScale,
+): number {
     // At least 1, as EoS's defeat handler raises a 0 award (Shaymin's base is 0).
-    return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * BALANCE.eosExpLadderScale));
+    return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * ladderScale));
 }
 
 /**

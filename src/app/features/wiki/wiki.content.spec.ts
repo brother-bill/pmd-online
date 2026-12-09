@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
-import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import {
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    stallSlotsForTier, type BoardDifficulty, type RescueJob,
+} from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
     BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
@@ -16,7 +19,22 @@ import {
     XRAY_ITEMS, ZOOM_ITEMS, oneIn,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_TABLE, REGIONAL_STUCK, REGISTER_SECTION_ID, SEAL_TABLE,
+    FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
+    COLLAPSE_COST_TEXT, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
+    CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
+    FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
+    FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
 } from './wiki.content';
+import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
+import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
+import { budgetedShare, lostLimit, survivalMult } from '../restaurant/lib/kitchen/kitchen-run';
+import {
+    FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, contestSpeciesForDayKey, rodUnlocked,
+} from '../../shared/config/fishing/fishing.config';
+import { FISHING_POOLS } from '../fishing/config/fishing-pools.generated';
+import { ReelSim, reelParamsFor } from '../fishing/lib/reel-sim';
+import { fishingEmotes } from '../../shared/config/emotes/emote-registry';
+import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
@@ -38,8 +56,14 @@ import { BALANCE } from '../../shared/config/balance.config';
 import {
     GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, canZoomDungeon, describeItem, getItemDef, minimapRevealsFor,
 } from '../../shared/config/item-registry';
-import { bossDropItem } from '../../shared/lib/rank/rank-engine';
-import { RANK_TIERS } from '../../shared/config/rank.config';
+import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
+import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { STORY_QUESTS } from '../story/config/story-quests';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
+import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
+import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
 import { isStackable } from '../../shared/lib/items/item-stacking';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
@@ -1021,8 +1045,392 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
 
     it('gives the Guild Register its own section, linked from the contents', () => {
         expect(section(REGISTER_SECTION_ID).title).toBe('The Guild Register');
-        expect(SEAL_TABLE.rows.find(row => row[0] === 'Traveling to the Minecraft server')?.slice(1)).toEqual(['Yes', 'No']);
+        expect(SEAL_TABLE.rows.find(row => row[0] === 'Traveling to the Minecraft server')?.slice(1))
+            .toEqual(['Yes, from storage, holding nothing, and never your starter or partner', 'No']);
         const links = section('features').topics.flatMap(topic => topic.links ?? []).map(link => link.href);
         expect(links).toContain(`/wiki#${REGISTER_SECTION_ID}`);
+    });
+});
+
+describe('rank points by source (#6139 audit)', () => {
+    const row = (source: string): readonly string[] => RP_SOURCE_TABLE.rows.find(r => r[0].startsWith(source))!;
+    const span = (low: number, high: number): string => (low === high ? String(low) : `${low}–${high}`);
+
+    it('gives each board star the range its own roll reaches, by the payout formula', () => {
+        const T = BOARD_REWARD_TUNING;
+        const stars = [1, 2, 3, 4, 5] as const;
+        expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
+        for (const star of stars) {
+            const base = T.base[star].rp;
+            // The shallowest floor at the lowest step, the deepest (5) at the highest.
+            const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
+            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
+            expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
+        }
+        // Today's numbers, so a retune is read again here.
+        expect(boardRpRange(1)).toEqual([9, 19]);
+        expect(boardRpRange(5)).toEqual([128, 278]);
+        expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
+        expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
+    });
+
+    it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {
+        const kinds = new Set<string>();
+        for (let day = 1; day <= 90; day++) {
+            const date = `2026-${String(Math.ceil(day / 30)).padStart(2, '0')}-${String(((day - 1) % 28) + 1).padStart(2, '0')}`;
+            for (const notice of generateDailyBoard(date)) {
+                const [low, high] = boardRpRange(notice.difficulty as BoardDifficulty);
+                expect(notice.reward.rp, notice.id).toBeGreaterThanOrEqual(low);
+                expect(notice.reward.rp, notice.id).toBeLessThanOrEqual(high);
+                kinds.add(notice.type);
+            }
+        }
+        expect(kinds.size).toBe(5);
+    });
+
+    it('reads side quests, rescues, first clears and theft from the code that pays them', () => {
+        const quests = STORY_QUESTS.map(q => q.reward.rp);
+        expect(SIDE_QUEST_RP).toEqual([Math.min(...quests), Math.max(...quests)]);
+        expect(SIDE_QUEST_RP).toEqual([20, 150]);
+        expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
+        expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
+        expect(row('Rescuing another player')[1]).toBe('30');
+        const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
+        expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
+        expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
+        expect(row('Clearing a dungeon')[2]).toBe(`${RP_AWARDS.firstClearBase}, plus 1 for every ${RP_AWARDS.firstClearDlDivisor} dungeon levels. Clearing it again pays nothing.`);
+        expect(row('Stealing')[1]).toBe(`Minus up to ${BALANCE.kecleonTheftRpPenaltyCap}`);
+    });
+
+    it('puts the sources and the ladder in “The ladder”, and the ladder says what each rank opens', () => {
+        const ladder = section('rank').topics.find(t => t.title === 'The ladder')!;
+        expect(ladder.table).toBe(RP_SOURCE_TABLE);
+        expect(ladder.extraTable).toBe(RANK_TABLE);
+        expect(RANK_TABLE.headings).toEqual(expect.arrayContaining(['Bag slots', 'Recruit bonus', 'Trade Post stalls']));
+        expect(RANK_TABLE.headings.some(h => h.startsWith('Kangaskhan storage'))).toBe(true);
+    });
+});
+
+describe('rescues spelled out (#6139 audit)', () => {
+    const rescues = (): WikiTopic => section('rank').topics.find(t => t.title === 'Rescues')!;
+    const codes = (): WikiTopic => section('rank').topics.find(t => t.title === 'Rescue codes')!;
+    const sides = (when: string): readonly string[] => RESCUE_SIDES_TABLE.rows.find(row => row[0] === when)!;
+
+    it('draws the SOS as a diagram, collapse to revived, and the code path after it', () => {
+        expect(rescues().diagram).toBe(SOS_STEPS);
+        expect(SOS_STEPS.steps.map(step => step.label)).toEqual([
+            'The team collapses', 'Post an SOS', 'A rescuer takes it', 'Into the same dungeon', 'They reach your team', 'Your team is revived',
+        ]);
+        expect(SOS_STEPS.steps[1].detail).toMatch(/^Signed in/);
+        const order = section('rank').topics.map(t => t.title);
+        expect(order.indexOf('Rescue codes')).toBe(order.indexOf('Rescues') + 1);
+        expect(codes().diagram).toBe(RESCUE_CODE_STEPS);
+        expect(RESCUE_CODE_STEPS.steps[1].detail).toContain(`${RESCUE_CODE_LENGTH} letters and digits`);
+        expect(RESCUE_CODE_LENGTH).toBe(20);
+        expect(codes().difference).toMatch(/Wonder Mail/);
+    });
+
+    it('pays the rescuer what a board rescue and a code rescue really pay', () => {
+        const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
+        const mission = rescueJobToMission(job);
+        expect(mission.reward.money).toBe(0);
+        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(sides('When the rescue lands')[2]).toContain('No Poké.');
+        // Each rung of the ladder, once, earliest first.
+        expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);
+        expect(RESCUE_ITEM_TEXT).toMatch(/^Reviver Seed, Max Elixir, Protein and Joy Seed, better the further/);
+        expect(BALANCE.reviverSeedSupply.rescueSeedOneIn).toBe(3);
+        expect(RESCUE_ITEM_TEXT).toContain('the Reviver Seed comes one rescue in 3, and a Max Elixir otherwise');
+        const firstRung = Array.from({ length: 300 }, (_, i) => rescueRewardItem(1, `player-rescue-${i}`));
+        expect(new Set(firstRung)).toEqual(new Set(['reviver_seed', BALANCE.reviverSeedSupply.rescueStandInItem]));
+        expect(rescueRewardItem(5, 'x')).toBe('joy_seed');
+    });
+
+    it('holds the fallen team’s side to the board’s expiry, the thank-you cap and the collapse cut', () => {
+        expect(SOS_HOURS).toBe(48);
+        expect(sides('If nobody comes')[1]).toContain('After 48 hours the SOS expires.');
+        expect(RESCUE_THANKS_POKE_CAP).toBe(1_000);
+        expect(sides('After the rescue')[1]).toContain('up to 1,000 Poké');
+        expect(BALANCE.collapseMoneyLossPct).toBe(1);
+        expect(BALANCE.collapseItemLossPct).toBe(0.5);
+        expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
+        // "Rounded against you": a stack of 3 keeps 1.
+        expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    it('says what a waiting team cannot do, and that the Pit stays open', () => {
+        const text = topicProse(rescues()).join(' ');
+        expect(text).toContain('you cannot set out on a new expedition, join the weekly raid, follow your party into a dungeon or spar in the dojo');
+        expect(text).toContain('The Pit stays open.');
+        expect(text).toContain('cannot take jobs or rescues from the board');
+        expect(text).toContain('cannot be changed once the SOS is up');
+    });
+});
+
+describe('the Guild Register, step by step (#6139 audit)', () => {
+    const register = (): WikiSection => section(REGISTER_SECTION_ID);
+
+    it('adds the steps as a diagram after the five ways in', () => {
+        const titles = register().topics.map(t => t.title);
+        expect(titles.indexOf('How to register, step by step')).toBe(titles.indexOf('How a Pokémon gets registered') + 1);
+        const steps = register().topics.find(t => t.title === 'How to register, step by step')!;
+        expect(steps.diagram).toBe(REGISTER_STEPS);
+        expect(REGISTER_STEPS.steps[0].label).toBe('Sign in');
+        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('Say yes to a recruit');
+        const ways = register().topics.find(t => t.title === 'How a Pokémon gets registered')!;
+        expect(ways.paragraphs![0]).toMatch(/^Five kinds/);
+        expect(ways.bullets).toHaveLength(5);
+    });
+
+    it('never says the seal sells a Pokémon at the Post, and names the Minecraft rules', () => {
+        expect(register().inShort![1]).not.toMatch(/Trade Post/);
+        expect(SEAL_TABLE.rows.some(row => /Trade Post/.test(row[0]))).toBe(false);
+        const anchors = { heroRosterId: 'hero', partnerRosterId: 'partner' };
+        const base = { id: 'x', registered: true, partySlot: -1, heldItem: null } as unknown as Parameters<typeof minecraftSendBlock>[0];
+        expect(minecraftSendBlock(base, anchors)).toBeNull();
+        expect(minecraftSendBlock({ ...base, id: 'hero' }, anchors)).toBe('anchor');
+        expect(minecraftSendBlock({ ...base, partySlot: 0 }, anchors)).toBe('in-party');
+        expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
+    });
+
+    it('keeps the recruit filing window from the acquisition config', () => {
+        expect(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000).toBe(48);
+        expect(prose(REGISTER_SECTION_ID)).toContain('waits up to 48 hours for its filing');
+        expect(prose(REGISTER_SECTION_ID)).toContain('a recruit that joined a guest stays unregistered');
+    });
+});
+
+describe('Spinda’s Café', () => {
+    const R = BALANCE.restaurant;
+    const text = (): string => `${section('cafe').summary} ${prose('cafe')}`;
+
+    it('names every dish, doneness band and station as the game does', () => {
+        expect(Object.keys(CAFE_DISH_NAMES).sort()).toEqual(RECIPES.map(dish => dish.id).sort());
+        for (const dish of RECIPES) expect(CAFE_DISH_NAMES[dish.id], dish.id).toBe(enText(dish.nameKey));
+        for (const band of RECIPES.flatMap(dish => dish.doneness ?? [])) {
+            expect(CAFE_DONENESS_NAMES[band], band).toBe(enText(`story.restaurant.doneness.${band}`).toLowerCase());
+        }
+        for (const [kind, name] of Object.entries(CAFE_STATION_NAMES)) {
+            expect(name, kind).toBe(enText(`story.restaurant.station.${kind}`).toLowerCase());
+        }
+    });
+
+    it('builds the dish table from the recipes: level, stations, steps, doneness and pay', () => {
+        expect(CAFE_DISH_TABLE.rows).toHaveLength(RECIPES.length);
+        for (const dish of RECIPES) {
+            const row = CAFE_DISH_TABLE.rows.find(([name]) => name === CAFE_DISH_NAMES[dish.id])!;
+            expect(row, dish.id).toBeDefined();
+            const [, level, stations, method, steps, pay] = row;
+            expect(level, dish.id).toBe(String(dish.tier));
+            for (const kind of dishStations(dish)) {
+                expect(stations.toLowerCase(), dish.id).toContain(CAFE_STATION_NAMES[kind as keyof typeof CAFE_STATION_NAMES]);
+            }
+            for (const vessel of dishVessels(dish)) expect(stations, dish.id).toContain(`a ${vessel}`);
+            for (const step of dishIngredients(dish)) expect(method, dish.id).toContain(ingredientName(step.item));
+            expect(method.toLowerCase().includes('chop'), dish.id).toBe(dishIngredients(dish).some(step => step.via.includes('chop')));
+            if (isTimedDish(dish)) {
+                const times = R.doneness[dish.id];
+                for (const [i, band] of dish.doneness.entries()) {
+                    expect(method, dish.id).toContain(`${CAFE_DONENESS_NAMES[band]} at ${times.bandSeconds[i]} s`);
+                }
+                expect(method, dish.id).toContain(`burnt at ${times.burnSeconds} s`);
+            }
+            expect(steps, dish.id).toBe(String(dishSteps(dish)));
+            expect(pay, dish.id).toBe(`${dish.basePay} P`);
+            for (const cell of row) expect(cell, dish.id).not.toMatch(/_/);
+        }
+        // Sorted by the café level that opens each dish.
+        const levels = CAFE_DISH_TABLE.rows.map(row => Number(row[1]));
+        expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    });
+
+    it('lists every lobby setting with the lobby’s own labels and the star lift', () => {
+        const A = R.assist;
+        expect(CAFE_ASSIST_TABLE.rows).toHaveLength(A.patience.length + A.speed.length + A.burn.length);
+        const settings = [
+            { key: 'patience', mults: A.patience, lifts: A.patienceStarLift },
+            { key: 'speed', mults: A.speed, lifts: A.speedStarLift },
+            { key: 'burn', mults: A.burn, lifts: A.burnStarLift },
+        ] as const;
+        for (const { key, mults, lifts } of settings) {
+            const rows = CAFE_ASSIST_TABLE.rows.filter(row => row[0] === enText(`story.restaurant.lobby.assist.${key}`));
+            expect(rows, key).toHaveLength(mults.length);
+            mults.forEach((mult, i) => {
+                expect(rows[i][1], `${key} ${i}`).toBe(enText(`story.restaurant.lobby.assist.${key}${i}`));
+                // Relaxed patience switches the stars to dishes served (`starsFor`); every other choice lifts them.
+                if (key === 'patience' && mult === 0) expect(rows[i][3]).toMatch(/dishes served/);
+                else expect(rows[i][3], `${key} ${i}`).toBe(`×${lifts[i]}`);
+            });
+        }
+        expect(CAFE_ASSIST_TABLE.rows.find(row => row[1] === 'Off')?.[2]).toBe('Nothing burns');
+    });
+
+    it('says how to start a shift, from the door, the card and the chef’s table', () => {
+        const prose = text();
+        expect(prose).toContain(`It opens after ${townFeatureOpens('restaurant')}.`);
+        expect(prose).toContain(`New run starts a run of ${R.run.days} days on your own.`);
+        expect(prose).toContain(`a ${R.tutorial.seconds}-second solo shift cooking ${R.tutorial.menu.map(id => CAFE_DISH_NAMES[id]).join(' and ')}`);
+        // The first shift is relaxed: nobody walks out.
+        expect(R.assist.patience[R.tutorial.patienceAssist]).toBe(0);
+        expect(prose).toContain('where nobody walks out');
+        expect(prose).toContain(`a menu of ${BALANCE.restaurantLobby.menuMin} to ${BALANCE.restaurantLobby.menuMax} dishes`);
+        expect(prose).toContain(`Up to ${R.maxChefs} chefs`);
+    });
+
+    it('quotes the kitchen’s numbers from BALANCE', () => {
+        const prose = text();
+        expect(lostLimit(2)).toBe(lostLimit(1) + 1);
+        expect(prose).toContain(`A day is lost once ${lostLimit(1)} customers walk out, one more for each extra chef.`);
+        expect(prose).toContain(`waits ${R.patience.queue} seconds in line, ${R.patience.order} to order and ${R.patience.food} for its food, ${R.patience.foodPerTier} more`);
+        expect(prose).toContain(`A finished pot burns after ${R.potDoneWindowSeconds} seconds, a pan after ${R.panDoneWindowSeconds}.`);
+        expect(prose).toContain(`up to ${R.run.menuMax}.`);
+        expect(prose).toContain(`held for ${R.leaveGraceMs / 1000} seconds`);
+        expect(prose).toContain(`It pays ×${R.specialPayMult} and is ordered ${R.specialOrderWeight} times as often`);
+        // A timed dish a band off pays half and holds the combo; two off pays nothing.
+        expect(R.donenessPayByMiss.slice(0, 3)).toEqual([1, 0.5, 0]);
+        expect(prose).toContain('a timed dish pays half. Two bands off, it pays nothing.');
+        for (const dish of RECIPES.filter(d => isTimedDish(d))) expect(prose).toContain(CAFE_DISH_NAMES[dish.id]);
+    });
+
+    it('quotes stars and pay from BALANCE and the run’s own functions', () => {
+        const prose = text();
+        expect(prose).toContain(`a tip of up to ${Math.round(R.tipFraction * 100)}% of that`);
+        expect(prose).toContain(`raises the combo by ×${R.comboStepTenths / 10}, from ×${R.comboStartTenths / 10} up to ×${R.comboMaxTenths / 10}`);
+        expect(cafeStarTeamShare(R.maxChefs)).toBe(1);
+        expect(prose).toContain(`alone they are ${Math.round(cafeStarTeamShare(1) * 1000) / 10}% of a full kitchen’s`);
+        for (const id of R.starGrantPool) expect(prose).toContain(getItemDef(id)!.name);
+        expect(prose).toContain(`need ${R.levelStars.slice(1).slice(0, -1).join(', ')} and ${R.levelStars[R.levelStars.length - 1]} stars in all`);
+        // The run's multiplier, read back through `survivalMult`.
+        const fullDay = R.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
+        expect(survivalMult(fullDay, false)).toBe(1);
+        expect(survivalMult(fullDay - 1, false)).toBeLessThan(1);
+        expect(prose).toContain(`×${survivalMult(1, false)} if it ends on day 1, rising to ×1 by day ${fullDay}, and ×${survivalMult(R.run.days, true)} for surviving all ${R.run.days} days`);
+        // The party split, read back through `budgetedShare`.
+        for (let chefs = 2; chefs <= R.maxChefs; chefs++) {
+            expect(budgetedShare(1200, chefs, 0)).toBe(Math.round((1200 / chefs) * R.partyBonus[chefs - 1]));
+            expect(prose).toContain(`×${R.partyBonus[chefs - 1]} for ${chefs} chefs`);
+        }
+        expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
+        expect(R.softCapPayMult).toBe(0.5);
+        expect(prose).toContain(`at ×1 after ${R.run.staleBankDays} game days`);
+    });
+});
+
+describe('Fishing at Whiscash Pond', () => {
+    const text = (): string => `${section('fishing').summary} ${prose('fishing')}`;
+
+    it('calls the pond by the game’s own name everywhere', () => {
+        expect(enText('story.fishing.ui.title')).toBe('Whiscash Pond');
+        expect(section('fishing').summary).toContain('Whiscash Pond');
+        expect(TOWN_FEATURE_TABLE.rows.find(([place]) => place === 'Whiscash Pond')).toBeDefined();
+        const features = section('features').topics.flatMap(topic => topic.links ?? []).find(link => link.href === '/wiki#fishing');
+        expect(features?.label).toContain('Whiscash Pond');
+        expect(allProse()).not.toMatch(/Landing pond/);
+        expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
+    });
+
+    it('names rods, tiers, junk and prizes as the game does', () => {
+        for (const rod of FISHING_RODS) expect(FISHING_ROD_NAMES[rod.id], rod.id).toBe(enText(rod.nameKey));
+        for (const tier of FISH_TIERS) expect(FISH_TIER_NAMES[tier], tier).toBe(enText(`story.fishing.ui.tier.${tier}`).toLowerCase());
+        expect(FISHING_JUNK_NAMES['pearl']).toBe(enText('story.fishing.ui.catch.pearl'));
+        expect(FISHING_JUNK_NAMES['big-pearl']).toBe(enText('story.fishing.ui.catch.bigPearl'));
+        expect(FISHING_JUNK_NAMES['furniture']).toBe(enText('story.fishing.ui.catch.furniture'));
+        expect(FISHING_JUNK_NAMES['lines']).toBe(enText('story.fishing.ui.catch.lines'));
+        for (const prize of FISHING_PRIZES.filter(p => p.kind !== 'emote')) {
+            expect(FISHING_PRIZE_NAMES[prize.id], prize.id).toBe(enText(prize.nameKey));
+        }
+    });
+
+    it('says how each rod opens, held to the rod gate', () => {
+        const ctx = { pondUnlocked: true, rankTier: 1, totalCatches: 0, hasLinesBeat: false };
+        expect(rodUnlocked('old', ctx)).toBe(true);
+        expect(rodUnlocked('good', ctx)).toBe(false);
+        expect(rodUnlocked('good', { ...ctx, rankTier: BALANCE.fishGoodRodRankTier })).toBe(true);
+        expect(rodUnlocked('good', { ...ctx, rankTier: BALANCE.fishGoodRodRankTier - 1, totalCatches: BALANCE.fishGoodRodCatches - 1 })).toBe(false);
+        expect(rodUnlocked('good', { ...ctx, totalCatches: BALANCE.fishGoodRodCatches })).toBe(true);
+        const rank = RANK_TIERS.find(t => t.tier === BALANCE.fishGoodRodRankTier)!.name;
+        expect(FISHING_ROD_UNLOCKS.good).toBe(`Reach ${rank} rank, or land ${BALANCE.fishGoodRodCatches} Pokémon`);
+        expect(rodUnlocked('super', { ...ctx, totalCatches: BALANCE.fishSuperRodCatches })).toBe(false);
+        expect(rodUnlocked('super', { ...ctx, hasLinesBeat: true, totalCatches: BALANCE.fishSuperRodCatches - 1 })).toBe(false);
+        expect(rodUnlocked('super', { ...ctx, hasLinesBeat: true, totalCatches: BALANCE.fishSuperRodCatches })).toBe(true);
+        expect(FISHING_ROD_UNLOCKS.super).toBe(`Find all ${BALANCE.fishLinesTotal} of Whiscash’s lost lines and land ${BALANCE.fishSuperRodCatches} Pokémon`);
+    });
+
+    it('prints each rod’s band as the reel plays it, and its shiny odds', () => {
+        expect(FISHING_ROD_TABLE.rows).toHaveLength(FISHING_RODS.length);
+        const pct = (n: number): string => `${Math.round(n * 1000) / 10}%`;
+        for (const [i, rod] of FISHING_RODS.entries()) {
+            const row = FISHING_ROD_TABLE.rows[i];
+            const band = (tier: 'common' | 'veryRare'): number => new ReelSim(reelParamsFor({ tier, seed: 7, rod: rod.id })).zoneSize;
+            expect(row[0]).toBe(FISHING_ROD_NAMES[rod.id]);
+            expect(row[2], rod.id).toBe(`${pct(band('common'))} to ${pct(band('veryRare'))}`);
+            expect(row[3], rod.id).toBe(oneIn(rod.id === 'super' ? BALANCE.fishShinyChanceSuperRod : BALANCE.fishShinyChance));
+        }
+        // A better rod widens the band.
+        expect(fishingBand('good', 'common')).toBeGreaterThan(fishingBand('old', 'common'));
+        expect(fishingBand('super', 'common')).toBeGreaterThan(fishingBand('good', 'common'));
+        const prose = text();
+        expect(prose).toContain(`Shiny odds are ${oneIn(BALANCE.fishShinyChance)}, or ${oneIn(BALANCE.fishShinyChanceSuperRod)} with the Super Rod.`);
+    });
+
+    it('works the bite odds out of the tier weights the roll uses', () => {
+        for (const rod of FISHING_RODS) {
+            const weights = FISH_TIERS.map(tier => BALANCE.fishTierWeights[tier] * BALANCE.fishRodTierMult[rod.id][tier]);
+            const total = weights.reduce((a, b) => a + b, 0);
+            FISH_TIERS.forEach((tier, i) => {
+                expect(fishingBiteChance(rod.id, tier)).toBeCloseTo((1 - BALANCE.fishJunkChance) * weights[i] / total, 12);
+            });
+            const sum = (['junk', ...FISH_TIERS] as const).reduce((a, tier) => a + fishingBiteChance(rod.id, tier), 0);
+            expect(sum).toBeCloseTo(1, 12);
+        }
+        expect(FISHING_BITE_TABLE.rows).toHaveLength(FISH_TIERS.length + 1);
+        // The prose says the Old Rod never hooks a very rare Pokémon.
+        expect(BALANCE.fishRodTierMult.old.veryRare).toBe(0);
+        expect(FISHING_BITE_TABLE.rows.find(row => row[0] === 'Very rare Pokémon')?.[1]).toBe('Never');
+        expect(Number.isInteger(1 / BALANCE.fishJunkChance)).toBe(true);
+        expect(text()).toContain(`One bite in ${1 / BALANCE.fishJunkChance} is junk.`);
+    });
+
+    it('builds the junk table from the junk table, each chance out of every bite', () => {
+        const total = FISHING_JUNK.reduce((sum, junk) => sum + junk.weight, 0);
+        const cell = (name: string): readonly string[] => FISHING_JUNK_TABLE.rows.find(row => row[0] === name)!;
+        expect(FISHING_JUNK_TABLE.rows).toHaveLength(new Set(FISHING_JUNK.map(j => (j.kind === 'money' ? j.id : j.kind))).size);
+        const pearl = FISHING_JUNK.find(j => j.id === 'pearl')!;
+        expect(cell('Pearl')[1]).toBe(`${Math.round(BALANCE.fishJunkChance * pearl.weight / total * 1000) / 10}%`);
+        expect(cell('Pearl')[2]).toContain(`${BALANCE.fishPearlMoney} Poké`);
+        expect(cell('Big pearl')[2]).toContain(`${BALANCE.fishBigPearlMoney} Poké`);
+        for (const junk of FISHING_JUNK.filter(j => j.kind === 'furniture')) {
+            expect(cell('Sunken flotsam')[2]).toContain(FURNITURE_REGISTRY[junk.furnitureId!].label);
+        }
+        const furniture = FISHING_JUNK.filter(j => j.kind === 'furniture').reduce((sum, j) => sum + j.weight, 0);
+        expect(cell('Sunken flotsam')[1]).toBe(`${Math.round(BALANCE.fishJunkChance * furniture / total * 1000) / 10}%`);
+        expect(cell('A lost line')[2]).toContain(`${BALANCE.fishLinesTotal} lost lines`);
+        const material = FISHING_JUNK.find(j => j.kind === 'material')!;
+        for (const id of material.itemIds!) expect(cell('Workbench flotsam')[2]).toContain(getItemDef(id)!.name);
+        expect(cell('Workbench flotsam')[2]).toContain(`×${material.qty}`);
+        for (const id of FISHING_JUNK.find(j => j.kind === 'berry')!.itemIds!) expect(cell('A Berry')[2]).toContain(getItemDef(id)!.name);
+    });
+
+    it('lists the prize wall and quotes tickets, the contest and the log from BALANCE', () => {
+        for (const prize of FISHING_PRIZES.filter(p => p.kind !== 'emote')) {
+            expect(FISHING_PRIZE_TABLE.rows.find(row => row[0] === FISHING_PRIZE_NAMES[prize.id])?.[1], prize.id).toBe(String(prize.costTickets));
+        }
+        const emotes = fishingEmotes().map(def => def.costTickets);
+        expect(FISHING_PRIZE_TABLE.rows.at(-1)).toEqual([
+            `${emotes.length} pond emotes`, `${Math.min(...emotes)} to ${Math.max(...emotes)} each`, 'Emotes for your emote wheel',
+        ]);
+        const prose = text();
+        expect(prose).toContain(`pays ${BALANCE.fishTicketsPerCatch} pond ticket, up to ${BALANCE.fishTicketCapPerDay} a game day`);
+        expect(prose).toContain(`pays ${BALANCE.fishContestBonus} more tickets`);
+        expect(prose).toContain(`arrives at level ${BALANCE.fishCatchLevel}`);
+        expect(prose).toContain(`${Math.round(BALANCE.fishSizeVarianceMin * 100)}% to ${Math.round(BALANCE.fishSizeVarianceMax * 100)}% of its species’ usual size`);
+        // The contest catch is a common or uncommon species open from the first day.
+        for (let day = 1; day <= 20; day++) {
+            const pick = contestSpeciesForDayKey(`2026-12-${String(day).padStart(2, '0')}`, FISHING_POOLS)!;
+            expect([...FISHING_POOLS.common, ...FISHING_POOLS.uncommon]).toContain(pick);
+            expect(pick.opensAtLevel).toBe(0);
+        }
     });
 });

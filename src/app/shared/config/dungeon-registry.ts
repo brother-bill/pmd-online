@@ -428,6 +428,23 @@ export function dungeonEnemyLevel(def: Pick<DungeonDef, 'id' | 'index' | 'floors
     return Math.max(1, ramp - openingFloorLevelEase(def.id, floor));
 }
 
+/**
+ * The share of EoS's EXP award a kill in THIS dungeon pays
+ * (`BALANCE.openingExpPace`, owner 2026-12-09): the opening's scale through
+ * `fullThroughIndex`, sliding linearly to the main quest's
+ * `BALANCE.eosExpLadderScale` at `mainQuestFromIndex`, which holds from
+ * there on. A run hands it to the engine (`DungeonRunService.expLadderScale`);
+ * rescues and jobs in a dungeon pay its share, as they meet its levels.
+ */
+export function dungeonExpLadderScale(def: Pick<DungeonDef, 'index'>): number {
+    const { scale, fullThroughIndex, mainQuestFromIndex } = BALANCE.openingExpPace;
+    const main = BALANCE.eosExpLadderScale;
+    if (def.index <= fullThroughIndex) return scale;
+    if (def.index >= mainQuestFromIndex) return main;
+    const along = (def.index - fullThroughIndex) / (mainQuestFromIndex - fullThroughIndex);
+    return scale + (main - scale) * along;
+}
+
 export function bossLevel(dl: number): number {
     return Math.min(MAX_LEVEL, dl + BALANCE.dungeonBossLevelOffset);
 }
@@ -665,8 +682,11 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     // come off. Powder Snow's room range and the hail are EoS's or milder.
     levelKit(def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest'])),
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
-    def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain']),
-    def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']),
+    // Moltres and Mewtwo are eased as Articuno is (owner 2026-12-09,
+    // docs/audit/early-xp.md): two levels off, half the HP wall, and the
+    // moves EoS teaches them by their Lv 9 and 10 instead of the guardian kit.
+    levelKit(def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain'])),
+    levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave'])),
     buried(def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']), 12),
     def(7, 'Lightning Field', 'LightningField', 'Raikou', 243, ['electric', 'meadow']),
     def(8, 'Deep Dark Crater', 'DeepDarkCrater', 'Entei', 244, ['fire', 'cave']),

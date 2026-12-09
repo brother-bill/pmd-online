@@ -98,9 +98,10 @@ describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)',
         expect(pit.moves).toContain('Ancient Power');
     });
 
-    it('changes no other guardian: only Frosty Forest carries the flag, and a swarm keeps the level kit', () => {
+    it('changes no other guardian: only Frosty Forest, Mt. Blaze and Western Cave carry the flag, and a swarm keeps the level kit', () => {
+        // Moltres and Mewtwo joined Articuno on 2026-12-09 (owner, docs/audit/early-xp.md).
         const flagged = DUNGEON_REGISTRY.filter(def => def.boss.kit === 'level').map(def => def.id);
-        expect(flagged).toEqual(['frosty-forest']);
+        expect(flagged).toEqual(['frosty-forest', 'mt-blaze', 'western-cave']);
         expect(bossUsesLevelKit({ count: 2 }, { crew: false, raid: true, pit: true })).toBe(true);
         expect(bossUsesLevelKit({}, { crew: false, raid: false, pit: false })).toBe(false);
     });

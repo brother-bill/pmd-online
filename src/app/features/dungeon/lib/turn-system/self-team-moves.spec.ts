@@ -80,6 +80,10 @@ function makeBoard(entities: DungeonEntity[]): Board {
     const belly = { value: 100 as number | null };
     const weather = { value: null as WeatherType | null };
     const context: TurnEngineContext = {
+        // The rows these specs pin weigh moves in the tuned picker (a boss's);
+        // a wild Pokémon only asks them whether a drawn move is worth it
+        // (`EnemyAI.eosMoveDraw`, wild-move-draw.spec.ts).
+        enemyMovePicker: 'tuned',
         getEntityAt: pos => entities.find(e => e.stats.hp > 0 && e.position.x === pos.x && e.position.y === pos.y),
         canMoveTo: () => true,
         isWalkable: () => true,

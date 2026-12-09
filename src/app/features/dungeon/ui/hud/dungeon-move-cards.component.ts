@@ -5,6 +5,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { moveDetails, type MoveDetails, type PMDMoveRange } from '../../../../shared/lib/pokemon-data';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -460,6 +461,7 @@ export class DungeonMoveCardsComponent {
     protected readonly lockWordKeys = MOVE_LOCK_WORD_KEYS;
     private readonly actions = inject(DungeonActionService);
     private readonly dialog = inject(DialogService);
+    private readonly friendlyFire = inject(FriendlyFireGuardService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
@@ -566,7 +568,7 @@ export class DungeonMoveCardsComponent {
             return 'blocked';
         }
         const slot = this.store.playerEntity()?.moveSlots?.[index];
-        const outcome = castMoveSlot(slot, { dialog: this.dialog, actions: this.actions, t: (key, params) => this.t(key, params) });
+        const outcome = castMoveSlot(slot, { friendlyFire: this.friendlyFire, actions: this.actions });
         this.playSound(outcome === 'refused' ? 'menuCancel' : 'menuConfirm');
         return outcome;
     }

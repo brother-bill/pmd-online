@@ -1,7 +1,6 @@
 import type { MoveLockReason, MoveSlotSnapshot } from '../../lib/turn-system';
-import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import type { DungeonActionService } from '../../services/dungeon-action.service';
-import { confirmFriendlyFire } from './friendly-fire-confirm';
+import type { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 
 /** Why a slot cannot be cast right now, or null when it can. */
 export type MoveCastRefusal = 'empty' | 'sealed' | 'locked' | 'no-pp';
@@ -46,16 +45,16 @@ export const MOVE_LOCK_REASON_KEYS: Readonly<Record<MoveLockReason, string>> = {
 export type MoveCastOutcome = 'refused' | 'cast' | 'confirming';
 
 export interface MoveCastDeps {
-    readonly dialog: DialogService;
+    /** Whether, and how, to ask before a blast that catches the team. */
+    readonly friendlyFire: Pick<FriendlyFireGuardService, 'shouldAsk' | 'confirm'>;
     readonly actions: Pick<DungeonActionService, 'submitAction'>;
-    /** The friendly-fire prompt's words (`TranslationService.instant`). */
-    readonly t: (key: string, params?: Record<string, unknown>) => string;
 }
 
 /**
  * Cast one move slot the one way a quick caster may: refuse a shut slot,
  * ask first when a teammate stands in a room-wide blast (canon, so it asks
- * rather than blocks; `friendly-fire-confirm.ts`), and otherwise submit the
+ * rather than blocks, once a run and only with the setting on;
+ * `FriendlyFireGuardService`), and otherwise submit the
  * attack through `DungeonActionService.submitAction`, which owns PP, the
  * turn gate, the buffered pick and MP round lockstep. Fires in the leader's
  * current facing.
@@ -63,8 +62,8 @@ export interface MoveCastDeps {
 export function castMoveSlot(slot: MoveSlotSnapshot | null | undefined, deps: MoveCastDeps): MoveCastOutcome {
     if (!slot || moveCastRefusal(slot) !== null) return 'refused';
     const inBlast = slot.alliesInBlast ?? 0;
-    if (inBlast > 0) {
-        void confirmFriendlyFire(deps.dialog, slot.name, inBlast, deps.t).then(go => {
+    if (deps.friendlyFire.shouldAsk(inBlast)) {
+        void deps.friendlyFire.confirm(slot.name, inBlast).then(go => {
             if (go) deps.actions.submitAction({ type: 'attack', moveName: slot.name });
         });
         return 'confirming';
