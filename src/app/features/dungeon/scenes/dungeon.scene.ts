@@ -445,6 +445,7 @@ import {
     iqGroupFor,
     clampIq,
     megaFormeByName,
+    battleFormeDisplayName,
 } from '../../../shared/lib/pokemon-data';
 import {
     megaFormeFor,
@@ -10823,6 +10824,15 @@ export class DungeonScene extends BaseScene {
         } else if (cue.cue === 'megaEvolve') {
             this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', { name, forme: cue.forme ?? '' });
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
+        } else if (cue.cue === 'formeChange') {
+            // A teammate's Relic Song: the line their own screen printed
+            // (`TurnEngine.changeForme`). The cue's `forme` is a species
+            // name; a forme this build does not know reads as sent.
+            const forme = cue.forme ?? '';
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.forme-changed', {
+                name,
+                forme: battleFormeDisplayName(forme) ?? forme,
+            });
         }
     }
 
@@ -12017,12 +12027,24 @@ export class DungeonScene extends BaseScene {
      * sprite in the forme's art and, for the leader, keeps the forme for
      * the rest of the run (`leaderForme`). An ally's rides in its carry
      * (`captureCarryOver`). A foe never gets here (the engine refuses one).
+     * In a party the leader's change goes out as the `formeChange` cue, so
+     * every teammate prints its line (`renderPeerCue`); the ghost's art and
+     * the host's mirror follow presence `fm` and the next combat sheet.
      */
     private redrawBattleForme(body: DungeonEntity): void {
         const leader = this.playerAdapter;
         if (leader && body === leader) {
             this.leaderForme = leader.formeSpecies;
             this.redrawLeaderCoat(leader).catch(this.crashReports.reportRejection('dungeon/leader-forme'));
+            if (this.session.isActive()) {
+                this.floorSync.submitIntent({
+                    kind: 'peerCue',
+                    cue: 'formeChange',
+                    forme: leader.formeSpecies ?? leader.speciesName,
+                });
+                // Teammates redraw the ghost off presence: send it now.
+                this.partyPresence.publishSoon();
+            }
             return;
         }
         if (body instanceof EnemyEntity && body.isAlly) {

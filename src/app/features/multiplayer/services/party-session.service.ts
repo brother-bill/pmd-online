@@ -443,6 +443,14 @@ export interface PeerPresence {
      */
     mega?: string;
     /**
+     * The forme species a move switched the leader into on this run (Relic
+     * Song: 'Meloetta-Pirouette'; '' / absent = its base forme). Dungeon
+     * only, like `mega`: the teammate's ghost draws in that forme's art
+     * (`peerSpriteVariant(peer, 'dungeon')`) and the host's mirror takes its
+     * types (`applyPeerPresenceToMirror`). Party-only, never a world key.
+     */
+    fm?: string;
+    /**
      * Town mega: the forme suffix the leader's held stone shows in town
      * ('Mega', 'Mega-X', 'Mega-Y'; '' / absent = base forme). Purely visual
      * (owner, 2026-12-04). IDENTITY, like `shiny`: read off the roster by
@@ -610,6 +618,8 @@ interface PresencePayload {
     spd: number;
     /** Mega forme suffix while mega-evolved ('' = base forme). */
     mega: string;
+    /** A move's forme species in a dungeon ('' = base) — see PeerPresence.fm. */
+    fm: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
@@ -966,6 +976,7 @@ export class PartySessionService {
         spa: 0,
         spd: 0,
         mega: '',
+        fm: '',
         shiny: 0,
         tm: '',
         mvs: '',
@@ -2983,6 +2994,7 @@ export class PartySessionService {
                 | 'spa'
                 | 'spd'
                 | 'mega'
+                | 'fm'
                 | 'mvs'
                 | 'wab'
                 | 'atStairs'

@@ -95,6 +95,23 @@ export function battleFormeDisplayName(formeSpecies: string): string | undefined
 }
 
 /**
+ * The table's own spelling of a forme species, base or alternate
+ * ('meloetta-pirouette' → 'Meloetta-Pirouette', 'Meloetta' → 'Meloetta'),
+ * or undefined for a name no toggle names. What the party wire validates a
+ * peer's forme against (presence `fm`, `CombatSheet.formeSpecies`, a
+ * strike's `self.forme`): a name off the wire is only kept when it is one.
+ */
+export function battleFormeSpecies(name: unknown): string | undefined {
+    const id = typeof name === 'string' ? toId(name) : '';
+    if (!id) return undefined;
+    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+        if (toId(toggle.base.species) === id) return toggle.base.species;
+        if (toId(toggle.alternate.species) === id) return toggle.alternate.species;
+    }
+    return undefined;
+}
+
+/**
  * True when `formeSpecies` is one of `species`' toggled formes, the base
  * included. Meloetta: 'Meloetta' and 'Meloetta-Pirouette'. Every other
  * species: false.

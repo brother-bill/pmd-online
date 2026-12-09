@@ -366,6 +366,16 @@ export interface CombatSheet {
     species?: string;
     /** 'Mega' | 'Mega-X' | 'Mega-Y' while mega-evolved (`DungeonEntity.megaForme`). */
     megaForme?: string;
+    /**
+     * The forme a move switched the body into (`DungeonEntity.formeSpecies`:
+     * Relic Song's 'Meloetta-Pirouette'), sent only while it is in one. The
+     * one field whose absence is not "keep the mirror's": a sheet without it
+     * is a body in its species' base forme, which is also what every build
+     * from before it sends. `parseCombatSheet` keeps only a forme the
+     * battle-formes table names, and `applyCombatSheet` only one of the
+     * sheet's own species.
+     */
+    formeSpecies?: string;
     level?: number;
     /** First-clear cap the body entered under (`EntityStats.levelCap`). */
     levelCap?: number;
@@ -455,6 +465,14 @@ export interface PeerSelfEffect {
     grudge?: boolean;
     /** The attacker warps (Teleport): its owner picks the tile on its own board. */
     warp?: boolean;
+    /**
+     * The forme species the strike left the attacker in, when it changed
+     * (Relic Song: 'Meloetta-Pirouette', or 'Meloetta' going back). The host
+     * re-forms its mirror as it resolves (`resolvePartyStrike`) and records
+     * the result here; the owner re-forms its own body to it
+     * (`TurnEngine.applyOwnStrikeSelf`).
+     */
+    forme?: string;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */
@@ -466,9 +484,10 @@ export interface ResolvedStrike {
 
 /**
  * Non-spending animation cues a peer raises for its own body (doc 55 §4.8):
- * a level-up, a mega evolution, eating.
+ * a level-up, a mega evolution, eating, a give, and a move's forme change
+ * (`formeChange`, Relic Song; its `forme` is the forme species it is in now).
  */
-export const PEER_CUES = ['levelUp', 'megaEvolve', 'eat', 'give'] as const;
+export const PEER_CUES = ['levelUp', 'megaEvolve', 'eat', 'give', 'formeChange'] as const;
 export type PeerCue = (typeof PEER_CUES)[number];
 
 /**
