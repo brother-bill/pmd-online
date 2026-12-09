@@ -17329,6 +17329,9 @@
             "abandon": "Abandon",
             "later": "Later",
             "already-rescued": "You were rescued! Choose Accept & return to go on.",
+            "held": "Carried in {{name}}",
+            "held-item": "{{name}} ×{{count}}",
+            "held-count": "×{{count}}",
             "aria": {
                 "resume": "Resume {{name}}",
                 "give-up": "Give up on {{name}}",
