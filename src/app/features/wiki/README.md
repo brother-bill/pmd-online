@@ -71,6 +71,21 @@ camp (`CAMPS`), and the Home section's "Your base" topic says so too.
 gate (`mayJoinParty`), the free starter areas, who asks first
 (`unaskedHomeless`), the Wares row and the plot's visit list.
 
+## Money & shops
+
+`wiki-shops.content.ts` writes the `shops` section (player report
+2026-12-09, the wiki needs "more information on basics"): one table of
+every place that sells or buys, and which purse pays, the Poké you carry,
+Persian's bank, the Post wallet, or a prize wall's tickets. A row goes in
+only after finding the code that takes the money: `spendMoney` and
+`buyCamp` debit carried Poké, `buyHomeDeed` and `buyYardPlot` banked Poké,
+the Import stall and the Trade Post the server's Vault wallet, and the
+prize walls their own tickets. Every price is read from the table the game
+charges from. `wiki-shops.content.spec.ts` holds each row to that code. Its
+"Controls and settings" topic only points at the guide's `#controls` and
+`#settings`, whose tables come from the bindings, because this page lists
+no controls.
+
 ## Where Pokémon live
 
 The `where-pokemon-live` section carries a topic with `finder:
