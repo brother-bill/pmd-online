@@ -2814,7 +2814,10 @@ export class HubWorldScene extends DistrictScene {
                 this.hubGhosts.has(peerId) ||
                 !this.scene.isActive()
             ) {
-                manager.destroy();
+                // Never `manager.destroy()`: the loader shares this manager
+                // with every caller of the same species and coat here (two
+                // players' Pikachus), and destroying it freed their sheets
+                // under them (Sentry PMD-ONLINE-BF). The cache frees it.
                 return;
             }
             const driver = new PMDAnimationDriver(this, manager);

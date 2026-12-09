@@ -105,6 +105,11 @@ export class PokemonSpriteManager {
     private manifestLoad?: Promise<void>;
     private queuedRequests: { request: SpriteResourceRequest; required: boolean }[] = [];
     private destroyed = false;
+    /**
+     * Set by `lockToOwner`: this manager has ONE owner (the loader's cache),
+     * and a `destroy()` from anyone else does nothing. See `lockToOwner`.
+     */
+    private ownerLocked = false;
     /** Set when `initialize()` found no manifest — a 404, not "not yet". */
     private manifestMissing = false;
 
@@ -841,6 +846,32 @@ export class PokemonSpriteManager {
     }
 
     /**
+     * Give this manager to one owner, and return that owner's release, the
+     * only call that frees it from now on. A `destroy()` from anyone else is
+     * a no-op.
+     *
+     * `PokemonLoaderService` calls it on every manager it caches, because
+     * one cached manager is handed to every caller in the scene that asks
+     * for the same species, coat and set: two Zosma players' Pikachu ghosts,
+     * a station keeper and the player card's snapshot. A manager holds each
+     * key once whoever draws with it (`refCounts` counts managers, not
+     * sprites), so a caller that destroyed "its" manager gave back every
+     * other body's hold too, and the sheets went while those bodies still
+     * showed them. The ghost layers did exactly that whenever a load came
+     * back for a peer who had moved on (Sentry PMD-ONLINE-BF, -BG,
+     * 2026-12-08), and left the destroyed manager in the cache for the next
+     * caller. A cached manager is freed by its scene's shutdown or
+     * `unloadAllExcept`, never by a caller.
+     */
+    lockToOwner(): () => void {
+        this.ownerLocked = true;
+        return () => {
+            this.ownerLocked = false;
+            this.destroy();
+        };
+    }
+
+    /**
      * Give back everything this manager put into the game-wide caches.
      *
      * Without this, evicting a manager frees its bookkeeping and nothing
@@ -855,6 +886,8 @@ export class PokemonSpriteManager {
      * manager (manifest 404, scene killed mid-load) still releases the rest.
      */
     destroy(): void {
+        // Shared: only its owner's release frees it (`lockToOwner`).
+        if (this.ownerLocked) return;
         this.destroyed = true;
         this.cancellation.abort();
         this.reportDiagnostic();
