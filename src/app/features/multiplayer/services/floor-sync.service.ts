@@ -3469,14 +3469,23 @@ export class FloorSyncService {
             const key = tileKey(event.body.at);
             const pending = this.pendingClaims.get(key);
             const mine = event.body.peerId === this.session.selfId;
+            // Is the verdict about what is on the tile NOW? The ledger
+            // reducer ignores a claim on an instance the tile has moved on
+            // from (a full-bag swap claims and drops on the SAME tile, and a
+            // host replay of the standing claim can land after the drop), so
+            // the scene must too, or it retires the fresh stack on our floor
+            // while the ledger and the dropper still hold it. A tile with no
+            // ledger entry is a seed item: any claim on it is current.
+            const onTile = floorItemAt(before, event.body.at);
+            const current = onTile === undefined || onTile.id === event.body.instanceId;
             this.pendingClaims.delete(key);
             if (!mine) {
                 if (pending !== undefined) {
                     this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
                 }
-                this.onItemSnatched?.({ ...event.body.at }, event.body.peerId);
+                if (current) this.onItemSnatched?.({ ...event.body.at }, event.body.peerId);
             }
-            if (event.body.peerId !== this.session.selfId) {
+            if (!mine && current) {
                 // Somebody else took it: retire the tile HERE too, or the
                 // item keeps sitting on our floor inviting a second pickup
                 // that the host can only ever refuse. Floor spawns had this
