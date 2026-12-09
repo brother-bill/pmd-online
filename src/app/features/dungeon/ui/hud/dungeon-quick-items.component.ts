@@ -1,71 +1,67 @@
 import {
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     DestroyRef,
     ElementRef,
     computed,
     inject,
     output,
-    signal,
 } from '@angular/core';
-import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
-import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
-import { keyName, padButtonName } from '../../../../shared/lib/controls-labels/controls-labels';
+import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
-import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
 import { HudAnnouncerService } from './hud-announcer.service';
-import {
-    clampPage,
-    quickItemPage,
-    quickItemSlots,
-    quickPageCount,
-    quickStripMove,
-    type QuickSlot,
-} from './quick-items';
+import { quickCells, quickStripRowMove, type QuickCell } from './quick-items';
 
 /**
  * The bottom bar's right end (doc 69 §3 [I] and [J], ticket H4): the quick
  * item strip and the Bag and Menu buttons.
  *
- * The strip shows every usable stack, eight to a page (doc 86 §4, owner
- * 2026-12-04). Pages snap, never scroll freely, so Shift+1-8 always press
- * the eight cells on show and each slot's name says which. ‹ and › turn the
- * page (disabled, not hidden, at the ends), both a slot tall and level with
- * each other, and a "2/3" count sits centered under the slots; so do a
- * wheel gesture or a sideways swipe over the strip, PageUp / PageDown and
- * the pad's LT / RT while focus is in it (through `appPmdPager`, the one
- * page-input owner every list shares), and an arrow off either end of a
- * page. Home and End reach the strip's first and last item. Each turn is
- * said once: "Items page 2 of 3". The strip is ONE stop of the HUD's group
- * order: ‹ and › are pointer controls (tabindex -1), since the keys above
- * already page it.
+ * The strip is the player's eight quick slots (#6105, doc 69 D13), always
+ * the same eight cells in a 4x2 grid: slot n is cell n and Shift + n
+ * (`DUNGEON_ITEM_ACTIONS[n - 1]`), whatever the bag holds. The player fills
+ * them from the bag ("Quick slot…" in an item's action list, or an empty
+ * slot here), and they never fill themselves. The assignment is
+ * `QuickSlotsService`'s, read against the bag by `resolveQuickSlots`, so a
+ * slot follows its ITEM: sorting the bag or using a stack never moves it.
+ * Paging is gone (owner 2026-12-09): it existed to reach the stacks past
+ * eight, which the bag key (`dhud.bag`) reaches now.
  *
- * The slots fill themselves from the bag (`quickItemSlots`: berries, seeds,
- * orbs, then the rest, the bag's order inside each). Activating one (click,
- * tap, Enter / Space / A on it, or Shift+1-8 through the overlay) asks the
- * ground menu to open that stack's action list, the one the bag opens
- * (`DungeonGroundMenuComponent.activateQuickSlot`), with Use (Throw for
- * ammunition) under the cursor; Settings, Controls, "Quick slots use
- * instantly" makes it the old one-press use. Bag opens the menu on the
- * bag, Menu on its main page: the touch player's way to both. Bag's title
- * and name say the key bound to `dhud.bag` ("Bag (I)"), which the ground
- * menu answers the same way (#6105).
+ * A cell is one of three kinds (`quickCells`), each a `libGameBtn` in one
+ * `libRovingToolbar` named "Quick items", pressed by click, tap, Enter /
+ * Space / A on it, or its key through the overlay (`press`):
  *
- * This component only reports which; the overlay owns the menu. Each slot
- * is a `libGameBtn` in a `libRovingToolbar` named "Quick items", named
- * "Oran Berry, 3, Shift + 1". An empty slot is a dashed square, not a
- * control. A pointer press never takes focus, so Space after a tap is
- * still the walker's.
+ * - filled: the item and its count, named "Oran Berry, 3, Shift + 1". It
+ *   asks the ground menu to open that stack's action list
+ *   (`DungeonGroundMenuComponent.activateQuickSlot`), Use under the cursor;
+ *   Settings, Controls, "Quick slots use instantly" makes it the old
+ *   one-press use.
+ * - spent (assigned, none left): the item dimmed with 0, `aria-disabled`,
+ *   named "Oran Berry, none left, Shift + 1". Pressing it says "No Oran
+ *   Berry left." through the HUD's voice and opens nothing. The roving
+ *   toolbar skips it (ngx-ui skips an `aria-disabled` item), so it is no
+ *   Tab stop either; the pointer and its key still reach it.
+ * - empty: a plus, named "Quick slot 3, empty, Shift + 3. Choose an item".
+ *   Pressing it opens the bag to choose an item for that slot
+ *   (`DungeonGroundMenuComponent.chooseForQuickSlot`).
+ *
+ * Bag opens the menu on the bag, Menu on its main page: the touch player's
+ * way to both. Bag's title and name say the key bound to `dhud.bag` ("Bag
+ * (I)"), which the ground menu answers the same way.
+ *
+ * This component only reports which; the overlay owns the menu. A pointer
+ * press never takes focus, so Space after a tap is still the walker's.
+ * Left / Right / Home / End are the roving toolbar's; Up and Down move a
+ * row (`quickStripRowMove`).
  *
  * On a phone the slots fold away (the Bag button carries the count) until
  * the phone bar variant (H10).
@@ -80,71 +76,43 @@ import {
         LibRovingToolbarItemDirective,
         ItemIconComponent,
         HudIconComponent,
-        PmdPagerDirective,
     ],
     host: {
         // After the roving toolbar's own keydown (it is a descendant): the
-        // strip's cross-page moves land here (onStripKeydownCapture).
+        // strip's row moves land here (onStripKeydownCapture).
         '(keydown)': 'settleStripFocus()',
     },
     template: `
-        <div
-            class="strip"
-            data-hud-group="items"
-            appPmdPager
-            (pmdPageTurn)="pageBy($event)"
-            (wheel)="onWheel($event)"
-            (pointerdown)="onPointerDown($event)"
-            (pointerup)="onPointerUp($event)"
-            (pointercancel)="onPointerCancel()">
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="pager prev"
-                tabindex="-1"
-                [disabled]="page() === 0"
-                [attr.aria-label]="t('dungeon.hud.items.prev')"
-                [title]="pageHint('dungeon.hud.items.prev', INPUT_ACTIONS.DIALOG_PAGE_PREV)"
-                (mousedown)="$event.preventDefault()"
-                (click)="pageBy(-1)">
-                <app-hud-icon class="chevron" name="chevron-left" />
-            </button>
-            <div class="slots" libRovingToolbar [attr.aria-label]="toolbarLabel()">
-            @for (cell of cells(); track $index) {
-            @if (cell; as slot) {
+        <div class="strip" data-hud-group="items">
+            <div class="slots" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.aria')">
+            <!-- Tracked by kind too: a cell that turns spent (or back) is a
+                 new element, so the roving toolbar recounts its one Tab stop
+                 (it watches the children, not an attribute). -->
+            @for (cell of cells(); track cell.slot + ':' + cell.kind) {
             <button
                 type="button"
                 libGameBtn
                 variant="card"
                 libRovingToolbarItem
                 class="slot"
-                [attr.data-quick-slot]="$index + 1"
-                [attr.aria-label]="slotLabel(slot, $index)"
-                [title]="slotLabel(slot, $index)"
+                [class.spent]="cell.kind === 'spent'"
+                [class.empty]="cell.kind === 'empty'"
+                [attr.data-quick-slot]="cell.slot + 1"
+                [attr.aria-disabled]="cell.kind === 'spent' ? 'true' : null"
+                [attr.tabindex]="cell.kind === 'spent' ? -1 : null"
+                [attr.aria-label]="slotLabel(cell)"
+                [title]="slotLabel(cell)"
                 (mousedown)="$event.preventDefault()"
-                (click)="use.emit({ slot: $index, bagIndex: slot.bagIndex })">
+                (click)="press(cell.slot)">
+                @if (cell.resolved; as slot) {
                 <app-item-icon class="icon" [itemId]="slot.itemKey" />
-                <span class="count" aria-hidden="true">{{ slot.count }}</span>
+                <span class="count" aria-hidden="true">{{ slot.sticky ? '🔒' : slot.count }}</span>
+                } @else {
+                <app-hud-icon class="plus" name="plus" />
+                }
             </button>
-            } @else {
-            <span class="slot empty" [attr.data-quick-slot]="$index + 1"></span>
-            } }
+            }
             </div>
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="pager next"
-                tabindex="-1"
-                [disabled]="page() >= pageCount() - 1"
-                [attr.aria-label]="t('dungeon.hud.items.next')"
-                [title]="pageHint('dungeon.hud.items.next', INPUT_ACTIONS.DIALOG_PAGE_NEXT)"
-                (mousedown)="$event.preventDefault()"
-                (click)="pageBy(1)">
-                <app-hud-icon class="chevron" name="chevron-right" />
-            </button>
-            <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
         </div>
         <div class="system" data-hud-group="system">
             <button
@@ -190,80 +158,7 @@ import {
                 pointer-events: none;
             }
 
-            /* The strip: ‹, the page of slots, › on one row, and the "2/3"
-               count centered under the slots on a second (owner 2026-12-06:
-               a count under › alone pushed that arrow up out of line with ‹).
-               Both arrows sit in the first row only, so they share its
-               height and center whatever the count's size. The whole of it
-               takes the wheel and a sideways swipe (a vertical pan and a
-               pinch stay the browser's). */
-            .strip {
-                pointer-events: auto;
-                display: grid;
-                grid-template-columns: auto auto auto;
-                grid-template-areas:
-                    'prev slots next'
-                    '. count .';
-                align-items: center;
-                column-gap: 4px;
-                row-gap: 2px;
-                touch-action: pan-y pinch-zoom;
-            }
-
-            .prev {
-                grid-area: prev;
-            }
-
-            .next {
-                grid-area: next;
-            }
-
-            /* SC 2.5.8: 24 CSS px at every scale (--ui-target-min is real
-               px here), and as tall as a slot */
-            .pager {
-                box-sizing: border-box;
-                width: max(var(--ui-target-min, 24px), 26px);
-                min-width: 0;
-                height: max(var(--ui-target-min, 24px), 54px);
-                min-height: 0;
-                padding: 0;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-            }
-
-            .chevron {
-                --hud-icon-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            .pager:disabled .chevron {
-                color: var(--dhud-text-dim);
-            }
-
-            /* Text only, never a target (the pointer goes through to the
-               strip's swipe). The bar has ~26 design px under the two rows
-               of slots, so the line box is the font's own (0.625,
-               UI_FONT_LINE_HEIGHT: digits and the slash are all
-               Pokemon-MD's). The floor is the HUD's 12px rendered size
-               (--pmd-hud-text-floor, raised on a touch screen for this
-               font's small capitals), said in design space over the scale. */
-            .page-count {
-                grid-area: count;
-                justify-self: center;
-                pointer-events: none;
-                color: var(--dhud-text);
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: max(
-                    calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)),
-                    calc(9px * var(--ui-font-scale, 1))
-                );
-                line-height: 0.625;
-                font-variant-numeric: tabular-nums;
-                white-space: nowrap;
-            }
-
             .slots {
-                grid-area: slots;
                 display: grid;
                 grid-template-columns: repeat(4, 54px);
                 grid-auto-rows: 54px;
@@ -311,11 +206,26 @@ import {
                 font-variant-numeric: tabular-nums;
             }
 
+            /* Spent (assigned, none left): the item dimmed, with its 0.
+               The name says "none left" too, never the dim alone. */
+            .slot.spent .icon {
+                opacity: 0.4;
+                filter: grayscale(1);
+            }
+
+            .slot.spent .count {
+                color: var(--dhud-text-dim);
+            }
+
+            /* Empty: a dashed frame round a plus, a button all the same */
             .slot.empty {
-                display: block;
-                border: 1px dashed var(--dhud-frame);
-                border-radius: 10px;
-                background: var(--dhud-track);
+                --lib-game-btn-border-color: var(--dhud-frame);
+                border-style: dashed;
+            }
+
+            .plus {
+                --hud-icon-size: calc(16px * var(--ui-font-scale, 1));
+                color: var(--dhud-text-dim);
             }
 
             .system {
@@ -393,59 +303,42 @@ import {
 })
 export class DungeonQuickItemsComponent {
     protected readonly store = inject(DungeonTurnStore);
+    private readonly quickSlots = inject(QuickSlotsService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
     private readonly announcer = inject(HudAnnouncerService);
-    private readonly cdr = inject(ChangeDetectorRef);
-    private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-    protected readonly INPUT_ACTIONS = INPUT_ACTIONS;
-
     /**
-     * Quick slot `slot` (0-based, on the page on show) was activated, on the
+     * Quick slot `slot` (0-based) was pressed while it holds a stack: the
      * bag stack at `bagIndex` (the ground menu's `activateQuickSlot`).
      */
     readonly use = output<{ slot: number; bagIndex: number }>();
+    /** Empty quick slot `slot` (0-based) was pressed: choose an item for it (`chooseForQuickSlot`). */
+    readonly choose = output<{ slot: number }>();
     readonly openBag = output<void>();
     readonly openMenu = output<void>();
 
     constructor() {
-        // Capture, so it runs before the roving toolbar's own keydown: an
-        // arrow off a page's end turns the page first (onStripKeydownCapture).
+        // The HUD mounts with the floor: read the player's slots from the
+        // save (cheap, and how a cloud restore since the last floor shows).
+        // `load` never rejects on its own account; a failed read keeps the
+        // slots as they were and goes to the crash report.
+        const crashReports = inject(CrashReportService);
+        this.quickSlots.load().catch(crashReports.reportRejection(QUICK_SLOTS_WHERE));
+        // Capture, so it runs before the roving toolbar's own keydown
+        // (onStripKeydownCapture).
         this.host.addEventListener('keydown', this.onStripKeydownCapture, true);
-        this.host.addEventListener('click', this.onClickCapture, true);
-        inject(DestroyRef).onDestroy(() => {
-            this.host.removeEventListener('keydown', this.onStripKeydownCapture, true);
-            this.host.removeEventListener('click', this.onClickCapture, true);
-        });
+        inject(DestroyRef).onDestroy(() => this.host.removeEventListener('keydown', this.onStripKeydownCapture, true));
     }
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
     }
 
-    /** Every usable stack, in the bar's order. */
-    readonly slots = computed(() => quickItemSlots(this.store.inventory()));
-
-    /** How many pages the stacks fill (one at least). */
-    readonly pageCount = computed(() => quickPageCount(this.slots().length));
-
-    /** The page the player asked for; `page` holds it in range as the bag shrinks. */
-    private readonly pageAsked = signal(0);
-
-    /** The page on show (0-based). */
-    readonly page = computed(() => clampPage(this.pageAsked(), this.pageCount()));
-
-    /** Eight cells of the page on show: a slot or null for an empty one. */
-    protected readonly cells = computed((): (QuickSlot | null)[] => quickItemPage(this.slots(), this.page()));
-
-    /** "Quick items", and the page once there is more than one. */
-    protected readonly toolbarLabel = computed(() =>
-        this.pageCount() > 1
-            ? this.t('dungeon.hud.items.aria_paged', { page: this.page() + 1, total: this.pageCount() })
-            : this.t('dungeon.hud.items.aria'),
+    /** The eight cells, slot order: each slot read against the bag as it is now. */
+    protected readonly cells = computed((): QuickCell[] =>
+        quickCells(resolveQuickSlots(this.quickSlots.slots(), this.store.inventory())),
     );
 
     /** Items in the bag, every stack counted. */
@@ -472,42 +365,62 @@ export class DungeonQuickItemsComponent {
         return token ? this.t('dungeon.hud.log.fold_hint', { label, key: keyName(token, (k, p) => this.t(k, p)) }) : label;
     }
 
-    /** The bag index cell `index` (0-based) of the page on show points at, or null. */
+    /** The bag index quick slot `index` (0-based) acts on, or null (empty, or none left). */
     bagIndexFor(index: number): number | null {
-        return this.cells()[index]?.bagIndex ?? null;
+        return this.cells()[index]?.resolved?.bagIndex ?? null;
     }
 
     /**
-     * One page back (-1) or on (1): ‹ and ›, PageUp / PageDown, LT / RT, a
-     * wheel gesture or a swipe. Nothing past either end. Focus moves only if
-     * it was already on a slot (doc 86 §2.7): it stays in the same cell, or
-     * the last filled one on a short last page.
+     * Press quick slot `index` (0-based), whatever it holds: a click or tap
+     * on it, Enter / Space / A on it, or Shift + n through the overlay
+     * (`runAction`). A filled slot asks for its stack's action list, an
+     * empty one asks to choose an item for it, and a spent one only says
+     * "No Oran Berry left." and opens nothing.
      */
-    pageBy(direction: PageDirection): void {
-        const next = clampPage(this.page() + direction, this.pageCount());
-        if (next === this.page()) return;
-        const from = this.slotIndexOf(this.host.ownerDocument.activeElement);
-        this.showPage(next);
-        if (from !== null) this.focusSlot(Math.min(from, this.filledOn(next) - 1));
+    press(index: number): void {
+        const cell = this.cells()[index];
+        if (!cell) return;
+        const resolved = cell.resolved;
+        if (resolved === null) {
+            this.choose.emit({ slot: index });
+            return;
+        }
+        if (resolved.bagIndex === null) {
+            this.announcer.announce(this.t('dungeon.hud.items.none_left', { item: this.itemName(resolved.itemKey) }));
+            return;
+        }
+        this.use.emit({ slot: index, bagIndex: resolved.bagIndex });
     }
 
-    /** Show page `page` and say so ("Items page 2 of 3"). */
-    private showPage(page: number): void {
-        this.pageAsked.set(page);
-        this.announcer.announce(
-            this.t('dungeon.hud.items.page_aria', { page: page + 1, total: this.pageCount() }),
-        );
-    }
+    /** A row move decided in the capture phase, landed after the toolbar's keydown. */
+    private pendingFocus: number | null = null;
 
-    /** How many cells of page `page` hold a slot. */
-    private filledOn(page: number): number {
-        return quickItemPage(this.slots(), page).filter(cell => cell !== null).length;
-    }
+    /**
+     * Up and Down (doc 86 §3), the keys the roving toolbar does not answer:
+     * a row of the 4x2 grid (`quickStripRowMove`). Decided here, before the
+     * toolbar's own handler, and focused after it (`settleStripFocus`). The
+     * event is never stopped, only its default canceled, so Phaser's window
+     * listener still sees the key (`scope-phaser-keyboard.ts`), and a key
+     * that goes nowhere is still canceled, so the overlay's pad does not
+     * step out of the strip on it.
+     */
+    private readonly onStripKeydownCapture = (event: KeyboardEvent): void => {
+        this.pendingFocus = null;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const slot = this.slotIndexOf(event.target as Element | null);
+        if (slot === null) return;
+        const focusable = this.cells().map(cell => cell.kind !== 'spent');
+        const move = quickStripRowMove(event.key, slot, focusable);
+        if (move === null) return;
+        event.preventDefault();
+        if (move !== 'stay') this.pendingFocus = move;
+    };
 
-    /** Render now, then put focus on cell `index` (0-based) of the page on show. */
-    private focusSlot(index: number): void {
-        this.cdr.detectChanges();
-        this.host.querySelector<HTMLElement>(`button[data-quick-slot="${index + 1}"]`)?.focus();
+    /** After the toolbar's keydown: land a move `onStripKeydownCapture` planned. */
+    protected settleStripFocus(): void {
+        const slot = this.pendingFocus;
+        this.pendingFocus = null;
+        if (slot !== null) this.host.querySelector<HTMLElement>(`button[data-quick-slot="${slot + 1}"]`)?.focus();
     }
 
     /** The 0-based cell `el` is (or is inside), or null when it is no slot of this strip. */
@@ -518,112 +431,33 @@ export class DungeonQuickItemsComponent {
         return Number.isInteger(n) && n > 0 ? n - 1 : null;
     }
 
-    /** A cross-page move decided in the capture phase, landed after the toolbar's. */
-    private pendingFocus: number | null = null;
+    private itemName(itemKey: string): string {
+        return getItemDef(itemKey)?.name ?? itemKey;
+    }
 
     /**
-     * The strip's keys (doc 86 §3) that the roving toolbar does not answer
-     * the strip's way: an arrow off a page's end, Home / End over more than
-     * one page, and Up / Down a row. The page turns here, before the
-     * toolbar's own handler moves focus inside the page it sees; the cell is
-     * focused after it (`settleStripFocus`). The event is never stopped:
-     * only its default is, so Phaser's window listener still sees the key.
+     * A cell's name and tooltip (doc 69 §6.1), with the key bound to its
+     * slot: "Oran Berry, 3, Shift + 1", "Oran Berry, none left, Shift + 1",
+     * or "Quick slot 3, empty, Shift + 3. Choose an item". A stack only
+     * sticky ones are left of says "Stuck" where the count goes.
      */
-    private readonly onStripKeydownCapture = (event: KeyboardEvent): void => {
-        this.pendingFocus = null;
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const slot = this.slotIndexOf(event.target as Element | null);
-        if (slot === null) return;
-        const rtl = this.dir?.value === 'rtl';
-        const counts = Array.from({ length: this.pageCount() }, (_, page) => this.filledOn(page));
-        const move = quickStripMove(event.key, { page: this.page(), slot }, counts, {
-            forward: rtl ? 'ArrowLeft' : 'ArrowRight',
-            backward: rtl ? 'ArrowRight' : 'ArrowLeft',
-        });
-        if (move === null) return;
-        event.preventDefault();
-        if (move === 'stay') return;
-        if (move.page !== this.page()) this.showPage(move.page);
-        this.pendingFocus = move.slot;
-    };
-
-    /** After the toolbar's keydown: land a move `onStripKeydownCapture` planned. */
-    protected settleStripFocus(): void {
-        const slot = this.pendingFocus;
-        this.pendingFocus = null;
-        if (slot !== null) this.focusSlot(slot);
-    }
-
-    /** "Previous items (Page Up or LT button)": the name, its key and its pad button. */
-    protected pageHint(labelKey: string, action: InputAction): string {
-        const label = this.t(labelKey);
-        const t = (key: string, params?: object) => this.t(key, params);
-        const token = this.bindings.keysFor(action)[0];
-        const button = this.bindings.buttonsFor(action)[0];
-        if (token === undefined || button === undefined) return label;
-        return this.t('dungeon.hud.items.page_hint', {
-            label,
-            key: keyName(token, t),
-            pad: padButtonName(button, t, this.inputDevice.padFamily()),
-        });
-    }
-
-    // ─── wheel and swipe (doc 86 §4) ───
-
-    /** When the last wheel event over the strip came (performance.now()). */
-    private lastWheelAt = Number.NEGATIVE_INFINITY;
-
-    /** One page per wheel gesture: the events inside one gesture after its first turn nothing. */
-    protected onWheel(event: WheelEvent): void {
-        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        if (delta === 0) return;
-        event.preventDefault();
-        const now = performance.now();
-        const fresh = now - this.lastWheelAt >= BALANCE.quickBarWheelGapMs;
-        this.lastWheelAt = now;
-        if (fresh) this.pageBy(delta > 0 ? 1 : -1);
-    }
-
-    private swipe: { id: number; x: number; y: number } | null = null;
-    /** A swipe turned the page: the click its lift may still send is not a slot press. */
-    private swallowClick = false;
-
-    protected onPointerDown(event: PointerEvent): void {
-        this.swallowClick = false;
-        this.swipe = event.pointerType === 'mouse' ? null : { id: event.pointerId, x: event.clientX, y: event.clientY };
-    }
-
-    protected onPointerUp(event: PointerEvent): void {
-        const from = this.swipe;
-        this.swipe = null;
-        if (!from || from.id !== event.pointerId) return;
-        const dx = event.clientX - from.x;
-        const dy = event.clientY - from.y;
-        if (Math.abs(dx) < BALANCE.quickBarSwipeMinPx || Math.abs(dx) <= Math.abs(dy)) return;
-        this.swallowClick = true;
-        // The strip follows the finger: a swipe to the left brings the next page in
-        const rtl = this.dir?.value === 'rtl';
-        this.pageBy((dx < 0) !== rtl ? 1 : -1);
-    }
-
-    protected onPointerCancel(): void {
-        this.swipe = null;
-    }
-
-    private readonly onClickCapture = (event: MouseEvent): void => {
-        if (!this.swallowClick) return;
-        this.swallowClick = false;
-        event.preventDefault();
-        event.stopPropagation();
-    };
-
-    /** "Oran Berry, 3, Shift + 1" (doc 69 §6.1): the key is the cell's, on the page on show. */
-    protected slotLabel(slot: QuickSlot, index: number): string {
-        const item = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
-        const token = this.bindings.keysFor(DUNGEON_ITEM_ACTIONS[index])[0];
+    protected slotLabel(cell: QuickCell): string {
+        const token = this.bindings.keysFor(DUNGEON_ITEM_ACTIONS[cell.slot])[0];
         const key = token ? keyName(token, (k, params) => this.t(k, params)) : '';
-        return key
-            ? this.t('dungeon.hud.items.slot_aria', { item, count: slot.count, key })
-            : `${item}, ${slot.count}`;
+        const resolved = cell.resolved;
+        if (resolved === null) {
+            const n = cell.slot + 1;
+            return key
+                ? this.t('dungeon.hud.items.slot_empty_aria', { slot: n, key })
+                : this.t('dungeon.hud.items.slot_empty_aria_unbound', { slot: n });
+        }
+        const item = this.itemName(resolved.itemKey);
+        if (resolved.bagIndex === null) {
+            return key
+                ? this.t('dungeon.hud.items.slot_spent_aria', { item, key })
+                : this.t('dungeon.hud.items.slot_spent_aria_unbound', { item });
+        }
+        const count = resolved.sticky ? this.t('story.bag.sticky.marker') : resolved.count;
+        return key ? this.t('dungeon.hud.items.slot_aria', { item, count, key }) : `${item}, ${count}`;
     }
 }

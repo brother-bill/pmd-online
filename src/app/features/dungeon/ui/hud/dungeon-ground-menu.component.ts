@@ -94,6 +94,8 @@ import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { HudAnnouncerService } from './hud-announcer.service';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
+import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
@@ -138,6 +140,13 @@ type MenuState =
      * slot, so there is nothing to choose.
      */
     | 'restore-move'
+    /**
+     * Which quick slot the item whose action list is open goes in (#6105,
+     * doc 69 D13): one row per slot, "Slot 1: Oran Berry" … "Slot 8: empty",
+     * and "Remove from slot n" when the item already has one. Opened by the
+     * action list's "Quick slot…" row (`openQuickSlotPicker`).
+     */
+    | 'quick-slot'
     /** Party roster: the leader (what they hold), then one row per ally (its standing order). */
     | 'party'
     /** One member: Tactics / Moves / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
@@ -212,12 +221,16 @@ interface GroundRow {
 
 type GroundOption = LibGameMenuOption<GroundRow>;
 
+/** A row of the item submenu (`itemActions`); `Quick` is "Quick slot…" (#6105). */
+type ItemAction = 'Use' | 'Give' | 'Throw' | 'Sell' | 'Quick';
+
 /** The item submenu's verbs, by the action each row runs. */
-const ITEM_ACTION_KEYS: Readonly<Record<'Use' | 'Give' | 'Throw' | 'Sell', string>> = {
+const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Use: 'dungeon.hud.menu.use',
     Give: 'dungeon.hud.menu.give',
     Throw: 'dungeon.hud.menu.throw',
     Sell: 'dungeon.hud.menu.sell',
+    Quick: 'dungeon.hud.menu.quick_slot',
 };
 
 /** A list page's row, in one call. */
@@ -253,10 +266,10 @@ function groundRow(
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong">
+        <div class="ground-menu lib-game-focus-strong" [class.picker]="menuState() === 'quick-slot'">
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
-                {{ t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw') }}
+                {{ bagTitle() }}
                 <span class="title-tools">
                     <!-- Slots, not rows: one per stack, which is what bagCap limits -->
                     <span class="capacity">
@@ -278,7 +291,7 @@ function groundRow(
                     arrowsOut="pass"
                     [pageKeepsRow]="true"
                     #itemList="appPmdCursorList"
-                    [ariaLabel]="t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw')">
+                    [ariaLabel]="bagTitle()">
                     @for (slot of itemList.window(); track slot.index) {
                     @let item = slot.item;
                     <li [appPmdCursorRow]="slot">
@@ -354,6 +367,7 @@ function groundRow(
             <lib-game-menu
                 #rowList
                 class="ground-rows"
+                [class.tall-rows]="menuState() === 'quick-slot'"
                 [options]="rows()"
                 [ariaLabel]="listLabel()"
                 [activeIndex]="selectedIndex()"
@@ -442,6 +456,21 @@ function groundRow(
 
             .ground-rows {
                 display: block;
+            }
+
+            /* The quick-slot picker (#6105): rows of 44 CSS px or more, a
+               finger's target, said in design space. Nine of them can be
+               taller than a phone held sideways, so that page scrolls
+               inside the design box rather than running off it (the
+               focused row scrolls itself into view). */
+            .ground-rows.tall-rows {
+                --lib-game-menu-item-min-height: calc(44px / var(--ui-scale, 1));
+            }
+
+            .ground-menu.picker {
+                max-height: calc(var(--ui-box-h, 1080px) - 16px);
+                overflow-y: auto;
+                overscroll-behavior: contain;
             }
 
             /* The bag's title strip: the slot count and Sort together at the
@@ -612,9 +641,11 @@ export class DungeonGroundMenuComponent {
     protected readonly pendingItemKey = signal('');
     protected readonly itemActions = computed(() => {
         const item = getItemDef(this.pendingItemKey());
-        const actions: ('Use' | 'Give' | 'Throw' | 'Sell')[] =
+        const actions: ItemAction[] =
             item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
         if (this.canSell()) actions.push('Sell');
+        // Any item can go in a quick slot, throw-only ammunition too (#6105)
+        actions.push('Quick');
         return actions;
     });
     /**
@@ -702,7 +733,7 @@ export class DungeonGroundMenuComponent {
                 item: this.getItemName(this.pendingItemKey()),
             });
         }
-        if (state === 'item-action' || state === 'give-target' || state === 'use-target') {
+        if (state === 'item-action' || state === 'give-target' || state === 'use-target' || state === 'quick-slot') {
             return describeItem(this.pendingItemKey());
         }
         if (state === 'tactics') {
@@ -964,6 +995,8 @@ export class DungeonGroundMenuComponent {
                 return this.itemActions().map(action =>
                     groundRow(this.t(ITEM_ACTION_KEYS[action]), () => this.selectItemAction(action)),
                 );
+            case 'quick-slot':
+                return this.quickSlotRows();
             // Body rows are never greyed out and never range-gated (doc 10 §5,
             // owner 2026-09-21 — "use and choose a teammate"): their fact
             // carries WHERE the teammate fell and how far that is, which is
@@ -1095,6 +1128,8 @@ export class DungeonGroundMenuComponent {
             case 'use-target': return this.useTargetTitle();
             case 'restore-move': return this.t('story.bag.restore.title');
             case 'give-target': return this.t('dungeon.hud.menu.give_to');
+            case 'quick-slot':
+                return this.t('dungeon.hud.menu.quick_slot_title', { item: this.getItemName(this.pendingItemKey()) });
             default: return '';
         }
     });
@@ -1365,6 +1400,7 @@ export class DungeonGroundMenuComponent {
         if (this.menuState() === 'closed') {
             if (this.store.isPlayerTurn()) {
                 this.returnStack.length = 0;
+                this.chooseSlot.set(null);
                 this.menuState.set('main');
                 this.selectedIndex.set(0);
                 this.playSound('menuSelect');
@@ -1468,6 +1504,7 @@ export class DungeonGroundMenuComponent {
             if (this.menuState() === 'closed') return;
         } else {
             this.returnStack.length = 0;
+            this.chooseSlot.set(null);
             this.menuState.set('main');
         }
         this.quickReturn = null;
@@ -1512,6 +1549,7 @@ export class DungeonGroundMenuComponent {
             if (this.menuState() === 'closed') return;
         } else {
             this.returnStack.length = 0;
+            this.chooseSlot.set(null);
         }
         this.holdPadConfirmThisPress();
         this.pendingMemberId.set(memberId);
@@ -1522,8 +1560,57 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * An empty quick slot (#6105): the bag, opened to choose an item for
+     * quick slot `slot` (0-based). It is the Items page with its title
+     * naming the slot ("Choose for quick slot 3"), and picking a stack there
+     * puts that item in the slot and closes the menu to the floor, sticky
+     * stacks and throw-only ammunition included (`selectItem`). Nothing
+     * under it: Back closes to the floor too. Either way `returnFocus` runs,
+     * which the overlay passes when the slot held focus (HUD focus mode).
+     *
+     * Like the menu it opens only on the player's turn. An empty bag opens
+     * nothing and says so, as the Bag button and key do.
+     */
+    chooseForQuickSlot(slot: number, { returnFocus }: { returnFocus?: () => void } = {}): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (!Number.isInteger(slot) || slot < 0 || slot >= QUICK_SLOT_COUNT) return;
+        if (this.store.inventory().length === 0) {
+            this.announcer.announce(this.t('dungeon.hud.items.bag_empty'));
+            return;
+        }
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return;
+        } else {
+            this.returnStack.length = 0;
+        }
+        this.holdPadConfirmThisPress();
+        this.chooseSlot.set(slot);
+        this.menuState.set('items');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+        this.quickReturn = returnFocus ?? null;
+    }
+
+    /**
+     * The quick slot (0-based) the Items page is choosing an item for, or
+     * null when it is the plain bag (`chooseForQuickSlot`).
+     */
+    protected readonly chooseSlot = signal<number | null>(null);
+
+    /** The Items / Throw page's title and the list's name: "Choose for quick slot 3" in that mode. */
+    protected readonly bagTitle = computed(() => {
+        if (this.menuState() === 'throw') return this.t('dungeon.hud.menu.throw');
+        const slot = this.chooseSlot();
+        return slot === null
+            ? this.t('dungeon.hud.menu.items')
+            : this.t('dungeon.hud.menu.quick_slot_choose', { slot: slot + 1 });
+    });
+
+    /**
      * Where focus goes when the player backs out of a page a quick slot
-     * opened (`activateQuickSlot`); null once anything else closes the menu.
+     * opened (`activateQuickSlot`, `chooseForQuickSlot`); null once anything
+     * else closes the menu.
      */
     private quickReturn: (() => void) | null = null;
 
@@ -1544,6 +1631,7 @@ export class DungeonGroundMenuComponent {
 
     /** Enter a submenu, remembering where the cursor was for the way back. */
     private pushMenu(state: MenuState): void {
+        this.chooseSlot.set(null);
         this.returnStack.push({ state: this.menuState(), index: this.currentIndex() });
         this.menuState.set(state);
         this.selectedIndex.set(0);
@@ -2402,6 +2490,11 @@ export class DungeonGroundMenuComponent {
     protected selectItem(index: number): void {
         const item = this.inventoryItems()[index];
         if (!item) return;
+        const slot = this.chooseSlot();
+        if (slot !== null) {
+            this.assignFromBag(slot, item.itemKey);
+            return;
+        }
         if (item.sticky) {
             this.store.addMessage(this.stickyRefusal(item.itemKey));
             return;
@@ -2430,13 +2523,93 @@ export class DungeonGroundMenuComponent {
         this.selectedIndex.set(Math.max(0, this.itemActions().indexOf(preferred)));
     }
 
-    protected selectItemAction(action: 'Use' | 'Give' | 'Throw' | 'Sell'): void {
+    protected selectItemAction(action: ItemAction): void {
         switch (action) {
             case 'Use': this.useSelectedItem(); break;
             case 'Give': this.openGiveTargets(); break;
             case 'Throw': this.throwPending(); break;
             case 'Sell': this.sellSelectedItem(); break;
+            case 'Quick': this.openQuickSlotPicker(); break;
         }
+    }
+
+    // ─── Quick slots (#6105, doc 69 D13) ───
+
+    private readonly quickSlots = inject(QuickSlotsService);
+
+    /** "Quick slot…": which slot the pending item goes in. Free: no turn. */
+    protected openQuickSlotPicker(): void {
+        this.pushMenu('quick-slot');
+        // The cursor starts on the slot the item holds, if it holds one
+        const at = this.quickSlots.slots().indexOf(this.pendingItemKey());
+        if (at >= 0) this.selectedIndex.set(at);
+    }
+
+    /**
+     * The picker's rows: one per slot, saying what it holds, then "Remove
+     * from slot n" when the pending item has a slot. Choosing a slot row
+     * puts the item there, moving it from any slot it held.
+     */
+    private readonly quickSlotRows = computed((): GroundOption[] => {
+        const itemKey = this.pendingItemKey();
+        const slots = this.quickSlots.slots();
+        const rows = Array.from({ length: QUICK_SLOT_COUNT }, (_, slot) => {
+            const held = slots[slot] ?? null;
+            const label = held
+                ? this.t('dungeon.hud.menu.quick_slot_row', { slot: slot + 1, item: this.getItemName(held) })
+                : this.t('dungeon.hud.menu.quick_slot_row_empty', { slot: slot + 1 });
+            return groundRow(label, () => this.assignPendingTo(slot));
+        });
+        const at = slots.indexOf(itemKey);
+        if (at >= 0) {
+            rows.push(
+                groundRow(this.t('dungeon.hud.menu.quick_slot_remove', { slot: at + 1 }), () =>
+                    this.removePendingFrom(at),
+                ),
+            );
+        }
+        return rows;
+    });
+
+    /** A picker row: the pending item into `slot`, said, and back to the page the action list came from. */
+    private assignPendingTo(slot: number): void {
+        const itemKey = this.pendingItemKey();
+        void this.quickSlots.assign(slot, itemKey);
+        this.sayQuickSlot(itemKey, slot);
+        this.leaveQuickSlotPicker();
+    }
+
+    /** The picker's "Remove from slot n": that slot emptied, said, and back. */
+    private removePendingFrom(slot: number): void {
+        const itemKey = this.pendingItemKey();
+        void this.quickSlots.clear(slot);
+        this.announcer.announce(this.t('dungeon.hud.menu.quick_slot_removed', { item: this.getItemName(itemKey) }));
+        this.leaveQuickSlotPicker();
+    }
+
+    /**
+     * Past the action list, to the page under it: the bag with its cursor
+     * on the stack, so the next item is one press away, or, when a quick
+     * slot opened the action list, the floor (and the slot, when it held
+     * focus). The picker's own entry on the stack is the action list's.
+     */
+    private leaveQuickSlotPicker(): void {
+        this.returnStack.pop();
+        this.goBack();
+    }
+
+    /** Choose mode (`chooseForQuickSlot`): `itemKey` into `slot`, said, and the menu closed to the floor. */
+    private assignFromBag(slot: number, itemKey: string): void {
+        void this.quickSlots.assign(slot, itemKey);
+        this.sayQuickSlot(itemKey, slot);
+        this.dismissMenu();
+    }
+
+    /** "Oran Berry is in quick slot 3.", through the HUD's one polite voice. */
+    private sayQuickSlot(itemKey: string, slot: number): void {
+        this.announcer.announce(
+            this.t('dungeon.hud.menu.quick_slot_assigned', { item: this.getItemName(itemKey), slot: slot + 1 }),
+        );
     }
 
     /**
@@ -2693,6 +2866,7 @@ export class DungeonGroundMenuComponent {
     protected closeMenu(): void {
         this.returnStack.length = 0;
         this.quickReturn = null;
+        this.chooseSlot.set(null);
         this.menuState.set('closed');
         this.playSound('menuCancel');
     }

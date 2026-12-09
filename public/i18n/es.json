@@ -18139,7 +18139,15 @@
                 "use": "Usar",
                 "give": "Dar",
                 "sell": "Vender",
-                "stairs": "Escaleras"
+                "stairs": "Escaleras",
+                "quick_slot": "Casilla rápida…",
+                "quick_slot_title": "Casilla rápida para {{item}}",
+                "quick_slot_row": "Casilla {{slot}}: {{item}}",
+                "quick_slot_row_empty": "Casilla {{slot}}: vacía",
+                "quick_slot_remove": "Quitar de la casilla {{slot}}",
+                "quick_slot_assigned": "{{item}} está en la casilla rápida {{slot}}.",
+                "quick_slot_removed": "{{item}} ya no está en una casilla rápida.",
+                "quick_slot_choose": "Elige para la casilla rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18190,12 +18198,11 @@
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
                 "slot_aria": "{{item}}, {{count}}, {{key}}",
-                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Objetos, página {{page}} de {{total}}",
-                "prev": "Objetos anteriores",
-                "next": "Objetos siguientes",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "slot_empty_aria": "Casilla rápida {{slot}}, vacía, {{key}}. Elige un objeto",
+                "slot_empty_aria_unbound": "Casilla rápida {{slot}}, vacía. Elige un objeto",
+                "slot_spent_aria": "{{item}}, no queda ninguno, {{key}}",
+                "slot_spent_aria_unbound": "{{item}}, no queda ninguno",
+                "none_left": "No queda {{item}}."
             },
             "leader": {
                 "aria": "{{name}}, tú"

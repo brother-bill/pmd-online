@@ -137,7 +137,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         expect(view.state()).toBe('item-action');
         expect(view.pending()).toBe('oran_berry');
         expect(view.title()).toBe('Oran Berry');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[0]);
         expect(view.rows()[0].classList).toContain('active');
         expect(view.submitAction).not.toHaveBeenCalled();
@@ -183,7 +183,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         const view = render(store => store.addToInventory('iron_thorn', 5));
         view.menu.activateQuickSlot(0);
         await view.settle();
-        expect(view.labels()).toEqual(['Give', 'Throw']);
+        expect(view.labels()).toEqual(['Give', 'Throw', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[1]);
         view.pad('dungeonGroundMenuConfirm');
         await view.settle();

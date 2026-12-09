@@ -16,7 +16,7 @@ import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { quickItemSlots } from './quick-items';
+import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { slotsUsed } from '../../../../shared/lib/items/item-stacking';
 
 /**
@@ -117,18 +117,21 @@ describe('DungeonTurnStore.sortInventory', () => {
         expect(view.store.inventory()).toBe(after);
     });
 
-    it('leaves the quick slots on the same items (they are rebuilt by item, not index)', () => {
+    it('leaves the quick slots on the same items (#6105: a slot names an item, not a bag index)', () => {
         const view = render(pickUp);
-        const slotItems = () => quickItemSlots(view.store.inventory())
-            .map(slot => `${slot.itemKey}@${view.store.inventory()[slot.bagIndex].itemKey}`);
-        const before = slotItems();
-        view.store.sortInventory();
-        // Every slot still names an item, and its bag index still points at it
-        for (const entry of slotItems()) {
-            const [item, at] = entry.split('@');
-            expect(at).toBe(item);
+        // The player's slots: three of the picked-up items, slots 1, 4 and 8
+        const assigned = [PICKED_UP[2], null, null, PICKED_UP[0], null, null, null, PICKED_UP[PICKED_UP.length - 1]];
+        const cells = () => resolveQuickSlots(assigned, view.store.inventory());
+        const before = cells().map(cell => cell?.bagIndex ?? null);
+        expect(view.store.sortInventory()).toBe(true);
+        const after = cells();
+        // The same items in the same slots, and each bag index now points at that item where it moved
+        expect(after.map(cell => cell?.itemKey ?? null)).toEqual(assigned);
+        for (const cell of after) {
+            if (cell) expect(view.store.inventory()[cell.bagIndex!].itemKey).toBe(cell.itemKey);
         }
-        expect(new Set(slotItems().map(e => e.split('@')[0]))).toEqual(new Set(before.map(e => e.split('@')[0])));
+        // The sort really moved at least one of them
+        expect(after.map(cell => cell?.bagIndex ?? null)).not.toEqual(before);
     });
 });
 

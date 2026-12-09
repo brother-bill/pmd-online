@@ -45,6 +45,8 @@ export const HUD_ICON_PATHS = {
     // The party panel's collapse tab (sidenav-style): in toward the edge, out.
     'chevron-left': 'M11 2.6 5.6 8l5.4 5.4-1.4 1.4L2.8 8l6.8-6.8L11 2.6Z',
     'chevron-right': 'M5 2.6 6.4 1.2 13.2 8l-6.8 6.8L5 13.4 10.4 8 5 2.6Z',
+    // An empty quick slot (#6105): a plus, "put something here".
+    plus: 'M7.2 2.5h1.6v4.7h4.7v1.6H8.8v4.7H7.2V8.8H2.5V7.2h4.7V2.5Z',
     // Linked moves: two links.
     link: 'M6.2 4.5h2.4v1.6H6.2a1.9 1.9 0 0 0 0 3.8h2.4v1.6H6.2a3.5 3.5 0 0 1 0-7Zm3.6 0a3.5 3.5 0 0 1 0 7H7.4V9.9h2.4a1.9 1.9 0 0 0 0-3.8H7.4V4.5h2.4ZM5.5 7.2h5v1.6h-5V7.2Z',
     // More moves: a wheel of four.
