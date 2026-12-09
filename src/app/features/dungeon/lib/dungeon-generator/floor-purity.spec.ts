@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 14;
+const PINNED_GENERATOR_VERSION = 15;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -94,9 +94,14 @@ const PINNED: Record<string, number> = {
     // FLOOR_LOOT_POOL (pool 487 → 491) and the Golden Apple
     // BURIED_LOOT_TABLE (202 → 203). On top of v13's pool, Surrounded Sea's
     // item draws remapped (its hash moved); the other two stayed in their runs.
-    'tiny-woods@3#123456789': 2823092979,
-    'surrounded-sea@1#-42': 502634378,
-    'sky-tower@5#1592594996': 2356151013,
+    // v15 (owner 2026-12-09, docs/audit/wild-move-variance.md): wild
+    // Pokémon roll Explorers of Sky's random moveset, each on its own stream
+    // off the floor seed and its id (`wild-moveset.ts`), and the fingerprint
+    // carries those rolls (`wildMovesets`). All three moved, and only in that
+    // new field: every hash with it left out is v14's.
+    'tiny-woods@3#123456789': 3743112538,
+    'surrounded-sea@1#-42': 3620554716,
+    'sky-tower@5#1592594996': 467195700,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
@@ -154,6 +159,10 @@ describe('floor generation is a pure function of (dungeon, floor, seed)', () => 
         expect(print.spawnTiles.length).toBeGreaterThan(0);
         expect(print.stairTiles.length).toBeGreaterThan(0);
         expect(print.stream.split(',')).toHaveLength(32);
+        // One probe moveset per opening body, and not one roll for them all.
+        const movesets = print.wildMovesets.split('|');
+        expect(movesets.every(m => m.length === 4)).toBe(true);
+        expect(new Set(movesets).size).toBeGreaterThan(1);
     });
 
     it('names a dungeon that is not in the registry', () => {

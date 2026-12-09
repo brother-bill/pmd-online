@@ -93,7 +93,7 @@ export type { IqSkill } from './pmd-iq';
 export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
-export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset } from './pmd-learnset';
+export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
 
 // Damage calculator
 export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';

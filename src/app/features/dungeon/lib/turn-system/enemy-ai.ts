@@ -97,12 +97,17 @@ import { activeAbilities, activeAbility } from './ability-engine';
  * - Action priority: ranged attack → melee attack → pursue → track memory → wander
  *
  * How a move is chosen depends on who is choosing:
- * - An ENEMY (and a Colosseum fighter, and a teammate's mirror) fires the
- *   first ranged damaging move in slot order that reaches its target, and
- *   in melee makes one weighted draw over its moves (`pickBestMove`: base
- *   power ×1.5 super-effective, ×0.5 resisted, status moves as shares of
- *   the best). That table is part of a dungeon's difficulty and of every
- *   combat golden, so it stays as it is.
+ * - A WILD Pokémon on a dungeon floor draws as Explorers of Sky's AI does
+ *   (`eosMoveDraw`, owner 2026-12-09, docs/audit/wild-move-variance.md):
+ *   one weighted draw over its moves and the regular attack, then a check
+ *   that the drawn move reaches; one that cannot is the regular attack
+ *   beside the target and no attack further off.
+ * - A BOSS (and a Colosseum fighter, and a teammate's mirror) keeps the
+ *   tuned picker: it fires the first ranged damaging move in slot order
+ *   that reaches its target, and in melee makes one weighted draw over its
+ *   moves (`pickBestMove`: base power ×1.5 super-effective, ×0.5 resisted,
+ *   status moves as shares of the best). That table is part of a guardian's
+ *   difficulty, so it stays as it is.
  * - A PARTNER (`isScoredPartner`: the player's own ally outside the
  *   Colosseum) scores every usable damaging move and the typeless regular
  *   attack in every facing from where it stands, by expected damage on the
@@ -540,6 +545,23 @@ function capPower(move: { id: string; basePower: number }): number {
  */
 function isPartner(entity: DungeonEntity, context?: TurnEngineContext): boolean {
     return !!context && isScoredPartner(entity, context);
+}
+
+/**
+ * Does this body choose its move by Explorers of Sky's draw (`eosMoveDraw`)?
+ * A wild Pokémon on a dungeon floor: not the team, not a boss (a guardian
+ * keeps its tuned picker and approach rule), not on a `neutralSides`
+ * board (the Colosseum, the Pit), whose sides score what an area move
+ * catches, and not where the context asks for the tuned picker
+ * (`TurnEngineContext.enemyMovePicker`).
+ */
+function drawsLikeEos(entity: DungeonEntity, context: TurnEngineContext): boolean {
+    return (
+        isEnemy(entity) &&
+        !entity.isBoss &&
+        context.neutralSides !== true &&
+        context.enemyMovePicker !== 'tuned'
+    );
 }
 
 /**
@@ -997,7 +1019,17 @@ export class EnemyAI {
                 return this.followLeader(entity, context, moveWalkable, orders, leader, lastResortWalkable);
             }
 
-            if (!movementOnly) {
+            // A wild Pokémon chooses as Explorers of Sky's does (`eosMoveDraw`):
+            // one draw over its moves and the regular attack, and no attack
+            // at all when the draw cannot reach. It skips the three rungs
+            // below and, without an attack, walks on to the pursue rung.
+            const eosDraw = !movementOnly && drawsLikeEos(entity, context);
+            if (eosDraw) {
+                const drawn = this.eosMoveDraw(entity, player, context, isWalkable);
+                if (drawn) return drawn;
+            }
+
+            if (!movementOnly && !eosDraw) {
                 // A raid boss answers a stacked teammate before anything
                 // else (owner 2026-12-03): Haze's effect, on a cooldown.
                 const reset = this.raidStageReset(entity, context);
@@ -2442,6 +2474,148 @@ export class EnemyAI {
         return move.range === 'floor' && move.target !== 'all'
             ? RangeResolver.findTargetsInRange(entity, moveName, context)
             : targets;
+    }
+
+    /**
+     * A wild Pokémon's turn against `target`, as Explorers of Sky's
+     * `ChooseAiMove` takes it (pret/pmd-sky `src/dungeon_ai_itcm.c`;
+     * docs/audit/wild-move-variance.md §2):
+     *
+     * 1. ONE weighted draw over the moves it can use now and the regular
+     *    attack. Each move weighs `BALANCE.enemyMoveAiWeight` (a flat stand-in
+     *    for EoS's per-move `ai_weight`, which is ROM data we do not have).
+     *    The regular attack weighs `BALANCE.enemyRegularAttackWeights[n]`
+     *    for `n` usable moves, EoS's `AI_REGULAR_ATTACK_WEIGHTS`.
+     * 2. Only THEN is the drawn move asked whether it reaches
+     *    (`eosMoveAction`). A move that cannot is not swapped for one that
+     *    can: the turn becomes the regular attack when the target is beside
+     *    it, and no attack otherwise (the caller walks on).
+     *
+     * "Usable" is `canEntityUseMove` (PP, Disable, Taunt and the other locks)
+     * and the enemy base-power cap, which is this game's and not EoS's: a
+     * capped move is not one the body can draw. With nothing usable the
+     * regular attack weighs 100 and is all that is left; with no PP left at
+     * all the engine turns that swing into Struggle (`mustStruggle`), as EoS
+     * does at zero PP. Draws one gameplay number per turn it is asked.
+     */
+    private static eosMoveDraw(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const dungeonLevel = context.getDungeonLevel?.() ?? 1;
+        const usable = (entity.moves ?? []).filter(name => {
+            if (context.canEntityUseMove?.(entity.id, name) === false) return false;
+            try {
+                return isMoveBpAllowedForEnemy(capPower(getPMDMove(name)), dungeonLevel, false);
+            } catch {
+                return false;
+            }
+        });
+        const regularWeights = BALANCE.enemyRegularAttackWeights;
+        const weights = [
+            ...usable.map(() => BALANCE.enemyMoveAiWeight),
+            regularWeights[Math.min(usable.length, regularWeights.length - 1)]!,
+        ];
+        const pick = weightedIndex(weights);
+        if (pick < usable.length) {
+            const cast = this.eosMoveAction(entity, usable[pick]!, target, context, isWalkable);
+            if (cast) return cast;
+        }
+        return this.regularAttackAction(entity, target, isWalkable);
+    }
+
+    /**
+     * The drawn move, aimed at `target`, or null when it has nothing to do
+     * there (EoS's `AiConsiderMove` finding no target): out of reach, a hit
+     * on its own side, a one-hit KO that cannot work, or a status move whose
+     * situation row says it is wasted (the state already up, the weather
+     * already falling: the rows `pickBestMove` reads). A move cast on its
+     * user (range or target `self`, Pursuit and Future Sight included) always
+     * has its target, as EoS's `RANGE_USER` does.
+     */
+    private static eosMoveAction(
+        entity: DungeonEntity,
+        moveName: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        let move: ReturnType<typeof getPMDMove>;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return null;
+        }
+        const dx = target.position.x - entity.position.x;
+        const dy = target.position.y - entity.position.y;
+        const direction = directionFromOffset(dx, dy);
+        if (this.wouldHitOwnSide(entity, moveName, direction, context)) return null;
+        const selfCast = move.range === 'self' || move.target === 'self';
+        const statusMoves: string[] = [];
+        const supportMoves: string[] = [];
+        if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) {
+            const worth: { name: string; score: number }[] = [];
+            const aimed = statusMoves.length > 0 && !selfCast;
+            if (aimed && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
+            this.addStatusCandidates(entity, [target], statusMoves, supportMoves, 1, worth, context);
+            return worth.length > 0 ? { type: 'attack', direction, moveName } : null;
+        }
+        if (moveDamageRule(move.id) === 'ohko' && strikeMoveAccuracy(move, entity, target) === null) return null;
+        if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
+        return { type: 'attack', direction, moveName };
+    }
+
+    /**
+     * Does `moveName`, thrown in `direction`, catch `target`? The range is
+     * RangeResolver's, and beside the target on a diagonal a move that does
+     * not cut corners is stopped by a wall corner, as the melee rung's
+     * corner rule has it.
+     */
+    private static eosReaches(
+        entity: DungeonEntity,
+        moveName: string,
+        move: ReturnType<typeof getPMDMove>,
+        target: DungeonEntity,
+        direction: Direction8,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        if (isAdjacent(entity.position, target.position) && !move.cutsCorners && !this.diagonalClear(entity, target, isWalkable)) {
+            return false;
+        }
+        const facing = entity.direction;
+        entity.direction = direction;
+        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        entity.direction = facing;
+        return caught.some(t => t.id === target.id);
+    }
+
+    /** The regular attack at an adjacent target, or null when it is not beside it or a corner is in the way. */
+    private static regularAttackAction(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        if (!isAdjacent(entity.position, target.position) || !this.diagonalClear(entity, target, isWalkable)) return null;
+        const direction = directionFromOffset(target.position.x - entity.position.x, target.position.y - entity.position.y);
+        return { type: 'attack', direction, moveName: undefined };
+    }
+
+    /** True unless `target` is diagonal to `entity` with a wall on either corner between them. */
+    private static diagonalClear(
+        entity: DungeonEntity,
+        target: DungeonEntity,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        const dx = target.position.x - entity.position.x;
+        const dy = target.position.y - entity.position.y;
+        if (dx === 0 || dy === 0) return true;
+        return (
+            isWalkable({ x: entity.position.x + dx, y: entity.position.y }) &&
+            isWalkable({ x: entity.position.x, y: entity.position.y + dy })
+        );
     }
 
     /**

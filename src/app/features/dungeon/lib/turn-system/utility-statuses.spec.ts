@@ -79,6 +79,10 @@ function makeContext(
     const statusEngine = new StatusEngine(() => PINNED_RANDOM);
     const spawned: DungeonEntity[] = [];
     const context: TurnEngineContext = {
+        // The rows these specs pin weigh moves in the tuned picker (a boss's);
+        // a wild Pokémon only asks them whether a drawn move is worth it
+        // (`EnemyAI.eosMoveDraw`, wild-move-draw.spec.ts).
+        enemyMovePicker: 'tuned',
         getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
         canMoveTo: () => true,
         isWalkable: () => true,

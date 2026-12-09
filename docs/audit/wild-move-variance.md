@@ -18,6 +18,9 @@ notes and [D] is the pret/pmd-sky decompilation, both pinned to the commits
 listed under [Sources](#sources). Claims about this game cite files in this
 repository as of `f3776df24`.
 
+Phase 2 (the owner's approval of §6, the same day) shipped both halves; §7
+says what changed and what it measured.
+
 ## Summary
 
 The complaint is accurate, and EoS really does have more variance. It comes
@@ -337,6 +340,94 @@ as a promise. The late dungeon's sample is its first floor.
 5. **Phanpy** stays out of this: its EoS table has no Ground move by
    level-up (Tackle, Growl, Defense Curl, Odor Sleuth, Flail, Take Down
    …), so the report is about the starter's learnset, not wild movesets.
+
+## 7. Phase 2: what shipped (owner 2026-12-09)
+
+The owner approved §6 as proposed: Explorers of Sky's random wild movesets,
+and its per-turn draw between the moves and the regular attack for wild
+Pokémon, with a flat per-move weight until EoS's own are sourced, then a
+measured retune. That absorbs the enemy half of #6106; the partner half is
+#6042.
+
+**Movesets.** `rollEosMoveset` (`shared/lib/pokemon-data/pmd-learnset.ts`)
+is `GetMonsterMoves`: fill four slots in level-up order, then let each
+newer move overwrite a random slot. `getWildMoveset`
+(`entity-stats-factory.ts`) runs it over the species' implemented level-up
+moves, EoS table or @pkmn. Every wild spawn path asks `spawnMovesetFor`
+(`enemy-spawner.ts`): the opening roster, Monster House waves,
+reinforcements, trap summons and a party follower's roster repair.
+
+- **Peers stay deterministic.** The draws come from a stream per body, the
+  floor's layout seed mixed with a salt and then with a hash of the body's
+  id (`features/dungeon/lib/wild-moveset.ts`). Every client knows the floor
+  seed and the shared id, so a host and its followers roll the same moves
+  for a body whichever order they build bodies in, and nothing goes on the
+  wire. Nothing is drawn from the gameplay stream, so the roster, the items
+  and every golden keep their draws. The contents salt plays no part: a
+  rescue or a resume meets the same Pokémon with the same moves
+  (`floor-contents.ts`).
+- **`GENERATOR_VERSION` 15.** The moves are part of the floor a rescue
+  code promises. `floor-fingerprint.ts` gained a `wildMovesets` field that
+  rolls a fixed probe learnset on each opening body's stream, which pins
+  both the seed derivation and the roll. All three pinned floors moved in
+  that field only: with it left out, every hash is v14's.
+- **Unchanged:** bosses (`getBossMoveset`, held kits), mission bodies,
+  Kecleon, the tutorial's authored floor, and anything built outside a run.
+  With no floor seed, `spawnMovesetFor` is the level kit.
+
+**The move draw.** `EnemyAI.eosMoveDraw` is `ChooseAiMove` for a wild
+Pokémon: not the team, not a boss, and not on a `neutralSides` board.
+
+- **One draw** over the moves it can use now, each at
+  `BALANCE.enemyMoveAiWeight` (20, the middle of the Rescue Team notes'
+  10-30), plus the regular attack at `BALANCE.enemyRegularAttackWeights[n]`
+  (EoS's `{ 100, 20, 30, 40, 50 }`).
+- **Only then the reach check.** A drawn move that cannot reach becomes the
+  regular attack beside the target, and no attack (a step) further off.
+- **A drawn status move** is cast when the tuned picker's situation row says
+  it is worth it (the AI condition's role in EoS).
+- **What it replaces:** the ranged first-match and the base-power-scored
+  melee draw.
+
+The base-power cap still applies; a capped move is not drawable, so it is
+left to the retune. The engine resolves a nameless enemy attack as the
+regular attack: no PP, no weather, announced with no move name. A puppet
+used to replay a nameless attack as the enemy's first move, and now
+replays it as the regular attack (`enemy-regular-attack.spec.ts`).
+
+**PP.** Enemies already spend PP and Struggle at none, as EoS's does:
+`ChooseAiMove` goes to Struggle when the PP of every move adds up to 0
+(`total_pp == 0`, [D] `src/dungeon_ai_itcm.c` L95), and the Rescue Team
+notes filter out moves with no PP ([RT]). Kept as it was.
+
+**Measured after** (same probe and runs as §4, 2026-12-09):
+
+| Dungeon | Species-floor pairs with more than one moveset (before → after) | Top move's share of enemy attack turns (before → after) | Regular attack | Mean floor reached by the probe team (before → after) |
+|---|---|---|---|---|
+| Tiny Woods | 0 of 60 → 0 of 60 | 71% → 44% | 43% | 3.0 → 3.0 |
+| Lush Prairie | 0 of 220 → 180 of 220 (median 78 movesets) | 61% → 14% | 53% | 6.3 → 19.8 |
+| Deep Limestone Cavern | 0 of 884 → 884 of 884 (median 134) | 93% → 19% | 40% | 1.1 → 2.6 |
+
+"Top move" counts named moves only; the regular attack is its own column.
+No enemy with 20 or more attack turns spent more than 24% of them on one
+move in the mid and late dungeons. Before, Beautifly spent 64-77% of its
+turns on Silver Wind, and six late-game species spent 96-100% on one move
+(§4).
+
+**The retune comes next, and it is needed past the opening dungeons.**
+`pnpm sim:opening` (4 runs per pair, every sixth partner) barely moves:
+
+- **Tiny Woods** clears 94-100% before and after, condition by condition.
+- **Frosty Forest** clears 27-28% solo with the tutorial and 75-78% in a
+  party, as before. Fewer runs end on its regular floors, and the guardian,
+  unchanged, decides.
+
+Deeper in, wild Pokémon are much weaker. The probe team, at the dungeon's
+level plus 6, now nearly clears all 20 floors of Lush Prairie where it
+used to fall on the sixth. The regular attack takes 40-53% of their turns
+and is weaker than the moves it replaces. That retune (enemy damage, the
+base-power cap, and the per-move weights once they are sourced) is the
+owner's next step and is not in this change.
 
 ## Sources
 

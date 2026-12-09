@@ -174,7 +174,7 @@ function expeditionFloor() {
         appearance: { bind: async () => () => undefined },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
-            isActive: () => true, contentsSalt: () => null,
+            isActive: () => true, contentsSalt: () => null, floorSeed: () => 7,
             onBossFloor: () => false,
             dungeon: () => undefined,
             dojoBout: () => null,

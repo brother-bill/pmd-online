@@ -573,6 +573,16 @@ export interface TurnEngineContext {
      * enemy BP cap. Absent on every dungeon path, so no shipped number moves.
      */
     neutralSides?: boolean;
+    /**
+     * How a wild Pokémon picks its move. Absent or `'eos-draw'`: Explorers of
+     * Sky's draw over its moves and the regular attack (`EnemyAI.eosMoveDraw`,
+     * owner 2026-12-09). `'tuned'`: the picker bosses keep (base power × type,
+     * status moves as shares, the first ranged move that reaches). No floor
+     * sets it. A harness that measures the TEAM against a fixed foe AI does
+     * (the partner fight sim, whose before-and-after table was measured on
+     * the tuned picker), and so do the specs of that picker's scoring rows.
+     */
+    enemyMovePicker?: 'eos-draw' | 'tuned';
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;

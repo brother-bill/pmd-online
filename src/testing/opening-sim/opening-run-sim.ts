@@ -9,7 +9,9 @@
  * combat parts: `CombatResolver` (with the enemy tuning layer, because the
  * board is NOT `neutralSides`), `EnemyAI` for every body on both sides,
  * `StatusEngine`, `PPTracker`, `EntityGrid`, `createEntityStats`,
- * `getDefaultMoveset`, the spawn tables, `enemyLevelFor`, `xpYield` and
+ * `getDefaultMoveset` (the team, the boss) and `getWildMoveset` (a floor's
+ * wild Pokémon, EoS's roll on its own stream off the floor seed, as
+ * `EnemySpawner` rolls it), the spawn tables, `enemyLevelFor`, `xpYield` and
  * `levelForXp`. What it models on top, and how:
  *
  * - A floor is `MET_PER_FLOOR` of its `BALANCE.maxEnemiesPerFloor` enemies,
@@ -54,14 +56,15 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
-import { createEntityStats, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
 import { StatusEngine } from '../../app/features/dungeon/lib/turn-system/status-engine';
 import { DEFAULT_PMD_STAT_STAGES, getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import { levelForXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
-import { withGameplayRng } from '../../app/shared/lib/util/rng';
+import { floorSeedFrom, withGameplayRng } from '../../app/shared/lib/util/rng';
 import type { Direction8, GridPosition } from '../../app/shared/types/grid';
 import type { StatusType } from '../../app/shared/types/status';
 
@@ -157,7 +160,16 @@ interface Team {
 }
 
 /** A body built the way a roster entry or a floor spawn is. */
-async function makeBody(id: string, species: string, level: number, side: 'team' | 'wild', leader: boolean, xp?: number): Promise<DungeonEntity> {
+async function makeBody(
+    id: string,
+    species: string,
+    level: number,
+    side: 'team' | 'wild',
+    leader: boolean,
+    xp?: number,
+    /** A floor spawn's floor seed: its moves are EoS's roll, as `EnemySpawner`'s are. */
+    movesetSeed?: number,
+): Promise<DungeonEntity> {
     const stats = createEntityStats(species, level);
     stats.xp = xp ?? xpForLevel(level);
     return {
@@ -167,7 +179,10 @@ async function makeBody(id: string, species: string, level: number, side: 'team'
         position: { x: 0, y: 0 },
         direction: side === 'team' ? 'right' : 'left',
         stats,
-        moves: await getDefaultMoveset(species, level),
+        moves:
+            movesetSeed === undefined
+                ? await getDefaultMoveset(species, level)
+                : await getWildMoveset(species, level, wildMovesetRng(movesetSeed, id)),
         isPlayer: leader && id === 'player',
         isAlly: side === 'team' && id !== 'player',
         waitForAction: () => Promise.resolve({ type: 'wait' as const }),
@@ -320,7 +335,17 @@ export class OpeningRunSim {
             let roll = this.rand() * total;
             const entry = pool.find(e => (roll -= Math.max(1, e.weight)) < 0) ?? pool[pool.length - 1]!;
             const at = entry.level === undefined ? level : clampSpawnLevel(entry.level, this.dl, floor, this.def.floors);
-            enemies.push(await makeBody(`enemy-${floor}-${this.spawned++}`, entry.species, at, 'wild', false));
+            enemies.push(
+                await makeBody(
+                    `enemy-${floor}-${this.spawned++}`,
+                    entry.species,
+                    at,
+                    'wild',
+                    false,
+                    undefined,
+                    floorSeedFrom(this.options.seed | 0, floor),
+                ),
+            );
         }
         const groups: DungeonEntity[][] = [];
         for (let i = 0; i < enemies.length; ) {
@@ -486,8 +511,14 @@ export class OpeningRunSim {
         // No move named: for the team it is the typeless regular attack (no
         // PP, the engine's `performEntityAttack`; a partner's AI picks it);
         // for a foe it is its first slot, as the engine does for an enemy.
-        const regular = !action.moveName && body.side === 'team';
-        const moveName = regular ? undefined : (action.moveName ?? entity.moves[0] ?? 'Tackle');
+        // No move named is the regular attack, on either side: a wild
+        // Pokémon draws it beside its moves (`EnemyAI.eosMoveDraw`). One with
+        // no PP left Struggles instead, as the engine's `mustStruggle` has it.
+        const regular = !action.moveName;
+        const moveName = regular ? undefined : action.moveName;
+        if (regular && body.side === 'wild' && !action.chargedRelease && !this.pp.hasAnyUsableMove(entity.id)) {
+            return this.struggle(body);
+        }
         if (!action.chargedRelease && moveName) {
             if (!this.pp.hasAnyUsableMove(entity.id)) return this.struggle(body);
             if (!this.pp.canUseMove(entity.id, moveName)) return;

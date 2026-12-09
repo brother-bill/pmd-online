@@ -99,6 +99,7 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
+    spawnMovesetFor,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -3518,6 +3519,10 @@ export class DungeonScene extends BaseScene {
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
                   secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  // Each wild Pokémon rolls EoS's random moveset on its own
+                  // stream off the floor's layout seed (`wild-moveset.ts`):
+                  // the same on every client and every visit, salt or none.
+                  movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
                   // A rescue visit or a resume rolls fresh shiny coats on the
                   // seed's roster (`floor-contents.ts`, owner 2026-12-06).
                   ...(this.run.contentsSalt() !== null
@@ -11351,8 +11356,14 @@ export class DungeonScene extends BaseScene {
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
             // Same order as the host's own spawn path: moveset first, because
-            // it names the animations this enemy can play.
-            const moves = await getDefaultMoveset(spawn.species, spawn.level);
+            // it names the animations this enemy can play. Same moves too:
+            // the host rolled them off this floor's seed and this id.
+            const moves = await spawnMovesetFor(
+                spawn.species,
+                spawn.level,
+                spawn.enemyId,
+                this.run.isActive() ? { movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()) } : undefined,
+            );
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
