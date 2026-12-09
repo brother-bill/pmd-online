@@ -103,6 +103,7 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
+    spawnMovesetFor,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -135,6 +136,7 @@ import type {
 } from '../lib/turn-system';
 import {
     captureBoard,
+    carriedForme,
     isReplicatedEnemyId,
     logLine,
     leaderSwitchRefusalKey,
@@ -849,6 +851,18 @@ export class DungeonScene extends BaseScene {
      * a base-forme body, because the coat was read before the reset).
      */
     private leaderMega?: MegaForme;
+    /**
+     * The forme a move switched the leader into this run (Relic Song:
+     * 'Meloetta-Pirouette'), or undefined for its base forme. The body is
+     * built in it (`resolveLeaderForme`: `formeSpecies` and the stats a
+     * fresh build starts from) and the sprite drawn in it
+     * (`leaderSpriteVariant`). Like `leaderMega` it rides across floor
+     * rebuilds, and a new scene visit or a fresh run clears it; unlike a
+     * Mega it is the member's own, so a leader switch takes the promoted
+     * member's (`PartyCarry.formeSpecies`) and the old leader keeps its own
+     * as an ally. A battle state: never written to the roster.
+     */
+    private leaderForme?: string;
     /** The Mega Evolution hints this run already gave (`megaFloorHint`; reset on a fresh run). */
     private readonly megaHintsShown = new Set<MegaHintKind>();
     /** Consecutive ticks our sprite disagreed with the shared state. */
@@ -1652,6 +1666,7 @@ export class DungeonScene extends BaseScene {
         // last run's Mega has to be gone by here, or the new run's sprite is
         // built in it (player report 2026-12-04).
         this.leaderMega = undefined;
+        this.leaderForme = undefined;
         this.megaHintsShown.clear();
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
@@ -3345,6 +3360,8 @@ export class DungeonScene extends BaseScene {
             // un-evolved (the leader re-megas in battle). Floor advances
             // (freshEntry=false) keep it, so the mega rides across floors.
             this.leaderMega = undefined;
+            // So is a move's forme (Relic Song): every run starts in the base.
+            this.leaderForme = undefined;
             this.megaHintsShown.clear();
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
@@ -3461,6 +3478,7 @@ export class DungeonScene extends BaseScene {
         this.entityGrid = new EntityGrid();
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
         const leaderMegaForme = this.resolveLeaderMega();
+        const leaderForme = this.resolveLeaderForme();
         // This build's own leader. Any await below can hand the scene to a
         // teardown (`cleanupTurnSystem` clears `playerAdapter`: a run ending,
         // a leader switch, the stairs) or to a newer build with its own
@@ -3474,13 +3492,15 @@ export class DungeonScene extends BaseScene {
             this.currentPokemonId,
             this.leaderEntry?.level ?? 5,
             this.dungeonActionService,
-            // Mega: fight with the mega species' stats/types/ability while
-            // the display name stays the base species
-            leaderMegaForme?.megaSpecies,
+            // Mega (or a move's forme, Relic Song's Pirouette): fight with
+            // that species' stats/types/ability while the display name
+            // stays the base species
+            leaderMegaForme?.megaSpecies ?? leaderForme,
         );
         this.playerAdapter = adapter;
         const superseded = (): boolean => this.playerAdapter !== adapter;
         adapter.megaForme = leaderMegaForme?.forme;
+        adapter.formeSpecies = leaderForme;
         adapter.nickname = this.leaderEntry?.nickname;
         // The sprite in hand may be one built before this body (a floor
         // advance and a dungeon switch keep it): redrawn when its coat is
@@ -3489,7 +3509,7 @@ export class DungeonScene extends BaseScene {
         if (this.leaderEntry && freshEntry) {
             adapter.stats = createRosterStats(
                 this.leaderEntry,
-                leaderMegaForme?.megaSpecies,
+                leaderMegaForme?.megaSpecies ?? leaderForme,
             );
         } else if (this.leaderEntry && this.leaderEntry.xp > 0) {
             adapter.stats.xp = this.leaderEntry.xp;
@@ -3589,6 +3609,10 @@ export class DungeonScene extends BaseScene {
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
                   secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  // Each wild Pokémon rolls EoS's random moveset on its own
+                  // stream off the floor's layout seed (`wild-moveset.ts`):
+                  // the same on every client and every visit, salt or none.
+                  movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
                   // A rescue visit or a resume rolls fresh shiny coats on the
                   // seed's roster (`floor-contents.ts`, owner 2026-12-06).
                   ...(this.run.contentsSalt() !== null
@@ -4027,6 +4051,8 @@ export class DungeonScene extends BaseScene {
                 this.crashReports.reportRejection('dungeon/persist-taught-move'),
             );
         };
+        // A move switched a party body's forme (Relic Song): its art follows
+        this.turnEngine.onFormeChanged = body => this.redrawBattleForme(body);
         // …and in the Pit, where the body is a copy, its roster member is
         // asked too, before the disc is spent
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
@@ -7649,20 +7675,26 @@ export class DungeonScene extends BaseScene {
         // fire on the leader's pickup (TutorialCoach.pickedUp), so a Pickup
         // partner may not take one on entry.
         this.turnEngine!.setFloorEntryPickupDisabled(true);
+        // This floor's grid, held across the loads: `this.entityGrid` read
+        // after an await may be a teardown's undefined, which the spawner
+        // called `getAt` on (PMD-ONLINE-AG). Bodies spawned before the floor
+        // went are returned, and the caller's `keepSpawns` destroys them.
+        const grid = this.entityGrid!;
         if (this.enemyCarry) {
-            const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
+            const carried = await EnemySpawner.respawnCarried(this, grid, this.pokemonLoader, this.enemyCarry);
             this.enemyCarry = null;
             return carried;
         }
         const enemies: EnemyEntity[] = [];
         for (const { pos, species, level } of this.tutorialPlan?.enemies ?? []) {
+            if (this.entityGrid !== grid) break;
             const enemy = await EnemySpawner.spawnEnemyNear(
-                this, tiles, this.entityGrid!, this.pokemonLoader,
+                this, tiles, grid, this.pokemonLoader,
                 [{ id: getPMDSpriteInfo(species).spriteId, name: species }],
                 pos, 0, enemies.length, { levelMin: level, levelMax: level },
             );
             if (enemy) {
-                this.entityGrid!.add(enemy);
+                grid.add(enemy);
                 enemies.push(enemy);
             }
         }
@@ -8945,6 +8977,9 @@ export class DungeonScene extends BaseScene {
             // to the old leader as an ALLY, which never stays Mega
             // (`carriedAllyStats`), so the Mega numbers have to be undone.
             ...(this.playerAdapter.megaForme ? { megaForme: this.playerAdapter.megaForme } : {}),
+            // A move's forme (Relic Song) is the member's own: it rides with
+            // the carry, to the next floor or to whoever this body becomes.
+            ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             moves: [...this.playerAdapter.moves],
             // PP carries across floors — each floor builds a FRESH engine +
             // PPTracker, and without this snapshot every floor advance
@@ -8962,6 +8997,7 @@ export class DungeonScene extends BaseScene {
                 this.allyCarry.set(ally.id, {
                     ...(opts.board ? { board: captureBoard(ally) } : {}),
                     stats: { ...ally.stats },
+                    ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                     moves: [...ally.moves],
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
                     // Its own links (doc 30 §1.6): a partner's chain, and the
@@ -8974,7 +9010,14 @@ export class DungeonScene extends BaseScene {
 
     /** Spawn the saved party (slots 1-2) around the leader. */
     private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
-        if (!this.entityGrid || !this.playerAdapter) return;
+        // This floor's grid. Every await below can hand the scene to a
+        // teardown (`cleanupTurnSystem` sets `entityGrid` to undefined: the
+        // stairs, a run ending, a leader switch) or a newer build with its
+        // own grid, and TypeScript keeps the check above narrowed across an
+        // await, so the loop asks again (PMD-ONLINE-AG, "reading 'getAt'" of
+        // undefined; the same race as PMD-ONLINE-2Z's `playerAdapter`).
+        const grid = this.entityGrid;
+        if (!grid || !this.playerAdapter) return;
         this.allyRoster.clear();
         // Party runs are leader-only (doc 10 §1): each player brings just
         // their leader; personal partners/recruits stay home. Also the
@@ -9018,10 +9061,11 @@ export class DungeonScene extends BaseScene {
             if (!freshEntry && !this.allyCarry.has(member.id)) {
                 continue;
             }
+            if (this.entityGrid !== grid || !this.playerAdapter) return;
             // A leader switch puts everyone back on their own tile: the old
             // leader where it stood, a third member where it stood.
             const stood = this.allyCarry.get(member.id)?.board?.position;
-            const pos = stood && !this.entityGrid.getAt(stood)
+            const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : this.allySpawnTile(this.playerAdapter.position);
             if (!pos) continue;
@@ -9303,7 +9347,9 @@ export class DungeonScene extends BaseScene {
         entry: PmdRosterEntry,
         position: GridPosition,
     ): Promise<boolean> {
-        if (!this.entityGrid) return false;
+        // Read again after the loads below, as in `spawnPartyAllies`.
+        const grid = this.entityGrid;
+        if (!grid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
         const carry = this.allyCarry.get(entry.id);
         // Only the LEADER can Mega Evolve (owner, 2026-12-04): a party ally
@@ -9318,8 +9364,11 @@ export class DungeonScene extends BaseScene {
             : entry.moves.length > 0
               ? [...entry.moves]
               : await getDefaultMoveset(entry.species, entry.level);
+        // The forme a move switched it into this run (Relic Song), carried
+        // with it: its stats already are, and its sprite is drawn in it.
+        const forme = carry ? carriedForme(entry, carry) : undefined;
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            ...spriteVariantFor(entry),
+            ...spriteVariantFor(forme ? { ...entry, species: forme } : entry),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
@@ -9331,11 +9380,13 @@ export class DungeonScene extends BaseScene {
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
         const accessoryIds = await this.appearance.get(entry.id);
+        // The floor went while the sprite loaded: this ally is nobody's now.
+        if (this.entityGrid !== grid) return false;
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
         // before the placement, so the ally never lands on an occupied tile.
         let spot = position;
-        if (this.entityGrid.getAt(spot)) {
+        if (grid.getAt(spot)) {
             const free = this.findAdjacentFreeTile(this.playerAdapter?.position ?? spot);
             if (!free) return false;
             spot = free;
@@ -9355,6 +9406,7 @@ export class DungeonScene extends BaseScene {
         );
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
+        ally.formeSpecies = forme;
         ally.nickname = entry.nickname;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
@@ -9364,7 +9416,7 @@ export class DungeonScene extends BaseScene {
         // what the leader has always done (its carry replaces its stats).
         if (!carry) this.applyHeldBonuses(ally);
         if (carry?.board) this.restoreBoardState(ally, carry.board);
-        if (!this.entityGrid.add(ally)) {
+        if (!grid.add(ally)) {
             ally.destroy();
             return false;
         }
@@ -9446,6 +9498,10 @@ export class DungeonScene extends BaseScene {
                 // old leader goes back to its base forme as an ally
                 // (`carriedAllyStats`), and the new one has not Mega Evolved.
                 this.leaderMega = undefined;
+                // A move's forme is the member's own: the promoted member
+                // leads in the forme it stood in (its carry, repointed to the
+                // leader's slot), and the old leader keeps its own as an ally.
+                this.leaderForme = this.carryOver?.formeSpecies;
                 // The save hands back the REAL entry; the run goes on under
                 // the cap it entered with (the carried stats already are).
                 this.leaderEntry = promoted
@@ -11444,8 +11500,14 @@ export class DungeonScene extends BaseScene {
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
             // Same order as the host's own spawn path: moveset first, because
-            // it names the animations this enemy can play.
-            const moves = await getDefaultMoveset(spawn.species, spawn.level);
+            // it names the animations this enemy can play. Same moves too:
+            // the host rolled them off this floor's seed and this id.
+            const moves = await spawnMovesetFor(
+                spawn.species,
+                spawn.level,
+                spawn.enemyId,
+                this.run.isActive() ? { movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()) } : undefined,
+            );
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
@@ -11929,7 +11991,69 @@ export class DungeonScene extends BaseScene {
         const entry = this.leaderEntry;
         if (!entry || String(entry.dexNo).padStart(4, '0') !== pokemonId) return {};
         const mega = this.resolveLeaderMega();
-        return { ...spriteVariantFor(entry, 'never'), ...(mega ? { mega: mega.forme } : {}) };
+        // A move's forme draws in that forme's art: Meloetta-Pirouette is
+        // form 0001 (`speciesFormVariant`).
+        const forme = this.resolveLeaderForme();
+        const coat = spriteVariantFor(forme ? { ...entry, species: forme } : entry, 'never');
+        return { ...coat, ...(mega ? { mega: mega.forme } : {}) };
+    }
+
+    /**
+     * The forme a move switched the leader into this run (`leaderForme`),
+     * while that is still one of its own species' formes (a debug species
+     * swap or a switch to another member leaves it behind), else undefined:
+     * the base forme.
+     */
+    private resolveLeaderForme(): string | undefined {
+        const forme = this.leaderForme;
+        const entry = this.leaderEntry;
+        if (!forme || !entry) return undefined;
+        return carriedForme(entry, { formeSpecies: forme });
+    }
+
+    /**
+     * A move switched a party body's forme (`TurnEngine.onFormeChanged`,
+     * Relic Song): the engine has re-formed its numbers; this redraws its
+     * sprite in the forme's art and, for the leader, keeps the forme for
+     * the rest of the run (`leaderForme`). An ally's rides in its carry
+     * (`captureCarryOver`). A foe never gets here (the engine refuses one).
+     */
+    private redrawBattleForme(body: DungeonEntity): void {
+        const leader = this.playerAdapter;
+        if (leader && body === leader) {
+            this.leaderForme = leader.formeSpecies;
+            this.redrawLeaderCoat(leader).catch(this.crashReports.reportRejection('dungeon/leader-forme'));
+            return;
+        }
+        if (body instanceof EnemyEntity && body.isAlly) {
+            this.redrawAllyForme(body).catch(this.crashReports.reportRejection('dungeon/ally-forme'));
+        }
+    }
+
+    /**
+     * An ally's sprite redrawn in the forme its body is in now. Its coat is
+     * its roster entry's (shiny, arrival form) in that forme; a recruit or
+     * escort with no entry wears its own shiny flag. Left alone when the
+     * load fails, the body left the floor, or it changed forme again
+     * meanwhile (the later redraw wins).
+     */
+    private async redrawAllyForme(ally: EnemyEntity): Promise<void> {
+        const forme = ally.formeSpecies;
+        const entry = this.allyRoster.get(ally.id);
+        const source = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
+        let manager: PokemonSpriteManager | undefined;
+        try {
+            manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
+                ...spriteVariantFor(forme ? { ...source, species: forme } : source),
+                animations: animationsForMoves(ally.moves),
+            });
+        } catch {
+            return; // the old art stays drawn; the body is already in its forme
+        }
+        if (!manager || ally.formeSpecies !== forme || ally.stats.hp <= 0) return;
+        if (this.entityGrid?.getById(ally.id) !== ally) return;
+        ally.swapVisual(new PMDAnimationDriver(this, manager, ally.pokemonId));
+        ally.updateStatusIndicator(ally.statuses ?? []);
     }
 
     /** Hold `manager` as the leader's sprite, drawn in `coat`. */
@@ -12723,7 +12847,9 @@ export class DungeonScene extends BaseScene {
      * it faints (the mission stays accepted for a retry).
      */
     private async spawnEscortClients(floor: number, opts: { sameFloor?: boolean } = {}): Promise<void> {
-        if (!this.entityGrid || !this.playerAdapter) return;
+        // Asked again after each escort's loads, as in `spawnPartyAllies`.
+        const grid = this.entityGrid;
+        if (!grid || !this.playerAdapter) return;
         const multiplayer = this.session.isActive();
         const reserved = new Set<string>();
         for (const { mission } of this.activeMissions) {
@@ -12759,9 +12885,10 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
 
+            if (this.entityGrid !== grid || !this.playerAdapter) return;
             // A leader switch stands it back where it stood (`board`).
             const stood = localCarry?.board?.position;
-            const pos = stood && !this.entityGrid.getAt(stood)
+            const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : multiplayer
                   ? this.findFreeMissionTile(reserved)
@@ -12785,6 +12912,7 @@ export class DungeonScene extends BaseScene {
                 mission.client,
                 { animations: animationsForMoves(moves) },
             );
+            if (this.entityGrid !== grid) return;
             if (!manager) continue;
 
             // The floor-scoped reset, except across a switch (`statsAfterRebuild`).
@@ -12810,7 +12938,7 @@ export class DungeonScene extends BaseScene {
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
-            this.entityGrid.add(escort);
+            grid.add(escort);
             if (floor === 1 && !carried) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,

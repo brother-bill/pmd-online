@@ -23,6 +23,7 @@ import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /** An item a need or an option names: its art, its name, and how many the player holds. */
 interface ItemView {
@@ -535,7 +536,7 @@ export class LuminousSpringDialogComponent {
     }
 
     private list(names: readonly string[], type: 'conjunction' | 'disjunction'): string {
-        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || 'en';
+        const lang = documentLocale(this.host.nativeElement.ownerDocument);
         try {
             return new Intl.ListFormat(lang, { style: 'long', type }).format(names);
         } catch {

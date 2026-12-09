@@ -1556,6 +1556,8 @@ export class BossFloor {
                 this.storyRewardPaid += paid;
                 this.host.dungeonTurnStore.earnRunMoney(paid);
             },
+            // What the story reward is sized by (`bossStoryRewardMoney`).
+            dungeonLevel: this.host.run.dl(),
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,

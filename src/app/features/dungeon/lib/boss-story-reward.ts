@@ -2,7 +2,7 @@
  * A boss's story reward is paid ONCE per save (owner 2026-12-06, after
  * Explorers of Sky): the Poké a guardian or Keeper hands over after its
  * fight (Bidoof's life savings, "Something glints where the Keeper
- * stood… (1,000 Poké)") pays on the first clear only. Later clears give
+ * stood… ({{money}} Poké)") pays on the first clear only. Later clears give
  * the normal floor loot: the clear money, the boss drop and the haul,
  * which `DungeonScene`'s settlement pays on every clear.
  *
@@ -21,7 +21,28 @@
  * The flag rides the profile's `storyFlags`, as the weekly raid claim does
  * (`raidClaimFlag`): a new save field would need api-time's save schema to
  * move in lockstep, and a story flag syncs today.
+ *
+ * What it pays follows the boss (owner, Discord feedback 2026-12-09):
+ * `bossStoryRewardMoney` of the run's dungeon level, never one figure for
+ * every boss.
  */
+import { BALANCE } from '../../../shared/config/balance.config';
+
+/**
+ * The Poké a boss's story reward is worth at this dungeon level: a smooth
+ * curve, `BALANCE.bossStoryRewardBase` · DL^`bossStoryRewardExponent`,
+ * rounded to `bossStoryRewardRoundTo` so the line reads as a round sum.
+ * Bidoof (DL 3) pays 270 and a DL 100 guardian 6,310, where both paid
+ * 1,000. `share` scales a smaller gift (the back-lanes chase's dropped bag
+ * is half a guardian's). The level is held to at least 1, and the sum to at
+ * least one rounding step.
+ */
+export function bossStoryRewardMoney(dungeonLevel: number, share = 1): number {
+    const level = Math.max(1, Number.isFinite(dungeonLevel) ? dungeonLevel : 1);
+    const step = BALANCE.bossStoryRewardRoundTo;
+    const raw = BALANCE.bossStoryRewardBase * Math.pow(level, BALANCE.bossStoryRewardExponent) * share;
+    return Math.max(step, Math.round(raw / step) * step);
+}
 
 /** Profile storyFlag prefix recording a boss story reward as paid. */
 export const BOSS_REWARD_PAID_FLAG_PREFIX = 'boss-reward.paid.';

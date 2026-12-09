@@ -2281,6 +2281,24 @@ export const BALANCE = {
      * Enemies may not use moves above this base power until the given
      * dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
      */
+    /**
+     * A wild Pokémon's move draw (owner 2026-12-09, phase 2 of
+     * docs/audit/wild-move-variance.md; `EnemyAI.eosMoveDraw`). Each move it
+     * can use weighs `enemyMoveAiWeight` and the regular attack weighs
+     * `enemyRegularAttackWeights[n]` for `n` usable moves, in ONE draw.
+     *
+     * The regular attack's row is Explorers of Sky's own
+     * `AI_REGULAR_ATTACK_WEIGHTS` = { 100, 20, 30, 40, 50 } (pret/pmd-sky
+     * `src/dungeon_ai_parameters.c`). EoS gives each MOVE its own weight
+     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is ROM
+     * data this repository does not have, so every move gets one flat 20, the
+     * middle of the 10-30 the Rescue Team AI notes give (the owner's call:
+     * flat until the real weights are sourced, then a measured retune). At
+     * 20, a Pokémon with four moves draws each one 15% of the time and its
+     * regular attack 38%.
+     */
+    enemyMoveAiWeight: 20,
+    enemyRegularAttackWeights: [100, 20, 30, 40, 50] as readonly number[],
     enemyMoveBpCapByDL: [
         { maxDL: 10, bpCap: 40 },
         { maxDL: 25, bpCap: 60 },
@@ -3443,6 +3461,20 @@ export const BALANCE = {
      * 2026-12-04): Tiny Woods 75, DL 12 300, DL 100 2,500.
      */
     clearMoneyPerDL: 25,
+    /**
+     * A boss's story reward (Bidoof's life savings, a Keeper's gift; paid
+     * once per save, `boss-story-reward.ts`) follows the boss's dungeon
+     * level: `bossStoryRewardMoney` is base · DL^exponent, rounded to
+     * `bossStoryRewardRoundTo`. It was a flat 1,000 Poké for every boss, so
+     * Bidoof at DL 3 paid what Mewtwo at DL 7 and the DL 100 guardians did
+     * (owner, Discord feedback 2026-12-09). An exponent under 1 bends the
+     * curve so the early bosses still pay several clears' worth: DL 3 270,
+     * DL 7 580, DL 12 940, DL 25 1,810, DL 50 3,380, DL 75 4,870,
+     * DL 100 6,310 (about 3.5 clears of `clearMoneyPerDL` early, 2.5 late).
+     */
+    bossStoryRewardBase: 100,
+    bossStoryRewardExponent: 0.9,
+    bossStoryRewardRoundTo: 10,
 
     // ─── Buried items (in walls) ───
     /**

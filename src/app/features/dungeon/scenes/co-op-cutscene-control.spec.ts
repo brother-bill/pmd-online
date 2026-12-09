@@ -87,7 +87,7 @@ function harness(dungeonId = 'tiny-woods') {
         dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
         _cutsceneActive: false,
         bossIntroDone: false,
-        run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },
+        run: { dungeon: () => definition, dl: () => 3, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },
         bossArena: {},
         enemies: [] as { id: string }[],
         player,
@@ -488,7 +488,7 @@ describe('local boss cutscenes', () => {
     it('frames the guardian above the local hero, regardless of multiplayer combat rank', async () => {
         const h = harness();
         Object.assign(h.scene, {
-            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }), runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, runSeed: () => 42 },
+            run: { dungeon: () => ({ id: 'tiny-woods', boss: h.ctx.boss }), runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, runSeed: () => 42, dl: () => 3 },
             progress: { whenLoaded: vi.fn(), isCleared: vi.fn() },
             bossArena: { playerSpawn: { x: 9, y: 12 }, bossSpawns: [{ x: 9, y: 4 }] },
             leaderEntry: { dexNo: 1 },

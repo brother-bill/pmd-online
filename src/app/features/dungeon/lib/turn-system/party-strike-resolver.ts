@@ -169,6 +169,11 @@ function resolveOnStream(
             swapWith = partner;
             return true;
         },
+        // A teammate's Relic Song: their body's forme is theirs to change,
+        // and this mirror is only a copy of it (presence re-states it), so
+        // the host never re-forms it here. Our own bodies pass through.
+        changeForme: (body, formeSpecies) =>
+            body === mirror ? false : (host.changeForme?.(body, formeSpecies) ?? false),
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
             if (entity === mirror) extraPp.push({ moveName, amount });

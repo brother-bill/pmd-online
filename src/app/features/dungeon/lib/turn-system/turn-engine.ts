@@ -79,7 +79,13 @@ import {
     wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
-import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDMove, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
+import {
+    battleFormeDisplayName,
+    DEFAULT_PMD_STAT_STAGES,
+    getPMDSpecies,
+    getPMDMove,
+    getMoveMechanics,
+} from '../../../../shared/lib/pokemon-data';
 import {
     abilityBellyDrainScalar,
     abilityDoubleStrikes,
@@ -135,7 +141,7 @@ import {
     COLLECTOR_BOX_DROP_CHANCE,
     COLLECTOR_BOXES,
 } from './iq-skills';
-import { addCombatBonus } from './entity-stats-factory';
+import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
@@ -1044,6 +1050,13 @@ export class TurnEngine implements TurnEngineContext {
      * spent): the scene writes the moveset to the roster there and then.
      */
     onMoveTaught?: (entity: DungeonEntity) => void;
+
+    /**
+     * A move switched a party body's forme (`changeForme`; Relic Song): the
+     * scene redraws its sprite in the forme's art and keeps the forme for
+     * the rest of the run. The body's numbers have already changed.
+     */
+    onFormeChanged?: (body: DungeonEntity) => void;
 
     /**
      * The roster's side of a TM taught to a run copy (the Pit), asked
@@ -2117,6 +2130,15 @@ export class TurnEngine implements TurnEngineContext {
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
             await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
+        } else if (action.moveName === undefined) {
+            // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
+            // typeless, free, and never a move, so it spends no PP and sets
+            // no weather. It is announced with no move name, which a puppet
+            // replays as the regular attack.
+            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+            }));
+            animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
@@ -6535,6 +6557,31 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
+    /**
+     * TurnEngineContext: a move switched `body`'s forme (`CombatResolver`'s
+     * `switchBattleForme`; Relic Song). The same body in the new forme:
+     * `reformStats` moves the species' share of each stat, the types and the
+     * ability, and keeps everything earned on top. `formeSpecies` records
+     * it, absent again once the body is back in its base forme. Only the
+     * leader or one of our own allies: a teammate player's mirror is its
+     * owner's to change, and an enemy keeps its forme (nothing redraws a
+     * foe yet). Draws nothing.
+     */
+    changeForme(body: DungeonEntity, formeSpecies: string): boolean {
+        if (body.isRemotePeer || body.isDecoy || isEnemy(body) || body.stats.hp <= 0) return false;
+        const from = body.formeSpecies ?? body.speciesName;
+        if (sameSpeciesName(from, formeSpecies)) return false;
+        body.stats = reformStats(body.stats, from, formeSpecies);
+        body.formeSpecies = sameSpeciesName(formeSpecies, body.speciesName) ? undefined : formeSpecies;
+        this.addMessage('dungeon.log.combat.forme-changed', {
+            name: who(body),
+            forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
+        });
+        this.store.syncEntities(this.snapshotEntities());
+        this.onFormeChanged?.(body);
+        return true;
+    }
+
     /** Play the walks `swapTeammates` queued, once the strike's swing is over. */
     private playSwapWalks(): void {
         const walks = this.swapWalks;
@@ -6927,7 +6974,9 @@ export class TurnEngine implements TurnEngineContext {
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
-        const resolvedMove = moveName ?? enemy.moves[0] ?? 'Tackle';
+        // No move named is the regular attack: the host's wild draw swings it
+        // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
+        const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -6956,7 +7005,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
-        this.checkWeatherMove(resolvedMove);
+        if (moveName !== undefined) this.checkWeatherMove(moveName);
         await this.awaitAnimation(animDone, 'puppet-enemy-attack');
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
@@ -8655,6 +8704,7 @@ export class TurnEngine implements TurnEngineContext {
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
+            changeForme: (body, formeSpecies) => this.changeForme(body, formeSpecies),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
@@ -9263,4 +9313,10 @@ export class TurnEngine implements TurnEngineContext {
             },
         });
     }
+}
+
+/** Two species names alike the loose way a roster spells them ('Meloetta', ' meloetta'). */
+function sameSpeciesName(a: string, b: string): boolean {
+    const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return id(a) === id(b);
 }

@@ -171,7 +171,7 @@ describe('story script catalog', () => {
                     choice: { id: 'c', promptKey: 'k.ask', options: ['a'], replies: { a: [{ who: 'hero', key: 'k.reply' }] } },
                     challenge: [{ who: 'keeper', key: 'k.challenge' }],
                     outro: [{ who: 'keeper', key: 'k.outro' }],
-                    reward: { money: 1000, key: 'k.reward' },
+                    reward: { key: 'k.reward' },
                     after: [{ who: 'partner', key: 'k.after' }],
                 },
                 'Suicune',

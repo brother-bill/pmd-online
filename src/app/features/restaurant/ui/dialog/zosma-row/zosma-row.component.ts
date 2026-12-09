@@ -30,6 +30,7 @@ import {
 } from './zosma-row-view';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /** Gives each row's lobby heading its own id, for the list's `aria-labelledby`. */
 let nextLobbyId = 0;
@@ -424,7 +425,7 @@ export class ZosmaRowComponent {
 
     /** "1,234 rescue teams", "37 playing now": empty until a count has come back. */
     protected readonly stats = computed(() =>
-        populationStats(this.population.population(), (key, params) => this.t(key, params), document.documentElement.lang),
+        populationStats(this.population.population(), (key, params) => this.t(key, params), documentLocale(document)),
     );
 
     constructor() {
@@ -456,7 +457,7 @@ export class ZosmaRowComponent {
 
     /** "In Zosma: 23 of 50" and its spoken phrase, in the page's language. */
     protected count(population: number, capacity: number, world: string): WorldCount {
-        const lang = document.documentElement.lang || 'en-US';
+        const lang = documentLocale(document);
         const tone = worldCountTone(population, capacity);
         const params = { count: formatNumber(population, lang), capacity: formatNumber(capacity, lang), world };
         const label =

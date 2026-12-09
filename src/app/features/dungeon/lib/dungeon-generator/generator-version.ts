@@ -38,7 +38,8 @@
  *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
  *   own `buriedItemDensity`),
  * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
- * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`.
+ * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`,
+ * - the wild movesets: `rollEosMoveset` and its streams (`wild-moveset.ts`).
  *
  * You do not have to remember that list. `floor-purity.spec.ts` pins the
  * fingerprint of three fixed floors to literals; change any of the above
@@ -205,5 +206,14 @@
  *     moved: their floor and buried draws stayed inside their runs. The
  *     version moved for the floors that did, which carry other items on
  *     the same squares than a v13 code promised.
+ * 15 — wild Pokémon roll Explorers of Sky's random moveset (owner
+ *     2026-12-09, docs/audit/wild-move-variance.md): `rollEosMoveset` keeps
+ *     each body's latest level-up move and lets every newer move overwrite a
+ *     random slot, where every body of a species and level used to know the
+ *     same last four. The draws come from a stream per body, off the floor
+ *     seed and the body's id (`wild-moveset.ts`), so the layout, the items,
+ *     the roster and the gameplay stream are identical; comparing the pinned
+ *     floors field by field, only the new `wildMovesets` field moved. A v14
+ *     code's floor promised the same Pokémon with other moves.
  */
-export const GENERATOR_VERSION = 14;
+export const GENERATOR_VERSION = 15;

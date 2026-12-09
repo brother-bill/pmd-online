@@ -418,6 +418,14 @@ export interface KeeperFormeChange {
     beats: KeeperBlock;
 }
 
+/** A Keeper's gift (`KeeperSceneSpec.reward`): its line, and its share of the curve. */
+export interface KeeperReward {
+    /** The narrator line; it reads the sum as `{{money}}`. */
+    key: string;
+    /** The share of `bossStoryRewardMoney` paid (default 1). */
+    share?: number;
+}
+
 export interface KeeperSceneSpec {
     mood: KeeperMood;
     /**
@@ -449,11 +457,13 @@ export interface KeeperSceneSpec {
     /** After the win, with the Keeper still standing there. */
     outro: KeeperBlock;
     /**
-     * Money left behind, and the narrator line that says so. Paid on the
-     * save's first clear only (`boss-story-reward.ts`); a later clear says
-     * `BOSS_REWARD_GIVEN_KEY` in its place.
+     * Money left behind, and the narrator line that says so (`{{money}}`).
+     * Paid on the save's first clear only (`boss-story-reward.ts`); a later
+     * clear says `BOSS_REWARD_GIVEN_KEY` in its place. The sum follows the
+     * run's dungeon level (`bossStoryRewardMoney`); `share` scales it for a
+     * smaller gift (default 1, a whole guardian's).
      */
-    reward?: { money: number; key: string };
+    reward?: KeeperReward;
     /**
      * What the results say over this scene's clear instead of "Dungeon
      * cleared!" (owner playtest 2026-11-29: the farewell then the cleared
@@ -1351,10 +1361,10 @@ async function playKeeperPass(
  * The Keeper's gift: paid and said on the first clear, and on a later one
  * the line that says it went to that clear (owner 2026-12-06).
  */
-async function sayKeeperReward(ctx: BossEncounterContext, reward: { money: number; key: string }): Promise<void> {
-    const paid = payStoryReward(ctx, reward.money);
+async function sayKeeperReward(ctx: BossEncounterContext, reward: KeeperReward): Promise<void> {
+    const paid = payStoryReward(ctx, reward.share);
     if (paid) void ctx.sfx.play('DUN_Money');
-    await ctx.say([ctx.script.narrator(paid ? reward.key : BOSS_REWARD_GIVEN_KEY)]);
+    await ctx.say([paid ? ctx.script.with(paid).narrator(reward.key) : ctx.script.narrator(BOSS_REWARD_GIVEN_KEY)]);
 }
 
 /** After the win: the Keeper's last word, its gift, and the witness. */
