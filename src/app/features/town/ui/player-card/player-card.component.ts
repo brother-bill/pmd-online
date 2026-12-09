@@ -34,7 +34,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
 import { loadSpeciesArt, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
-import { playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
+import { cardBadges, playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
 import {
     FriendActionComponent,
     type WorldFriendTarget,
@@ -849,7 +849,7 @@ export class PlayerCardComponent {
         const target = this.cardService.target();
         if (!target) return [];
         if (target.own) return this.ownBadges(target.presence.helper);
-        return playerBadgesOf(this.card()?.card.badges, target.presence.helper);
+        return playerBadgesOf(cardBadges(this.card()?.card), target.presence.helper);
     });
 
     protected readonly stats = computed(() => playerCardStatRows(this.card()?.stats ?? null, this.lang()));

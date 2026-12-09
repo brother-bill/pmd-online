@@ -1,5 +1,37 @@
-import { isPlayerBadge, type PlayerBadge } from '@singularity/pmd-contracts';
 import type { LibIconName } from '@singularity/ngx-ui';
+
+/*
+ * LOCAL until the pin moves. The contract's copy of these (`PLAYER_BADGES`,
+ * `PlayerBadge`, `isPlayerBadge` and the card's optional `badges` list) is
+ * pmd-shared #42, not yet on the pinned libs/pmd-shared. Once the pin
+ * carries it, these three give way to the contract's imports, and
+ * `cardBadges` reads `card.badges` straight off the typed card. Until then
+ * the contract's `PlayerCardSchema` strips `badges` on parse, so a live card
+ * shows none (the "absent" case); `MyPlayerCard.helper` already arrives.
+ */
+
+/** The badges a client knows how to show on a player card (#6137), as pmd-shared #42 lists them. */
+export const PLAYER_BADGES = ['sos-rescuer', 'helper', 'playtester'] as const;
+export type PlayerBadge = (typeof PLAYER_BADGES)[number];
+
+/** True for a badge id this client knows how to show (`PLAYER_BADGES`). */
+export function isPlayerBadge(id: string): id is PlayerBadge {
+    return (PLAYER_BADGES as readonly string[]).includes(id);
+}
+
+/** A player card as pmd-shared #42 types it: the card, plus its optional badge ids. */
+export type CardWithBadges<C extends object> = C & { badges?: readonly string[] };
+
+/**
+ * A card's badge ids, or undefined when it carries none (an api-time, or a
+ * pinned contract, from before badges). Reads any card shape, so a caller
+ * passes the contract's typed card whether or not its type names `badges`.
+ */
+export function cardBadges(card: object | null | undefined): readonly unknown[] | undefined {
+    if (!card || !('badges' in card)) return undefined;
+    const badges = card.badges;
+    return Array.isArray(badges) ? (badges as readonly unknown[]) : undefined;
+}
 
 /**
  * How one player-card badge reads (#6137): the words that carry its meaning

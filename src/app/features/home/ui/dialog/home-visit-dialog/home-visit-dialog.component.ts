@@ -42,7 +42,7 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import { PlayerBadgesComponent } from '../../../../../shared/components/player-badges/player-badges.component';
-import { playerBadgesOf, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
+import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import type { FriendsOutcome } from '../../../../multiplayer/services/friends.service';
@@ -1107,7 +1107,7 @@ export class HomeVisitDialogComponent {
 
     /** An account's badges (#6137): the ids this build knows, off its card. */
     protected badgesOf(card: Readonly<PlayerCard> | null | undefined): readonly PlayerBadgeView[] {
-        return playerBadgesOf(card?.badges);
+        return playerBadgesOf(cardBadges(card));
     }
 
     protected ownerName(card: Readonly<PlayerCard>): string {

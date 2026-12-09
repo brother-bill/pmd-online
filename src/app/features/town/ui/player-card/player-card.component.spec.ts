@@ -17,10 +17,11 @@ import { InputDeviceService, type InputDevice } from '../../../../core/services/
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { ACCESSORIES, isEarnedAccessory } from '../../../../shared/config/accessories.config';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
-import { playerBadgesOf, type PlayerBadgeView } from '../../../../shared/lib/player-badges/player-badges';
+import { playerBadgesOf, type CardWithBadges, type PlayerBadgeView } from '../../../../shared/lib/player-badges/player-badges';
 import { FriendsService, type FriendsActionResult } from '../../../multiplayer/services/friends.service';
 import {
     PlayerProfileService,
+    type WorldPeerCard,
     type WorldPeerProfile,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
@@ -222,11 +223,13 @@ describe('PlayerCardComponent', () => {
     });
 
     describe('badges (#6137)', () => {
+        /** The server's card with badge ids, as pmd-shared #42 types it (until the pin carries it). */
+        const badged = (badges: string[]): WorldPeerCard => ({ ...profile().card, badges }) as CardWithBadges<WorldPeerCard>;
         const own = (presence: Partial<PlayerCardTarget['presence']> = {}) =>
             target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null } }, presence);
 
         it("shows a peer's badges off the server's card, known ids only, in its order", async () => {
-            const h = await setup({ profile: profile({ card: { ...profile().card, badges: ['playtester', 'founder', 'sos-rescuer'] } }) });
+            const h = await setup({ profile: profile({ card: badged(['playtester', 'founder', 'sos-rescuer']) }) });
             await h.open();
             expect(h.badgeIds()).toEqual(['playtester', 'sos-rescuer']);
             const list = h.popover()!.querySelector('app-player-badges ul')!;
@@ -247,7 +250,7 @@ describe('PlayerCardComponent', () => {
         });
 
         it('shows Helper once when presence and the server card both say it', async () => {
-            const h = await setup({ profile: profile({ card: { ...profile().card, badges: ['helper', 'sos-rescuer'] } }) });
+            const h = await setup({ profile: profile({ card: badged(['helper', 'sos-rescuer']) }) });
             await h.open(target({}, { helper: true }));
             expect(h.badgeIds()).toEqual(['helper', 'sos-rescuer']);
         });
@@ -290,7 +293,7 @@ describe('PlayerCardComponent', () => {
         });
 
         it('sits after the actions, so an opening still focuses the first action', async () => {
-            const h = await setup({ profile: profile({ card: { ...profile().card, badges: ['sos-rescuer'] } }) });
+            const h = await setup({ profile: profile({ card: badged(['sos-rescuer']) }) });
             await h.open(target(), 'key');
             const strip = h.popover()!.querySelector('app-player-badges')!;
             const actions = h.popover()!.querySelector('.actions')!;

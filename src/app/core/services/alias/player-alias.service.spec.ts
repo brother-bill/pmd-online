@@ -64,14 +64,16 @@ describe('PlayerAliasService', () => {
         expect(service.alias()).toEqual({ name: 'Brave Charizard #4821', avatar: 'Charizard' });
     });
 
-    it('exposes my badges (#6137): known ids, with my Helper flag merged in once', async () => {
+    it('exposes my Helper flag (MyPlayerCard.helper) as the Helper badge (#6137)', async () => {
         const { service, http } = build(true);
         expect(service.badges()).toEqual([]);
 
         const loaded = service.load();
-        answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, badges: ['playtester', 'founder'], helper: true } });
+        answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: true } });
         await loaded;
-        expect(service.badges().map(badge => badge.id)).toEqual(['playtester', 'helper']);
+        // The card's own list arrives with the pmd-shared pin that carries
+        // badges; playerBadgesOf merges it with this flag (its spec).
+        expect(service.badges().map(badge => badge.id)).toEqual(['helper']);
 
         // Once the card is here, loadOnce asks for nothing more.
         await service.loadOnce();

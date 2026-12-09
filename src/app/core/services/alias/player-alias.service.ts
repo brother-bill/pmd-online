@@ -5,7 +5,7 @@ import type { MyPlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
-import { playerBadgesOf, type PlayerBadgeView } from '../../../shared/lib/player-badges/player-badges';
+import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../shared/lib/player-badges/player-badges';
 
 /** What a surface needs to draw a player: a byline and a face. */
 export interface PlayerAlias {
@@ -55,7 +55,7 @@ export class PlayerAliasService {
      */
     readonly badges = computed<readonly PlayerBadgeView[]>(() => {
         const card = this._card();
-        return card ? playerBadgesOf(card.badges, card.helper === true) : [];
+        return card ? playerBadgesOf(cardBadges(card), card.helper === true) : [];
     });
 
     /**

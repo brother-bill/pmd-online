@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LIB_ICON_NAMES } from '@singularity/ngx-ui';
-import { PLAYER_BADGES, PlayerCardSchema } from '@singularity/pmd-contracts';
+import { PlayerCardSchema } from '@singularity/pmd-contracts';
 import en from '../../../../../public/i18n/en.json';
 import es from '../../../../../public/i18n/es.json';
 import ja from '../../../../../public/i18n/ja.json';
-import { PLAYER_BADGE_VIEWS, playerBadgesOf } from './player-badges';
+import { PLAYER_BADGES, PLAYER_BADGE_VIEWS, cardBadges, isPlayerBadge, playerBadgesOf } from './player-badges';
 
 /**
  * Which badges a player card shows (#6137): only the ids in `PLAYER_BADGES`,
@@ -56,11 +56,31 @@ describe('playerBadgesOf', () => {
         });
     });
 
-    it('reads a card from an api-time without badges, and one with an unknown badge, through the contract', () => {
-        const old = PlayerCardSchema.parse(CARD);
-        expect(playerBadgesOf(old.badges)).toEqual([]);
-        const newer = PlayerCardSchema.parse({ ...CARD, badges: ['sos-rescuer', 'founder'] });
-        expect(ids(playerBadgesOf(newer.badges))).toEqual(['sos-rescuer']);
+    it('reads a card from an api-time without badges, through the contract, as none', () => {
+        expect(cardBadges(PlayerCardSchema.parse(CARD))).toBeUndefined();
+        expect(playerBadgesOf(cardBadges(PlayerCardSchema.parse(CARD)))).toEqual([]);
+    });
+});
+
+describe('cardBadges', () => {
+    it("reads a card's badge list, in its order", () => {
+        expect(cardBadges({ ...CARD, badges: ['playtester', 'founder'] })).toEqual(['playtester', 'founder']);
+    });
+
+    it('reads no card, no list or a list that is not one as none', () => {
+        expect(cardBadges(null)).toBeUndefined();
+        expect(cardBadges(undefined)).toBeUndefined();
+        expect(cardBadges(CARD)).toBeUndefined();
+        expect(cardBadges({ ...CARD, badges: 'helper' })).toBeUndefined();
+    });
+});
+
+describe('PLAYER_BADGES (local until the pin carries pmd-shared #42)', () => {
+    it('lists the three badges #6137 names, and knows no other id', () => {
+        expect([...PLAYER_BADGES]).toEqual(['sos-rescuer', 'helper', 'playtester']);
+        expect(PLAYER_BADGES.every(isPlayerBadge)).toBe(true);
+        expect(isPlayerBadge('founder')).toBe(false);
+        expect(isPlayerBadge('')).toBe(false);
     });
 });
 

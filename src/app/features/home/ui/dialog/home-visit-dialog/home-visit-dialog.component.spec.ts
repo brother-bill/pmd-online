@@ -12,6 +12,7 @@ import { HomeVisitStore } from '../../../services/home-visit.store';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { HOME_VISIT_FACE, HomeVisitDialogComponent, provideFriendsDialog } from './home-visit-dialog.component';
+import type { CardWithBadges } from '../../../../../shared/lib/player-badges/player-badges';
 import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
 import type { DialogRegistration } from '../../../../../core/services/dialog/dialog-key';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
@@ -118,7 +119,8 @@ describe('home-visit dialog accessible name', () => {
  */
 describe('home-visit dialog Friends tab', () => {
     const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
-    const card = (userId: number, extra: Partial<PlayerCard> = {}): PlayerCard => ({
+    // A card as pmd-shared #42 types it (badges), until the pin carries it.
+    const card = (userId: number, extra: Partial<CardWithBadges<PlayerCard>> = {}): CardWithBadges<PlayerCard> => ({
         userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee',
         leaderSpecies: 'Eevee', rankTier: 3, ...extra,
     });
@@ -672,29 +674,40 @@ describe('home-visit dialog Friends tab', () => {
     describe('badges (#6137)', () => {
         const badgeIds = (root: Element) => [...root.querySelectorAll('app-player-badges .player-badge')].map(b => b.getAttribute('data-badge'));
 
-        it("says a friend's badges in words inside their card, known ids only, nothing focusable", async () => {
-            lists = { ...lists, friends: [{ ...card(328, { badges: ['sos-rescuer', 'founder', 'helper'] }), since: '2026-10-14' }] };
+        /*
+         * Directory rows: their owner cards reach the dialog as HomeService
+         * hands them over (stubbed here). A friend row goes over the wire
+         * through the pinned contract's FriendSchema, which strips badges
+         * until the pmd-shared pin carries #42; both rows draw through the
+         * same badgesOf, so these cover the Friends tab's rows too.
+         */
+        const account = (userId: number, badges?: string[]) => ({
+            key: `async:${userId}`, kind: 'account', owner: card(userId, badges ? { badges } : {}), teamName: `Team ${userId}`,
+            leaderSpecies: 'Eevee', badge: '', rankTier: 3, tier: 1, updatedAt: '2026-10-14',
+        });
+
+        it("says an account's badges in words inside its card, known ids only, nothing focusable", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            directory = [account(9, ['sos-rescuer', 'founder', 'helper']), account(10)];
             open();
             await settle();
-            await friendsTab();
-            const friend = cards()[1];
-            expect(badgeIds(friend)).toEqual(['sos-rescuer', 'helper']);
+            const [badged, plain] = cards();
+            expect(badgeIds(badged)).toEqual(['sos-rescuer', 'helper']);
             // Still ONE button: the badges add no control inside it.
-            expect(friend.querySelector('button, [tabindex]')).toBeNull();
-            expect([...friend.querySelectorAll('.player-badge .sr-only')].map(node => node.textContent!.trim())).toEqual([
+            expect(badged.querySelector('button, [tabindex]')).toBeNull();
+            expect([...badged.querySelectorAll('.player-badge .sr-only')].map(node => node.textContent!.trim())).toEqual([
                 'story.player-card.badges.badge',
                 'story.player-card.badges.badge',
             ]);
             // A card from an api-time without badges shows none.
-            expect(badgeIds(cards()[0])).toEqual([]);
-            expect(badgeIds(cards()[2])).toEqual([]);
+            expect(badgeIds(plain)).toEqual([]);
         });
 
-        it("puts what each badge means behind an info button in the selected card's actions", async () => {
-            lists = { ...lists, incoming: [{ id: 41, from: card(2, { badges: ['playtester'] }), to: card(1), createdAt: '2026-10-14' }] };
+        it("puts what each badge means behind an info button in the selected card's actions, after Add friend", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            directory = [account(9, ['playtester'])];
             open();
             await settle();
-            await friendsTab();
             cards()[0].focus();
             await settle();
             const group = q('.row-actions')!;
@@ -703,10 +716,8 @@ describe('home-visit dialog Friends tab', () => {
             expect(tip.getAttribute('aria-label')).toBe('story.player-card.badges.badge');
             expect(document.getElementById(tip.getAttribute('aria-describedby')!)!.textContent!.trim())
                 .toBe('story.player-card.badges.playtester.about');
-            // After Accept and Decline, which stay first.
-            const [accept, decline] = actionButtons();
-            expect(accept.getAttribute('aria-label')).toBe('story.friends.action.accept-name|Team 2');
-            expect(decline.getAttribute('aria-label')).toBe('story.friends.action.decline-name|Team 2');
+            // Add friend stays first.
+            expect(actionButtons()[0].getAttribute('aria-label')).toBe('story.friends.action.add-name|Team 9');
         });
 
         it("shows the owner's badges beside Add friend on an async visit", async () => {
