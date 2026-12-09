@@ -5987,6 +5987,10 @@
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
+                },
+                "warnFriendlyFire": {
+                    "label": "Avisar antes de movimientos que dañan a mi equipo",
+                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. No: nunca pregunta."
                 }
             },
             "version": {
@@ -18366,6 +18370,7 @@
                 "title": "¡Cuidado con la onda!",
                 "body_one": "{{move}} alcanza a todo lo que esté en su radio: pillaría a un compañero. ¿Usarlo de todos modos?",
                 "body_many": "{{move}} alcanza a todo lo que esté en su radio: pillaría a {{count}} compañeros. ¿Usarlo de todos modos?",
+                "once": "Si eliges Usarlo, no se te volverá a preguntar en esta expedición. Puedes desactivar este aviso en Ajustes → Controles.",
                 "confirm": "Usarlo"
             },
             "map": {

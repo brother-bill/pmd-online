@@ -63,7 +63,7 @@ const faceLayoutStrings = en.story.settings.controls.faceLayout;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -298,6 +298,59 @@ describe('Settings Quick slots use instantly', () => {
         expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('On');
         box.click();
         expect(settings.quickSlotsInstant()).toBe(false);
+    });
+});
+
+/**
+ * Settings → Controls, "Warn before moves that hit my team" (owner request
+ * 2026-12-09): on by default; off, a move that catches a teammate never asks
+ * (`FriendlyFireGuardService`, pinned in its own spec).
+ */
+describe('Settings Warn before moves that hit my team', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('controls');
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#warn-friendly-fire-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox on the Controls tab, ON by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.warnFriendlyFire.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.warnFriendlyFire.hint'));
+        expect(box.checked).toBe(true);
+    });
+
+    it('a press turns it off and on, and the store follows', () => {
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(false);
+        TestBed.tick();
+        expect(box.checked).toBe(false);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(true);
     });
 });
 
