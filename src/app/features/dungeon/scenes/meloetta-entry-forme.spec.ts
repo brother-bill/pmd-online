@@ -104,7 +104,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
         applyHeldBonuses: vi.fn(),
         spawnPartyAllies: vi.fn(async () => { throw STOP; }),
     });
-    const state = scene as SceneState;
+    const state = scene as unknown as SceneState;
     const build = async (freshEntry: boolean): Promise<PlayerEntityAdapter> => {
         await expect(method('initTurnSystem').call(scene, 4, 4, freshEntry)).rejects.toBe(STOP);
         return state.playerAdapter!;
