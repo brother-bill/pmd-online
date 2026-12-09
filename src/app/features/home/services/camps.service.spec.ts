@@ -5,7 +5,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
-import { campOwnedFlag } from '../../../shared/lib/camp-housing/camp-housing';
+import { campAskedFlag, campOwnedFlag } from '../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaPrice } from '../../../shared/lib/camp-housing/camps.config';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -115,5 +115,39 @@ describe('CampsService.views: residents newest first (doc 65)', () => {
         TestBed.resetTestingModule();
         const second = setup([hero(), dratini(), lapras()], owned());
         expect(await lakeResidents(second.camps)).toEqual(one);
+    });
+});
+
+describe('CampsService: the square asks for a home sparingly (Discord 2026-12-08)', () => {
+    const karp = (id: string, at: string) => entry({ id, species: 'Magikarp', dexNo: 129, origin: 'pond', recruitedAt: at });
+    const onix = () => entry({ id: 'onix-1', species: 'Onix', dexNo: 95, origin: 'wild', recruitedAt: '2026-12-08T09:00:00.000Z' });
+
+    it('one plea quiets every recruit waiting for the same camp, and nobody else', async () => {
+        const { save, camps } = setup(
+            [hero(), onix(), karp('karp-1', '2026-12-08T10:00:00.000Z'), karp('karp-2', '2026-12-08T10:01:00.000Z')],
+            profile({ heroRosterId: 'hero', storyFlags: { 'camp.ledger': true } }),
+        );
+        const first = await camps.nextPlea();
+        expect(first?.id).toBe('karp-2');
+        await camps.markAsked(first!);
+        const flags = (await save.getProfile()).storyFlags;
+        expect(flags[campAskedFlag('karp-2')]).toBe(true);
+        expect(flags[campAskedFlag('karp-1')]).toBe(true);
+        expect(flags[campAskedFlag('onix-1')]).toBeUndefined();
+    });
+
+    it('asks once a play session: the next waiter keeps until the next session', async () => {
+        const roster = [hero(), onix(), karp('karp-1', '2026-12-08T10:00:00.000Z')];
+        const start = profile({ heroRosterId: 'hero', storyFlags: { 'camp.ledger': true } });
+        const { save, camps } = setup(roster, start);
+        await camps.markAsked((await camps.nextPlea())!);
+        // Onix has not asked, but this session has heard its plea already.
+        expect(await camps.nextPlea()).toBeNull();
+
+        // A new session over the same save: Onix asks then.
+        const flags = (await save.getProfile()).storyFlags;
+        TestBed.resetTestingModule();
+        const next = setup(roster, { ...start, storyFlags: flags });
+        expect((await next.camps.nextPlea())?.id).toBe('onix-1');
     });
 });

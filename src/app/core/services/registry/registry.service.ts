@@ -827,11 +827,13 @@ export class RegistryService {
     }
 
     /**
-     * Ask for a recruit slot (§3.1.9 step 4), after the roll succeeded and the
-     * roster cap check passed, before the offer is drawn. Waits at most
+     * Ask for a recruit slot (§3.1.9 step 4), after the roll succeeded, the
+     * roster cap check passed and the player ACCEPTED the offer: a refused
+     * offer asks nothing, so it spends no slot (#6029). Waits at most
      * `waitMs`; a grant that lands later is dropped, and so is one that does
-     * not answer the question asked (`grantAnswersAsk`). Either way the offer
-     * is the local one, and the server keeps counting the abandoned slot.
+     * not answer the question asked (`grantAnswersAsk`). Either way the
+     * recruit joins as the local one, and the server keeps counting the
+     * abandoned slot.
      *
      * Nothing about the recruit is sent but its species and floor; no roster
      * entry is named, because none exists yet. `requestKey` is minted once

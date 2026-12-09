@@ -69,7 +69,10 @@ const BOSS_DROP_POOLS: { maxDl: number; pool: { itemId: string; qty: number }[] 
         maxDl: 25,
         pool: [
             { itemId: 'oran_berry', qty: 2 },
-            { itemId: 'apple_red', qty: 2 },
+            // One Apple, not two (owner 2026-12-09, food supply audit,
+            // `docs/audit/food-supply.md`): an early run needs no food at
+            // Explorers of Sky's drain, and this drop paid it on every clear.
+            { itemId: 'apple_red', qty: 1 },
             { itemId: 'blast_seed', qty: 1 },
             { itemId: 'escape_orb', qty: 1 },
         ],

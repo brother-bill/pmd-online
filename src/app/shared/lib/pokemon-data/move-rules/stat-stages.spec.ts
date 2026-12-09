@@ -36,8 +36,13 @@ describe('move rules: stat stages', () => {
 
     it('holds a move EoS never had to one step a stage under the cap', () => {
         const { singleStatCap: single, multiStatCap: multi } = BALANCE.nonEosStages;
+        expect(resolveBoosts(moveRuleInput('Quiver Dance'))).toEqual({
+            value: { spa: multi, spd: multi, spe: multi },
+            source: 'rule',
+        });
+        // Shell Smash holds each raise to the single-stat cap instead.
         expect(resolveBoosts(moveRuleInput('Shell Smash'))).toEqual({
-            value: { def: -1, spd: -1, atk: multi, spa: multi, spe: multi },
+            value: { def: -1, spd: -1, atk: single, spa: single, spe: single },
             source: 'rule',
         });
         expect(resolveBoosts(moveRuleInput('Cotton Guard')).value).toEqual({ def: single });

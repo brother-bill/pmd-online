@@ -11,7 +11,11 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SceneLoadingCurtainComponent } from './scene-loading-curtain.component';
-import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
+import {
+    SCENE_LOADING_RELOAD,
+    SceneLoadingService,
+    type BeginLoading,
+} from '../../../../core/services/scene/scene-loading.service';
 import { CONNECTION_HEALTH } from '../../../../core/services/scene/connection-health';
 import { BALANCE } from '../../../config/balance.config';
 import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
@@ -36,9 +40,11 @@ const CHECKER = {
 describe('SceneLoadingCurtainComponent', () => {
     let loading: SceneLoadingService;
     let pad: Subject<LibGamepadButtonEvent>;
+    let reloadPage: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         pad = new Subject();
+        reloadPage = vi.fn();
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
         vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
         TestBed.configureTestingModule({
@@ -50,6 +56,7 @@ describe('SceneLoadingCurtainComponent', () => {
                     registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
                 } },
                 { provide: InteractivityChecker, useValue: CHECKER },
+                { provide: SCENE_LOADING_RELOAD, useValue: reloadPage },
             ],
         });
         loading = TestBed.inject(SceneLoadingService);
@@ -209,7 +216,7 @@ describe('SceneLoadingCurtainComponent', () => {
             pad.next({ type: 'down', action, button: 0, device: LibGamepadInputDevice.GAMEPAD, timestamp: 0 });
         }
 
-        function stallWith(options: { retry?: () => void; exit?: () => void }, target = 'ClubScene') {
+        function stallWith(options: Pick<BeginLoading, 'retry' | 'exit' | 'exitLabel'>, target = 'ClubScene') {
             hud.focus();
             loading.begin(target, { title: { place: { key: 'story.loading.place.club' } }, ...options });
             const view = mount();
@@ -352,6 +359,53 @@ describe('SceneLoadingCurtainComponent', () => {
             await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs + 1);
             update();
             expect(host.querySelector('.curtain')).toBeNull();
+        });
+
+        it("stalled: the way out says the opener's exitLabel instead of Main menu", () => {
+            const exit = vi.fn();
+            const { buttons } = stallWith({ exit, exitLabel: { key: 'story.loading.exit_town' } }, 'DungeonScene');
+            expect(buttons().map(button => button.textContent?.trim())).toEqual(['story.loading.exit_town']);
+            expect(pressActivationKey(buttons()[0], 'Enter')).toBe(true);
+            expect(exit).toHaveBeenCalledTimes(1);
+        });
+
+        it("onExpire 'stall': at the time limit the buttons come up over the live scene, and stay", async () => {
+            hud.focus();
+            loading.begin('DungeonScene', { exit: vi.fn(), onExpire: 'stall' });
+            loading.markCreated('DungeonScene');
+            const { host, buttons, update } = mount();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            update();
+            expect(host.querySelector('.curtain')?.classList.contains('revealing')).toBe(false);
+            expect(host.querySelector('.status .line')?.textContent?.trim()).toBe('story.loading.status.stalled');
+            expect(buttons().map(button => button.textContent?.trim())).toEqual(['story.loading.exit']);
+            expect(document.activeElement).toBe(buttons()[0]);
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            update();
+            expect(buttons()).toHaveLength(1);
+        });
+
+        it('a stall while the game loop runs offers no Reload', () => {
+            const { buttons } = stallWith({ retry: vi.fn(), exit: vi.fn() });
+            expect(buttons().map(button => button.textContent?.trim())).toEqual(['story.loading.retry', 'story.loading.exit']);
+        });
+
+        it('the game loop stopped: Reload alone, focused, says why, and reloads by key and by pad', () => {
+            hud.focus();
+            loading.begin('DungeonScene', { retry: vi.fn(), exit: vi.fn() });
+            const { host, buttons, update } = mount();
+            expect(buttons()).toHaveLength(0);
+            loading.loopStopped();
+            update();
+            expect(host.querySelector('.status .line')?.textContent?.trim()).toBe('story.loading.status.stopped');
+            expect(buttons().map(button => button.textContent?.trim())).toEqual(['story.loading.reload']);
+            const [reload] = buttons();
+            expect(reload.classList.contains('lib-game-btn')).toBe(true);
+            expect(document.activeElement).toBe(reload);
+            expect(pressActivationKey(reload, 'Enter')).toBe(true);
+            expect(reloadPage).toHaveBeenCalledTimes(1);
+            press('loadingCurtainSelect');
+            expect(reloadPage).toHaveBeenCalledTimes(2);
         });
 
         it('pad: the D-pad walks the buttons, A presses the focused one', () => {

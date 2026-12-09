@@ -5106,7 +5106,9 @@
                 },
                 "hooked": "¡Enganchado! Mantenlo dentro de la franja verde hasta llenar el medidor.",
                 "ticketCapReached": "Esta vez no hay boleto: Whiscash da {{cap}} al día por capturas, y ya tienes todos los de hoy. Mañana habrá más.",
-                "ticketCapHit": "Es el último boleto de hoy: Whiscash da {{cap}} al día por capturas. Mañana habrá más."
+                "ticketCapHit": "Es el último boleto de hoy: Whiscash da {{cap}} al día por capturas. Mañana habrá más.",
+                "kept": "El {{species}} se acomoda en el almacén del equipo.",
+                "released": "Dejas ir al {{species}}. Vuelve al estanque de un chapuzón."
             },
             "junk": {
                 "pearl": "¡Una perla! Whiscash te la cambia por {{n}} Poké en el acto.",
@@ -5258,7 +5260,14 @@
                     "rods": "Cañas y premios"
                 },
                 "panelClose": "Cerrar",
-                "ticketsToday": "({{n}}/{{cap}} hoy)"
+                "ticketsToday": "({{n}}/{{cap}} hoy)",
+                "choice": {
+                    "prompt": "¿Te quedas con el {{species}} o lo devuelves al estanque?",
+                    "keep": "Quedármelo",
+                    "release": "Dejarlo ir",
+                    "kept": "Te lo quedas. Descansa en el almacén del equipo.",
+                    "released": "Lo dejaste ir. Volvió nadando al estanque."
+                }
             }
         },
         "quickchat": {
@@ -6923,8 +6932,6 @@
                 "title-shiny": "¡Un {{name}} variocolor quiere unirse!",
                 "body": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. ¿Aceptas?",
                 "body-shiny": "¡Un {{name}} VARIOCOLOR ✨ (Nv {{level}}) quiere unirse a tu equipo! ¿Aceptas?",
-                "body-filed": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
-                "body-filed-sparkle": "✨ Su pelaje brilla con la luz: ¡un {{name}} VARIOCOLOR (Nv {{level}}) quiere unirse a tu equipo! Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
                 "accept": "Bienvenido",
                 "decline": "Rechazarlo"
             },
@@ -10832,10 +10839,12 @@
                 "loading": "Cargando…",
                 "slow": "La conexión es lenta. Sigue cargando…",
                 "offline": "Sin conexión. Esperando a que vuelva…",
-                "stalled": "Esto está tardando demasiado."
+                "stalled": "Esto está tardando demasiado.",
+                "stopped": "El juego ha dejado de responder. Recarga para seguir jugando."
             },
             "retry": "Reintentar",
             "exit": "Menú principal",
+            "reload": "Recargar",
             "progress": "Progreso de carga"
         },
         "evolution": {
@@ -17914,6 +17923,7 @@
                 "offer": "¡Anda! ¡{{name}} quiere unirse a tu equipo!",
                 "offer-shiny": "¡Anda! ¡{{name}} VARIOCOLOR ✨ quiere unirse a tu equipo!",
                 "joined": "¡{{name}} se unió al grupo!",
+                "sparkle": "✨ Al unirse {{name}}, su pelaje brilló con la luz: ¡es VARIOCOLOR!",
                 "stored": "{{name}} fue enviado al almacén de Kangaskhan.",
                 "declined": "Rechazaste a {{name}}...",
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",

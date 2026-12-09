@@ -297,11 +297,18 @@ export class EnemyEntity implements DungeonEntity {
         if (!events?.on) return null;
         const originX = tileToWorld(tile.x);
         const originY = tileToWorld(tile.y);
-        /** Draw the sprite `px` of the way from its tile toward `to`, when `to` is a tile it could trail onto. */
+        /** A hazard on `to` (`hasTrapHazardAt`: never a Wonder Tile), or any trap for a context without it. */
+        const hazardAt = (to: GridPosition): boolean =>
+            engine.hasTrapHazardAt ? engine.hasTrapHazardAt(to) : !!engine.hasTrapAt?.(to);
+        /**
+         * Draw the sprite `px` of the way from its tile toward `to`, when `to`
+         * is a tile it could trail onto: never a hazard, but a Wonder Tile is
+         * none.
+         */
         const drawToward = (to: { x: number; y: number }, px: (stepPx: number, fast: boolean) => number): boolean => {
             const dx = to.x - tile.x;
             const dy = to.y - tile.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || engine.hasTrapAt?.(to)) return false;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || hazardAt(to)) return false;
             const fast = engine.isRunning?.() ?? false;
             const targetX = tileToWorld(to.x);
             const targetY = tileToWorld(to.y);

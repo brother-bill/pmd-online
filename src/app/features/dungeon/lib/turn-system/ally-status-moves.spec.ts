@@ -33,12 +33,15 @@ interface BodySpec {
     hpShare?: number;
     ability?: string;
     statuses?: EntityStatus[];
+    /** Stat stages on the PMD 0–20 scale, neutral 10. */
+    stages?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'accuracy' | 'evasion', number>>;
 }
 
 function body(id: string, pos: GridPosition, spec: BodySpec, side: { isPlayer?: boolean; isAlly?: boolean }): DungeonEntity {
     const stats = createEntityStats(spec.species, spec.level ?? 10);
     if (spec.hpShare !== undefined) stats.hp = Math.max(1, Math.floor(stats.maxHp * spec.hpShare));
     if (spec.ability !== undefined) stats.ability = spec.ability;
+    if (spec.stages) Object.assign(stats.statStages, spec.stages);
     return {
         id,
         speciesName: spec.species,
@@ -87,6 +90,33 @@ function partnerPicks(partner: BodySpec, foe: BodySpec): Map<string, number> {
 function enemyPicks(caster: BodySpec, leaderSpec: BodySpec): Map<string, number> {
     const leader = body('player', { x: 3, y: 2 }, leaderSpec, { isPlayer: true });
     const wild = body('enemy-1', { x: 4, y: 2 }, caster, {});
+    const context = contextFor([leader, wild]);
+    return tally(() => EnemyAI.decide(wild, context));
+}
+
+/**
+ * The boss-fight shape the report describes: the leader is on the foe and
+ * the partner stands FAR_TILES back in the same room, so under the default
+ * "Let's go together" the foe is in its engagement set (beside the leader).
+ * ```
+ *      x: 1 2 3 4 5 6 7 8 9
+ *   y=1   . . . . . . @ . .
+ *   y=2   . . P . . . F . .
+ * ```
+ */
+const FAR_TILES = 4;
+function partnerPicksAtRange(partner: BodySpec, foe: BodySpec): Map<string, number> {
+    const leader = body('player', { x: 3 + FAR_TILES, y: 1 }, { species: 'Pikachu' }, { isPlayer: true });
+    const ally = body('ally-1', { x: 3, y: 2 }, partner, { isAlly: true });
+    const wild = body('enemy-1', { x: 3 + FAR_TILES, y: 2 }, foe, {});
+    const context = contextFor([leader, ally, wild]);
+    return tally(() => EnemyAI.decide(ally, context));
+}
+
+/** The same kit on a WILD caster, FAR_TILES from the leader. */
+function enemyPicksAtRange(caster: BodySpec, leaderSpec: BodySpec): Map<string, number> {
+    const leader = body('player', { x: 2, y: 2 }, leaderSpec, { isPlayer: true });
+    const wild = body('enemy-1', { x: 2 + FAR_TILES, y: 2 }, caster, {});
     const context = contextFor([leader, wild]);
     return tally(() => EnemyAI.decide(wild, context));
 }
@@ -175,6 +205,78 @@ describe('a partner casts no status move when the turn is better spent', () => {
         const low = BALANCE.allyStatusMinTargetHp * 0.8;
         expect(partnerPicks(kit, { species: 'Rattata', level: 30, hpShare: low }).get('Focus Energy') ?? 0).toBe(0);
         expect(partnerPicks(kit, { species: 'Rattata', level: 30, hpShare: 0.9 }).get('Focus Energy') ?? 0).toBeGreaterThan(0);
+    });
+});
+
+describe('a partner uses its support moves from range (owner 2026-12-09)', () => {
+    const RATTATA: BodySpec = { species: 'Rattata', moves: ['Tackle'] };
+    /** One Scyther's Pin Missile does not knock out (a knockout in hand casts nothing else). */
+    const STURDY: BodySpec = { species: 'Rattata', level: 20, moves: ['Tackle'] };
+
+    it('Growl across the room with no damaging move that reaches', () => {
+        const picks = partnerPicksAtRange({ species: 'Eevee', moves: ['Growl', 'Tackle'] }, RATTATA);
+
+        expect(picks.get('Growl') ?? 0).toBeGreaterThan(0);
+        // The rest of the turns it does what it did before: closes in or holds.
+        expect(DECIDES - (picks.get('Growl') ?? 0)).toBeGreaterThan(0);
+    });
+
+    it('Growl beside a ranged shot that reaches (Bubble down the row)', () => {
+        const picks = partnerPicksAtRange({ species: 'Squirtle', moves: ['Growl', 'Bubble'] }, RATTATA);
+        expect(picks.get('Growl') ?? 0).toBeGreaterThan(0);
+        expect(picks.get('Bubble') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('Swords Dance beside a physical shot that reaches (Pin Missile)', () => {
+        const picks = partnerPicksAtRange({ species: 'Scyther', moves: ['Swords Dance', 'Pin Missile'] }, STURDY);
+        expect(picks.get('Swords Dance') ?? 0).toBeGreaterThan(0);
+        expect(picks.get('Pin Missile') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('…and no Swords Dance for a special shot (Bubble)', () => {
+        const picks = partnerPicksAtRange({ species: 'Squirtle', moves: ['Swords Dance', 'Bubble'] }, RATTATA);
+        expect(picks.get('Swords Dance') ?? 0).toBe(0);
+    });
+
+    it('Reflect against a physical foe, with and without a shot that reaches', () => {
+        const shooting = partnerPicksAtRange({ species: 'Scyther', moves: ['Reflect', 'Pin Missile'] }, STURDY);
+        expect(shooting.get('Reflect') ?? 0).toBeGreaterThan(0);
+        const walking = partnerPicksAtRange({ species: 'Mr. Mime', moves: ['Reflect', 'Pound'] }, RATTATA);
+        expect(walking.get('Reflect') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('no move whose own range does not reach: Sand Attack is the tile in front', () => {
+        const kit: BodySpec = { species: 'Sandshrew', moves: ['Sand Attack', 'Scratch'] };
+        expect(partnerPicksAtRange(kit, RATTATA).get('Sand Attack') ?? 0).toBe(0);
+        expect(partnerPicks(kit, RATTATA).get('Sand Attack') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('no Growl at range while a shot from there knocks the foe out', () => {
+        const kit: BodySpec = { species: 'Squirtle', level: 30, moves: ['Growl', 'Bubble'] };
+        const picks = partnerPicksAtRange(kit, { species: 'Rattata', level: 3 });
+        expect(picks.get('Growl') ?? 0).toBe(0);
+        expect((picks.get('Bubble') ?? 0) + (picks.get('(regular)') ?? 0)).toBe(DECIDES);
+    });
+
+    it(`no Growl at a foe whose Attack is down to allyDebuffMinStage (${BALANCE.allyDebuffMinStage}), at range or beside it`, () => {
+        const kit: BodySpec = { species: 'Eevee', moves: ['Growl', 'Tackle'] };
+        const floored: BodySpec = { ...RATTATA, stages: { atk: BALANCE.allyDebuffMinStage } };
+        expect(partnerPicksAtRange(kit, floored).get('Growl') ?? 0).toBe(0);
+        expect(partnerPicks(kit, floored).get('Growl') ?? 0).toBe(0);
+        const once: BodySpec = { ...RATTATA, stages: { atk: BALANCE.allyDebuffMinStage + 1 } };
+        expect(partnerPicksAtRange(kit, once).get('Growl') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('beside a foe it still takes the knockout over Growl', () => {
+        const kit: BodySpec = { species: 'Bulbasaur', level: 30, moves: ['Growl', 'Vine Whip'] };
+        const picks = partnerPicks(kit, { species: 'Rattata', level: 3 });
+        expect(picks.get('Growl') ?? 0).toBe(0);
+        expect((picks.get('Vine Whip') ?? 0) + (picks.get('(regular)') ?? 0)).toBe(DECIDES);
+    });
+
+    it('an enemy still never Growls from range', () => {
+        const kit: BodySpec = { species: 'Eevee', moves: ['Growl', 'Tackle'] };
+        expect(enemyPicksAtRange(kit, { species: 'Pikachu' }).get('Growl') ?? 0).toBe(0);
     });
 });
 
