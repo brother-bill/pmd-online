@@ -15959,7 +15959,6 @@
             "resume": "Continuar",
             "give-up": "Rendirse",
             "abandon": "Abandonar",
-            "later": "Más tarde",
             "already-rescued": "¡Te rescataron! Elige Aceptar y volver para seguir.",
             "held": "Lo que llevas en {{name}}",
             "held-item": "{{name}} ×{{count}}",
