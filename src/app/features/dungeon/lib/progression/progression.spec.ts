@@ -18,8 +18,8 @@ import {
     clampSpawnLevel,
     dungeonBossLevel,
     dungeonEnemyLevel,
+    dungeonExpLadderScale,
     dungeonLevel,
-    recommendedLevel,
 } from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 
@@ -77,6 +77,7 @@ describe('xp-engine', () => {
         const award = eosKillExp(baseExpOf('Wurmple'), 3);
         for (const xp of [xpForLevel(5), xpForLevel(12) + 40, xpForLevel(40)]) {
             expect(xpYield('Wurmple', 3, xp)).toBe(eosExpToGame(xp, award * BALANCE.eosExpLadderScale));
+            expect(xpYield('Wurmple', 3, xp, 1)).toBe(eosExpToGame(xp, award));
         }
     });
 
@@ -89,7 +90,7 @@ describe('xp-engine', () => {
         const table = DUNGEON_SPAWN_TABLES['tiny-woods'].filter(e => !e.floors || e.floors[0] <= 1);
         const weight = table.reduce((sum, e) => sum + e.weight, 0);
         const average = table.reduce(
-            (sum, e) => sum + e.weight * xpYield(e.species, dungeonEnemyLevel(def, 1), xpForLevel(5)),
+            (sum, e) => sum + e.weight * xpYield(e.species, dungeonEnemyLevel(def, 1), xpForLevel(5), dungeonExpLadderScale(def)),
             0,
         ) / weight;
         expect(average / (xpForLevel(6) - xpForLevel(5))).toBeGreaterThanOrEqual(0.1);
@@ -149,14 +150,14 @@ describe('first-clear progression simulation', () => {
                         const enemyLevel = entry.level === undefined
                             ? dungeonEnemyLevel(dungeon, floor)
                             : clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
-                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp);
+                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp, dungeonExpLadderScale(dungeon));
                     }, 0) / weight;
                     xp += Math.max(1, Math.round(averageGain));
                 }
             }
 
             for (let boss = 0; boss < (dungeon.boss.count ?? 1); boss++) {
-                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp);
+                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp, dungeonExpLadderScale(dungeon));
             }
 
             levels.push(levelForXp(xp));
@@ -172,21 +173,25 @@ describe('first-clear progression simulation', () => {
         expect(simulateFirstClears().levels[0]).toBeGreaterThan(STARTING_LEVEL);
     });
 
-    it('keeps a typical first-clear lead within three levels of the next dungeon', () => {
+    it("keeps a typical first-clear lead between the next dungeon's recommended level less three and its boss plus three", () => {
+        // Doc 02 §3, as a band since 2026-12-09 (owner, docs/audit/early-xp.md).
+        // The ceiling is the next boss, the dungeon's wall: a team three
+        // levels past it has overrun the dungeon, which is what the main
+        // quest's 0.4 pace guards against. The floor is the next recommended
+        // level, five under the boss, where its first floors stand. Before,
+        // both sides were the recommended level, and the opening's EoS pace
+        // (`BALANCE.openingExpPace`) read as a team running away when it
+        // reaches each boss at about the boss's level.
         const result = simulateFirstClears();
 
         for (let i = 0; i < result.levels.length - 1; i++) {
             const lead = result.levels[i];
-            const nextRecommended = recommendedLevel(i + 2);
-            expect(
-                Math.abs(lead - nextRecommended),
-                JSON.stringify({
-                    dungeon: i + 1,
-                    lead,
-                    nextRecommended,
-                    xpEarned: result.xpPerClear[i],
-                }),
-            ).toBeLessThanOrEqual(3);
+            const next = DUNGEON_REGISTRY[i + 1];
+            const nextBoss = dungeonBossLevel(next);
+            const nextRecommended = dungeonLevel(next.index);
+            const detail = JSON.stringify({ dungeon: i + 1, lead, nextRecommended, nextBoss, xpEarned: result.xpPerClear[i] });
+            expect(lead, detail).toBeLessThanOrEqual(nextBoss + 3);
+            expect(lead, detail).toBeGreaterThanOrEqual(nextRecommended - 3);
         }
     });
 });

@@ -383,7 +383,8 @@ export class RangeResolver {
      *  - `front-1-wide`, `front-area`: the arc's wall tiles, behind the
      *    same corner check the arc's open tiles have.
      *  - `room`: every wall tile touching the room the flood found (the
-     *    bordering ring a room move covers). From a corridor or the rock,
+     *    bordering ring a room move covers; its open tiles, a corridor's
+     *    mouth, are in `getRoomTiles` already). From a corridor or the rock,
      *    the wall tiles touching the walked pocket and within
      *    `HALLWAY_ROOM_REACH`, so a body deeper in the rock, behind the
      *    corridor's face, stays out like the corridor beyond it (#2433).
@@ -434,12 +435,21 @@ export class RangeResolver {
         // The same test `getRoomTiles` makes: no room index means the whole
         // flood is the room. From a hallway the ring is held to the pocket's
         // own 2 tiles.
-        const inHallway = !!getRoomIndex && getRoomIndex(origin) === HALLWAY;
+        const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
+        const inHallway = !!getRoomIndex && originRoom === HALLWAY;
         const inPocket = (pos: GridPosition) =>
             !inHallway || chebyshev(pos, origin) <= RangeResolver.HALLWAY_ROOM_REACH;
+        // From a room, the ring is drawn round the room's own tiles only:
+        // `areaTiles` also holds the open ring (a corridor's mouth), and the
+        // rock beside a mouth is two tiles out of the room, past EoS's
+        // bounds.
+        const core =
+            getRoomIndex && !inHallway
+                ? areaTiles.filter(tile => getRoomIndex(tile) === originRoom)
+                : areaTiles;
         const ring: GridPosition[] = [];
         const seen = new Set<string>();
-        for (const tile of [origin, ...areaTiles]) {
+        for (const tile of [origin, ...core]) {
             for (const offset of ALL_OFFSETS) {
                 const next = { x: tile.x + offset.x, y: tile.y + offset.y };
                 const key = `${next.x},${next.y}`;
@@ -463,6 +473,22 @@ export class RangeResolver {
      */
     private static readonly HALLWAY_ROOM_REACH = 2;
 
+    /**
+     * The open tiles a room-range move covers. Explorers of Sky picks a room
+     * move's bodies with `IsValidTargetEntity` → `IsPositionActuallyInSight`
+     * (pmdsky-debug overlay29; decompiled in pret/pmd-sky
+     * `src/dungeon_range.c`):
+     *
+     *  - from a room, every body inside the room's rectangle grown by one
+     *    tile on every side (`[min - 1, max]` over the room's exclusive max
+     *    corner). So a foe in a corridor's mouth, beside the room, is hit;
+     *  - from a corridor, every body within the floor's visibility range of
+     *    the user (`HALLWAY_ROOM_REACH`), so a foe just inside the room is hit.
+     *
+     * Either way, a body right beside the user is never out of a room move.
+     * Here the room is the flood of the user's room index, so the ring is
+     * the open tiles touching it; its wall tiles are `getRoomWallTiles`'s.
+     */
     private static getRoomTiles(
         origin: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
@@ -473,6 +499,8 @@ export class RangeResolver {
         const inHallway = originRoom === HALLWAY && !!getRoomIndex;
 
         const tiles: GridPosition[] = [];
+        // The room's 1-tile ring, the open part of it: a corridor's mouth.
+        const border: GridPosition[] = [];
         const visited = new Set<string>();
         const queue: { pos: GridPosition; depth: number }[] = [{ pos: origin, depth: 0 }];
         visited.add(`${origin.x},${origin.y}`);
@@ -496,22 +524,41 @@ export class RangeResolver {
                 visited.add(key);
                 if (!isWalkable(next)) continue;
 
-                // In a room: only the tiles with the same room index, so a
-                // move from a room's edge does not run on into the corridor
-                // (EoS checks the room's bounds). In a hallway the depth
-                // bound above is the whole rule, and a room tile inside it
-                // is in reach (EoS: within 2 tiles, whatever the tile).
-                if (getRoomIndex && !inHallway && getRoomIndex(next) !== originRoom) continue;
+                // In a room: the tiles with the same room index, and the
+                // open tiles touching them, which go no further. That is
+                // EoS's room range from a room (`IsPositionActuallyInSight`):
+                // the room's rectangle grown by one tile on every side, so
+                // a body standing in a corridor's mouth, right beside the
+                // room, is hit, and one a step further down the corridor is
+                // not. In a hallway the depth bound above is the whole
+                // rule, and a room tile inside it is in reach (EoS: within
+                // 2 tiles, whatever the tile).
+                if (getRoomIndex && !inHallway && getRoomIndex(next) !== originRoom) {
+                    border.push(next);
+                    continue;
+                }
 
                 queue.push({ pos: next, depth: depth + 1 });
             }
         }
 
-        return tiles;
+        return border.length > 0 ? [...tiles, ...border] : tiles;
     }
 
     /**
      * Check if an entity matches the move's target type relative to the attacker.
+     *
+     * Sides are relative to the USER, as in Explorers of Sky's
+     * `BuildMoveTargetList` (pmdsky-debug `enum move_target`; the target
+     * filter decompiled in vinzmyko/pmd-eos-battle-visuals,
+     * `move_target_resolution.md`): `TARGET_ENEMIES` keeps a body
+     * `GetTreatmentBetweenMonsters` treats as an enemy, and
+     * `TARGET_ALL_EXCEPT_USER` keeps every body but the user. So a wild
+     * Pokémon's Discharge or Blizzard ("Enemies in the room") skips the other
+     * wild Pokémon, and its Earthquake, Magnitude, Explosion or Self-Destruct
+     * ("Enemies and allies in the room", "All Pokémon within a 2-tile range")
+     * hits them as it hits the team (checked 2026-12-09, Discord player
+     * report; `range-resolver.spec.ts` pins both).
      */
     private static matchesTarget(
         attacker: DungeonEntity,

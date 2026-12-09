@@ -104,6 +104,7 @@ import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hi
 import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -517,7 +518,7 @@ export class Home3dViewComponent {
         const room = this.describe(this.room());
         // Editing, where the cursor is and what stands there (#4474 part 3:
         // the Cursor pane's last two lines, the 2D room's description too).
-        if (!this.walk()) return `${room} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), this.documentRef.documentElement.lang)}`;
+        if (!this.walk()) return `${room} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), documentLocale(this.documentRef))}`;
         const position = this.walkPosition();
         return position ? `${room} ${position}` : room;
     });

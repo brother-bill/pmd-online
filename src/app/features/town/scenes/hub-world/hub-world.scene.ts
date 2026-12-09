@@ -78,7 +78,7 @@ import {
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
-import { parkedRunResume } from './parked-resume';
+import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
@@ -4909,6 +4909,9 @@ export class HubWorldScene extends DistrictScene {
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
+        // A dungeon that fails to load treats a follower as the Rest door does
+        // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
+        this.run.markFollowingParty();
         void this.changeScene();
         return null;
     }

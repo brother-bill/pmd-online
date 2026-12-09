@@ -42,7 +42,7 @@ const glastrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:g
 const spectrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:spectrier', key, emotion });
 
 /** The plain gift line on a revisit, as Acts 1 to 3. */
-const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+const REVISIT_REWARD = { key: 'story.keeper.reward.revisit' };
 /** A Keeper's first-scene subtree root, `story.act4.<keeper>.first` (a root, not a line). */
 const firstScene = (keeper: string): string => `story.act4.${keeper}.first`;
 
@@ -217,7 +217,7 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         partner(`${C}.after.2`, 'Crying'),
     ],
     outroChoice: CROSSING_REPLY,
-    reward: { money: 1000, key: `${C}.reward` },
+    reward: { key: `${C}.reward` },
 };
 
 export const CALYREX_REVISIT: KeeperSceneSpec = {
@@ -247,7 +247,7 @@ export const ENAMORUS_FIRST: KeeperSceneSpec = {
     challenge: [k(`${EN}.challenge.1`, 'Joyous')],
     // The untied ribbon (read at the festival, A4-4a): the beat having played.
     outro: [k(`${EN}.outro.1`), narrator(`${EN}.outro.2`)],
-    reward: { money: 1000, key: `${EN}.reward` },
+    reward: { key: `${EN}.reward` },
 };
 
 export const ENAMORUS_REVISIT: KeeperSceneSpec = {
@@ -337,7 +337,7 @@ function loyalOne(
         // Chained again as the room comes back; the snap's first line is the break.
         outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snap],
         outroChoice: loyalMercy(who),
-        reward: { money: 1000, key: `${base}.reward` },
+        reward: { key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.
         // R60: the Partner says what the snap showed, after the mask.
         after: [{ prop: LOYAL_MASK[who] }, narrator(`${base}.mask`), partner(`${base}.after.1`, 'Sad')],
@@ -459,7 +459,7 @@ export const OGERPON_FIRST: KeeperSceneSpec = {
         partner(`${OG}.outro.11`, 'Happy'),
         k(`${OG}.outro.12`, 'Joyous'),
     ],
-    reward: { money: 1000, key: `${OG}.reward` },
+    reward: { key: `${OG}.reward` },
 };
 
 export const OGERPON_REVISIT = revisitOf('ogerpon', 'unseen');
@@ -483,7 +483,7 @@ export const TERAPAGOS_FIRST: KeeperSceneSpec = {
         // R60: what the lamp is for.
         partner(`${TE}.outro.3`, 'Happy'),
     ],
-    reward: { money: 1000, key: `${TE}.reward` },
+    reward: { key: `${TE}.reward` },
 };
 
 export const TERAPAGOS_REVISIT = revisitOf('terapagos', 'calm');
@@ -951,7 +951,7 @@ export const CALYREX_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${CW}.challenge.1`)],
     outro: [k(`${CW}.outro.1`, 'Happy'), k(`${CW}.outro.2`)],
-    reward: { money: 1000, key: `${CW}.reward` },
+    reward: { key: `${CW}.reward` },
     after: [partner(`${CW}.after.1`)],
 };
 export const CALYREX_WILD_REVISIT = wildRevisit('calyrex', 'calm');
@@ -967,7 +967,7 @@ export const ENAMORUS_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${EW}.challenge.1`, 'Joyous')],
     outro: [k(`${EW}.outro.1`)],
-    reward: { money: 1000, key: `${EW}.reward` },
+    reward: { key: `${EW}.reward` },
 };
 export const ENAMORUS_WILD_REVISIT = wildRevisit('enamorus', 'playful');
 
@@ -983,7 +983,7 @@ export const OKIDOGI_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${OW}.challenge.1`, 'Angry')],
     outro: [k(`${OW}.outro.1`)],
-    reward: { money: 1000, key: `${OW}.reward` },
+    reward: { key: `${OW}.reward` },
     after: [partner(`${OW}.after.1`, 'Worried')],
 };
 export const OKIDOGI_WILD_REVISIT = wildRevisit('okidogi', 'loud');
@@ -1000,7 +1000,7 @@ export const MUNKIDORI_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${MW}.challenge.1`, 'Joyous')],
     outro: [k(`${MW}.outro.1`)],
-    reward: { money: 1000, key: `${MW}.reward` },
+    reward: { key: `${MW}.reward` },
 };
 export const MUNKIDORI_WILD_REVISIT = wildRevisit('munkidori', 'swift');
 
@@ -1015,7 +1015,7 @@ export const FEZANDIPITI_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${FW}.challenge.1`, 'Determined')],
     outro: [k(`${FW}.outro.1`, 'Sad')],
-    reward: { money: 1000, key: `${FW}.reward` },
+    reward: { key: `${FW}.reward` },
 };
 export const FEZANDIPITI_WILD_REVISIT = wildRevisit('fezandipiti', 'playful');
 
@@ -1031,7 +1031,7 @@ export const OGERPON_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${GW}.challenge.1`, 'Determined')],
     outro: [k(`${GW}.outro.1`, 'Happy'), k(`${GW}.outro.2`, 'Sad')],
-    reward: { money: 1000, key: `${GW}.reward` },
+    reward: { key: `${GW}.reward` },
 };
 export const OGERPON_WILD_REVISIT = wildRevisit('ogerpon', 'unseen');
 
@@ -1046,7 +1046,7 @@ export const TERAPAGOS_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${TW}.challenge.1`)],
     outro: [k(`${TW}.outro.1`)],
-    reward: { money: 1000, key: `${TW}.reward` },
+    reward: { key: `${TW}.reward` },
 };
 export const TERAPAGOS_WILD_REVISIT = wildRevisit('terapagos', 'calm');
 
@@ -1063,7 +1063,7 @@ export const PECHARUNT_WILD_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${PW}.challenge.1`, 'Joyous')],
     outro: [k(`${PW}.outro.1`, 'Sad'), k(`${PW}.outro.2`, 'Happy')],
-    reward: { money: 1000, key: `${PW}.reward` },
+    reward: { key: `${PW}.reward` },
     after: [partner(`${PW}.after.1`, 'Worried')],
 };
 export const PECHARUNT_WILD_REVISIT = wildRevisit('pecharunt', 'playful');

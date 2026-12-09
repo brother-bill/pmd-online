@@ -8,7 +8,9 @@
  * earns them. The boss is beaten by real `useMove` submissions, checked
  * against the engine's damage log, and is never removed or force-won.
  * `stageEnemy` only puts the living body in front of the leader.
- * The reward delta is read across the outro's one `awardMoney(1000)`. Two
+ * The reward delta is read across the outro's one `awardMoney`, the
+ * Surrounded Sea's share of the boss reward curve (`bossStoryRewardMoney`
+ * of its dungeon level), and the line names that sum. Two
  * screenshots, the gray sea and the healed sea, are attached for review;
  * the graypatch has no alpha census, so this spec does not invent one.
  */
@@ -19,8 +21,12 @@ import { enterBossFloor, HUB_ENTRY_BEATS } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
 import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
 import { ACT1_CAMPAIGN } from '@pmd-app/features/story/lib/campaigns/act1.campaign';
+import { bossRewardLine, bossRewardMoney } from '../helpers/boss-reward';
 
 const COPY = EN.story.act1.lugia;
+/** Lugia's reward: the curve at the Surrounded Sea's dungeon level, and the line that names it. */
+const REWARD = bossRewardMoney('surrounded-sea');
+const REWARD_LINE = bossRewardLine(COPY.reward['1'], 'surrounded-sea');
 // This is finale presentation/combat acceptance. Prior beats are declared
 // fixture preconditions, not earned Act1 progression: every Act 1 beat but
 // Lugia's, and the Guild induction's separate Hub charter onboarding, so its
@@ -338,9 +344,9 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     const beforeReward = await money(page);
     await readLine(page, COPY.aftermath['6'], partner);
     await expect(page.locator('app-story-text-dialog .story-line-sizer'))
-        .toHaveAttribute('data-text', plainStoryText(COPY.reward['1']));
-    expect(await money(page)).toBe(beforeReward + 1000);
-    await readLine(page, COPY.reward['1']);
+        .toHaveAttribute('data-text', plainStoryText(REWARD_LINE));
+    expect(await money(page)).toBe(beforeReward + REWARD);
+    await readLine(page, REWARD_LINE);
     await expect.poll(() => page.evaluate(async () => {
         const record = await (window as unknown as { __pmdTestApi: LugiaApi }).__pmdTestApi.getStoryRecord();
         return { lugia: record?.beats['spine.act1.lugia'], complete: record?.beats['spine.act1.complete'] };

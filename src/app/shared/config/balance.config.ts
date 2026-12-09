@@ -1150,13 +1150,36 @@ export const BALANCE = {
      * (doc 01 "EXP"): EoS's story dungeons climb about two levels each
      * (Beach Cave 1-2, Drenched Bluff 3-5, Mt. Bristle 5-9, Waterfall Cave
      * 9-12, Apple Woods 10-15) and ours climb `dungeonLevelSlope`, 0.95. At
-     * EoS's full pace a first clear of every dungeon ran four to nine levels
-     * over the next one's recommendation by dungeon 20; 0.4 is the largest
-     * share that holds doc 02 §3's ±3 (`progression.spec.ts`). It costs the
-     * opening little: a Lv 5 still levels in about six Tiny Woods kills, where
-     * a Lv 5 in Beach Cave takes eight.
+     * EoS's full pace every first clear ran four to nine levels past the
+     * dungeons that follow by dungeon 20.
+     *
+     * This is the main quest's share. The first dungeons pay more
+     * (`openingExpPace`), and the share a run pays is
+     * `dungeonExpLadderScale` of its dungeon, never this field read bare.
+     * The tutorial, the Pit, raids and story descents pay this.
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
+     * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
+     * `scale`, and the share slides linearly from there to
+     * `eosExpLadderScale` at `mainQuestFromIndex`. Read through
+     * `dungeonExpLadderScale` (dungeon-registry.ts), which a run hands
+     * the engine (`TurnEngine.setExperienceLadderScale`).
+     *
+     * Why: at 0.4 a run from Frosty Forest on was worth 0.4-0.8 of a level,
+     * against 1.1-1.7 in EoS's matching dungeons, so a team that fainted on a
+     * boss came back barely stronger (players on the wiki, 2026-12-09: "faint,
+     * repeat"). At 1.0 a Frosty Forest attempt is worth about 1.6 levels
+     * in the opening sim. By dungeon 10 the pace is the main quest's again,
+     * and `progression.spec.ts` holds a first-clear team within three levels
+     * of each next boss (doc 02 §3).
+     */
+    openingExpPace: {
+        scale: 1,
+        fullThroughIndex: 5,
+        mainQuestFromIndex: 10,
+    },
     /**
      * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS
      * ALONE (owner 2026-12-07): every point of damage it took came from the
@@ -1303,11 +1326,20 @@ export const BALANCE = {
      * 5% of the time solo and 36% as a party of two. The owner (2026-12-07)
      * put it at the team's own Lv 7 and kept its 2.25× HP wall
      * (`openingBossHpScale`): 38% solo, 83% as a party.
+     *
+     * Mt. Blaze's Moltres and Western Cave's Mewtwo are eased the same way
+     * (owner 2026-12-09, docs/audit/early-xp.md): two levels off (Lv 11 → 9,
+     * 12 → 10), half the HP wall and their EoS level kit (`levelKit`). At
+     * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
+     * either from the level it arrives with, and a solo team still cleared
+     * Mt. Blaze 9% of the time from Lv 12.
      * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
         'tiny-woods': 2,
         'frosty-forest': 2,
+        'mt-blaze': 2,
+        'western-cave': 2,
     } as Readonly<Record<string, number>>,
     /**
      * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
@@ -1325,10 +1357,14 @@ export const BALANCE = {
      * 1.67×); the owner (2026-12-06) found that too soft for a legendary and
      * set 0.5: 1.5× solo, 2.25× with a partner, 3× with a third member.
      * Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     * Mt. Blaze's Moltres and Western Cave's Mewtwo took the same 0.5 on
+     * 2026-12-09 (owner; `openingBossLevelEase` has why).
      */
     openingBossHpScale: {
         'frosty-forest': 0.5,
         'mt-thunder': 0.5,
+        'mt-blaze': 0.5,
+        'western-cave': 0.5,
     } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at
@@ -2245,6 +2281,24 @@ export const BALANCE = {
      * Enemies may not use moves above this base power until the given
      * dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
      */
+    /**
+     * A wild Pokémon's move draw (owner 2026-12-09, phase 2 of
+     * docs/audit/wild-move-variance.md; `EnemyAI.eosMoveDraw`). Each move it
+     * can use weighs `enemyMoveAiWeight` and the regular attack weighs
+     * `enemyRegularAttackWeights[n]` for `n` usable moves, in ONE draw.
+     *
+     * The regular attack's row is Explorers of Sky's own
+     * `AI_REGULAR_ATTACK_WEIGHTS` = { 100, 20, 30, 40, 50 } (pret/pmd-sky
+     * `src/dungeon_ai_parameters.c`). EoS gives each MOVE its own weight
+     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is ROM
+     * data this repository does not have, so every move gets one flat 20, the
+     * middle of the 10-30 the Rescue Team AI notes give (the owner's call:
+     * flat until the real weights are sourced, then a measured retune). At
+     * 20, a Pokémon with four moves draws each one 15% of the time and its
+     * regular attack 38%.
+     */
+    enemyMoveAiWeight: 20,
+    enemyRegularAttackWeights: [100, 20, 30, 40, 50] as readonly number[],
     enemyMoveBpCapByDL: [
         { maxDL: 10, bpCap: 40 },
         { maxDL: 25, bpCap: 60 },
@@ -3407,6 +3461,20 @@ export const BALANCE = {
      * 2026-12-04): Tiny Woods 75, DL 12 300, DL 100 2,500.
      */
     clearMoneyPerDL: 25,
+    /**
+     * A boss's story reward (Bidoof's life savings, a Keeper's gift; paid
+     * once per save, `boss-story-reward.ts`) follows the boss's dungeon
+     * level: `bossStoryRewardMoney` is base · DL^exponent, rounded to
+     * `bossStoryRewardRoundTo`. It was a flat 1,000 Poké for every boss, so
+     * Bidoof at DL 3 paid what Mewtwo at DL 7 and the DL 100 guardians did
+     * (owner, Discord feedback 2026-12-09). An exponent under 1 bends the
+     * curve so the early bosses still pay several clears' worth: DL 3 270,
+     * DL 7 580, DL 12 940, DL 25 1,810, DL 50 3,380, DL 75 4,870,
+     * DL 100 6,310 (about 3.5 clears of `clearMoneyPerDL` early, 2.5 late).
+     */
+    bossStoryRewardBase: 100,
+    bossStoryRewardExponent: 0.9,
+    bossStoryRewardRoundTo: 10,
 
     // ─── Buried items (in walls) ───
     /**
@@ -4594,9 +4662,18 @@ export const BALANCE = {
      *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
      *    kept as that route (`TurnEngine.leaderRoute`). A partner further
      *    back than that, or off the route, finds its way by A*.
+     *  - `allyLeashSearchNodes`: the most tiles that A* may expand once
+     *    the usual 200-node search has found nothing
+     *    (`EnemyAI.farPathStep`, #6135). 10,608 is a whole patched floor
+     *    (136 x 78, `tile-config.ts`), as `dungeonClickWalk.maxSearchNodes`,
+     *    so an ally lost a room or two away, after a warp, a knockback or a
+     *    co-op escort's spawn, still gets its step back. Not the enemy AI's
+     *    200-node `findPath`, which runs out in the first room and left it
+     *    to a greedy step into the wall nearest him.
      */
     allyLeashTiles: 4,
     allyLeaderRouteTiles: 32,
+    allyLeashSearchNodes: 10_608,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
