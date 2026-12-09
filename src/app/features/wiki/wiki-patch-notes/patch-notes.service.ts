@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { PATCH_NOTE_LIMITS, PatchNotePageSchema, pmdPatchNotes } from '@singularity/pmd-contracts';
-import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
+import type { PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
+import { WIKI_REQUESTS } from '../../../shared/config/balance.config';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 
 /**
@@ -13,15 +13,13 @@ import { pmdRoute } from '../../../shared/lib/http/pmd-route';
  * file header says why the mirror exists), so a read needs no session, and
  * a 401 renews nothing (`pmdCall` with no `session`). It still goes with the
  * session cookies (`pmdRoute` sends them on every call), and one
- * thing on a note IS per viewer: its vote tally's `mine`. The wiki
- * comments' read rule holds unchanged: a read never throws, and `null` is the
- * one "no answer".
+ * thing on a note IS per viewer: its vote tally's `mine`. A read never
+ * throws, and `null` is the one "no answer".
  *
- * **The first page is kept for the life of the page** (#4263), by the same
- * rule as `listReleases`: an answer is kept, a failure is not. That is what
- * lets the Patch notes tab draw its notes in its FIRST render
- * (`firstPageInHand`) instead of a "Loading…" line, however often a reader
- * flicks between the wiki's two tabs. Two things keep that page honest about
+ * **The first page is kept for the life of the page** (#4263): an answer is
+ * kept, a failure is not. The wiki warms it on mount, so the Patch notes
+ * usually draw in their FIRST render (`firstPageInHand`) instead of a
+ * "Loading…" line. Two things keep that page honest about
  * its votes: a vote's tally is written into it (`recordVotes`), and it is
  * kept for ONE viewer, so signing in, out or into another account reads it
  * again rather than showing the last viewer's `mine`.
@@ -32,7 +30,6 @@ export class PatchNotesService {
     /** `GET /pmd/patch-notes`, through its route definition (`pmdRoute`). */
     private readonly http = inject(HttpClient);
 
-    private releaseList: Promise<PatchNote[] | null> | null = null;
     /** The first page, once one has been answered, and whose view of it it is. */
     private head: { page: PatchNotePage; viewer: Viewer } | null = null;
     /** The first-page read in flight, if any; dropped when it settles. */
@@ -41,12 +38,8 @@ export class PatchNotesService {
     /**
      * One page of notes, newest first. `null` = the server did not answer.
      *
-     * The first page (no cursor) is read once and then answered from memory.
-     * When the release walk below has already read (or is reading) its own
-     * first page, that page IS the first page: the walk asks at the
-     * contract's ceiling, newest first, so its answer is this page's notes
-     * plus more, with a real keyset cursor after them — nothing is asked
-     * twice and no cursor is made up on this side.
+     * The first page (no cursor) is read once and then answered from memory;
+     * a second ask while the first read is out shares it.
      */
     listNotes(cursor: string | null = null): Promise<PatchNotePage | null> {
         if (cursor) return this.readPage(cursor, PATCH_NOTE_LIMITS.pageDefault);
@@ -93,43 +86,6 @@ export class PatchNotesService {
     }
 
     /**
-     * Every release, newest first — what the Comments tab's patch filter
-     * lists. Walks the keyset pages at the contract's ceiling, bounded by
-     * `WIKI_COMMENTS.releaseFilterMaxPages` so a runaway cursor cannot keep
-     * the page fetching forever; past that bound the oldest releases are
-     * simply not offered, and "All" still reaches their comments.
-     *
-     * An answer is kept for the life of the page: the release list changes
-     * when the owner ships, not while a player reads. A failure is not kept,
-     * so the next ask tries again.
-     */
-    listReleases(): Promise<PatchNote[] | null> {
-        this.releaseList ??= this.walkReleases().then(releases => {
-            if (!releases) this.releaseList = null;
-            return releases;
-        });
-        return this.releaseList;
-    }
-
-    private async walkReleases(): Promise<PatchNote[] | null> {
-        const viewer = this.viewer();
-        const releases: PatchNote[] = [];
-        let cursor: string | null = null;
-        for (let pages = 0; pages < WIKI_COMMENTS.releaseFilterMaxPages; pages++) {
-            const read = this.readPage(cursor, PATCH_NOTE_LIMITS.pageMax);
-            // The walk's first page serves `listNotes()` too (see there).
-            if (pages === 0 && !this.firstPageInHand()) void this.headReadFor(viewer, () => read);
-            const page = await read;
-            if (pages === 0 && page) this.keep(page, viewer);
-            if (!page) return pages === 0 ? null : releases;
-            releases.push(...page.items);
-            if (!page.hasMore || !page.nextCursor) break;
-            cursor = page.nextCursor;
-        }
-        return releases;
-    }
-
-    /**
      * The first-page read for `viewer`: the one already in flight for them,
      * or a new one (`start`), kept when it answers and dropped when it
      * settles. A read in flight for another viewer is never shared.
@@ -171,7 +127,7 @@ export class PatchNotesService {
         const result = await pmdRoute(
             pmdPatchNotes.pmdListPatchNotes,
             { query: { limit: String(limit), ...(cursor ? { cursor } : {}) } },
-            { http: this.http, schema: PatchNotePageSchema, timeoutMs: WIKI_COMMENTS.requestTimeoutMs },
+            { http: this.http, schema: PatchNotePageSchema, timeoutMs: WIKI_REQUESTS.requestTimeoutMs },
         );
         return result.ok ? result.data : null;
     }

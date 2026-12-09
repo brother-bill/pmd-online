@@ -1,0 +1,634 @@
+{
+    "exportedAt": "2026-12-09T10:45:59.598Z",
+    "source": "https://pmd-online.com/api/pmd/wiki/comments",
+    "threadCount": 20,
+    "replyCount": 13,
+    "threads": [
+        {
+            "id": "36945b47-4a7e-488e-87aa-859d68448015",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Watchful Delcatty #7103",
+            "authorAvatar": "Delcatty",
+            "body": "Suggestions on next PATCHes\n1) Can we get house appearance customization and more expansion\n2) The guild being changing appearance to ampharos instead of a pelipper (since it makes more sense he's the guild leader) and having a guild game like the PMD Sky game. Like which pokemon it is based on the description or pawprint could be a nice call back\n3) clarification and debugging on the spinda game? I can't take the meat out of the stove until it's burn or even set it on the plate. A patch or clarity on that would be great. I'm pressing E but nothing is happening\n4) The game is a bit difficult with just 2 members, please allow us to rank up in some capacity and get more team slots (max 4 or at least 3 minimum)",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-08T05:09:01.090Z",
+            "editedAt": "2026-12-08T05:41:03.089Z",
+            "gameVersion": "2026.12.06+e51f9dc",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "b5cbad26-2654-48b3-a421-098d32d79ecb",
+                    "topicId": null,
+                    "parentId": "36945b47-4a7e-488e-87aa-859d68448015",
+                    "rootId": "36945b47-4a7e-488e-87aa-859d68448015",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "1) 3D Base building is something that needs a lot of work rn. I don't want to add too much more until I go back and address its uncanniness. Expanded the space in the area is possible though.\n\n2) Yea I'm thinking of moving pelipper's office into that building and just having the guild camp setup elsewhere. Would need to find art for that though\n\n3) Looking into this\n\n4) for now until I get NPC behavior down, I'm limiting it to only 1 NPC partner",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:42:44.026Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "326794ca-b5e0-4372-b750-fafa585ef1a0",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Rosy Glalie #1175",
+            "authorAvatar": "Glalie",
+            "body": "Could we fix escorts to keep following after turning a corner in a tunnel? Every time I have do walk back and sometimes they just go their own ways. Also, is there a way to get more members on the team instead of one teammate? Thanks!",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-07T22:48:51.599Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.06+e51f9dc",
+            "votes": {
+                "up": 1,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "91368510-aa51-4234-b7e7-e89b63cc000c",
+                    "topicId": null,
+                    "parentId": "326794ca-b5e0-4372-b750-fafa585ef1a0",
+                    "rootId": "326794ca-b5e0-4372-b750-fafa585ef1a0",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "for now until I get NPC behavior down, I'm limiting it to only 1 NPC partner",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:38:26.950Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "9caed0f4-ef4a-428b-bff6-1ea43d6f277c",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Fond Houndoom #3874",
+            "authorAvatar": "Houndoom",
+            "body": "I think the wiki needs more information for even basic or specifics things just so it covers all the bases and everyone can find what they're looking for.\n\nA search function would help too. Some things are too vague and not clearly explained like how to purchase friend areas and the like.\n\nA way to rotate in place without having to click on the view tile option and a fast travel for zones in the main hub/town would also make things more convenient.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-07T22:11:13.763Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.06+e51f9dc",
+            "votes": {
+                "up": 1,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "4f64b7a3-c541-4be2-857f-1c47419caf9d",
+                    "topicId": null,
+                    "parentId": "9caed0f4-ef4a-428b-bff6-1ea43d6f277c",
+                    "rootId": "9caed0f4-ef4a-428b-bff6-1ea43d6f277c",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "im going to be getting rid of this comment section and moving things to discord.\n\nfast travel and qol building stuff will be looked at",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:37:35.073Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "7237ae70-15ee-4043-9223-ea5434b12a78",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Ember Dunsparce #5904",
+            "authorAvatar": "Dunsparce",
+            "body": "How come I can't select any gen 5/6 Pokemon for me, but I can for my partner? I get that you can switch to play as your partner Pokemon, but if anything, that just makes the decision to only get 1 gen 5/6 Pokemon between you and your partner that much more confusing.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-04T21:19:42.862Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.04+2589b43",
+            "votes": {
+                "up": 2,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "2b90ee2f-c5da-40dc-ad0a-e289446ebf2a",
+                    "topicId": null,
+                    "parentId": "7237ae70-15ee-4043-9223-ea5434b12a78",
+                    "rootId": "7237ae70-15ee-4043-9223-ea5434b12a78",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "the quiz only lets you pick gen 1-4 starters because those sprites typically come with more animations to fit the game story. Also depending on your starter, you get a different base camp, and I only created the base camps for gen 1-4. there are a few other things that are needed for a \"starter\" and so it just wasn't something I got to. Open to adding them later",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:36:06.724Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "181bf42b-a36c-44bd-93ff-d4819fc80427",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Ember Dunsparce #5904",
+            "authorAvatar": "Dunsparce",
+            "body": "The beginning feels incredibly grind-y. I go into the dungeon, gets as far as I can, faint, then repeat. The fact that you only get 1 normal type attacking move definitely plays a part in that.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-04T21:17:04.788Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.04+2589b43",
+            "votes": {
+                "up": 4,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "a7d9b32c-caeb-43c2-a676-4acfa6f206d4",
+                    "topicId": null,
+                    "parentId": "181bf42b-a36c-44bd-93ff-d4819fc80427",
+                    "rootId": "181bf42b-a36c-44bd-93ff-d4819fc80427",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "early game should be easier now after the patch",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:35:08.333Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "302edb46-835e-480d-8316-e166fa5e99f8",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Keen Dragonair #9556",
+            "authorAvatar": "Dragonair",
+            "body": "I honestly think the boss fight against bidoof in tiny woods needs to be way less hard than it currently is, there is no real way to level up properly without going into tiny woods again > get xp > die by regular enemies > get xp > die > level up > die etc. \nI'm probably missing out on something here that should make it easier but i can't find it",
+            "deleted": false,
+            "replyCount": 2,
+            "createdAt": "2026-12-04T09:33:18.704Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.04+2589b43",
+            "votes": {
+                "up": 2,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "f9ad3b70-b770-40ec-8ae2-98a5beb92198",
+                    "topicId": null,
+                    "parentId": "302edb46-835e-480d-8316-e166fa5e99f8",
+                    "rootId": "302edb46-835e-480d-8316-e166fa5e99f8",
+                    "authorName": "Sincere Donphan #9811",
+                    "authorAvatar": "Donphan",
+                    "body": "Using ranged items helps with the fight a lot. Geo pebbles are pretty common and even though they deal 5 damage the two bidoofs only have like around 25 hp so its good poke. Status is also good, using leer or growl can also make the fight a lot easier too. \nI do agree that leveling up is a bit of a pain though.",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-04T17:11:03.071Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.04+2589b43",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                },
+                {
+                    "id": "3176d8b0-6c45-4b53-9bd4-ce5eae7c5e38",
+                    "topicId": null,
+                    "parentId": "302edb46-835e-480d-8316-e166fa5e99f8",
+                    "rootId": "302edb46-835e-480d-8316-e166fa5e99f8",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "bidoof has been nerfed for now, other changes also eased the early game. xp will be looked at",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:34:20.465Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "605d6aec-9037-4121-8227-954f52b69574",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Summer Jigglypuff #3022",
+            "authorAvatar": "Jigglypuff",
+            "body": "Hello! Was just starting the personality quiz when you pushed the update, did you remove Gen 5 and 6 starters from being selected as the player?",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-03T18:46:11.630Z",
+            "editedAt": "2026-12-03T22:13:25.000Z",
+            "gameVersion": "2026.12.03+5a730f0",
+            "votes": {
+                "up": 2,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "25b70153-7999-4f6d-8e92-f23b174c7407",
+                    "topicId": null,
+                    "parentId": "605d6aec-9037-4121-8227-954f52b69574",
+                    "rootId": "605d6aec-9037-4121-8227-954f52b69574",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "the quiz only lets you pick gen 1-4 starters because those sprites typically come with more animations to fit the game story. Also depending on your starter, you get a different base camp, and I only created the mocks for gen 1-4. You can pick other gens are your partner though, and can swap to use them as your leader if you wish.",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:33:40.181Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "6a67b61b-3786-4610-9a36-385d44c48a05",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Sharp Shroomish #7224",
+            "authorAvatar": "Shroomish",
+            "body": "i want to restart please.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-03T14:25:47.021Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.02+8dbffa2",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "2d137561-1690-40de-ad18-c217c6ba2fe2",
+                    "topicId": null,
+                    "parentId": "6a67b61b-3786-4610-9a36-385d44c48a05",
+                    "rootId": "6a67b61b-3786-4610-9a36-385d44c48a05",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "contract me on discord, im removing this comment section soon",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:32:24.985Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "76c5fabd-d9f5-4985-a597-f6817e3be6fe",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Astral Chikorita #7178",
+            "authorAvatar": "Chikorita",
+            "body": "Can you restart?",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-12-03T12:06:55.020Z",
+            "editedAt": null,
+            "gameVersion": "2026.12.02+8dbffa2",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "14ed9799-34a3-4274-b5b2-92243aa85144",
+                    "topicId": null,
+                    "parentId": "76c5fabd-d9f5-4985-a597-f6817e3be6fe",
+                    "rootId": "76c5fabd-d9f5-4985-a597-f6817e3be6fe",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "contract me on discord, im removing this comment section soon",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-12-09T07:32:21.510Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.12.08+3261e8f",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "2f305eaf-5f14-440c-b89b-0b1fc88179ea",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Sparkling Sceptile #8610",
+            "authorAvatar": "Sceptile",
+            "body": "Fezandipiti's idle animation is not displaying correctly - the frames are slightly misaligned.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-11-13T11:29:43.638Z",
+            "editedAt": null,
+            "gameVersion": "2026.11.13+8ccea3b",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "8bd7b026-45b6-4fd4-b44f-194e64e69849",
+                    "topicId": null,
+                    "parentId": "2f305eaf-5f14-440c-b89b-0b1fc88179ea",
+                    "rootId": "2f305eaf-5f14-440c-b89b-0b1fc88179ea",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "Thanks for reporting this. It should be fixed now. You might need to hard refresh your game (Ctrl+Shift+R) to get these fixes since they involve cached assets. \n\nThis happened a few months ago because I was syncing the game's sprite assets based on a newer version of the sprite collab repository. Some of the image optimizations I was doing didn't update their respective animation files >.<",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-11-14T02:58:19.887Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.11.13+8ccea3b",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "0fc1a1f7-1b0b-435a-b43e-f2d1a8ae92c3",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Sparkling Sceptile #8610",
+            "authorAvatar": "Sceptile",
+            "body": "The Black Lanes dungeon doesn't load up.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-11-07T19:23:45.981Z",
+            "editedAt": null,
+            "gameVersion": "2026.11.06+ba33266",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "00d75fc2-ff2e-4a67-bb9b-bbb84a5e4098",
+                    "topicId": null,
+                    "parentId": "0fc1a1f7-1b0b-435a-b43e-f2d1a8ae92c3",
+                    "rootId": "0fc1a1f7-1b0b-435a-b43e-f2d1a8ae92c3",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "should be fixed now. thank you!",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-11-10T10:02:31.353Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.11.10+6d0e9df",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "a7da2c58-625b-49a1-96bb-38f15cfd6fa9",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Cafe minigame needs a tutorial couldnt figure out how to remove things from the pot/pan after cooking with a controller.",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-25T16:19:21.197Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.25+d2730f2",
+            "votes": {
+                "up": 3,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "6293c6c6-ee11-4ed3-8800-25c884f566a8",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "You can't access some items in inventory if they don't fit on the first page and escape orbs aren't stacking so they take up a lot of space. This made it so I couldn't use my Oran berries and also it stopped my reviver seed from being used upon fainting which lead to a loss of my items including my reviver seed which is dumb.",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-25T16:13:41.448Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.25+d2730f2",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "4dea8204-612a-4952-8ade-3b90c2bd90e7",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Furniture for the cafe is misaligned during the actual game",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-24T16:25:04.063Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.24+59cb063",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "94365d1d-eebb-4d2b-8333-0c6d315437e9",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "No way to deliver seed to pokemon for quests.",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-24T16:16:11.752Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.24+59cb063",
+            "votes": {
+                "up": 1,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "8f54c8c1-de0b-4034-a722-b30851788ae4",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Maybe add little tile things to show aoe for moves.",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-24T16:01:08.714Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.24+59cb063",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "6a999877-6a42-4b79-999a-a6284511a8ed",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Ghimighoul doesn't have a sprite on hidden relic level.",
+            "deleted": false,
+            "replyCount": 1,
+            "createdAt": "2026-09-24T15:54:12.846Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.24+59cb063",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": [
+                {
+                    "id": "5bb39c23-0b71-4814-904b-2f629fcbaf3d",
+                    "topicId": null,
+                    "parentId": "6a999877-6a42-4b79-999a-a6284511a8ed",
+                    "rootId": "6a999877-6a42-4b79-999a-a6284511a8ed",
+                    "authorName": "Watchful Barboach #9836",
+                    "authorAvatar": "Barboach",
+                    "body": "You can check which sprites are implemented: here:\nhttps://sprites.pmdcollab.org/index.html#/\n\nghimighoul doesn't have any art yet besides the portrait:\nhttps://sprites.pmdcollab.org/index.html#/0999?form=0",
+                    "deleted": false,
+                    "replyCount": 0,
+                    "createdAt": "2026-09-24T22:55:08.576Z",
+                    "editedAt": null,
+                    "gameVersion": "2026.09.24+59cb063",
+                    "votes": {
+                        "up": 0,
+                        "down": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": "70687fa0-9537-4b3f-82bc-ac96a1d5c1cf",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Should add info tab for Ho-oh raid with new dungeon menu you can't check the level and also you can misclick and accidentally send your team into a level that's too strong. Also probably don't need to show that there were comments in the wiki that were already deleted.",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-24T15:51:27.633Z",
+            "editedAt": null,
+            "gameVersion": "2026.09.24+59cb063",
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "df54ab93-a623-4200-8a98-bbb318ea3c17",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Whimsical Growlithe #1701",
+            "authorAvatar": "Growlithe",
+            "body": "Good bot",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-23T06:14:22.413Z",
+            "editedAt": null,
+            "gameVersion": null,
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        },
+        {
+            "id": "a1428dc3-e6c7-422b-9c22-3babd89440e9",
+            "topicId": null,
+            "parentId": null,
+            "rootId": null,
+            "authorName": "Watchful Barboach #9836",
+            "authorAvatar": "Barboach",
+            "body": "first",
+            "deleted": false,
+            "replyCount": 0,
+            "createdAt": "2026-09-22T03:52:47.110Z",
+            "editedAt": null,
+            "gameVersion": null,
+            "votes": {
+                "up": 0,
+                "down": 0
+            },
+            "replies": []
+        }
+    ]
+}

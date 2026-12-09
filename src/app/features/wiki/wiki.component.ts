@@ -16,8 +16,6 @@ import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.compo
 import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
 import { WikiSpawnFinderComponent } from './spawn-finder/spawn-finder.component';
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
-import { OnlineUnavailableComponent } from '../../shared/components/online-unavailable/online-unavailable.component';
-import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
 import { DamageCalculatorComponent } from './damage-calculator/damage-calculator.component';
 import { fragmentSectionId } from './damage-calculator/calculator-link';
 
@@ -26,7 +24,6 @@ import { fragmentSectionId } from './damage-calculator/calculator-link';
     imports: [
         DamageCalculatorComponent,
         NgTemplateOutlet,
-        OnlineUnavailableComponent,
         PlantingTimelapseComponent,
         WikiArtComponent,
         WikiDiscussionComponent,
@@ -42,8 +39,6 @@ export class WikiComponent implements OnInit {
     readonly embedded = input(false);
     readonly section = input('');
     private readonly translation = inject(TranslationService);
-    /** False in the community build: no comments or patch notes, only the notice. */
-    protected readonly online = inject(ONLINE_FEATURES);
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;
@@ -128,7 +123,7 @@ export class WikiComponent implements OnInit {
         event.preventDefault();
         const view = this.document.defaultView;
         // Embedded readers keep their enclosing page URL. Standalone links
-        // preserve normal Back/Forward and the discussion's hash-driven tab.
+        // preserve normal Back/Forward.
         if (view && !this.embedded() && this.scrollOwner() === this.element.nativeElement && url.hash !== view.location.hash) {
             const oldURL = view.location.href;
             view.history.pushState(view.history.state, '', url.pathname + url.search + url.hash);

@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { WIKI_VOTE_ERROR_CODES, WikiVoteTallySchema, pmdPatchNotes, pmdWiki } from '@singularity/pmd-contracts';
+import { WIKI_VOTE_ERROR_CODES, WikiVoteTallySchema, pmdPatchNotes } from '@singularity/pmd-contracts';
 import type { WikiVoteErrorCode, WikiVoteTally, WikiVoteValue } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
+import { WIKI_REQUESTS } from '../../../shared/config/balance.config';
 import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import type { PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
@@ -11,14 +11,12 @@ import { isRecord } from '../../../shared/lib/util/is-record';
 import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 
 /**
- * What a vote is ON. The contract has two targets and the same verbs on each
- * (`wiki-votes.ts`'s header), so the transport takes either and the control
- * never knows which it is drawing for: the patch notes wire it in by passing
- * `{ kind: 'patch_note', tag }`.
+ * What a vote is ON: a patch note, by its release tag. The contract also
+ * names a wiki comment as a target, but the wiki's comment section was
+ * retired for the Discord #feedback forum (owner, 2026-12-09), so a patch
+ * note is the one thing left on the page to vote on.
  */
-export type WikiVoteTarget =
-    | { readonly kind: 'comment'; readonly id: string }
-    | { readonly kind: 'patch_note'; readonly tag: string };
+export type WikiVoteTarget = { readonly kind: 'patch_note'; readonly tag: string };
 
 /**
  * Why a vote did not land, in ONE union the control switches on.
@@ -38,9 +36,10 @@ export type WikiVoteWrite =
 /**
  * Every refusal, and the line the player reads for it.
  *
- * A table of LITERAL keys, as `REFUSAL_KEYS` is for comments, so that
- * `validate:story-keys` sees every one of them; a key built from the reason
- * would be invisible to it and ship raw the first time a code was added.
+ * A table of LITERAL keys, so that `validate:story-keys` sees every one of
+ * them; a key built from the reason would be invisible to it and ship raw
+ * the first time a code was added. The contract's `vote_own_comment` has a
+ * row because the union has it, though a patch note has no author to be.
  */
 export const WIKI_VOTE_REFUSAL_KEYS: Readonly<Record<WikiVoteRefusal, string>> = {
     vote_target_not_found: 'story.wiki.votes.error.gone',
@@ -55,7 +54,7 @@ export const WIKI_VOTE_REFUSAL_KEYS: Readonly<Record<WikiVoteRefusal, string>> =
 /**
  * Thumbs up / down on the wiki (#4263, complaint 3), against the contract's
  * `PUT|DELETE …/vote` routes, through their route definitions
- * (`pmdWiki` for a comment, `pmdPatchNotes` for a note) and `pmdCall`, with
+ * (`pmdPatchNotes`) and `pmdCall`, with
  * the session renewed once on a 401.
  *
  * **Server-authoritative.** Both writes answer the target's tally as it
@@ -79,20 +78,15 @@ export class WikiVotesService {
 
     /** Cast a vote, or change it: a second `PUT` replaces the first. */
     cast(target: WikiVoteTarget, value: WikiVoteValue): Promise<WikiVoteWrite> {
-        const body = { value };
         return this.write(
-            target.kind === 'comment'
-                ? pmdRouteSend(this.http, pmdWiki.pmdVoteOnWikiComment, { params: { id: target.id }, body })
-                : pmdRouteSend(this.http, pmdPatchNotes.pmdVoteOnPatchNote, { params: { tag: target.tag }, body }),
+            pmdRouteSend(this.http, pmdPatchNotes.pmdVoteOnPatchNote, { params: { tag: target.tag }, body: { value } }),
         );
     }
 
     /** Take the viewer's vote back. Removing a vote never cast still succeeds. */
     remove(target: WikiVoteTarget): Promise<WikiVoteWrite> {
         return this.write(
-            target.kind === 'comment'
-                ? pmdRouteSend(this.http, pmdWiki.pmdRemoveWikiCommentVote, { params: { id: target.id } })
-                : pmdRouteSend(this.http, pmdPatchNotes.pmdRemovePatchNoteVote, { params: { tag: target.tag } }),
+            pmdRouteSend(this.http, pmdPatchNotes.pmdRemovePatchNoteVote, { params: { tag: target.tag } }),
         );
     }
 
@@ -102,7 +96,7 @@ export class WikiVotesService {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed_out' };
         const result = await pmdCall(send, {
             schema: WikiVoteTallySchema,
-            timeoutMs: WIKI_COMMENTS.requestTimeoutMs,
+            timeoutMs: WIKI_REQUESTS.requestTimeoutMs,
             session: this.auth,
         });
         return result.ok ? { ok: true, tally: result.data } : { ok: false, reason: refusalOf(result) };

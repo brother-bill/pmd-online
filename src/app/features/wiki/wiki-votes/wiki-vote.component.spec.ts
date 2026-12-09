@@ -24,14 +24,14 @@ const transStub = enTranslation();
         <app-wiki-vote
             [target]="target"
             [tally]="tally()"
-            [label]="'Votes on the comment by Riolu'"
+            [label]="'Votes on the patch note Version 1.2'"
             [canVote]="canVote()"
             (tallyChange)="tally.set($event)"
             (announce)="said.set($event)" />
     `,
 })
 class VoteHostComponent {
-    readonly target: WikiVoteTarget = { kind: 'comment', id: 'c1' };
+    readonly target: WikiVoteTarget = { kind: 'patch_note', tag: 'v1.2' };
     readonly tally = signal<WikiVoteTally>({ up: 3, down: 1, mine: null });
     readonly canVote = signal(true);
     readonly said = signal('');
@@ -74,7 +74,7 @@ describe('WikiVoteComponent', () => {
     it('draws two libGameBtn toggles in a named group, each named with its count', async () => {
         const { host, up, down } = await render();
         const group = host.querySelector('[role="group"]')!;
-        expect(group.getAttribute('aria-label')).toBe('Votes on the comment by Riolu');
+        expect(group.getAttribute('aria-label')).toBe('Votes on the patch note Version 1.2');
         expect(group.getAttribute('aria-busy')).toBeNull();
         expect(host.querySelectorAll('button')).toHaveLength(2);
         for (const button of [up(), down()]) {
@@ -95,7 +95,7 @@ describe('WikiVoteComponent', () => {
         const { fixture, votes, up } = await render();
         up().click();
         await settle(fixture);
-        expect(votes.cast).toHaveBeenCalledWith({ kind: 'comment', id: 'c1' }, 'up');
+        expect(votes.cast).toHaveBeenCalledWith({ kind: 'patch_note', tag: 'v1.2' }, 'up');
         expect(votes.remove).not.toHaveBeenCalled();
         expect(up().getAttribute('aria-pressed')).toBe('true');
         expect(filled(up())).toBe('currentColor');
@@ -107,14 +107,14 @@ describe('WikiVoteComponent', () => {
         const { fixture, votes, up, down } = await render(undefined, { up: 4, down: 1, mine: 'up' });
         down().click();
         await settle(fixture);
-        expect(votes.cast).toHaveBeenCalledWith({ kind: 'comment', id: 'c1' }, 'down');
+        expect(votes.cast).toHaveBeenCalledWith({ kind: 'patch_note', tag: 'v1.2' }, 'down');
         expect(down().getAttribute('aria-pressed')).toBe('true');
         expect(up().getAttribute('aria-pressed')).toBe('false');
         expect(fixture.componentInstance.said()).toBe(enText('story.wiki.votes.castDown'));
 
         down().click();
         await settle(fixture);
-        expect(votes.remove).toHaveBeenCalledWith({ kind: 'comment', id: 'c1' });
+        expect(votes.remove).toHaveBeenCalledWith({ kind: 'patch_note', tag: 'v1.2' });
         expect(down().getAttribute('aria-pressed')).toBe('false');
         expect(fixture.componentInstance.said()).toBe(enText('story.wiki.votes.removed'));
     });
@@ -161,7 +161,7 @@ describe('WikiVoteComponent', () => {
         const { host } = await render(undefined, undefined, false);
         expect(host.querySelectorAll('button')).toHaveLength(0);
         const group = host.querySelector('[role="group"]')!;
-        expect(group.getAttribute('aria-label')).toBe('Votes on the comment by Riolu');
+        expect(group.getAttribute('aria-label')).toBe('Votes on the patch note Version 1.2');
         expect(group.textContent).toContain(upName(3));
         expect(group.textContent).toContain(downName(1));
     });
