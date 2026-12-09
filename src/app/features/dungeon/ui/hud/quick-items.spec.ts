@@ -192,11 +192,12 @@ describe('the quick item slots', () => {
 });
 
 describe('the Bag and Menu buttons', () => {
-    it('are buttons named for what they open, the Bag with its item count', () => {
+    it('are buttons named for what they open, the Bag with its key and its item count', () => {
         const view = render([stack(BERRY, 3), stack(SEED, 2)]);
         const bag = view.host.querySelector<HTMLButtonElement>('button.bag')!;
         const menu = view.host.querySelector<HTMLButtonElement>('button.menu')!;
-        expect(bag.getAttribute('aria-label')).toBe(logText('dungeon.hud.items.bag_aria', { count: 5 }));
+        // The bag key's name, I by default (#6105; dungeon-quick-items-bag.spec.ts).
+        expect(bag.getAttribute('aria-label')).toBe(logText('dungeon.hud.items.bag_key_aria', { key: 'I', count: 5 }));
         expect(bag.getAttribute('aria-label')).toContain('5');
         expect(menu.textContent?.trim()).toContain('Menu');
         bag.click();

@@ -809,9 +809,21 @@ in the Controls dialog):
 | Fold log | L | |
 | Fold requests | J | |
 | HUD focus mode | F6 | R3 |
+| Open the bag (#6105, `dhud.bag`) | I | none: Ⓧ then Items, or R3 to Bag |
 
 The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. Every
 on-screen key hint names the bound key and the pad button.
+
+**The bag key (#6105, built 2026-12-09).** I does what the bottom bar's Bag
+button does: the bag, with the main page under it so Back lands where Esc
+would; pressed with the menu open on any page, it closes the menu. With an
+empty bag it opens nothing and says "The bag is empty". It is the ground
+menu's (`DUNGEON_MENU_ACTIONS`), not the overlay's matcher, and is read in the
+capture phase, because the main page's listbox stops printable keys for its
+typeahead. It is never live under a dialog, the move wheel, a cutscene or HUD
+focus mode, nor in a field that takes typed text. It ships with no pad button,
+since every button already has a job on a floor, and a button the player
+binds works. The Bag button names the key: "Bag (I)".
 
 **Touch.** Every toolbar button, move card, item slot, fold chevron and the
 Bag/Menu buttons are ≥ 44×44 CSS px (the deck's floor). A tap on a move card

@@ -5930,7 +5930,7 @@
                     },
                     "menu": {
                         "gamepad": "STARTボタン / Ⓧ",
-                        "keyboard": "Escキー",
+                        "keyboard": "Escキー・バッグは Iキー",
                         "label": "メニュー・道具",
                         "touch": "メニュー / X"
                     },
@@ -9306,6 +9306,7 @@
                 "dungeonMove3": "わざ3を使う",
                 "dungeonMove4": "わざ4を使う",
                 "dungeonMapWalk": "マップの地点まで歩く",
+                "dungeonBag": "バッグをひらく",
                 "bagSort": "バッグを整理する",
                 "audioMute": "すべての音をミュート／ミュート解除"
             },
@@ -18162,7 +18163,9 @@
             "items": {
                 "aria": "クイックどうぐ",
                 "bag": "バッグ",
+                "bag_key": "バッグ（{{key}}）",
                 "bag_aria": "バッグ、どうぐ {{count}}こ",
+                "bag_key_aria": "バッグ（{{key}}）、どうぐ {{count}}こ",
                 "bag_empty": "バッグは からっぽ",
                 "bag_empty_aria": "バッグ、からっぽ",
                 "menu": "メニュー",

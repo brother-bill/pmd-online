@@ -1415,7 +1415,7 @@ describe('Settings tabs', () => {
             ['Talk / Interact', 'E or Space, or click the prompt'],
             ['Walk on the map', 'Click a spot, or Shift+M → arrows → Enter'],
             ['Quick moves', 'Hold Q → direction'],
-            ['Menu / Items', 'Esc'],
+            ['Menu / Items', 'Esc · I for the bag'],
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
             ['Message history', 'T'],

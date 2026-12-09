@@ -5930,7 +5930,7 @@
                     },
                     "menu": {
                         "gamepad": "START / Ⓧ",
-                        "keyboard": "Esc",
+                        "keyboard": "Esc · I para la bolsa",
                         "label": "Menú / Objetos",
                         "touch": "Menú / X"
                     },
@@ -9306,6 +9306,7 @@
                 "dungeonMove3": "Usar movimiento 3",
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
+                "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido"
             },
@@ -18162,7 +18163,9 @@
             "items": {
                 "aria": "Objetos rápidos",
                 "bag": "Bolsa",
+                "bag_key": "Bolsa ({{key}})",
                 "bag_aria": "Bolsa, {{count}} objetos",
+                "bag_key_aria": "Bolsa ({{key}}), {{count}} objetos",
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",

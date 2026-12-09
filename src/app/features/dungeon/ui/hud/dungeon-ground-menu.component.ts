@@ -84,7 +84,12 @@ import {
 import { describeMove } from '../../../../shared/lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import { BAG_ACTIONS, DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import {
+    BAG_ACTIONS,
+    DIALOG_PAGE_ACTIONS,
+    DUNGEON_MENU_ACTIONS,
+    INPUT_ACTIONS,
+} from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
@@ -176,6 +181,8 @@ const PAD_ACTIONS = {
     BACK: 'dungeonGroundMenuBack',
     /** The Items page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
     SORT: 'dungeonGroundMenuSort',
+    /** The bag key (`dhud.bag`, #6105): the bound buttons, none by default. */
+    BAG: 'dungeonGroundMenuBag',
 } as const;
 
 /** A row of the party-member submenu (`memberActions`). */
@@ -1178,6 +1185,12 @@ export class DungeonGroundMenuComponent {
 
         this.registerPadActions();
 
+        // The bag key is read in the CAPTURE phase: the main page's listbox
+        // takes every printable key as typeahead and stops it there, so a
+        // document listener never hears an I pressed on one of its rows.
+        this.doc.addEventListener('keydown', this.onBagKeyCapture, true);
+        this.destroyRef.onDestroy(() => this.doc.removeEventListener('keydown', this.onBagKeyCapture, true));
+
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1189,6 +1202,10 @@ export class DungeonGroundMenuComponent {
                 if (this.store.moveWheelOpen()) return;
                 // HUD focus mode: the pad walks the HUD (A, B, the d-pad)
                 if (this.store.hudFocusActive()) return;
+                if (event.action === PAD_ACTIONS.BAG) {
+                    this.pressBagKey();
+                    return;
+                }
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -1295,6 +1312,11 @@ export class DungeonGroundMenuComponent {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
             untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
         });
+        // So are the bag key's: none by default, a bound one works at once
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG);
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons: [...buttons] } }));
+        });
     }
 
     /** The pad is ours: the menu is open and nothing is stacked over it. */
@@ -1388,6 +1410,43 @@ export class DungeonGroundMenuComponent {
         this.toggleMenu();
         if (this.menuState() !== 'closed') this.holdPadConfirmThisPress();
         if (page === 'items' && this.menuState() === 'main') this.openItems();
+    }
+
+    /**
+     * The bag key (`dhud.bag`, I by default, #6105): the bottom bar's Bag
+     * button from the keyboard or a bound pad button. With the menu shut it
+     * opens the bag with the main page under it, so Back lands where Escape
+     * would have; with the menu open on any page it closes it. An empty bag
+     * opens nothing, as the disabled button does, and says so. Never while a
+     * dialog, the move wheel, a cutscene or HUD focus mode owns input.
+     */
+    /**
+     * The bag key from the keyboard, from the binding the Bag button names
+     * (`onGlobalKeydown`'s gates, before any list sees it). Never off a
+     * field taking typed text: an i typed in chat stays an i. With the menu
+     * open, the press is the menu's alone: it stops here, so the list under
+     * it does not also run a search on it. With the menu shut it goes on to
+     * whoever else listens, as every floor key does.
+     */
+    private readonly onBagKeyCapture = (event: KeyboardEvent): void => {
+        if (event.repeat || acceptsTypedText(event.target)) return;
+        if (this.bindings.actionFor(event, DUNGEON_MENU_ACTIONS) !== INPUT_ACTIONS.DUNGEON_BAG) return;
+        if (this.dialogService.hasOpenDialogs() || this.store.hudFocusActive()) return;
+        if (this.store.moveWheelOpen() || this.store.cutsceneActive()) return;
+        const wasOpen = this.menuState() !== 'closed';
+        event.preventDefault();
+        if (wasOpen) event.stopPropagation();
+        this.pressBagKey();
+    };
+
+    pressBagKey(): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (this.store.hudFocusActive() || this.store.cutsceneActive()) return;
+        if (this.menuState() === 'closed' && this.store.inventory().length === 0) {
+            this.announcer.announce(this.t('dungeon.hud.items.bag_empty'));
+            return;
+        }
+        this.openFromHud('items');
     }
 
     /**

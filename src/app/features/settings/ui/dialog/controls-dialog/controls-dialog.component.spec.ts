@@ -15,6 +15,7 @@ import {
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
     DUNGEON_ACTIONS,
+    DUNGEON_MENU_ACTIONS,
     findBindingConflict,
 } from '../../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
@@ -277,6 +278,8 @@ describe('ControlsDialogComponent', () => {
                 "Move between the HUD's panels",
                 'Talk to who the prompt names',
                 'Walk to a spot on the map',
+                // The ground menu's key, live beside the HUD's (#6105).
+                'Open the bag',
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
             // (The section's first line is its pointer intro, #4540.)
@@ -292,11 +295,14 @@ describe('ControlsDialogComponent', () => {
             const focus = h.row("Move between the HUD's panels").textContent ?? '';
             expect(focus).toContain('Keyboard: F6');
             expect(focus).toContain('Controller: Right stick press (R3)');
+            const bag = h.row('Open the bag').textContent ?? '';
+            expect(bag).toContain('Keyboard: I');
+            expect(bag).toContain('Controller: none');
             expect(h.change('Use move 1').getAttribute('aria-label')).toBe('Change Use move 1');
         });
 
         it('ships with no route shared inside the dungeon, Sprint and the report shortcut included', () => {
-            for (const action of DUNGEON_ACTIONS) {
+            for (const action of [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS]) {
                 const { keys, buttons } = DEFAULT_INPUT_BINDINGS[action];
                 for (const key of keys) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key }), `${action} ${key}`).toBeNull();
                 for (const button of buttons) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button }), `${action} ${button}`).toBeNull();

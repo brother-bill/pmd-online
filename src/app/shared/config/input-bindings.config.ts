@@ -209,6 +209,12 @@ export const INPUT_ACTIONS = {
      * arrows or the d-pad move the cursor, Enter, Space or Ⓐ walks there.
      */
     DUNGEON_MAP_WALK: 'dhud.map-walk',
+    /**
+     * Open the ground menu straight on the bag, as the bottom bar's Bag
+     * button does (#6105); again, from any page, closes the menu. Read by
+     * the ground menu, not by the HUD overlay's matcher.
+     */
+    DUNGEON_BAG: 'dhud.bag',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -434,6 +440,14 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // which nothing reads on a floor (R3 is HUD focus mode, its twin): the
     // pad's one press to the map's cursor, where the d-pad moves it.
     [INPUT_ACTIONS.DUNGEON_MAP_WALK]: { keys: ['shift+m'], buttons: [LibGamepadButton.L3] },
+    // I for "items", free on a floor and everywhere. No pad button: every
+    // button already has a job on a floor (Ⓐ attacks, Ⓑ runs, Ⓧ and START
+    // are the menu, Ⓨ aims, LT/RT the move wheel, LB the emote ring, RB
+    // Quick Chat, SELECT chat and the report, L3/R3 the map cursor and HUD
+    // focus mode), and a pad is already two presses from the bag: Ⓧ then
+    // Items, or R3 to the bar's Bag button. A pad can still bind one here,
+    // and a bound button works.
+    [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i'], buttons: [] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -568,6 +582,13 @@ export const DUNGEON_VIEW_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DUNGEON_MAP_WALK,
 ];
 
+/**
+ * The dungeon's ground-menu keys: live on a floor beside the HUD's, but
+ * read by `DungeonGroundMenuComponent`, never the overlay's matcher, so they
+ * stay out of `DUNGEON_ACTIONS`.
+ */
+export const DUNGEON_MENU_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.DUNGEON_BAG];
+
 /** Every dungeon HUD action, in the order its keyboard matcher resolves them. */
 export const DUNGEON_ACTIONS: readonly InputAction[] = [
     ...DUNGEON_MOVE_ACTIONS,
@@ -676,7 +697,8 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // checked against them (doc 69 §6.2); the dialog lists it under Walking.
     // After the town surfaces, so a refusal there still names the town's own
     // action first.
-    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...WALK_ACTIONS] },
+    // The bag key is the ground menu's, live beside the HUD keys on a floor.
+    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS, ...WALK_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 

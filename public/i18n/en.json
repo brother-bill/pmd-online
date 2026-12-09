@@ -7762,7 +7762,7 @@
                     },
                     "menu": {
                         "label": "Menu / Items",
-                        "keyboard": "Esc",
+                        "keyboard": "Esc · I for the bag",
                         "gamepad": "START / Ⓧ",
                         "touch": "Menu / X"
                     },
@@ -11076,6 +11076,7 @@
                 "campHudFocus": "3D camp: go to the on-screen buttons",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
+                "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound"
             },
@@ -18618,8 +18619,10 @@
                 "aria": "Quick items",
                 "slot_aria": "{{item}}, {{count}}, {{key}}",
                 "bag": "Bag",
+                "bag_key": "Bag ({{key}})",
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
+                "bag_key_aria": "Bag ({{key}}), {{count}} items",
                 "bag_empty": "The bag is empty",
                 "bag_empty_aria": "Bag, empty",
                 "aria_paged": "Quick items, page {{page}} of {{total}}",

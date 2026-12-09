@@ -151,8 +151,8 @@ import {
                 variant="secondary"
                 class="sys bag"
                 [disabled]="bagEmpty()"
-                [attr.aria-label]="t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() })"
-                [title]="bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag')"
+                [attr.aria-label]="bagLabel()"
+                [title]="bagTitle()"
                 (mousedown)="$event.preventDefault()"
                 (click)="pressBag()">
                 <app-hud-icon class="glyph" name="bag" />
@@ -453,6 +453,33 @@ export class DungeonQuickItemsComponent {
 
     /** Nothing in the bag: Bag is disabled rather than opening the main menu. */
     readonly bagEmpty = computed(() => this.store.inventory().length === 0);
+
+    /** The bag key's name ("I", `dhud.bag`), or '' when the player unbound it. */
+    private bagKeyName(): string {
+        const token = this.bindings.keysFor(INPUT_ACTIONS.DUNGEON_BAG)[0];
+        return token ? keyName(token, (k, params) => this.t(k, params)) : '';
+    }
+
+    /**
+     * "Bag (I), 12 items": the Bag button's accessible name, with the key
+     * that presses it (doc 69 §6.2). Empty, it is "Bag, empty" alone: the
+     * key opens nothing then either.
+     */
+    protected bagLabel(): string {
+        const count = this.bagCount();
+        if (this.bagEmpty()) return this.t('dungeon.hud.items.bag_empty_aria', { count });
+        const key = this.bagKeyName();
+        return key
+            ? this.t('dungeon.hud.items.bag_key_aria', { key, count })
+            : this.t('dungeon.hud.items.bag_aria', { count });
+    }
+
+    /** "Bag (I)" as the button's tooltip, or "The bag is empty". */
+    protected bagTitle(): string {
+        if (this.bagEmpty()) return this.t('dungeon.hud.items.bag_empty');
+        const key = this.bagKeyName();
+        return key ? this.t('dungeon.hud.items.bag_key', { key }) : this.t('dungeon.hud.items.bag');
+    }
 
     /** Bag, unless it is empty (the button is disabled then; a key cannot get round it). */
     pressBag(): void {

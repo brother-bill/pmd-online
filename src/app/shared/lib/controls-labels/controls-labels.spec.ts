@@ -1,8 +1,14 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { enInstant } from '../../../../testing/en-pack';
 import { PAD_FAMILIES } from '../../../core/services/input/pad-glyphs';
-import { PAD_STICK } from '../../config/input-bindings.config';
-import { BINDABLE_PAD_BUTTONS, GROUP_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
+import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
+import {
+    ACTION_LABEL_KEYS,
+    BINDABLE_PAD_BUTTONS,
+    GROUP_INTRO_KEYS,
+    padButtonName,
+    padNamesJoined,
+} from './controls-labels';
 
 const B = LibGamepadButton;
 const t = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
@@ -75,6 +81,11 @@ describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
         expect(line).toMatch(/Space/);
         expect(line).toMatch(/Ⓐ/);
         expect(line).toMatch(/HP is full/);
+    });
+
+    it('names the bag key in words (#6105)', () => {
+        expect(ACTION_LABEL_KEYS[INPUT_ACTIONS.DUNGEON_BAG]).toBe('story.controls.action.dungeonBag');
+        expect(t(ACTION_LABEL_KEYS[INPUT_ACTIONS.DUNGEON_BAG])).toBe('Open the bag');
     });
 
     it('every intro key has an English line', () => {
