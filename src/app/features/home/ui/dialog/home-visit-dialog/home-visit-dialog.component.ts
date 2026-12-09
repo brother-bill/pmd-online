@@ -41,6 +41,8 @@ import { HOME_TIERS, clampHomeTier } from '../../../../../shared/config/home.con
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
+import { PlayerBadgesComponent } from '../../../../../shared/components/player-badges/player-badges.component';
+import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import type { FriendsOutcome } from '../../../../multiplayer/services/friends.service';
@@ -49,6 +51,8 @@ import { FriendActionComponent, friendCardName } from '../../../../multiplayer/u
 import { FriendPlotsService } from '../../../services/friend-plots.service';
 import type { MyDeed } from '../../../services/friend-plots.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
  * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
@@ -102,9 +106,23 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * Row height is uniform WITHIN a tab, which is all a measured window needs:
  * directory rows are two lines, model rows are three (the authored
- * neighbours carry a blurb). `blurb` is `string | null` rather than an
- * optional, so a model entry whose blurb key is missing still renders the
- * line and cannot make one row shorter than its neighbours.
+ * neighbours carry a blurb), and Friends rows are three (the player's
+ * pseudonym) beside their leader's portrait. `blurb` is `string | null`
+ * rather than an optional, so a model entry whose blurb key is missing
+ * still renders the line and cannot make one row shorter than its
+ * neighbours.
+ *
+ * ## Telling two Glaceon apart (#6113)
+ *
+ * Two players with the same leader read the same on a detail line, so every
+ * Friends-tab row puts the account's pseudonym (`PlayerCard.alias`, the name
+ * Zosma draws over a stranger's ghost) on its third line and the leader's
+ * portrait at its start. A teamless card already shows the alias as its
+ * name (`friendCardName`), so its third line is left empty rather than
+ * repeating it. The portrait is decorative: the species is still named in
+ * words on the detail line, and the slot keeps its size, empty, for a save
+ * with no leader or a species with no art, so the rows keep one stride. The
+ * Directory and Model homes tabs have no portrait slot at all.
  */
 
 type VisitTab = 'directory' | 'friends' | 'model';
@@ -147,6 +165,8 @@ interface VisitRow {
     card: Readonly<PlayerCard> | null;
     /** Resolved once per row — the card is the only rank marker it has. */
     badge: RankBadgeView | null;
+    /** The account's badges (#6137), off its card: none for a row with no card. */
+    badges: readonly PlayerBadgeView[];
     teamName: string;
     detail: string;
     /**
@@ -155,6 +175,13 @@ interface VisitRow {
      * measured window divides by ONE stride.
      */
     blurb: string | null;
+    /**
+     * The leader whose portrait opens the card. Only the Friends tab's rows
+     * set it, and only they render the slot: `undefined` is no slot (the
+     * Directory and Model homes tabs), `null` is the slot left empty (a save
+     * with no party leader).
+     */
+    portraitSpecies?: string | null;
     /** Null for a request row: there is no home to walk into yet. */
     target: VisitTarget | null;
 }
@@ -170,6 +197,7 @@ interface VisitRow {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         RankBadgeComponent,
+        PlayerBadgesComponent,
         AutoScrollOverflowDirective,
         FriendActionComponent,
     ],
@@ -226,10 +254,24 @@ interface VisitRow {
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (pointerenter)="hoverRow($event, list, slot.index)"
                                 (focus)="list.pointTo(slot.index)"
+                                [class.has-portrait]="row.portraitSpecies !== undefined"
                                 (click)="activate(row)">
+                                <!-- Friends rows only: the leader's face, decorative
+                                     (the detail line names the species). The slot
+                                     keeps its size empty, so every row is one stride. -->
+                                @if (row.portraitSpecies !== undefined) {
+                                <span class="card-portrait" aria-hidden="true">
+                                    @if (portraitUrl(row.portraitSpecies); as url) {
+                                    <img [src]="url" alt="" />
+                                    }
+                                </span>
+                                }
                                 <span class="card-name" appAutoScrollLine>
                                     <app-rank-badge [rank]="row.badge" />
                                     {{ row.teamName }}
+                                    <!-- Words inside the card's one button; what
+                                         each means is in the actions below. -->
+                                    <app-player-badges inline [badges]="row.badges" />
                                 </span>
                                 <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
                                 <!-- Rendered whenever the TAB has blurbs, even
@@ -271,6 +313,7 @@ interface VisitRow {
                     } @else {
                     <app-friend-action [card]="row.card" (outcome)="announce($event)" />
                     }
+                    <app-player-badges class="row-badges" [badges]="row.badges" />
                 </div>
                 }
 
@@ -378,6 +421,7 @@ interface VisitRow {
                 <div class="visited">
                     <span class="visited-name">{{ t('story.home.visit.friends.visiting', { team: ownerName(owner) }) }}</span>
                     <app-friend-action [card]="owner" (outcome)="announce($event)" />
+                    <app-player-badges class="row-badges" [badges]="visitedBadges()" />
                 </div>
                 }
                 }
@@ -466,7 +510,10 @@ interface VisitRow {
 
                Uniform WITHIN a tab is all the measurement needs, and that is
                what a blurb of "string or null" buys: every row on a tab has
-               the third line or none of them does. */
+               the third line or none of them does. A Friends row is the
+               three-line card with its portrait beside the lines, and the
+               portrait (32) is shorter than the lines (34), so it adds
+               nothing to the stride. */
             .card {
                 display: flex;
                 flex-direction: column;
@@ -477,6 +524,54 @@ interface VisitRow {
                 min-height: calc(37px * var(--ui-font-scale, 1));
                 text-align: left;
                 padding: 6px 8px;
+            }
+
+            /* A Friends row: the portrait in the first column, spanning the
+               three lines in the second. minmax(0, 1fr) lets a long line
+               overflow for appAutoScrollLine to pan instead of widening the
+               card. */
+            .card.has-portrait {
+                display: grid;
+                grid-template-columns: 32px minmax(0, 1fr);
+                align-items: center;
+                column-gap: 6px;
+                row-gap: 1px;
+            }
+
+            .card.has-portrait .card-name {
+                grid-area: 1 / 2;
+            }
+
+            .card.has-portrait .card-detail {
+                grid-area: 2 / 2;
+            }
+
+            .card.has-portrait .card-blurb {
+                grid-area: 3 / 2;
+            }
+
+            /* Real px: this is a CDK pane, zoomed as a whole. 32px stays under
+               the three lines beside it (34px), so the row is no taller. */
+            .card-portrait {
+                grid-column: 1;
+                grid-row: 1 / span 3;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                width: 32px;
+                height: 32px;
+                line-height: 1;
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(0, 0, 0, 0.25);
+                overflow: hidden;
+            }
+
+            .card-portrait img {
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
             }
 
             /* One line each: a wrapped line is a taller row, and one taller
@@ -582,6 +677,11 @@ interface VisitRow {
                 margin-top: 4px;
             }
 
+            /* The selected account's badges, each with its info button (#6137). */
+            .row-badges {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+            }
+
             .visited-name,
             .reason {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -666,6 +766,8 @@ export class HomeVisitDialogComponent {
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly crashReports = inject(CrashReportService);
     private readonly visitRequests = inject(HomeVisitRequestService);
+    /** The Friends rows' leader portraits, one lookup per species. */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     /** The menu's Friends list rather than the road sign (`HomeVisitFace`). */
     protected readonly friendsFace = (inject(HOME_VISIT_FACE, { optional: true }) ?? 'sign') === 'friends';
@@ -767,7 +869,8 @@ export class HomeVisitDialogComponent {
     /**
      * Requests waiting on me first (they need an answer), then friends,
      * then requests waiting on them. One list, one row height: every friends
-     * row is two lines, and its detail line says which of the three it is.
+     * row is three lines beside a portrait, and its detail line says which
+     * of the three it is.
      */
     private readonly friendRows = computed<VisitRow[]>(() => {
         if (this.friendsView() !== 'ready') return [];
@@ -795,6 +898,7 @@ export class HomeVisitDialogComponent {
                 kind: 'visit' as const,
                 card: null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
+                badges: [],
                 teamName: this.entryTeamName(entry),
                 detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
@@ -811,6 +915,7 @@ export class HomeVisitDialogComponent {
                 // A live peer is a party presence, not an account: no card.
                 card: null,
                 badge: peer.badge,
+                badges: [],
                 teamName: peer.teamName,
                 detail: `${this.speciesLabel(peer.leaderSpecies)} · ${this.t('story.home.visit.live')}`,
                 blurb: null,
@@ -821,6 +926,7 @@ export class HomeVisitDialogComponent {
                 kind: 'visit' as const,
                 card: entry.owner ?? null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
+                badges: this.badgesOf(entry.owner),
                 teamName: entry.teamName,
                 detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 blurb: null,
@@ -849,6 +955,9 @@ export class HomeVisitDialogComponent {
         const owner = visit?.kind === 'async' ? visit.owner : undefined;
         return owner && owner.userId !== this.auth.user()?.id ? owner : null;
     });
+
+    /** That owner's badges, held in a computed so the binding is one array a visit. */
+    protected readonly visitedBadges = computed(() => this.badgesOf(this.visitedOwner()));
 
     protected readonly listLabel = computed(() =>
         this.t(
@@ -917,6 +1026,18 @@ export class HomeVisitDialogComponent {
             untracked(() => void this.loadFriends(false));
             if (this.signedIn()) untracked(() => void this.plots.refreshDeeds());
         });
+        // The Friends rows' leader portraits. The effect dies with the
+        // dialog, so nothing asks after it is closed; `load` never throws (a
+        // failed lookup is no portrait) and asks each species once.
+        effect(() => {
+            const species = [...new Set(this.friendRows().flatMap(row => (row.portraitSpecies ? [row.portraitSpecies] : [])))];
+            if (species.length > 0) untracked(() => void this.art.load(species.map(name => ({ species: name }))));
+        });
+    }
+
+    /** A Friends row's portrait, or null for no leader and while (or when) there is no art. */
+    protected portraitUrl(species: string | null | undefined): string | null {
+        return species ? this.art.url(species) : null;
     }
 
     private async refresh(): Promise<void> {
@@ -1049,9 +1170,11 @@ export class HomeVisitDialogComponent {
             kind: 'visit',
             card: friend,
             badge: rankBadgeView(friend.rankTier),
+            badges: this.badgesOf(friend),
             teamName,
             detail: `${this.leaderName(friend)} · ${this.t('story.home.visit.friends.friend')}`,
-            blurb: null,
+            blurb: this.aliasLine(friend),
+            portraitSpecies: friend.leaderSpecies,
             target: { kind: 'async', userId: String(friend.userId), teamName },
         };
     }
@@ -1063,13 +1186,24 @@ export class HomeVisitDialogComponent {
             kind,
             card,
             badge: rankBadgeView(card.rankTier),
+            badges: this.badgesOf(card),
             teamName: friendCardName(card),
             detail: `${this.leaderName(card)} · ${this.t(
                 kind === 'incoming' ? 'story.home.visit.friends.incoming' : 'story.home.visit.friends.outgoing',
             )}`,
-            blurb: null,
+            blurb: this.aliasLine(card),
+            portraitSpecies: card.leaderSpecies,
             target: null,
         };
+    }
+
+    /**
+     * A Friends row's third line: the pseudonym, which tells two teams with
+     * the same leader apart. Empty when the name line already IS the alias
+     * (no team name, `friendCardName`), rather than saying it twice.
+     */
+    private aliasLine(card: Pick<PlayerCard, 'teamName' | 'alias'>): string {
+        return card.teamName ? card.alias : '';
     }
 
     /** A save with no party leader still names something — never "null". */
@@ -1080,6 +1214,11 @@ export class HomeVisitDialogComponent {
 
     private leaderName(card: Pick<PlayerCard, 'leaderSpecies'>): string {
         return card.leaderSpecies ?? this.t('story.home.visit.friends.no-leader');
+    }
+
+    /** An account's badges (#6137): the ids this build knows, off its card. */
+    protected badgesOf(card: Readonly<PlayerCard> | null | undefined): readonly PlayerBadgeView[] {
+        return playerBadgesOf(cardBadges(card));
     }
 
     protected ownerName(card: Readonly<PlayerCard>): string {

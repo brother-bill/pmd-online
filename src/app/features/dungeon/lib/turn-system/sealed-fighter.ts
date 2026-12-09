@@ -1,5 +1,10 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { megaEligibility, megaFormeByName } from '../../../../shared/lib/pokemon-data';
+import {
+    entryFormeSpecies,
+    isBattleFormeOf,
+    megaEligibility,
+    megaFormeByName,
+} from '../../../../shared/lib/pokemon-data';
 import type { SealDeclaration } from '../../../multiplayer/lib/dojo-seal';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import type { EntityStats } from './entity-types';
@@ -17,7 +22,9 @@ import { RemotePeerEntity, type PeerMirrorPresence } from './remote-peer-entity'
  *
  * - species is the declared species, whatever presence or a sheet names;
  * - the forme is base, or the one mega the declared held stone (or, for
- *   Rayquaza, a declared move) reaches, never one it does not;
+ *   Rayquaza, a declared move) reaches, or the forme a declared move
+ *   switches the declared species into (Meloetta's Pirouette, by Relic
+ *   Song), never one it does not;
  * - level is `min(attested level, cap)`, the cap being the ruleset's level
  *   sync (and any run cap) the scene passes in;
  * - moves are a subset of the declared four, in the order sent;
@@ -44,13 +51,30 @@ export function sealedLevel(decl: SealDeclaration, cap?: number): number {
 
 /**
  * The forme a sealed fighter may wear: `claimed` if the declaration can
- * reach it (`megaEligibility` over the declared species, held item and
- * moves), otherwise base (`''`).
+ * reach it, otherwise base (`''`). A Mega's suffix ('Mega-Y') is reached
+ * through `megaEligibility` over the declared species, held item and moves;
+ * a move's forme species ('Meloetta-Pirouette') when the declared species
+ * has it and the declared moves hold the move that switches it
+ * (`entryFormeSpecies`: Relic Song), returned in the table's spelling.
  */
 export function sealedForme(decl: SealDeclaration, claimed: string | undefined): string {
     if (!claimed) return '';
     const reachable = megaEligibility(decl.species, decl.mirror.heldItem, decl.mirror.moves);
-    return reachable?.forme === claimed ? claimed : '';
+    if (reachable?.forme === claimed) return claimed;
+    const moveForme = entryFormeSpecies({ species: decl.species, moves: decl.mirror.moves, forme: claimed });
+    return moveForme !== decl.species ? moveForme : '';
+}
+
+/** `sealedForme` for a field that carries only a Mega's suffix (presence `mega`, `megaForme`). */
+function sealedMega(decl: SealDeclaration, claimed: string | undefined): string {
+    const forme = sealedForme(decl, claimed);
+    return forme && megaFormeByName(decl.species, forme) ? forme : '';
+}
+
+/** `sealedForme` for a field that carries only a move's forme (presence `fm`, `formeSpecies`). */
+function sealedMoveForme(decl: SealDeclaration, claimed: string | undefined): string {
+    const forme = sealedForme(decl, claimed);
+    return forme && isBattleFormeOf(decl.species, forme) ? forme : '';
 }
 
 /** Each flat bonus's ceiling: the declared vitamins plus the declared held item's. */
@@ -66,7 +90,8 @@ export function sealedBonusCeiling(decl: SealDeclaration): Record<FlatBonusKey, 
 }
 
 /**
- * The declared body at its sealed level, in `forme`: the roster build every
+ * The declared body at its sealed level, in `forme` (a Mega's suffix or a
+ * move's forme species, as `sealedForme` returns it): the roster build every
  * entrant gets (`createRosterStats`, vitamins included) plus the declared
  * held item's bonuses, which is how the scene builds its own leader. A
  * capped copy banks no XP (`entrantFromSyncRow`).
@@ -74,6 +99,7 @@ export function sealedBonusCeiling(decl: SealDeclaration): Record<FlatBonusKey, 
 export function sealedStats(decl: SealDeclaration, cap?: number, forme = ''): EntityStats {
     const level = sealedLevel(decl, cap);
     const mega = forme ? megaFormeByName(decl.species, forme) : undefined;
+    const moveForme = forme && isBattleFormeOf(decl.species, forme) ? forme : undefined;
     const stats = createRosterStats(
         {
             species: decl.species,
@@ -83,7 +109,7 @@ export function sealedStats(decl: SealDeclaration, cap?: number, forme = ''): En
             iq: decl.mirror.iq,
             statBoosts: decl.mirror.statBoosts,
         },
-        mega?.megaSpecies ?? decl.species,
+        mega?.megaSpecies ?? moveForme ?? decl.species,
     );
     const held = getItemDef(decl.mirror.heldItem ?? '')?.held;
     for (const key of FLAT_BONUS_KEYS) {
@@ -123,8 +149,9 @@ export function sealPresence<P extends PeerMirrorPresence>(
     decl: SealDeclaration,
     cap?: number,
 ): P {
-    const forme = sealedForme(decl, peer.mega);
-    const ceiling = sealedStats(decl, cap, forme);
+    const mega = sealedMega(decl, peer.mega);
+    const moveForme = sealedMoveForme(decl, peer.fm);
+    const ceiling = sealedStats(decl, cap, mega || moveForme);
     const level = sealedLevel(decl, cap);
     const maxHp = Math.max(1, Math.min(peer.maxHp, ceiling.maxHp));
     const sealed: P = {
@@ -132,7 +159,8 @@ export function sealPresence<P extends PeerMirrorPresence>(
         hp: Math.min(peer.hp, maxHp),
         maxHp,
         level: Math.min(peer.level ?? level, level),
-        mega: forme,
+        mega,
+        ...(peer.fm !== undefined ? { fm: moveForme } : {}),
     };
     delete sealed.atk;
     delete sealed.def;
@@ -151,14 +179,18 @@ export function sealPresence<P extends PeerMirrorPresence>(
  */
 export function sealCombatSheet(sheet: CombatSheet, decl: SealDeclaration, cap?: number): CombatSheet {
     const level = sealedLevel(decl, cap);
-    const forme = sealedForme(decl, sheet.megaForme);
-    const ceiling = sealedStats(decl, cap, forme);
+    const mega = sealedMega(decl, sheet.megaForme);
+    const moveForme = sealedMoveForme(decl, sheet.formeSpecies);
+    const ceiling = sealedStats(decl, cap, mega || moveForme);
     const sealed: CombatSheet = {
         ...sheet,
         species: decl.species,
         level: Math.min(sheet.level ?? level, level),
     };
-    if (sheet.megaForme !== undefined) sealed.megaForme = forme;
+    if (sheet.megaForme !== undefined) sealed.megaForme = mega;
+    // A forme the declaration cannot reach is none: the base forme.
+    if (moveForme) sealed.formeSpecies = moveForme;
+    else delete sealed.formeSpecies;
     for (const key of RAW_STAT_KEYS) {
         const sent = sheet[key];
         if (sent !== undefined) sealed[key] = Math.min(sent, ceiling[key]);

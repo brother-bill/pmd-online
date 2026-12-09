@@ -1061,6 +1061,10 @@ export class PartnerFightSim {
         const byId = (id: string) => this.bodies.find(b => b.entity.id === id)?.entity;
         const walkable = (pos: GridPosition) => this.board.walkable(pos);
         return {
+            // The foes are the control in a measurement of the PARTNER: the
+            // tuned picker its before-and-after table was measured on, never
+            // the wild draw (owner 2026-12-09), which would move both halves.
+            enemyMovePicker: 'tuned',
             captureCombatEvent: () => undefined,
             getEntityAt: pos => this.livingAt(pos),
             canMoveTo: (_e, pos) => walkable(pos) && !this.livingAt(pos),

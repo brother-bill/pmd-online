@@ -152,12 +152,23 @@ export function dockRoom(deck: TouchDeckControls, dock: DeckRect | null): number
     return Math.max(0, Math.min(...below.map(r => r.top)) - TOUCH_DECK_BAND.gap - dock.top);
 }
 
-/** Write `room` onto `root` as `DOCK_ROOM_VAR` (null clears it), only when it changed. */
-export function publishDockRoom(root: HTMLElement, room: number | null): void {
+/**
+ * The same room under the dock's START lane, on `:root`: `dockRoom` with the
+ * lane's rect (`HudDockService.startBounds`). On a touch screen on its side
+ * the floor's log docks there, along the top-left (owner 2026-12-09), and the
+ * first control under it is L or the stick, not the end row's R.
+ */
+export const START_ROOM_VAR = '--pmd-touch-start-room';
+
+/**
+ * Write `room` onto `root` as `name` (`DOCK_ROOM_VAR` by default, or
+ * `START_ROOM_VAR`; null clears it), only when it changed.
+ */
+export function publishDockRoom(root: HTMLElement, room: number | null, name: string = DOCK_ROOM_VAR): void {
     const value = room === null ? '' : `${Math.floor(room)}px`;
-    if (root.style.getPropertyValue(DOCK_ROOM_VAR) === value) return;
-    if (value) root.style.setProperty(DOCK_ROOM_VAR, value);
-    else root.style.removeProperty(DOCK_ROOM_VAR);
+    if (root.style.getPropertyValue(name) === value) return;
+    if (value) root.style.setProperty(name, value);
+    else root.style.removeProperty(name);
 }
 
 /** The custom property `endBand` is published as, on `:root`. */

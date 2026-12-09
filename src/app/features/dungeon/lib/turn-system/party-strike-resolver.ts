@@ -13,7 +13,8 @@ import type { EntityAction, EntityStats, TurnEngineContext } from './entity-type
 import { iqExtraStrikeChance } from './iq-skills';
 import { strikesOnCast } from './move-support';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
-import type { RemotePeerEntity } from './remote-peer-entity';
+import { reformMirror, type RemotePeerEntity } from './remote-peer-entity';
+import { battleFormeSpecies } from '../../../../shared/lib/pokemon-data';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
 import type { HostThrowResolution, ItemUseHandler } from './item-use-handler';
@@ -123,6 +124,7 @@ function resolveOnStream(
     const failedBefore = mirror.stats.lastMoveFailed === true;
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
+    const formeBefore = mirror.formeSpecies;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
     // tile): recorded here, applied by `applyOwnStrikeSelf`.
     let bellyAfter: number | undefined;
@@ -169,6 +171,18 @@ function resolveOnStream(
             swapWith = partner;
             return true;
         },
+        // A teammate's Relic Song is HOST-RECORDED, not owner-applied: only
+        // this resolution knows the move was really used (a confused hold
+        // never casts it, a user felled by its own move stays as it fell,
+        // a weather repeat switches it twice), so the mirror is re-formed
+        // here, at once, as the attacker's own engine re-forms its body:
+        // the rest of the chain and the next enemy hit meet the new forme.
+        // The result rides `self.forme`, and the owner re-forms its own
+        // body from it (`applyOwnStrikeSelf`) and tells the party (the
+        // `formeChange` cue). Nothing is logged here: that line is the
+        // owner's. Our own bodies pass through.
+        changeForme: (body, formeSpecies) =>
+            body === mirror ? reformMirror(mirror, formeSpecies) : (host.changeForme?.(body, formeSpecies) ?? false),
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
             if (entity === mirror) extraPp.push({ moveName, amount });
@@ -267,6 +281,11 @@ function resolveOnStream(
         mirror.stats.grudge = undefined;
     }
     if (warp) self.warp = true;
+    // The forme the strike left the attacker in, when it changed (see
+    // `changeForme` above): the base species' own name for a way back.
+    if (mirror.formeSpecies !== formeBefore) {
+        self.forme = mirror.formeSpecies ?? battleFormeSpecies(mirror.speciesName) ?? mirror.speciesName;
+    }
 
     const defeats = strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),

@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { WikiComponent } from './wiki.component';
+import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { WIKI_MEDIA } from './wiki-media';
 import { WikiVotesService } from './wiki-votes/wiki-votes.service';
+import { searchWiki } from './lib/wiki-search';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
@@ -597,5 +598,160 @@ describe('embedded Journal wiki', () => {
         expect(document.activeElement?.id).toBe('recruitment');
         expect(region.scrollTop).toBeCloseTo(50 + 300 - 16, 6);
         fixture.destroy();
+    }, 30_000);
+});
+
+describe('wiki search', () => {
+    function providers() {
+        return [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PlantingGuideService, useValue: { show: vi.fn() } },
+        ];
+    }
+
+    function searchParts(root: HTMLElement) {
+        const search = root.querySelector<HTMLElement>('[role="search"]')!;
+        return {
+            search,
+            field: search.querySelector<HTMLInputElement>('input[type="search"]')!,
+            status: search.querySelector<HTMLElement>('[role="status"]')!,
+            links: () => [...search.querySelectorAll<HTMLAnchorElement>('.search-results a')],
+        };
+    }
+
+    function type(fixture: { detectChanges(): void }, field: HTMLInputElement, text: string): void {
+        field.value = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+    }
+
+    function pressEscape(target: HTMLElement): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    it('filters the page as the player types, says how many matched, and clears on Escape', async () => {
+        const originalUrl = location.href;
+        history.replaceState(null, '', '/wiki');
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: providers() });
+        const fixture = TestBed.createComponent(WikiComponent);
+        document.body.append(fixture.nativeElement);
+        onTestFinished(() => { fixture.destroy(); history.replaceState(null, '', originalUrl); });
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const { search, field, status, links } = searchParts(root);
+
+        // Above the section nav and outside both columns; never focused by itself.
+        expect(search.compareDocumentPosition(root.querySelector('nav')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(search.closest('.layout')).toBeNull();
+        expect(document.activeElement?.id).toBe('wiki-title');
+        expect(field.closest('label')?.textContent).toContain('story.wiki.search.label');
+        expect(field.placeholder).toBe('story.wiki.search.placeholder');
+        expect(field.getAttribute('lang')).toBe('en');
+        expect(status.getAttribute('lang')).toBe('en');
+        expect(status.textContent?.trim()).toBe('');
+        expect(links()).toHaveLength(0);
+
+        type(fixture, field, 'Gluttony');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
+        expect(links().map(link => link.getAttribute('href'))).toEqual(['/wiki#abilities']);
+
+        type(fixture, field, 'monster house');
+        const hits = searchWiki('monster house', WIKI_SECTIONS);
+        expect(hits.length).toBeGreaterThan(1);
+        expect(hits.length).toBeLessThanOrEqual(WIKI_SEARCH_LIMIT);
+        expect(status.textContent?.trim()).toBe(`story.wiki.search.status.many {"count":${hits.length}}`);
+        expect(links().map(link => link.getAttribute('href'))).toEqual(hits.map(hit => `/wiki#${hit.sectionId}`));
+        expect(links()[0].closest('li')?.textContent).toContain(hits[0].snippet);
+        // Every result names a section the page draws.
+        for (const link of links()) expect(root.querySelector(`#${link.hash.slice(1)}`), link.href).not.toBeNull();
+
+        type(fixture, field, 'pokemon');
+        const many = searchWiki('pokemon', WIKI_SECTIONS).length;
+        expect(many).toBeGreaterThan(WIKI_SEARCH_LIMIT);
+        expect(status.textContent?.trim()).toBe(`story.wiki.search.status.more {"count":${many},"shown":${WIKI_SEARCH_LIMIT}}`);
+        expect(links()).toHaveLength(WIKI_SEARCH_LIMIT);
+
+        type(fixture, field, 'zzqxv pokemon');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.none {"query":"zzqxv pokemon"}');
+        expect(links()).toHaveLength(0);
+
+        // A result is a page link: it moves the hash and lands on its section.
+        type(fixture, field, 'Gluttony');
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        links()[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(location.hash).toBe('#abilities');
+        expect(document.activeElement?.id).toBe('abilities');
+
+        // Escape from a result clears the search and puts focus back in the field.
+        links()[0].focus();
+        const fromResult = pressEscape(links()[0]);
+        fixture.detectChanges();
+        expect(fromResult.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(status.textContent?.trim()).toBe('');
+        expect(links()).toHaveLength(0);
+
+        // …and from the field itself.
+        type(fixture, field, 'shiny');
+        expect(links().length).toBeGreaterThan(0);
+        const fromField = pressEscape(field);
+        fixture.detectChanges();
+        expect(fromField.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(links()).toHaveLength(0);
+    }, 30_000);
+
+    it('works the same in the Journal, never takes focus, scrolls its region and leaves an empty Escape to the dialog', async () => {
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: providers() });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'recruitment');
+        const region = document.createElement('div');
+        region.setAttribute('data-pmd-scroll-region', '');
+        document.body.append(region); region.append(fixture.nativeElement);
+        const dialogEscape = vi.fn();
+        region.addEventListener('keydown', dialogEscape);
+        onTestFinished(() => { fixture.destroy(); region.remove(); });
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const { field, status, links } = searchParts(root);
+        const originalUrl = location.href;
+
+        // The Journal opened on its section; the field did not take focus.
+        expect(document.activeElement?.id).toBe('recruitment');
+
+        type(fixture, field, 'Thick Fat');
+        expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
+        expect(links()).toHaveLength(1);
+        const target = root.querySelector<HTMLElement>('#abilities')!;
+        region.style.scrollPaddingTop = '16px';
+        region.scrollTop = 50;
+        vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 30, 900, 500));
+        vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 330, 100, 44));
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        links()[0].dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(location.href).toBe(originalUrl);
+        expect(document.activeElement?.id).toBe('abilities');
+        expect(region.scrollTop).toBe(334);
+
+        // Escape with text clears it and stays in the field: the dialog never hears it.
+        const clearing = pressEscape(field);
+        fixture.detectChanges();
+        expect(clearing.defaultPrevented).toBe(true);
+        expect(field.value).toBe('');
+        expect(document.activeElement).toBe(field);
+        expect(dialogEscape).not.toHaveBeenCalled();
+        // With nothing typed, Escape is the dialog's again.
+        const closing = pressEscape(field);
+        expect(closing.defaultPrevented).toBe(false);
+        expect(dialogEscape).toHaveBeenCalledTimes(1);
     }, 30_000);
 });

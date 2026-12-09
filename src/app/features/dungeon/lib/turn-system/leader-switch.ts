@@ -1,6 +1,6 @@
 import type { EntityStats, EntityStatus } from './entity-types';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
-import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -50,6 +50,14 @@ export interface PartyCarry {
      */
     megaForme?: string;
     /**
+     * The forme a move switched the member into this run ('Meloetta-
+     * Pirouette', `DungeonEntity.formeSpecies`), absent for the base forme.
+     * Unlike a Mega it is the member's own and goes where the member goes:
+     * across the stairs, and to the old leader as an ally or the promoted
+     * ally as the leader. `stats` are already in it.
+     */
+    formeSpecies?: string;
+    /**
      * Where the member stood and what it was carrying into the next turn,
      * captured ONLY by a leader switch (player report 2026-12-03: a switch
      * wiped every stat stage, both raised and lowered, and put the partner
@@ -93,6 +101,24 @@ export function captureBoard(member: BoardMember): BoardCarry {
         statuses: structuredClone(member.statuses ?? []),
         held: { item: member.heldItem ?? null, sticky: member.heldItemSticky === true },
     };
+}
+
+/**
+ * The forme a carried member is rebuilt in (`PartyCarry.formeSpecies`, a
+ * move's forme such as Relic Song's Pirouette): the carried one while it is
+ * one of the member's own species' formes and not its base, else undefined.
+ * A carry for another species (a debug swap, an evolution) never puts a
+ * body in a forme that is not its own.
+ */
+export function carriedForme(
+    member: { species: string },
+    carry: Pick<PartyCarry, 'formeSpecies'>,
+): string | undefined {
+    const forme = carry.formeSpecies;
+    if (!forme || !isBattleFormeOf(member.species, forme)) return undefined;
+    // Its base forme is no forme at all (`DungeonEntity.formeSpecies` absent).
+    const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return id(forme) === id(member.species) ? undefined : forme;
 }
 
 /**

@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, compilePageScript, loadPages, main, pageScriptPath, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
-import { APP_ROOT, DEFAULT_SHARE_IMAGE, SITE_ORIGIN } from './site.ts';
+import { budgetProblems, isIndexedPath, kib, type SearchIndex } from './search-index.ts';
+import { APP_ROOT, DEFAULT_SHARE_IMAGE, SEARCH_PATH, SITE_ORIGIN } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
 import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
 
@@ -68,6 +69,14 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     // Every URL carries a lastmod, and the root its share image.
     assert.ok(result.sitemap.every(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.lastmod ?? '')), 'every URL has a lastmod');
     assert.deepEqual(result.sitemap[0], { loc: `${SITE_ORIGIN}/`, lastmod: result.sitemap[0].lastmod, images: [DEFAULT_SHARE_IMAGE.url] });
+    // The search index over every real page: written, under its budget, and
+    // the English pages only (search-index.ts).
+    const searchIndex = result.searchIndex;
+    assert.ok(searchIndex, 'the search page exists, so the index is written');
+    assert.deepEqual(budgetProblems(searchIndex), [], `${kib(searchIndex.rawBytes)} raw, ${kib(searchIndex.gzipBytes)} gzip`);
+    const indexed = (JSON.parse(readFileSync(join(outDir, searchIndex.path), 'utf8')) as SearchIndex).pages.map(page => page.path);
+    assert.ok(!indexed.includes(SEARCH_PATH), 'the search page is not in its own index');
+    assert.deepEqual(new Set(indexed), new Set(result.pages.map(page => page.path).filter(path => isIndexedPath(path, SEARCH_PATH))));
 });
 
 test('lastmod: --record-dates writes the record; an unchanged page keeps its date on a later build, a changed one gets the new date', async () => {

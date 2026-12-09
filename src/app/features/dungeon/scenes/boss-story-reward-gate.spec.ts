@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
+import { payStoryReward } from './boss-cutscene';
 import type { BossEncounterContext } from './boss-cutscene';
 import { bossRewardPaidFlag } from '../lib/boss-story-reward';
 
@@ -25,6 +26,7 @@ async function bossFloor(opts: { cleared?: boolean; flagged?: boolean; raid?: bo
             dungeon: () => TINY_WOODS,
             runInstanceId: () => 1,
             runSeed: () => 7,
+            dl: () => 3,
             isRaid: () => opts.raid === true,
             isPit: () => false,
         },
@@ -53,12 +55,13 @@ async function bossFloor(opts: { cleared?: boolean; flagged?: boolean; raid?: bo
 }
 
 describe("BossFloor's story reward gate", () => {
-    it('pays Bidoof\'s 1,000 Poké into the run on the first clear, and counts it', async () => {
+    it("pays Bidoof's savings, sized by the run's dungeon level (DL 3: 270 Poké), into the run on the first clear, and counts it", async () => {
         const { floor, ctx, earnRunMoney } = await bossFloor();
         expect(ctx.storyRewardOwed?.()).toBe(true);
-        ctx.awardMoney(1000);
-        expect(earnRunMoney).toHaveBeenCalledWith(1000);
-        expect(floor.storyRewardPaid).toBe(1000);
+        expect(ctx.dungeonLevel).toBe(3);
+        expect(payStoryReward(ctx)).toEqual({ money: '270' });
+        expect(earnRunMoney).toHaveBeenCalledWith(270);
+        expect(floor.storyRewardPaid).toBe(270);
     });
 
     it('pays nothing once the save has cleared Tiny Woods (a save from before the rule included)', async () => {

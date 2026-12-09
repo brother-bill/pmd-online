@@ -58,6 +58,8 @@ export class EnemyEntity implements DungeonEntity {
      * Evolves (owner, 2026-12-04), and the leader is a `PlayerEntityAdapter`.
      */
     megaForme?: string;
+    /** The forme a move switched a party ally into (`DungeonEntity.formeSpecies`); never set on a foe. */
+    formeSpecies?: string;
 
     /** AI memory: last known player position */
     lastKnownPlayerPos?: GridPosition;
@@ -84,7 +86,7 @@ export class EnemyEntity implements DungeonEntity {
         public readonly pokemonId: string,
         public position: GridPosition,
         private readonly scene: Scene,
-        private readonly animationDriver: IDungeonAnimationDriver,
+        private animationDriver: IDungeonAnimationDriver,
         stats: EntityStats,
         moves: string[],
     ) {
@@ -297,11 +299,18 @@ export class EnemyEntity implements DungeonEntity {
         if (!events?.on) return null;
         const originX = tileToWorld(tile.x);
         const originY = tileToWorld(tile.y);
-        /** Draw the sprite `px` of the way from its tile toward `to`, when `to` is a tile it could trail onto. */
+        /** A hazard on `to` (`hasTrapHazardAt`: never a Wonder Tile), or any trap for a context without it. */
+        const hazardAt = (to: GridPosition): boolean =>
+            engine.hasTrapHazardAt ? engine.hasTrapHazardAt(to) : !!engine.hasTrapAt?.(to);
+        /**
+         * Draw the sprite `px` of the way from its tile toward `to`, when `to`
+         * is a tile it could trail onto: never a hazard, but a Wonder Tile is
+         * none.
+         */
         const drawToward = (to: { x: number; y: number }, px: (stepPx: number, fast: boolean) => number): boolean => {
             const dx = to.x - tile.x;
             const dy = to.y - tile.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || engine.hasTrapAt?.(to)) return false;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || hazardAt(to)) return false;
             const fast = engine.isRunning?.() ?? false;
             const targetX = tileToWorld(to.x);
             const targetY = tileToWorld(to.y);
@@ -735,6 +744,38 @@ export class EnemyEntity implements DungeonEntity {
     /** The name written over this body, or null (specs, the test API). */
     nameplateText(): string | null {
         return this.nameplate && !this.nameplate.isDestroyed ? this.nameplate.name : null;
+    }
+
+    /**
+     * Draw this body with another driver, in place (an ally Meloetta's Relic
+     * Song, `DungeonScene.redrawAllyForme`): the new sprite and shadow stand
+     * where the old ones stood, facing the same way, wearing the same
+     * accessories, and the old ones go. The badge rig and a placeholder's
+     * nameplate were glued to the old sprite, so they are rebuilt on the
+     * new one (the rig on the next `updateStatusIndicator`). Grid position,
+     * stats and turn state are untouched. A body with no live sprite (gone
+     * from the floor) is left as it is.
+     */
+    swapVisual(driver: IDungeonAnimationDriver): void {
+        const old = this.sprite;
+        const oldShadow = this.shadow;
+        if (!old?.scene) return;
+        this.clearPendingIdle();
+        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        const { sprite, shadow } = driver.initSprites(old.x, old.y);
+        this.animationDriver = driver;
+        this.sprite = sprite;
+        this.shadow = shadow;
+        driver.ensureAnimations();
+        driver.setIdle(this.direction);
+        this.badges?.destroy();
+        this.badges = undefined;
+        const named = this.nameplate !== null && !this.nameplate.isDestroyed;
+        this.nameplate?.destroy();
+        this.nameplate = null;
+        old.destroy();
+        if (oldShadow?.scene) oldShadow.destroy();
+        if (named) this.showNameplate();
     }
 
     /** Built on first use: most enemies never take a status or a stage hit. */

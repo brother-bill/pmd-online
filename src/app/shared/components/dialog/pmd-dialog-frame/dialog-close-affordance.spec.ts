@@ -6,6 +6,8 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { enInstant, enText } from '../../../../../testing/en-pack';
@@ -22,13 +24,18 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *   autofocus never lands on it;
  * - a press closes, unless the dialog has switched `disableClose` on since;
  * - Escape still closes, and the d-pad walk never stands on it.
+ *
+ * `explicitClose` (#6130) is the one opt-in exception: in a dialog opened
+ * with `disableClose` the X still shows and still closes, and it is a stop
+ * in the d-pad walk because B closes nothing there; Escape, B and the
+ * backdrop stay off.
  */
 
 @Component({
     standalone: true,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame title="Party" [closable]="closable()">
+        <app-pmd-dialog-frame title="Party" [closable]="closable()" [explicitClose]="explicitClose()">
             <button type="button" class="body-btn">Create a party</button>
             <button type="button" class="foot-btn" pmdDialogFooter>Join</button>
         </app-pmd-dialog-frame>
@@ -36,7 +43,21 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 })
 class FramedDialogComponent {
     readonly closable = input(true);
+    readonly explicitClose = input(false);
 }
+
+/** The same dialog with the explicit X (`explicitClose`), for `DialogService.open`. */
+@Component({
+    standalone: true,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame title="Expeditions" [explicitClose]="true">
+            <button type="button" class="body-btn">Recall</button>
+            <button type="button" class="foot-btn" pmdDialogFooter>Wait</button>
+        </app-pmd-dialog-frame>
+    `,
+})
+class ExplicitCloseDialogComponent {}
 
 // Specs are bundled for the browser but execute in Node, so reach process
 // via globalThis — a bare `process` fails the bundle step.
@@ -149,7 +170,7 @@ describe('dialog frame: the header X', () => {
     });
 
     describe('rendered directly', () => {
-        function render(options: { ref?: unknown; closable?: boolean }) {
+        function render(options: { ref?: unknown; closable?: boolean; explicitClose?: boolean }) {
             TestBed.configureTestingModule({
                 imports: [FramedDialogComponent],
                 providers: [
@@ -160,6 +181,9 @@ describe('dialog frame: the header X', () => {
             const fixture = TestBed.createComponent(FramedDialogComponent);
             if (options.closable !== undefined) {
                 fixture.componentRef.setInput('closable', options.closable);
+            }
+            if (options.explicitClose !== undefined) {
+                fixture.componentRef.setInput('explicitClose', options.explicitClose);
             }
             fixture.detectChanges();
             const root: HTMLElement = fixture.nativeElement;
@@ -231,6 +255,40 @@ describe('dialog frame: the header X', () => {
             );
         });
 
+        it('is drawn in a disableClose dialog when the frame asks for an explicit Close', () => {
+            const { root, frame } = render({
+                ref: { close: vi.fn(), disableClose: true, config: { disableClose: true } },
+                explicitClose: true,
+            });
+            const x = closeButton(root);
+            expect(x).not.toBeNull();
+            expect(x!.hasAttribute('data-pmd-frame-close-walk')).toBe(true);
+            expect(frame.classList.contains('closable')).toBe(true);
+            expect(frame.lastElementChild).toBe(x);
+        });
+
+        it('closes a disableClose dialog on a press when explicitClose is on', () => {
+            const ref = { close: vi.fn(), disableClose: true, config: { disableClose: true } };
+            const { root } = render({ ref, explicitClose: true });
+            closeButton(root)!.click();
+            expect(ref.close).toHaveBeenCalledTimes(1);
+            expect(ref.close).toHaveBeenCalledWith();
+        });
+
+        it('still yields to closable=false when explicitClose is on', () => {
+            const { root } = render({
+                ref: { close: vi.fn(), disableClose: true, config: { disableClose: true } },
+                closable: false,
+                explicitClose: true,
+            });
+            expect(closeButton(root)).toBeNull();
+        });
+
+        it('is no walk stop by default (no data-pmd-frame-close-walk)', () => {
+            const { root } = render({ ref: { close: vi.fn() } });
+            expect(closeButton(root)!.hasAttribute('data-pmd-frame-close-walk')).toBe(false);
+        });
+
         it('closes on a press', () => {
             const close = vi.fn();
             const { root } = render({ ref: { close } });
@@ -249,12 +307,22 @@ describe('dialog frame: the header X', () => {
     });
 
     describe('in a real dialog', () => {
+        const padButtons = new Subject<{ action: string; type: 'down' | 'up' }>();
         let service: DialogService;
 
         beforeEach(() => {
             TestBed.configureTestingModule({
                 providers: [
                     translation,
+                    {
+                        provide: LibGamepadService,
+                        useValue: {
+                            registerAction: () => undefined,
+                            unregisterAction: () => undefined,
+                            buttonEvents: () => padButtons.asObservable(),
+                        },
+                    },
+                    { provide: LibSoundFxService, useValue: { play: () => undefined } },
                     // jsdom lays nothing out, so the CDK's checker would call
                     // every control invisible and autofocus would find none.
                     {
@@ -275,10 +343,38 @@ describe('dialog frame: the header X', () => {
 
         async function open() {
             const ref = service.open(FramedDialogComponent);
+            await settle();
+            return ref;
+        }
+
+        /** The explicit-X dialog, opened the way #6130 opens it: `disableClose`. */
+        async function openExplicit() {
+            const ref = service.open(ExplicitCloseDialogComponent, { disableClose: true });
+            await settle();
+            return ref;
+        }
+
+        async function settle(): Promise<void> {
             TestBed.tick();
             await new Promise(resolve => setTimeout(resolve));
             TestBed.tick();
-            return ref;
+        }
+
+        /** jsdom pins offsetParent to null, which the walk reads as hidden. */
+        async function withLayout(body: () => Promise<void>): Promise<void> {
+            const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+                configurable: true,
+                get(this: HTMLElement) {
+                    return this.parentElement;
+                },
+            });
+            try {
+                await body();
+            } finally {
+                if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
+                else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+            }
         }
 
         function press(target: Element, key: string): KeyboardEvent {
@@ -311,16 +407,18 @@ describe('dialog frame: the header X', () => {
             expect(closed).toHaveBeenCalledTimes(1);
         });
 
+        it("leaves the pad's B closing the dialog as before", async () => {
+            // The control for the explicit-X case below: this stub's B does
+            // reach the dialog, so a B that closes nothing there means it.
+            const ref = await open();
+            const closed = vi.fn();
+            ref.closed.subscribe(closed);
+            padButtons.next({ action: 'pmdDialogCancel', type: 'down' });
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
+
         it('is never a stop in the d-pad and arrow walk', async () => {
-            // jsdom pins offsetParent to null, which the walk reads as hidden.
-            const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
-            Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
-                configurable: true,
-                get(this: HTMLElement) {
-                    return this.parentElement;
-                },
-            });
-            try {
+            await withLayout(async () => {
                 await open();
                 const body = document.querySelector<HTMLElement>('.body-btn')!;
                 const foot = document.querySelector<HTMLElement>('.foot-btn')!;
@@ -330,10 +428,71 @@ describe('dialog frame: the header X', () => {
                 expect(document.activeElement).toBe(body);
                 press(body, 'ArrowUp');
                 expect(document.activeElement).not.toBe(closeButton());
-            } finally {
-                if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
-                else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
-            }
+            });
+        });
+
+        describe('with explicitClose, opened with disableClose', () => {
+            it('shows the X, last in the frame, and leaves autofocus where it was', async () => {
+                await openExplicit();
+                const x = closeButton();
+                expect(x).not.toBeNull();
+                const frame = document.querySelector('app-pmd-dialog-frame')!;
+                expect(frame.lastElementChild).toBe(x);
+                expect(document.activeElement).toBe(document.querySelector('.body-btn'));
+            });
+
+            it('closes the dialog on a press, with no result', async () => {
+                const ref = await openExplicit();
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                closeButton()!.click();
+                expect(closed).toHaveBeenCalledTimes(1);
+                expect(closed).toHaveBeenCalledWith(undefined);
+            });
+
+            it('does not close on Escape', async () => {
+                const ref = await openExplicit();
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                const escape = new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true });
+                document.querySelector('.body-btn')!.dispatchEvent(escape);
+                expect(closed).not.toHaveBeenCalled();
+                expect(closeButton()).not.toBeNull();
+            });
+
+            it("does not close on the pad's B", async () => {
+                const ref = await openExplicit();
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                padButtons.next({ action: 'pmdDialogCancel', type: 'down' });
+                TestBed.tick();
+                expect(closed).not.toHaveBeenCalled();
+            });
+
+            it('does not close on a backdrop click', async () => {
+                const ref = await openExplicit();
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-backdrop');
+                expect(backdrop).not.toBeNull();
+                backdrop!.click();
+                expect(closed).not.toHaveBeenCalled();
+            });
+
+            it('is a stop in the d-pad and arrow walk, after the footer', async () => {
+                await withLayout(async () => {
+                    await openExplicit();
+                    const body = document.querySelector<HTMLElement>('.body-btn')!;
+                    const foot = document.querySelector<HTMLElement>('.foot-btn')!;
+                    foot.focus();
+                    press(foot, 'ArrowDown');
+                    expect(document.activeElement).toBe(closeButton());
+                    press(closeButton()!, 'ArrowDown');
+                    expect(document.activeElement).toBe(body);
+                    press(body, 'ArrowUp');
+                    expect(document.activeElement).toBe(closeButton());
+                });
+            });
         });
     });
 });

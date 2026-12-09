@@ -2053,9 +2053,19 @@ export class SaveService {
         });
     }
 
-    /** Record that a homeless recruit has asked for its home (it asks once). */
-    async markCampAsked(rosterId: string): Promise<void> {
-        await this.setStoryFlag(campAskedFlag(rosterId), true);
+    /**
+     * Record that homeless recruits have asked for their home (each asks
+     * once). Several ids are one profile write, so a plea that speaks for a
+     * whole camp's waiters (`pleaSpeaksFor`) lands whole or not at all.
+     */
+    async markCampAsked(rosterIds: string | readonly string[]): Promise<void> {
+        const ids = typeof rosterIds === 'string' ? [rosterIds] : rosterIds;
+        if (ids.length === 0) return;
+        await this.mutateProfile(current => {
+            const storyFlags = { ...current.storyFlags };
+            for (const id of ids) storyFlags[campAskedFlag(id)] = true;
+            return { patch: { storyFlags }, result: null };
+        });
     }
 
     /** Send a non-leader party member to storage. */

@@ -89,6 +89,13 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
  * "Keep this device's save" forks: the cloud copy it replaces lands in the
  * server's recent history (#458), which only the Guild can read back.
  *
+ * Raised by api-time's 409 `save.freshOverProgress`
+ * (`SaveConflict.freshOverProgress`), the device holds a new game and the
+ * cloud a save with progress, and the server stores neither a push nor a
+ * fork of it. So "Keep this device's save" is not offered (it could only be
+ * refused again), the body says why, and starting over on purpose is named
+ * for what it is: Settings → Save slots → Reset this save, then a new game.
+ *
  * A device whose clock is off gets the clock notice under the table
  * (`DeviceClockNoticeComponent`, owner 2026-12-06): the one screen where
  * that clock still shows, as the device column's Last played.
@@ -101,13 +108,23 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
     template: `
         <app-pmd-dialog-frame [label]="'save_recovery.conflict.label' | translate">
             <h2 class="title">{{ 'save_recovery.conflict.title' | translate }}</h2>
-            <p class="body">
-                {{ 'save_recovery.conflict.body' | translate }}
-            </p>
-            <ul class="outcomes">
-                <li>{{ (deviceKept ? 'save_recovery.conflict.kept_device' : 'save_recovery.conflict.not_kept_device') | translate }}</li>
-                <li>{{ 'save_recovery.conflict.kept_cloud' | translate }}</li>
-            </ul>
+            @if (freshOverProgress) {
+                <p class="body">
+                    {{ 'save_recovery.conflict.fresh.body' | translate }}
+                </p>
+                <ul class="outcomes">
+                    <li>{{ (deviceKept ? 'save_recovery.conflict.fresh.kept_device' : 'save_recovery.conflict.fresh.not_kept_device') | translate }}</li>
+                    <li>{{ 'save_recovery.conflict.fresh.start_over' | translate }}</li>
+                </ul>
+            } @else {
+                <p class="body">
+                    {{ 'save_recovery.conflict.body' | translate }}
+                </p>
+                <ul class="outcomes">
+                    <li>{{ (deviceKept ? 'save_recovery.conflict.kept_device' : 'save_recovery.conflict.not_kept_device') | translate }}</li>
+                    <li>{{ 'save_recovery.conflict.kept_cloud' | translate }}</li>
+                </ul>
+            }
 
             <table class="compare">
                 <colgroup>
@@ -145,12 +162,14 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
                     (click)="dialogRef.close('server')">
                     {{ 'save_recovery.conflict.use_cloud' | translate }}
                 </button>
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="action"
-                    (click)="dialogRef.close('local')">
-                    {{ 'save_recovery.conflict.keep_device' | translate }}
-                </button>
+                @if (!freshOverProgress) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('local')">
+                        {{ 'save_recovery.conflict.keep_device' | translate }}
+                    </button>
+                }
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -304,4 +323,6 @@ export class SaveConflictDialogComponent {
     protected readonly local = computed(() => summarise(this.data.local, this.data.localPlayedAt, this.t));
     /** Whether "Use the cloud save" leaves this device's save put aside (`SaveConflict.deviceKept`). */
     protected readonly deviceKept = this.data.deviceKept;
+    /** The cloud save has progress and the device a new game: only the cloud save is offered. */
+    protected readonly freshOverProgress = this.data.freshOverProgress === true;
 }

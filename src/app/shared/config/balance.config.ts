@@ -1150,13 +1150,36 @@ export const BALANCE = {
      * (doc 01 "EXP"): EoS's story dungeons climb about two levels each
      * (Beach Cave 1-2, Drenched Bluff 3-5, Mt. Bristle 5-9, Waterfall Cave
      * 9-12, Apple Woods 10-15) and ours climb `dungeonLevelSlope`, 0.95. At
-     * EoS's full pace a first clear of every dungeon ran four to nine levels
-     * over the next one's recommendation by dungeon 20; 0.4 is the largest
-     * share that holds doc 02 §3's ±3 (`progression.spec.ts`). It costs the
-     * opening little: a Lv 5 still levels in about six Tiny Woods kills, where
-     * a Lv 5 in Beach Cave takes eight.
+     * EoS's full pace every first clear ran four to nine levels past the
+     * dungeons that follow by dungeon 20.
+     *
+     * This is the main quest's share. The first dungeons pay more
+     * (`openingExpPace`), and the share a run pays is
+     * `dungeonExpLadderScale` of its dungeon, never this field read bare.
+     * The tutorial, the Pit, raids and story descents pay this.
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
+     * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
+     * `scale`, and the share slides linearly from there to
+     * `eosExpLadderScale` at `mainQuestFromIndex`. Read through
+     * `dungeonExpLadderScale` (dungeon-registry.ts), which a run hands
+     * the engine (`TurnEngine.setExperienceLadderScale`).
+     *
+     * Why: at 0.4 a run from Frosty Forest on was worth 0.4-0.8 of a level,
+     * against 1.1-1.7 in EoS's matching dungeons, so a team that fainted on a
+     * boss came back barely stronger (players on the wiki, 2026-12-09: "faint,
+     * repeat"). At 1.0 a Frosty Forest attempt is worth about 1.6 levels
+     * in the opening sim. By dungeon 10 the pace is the main quest's again,
+     * and `progression.spec.ts` holds a first-clear team within three levels
+     * of each next boss (doc 02 §3).
+     */
+    openingExpPace: {
+        scale: 1,
+        fullThroughIndex: 5,
+        mainQuestFromIndex: 10,
+    },
     /**
      * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS
      * ALONE (owner 2026-12-07): every point of damage it took came from the
@@ -1303,11 +1326,20 @@ export const BALANCE = {
      * 5% of the time solo and 36% as a party of two. The owner (2026-12-07)
      * put it at the team's own Lv 7 and kept its 2.25× HP wall
      * (`openingBossHpScale`): 38% solo, 83% as a party.
+     *
+     * Mt. Blaze's Moltres and Western Cave's Mewtwo are eased the same way
+     * (owner 2026-12-09, docs/audit/early-xp.md): two levels off (Lv 11 → 9,
+     * 12 → 10), half the HP wall and their EoS level kit (`levelKit`). At
+     * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
+     * either from the level it arrives with, and a solo team still cleared
+     * Mt. Blaze 9% of the time from Lv 12.
      * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
         'tiny-woods': 2,
         'frosty-forest': 2,
+        'mt-blaze': 2,
+        'western-cave': 2,
     } as Readonly<Record<string, number>>,
     /**
      * A scale on an opening boss's HP multiplier (`bossHpMultiplier`), by
@@ -1325,10 +1357,14 @@ export const BALANCE = {
      * 1.67×); the owner (2026-12-06) found that too soft for a legendary and
      * set 0.5: 1.5× solo, 2.25× with a partner, 3× with a third member.
      * Tiny Woods' Bidoof pair is a swarm and already stands at 1×.
+     * Mt. Blaze's Moltres and Western Cave's Mewtwo took the same 0.5 on
+     * 2026-12-09 (owner; `openingBossLevelEase` has why).
      */
     openingBossHpScale: {
         'frosty-forest': 0.5,
         'mt-thunder': 0.5,
+        'mt-blaze': 0.5,
+        'western-cave': 0.5,
     } as Readonly<Record<string, number>>,
     /**
      * The level the quiz starter and the story partner join at
@@ -2212,15 +2248,6 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
-    /**
-     * The dungeon HUD's quick item strip (doc 86 §4). A mouse wheel or a
-     * trackpad over it turns ONE page per gesture: a wheel event less than
-     * this long after the last one is the same gesture (a trackpad's
-     * inertia sends dozens), so it turns nothing and keeps the gesture open.
-     */
-    quickBarWheelGapMs: 180,
-    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
-    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -2245,6 +2272,24 @@ export const BALANCE = {
      * Enemies may not use moves above this base power until the given
      * dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
      */
+    /**
+     * A wild Pokémon's move draw (owner 2026-12-09, phase 2 of
+     * docs/audit/wild-move-variance.md; `EnemyAI.eosMoveDraw`). Each move it
+     * can use weighs `enemyMoveAiWeight` and the regular attack weighs
+     * `enemyRegularAttackWeights[n]` for `n` usable moves, in ONE draw.
+     *
+     * The regular attack's row is Explorers of Sky's own
+     * `AI_REGULAR_ATTACK_WEIGHTS` = { 100, 20, 30, 40, 50 } (pret/pmd-sky
+     * `src/dungeon_ai_parameters.c`). EoS gives each MOVE its own weight
+     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is ROM
+     * data this repository does not have, so every move gets one flat 20, the
+     * middle of the 10-30 the Rescue Team AI notes give (the owner's call:
+     * flat until the real weights are sourced, then a measured retune). At
+     * 20, a Pokémon with four moves draws each one 15% of the time and its
+     * regular attack 38%.
+     */
+    enemyMoveAiWeight: 20,
+    enemyRegularAttackWeights: [100, 20, 30, 40, 50] as readonly number[],
     enemyMoveBpCapByDL: [
         { maxDL: 10, bpCap: 40 },
         { maxDL: 25, bpCap: 60 },
@@ -3285,9 +3330,9 @@ export const BALANCE = {
      * scale. EoS adds a move's count straight onto that scale (Swords Dance
      * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
      * and no EoS stat move raises one stat by more than 2 or each of
-     * several stats by more than 1. Shell Smash, Quiver Dance, No Retreat,
-     * Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy
-     * Up are held to that; a drop on the user itself (Shell Smash's
+     * several stats by more than 1. Quiver Dance, No Retreat, Clangorous
+     * Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy Up are
+     * held to that (Shell Smash: `perStatCapMoves`); a drop on the user itself (Shell Smash's
      * defenses) is the move's price and is converted but not capped.
      */
     nonEosStages: {
@@ -3297,6 +3342,14 @@ export const BALANCE = {
         singleStatCap: 2,
         /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
         multiStatCap: 1,
+        /**
+         * Moves whose raises are each held to `singleStatCap` instead of
+         * `multiStatCap`: Shell Smash is +2 Attack and +2 Sp. Atk (and one
+         * speed level) for its −1 Defense and Sp. Def, the price that buys
+         * the "sharply" in its name (player reports 2026-12-08). Every other
+         * multi-stat booster keeps the +1 each of doc 83 §4.9.
+         */
+        perStatCapMoves: ['shellsmash'] as readonly string[],
     },
     /**
      * The most a drain move Explorers of Sky never had (Draining Kiss,
@@ -3399,6 +3452,20 @@ export const BALANCE = {
      * 2026-12-04): Tiny Woods 75, DL 12 300, DL 100 2,500.
      */
     clearMoneyPerDL: 25,
+    /**
+     * A boss's story reward (Bidoof's life savings, a Keeper's gift; paid
+     * once per save, `boss-story-reward.ts`) follows the boss's dungeon
+     * level: `bossStoryRewardMoney` is base · DL^exponent, rounded to
+     * `bossStoryRewardRoundTo`. It was a flat 1,000 Poké for every boss, so
+     * Bidoof at DL 3 paid what Mewtwo at DL 7 and the DL 100 guardians did
+     * (owner, Discord feedback 2026-12-09). An exponent under 1 bends the
+     * curve so the early bosses still pay several clears' worth: DL 3 270,
+     * DL 7 580, DL 12 940, DL 25 1,810, DL 50 3,380, DL 75 4,870,
+     * DL 100 6,310 (about 3.5 clears of `clearMoneyPerDL` early, 2.5 late).
+     */
+    bossStoryRewardBase: 100,
+    bossStoryRewardExponent: 0.9,
+    bossStoryRewardRoundTo: 10,
 
     // ─── Buried items (in walls) ───
     /**
@@ -3515,6 +3582,7 @@ export const BALANCE = {
     /**
      * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
      * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * The Rainbow Gummi keeps its own 30 (its effect's `belly`).
      * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
      * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
      * one flat amount, unchanged since Gummis shipped. Read through
@@ -3633,6 +3701,14 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
+     * to be read again before it opens on the figure it already had
+     * (`DungeonTurnStore.rereadWallet`). One profile read from IndexedDB
+     * takes a few ms; the bound is only there so a save that never answers
+     * cannot hold the shop shut.
+     */
+    shopWalletReadMs: 1500,
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
@@ -3826,6 +3902,17 @@ export const BALANCE = {
          * back) never reads as a stalled scene.
          */
         timeLimitMs: 30_000,
+        /**
+         * Phaser's game loop counts as stopped once `game.loop.frame` has not
+         * moved for this long while the tab is visible and the loop is not
+         * parked (`game-loop-watch.ts`): a throw inside Phaser's frame step
+         * ends its requestAnimationFrame chain for good, and the curtain then
+         * offers Reload. Far above any frame a busy page draws, and a main
+         * thread blocked that long delays the watch's own ticks too.
+         */
+        loopStoppedAfterMs: 5_000,
+        /** How often the loop watch reads the frame count. */
+        loopCheckEveryMs: 1_000,
         /**
          * The request bound on every file a scene's preload queues
          * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no
@@ -4508,6 +4595,24 @@ export const BALANCE = {
      */
     allyStatusMinTargetHp: 0.25,
     /**
+     * A partner at range with no damaging move that reaches (owner
+     * 2026-12-09, enemy-ai `partnerRangedSupport`): what the turn spent
+     * closing in (or holding) is worth, in the currency of a status move's
+     * share. A status or team-support move whose own range reaches is
+     * scored as its share of this, and one weighted draw takes the turn:
+     * Growl's generic 0.5 is cast one turn in three, the rest of the time
+     * the partner walks on. Enemies do not read it.
+     */
+    allyRangedStatusTurn: 1,
+    /**
+     * A partner's stat drop (Growl, Leer, Screech, Sand Attack…) is worth a
+     * turn only on a foe with a lowered stage still above this, on the PMD
+     * 0–20 scale (neutral 10): two Growls, and then it attacks. Before, the
+     * generic status read never looked at stages, so a partner could call
+     * the same drop for as long as the foe stood. Enemies do not read it.
+     */
+    allyDebuffMinStage: 8,
+    /**
      * A partner's self stat boost (#5608, `EnemyAI.tryAllyBuff`: Swords
      * Dance, Nasty Plot and the rest of `SELF_ATTACK_BOOSTS`), cast while a
      * foe closes in and nothing is adjacent yet.
@@ -4548,9 +4653,18 @@ export const BALANCE = {
      *  - `allyLeaderRouteTiles`: how many tiles the leader walked off are
      *    kept as that route (`TurnEngine.leaderRoute`). A partner further
      *    back than that, or off the route, finds its way by A*.
+     *  - `allyLeashSearchNodes`: the most tiles that A* may expand once
+     *    the usual 200-node search has found nothing
+     *    (`EnemyAI.farPathStep`, #6135). 10,608 is a whole patched floor
+     *    (136 x 78, `tile-config.ts`), as `dungeonClickWalk.maxSearchNodes`,
+     *    so an ally lost a room or two away, after a warp, a knockback or a
+     *    co-op escort's spawn, still gets its step back. Not the enemy AI's
+     *    200-node `findPath`, which runs out in the first room and left it
+     *    to a greedy step into the wall nearest him.
      */
     allyLeashTiles: 4,
     allyLeaderRouteTiles: 32,
+    allyLeashSearchNodes: 10_608,
     /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
@@ -5148,12 +5262,13 @@ export const BALANCE = {
      */
     rosterPageSize: 50,
     /**
-     * How long a recruit offer waits for its slot grant (doc 28 §3.1.9 step
-     * 4, decision C15) before it shows the local, unsealed offer instead. A
-     * design value: long enough for a grant to arrive on a decent link, short
-     * enough that a party floor's turn is not held behind a network call. A
-     * grant that lands after it is dropped; the server counts it as an
-     * abandoned slot.
+     * How long an accepted recruit waits for its slot grant (doc 28 §3.1.9
+     * step 4, decision C15) before it joins as the local, unsealed recruit
+     * instead. The slot is asked only after the player says yes, so a refusal
+     * never waits and never spends one. A design value: long enough for a
+     * grant to arrive on a decent link, short enough that a party floor's
+     * turn is not held behind a network call. A grant that lands after it is
+     * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
@@ -7261,11 +7376,10 @@ export const BALANCE = {
     },
     /**
      * Copies of each staple the green counter lists every day and on every
-     * paid refresh (`GREEN_COUNTER_STAPLES`: an Apple, owner 2026-12-06).
-     * The most a rolled row can list, so a day's Apples cover a run or two
-     * without filling a bag from one counter. Two since the dec7 review
-     * (owner, 2026-12-06): every clear's delivery brings two more
-     * (`shopFoodRestock`).
+     * paid refresh (`GREEN_COUNTER_STAPLES`). The list is empty since the
+     * owner took the daily Apple off (2026-12-09, food supply audit), so this
+     * prices nothing today; it stays as the size a staple would be listed
+     * at. It was the Apple's two a day (dec7 review, 2026-12-06).
      */
     greenCounterStapleQty: 2,
     /**
@@ -8242,7 +8356,7 @@ export const REGISTRY = {
      * reads as no answer: a queued write stays queued, and every one of these
      * routes is idempotent, so a write that landed after all is answered with
      * the same row on the replay. A slot ask still gives up at its own, much
-     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     * shorter recruit deadline (`BALANCE.acquisitionSlotWaitMs`).
      */
     requestTimeoutMs: 8_000,
 } as const;
@@ -8370,25 +8484,6 @@ export const SAVE_SYNC = {
      * and a restore that lands later reloads into the restored save.
      */
     playWaitMs: 8_000,
-    /**
-     * What a save that has made no real progress can hold (`hasRealProgress`,
-     * `core/services/sync/save-progress.ts`): a new game played through the
-     * tutorial, or with it skipped. Above any of these, a save has progress
-     * that a fresh one must never silently replace (Discord report, user 842,
-     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
-     *
-     * - `rosterMax`: the quiz starter and the partner.
-     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
-     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
-     *   with room to spare: too low only asks a question (or restores a cloud
-     *   save with this one put aside), too high could let a fresh save win.
-     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
-     */
-    freshSave: {
-        rosterMax: 2,
-        pokeMax: 1_000,
-        rankPointsMax: 20,
-    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

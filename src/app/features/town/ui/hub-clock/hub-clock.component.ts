@@ -11,6 +11,7 @@ import { boxesOverlap, clearanceBoxes, onRenderedFrame } from '../../../../share
 import { lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import { HudDividerComponent } from '../../../dungeon/ui/hud/hud-divider.component';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /** Each phase's word, spelled out so the i18n key check sees every key. */
 export const HUB_CLOCK_PHASE_KEYS: Readonly<Record<LightingPhase, string>> = {
@@ -86,6 +87,7 @@ export function formatTownTime(instant: Date, lang: string): string {
             <p
                 #clock
                 class="hub-clock"
+                data-hud-obstacle
                 data-screen-notice-avoid
                 data-testid="hub-clock"
                 [attr.data-phase]="phase()"
@@ -212,7 +214,7 @@ export class HubClockComponent {
         return lightingPhaseAtTime(this.instant(), this.lighting.profile({}));
     });
     protected readonly phaseKey = computed(() => HUB_CLOCK_PHASE_KEYS[this.phase()]);
-    protected readonly time = computed(() => formatTownTime(this.instant(), document.documentElement.lang));
+    protected readonly time = computed(() => formatTownTime(this.instant(), documentLocale(document)));
     protected readonly isoTime = computed(() => this.instant().toISOString());
 
     private readonly clock = viewChild<ElementRef<HTMLElement>>('clock');

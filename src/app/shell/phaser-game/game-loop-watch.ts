@@ -1,0 +1,120 @@
+import { BALANCE } from '../../shared/config/balance.config';
+
+/** The members of Phaser's `TimeStep` the watch reads. */
+export interface WatchedLoop {
+    /** Bumped by every step, before the game's callback runs. */
+    readonly frame: number;
+    /** False while the loop is parked (`PhaserLoopPark.park` sleeps it) or destroyed. */
+    readonly running: boolean;
+}
+
+export interface WatchedGame {
+    readonly loop?: WatchedLoop;
+}
+
+/** What the watch reads from the page; a spec hands in its own. */
+export interface LoopWatchHost {
+    now(): number;
+    /** The tab is hidden: the browser runs no animation frames, so a still loop means nothing. */
+    hidden(): boolean;
+    setInterval(callback: () => void, ms: number): ReturnType<typeof setInterval>;
+    clearInterval(handle: ReturnType<typeof setInterval>): void;
+}
+
+export interface LoopWatchHandlers {
+    /** The loop has not stepped for `stalledMs`. Once per stop: a loop has to step again to be reported again. */
+    stopped(stalledMs: number): void;
+    /** The loop stepped again after `stopped`. */
+    resumed?(): void;
+}
+
+export interface LoopWatchOptions {
+    stoppedAfterMs: number;
+    checkEveryMs: number;
+}
+
+const BROWSER_HOST: LoopWatchHost = {
+    now: () => performance.now(),
+    hidden: () => document.visibilityState === 'hidden',
+    setInterval: (callback, ms) => setInterval(callback, ms),
+    clearInterval: handle => clearInterval(handle),
+};
+
+/**
+ * Watch Phaser's game loop for a stop nobody asked for. A throw inside
+ * Phaser's frame step leaves `RequestAnimationFrame.step` before it asks for
+ * the next frame, so the loop ends for good with `running` still true and
+ * nothing on screen saying so: a loading curtain down over it would wait out
+ * its time limit and lift onto a frozen picture (#6007).
+ *
+ * Every `checkEveryMs` it reads `game.loop.frame`. A loop that has not
+ * stepped for `stoppedAfterMs`, over at least two of those reads, is
+ * reported to `handlers.stopped`. It is never reported:
+ *
+ * - while the tab is hidden (the browser runs no animation frames then);
+ * - while the loop is parked on purpose (`loop.running === false`: a 3D
+ *   view's `PhaserLoopPark.park`, the test API's reset, a destroyed game);
+ * - after a main thread blocked for the whole span, because the read after
+ *   it is only the first stale one, and the loop gets its frame before the
+ *   next.
+ *
+ * Each of those starts the count again. Returns the way to stop watching.
+ */
+export function watchGameLoop(
+    game: WatchedGame,
+    handlers: LoopWatchHandlers,
+    options: LoopWatchOptions = {
+        stoppedAfterMs: BALANCE.sceneLoading.loopStoppedAfterMs,
+        checkEveryMs: BALANCE.sceneLoading.loopCheckEveryMs,
+    },
+    host: LoopWatchHost = BROWSER_HOST,
+): () => void {
+    const readsNeeded = Math.max(2, Math.ceil(options.stoppedAfterMs / options.checkEveryMs));
+    let lastFrame: number | null = game.loop?.frame ?? null;
+    let stillSince = host.now();
+    let staleReads = 0;
+    let reported = false;
+
+    const check = () => {
+        const loop = game.loop;
+        const now = host.now();
+        const stepped = !!loop && loop.frame !== lastFrame;
+        if (stepped) {
+            if (reported && lastFrame !== null) {
+                reported = false;
+                handlers.resumed?.();
+            }
+            lastFrame = loop.frame;
+        }
+        if (!loop || stepped || !loop.running || host.hidden()) {
+            stillSince = now;
+            staleReads = 0;
+            return;
+        }
+        staleReads++;
+        const stalledMs = now - stillSince;
+        if (reported || staleReads < readsNeeded || stalledMs < options.stoppedAfterMs) return;
+        reported = true;
+        handlers.stopped(stalledMs);
+    };
+
+    const handle = host.setInterval(check, options.checkEveryMs);
+    return () => host.clearInterval(handle);
+}
+
+/** The one handled report a page sends for a stopped loop. */
+export function loopStoppedReport(facts: { stalledMs: number; scene?: string | null; curtain?: string | null }): {
+    where: string;
+    message: string;
+    tags: Record<string, string>;
+} {
+    return {
+        where: 'game-loop-stopped',
+        message: 'The Phaser game loop stopped stepping',
+        tags: {
+            stalledMs: String(Math.round(facts.stalledMs)),
+            scene: facts.scene ?? 'none',
+            curtain: facts.curtain ?? 'none',
+        },
+    };
+}

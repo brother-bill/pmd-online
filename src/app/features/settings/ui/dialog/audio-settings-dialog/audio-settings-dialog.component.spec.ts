@@ -45,7 +45,10 @@ const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
             interface: Record<string, string>;
             language: Record<string, string>;
             dev: Record<string, string>;
-            controls: { onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string } };
+            controls: {
+                onScreen: Record<string, string> & { label: string; hint: string; auto: string; always: string };
+                faceLayout: Record<string, string> & { label: string; hint: string; nintendo: string; xbox: string };
+            };
         };
     };
 };
@@ -53,13 +56,14 @@ const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
 const onScreenStrings = en.story.settings.controls.onScreen;
+const faceLayoutStrings = en.story.settings.controls.faceLayout;
 
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -77,6 +81,7 @@ function configureSettings(
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.controls.onScreen.')) return onScreenStrings[key.split('.').at(-1)!];
+                if (key.startsWith('story.settings.controls.faceLayout.')) return faceLayoutStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -297,6 +302,59 @@ describe('Settings Quick slots use instantly', () => {
 });
 
 /**
+ * Settings → Controls, "Warn before moves that hit my team" (owner request
+ * 2026-12-09): on by default; off, a move that catches a teammate never asks
+ * (`FriendlyFireGuardService`, pinned in its own spec).
+ */
+describe('Settings Warn before moves that hit my team', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('controls');
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#warn-friendly-fire-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox on the Controls tab, ON by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.warnFriendlyFire.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.warnFriendlyFire.hint'));
+        expect(box.checked).toBe(true);
+    });
+
+    it('a press turns it off and on, and the store follows', () => {
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(false);
+        TestBed.tick();
+        expect(box.checked).toBe(false);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(true);
+    });
+});
+
+/**
  * Settings → Chat, Show / Hide (owner 2026-12-06: "Some users just don't
  * want it at all"). Offered to every player, chat unlocked or not, because
  * Hide also takes the dungeon's battle log, which every floor shows.
@@ -362,6 +420,93 @@ describe('Settings Chat Show / Hide', () => {
     });
 });
 
+/**
+ * Settings → Chat, "Reset chat position and size" (#6128 item 4): puts a
+ * moved or resized chat panel back in its corner, and says so.
+ */
+describe('Settings Reset chat position and size', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    const reset = () => document.querySelector<HTMLButtonElement>('button.chat-layout-reset');
+    const status = () => document.querySelector<HTMLElement>('.chat-layout-reset-status');
+    const stable = () => TestBed.inject(ApplicationRef).whenStable();
+
+    async function open(): Promise<void> {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(ChatService, { useValue: {
+            chatEnabled: signal(false), teamTalkOn: signal(true), setTeamTalkOn: vi.fn(async () => undefined),
+        } });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('interface');
+        dialogs.open(AudioSettingsDialogComponent);
+        await stable();
+    }
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is a described secondary game button under Show / Hide, disabled while the layout is the default and enabled once one is stored', async () => {
+        await open();
+        const button = reset()!;
+        expect(button).not.toBeNull();
+        expect(button.classList.contains('lib-game-btn')).toBe(true);
+        expect(button.textContent?.trim()).toBe('story.chat.layoutReset.label');
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe('story.chat.layoutReset.hint');
+        const group = document.querySelector('input[name="pmd-chat-ui"]')!.closest('[role="radiogroup"]')!;
+        expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(button.disabled).toBe(true);
+        expect(status()?.getAttribute('role')).toBe('status');
+        expect(status()?.textContent?.trim()).toBe('');
+
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        expect(reset()!.disabled).toBe(false);
+
+        settings.resetChatLayout();
+        await stable();
+        expect(reset()!.disabled).toBe(true);
+    });
+
+    it('a press resets the stored layout, announces it politely and keeps focus in the Chat section', async () => {
+        await open();
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        reset()!.focus();
+        reset()!.click();
+        await stable();
+
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).not.toHaveProperty('chatLayout');
+        expect(reset()!.disabled).toBe(true);
+        expect(status()?.getAttribute('aria-live')).toBe('polite');
+        expect(status()?.textContent?.trim()).toBe('story.chat.layoutReset.done');
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+
+        // A new layout after the reset makes the announcement stale: it goes.
+        settings.setChatLayout({ x: 1, y: 1, widthEm: 30, heightEm: 18 });
+        await stable();
+        expect(status()?.textContent?.trim()).toBe('');
+    });
+
+    it('is not offered while the chat is hidden: there is no panel to put back', async () => {
+        await open();
+        settings.setChatUi('hide');
+        await stable();
+        expect(reset()).toBeNull();
+        expect(status()).toBeNull();
+    });
+});
+
 describe('Settings screen options', () => {
     const controls = onScreenStrings;
     let dialogs: DialogService;
@@ -402,6 +547,8 @@ describe('Settings screen options', () => {
 
     const controlsRadios = () =>
         Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-on-screen-controls"]'));
+    const faceLayoutRadios = () =>
+        Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-touch-face-layout"]'));
     const fullScreenBox = () => document.querySelector<HTMLInputElement>('#full-screen-toggle');
     const fullScreenHint = () => document.getElementById('full-screen-hint')?.textContent?.trim();
     const refusal = () => document.querySelector('.full-screen-refused')?.textContent?.trim();
@@ -417,6 +564,8 @@ describe('Settings screen options', () => {
         await open({ touch: false }, 'controls');
         expect(document.querySelector('#quick-slots-instant-toggle')).not.toBeNull();
         expect(controlsRadios()).toEqual([]);
+        expect(faceLayoutRadios()).toEqual([]);
+        expect(document.querySelector('.touch-face-layout-row')).toBeNull();
         await showTab('interface');
         expect(document.querySelector('#always-daytime-toggle')).not.toBeNull();
         expect(fullScreenBox()).toBeNull();
@@ -436,6 +585,32 @@ describe('Settings screen options', () => {
         expect(settings.onScreenControls()).toBe('always');
         auto.click();
         expect(settings.onScreenControls()).toBe('auto');
+    });
+
+    it('offers the touch button layout only on a touch screen, Nintendo first and checked', async () => {
+        await open({ touch: true }, 'controls');
+        const [nintendo, xbox] = faceLayoutRadios();
+        expect(faceLayoutRadios()).toHaveLength(2);
+        expect(nameFromLabel(nintendo)).toBe(faceLayoutStrings.nintendo);
+        expect(nameFromLabel(xbox)).toBe(faceLayoutStrings.xbox);
+        expect(settings.touchFaceLayout()).toBe('nintendo');
+        expect(nintendo.checked).toBe(true);
+        expect(xbox.checked).toBe(false);
+    });
+
+    it('picks the Xbox layout through the setter, from a named, described group', async () => {
+        await open({ touch: true }, 'controls');
+        const group = document.querySelector('.touch-face-layout-row [role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(faceLayoutStrings.label);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(faceLayoutStrings.hint);
+        const setLayout = vi.spyOn(settings, 'setTouchFaceLayout');
+        const [nintendo, xbox] = faceLayoutRadios();
+        xbox.click();
+        expect(setLayout).toHaveBeenCalledWith('xbox');
+        expect(settings.touchFaceLayout()).toBe('xbox');
+        nintendo.click();
+        expect(setLayout).toHaveBeenLastCalledWith('nintendo');
+        expect(settings.touchFaceLayout()).toBe('nintendo');
     });
 
     it("starts following the browser's full screen when it opens", async () => {

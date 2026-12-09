@@ -2484,7 +2484,7 @@
             "bidoof": {
                 "savings": "Take Bidoof's life savings?",
                 "savings-opt": {
-                    "take": "Take it. (1,000 Poké)",
+                    "take": "Take it. ({{money}} Poké)",
                     "refuse": "Refuse. Keep your savings, Bidoof."
                 },
                 "outro": {
@@ -2590,7 +2590,7 @@
                     "5": "One more thing. Past this cave, the pink one waits with its questions. It will call me its cousin. I am not its cousin."
                 },
                 "reward": {
-                    "1": "Something glints where the Keeper stood… (1,000 Poké)"
+                    "1": "Something glints where the Keeper stood… ({{money}} Poké)"
                 },
                 "after": {
                     "1": "…Did it just give us homework?"
@@ -2615,7 +2615,7 @@
                     "6": "The waves are back. Your past is still missing, but I'm still here. We'll find it together. I've decided."
                 },
                 "reward": {
-                    "1": "The sea returns something it kept... (1,000 Poké)"
+                    "1": "The sea returns something it kept... ({{money}} Poké)"
                 },
                 "healed": {
                     "1": "…The sea has its color back. I had forgotten how blue it was.",
@@ -2665,7 +2665,7 @@
                     "zapdos": "You won. That proves you are strong. It proves NOTHING about Zapdos."
                 },
                 "reward": {
-                    "1": "Moltres leaves something glittering on the warm stone… (1,000 Poké)"
+                    "1": "Moltres leaves something glittering on the warm stone… ({{money}} Poké)"
                 }
             },
             "lead": {
@@ -2979,7 +2979,7 @@
                             }
                         }
                     },
-                    "reward": "In the smoke, Team Rascal dropped a bag of coins. Probably not theirs… (500 Poké)"
+                    "reward": "In the smoke, Team Rascal dropped a bag of coins. Probably not theirs… ({{money}} Poké)"
                 }
             },
             "chime": {
@@ -3317,7 +3317,7 @@
             "chest": {
                 "1": "The treasure box contained...",
                 "2": "{{species}}'s life savings!",
-                "3": "(1,000 Poké)",
+                "3": "({{money}} Poké)",
                 "4": "Well alrighty then...",
                 "empty": "...nothing! {{species}}'s life savings went to you on your first clear."
             },
@@ -6861,7 +6861,9 @@
                 },
                 "hooked": "Hooked! Keep it inside the green band until the meter fills.",
                 "ticketCapReached": "No ticket for this one: Whiscash hands out {{cap}} a day for catches, and today's are all yours already. More tomorrow.",
-                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow."
+                "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow.",
+                "kept": "The {{species}} settles into the team storage.",
+                "released": "You let the {{species}} go. It slips back into the pond with a splash."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -7013,7 +7015,14 @@
                     "rods": "Rods & Prizes"
                 },
                 "panelClose": "Close",
-                "ticketsToday": "({{n}}/{{cap}} today)"
+                "ticketsToday": "({{n}}/{{cap}} today)",
+                "choice": {
+                    "prompt": "Keep the {{species}}, or let it go back into the pond?",
+                    "keep": "Keep",
+                    "release": "Let it go",
+                    "kept": "Kept. It rests in the team storage.",
+                    "released": "Let go. It swam back into the pond."
+                }
             }
         },
         "quickchat": {
@@ -7170,6 +7179,11 @@
                 "show": "Show",
                 "hide": "Hide",
                 "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
+            },
+            "layoutReset": {
+                "label": "Reset chat position and size",
+                "hint": "Puts the chat panel back in its corner at its usual size. Remembered on this device.",
+                "done": "The chat is back in its corner."
             },
             "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
         },
@@ -7553,6 +7567,7 @@
                 "tab-party": "Party",
                 "tab-spar": "Spar",
                 "unavailable": "Multiplayer is unavailable right now. The game is fully playable solo.",
+                "no-webrtc": "Multiplayer is unavailable in this browser, because WebRTC is turned off in it. The game is fully playable solo.",
                 "code-label": "Party code:",
                 "share-hint": "Share it with up to {{count}} friends, then enter any dungeon through the gate.",
                 "you": "You",
@@ -7808,9 +7823,19 @@
                     "auto": "Auto",
                     "always": "Always"
                 },
+                "faceLayout": {
+                    "label": "Touch button layout",
+                    "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
+                    "nintendo": "Nintendo (X on top)",
+                    "xbox": "Xbox (Y on top)"
+                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
+                },
+                "warnFriendlyFire": {
+                    "label": "Warn before moves that hit my team",
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
                 }
             },
             "version": {
@@ -8672,8 +8697,6 @@
                 "title-shiny": "A shiny {{name}} wants to join!",
                 "body": "{{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
-                "body-filed": "{{name}} (Lv {{level}}) is asking to join your team. Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
-                "body-filed-sparkle": "✨ Its coat catches the light: a SHINY {{name}} (Lv {{level}}) is asking to join your team! Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
                 "accept": "Welcome aboard",
                 "decline": "Turn them away"
             },
@@ -9850,6 +9873,17 @@
                     "monsterHouseSkipped": "None yet (set to {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Search the wiki",
+                "placeholder": "A topic, a move, an item…",
+                "results": "Search results",
+                "status": {
+                    "none": "Nothing in the wiki matches “{{query}}”.",
+                    "one": "1 topic matches.",
+                    "many": "{{count}} topics match.",
+                    "more": "{{count}} topics match. Showing the first {{shown}}: add a word to narrow it."
+                }
             }
         },
         "restaurant": {
@@ -10099,7 +10133,6 @@
                 "fetch": "take {{item}}",
                 "cook": "cook",
                 "emptyStove": "stove: bring food",
-                "bringPlate": "bring a plate",
                 "needsStove": "needs a free stove"
             },
             "lobby": {
@@ -10392,13 +10425,14 @@
                     "pan": "This one fries! Carry it to the pan on the stove and press {{interact}} to put it in.",
                     "frying": "It's frying. The ring fills: take it off in the green ✓ window. Amber ! means it's about to burn.",
                     "panDone": "✓ Done! With a plate in hand, press {{interact}} on the ready pot, pan or stove to take the cooked dish. Then carry it to the table.",
+                    "plateCooked": "Off the heat! Now plate it: press {{interact}} at the plate rack, or on a plate set on a counter.",
                     "serve": "Serve it: carry the plate to the table that ordered it and press {{interact}}.",
                     "bus": "They've eaten: press {{interact}} at the table to pick up the dirty plate.",
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
                     "hintKeys": "Enter or a click to hide",
                     "hintPad": "Ⓐ to hide",
                     "hintTouch": "Tap to hide",
-                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. Grab a plate, then press {{interact}} on the stove when it matches the ticket.",
+                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. When it matches the ticket, press {{interact}} on the stove to take it off, or to plate it right there with a plate in hand.",
                     "stove": "This one cooks straight on the stove! Carry it to a free stove and press {{interact}} to put it down."
                 }
             },
@@ -10516,7 +10550,8 @@
                 "records": "Records",
                 "settings": "Settings",
                 "lookAround": "Look around",
-                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!"
+                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
+                "juiceBar": "Juice Bar"
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -10815,6 +10850,59 @@
                 "onlyHeadChef": "Only the head chef can change the song.",
                 "nowPlaying": "Playing for everyone: {{title}}",
                 "close": "Close"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Juice Bar",
+                    "member": "Who drinks the {{item}} juice?"
+                },
+                "items": "Items Spinda can blend",
+                "hint": {
+                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                },
+                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "in your bag",
+                    "storage": "in storage",
+                    "storageLocked": "locked in storage"
+                },
+                "effect": {
+                    "stat": "raises {{stat}} by {{amount}}",
+                    "level": "raises the level by {{delta}}"
+                },
+                "left": "{{count}} left {{source}}",
+                "noRoster": "No Pokémon on your team yet.",
+                "level": "Lv. {{level}}",
+                "you": "(you)",
+                "party": "(party)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} so far",
+                    "level": "Lv. {{level}} → {{after}}",
+                    "levelMax": "already at Lv. {{max}}",
+                    "unusable": "can't drink this"
+                },
+                "other": "Other items",
+                "done": {
+                    "drank": "{{name}} drank the {{item}} juice.",
+                    "drankMany": "{{name}} drank {{count}} {{item}} juices.",
+                    "stat": "{{stat}} rose by {{amount}}!",
+                    "level": "Its level rose from {{before}} to {{after}}!",
+                    "learned": "{{name}} learned {{move}}!",
+                    "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+                    "kept": "{{name}} didn't learn {{move}}."
+                },
+                "lastOne": "That was the last {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda can't blend the {{item}}.",
+                    "noMember": "That Pokémon isn't on your team anymore.",
+                    "missing": "There's no {{item}} left there. Nothing was used.",
+                    "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                }
             }
         },
         "rescue_code": {
@@ -12561,15 +12649,18 @@
                 "loading": "Loading…",
                 "slow": "The connection is slow. Still loading…",
                 "offline": "No connection. Waiting for it to come back…",
-                "stalled": "This is taking too long."
+                "stalled": "This is taking too long.",
+                "stopped": "The game stopped responding. Reload to keep playing."
             },
             "retry": "Try again",
             "exit": "Main menu",
+            "exit_town": "Return to town",
+            "reload": "Reload",
             "progress": "Loading progress"
         },
         "keeper": {
             "reward": {
-                "revisit": "Something glints where the Keeper stood… (1,000 Poké)"
+                "revisit": "Something glints where the Keeper stood… ({{money}} Poké)"
             },
             "zapdos": {
                 "first": {
@@ -12610,7 +12701,7 @@
                         "2": "…That's better. That's much better.",
                         "3": "If you find whatever is swallowing the echoes, shout at it for me. As loud as you like."
                     },
-                    "reward": "Zapdos shakes a crackling bundle loose from its feathers… (1,000 Poké)",
+                    "reward": "Zapdos shakes a crackling bundle loose from its feathers… ({{money}} Poké)",
                     "after": {
                         "1": "That was a scared bird. Right? A very loud, very scared bird."
                     }
@@ -12662,7 +12753,7 @@
                         "1": "…You kept up. Nobody keeps up.",
                         "2": "If you ever see a bird with wings of every color, tell it the field is kept. Tell it I'm still running."
                     },
-                    "reward": "Raikou leaves a crackle of static and a scatter of coins… (1,000 Poké)",
+                    "reward": "Raikou leaves a crackle of static and a scatter of coins… ({{money}} Poké)",
                     "after": {
                         "1": "It's been waiting a really long time, hasn't it."
                     }
@@ -12717,7 +12808,7 @@
                         "2": "…I had forgotten there was a difference.",
                         "let": "Perhaps I will let one stone go dark tonight. Only one. To see."
                     },
-                    "reward": "Entei leaves a scatter of warm coins on the stone… (1,000 Poké)",
+                    "reward": "Entei leaves a scatter of warm coins on the stone… ({{money}} Poké)",
                     "after": {
                         "1": "\"Not hot, but warm.\" …I'm putting that on a sign."
                     }
@@ -12762,7 +12853,7 @@
                         "4": "We'll tell it. Promise.",
                         "5": "Then go on to the sea. Every stream I clean runs there, and lately the water comes back gray."
                     },
-                    "reward": "A trickle of clear water runs past your feet, carrying coins… (1,000 Poké)"
+                    "reward": "A trickle of clear water runs past your feet, carrying coins… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -12783,7 +12874,7 @@
                         "2": "You remember how to fight, at least. That kind of memory never wanders far.",
                         "3": "Come back when you've remembered more. I'll have harder questions!"
                     },
-                    "reward": "Mew drops the shiny thing it was playing with… (1,000 Poké)"
+                    "reward": "Mew drops the shiny thing it was playing with… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -12921,7 +13012,7 @@
                             "1": "Then I will keep it. Ash is mine to carry."
                         }
                     },
-                    "reward": "Ho-Oh shakes a few warm coins out of the ash… (1,000 Poké)",
+                    "reward": "Ho-Oh shakes a few warm coins out of the ash… ({{money}} Poké)",
                     "after": {
                         "1": "Far below, over the sea, silver wings answer. Lugia. Two Keepers who have not spoken in a lifetime, and neither says anything.",
                         "2": "{{partner}} is quiet the whole walk down."
@@ -12961,7 +13052,7 @@
                             "1": "…Well fought. You did not knock over a single wall. Not that I have any to spare.",
                             "2": "Mind the stairs on the way down. They are also not there."
                         },
-                        "reward": "Ho-Oh shakes a few warm coins out of the ash, as a good host should… (1,000 Poké)"
+                        "reward": "Ho-Oh shakes a few warm coins out of the ash, as a good host should… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -12996,7 +13087,7 @@
                         "4": "You will.",
                         "5": "Bye! Bye for now! Bye for before!"
                     },
-                    "reward": "Celebi leaves a handful of coins that look slightly newer than they should… (1,000 Poké)",
+                    "reward": "Celebi leaves a handful of coins that look slightly newer than they should… ({{money}} Poké)",
                     "after": {
                         "1": "…A full lantern. What's that supposed to mean?"
                     }
@@ -13027,7 +13118,7 @@
                             "1": "Hee! You won. You win early too! That's very you.",
                             "2": "Come back later. Later-later. I'll act surprised. I'm great at surprised."
                         },
-                        "reward": "Celebi drops a handful of coins that look slightly older than they should… (1,000 Poké)",
+                        "reward": "Celebi drops a handful of coins that look slightly older than they should… ({{money}} Poké)",
                         "after": {
                             "1": "…Did we just play tag with somebody from next week?"
                         }
@@ -13084,7 +13175,7 @@
                             "3": "But I can't walk the mountain's paths with you. On the wing I'd fly straight into the gray. So I'll wait at its edge, at the very top, and we go in together. Don't be long!"
                         }
                     },
-                    "reward": "Latias leaves you a little purse for the climb… (1,000 Poké)"
+                    "reward": "Latias leaves you a little purse for the climb… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -13113,7 +13204,7 @@
                             "1": "Ow. Okay. You're nice AND strong. Is that allowed? I think that's allowed.",
                             "2": "Don't tell my brother. Actually, tell him. No, don't. Would he be cross? He'd be cross."
                         },
-                        "reward": "Latias drops a little purse at your feet… (1,000 Poké)"
+                        "reward": "Latias drops a little purse at your feet… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13175,7 +13266,7 @@
                             "2": "Tell her I'm coming, if you get there first. Tell her not to let the tea go cold."
                         }
                     },
-                    "reward": "Latios leaves something behind on the summit, warm from being held… (1,000 Poké)",
+                    "reward": "Latios leaves something behind on the summit, warm from being held… ({{money}} Poké)",
                     "after": {
                         "chime": "(to Chime) You're the best roll-caller in the world, you know that?"
                     }
@@ -13206,7 +13297,7 @@
                         "outro": {
                             "1": "…You can hold your own. Good. Then hold it all the way down the mountain."
                         },
-                        "reward": "Latios leaves something on the summit for you, and doesn't stay to watch you take it… (1,000 Poké)",
+                        "reward": "Latios leaves something on the summit for you, and doesn't stay to watch you take it… ({{money}} Poké)",
                         "after": {
                             "1": "He kept looking past us. Like he was waiting for somebody else."
                         }
@@ -13273,7 +13364,7 @@
                             "1": "…The sand's. Hroom. Nobody has picked the sand in a long time."
                         }
                     },
-                    "reward": "Kyogre leaves a few coins in a tide pool, and sinks… (1,000 Poké)",
+                    "reward": "Kyogre leaves a few coins in a tide pool, and sinks… ({{money}} Poké)",
                     "after": {
                         "1": "The sea goes quiet. Only the sea, though. Inland, the ground is still grumbling.",
                         "both": "The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a color nobody has a name for."
@@ -13305,7 +13396,7 @@
                         "outro": {
                             "1": "Hrooom. A good splash. I'm going back down now. …Slowly."
                         },
-                        "reward": "A wave sets a few coins down on the rocks, very gently… (1,000 Poké)"
+                        "reward": "A wave sets a few coins down on the rocks, very gently… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13370,7 +13461,7 @@
                             "1": "The sand? The SAND? …The sand never did anything to anybody. Hmph."
                         }
                     },
-                    "reward": "Groudon kicks a few coins out of the cooling rock… (1,000 Poké)",
+                    "reward": "Groudon kicks a few coins out of the cooling rock… ({{money}} Poké)",
                     "after": {
                         "1": "Somewhere out at sea, thunder answers the rumble. They are still at it.",
                         "both": "The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a color nobody has a name for."
@@ -13403,7 +13494,7 @@
                             "1": "GRAH. …Fine. You stood. For small things.",
                             "2": "Now go. I'm busy."
                         },
-                        "reward": "Groudon stamps once, and a few coins jump out of the rock… (1,000 Poké)"
+                        "reward": "Groudon stamps once, and a few coins jump out of the rock… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13456,7 +13547,7 @@
                         "7": "The team turns to go.",
                         "8": "Oh. And that little star you've got sleeping in your square. Jirachi. Ask it about doors. It knows more than it lets on. (a huff) Everyone small does."
                     },
-                    "reward": "Rayquaza flicks a few coins off its scales without looking… (1,000 Poké)",
+                    "reward": "Rayquaza flicks a few coins off its scales without looking… ({{money}} Poké)",
                     "after": {
                         "1": "{{partner}}'s paw closes around the bell. Nobody says anything on the stairs down.",
                         "chime": {
@@ -13503,7 +13594,7 @@
                             "1": "Hrah. Not bad. I'll deny that too.",
                             "2": "Go down. Take the stairs. All of them. I'll count."
                         },
-                        "reward": "A few coins rattle down out of the clouds behind Rayquaza… (1,000 Poké)"
+                        "reward": "A few coins rattle down out of the clouds behind Rayquaza… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13576,7 +13667,7 @@
                         "outro": {
                             "1": "The dream yawns and floats back into the crystal. Inside, Jirachi turns over, and keeps sleeping."
                         },
-                        "reward": "A few coins drift down out of the crystal, as if someone wished them there… (1,000 Poké)",
+                        "reward": "A few coins drift down out of the crystal, as if someone wished them there… ({{money}} Poké)",
                         "after": {
                             "1": "…It said it isn't time yet. Time for what?"
                         }
@@ -13617,7 +13708,7 @@
                         "1": "Mm. Adequate. That's the highest mark I give.",
                         "2": "Shelf four stays shut. I'm sorry. That's not a thing I say often either."
                     },
-                    "reward": "Uxie nudges a few coins up out of the shallows without opening its eyes… (1,000 Poké)",
+                    "reward": "Uxie nudges a few coins up out of the shallows without opening its eyes… ({{money}} Poké)",
                     "after": {
                         "1": "The lake goes still behind you, and stays still. Somewhere, two more are waiting."
                     }
@@ -13648,7 +13739,7 @@
                         "outro": {
                             "1": "Mm. Adequate. Come back when you're due. You'll know."
                         },
-                        "reward": "A few coins surface beside your feet. Uxie does not open its eyes… (1,000 Poké)"
+                        "reward": "A few coins surface beside your feet. Uxie does not open its eyes… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13705,7 +13796,7 @@
                             "2": "Tee-hee… (very softly) Oh, good. That's the one I was hoping for."
                         }
                     },
-                    "reward": "Mesprit leaves a few coins floating on the warm water… (1,000 Poké)",
+                    "reward": "Mesprit leaves a few coins floating on the warm water… ({{money}} Poké)",
                     "after": {
                         "1": "On the way up, {{partner}} walks in step with you, and doesn't pretend not to."
                     }
@@ -13737,7 +13828,7 @@
                             "1": "Tee-hee… ow. That was a very strong feeling about sand.",
                             "2": "Go and eat something. Both of you."
                         },
-                        "reward": "A few coins bob up on the warm water, one for each feeling you didn't mention… (1,000 Poké)"
+                        "reward": "A few coins bob up on the warm water, one for each feeling you didn't mention… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13786,7 +13877,7 @@
                         "1b": "Why ask me that at all? I'm already here. I can't un-cross.",
                         "1c": "Hah. Not for now. For later. One day you'll have to answer it again, with your eyes open. Now you've heard it once."
                     },
-                    "reward": "Azelf flicks a few coins onto the shore and is gone before they stop rolling… (1,000 Poké)",
+                    "reward": "Azelf flicks a few coins onto the shore and is gone before they stop rolling… ({{money}} Poké)",
                     "after": {
                         "1": "Three lakes. Three keepers. Night is coming on, and the square is waiting."
                     }
@@ -13818,7 +13909,7 @@
                         "outro": {
                             "1": "Hah. You can. Go on, then. Next door."
                         },
-                        "reward": "A few coins skip across the lake and stop at your feet… (1,000 Poké)"
+                        "reward": "A few coins skip across the lake and stop at your feet… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13861,7 +13952,7 @@
                         "5": "You think that shelf is your town's.",
                         "6": "I think if I hope, and I'm wrong, I'll have to start counting all over again. So I'm not hoping. …Let's go and find the one with the pearl."
                     },
-                    "reward": "Dialga leaves something on the empty shelf, exactly where it belongs… (1,000 Poké)"
+                    "reward": "Dialga leaves something on the empty shelf, exactly where it belongs… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -13889,7 +13980,7 @@
                         "outro": {
                             "1": "Four minutes, eleven seconds. Acceptable. Now, Tuesday. Off you go."
                         },
-                        "reward": "Dialga sets something down where a spare minute used to be… (1,000 Poké)",
+                        "reward": "Dialga sets something down where a spare minute used to be… ({{money}} Poké)",
                         "after": {
                             "1": "I don't think it liked being early for us."
                         }
@@ -13933,7 +14024,7 @@
                         "6": "On Latios's mountain you said it yourself: you don't beat the gray by holding on harder, you beat it by not holding on alone. So we go up together.",
                         "7": "…I did say that. I'm much better at saying things than doing them."
                     },
-                    "reward": "Palkia folds a little room out of the air and leaves it behind. Something is inside… (1,000 Poké)"
+                    "reward": "Palkia folds a little room out of the air and leaves it behind. Something is inside… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -13961,7 +14052,7 @@
                         "outro": {
                             "1": "About six of you wide, when you're angry. Noted. Mind the edges on the way out."
                         },
-                        "reward": "Palkia stretches the air until a little pocket opens. Something drops out of it… (1,000 Poké)"
+                        "reward": "Palkia stretches the air until a little pocket opens. Something drops out of it… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -13991,7 +14082,7 @@
                     "outro": {
                         "1": "Fi… fi. Wave-tired. You can keep one wave. That one."
                     },
-                    "reward": "The last wave goes out and leaves something shiny on the sand… (1,000 Poké)",
+                    "reward": "The last wave goes out and leaves something shiny on the sand… ({{money}} Poké)",
                     "after": {
                         "1": "…I think we have to keep the wave now."
                     }
@@ -14021,7 +14112,7 @@
                         "outro": {
                             "1": "Fi… That was a good wave fight. Come back when the sea is bigger."
                         },
-                        "reward": "A wave rolls up the sand and leaves something behind… (1,000 Poké)",
+                        "reward": "A wave rolls up the sand and leaves something behind… ({{money}} Poké)",
                         "after": {
                             "1": "I'm completely soaked."
                         }
@@ -14074,7 +14165,7 @@
                         "1": "(to the door) I'll come back for you.",
                         "2": "The door does not answer."
                     },
-                    "reward": "Something is left on a shelf that isn't there… (1,000 Poké)"
+                    "reward": "Something is left on a shelf that isn't there… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14105,7 +14196,7 @@
                         "outro": {
                             "1": "Fair fight. Go on, up you go. Come back when you've got a reason. Not before."
                         },
-                        "reward": "Giratina leaves something behind that nobody has finished with yet… (1,000 Poké)"
+                        "reward": "Giratina leaves something behind that nobody has finished with yet… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14136,7 +14227,7 @@
                         "1": "AWAKE. NOW.",
                         "2": "THANK. YOU."
                     },
-                    "reward": "Regigigas sets something down very carefully, the way a giant does… (1,000 Poké)"
+                    "reward": "Regigigas sets something down very carefully, the way a giant does… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14164,7 +14255,7 @@
                             "1": "STILL. SLEEPY.",
                             "2": "COME. LATER."
                         },
-                        "reward": "Regigigas rolls over, and something it was lying on is left behind… (1,000 Poké)"
+                        "reward": "Regigigas rolls over, and something it was lying on is left behind… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14193,7 +14284,7 @@
                         "1": "Go and see him. Tell him I'm still cross. He'll know which time.",
                         "2": "Behind her, every sleeper in the room turns over at once."
                     },
-                    "reward": "Cresselia leaves something on the pillow of the nearest sleeper… (1,000 Poké)"
+                    "reward": "Cresselia leaves something on the pillow of the nearest sleeper… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14221,7 +14312,7 @@
                         "outro": {
                             "1": "Shaaa… Fine. Ten minutes of moonlight each, and keep your voices down in the hall."
                         },
-                        "reward": "Cresselia leaves something by the door, with a note that says \"Quietly.\" (1,000 Poké)"
+                        "reward": "Cresselia leaves something by the door, with a note that says \"Quietly.\" ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14266,7 +14357,7 @@
                         "condemn": "Then find a better way. Quickly, before there's another Evensong. I'll keep doing mine until you do.",
                         "concede": "Don't say that too loudly. It's worse when somebody agrees."
                     },
-                    "reward": "Darkrai leaves something at the edge of the crater, where nobody walks… (1,000 Poké)"
+                    "reward": "Darkrai leaves something at the edge of the crater, where nobody walks… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14294,7 +14385,7 @@
                         "outro": {
                             "1": "…You'll be back. People who don't get out the first time always are. Don't sleep down here."
                         },
-                        "reward": "Darkrai leaves something at the crater's edge, where it's safest… (1,000 Poké)",
+                        "reward": "Darkrai leaves something at the crater's edge, where it's safest… ({{money}} Poké)",
                         "after": {
                             "1": "I think \"get out\" meant \"be careful.\""
                         }
@@ -14351,7 +14442,7 @@
                         "1": "Mm-hm. Like that.",
                         "2": "Arceus lies down on the ruins and watches the sky until the team has gone."
                     },
-                    "reward": "Something has been left on the ruins, under the small low light… (1,000 Poké)"
+                    "reward": "Something has been left on the ruins, under the small low light… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14379,7 +14470,7 @@
                         "outro": {
                             "1": "Ha! You surprised me twice. Come back whenever you like. I'll have lost count again by then."
                         },
-                        "reward": "Arceus nudges something down the steps toward you, very carefully… (1,000 Poké)"
+                        "reward": "Arceus nudges something down the steps toward you, very carefully… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14408,7 +14499,7 @@
                     "outro": {
                         "1": "There. Flowers. I'll expect the note by Thursday."
                     },
-                    "reward": "Shaymin leaves something tucked under a flower, with a little card that says \"You're welcome.\" (1,000 Poké)",
+                    "reward": "Shaymin leaves something tucked under a flower, with a little card that says \"You're welcome.\" ({{money}} Poké)",
                     "after": {
                         "1": "Should we… write the note?"
                     }
@@ -14438,7 +14529,7 @@
                         "outro": {
                             "1": "There. Flowered. A thank-you note would be correct, but I'll accept a nod."
                         },
-                        "reward": "Shaymin leaves something under a flower, with a card that says \"You're welcome (in advance).\" (1,000 Poké)"
+                        "reward": "Shaymin leaves something under a flower, with a card that says \"You're welcome (in advance).\" ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14472,7 +14563,7 @@
                     "challenge": {
                         "1": "Show me what's true about you. Exactly."
                     },
-                    "reward": "Reshiram leaves something behind, set down exactly square… (1,000 Poké)"
+                    "reward": "Reshiram leaves something behind, set down exactly square… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14500,7 +14591,7 @@
                         "outro": {
                             "1": "True enough. Come back when you have a question. I'll answer it exactly."
                         },
-                        "reward": "Reshiram leaves something behind, set down exactly square… (1,000 Poké)"
+                        "reward": "Reshiram leaves something behind, set down exactly square… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14532,7 +14623,7 @@
                     "challenge": {
                         "1": "Now. Show me something worth believing in!"
                     },
-                    "reward": "Zekrom leaves something behind, still crackling… (1,000 Poké)"
+                    "reward": "Zekrom leaves something behind, still crackling… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -14560,7 +14651,7 @@
                         "outro": {
                             "1": "Worth it. I knew it. I didn't, but I believed it, which is better."
                         },
-                        "reward": "Zekrom leaves something behind, still crackling… (1,000 Poké)"
+                        "reward": "Zekrom leaves something behind, still crackling… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -14620,7 +14711,7 @@
                         "outro": {
                             "1": "…Cold. That was something. Go on down. The wind gets worse up here."
                         },
-                        "reward": "Kyurem leaves something in the snow, half frozen… (1,000 Poké)",
+                        "reward": "Kyurem leaves something in the snow, half frozen… ({{money}} Poké)",
                         "after": {
                             "1": "It's waiting for something. It just doesn't know what."
                         }
@@ -14657,7 +14748,7 @@
                         "1": "…You did not chip the wall once. Not one dot. Thank you.",
                         "2": "There are two more of us. One is cold and one is rude. Wipe your feet for both."
                     },
-                    "reward": "Regirock slides a neat little stack of coins across the floor, squared at the edges… (1,000 Poké)",
+                    "reward": "Regirock slides a neat little stack of coins across the floor, squared at the edges… ({{money}} Poké)",
                     "after": {
                         "1": "It apologized to the pebble. When it put it back. I heard it."
                     }
@@ -14696,7 +14787,7 @@
                         "1": "…That was very loud. And very well done. Both. Shh.",
                         "2": "Go on. Quietly. The steel one is next, and it will check your paws."
                     },
-                    "reward": "Frost creeps across the floor and leaves a cold little pile of coins behind… (1,000 Poké)",
+                    "reward": "Frost creeps across the floor and leaves a cold little pile of coins behind… ({{money}} Poké)",
                     "after": {
                         "1": "I think it liked us. Very quietly."
                     }
@@ -14733,7 +14824,7 @@
                         "1": "…Nothing in your paws but paws. You pass inspection.",
                         "2": "If you meet the other two, tell them steel says the wall is secure. They never believe me."
                     },
-                    "reward": "Registeel opens a hatch in its chest and hands over a strictly counted pile of coins… (1,000 Poké)",
+                    "reward": "Registeel opens a hatch in its chest and hands over a strictly counted pile of coins… ({{money}} Poké)",
                     "after": {
                         "1": "Passed inspection! I'm putting that on my badge."
                     }
@@ -14770,7 +14861,7 @@
                         "1": "(a hum that changes pitch) …Harder than predicted. I love being wrong. It's the only way to learn anything.",
                         "2": "If you see my green star some night, low in the sky, tell me which way you were facing. And if you learn what is eating the lights, tell me that first."
                     },
-                    "reward": "Deoxys leaves a few coins in a perfect spiral, for reasons of its own… (1,000 Poké)",
+                    "reward": "Deoxys leaves a few coins in a perfect spiral, for reasons of its own… ({{money}} Poké)",
                     "after": {
                         "1": "Was that a Pokémon or a very polite thunderstorm?",
                         "2": "…Stars going quiet, too. Whatever the silence is, it's a lot bigger than our town."
@@ -15714,7 +15805,7 @@
                         "5e": "{{partner}} looks at the bell, then at you, then at the bell. You can see {{partner}} doing the sum, and hating the answer, and doing it again in case it comes out different.",
                         "know": "(the leaves very still) We know its name because the three masked ones ate at our table once, before the sweets. They told us whose sweets they were. They never came back for pie."
                     },
-                    "reward": "Calyrex wraps the rest of the pie in a leaf for the road. Something glints under it… (1,000 Poké)",
+                    "reward": "Calyrex wraps the rest of the pie in a leaf for the road. Something glints under it… ({{money}} Poké)",
                     "mochi": {
                         "1": "Your Majesty? Persian at our bank said you'd remember who sends purple mochi.",
                         "2": "(every leaf goes still) …After dinner. One does not say that name before a meal. It spoils the pie, and it listens."
@@ -15754,7 +15845,7 @@
                             "1": "Well fought. Next time, bring a carrot. We will lay the table properly, and you will sit.",
                             "2": "(thinking) …The Bountiful… Hm. It was a good word."
                         },
-                        "reward": "Calyrex sets a single apple at your feet, regally. Something glints beside it… (1,000 Poké)",
+                        "reward": "Calyrex sets a single apple at your feet, regally. Something glints beside it… ({{money}} Poké)",
                         "after": {
                             "1": "I think a king just asked us to come back for dinner."
                         }
@@ -15790,7 +15881,7 @@
                         "1": "Here. Not tied. Just a ribbon. You decide what it's for. I'm told that's better. I'm trying it.",
                         "2": "Enamorus gives the team a ribbon, untied."
                     },
-                    "reward": "Something else glints in the grass where the wind dropped it… (1,000 Poké)"
+                    "reward": "Something else glints in the grass where the wind dropped it… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -15817,7 +15908,7 @@
                         "outro": {
                             "1": "Untied, and still standing together. Hm. That's not how it's supposed to go. …Is it?"
                         },
-                        "reward": "A spring gust drops something shiny in the grass and blows on past… (1,000 Poké)"
+                        "reward": "A spring gust drops something shiny in the grass and blows on past… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -15865,7 +15956,7 @@
                         "1": "…Guard them for me."
                     },
                     "pulled": "The chain pulls Okidogi away up the path, toward the [key]Chasm[/key].",
-                    "reward": "It leaves its toll behind… (1,000 Poké)",
+                    "reward": "It leaves its toll behind… ({{money}} Poké)",
                     "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up.",
                     "after": {
                         "1": "It wasn't guarding a road. It was guarding its friends, and the chain made it forget which. That's Pecharunt's mochi."
@@ -15897,7 +15988,7 @@
                         "outro": {
                             "1": "…Good shove. Go on, then. No toll today. Come back on a toll day and it's different."
                         },
-                        "reward": "Okidogi kicks a pouch across the road toward you without looking… (1,000 Poké)",
+                        "reward": "Okidogi kicks a pouch across the road toward you without looking… ({{money}} Poké)",
                         "after": {
                             "1": "Did you see its neck? That glow. I don't think that was a collar."
                         }
@@ -15939,7 +16030,7 @@
                         "1": "…Ki. Thanks. Forget I said that. No. Don't."
                     },
                     "pulled": "The chain pulls Munkidori away up the path, toward the [key]Chasm[/key].",
-                    "reward": "It leaves its toll behind… (1,000 Poké)",
+                    "reward": "It leaves its toll behind… ({{money}} Poké)",
                     "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up.",
                     "after": {
                         "1": "\"It said it would remember us forever.\" That's Pecharunt. It keeps people by never letting them go."
@@ -15971,7 +16062,7 @@
                         "outro": {
                             "1": "…Your heads are tidy. Hmph. Nothing worth knowing yet. Ki-ki. Come back messier."
                         },
-                        "reward": "Munkidori flicks a coin pouch at you and pretends it didn't… (1,000 Poké)"
+                        "reward": "Munkidori flicks a coin pouch at you and pretends it didn't… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -16008,7 +16099,7 @@
                         "1": "…You can look. Just for a second."
                     },
                     "pulled": "The chain pulls Fezandipiti away up the path, toward the [key]Chasm[/key].",
-                    "reward": "It leaves its toll behind… (1,000 Poké)",
+                    "reward": "It leaves its toll behind… ({{money}} Poké)",
                     "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up.",
                     "after": {
                         "1": "Three friends, one bag of sweets, and every one of them sorry for the other two. The chain is the only mean thing here."
@@ -16039,7 +16130,7 @@
                         "outro": {
                             "1": "…Nobody ever says it. That I'm lovely. You could have said it. Just once."
                         },
-                        "reward": "Fezandipiti drops a pouch with a flourish and waits for applause… (1,000 Poké)"
+                        "reward": "Fezandipiti drops a pouch with a flourish and waits for applause… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -16086,7 +16177,7 @@
                         "kind": "You were kind to them. I can smell it on the masks.",
                         "silent": "One of the masks smells sad. Be kinder. Next time is soon."
                     },
-                    "reward": "Ogerpon leaves a little pile of shiny things by the bush, very carefully, as a guest would… (1,000 Poké)"
+                    "reward": "Ogerpon leaves a little pile of shiny things by the bush, very carefully, as a guest would… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -16115,7 +16206,7 @@
                             "1": "Pon! I did it! A whole visit! (the mask turns bright) …Was that how visitors go?",
                             "2": "(quieter) Don't come back too soon. I'm still shy. Come back when there's a festival. I like those. From behind a bush."
                         },
-                        "reward": "Ogerpon leaves a little pile of shiny things by the bush and hides again… (1,000 Poké)"
+                        "reward": "Ogerpon leaves a little pile of shiny things by the bush and hides again… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -16147,7 +16238,7 @@
                         "2": "Terapagos gives the team the Stellar Lamp. Down in the Chasm, the dark floors will be lit.",
                         "3": "The Chasm goes dark near the bottom. With this, we'll see where we're going."
                     },
-                    "reward": "Something glints in the crystal where the shell was… (1,000 Poké)"
+                    "reward": "Something glints in the crystal where the shell was… ({{money}} Poké)"
                 },
                 "revisit": {
                     "intro": {
@@ -16174,7 +16265,7 @@
                         "outro": {
                             "1": "Mm-hm. Good tap. Go back up. Not yet."
                         },
-                        "reward": "Something glints in the crystal at your feet… (1,000 Poké)"
+                        "reward": "Something glints in the crystal at your feet… ({{money}} Poké)"
                     },
                     "revisit": {
                         "intro": {
@@ -16572,7 +16663,7 @@
                             "1": "(the shell snaps shut) …You're leaving. Everybody leaves.",
                             "2": "(popping out again) That's okay! You'll come back. Ehehe~. Everybody comes back down here, in the end."
                         },
-                        "reward": "A mochi rolls across the floor and stops at your feet. Something glints under it… (1,000 Poké)",
+                        "reward": "A mochi rolls across the floor and stops at your feet. Something glints under it… ({{money}} Poké)",
                         "after": {
                             "1": "I'm not eating that mochi. And let's not come back here for a while."
                         }
@@ -17115,7 +17206,22 @@
                     "unavailable": "Could not send the report just now. Please try again."
                 }
             },
-            "helper": "Helper"
+            "badges": {
+                "label": "Badges",
+                "badge": "Badge: {{name}}",
+                "sos-rescuer": {
+                    "name": "SOS Rescuer",
+                    "about": "Answers other players' SOS rescue requests."
+                },
+                "helper": {
+                    "name": "Helper",
+                    "about": "Helps newer players find their way."
+                },
+                "playtester": {
+                    "name": "Playtester",
+                    "about": "Tries new parts of the game before they ship."
+                }
+            }
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -17273,8 +17379,10 @@
             "resume": "Resume",
             "give-up": "Give up",
             "abandon": "Abandon",
-            "later": "Later",
             "already-rescued": "You were rescued! Choose Accept & return to go on.",
+            "held": "Carried in {{name}}",
+            "held-item": "{{name}} ×{{count}}",
+            "held-count": "×{{count}}",
             "aria": {
                 "resume": "Resume {{name}}",
                 "give-up": "Give up on {{name}}",
@@ -17803,6 +17911,7 @@
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
+                "forme-changed": "{{name}} changed into its {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
@@ -18266,6 +18375,7 @@
                 "offer": "Woah! {{name}} wants to join your team!",
                 "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
                 "joined": "{{name}} joined the party!",
+                "sparkle": "✨ As {{name}} joined, its coat caught the light: it's a SHINY!",
                 "stored": "{{name}} was sent to Kangaskhan Storage.",
                 "declined": "You turned {{name}} away...",
                 "raid-all-claimed": "{{name}} bows to the team, but everyone here has already earned its trust this week.",
@@ -18475,7 +18585,15 @@
                 "use": "Use",
                 "give": "Give",
                 "sell": "Sell",
-                "stairs": "Stairs"
+                "stairs": "Stairs",
+                "quick": "Quick slot…",
+                "quick_title": "Quick slot: {{item}}",
+                "quick_row": "Slot {{slot}}: {{item}}",
+                "quick_row_empty": "Slot {{slot}}: empty",
+                "quick_remove": "Remove from slot {{slot}}",
+                "quick_assigned": "{{item}} is in quick slot {{slot}}.",
+                "quick_removed": "{{item}} is out of quick slot {{slot}}.",
+                "quick_choose": "Choose for quick slot {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18563,18 +18681,18 @@
             },
             "items": {
                 "aria": "Quick items",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
                 "bag": "Bag",
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
                 "bag_empty_aria": "Bag, empty",
-                "aria_paged": "Quick items, page {{page}} of {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Items page {{page}} of {{total}}",
-                "prev": "Previous items",
-                "next": "Next items",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, none left",
+                "slot_empty": "Quick slot {{slot}}, empty",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Choose an item",
+                "none_left": "No {{item}} left."
             },
             "team": {
                 "aria": "Team",
@@ -18641,6 +18759,7 @@
                 "title": "Mind the blast!",
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
+                "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
                 "confirm": "Use it"
             },
             "map": {
@@ -19900,7 +20019,13 @@
             "keep_device": "Keep this device's save",
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
-            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",
+            "fresh": {
+                "body": "Your cloud save has made progress, and this device holds a new game. A new game can't replace a save with progress, so your cloud save carries on here.",
+                "kept_device": "This device's new game is put aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+                "not_kept_device": "This device's new game can't be put aside (there is no room, or a save with more progress is already put aside), so it is replaced.",
+                "start_over": "To start over on purpose, use the cloud save, then Settings → Save slots → Reset this save, and start a new game."
+            }
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",

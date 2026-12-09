@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { gridOf, initKitchen, stepKitchen } from '../lib/kitchen/kitchen-machine';
+import { gridOf, initKitchen, stepKitchen, vesselBand } from '../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { KitchenIntent } from '../lib/kitchen/kitchen-protocol';
 import { getBlueprint } from '../config/restaurant/blueprints';
+import { KitchenInputMachine } from './input/kitchen-input';
 import { KitchenClickControl } from './kitchen-click';
 import type { KitchenLink } from './kitchen-link';
 
@@ -15,7 +16,7 @@ import type { KitchenLink } from './kitchen-link';
  * `input/kitchen-click-walk.spec.ts`'s.
  *
  * The Diner (`blueprints/diner.json`): the apple crate on (1,1), the boards
- * (13,1)/(14,1). Cells are 16 room px.
+ * (13,1)/(14,1); on a steak-only menu the stove (8,1) is bare. Cells are 16 room px.
  */
 
 const U = BALANCE.restaurant.cellUnits;
@@ -235,6 +236,48 @@ describe('KitchenClickControl', () => {
         service.apply([{ kind: 'ia', c: clicked.aimAt }]);
         expect(service.state.items[service.state.chefs[0].held]).toMatchObject({ kind: 'ing', itemId: 'steak' });
         expect(control.trace.some(line => line.startsWith('use station'))).toBe(true);
+    });
+
+    it('a click on the bare stove with cooked steak on it walks there, settles, and lifts the cooked dish in its band into free hands (#6134)', () => {
+        // A steak-only menu: the Diner's stove (8,1) is bare, and the steak goes straight on it.
+        const s = initKitchen({
+            seed: 11,
+            blueprintId: 'diner',
+            menu: ['steak'],
+            chefs: [{ peer: 'me', species: '0025' }],
+            countdownSeconds: 0,
+            assists: { patience: 0, speed: 0, burn: 0 },
+        });
+        s.schedule = [];
+        const grid = gridOf(s);
+        const stove = s.cells[grid.stationAt[at(8, 1)]];
+        const steak = s.nextId++;
+        const rare = Math.round(BALANCE.restaurant.doneness['steak'].bandSeconds[0] * BALANCE.restaurant.tickHz);
+        s.items[steak] = { id: steak, kind: 'ing', itemId: 'steak', via: [], progress: rare };
+        stove.holds = [steak];
+        s.chefs[0].x = 10 * U + U / 2;
+        s.chefs[0].y = 3 * U + U / 2;
+        const { control, service } = mount(s);
+        expect(vesselBand(service.state, service.state.items[steak])).toBe(0);
+        expect(control.press(px(8, 1).x, px(8, 1).y)).toBe(true);
+        expect(control.walking).toBe(true);
+        expect(steerOut(control, service)).toEqual({ kind: 'stop', face: 1 });
+        // Settled: the stations layer gets one Interact at the stove, and the driver's machine sends it.
+        const clicked = control.pointer.take();
+        expect(clicked).toEqual({ interact: true, workPresses: 0, workHeld: false, aimAt: at(8, 1) });
+        const { intents } = new KitchenInputMachine(0).step(
+            { interactKeyPresses: 0, interactPad: false, workKey: false, workPad: false, captured: false, pointerInteract: clicked.interact, aimAt: clicked.aimAt },
+            service.state,
+            gridOf(service.state),
+        );
+        expect(intents).toEqual([{ kind: 'ia', c: at(8, 1) }]);
+        const band = vesselBand(service.state, service.state.items[steak]);
+        expect(band).toBe(0);
+        service.apply(intents);
+        const chef = service.state.chefs[0];
+        expect(chef.bonk).toBe(0);
+        expect(service.state.items[chef.held]).toMatchObject({ kind: 'mix', vessel: 'pan', contents: [steak], done: band });
+        expect(service.state.cells[grid.stationAt[at(8, 1)]].holds).toEqual([]);
     });
 
     it('a refused press says why in the trace', () => {

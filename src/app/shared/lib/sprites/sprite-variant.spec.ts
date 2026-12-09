@@ -269,6 +269,31 @@ describe('a peer coat, from presence', () => {
         expect(peerSpriteIdentity({ species: 'Lucario', tm: 'Mega' }, 'town'))
             .not.toBe(peerSpriteIdentity({ species: 'Lucario' }, 'town'));
     });
+
+    it("draws a move's dungeon forme (presence fm) as its form, and never in town", () => {
+        const pirouette = { species: 'Meloetta', fm: 'Meloetta-Pirouette', shiny: 1 };
+        expect(peerSpriteVariant(pirouette, 'dungeon')).toEqual({
+            shiny: true,
+            form: speciesFormVariant('Meloetta-Pirouette'),
+        });
+        expect(speciesFormVariant('Meloetta-Pirouette')).toBeTruthy();
+        // A battle state: town draws the species as it is.
+        expect(peerSpriteVariant(pirouette, 'town')).toEqual({ shiny: true });
+        // The base forme, a forme the table does not name, and another
+        // species' forme draw the base art.
+        expect(peerSpriteVariant({ species: 'Meloetta', fm: '' }, 'dungeon')).toEqual({});
+        expect(peerSpriteVariant({ species: 'Meloetta', fm: 'Meloetta' }, 'dungeon')).toEqual({});
+        expect(peerSpriteVariant({ species: 'Pikachu', fm: 'Meloetta-Pirouette' }, 'dungeon')).toEqual({});
+    });
+
+    it('rebuilds a dungeon ghost when a move changes its forme, and back', () => {
+        const aria = peerSpriteIdentity({ species: 'Meloetta', fm: '' }, 'dungeon');
+        const pirouette = peerSpriteIdentity({ species: 'Meloetta', fm: 'Meloetta-Pirouette' }, 'dungeon');
+        expect(pirouette).not.toBe(aria);
+        expect(peerSpriteIdentity({ species: 'Meloetta' }, 'dungeon')).toBe(aria);
+        expect(peerSpriteIdentity({ species: 'Meloetta', fm: 'Meloetta-Pirouette' }, 'town'))
+            .toBe(peerSpriteIdentity({ species: 'Meloetta' }, 'town'));
+    });
 });
 
 describe('spriteVariantKey', () => {

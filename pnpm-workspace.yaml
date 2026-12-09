@@ -127,5 +127,14 @@ allowBuilds:
 #   is injectable (`setSignalingClock`), so a device whose own clock is off
 #   signals on the server's (doc 52 §8; `provideNostrClock`). Its spec,
 #   nostr-clock.spec.ts, drives the installed module.
+#   rxdb: its Dexie storage's transaction scopes are chains of Dexie
+#   promises, with no native await inside (PMD-ONLINE-4N, 2026-12-08). Stock,
+#   they awaited native promises in the transaction, which Dexie survives only
+#   through its zone echoes. Dexie turns those off when a script in the page
+#   has wrapped Promise.prototype.then, and the save then failed to open with
+#   PrematureCommitError. The query cursor also rejects on its request's
+#   error now instead of waiting forever. Its test,
+#   scripts/rxdb-dexie-patch.test.mjs, fails on the stock storage.
 patchedDependencies:
   '@trystero-p2p/nostr@0.26.0': patches/@trystero-p2p__nostr@0.26.0.patch
+  rxdb@16.21.1: patches/rxdb@16.21.1.patch

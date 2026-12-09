@@ -1,6 +1,6 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
-    afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, signal, viewChild,
+    afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild,
     type OnInit,
 } from '@angular/core';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -8,6 +8,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, floorGenerationView } from './lib/floor-generation';
+import { searchWiki } from './lib/wiki-search';
 import type { WikiArt, WikiFigure, WikiGalleryFigure } from './wiki.models';
 import { WikiArtComponent } from './wiki-art/wiki-art.component';
 import { WIKI_MEDIA, WIKI_MEDIA_MOTION_QUERY, wikiMediaLoop, wikiMediaStill } from './wiki-media';
@@ -18,6 +19,9 @@ import { WikiSpawnFinderComponent } from './spawn-finder/spawn-finder.component'
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
 import { DamageCalculatorComponent } from './damage-calculator/damage-calculator.component';
 import { fragmentSectionId } from './damage-calculator/calculator-link';
+
+/** How many search results the reader lists at once; the status line says when there are more. */
+export const WIKI_SEARCH_LIMIT = 20;
 
 @Component({
     selector: 'app-wiki',
@@ -42,6 +46,49 @@ export class WikiComponent implements OnInit {
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;
+    /**
+     * The search field's text (`lib/wiki-search.ts`). Its results are links
+     * to `/wiki#<section>`, which `followWikiLink` already scrolls to, in the
+     * Journal as on /wiki. The field never takes focus by itself.
+     */
+    protected readonly searchQuery = signal('');
+    protected readonly searchHits = computed(() => searchWiki(this.searchQuery(), this.sections));
+    protected readonly searchShown = computed(() => this.searchHits().slice(0, WIKI_SEARCH_LIMIT));
+    /** The one polite status line: empty until something is typed, then the count. */
+    protected readonly searchStatus = computed(() => {
+        const query = this.searchQuery().trim();
+        if (!query) return '';
+        const count = this.searchHits().length;
+        if (count === 0) return this.searchText('story.wiki.search.status.none', { query });
+        if (count === 1) return this.searchText('story.wiki.search.status.one');
+        if (count > WIKI_SEARCH_LIMIT) return this.searchText('story.wiki.search.status.more', { count, shown: WIKI_SEARCH_LIMIT });
+        return this.searchText('story.wiki.search.status.many', { count });
+    });
+    protected searchText(key: string, params?: Record<string, unknown>): string {
+        return String(this.translation.instant(key, params));
+    }
+    private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+    protected onSearchInput(event: Event): void {
+        this.searchQuery.set((event.target as HTMLInputElement).value);
+    }
+
+    /**
+     * Escape anywhere in the search (the field or a result) clears it and
+     * puts focus back in the field. With nothing typed it does nothing here,
+     * so in the Journal the dialog's own Escape still closes it.
+     */
+    protected onSearchEscape(event: Event): void {
+        const field = this.searchInput()?.nativeElement;
+        if (!this.searchQuery() && !field?.value) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.searchQuery.set('');
+        if (field) {
+            field.value = '';
+            field.focus();
+        }
+    }
     /**
      * "How floors are generated" in the player's language (`lib/floor-generation.ts`),
      * read once like `t()`; its table goes through the page's own table block.

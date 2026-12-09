@@ -117,6 +117,15 @@ export function reelParamsFor(input: ReelParamsInput): ReelParams {
     };
 }
 
+/**
+ * The catch band's height, as a share of the water column: the params'
+ * `zone` held between `zoneMin` and `zoneMax`. What the reel plays with,
+ * and what the wiki's rods table prints.
+ */
+export function reelZoneSize(params: Pick<ReelParams, 'zone'>): number {
+    return clamp(params.zone, R.zoneMin, R.zoneMax);
+}
+
 /** The reel game, one fixed step at a time (FriendSlop `FReelSim`). */
 export class ReelSim {
     zonePos = 0;
@@ -141,7 +150,7 @@ export class ReelSim {
     constructor(readonly params: ReelParams) {}
 
     get zoneSize(): number {
-        return clamp(this.params.zone, R.zoneMin, R.zoneMax);
+        return reelZoneSize(this.params);
     }
 
     get inZone(): boolean {

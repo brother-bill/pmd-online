@@ -15,6 +15,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
@@ -81,6 +82,7 @@ const PAD = {
             (touchstart)="$event.preventDefault()">
             <div
                 class="wheel"
+                data-hud-obstacle
                 role="dialog"
                 [attr.aria-label]="t('dungeon.hud.wheel.aria')">
                 @for (spoke of spokes(); track spoke.dir) {
@@ -337,6 +339,7 @@ export class DungeonMoveWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
+    private readonly friendlyFire = inject(FriendlyFireGuardService);
     private readonly sceneService = inject(SceneService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
@@ -587,14 +590,11 @@ export class DungeonMoveWheelComponent {
         this.casted.set(true);
         this.playSound('menuConfirm');
         // Room-wide moves hit teammates too (canon): castMoveSlot asks only
-        // when someone is genuinely standing in the blast, and otherwise
+        // when someone is genuinely standing in the blast (once a run, and
+        // only with the warning on: FriendlyFireGuardService), and otherwise
         // submits through the same entry the ground menu uses, which fires
         // in the current facing and respects PP / turn gate / MP lockstep.
-        castMoveSlot(slot, {
-            dialog: this.dialogService,
-            actions: this.actionService,
-            t: (key, params) => this.t(key, params),
-        });
+        castMoveSlot(slot, { friendlyFire: this.friendlyFire, actions: this.actionService });
         // The cast ends this hold's business: hide the wheel NOW (a lit
         // wheel that ignores presses read as broken, 2026-07-22). Input
         // capture (store.moveWheelOpen) deliberately stays on until the

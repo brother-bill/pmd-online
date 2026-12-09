@@ -557,4 +557,16 @@ describe('a trailing partner is drawn in step with the leader across a landing',
         own.leaderStepsOff();
         expect(own.sprites[0].x).toBe(tileToWorld(2));
     });
+
+    it('coasts onto a Wonder Tile: it is in the trap records but no hazard', async () => {
+        const onTile = (pos: { x: number; y: number }) => pos.x === 3 && pos.y === 1;
+        const wonder = await landed({ hasTrapAt: onTile, hasTrapHazardAt: () => false });
+        wonder.leaderStepsOff();
+        expect(wonder.sprites[0].x - tileToWorld(2)).toBeCloseTo(PER_FRAME, 6);
+
+        // The hazard predicate, when the context has it, is what holds a coast back.
+        const hazard = await landed({ hasTrapAt: () => false, hasTrapHazardAt: onTile });
+        hazard.leaderStepsOff();
+        expect(hazard.sprites[0].x).toBe(tileToWorld(2));
+    });
 });

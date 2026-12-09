@@ -140,6 +140,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     present: { damageRule: 'present' }, // a 40/80/120 gift, or the target healed
     naturalgift: { damageRule: 'natural-gift' }, // the held Berry's type and power
     hiddenpower: { damageRule: 'hidden-power' }, // the dungeon's type and power
+    weatherball: { damageRule: 'weather-ball' }, // the floor weather's type, ×2 in most skies (EoS)
 
     // Turn-system effects, NOT attack powers: the combat resolver branches
     // each before range resolution (combat-resolver.ts), and the damage
@@ -836,4 +837,22 @@ export const PMD_VARIABLE_DAMAGE = {
      * lowest Berry tier rather than a failure.
      */
     naturalGiftNoBerry: { type: 'Normal', power: 60 },
+    /**
+     * Weather Ball (EoS `DoMoveWeatherBall`): the floor's weather picks the
+     * type (`WEATHER_BALL_TYPE_TABLE`) and a damage multiplier
+     * (`WEATHER_BALL_DAMAGE_MULT_TABLE`, 8.8 fixed point: 0x200 is ×2), both
+     * indexed by EoS's `weather_id`. Clear, cloudy and fog are a plain Normal
+     * hit; every other sky doubles it. A weather this table does not name
+     * plays as clear.
+     */
+    weatherBall: {
+        sunny: { type: 'Fire', scalar: 2 },
+        sandstorm: { type: 'Rock', scalar: 2 },
+        cloudy: { type: 'Normal', scalar: 1 },
+        rain: { type: 'Water', scalar: 2 },
+        hail: { type: 'Ice', scalar: 2 },
+        fog: { type: 'Normal', scalar: 1 },
+        snow: { type: 'Ice', scalar: 2 },
+    },
+    weatherBallClear: { type: 'Normal', scalar: 1 },
 } as const;

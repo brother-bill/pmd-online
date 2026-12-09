@@ -354,6 +354,32 @@ describe('Quick slots use instantly persistence', () => {
     });
 });
 
+describe('Warn before moves that hit my team persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while on', () => {
+        expect(freshService().warnFriendlyFire()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('warnFriendlyFire');
+    });
+
+    it('survives a reload off, and back on', () => {
+        freshService().setWarnFriendlyFire(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ warnFriendlyFire: false });
+        expect(freshService().warnFriendlyFire()).toBe(false);
+        freshService().setWarnFriendlyFire(true);
+        expect(freshService().warnFriendlyFire()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('warnFriendlyFire');
+    });
+
+    it('reads only a real false, so a hand-edited blob keeps warning', () => {
+        for (const warnFriendlyFire of ['false', 0, 'off', null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, warnFriendlyFire }));
+            expect(freshService().warnFriendlyFire(), JSON.stringify(warnFriendlyFire)).toBe(true);
+        }
+    });
+});
+
 describe('Chat Show / Hide persistence', () => {
     afterEach(() => vi.restoreAllMocks());
 

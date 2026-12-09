@@ -2341,6 +2341,48 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
         expect(inDock(ui.panel())).toBe(true);
     });
 
+    /*
+     * Owner 2026-12-09: top-right, sideways, the floor's log sat over the
+     * minimap and pushed it down. On a floor it takes the dock's start lane,
+     * which the dock's touch landscape rule places top-left between the party
+     * column and HP / Belly; upright it stays in the band under the canvas,
+     * and off a floor the dock's corner keeps it (no minimap there).
+     */
+    it('on a touch screen on its side, rests a floor\'s log in the start lane, never the minimap\'s corner', async () => {
+        const ui = await setup(Scenes.Dungeon, { touch: true, short: true });
+        const lane = () => ui.root.querySelector('app-hud-dock .hud-dock-start');
+        // Off a floor: the dock's corner, as before (resting as its icon on
+        // a screen this short).
+        expect(lane()).toBeNull();
+        expect(ui.root.querySelector('.chat-panel.dock-left')).toBeNull();
+
+        ui.store.startDungeon();
+        ui.detect();
+        const panel = ui.panel()!;
+        expect(lane()?.contains(panel)).toBe(true);
+        expect(panel.classList).toContain('dock-left');
+        // Not the desktop's bottom-left corner and its bar-sized measure.
+        expect(panel.classList).not.toContain('dock-start');
+
+        // Composing still opens in screen space, and resting comes back to
+        // the lane.
+        ui.pill()!.click();
+        ui.detect();
+        expect(inWidget(ui.panel())).toBe(true);
+        ui.press('Escape');
+        expect(lane()?.contains(ui.panel()!)).toBe(true);
+    });
+
+    it('on a touch screen held upright, keeps a floor\'s log under the canvas, in the end row', async () => {
+        const ui = await setup(Scenes.Dungeon, { touch: true, portrait: true });
+        ui.store.startDungeon();
+        ui.detect();
+        expect(inDock(ui.panel())).toBe(true);
+        expect(ui.root.querySelector('app-hud-dock .hud-dock-start')).toBeNull();
+        expect(ui.panel()?.classList).not.toContain('dock-left');
+        expect(ui.panel()?.classList).not.toContain('dock-start');
+    });
+
     it('rests the transcript in the dock once a line exists', async () => {
         const ui = await setup();
         expect(ui.chat.sendTeamTalk('hello there')).toBe(true);

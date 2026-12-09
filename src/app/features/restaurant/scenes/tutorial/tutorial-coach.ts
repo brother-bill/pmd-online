@@ -22,8 +22,9 @@ import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } fr
  * `panDone`) are the one walk through the pan the shift gives. A TIMED
  * dish (the shift's steak, 2026-11-06) cooks straight on the stove (#4264
  * item 3): `stove` instead of `pan` to put it there, and `band` instead of
- * `frying` — the ring's three bands, and taking it off with a plate in the
- * one the ticket asks for.
+ * `frying` — the ring's three bands, and taking it off in the one the
+ * ticket asks for. Taken off by hand it is a cooked dish in hand (#6134),
+ * and `plateCooked` says where it is plated: the rack, or a plate set down.
  */
 
 export type CoachStep =
@@ -37,6 +38,7 @@ export type CoachStep =
     | 'band'
     | 'frying'
     | 'panDone'
+    | 'plateCooked'
     | 'serve'
     | 'bus'
     | 'wash';
@@ -53,6 +55,7 @@ export const COACH_STEPS: readonly CoachStep[] = [
     'band',
     'frying',
     'panDone',
+    'plateCooked',
     'serve',
     'bus',
     'wash',
@@ -94,6 +97,9 @@ export function coachStep(state: KitchenState, grid: KitchenGrid, self: number):
                 if (readyVessel) return 'panDone';
                 return boardFood(state, grid, menu) === 'plate' ? 'plate' : null;
             }
+            case 'mix':
+                // Lifted off the stove by hand (#6134): now it wants a plate.
+                return plateFits(menu, [componentKey(state, held.id)]) ? 'plateCooked' : null;
             case 'dirty':
                 return 'wash';
             default:

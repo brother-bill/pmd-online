@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { WorldPlayerCardResponseSchema } from '@singularity/pmd-contracts';
 import {
     DUNGEON_ASSETS,
@@ -17,6 +17,7 @@ import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import { mirrorAssets } from '../helpers/asset-mirror';
+import { BOOT_TIMEOUT_MS } from '../helpers/fixtures';
 import { routeTickets, startWorldRelay } from '../helpers/world-relay';
 import type { WorldRelay } from '../helpers/world-relay';
 
@@ -48,6 +49,18 @@ import type { WorldRelay } from '../helpers/world-relay';
  * players are two browser contexts, each with its own IndexedDB save, its own
  * party session and its own world seat. The shared page is ONE player, and a
  * relay allows one connection per account, so it cannot be both.
+ *
+ * Each player is a worker fixture (`playerA` … `playerD`, below) with the
+ * suite's boot bound, `BOOT_TIMEOUT_MS`, as its own clock, as every other
+ * boot in the suite has: a boot is not charged to a test's 90s. Both
+ * stories booted their two players AT ONCE inside a `beforeAll`, which runs on
+ * the test's 90s, and on a starved runner that ran out with neither page
+ * past `app-root` (Build Site Images 48188431323). Fixtures are set up one at
+ * a time, so the two boots no longer compete for the same CPU either. Where
+ * the time goes when a boot is slow: the page sits in native code in the
+ * game's first WebGL setup (software GL on a CPU quota; 15s to 170s at
+ * `Emulation.setCPUThrottlingRate` 6 on the fleet box, 2026-12-09), not in
+ * anything this spec does before it.
  *
  * The P2P party link is NOT asserted, and it is cut on purpose. It needs the
  * public nostr signalling relays, which this suite must not depend on, so
@@ -259,6 +272,88 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
     return { ...spec, context, page, wire };
 }
 
+/** A story's relay, or why there is none here. */
+type RelaySeat = { relay: WorldRelay } | { skip: string };
+
+/** One player of a story, booted and standing on the square, or why not. */
+type PlayerSeat = { player: Player } | { skip: string };
+
+/** The relay a story's players are pointed at: built, started, and stopped at the end. */
+async function relaySeat(use: (seat: RelaySeat) => Promise<void>): Promise<void> {
+    const started = await startWorldRelay();
+    if ('unavailable' in started) {
+        await use({ skip: `no local Zosma relay: ${started.unavailable}` });
+        return;
+    }
+    try {
+        await use({ relay: started.relay });
+    } finally {
+        await started.relay.stop();
+    }
+}
+
+/** One cold boot on the boot's own clock (the header); the context goes with the worker. */
+async function playerSeat(
+    browser: Browser,
+    spec: PlayerSpec,
+    relaySeated: RelaySeat,
+    use: (seat: PlayerSeat) => Promise<void>,
+): Promise<void> {
+    if ('skip' in relaySeated) {
+        await use(relaySeated);
+        return;
+    }
+    const player = await bootPlayer(browser, spec, relaySeated.relay);
+    if (!player) {
+        await use({ skip: 'game asset CDN unreachable here (the square and Tiny Woods)' });
+        return;
+    }
+    try {
+        await use({ player });
+    } finally {
+        // A story's afterAll closes it first; a second close does nothing.
+        await player.context.close();
+    }
+}
+
+/** Skip the story unless every seat it needs is filled; its players, in order. */
+function seated(seats: readonly (RelaySeat | PlayerSeat)[]): void {
+    for (const seat of seats) test.skip('skip' in seat, 'skip' in seat ? seat.skip : '');
+}
+
+const C_SPEC: PlayerSpec = { sub: '9101', alias: 'Bold Squirtle #9101', starter: { nature: 'Docile', species: 'Squirtle' } };
+const D_SPEC: PlayerSpec = { sub: '9102', alias: 'Quiet Pikachu #9102', starter: { nature: 'Docile', species: 'Pikachu' } };
+
+/**
+ * The two stories' relays and players, as worker fixtures (the header): each
+ * boot on `BOOT_TIMEOUT_MS`, one after another, set up when the story's
+ * `beforeAll` first asks for them. `--grep @smoke` therefore boots only the
+ * chat story's two.
+ */
+const test = base.extend<object, {
+    partyRelay: RelaySeat;
+    playerA: PlayerSeat;
+    playerB: PlayerSeat;
+    chatRelay: RelaySeat;
+    playerC: PlayerSeat;
+    playerD: PlayerSeat;
+}>({
+    partyRelay: [
+        // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+        async ({}, use) => relaySeat(use),
+        { scope: 'worker' },
+    ],
+    playerA: [async ({ browser, partyRelay }, use) => playerSeat(browser, A_SPEC, partyRelay, use), { scope: 'worker', timeout: BOOT_TIMEOUT_MS }],
+    playerB: [async ({ browser, partyRelay }, use) => playerSeat(browser, B_SPEC, partyRelay, use), { scope: 'worker', timeout: BOOT_TIMEOUT_MS }],
+    chatRelay: [
+        // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+        async ({}, use) => relaySeat(use),
+        { scope: 'worker' },
+    ],
+    playerC: [async ({ browser, chatRelay }, use) => playerSeat(browser, C_SPEC, chatRelay, use), { scope: 'worker', timeout: BOOT_TIMEOUT_MS }],
+    playerD: [async ({ browser, chatRelay }, use) => playerSeat(browser, D_SPEC, chatRelay, use), { scope: 'worker', timeout: BOOT_TIMEOUT_MS }],
+});
+
 /** Record what the page receives on its world socket (`RelayWire`), from before the socket opens. */
 function listenToRelay(page: Page, to: WorldRelay): RelayWire {
     const wire: RelayWire = { frames: [] };
@@ -337,27 +432,16 @@ async function seesGhost(viewer: Player, peerId: string): Promise<boolean> {
 test.describe('Zosma: two players meet, party up, and one goes away and back', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test.beforeAll(async ({ browser }) => {
-        const started = await startWorldRelay();
-        if ('unavailable' in started) {
-            test.skip(true, `no local Zosma relay: ${started.unavailable}`);
-            return;
-        }
-        relay = started.relay;
-        const [first, second] = await Promise.all([
-            bootPlayer(browser, A_SPEC, relay),
-            bootPlayer(browser, B_SPEC, relay),
-        ]);
-        if (!first || !second) {
-            await first?.context.close();
-            await second?.context.close();
-            test.skip(true, 'game asset CDN unreachable here (the square and Tiny Woods)');
-            return;
-        }
-        a = first;
-        b = second;
+    test.beforeAll(({ partyRelay, playerA, playerB }) => {
+        seated([partyRelay, playerA, playerB]);
+        if ('skip' in partyRelay || 'skip' in playerA || 'skip' in playerB) return;
+        relay = partyRelay.relay;
+        a = playerA.player;
+        b = playerB.player;
     });
 
+    // Early, so the chat story's two do not boot beside these two in one
+    // worker; the fixtures' own teardown then finds them closed.
     test.afterAll(async () => {
         await a?.context.close();
         await b?.context.close();
@@ -554,9 +638,10 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         const aId = await worldId(a);
         const bId = await worldId(b);
         // The step before left Tiny Woods by the debug exit, which parks the
-        // run, so A's square put up its expedition board; Later keeps it parked.
+        // run, so A's square put up its expedition board; its X (the board's
+        // one Close, #6130) keeps it parked.
         const board = a.page.locator('app-expedition-board-dialog');
-        await board.getByRole('button', { name: /^later$/i }).click();
+        await board.locator('[data-pmd-frame-close]').click();
         await expect(board).toBeHidden();
         await Promise.all([enterStadium(a.page), enterStadium(b.page)]);
         // On the floor together, as the world's `club` room has it, before
@@ -837,33 +922,12 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
     let c: Player;
     let d: Player;
 
-    test.beforeAll(async ({ browser }) => {
-        const started = await startWorldRelay();
-        if ('unavailable' in started) {
-            test.skip(true, `no local Zosma relay: ${started.unavailable}`);
-            return;
-        }
-        chatRelay = started.relay;
-        const [first, second] = await Promise.all([
-            bootPlayer(
-                browser,
-                { sub: '9101', alias: 'Bold Squirtle #9101', starter: { nature: 'Docile', species: 'Squirtle' } },
-                chatRelay,
-            ),
-            bootPlayer(
-                browser,
-                { sub: '9102', alias: 'Quiet Pikachu #9102', starter: { nature: 'Docile', species: 'Pikachu' } },
-                chatRelay,
-            ),
-        ]);
-        if (!first || !second) {
-            await first?.context.close();
-            await second?.context.close();
-            test.skip(true, 'game asset CDN unreachable here (the square and Tiny Woods)');
-            return;
-        }
-        c = first;
-        d = second;
+    test.beforeAll(({ chatRelay: seat, playerC, playerD }) => {
+        seated([seat, playerC, playerD]);
+        if ('skip' in seat || 'skip' in playerC || 'skip' in playerD) return;
+        chatRelay = seat.relay;
+        c = playerC.player;
+        d = playerD.player;
     });
 
     test.afterAll(async () => {
