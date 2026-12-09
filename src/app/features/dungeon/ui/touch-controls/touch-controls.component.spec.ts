@@ -7,6 +7,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -564,6 +565,120 @@ describe('TouchControlsComponent Y on a floor', () => {
         fixture.detectChanges();
         expect(caption()).toBeNull();
         fixture.destroy();
+    });
+});
+
+/**
+ * The face diamond's two layouts (#6009): the full Nintendo layout by
+ * default (X top, Y left, A right, B bottom) and the Xbox one when
+ * Settings says so (Y top, X left, B right, A bottom). Only the places
+ * move: each button keeps its letter, pad index and name, and the DOM
+ * (Tab) order follows the places. jsdom lays out no grid, so the areas are
+ * read from the stylesheet and the class from the DOM.
+ */
+describe('TouchControlsComponent face layout', () => {
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'),
+        'utf8',
+    );
+    const css = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+    /** The grid areas of the first rule with exactly this selector, one string per row. */
+    const areas = (selector: string): string[] => {
+        const start = css.indexOf(`${selector} {`);
+        expect(start, selector).toBeGreaterThan(-1);
+        const body = css.slice(start, css.indexOf('}', start));
+        const value = /grid-template-areas:([^;]+);/.exec(body);
+        expect(value, `${selector} grid-template-areas`).not.toBeNull();
+        return [...value![1].matchAll(/'([^']*)'/g)].map(match => match[1]);
+    };
+
+    let fixture: ComponentFixture<TouchControlsComponent>;
+    let root: HTMLElement;
+    let settings: UiSettingsService;
+    let presses: number[];
+
+    beforeEach(() => {
+        presses = [];
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        setVirtualButton: (b: number, p: boolean) => {
+                            if (p) presses.push(b);
+                        },
+                        setVirtualStick: () => undefined,
+                    },
+                },
+            ],
+        });
+        settings = TestBed.inject(UiSettingsService);
+        fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        root = fixture.nativeElement as HTMLElement;
+    });
+
+    afterEach(() => {
+        fixture.destroy();
+        TestBed.resetTestingModule();
+    });
+
+    const diamond = () => root.querySelector<HTMLElement>('.diamond')!;
+    const faces = () => [...diamond().querySelectorAll<HTMLButtonElement>('button.face')];
+    const letters = () => faces().map(button => button.firstChild?.textContent?.trim());
+    const tap = (button: HTMLButtonElement, pointerId: number) => {
+        button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId }));
+        button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId }));
+    };
+
+    it('places the full Nintendo layout by default, and the Xbox one under .xbox', () => {
+        expect(areas('.diamond')).toEqual(['. x .', 'y . a', '. b .']);
+        expect(areas('.diamond.xbox')).toEqual(['. y .', 'x . b', '. a .']);
+    });
+
+    it('puts .xbox on the diamond only while the setting says Xbox', () => {
+        expect(settings.touchFaceLayout()).toBe('nintendo');
+        expect(diamond().classList.contains('xbox')).toBe(false);
+        settings.setTouchFaceLayout('xbox');
+        fixture.detectChanges();
+        expect(diamond().classList.contains('xbox')).toBe(true);
+        settings.setTouchFaceLayout('nintendo');
+        fixture.detectChanges();
+        expect(diamond().classList.contains('xbox')).toBe(false);
+    });
+
+    it('orders the buttons as they read (top, left, right, bottom) in either layout', () => {
+        expect(letters()).toEqual(['X', 'Y', 'A', 'B']);
+        settings.setTouchFaceLayout('xbox');
+        fixture.detectChanges();
+        expect(letters()).toEqual(['Y', 'X', 'B', 'A']);
+    });
+
+    it('keeps each button its own letter, area, name, color and pad index in either layout', () => {
+        const expected = {
+            a: { index: LibGamepadButton.A, aria: 'touch_controls.a' },
+            b: { index: LibGamepadButton.B, aria: 'touch_controls.b' },
+            x: { index: LibGamepadButton.X, aria: 'touch_controls.x' },
+            y: { index: LibGamepadButton.Y, aria: 'touch_controls.y' },
+        } as const;
+        for (const layout of ['nintendo', 'xbox'] as const) {
+            settings.setTouchFaceLayout(layout);
+            fixture.detectChanges();
+            let pointerId = 10;
+            for (const key of ['a', 'b', 'x', 'y'] as const) {
+                const button = diamond().querySelector<HTMLButtonElement>(`button.face-${key}`)!;
+                expect(button.firstChild?.textContent?.trim(), `${layout} ${key}`).toBe(key.toUpperCase());
+                expect(button.style.gridArea.split(' ')[0], `${layout} ${key}`).toBe(key);
+                expect(button.getAttribute('aria-label'), `${layout} ${key}`).toBe(enInstant(expected[key].aria));
+                presses = [];
+                tap(button, pointerId++);
+                expect(presses, `${layout} ${key}`).toEqual([expected[key].index]);
+            }
+        }
     });
 });
 

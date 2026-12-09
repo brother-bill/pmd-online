@@ -31,8 +31,8 @@ import {
     rescueCodeFrom,
     rescueCodeMissionId,
     rescueJobIdFrom,
-    rescueRewardItem,
 } from './rescue.service';
+import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
 import { freshSeed } from '../../../shared/lib/util/rng';
 
 /**
@@ -325,7 +325,7 @@ export class RescueCodeService {
     /** The mission a code rescue rides in on. */
     missionFor(reading: RescueCodeReading): Mission {
         const { code, dungeon, speciesName } = reading;
-        const difficulty = Math.min(5, Math.max(1, Math.ceil(dungeon.index / 21)));
+        const difficulty = rescueDifficulty(dungeon.index);
         // The code the player typed, verbatim — the run this mission
         // rides is re-derived from this id and nothing else.
         const id = rescueCodeMissionId(reading.normalized);

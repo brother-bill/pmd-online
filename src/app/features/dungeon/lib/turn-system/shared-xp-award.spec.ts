@@ -154,6 +154,25 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(xpOf(ally)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
     });
 
+    it("pays the floor's EXP share (setExperienceLadderScale), the main quest's when none is set (owner 2026-12-09)", async () => {
+        const opening = makeEngine();
+        const openingAlly = makeAlly(opening.grid);
+        opening.engine.setExperienceLadderScale(1);
+        await opening.engine.awardSharedExperience(QUARRY, 1);
+        const full = xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(LEADER_LEVEL), 1);
+        expect(full).toBeGreaterThan(expectedGain(LEADER_LEVEL));
+        expect(xpOf(opening.playerAdapter)).toBe(xpForLevel(LEADER_LEVEL) + full);
+        expect(xpOf(openingAlly)).toBe(xpForLevel(LEADER_LEVEL) + full);
+
+        const unset = makeEngine();
+        unset.engine.setExperienceLadderScale(undefined);
+        await unset.engine.awardSharedExperience(QUARRY, 1);
+        expect(xpOf(unset.playerAdapter)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
+
+        expect(() => opening.engine.setExperienceLadderScale(0)).toThrow();
+        expect(() => opening.engine.setExperienceLadderScale(Number.NaN)).toThrow();
+    });
+
     it('pays a teammate\'s kill exactly what our own kill pays', async () => {
         const mine = makeEngine();
         const theirs = makeEngine();

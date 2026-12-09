@@ -12,7 +12,7 @@ import type { Scene } from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { mulberry32, pmdXpForLevel } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { bossLevel, dungeonEnemyLevel, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { bossLevel, dungeonEnemyLevel, dungeonExpLadderScale, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
@@ -525,15 +525,19 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         expect(xpYield('Shaymin', 1, xpForLevel(MAX_LEVEL - 1))).toBe(1);
     });
 
-    it("Tiny Woods B1F pays a Lv 5 starter 4–28 XP a kill, by species, partner included", () => {
+    it("Tiny Woods B1F pays a Lv 5 starter 10–69 XP a kill, by species, partner included", () => {
         const woods = getDungeonById('tiny-woods')!;
         // Lv 1 since the EoS opening (BALANCE.openingFloorLevelEase, 2026-12-06): Beach Cave's
         const level = dungeonEnemyLevel(woods, 1);
         expect(level).toBe(1);
-        const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(e.species, level, xpForLevel(5)));
-        expect(Math.min(...yields)).toBe(4);
-        expect(Math.max(...yields)).toBe(28);
-        // The owner's report (2026-11-03) was 2 XP of the 91; Wingull pays 19 now.
+        // EoS's full pace in the opening (BALANCE.openingExpPace, 2026-12-09); 4–28 at the main quest's 0.4.
+        const scale = dungeonExpLadderScale(woods);
+        expect(scale).toBe(1);
+        const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(e.species, level, xpForLevel(5), scale));
+        expect(Math.min(...yields)).toBe(10);
+        expect(Math.max(...yields)).toBe(69);
+        // The owner's report (2026-11-03) was 2 XP of the 91; Wingull pays 49 now (19 at 0.4).
+        expect(xpYield('Wingull', level, xpForLevel(5), scale)).toBe(49);
         expect(xpYield('Wingull', level, xpForLevel(5))).toBe(19);
     });
 

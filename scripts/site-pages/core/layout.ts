@@ -11,7 +11,7 @@
 import { html, type Html } from './html.ts';
 import { renderHead, type Crumb } from './head.ts';
 import type { JsonLdNode, SiteContext, SitePage, SitePath, SiteValue } from './page.ts';
-import { FOOTER_NOTICE, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
 
 /** The id `<main>` carries; the skip link's target. */
 export const MAIN_ID = 'main';
@@ -85,8 +85,24 @@ export function navPages(site: SiteContext): SitePage[] {
         .sort((a, b) => a.nav!.order - b.nav!.order || a.nav!.label.localeCompare(b.nav!.label));
 }
 
+/**
+ * The header's search form: a GET to the search page, so it works with no
+ * script at all (the page lists every page then). Drawn only while a module
+ * emits the search page, like the nav. The field is labeled by wrapping, so
+ * the form carries no id a page could repeat.
+ */
+export function searchForm(site: SiteContext): Html | null {
+    if (!site.page(SEARCH_PATH)) return null;
+    return html`<form class="site-search" role="search" action="${SEARCH_PATH}" method="get">
+<label><span class="site-visually-hidden">Search the wiki</span><input type="search" name="q" autocomplete="off" spellcheck="false"></label>
+<button class="site-button" type="submit">Search</button>
+</form>
+`;
+}
+
 function header(page: SitePage, site: SiteContext): Html {
     const nav = navPages(site);
+    const search = searchForm(site);
     return html`<header class="site-header">
 <div class="site-wrap">
 <a class="site-name" href="/">${SITE_NAME}</a>
@@ -95,7 +111,7 @@ ${nav.length > 0 && html`<nav class="site-nav" aria-label="Site">
 ${nav.map(entry => html`<li><a href="${entry.path}"${entry.path === page.path ? html` aria-current="page"` : ''}>${entry.nav!.label}</a></li>
 `)}</ul>
 </nav>
-`}</div>
+`}${search}</div>
 </header>`;
 }
 

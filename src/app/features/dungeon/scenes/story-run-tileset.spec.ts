@@ -37,6 +37,8 @@ function fakeScene(def: DungeonDef) {
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         currentMapName: 'DeepDuskForest1',
         run: {
+            isActive: () => true,
+            runSeed: () => 1,
             dungeon: () => def,
             peekResumeFloor: () => null,
             isJoiningInProgress: () => false,

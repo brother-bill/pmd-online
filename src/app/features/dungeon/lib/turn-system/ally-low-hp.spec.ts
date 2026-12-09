@@ -272,13 +272,15 @@ describe("ally low HP — rule 3: 'Go after foes' fights on", () => {
 });
 
 describe('ally low HP — what it leaves alone', () => {
-    it('a low-HP ENEMY carries no orders and fights as before', () => {
+    it('a low-HP ENEMY carries no orders: it never steps back the way a partner does', () => {
         const b = board({ allyMoves: ['Tackle'], foes: [{ at: { x: 4, y: 2 } }] });
         const foe = b.foes[0]!;
         foe.moves = ['Tackle', 'Recover'];
         foe.stats.hp = 1;
+        // A wild Pokémon's turn is EoS's draw (wild-move-draw.spec.ts): Tackle,
+        // Recover or the regular attack, every one of them a turn in the fight.
         for (let i = 0; i < 10; i++) {
-            expect(EnemyAI.decide(foe, b.context)).toMatchObject({ type: 'attack', moveName: 'Tackle' });
+            expect(EnemyAI.decide(foe, b.context).type).toBe('attack');
         }
     });
 

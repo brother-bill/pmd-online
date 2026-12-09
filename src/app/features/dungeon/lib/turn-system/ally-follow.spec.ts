@@ -1,9 +1,12 @@
 import { alliesFrontToBack } from './ally-order';
+import { DungeonPathfinder } from './dungeon-pathfinder';
 import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { extendLeaderRoute } from './leader-route';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { movementCornersClear } from './movement-corners';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { GridPosition } from '../../../../shared/types/grid';
 
@@ -405,6 +408,104 @@ describe('ally follow — the leash', () => {
         const route = [{ x: 1, y: 4 }, { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 }];
         const { partner, context } = leashed(room, { x: 4, y: 5 }, { x: 1, y: 2 }, route);
         expect(EnemyAI.decide(partner, context)).toMatchObject({ type: 'move', targetPosition: { x: 2, y: 3 } });
+    });
+
+    // Two rooms and a winding corridor (#6135, "out of sight"): the only
+    // way from the partner (P) to the leader (L) leaves room A by its WEST
+    // door, while he stands east. Every tile of room A is cheaper by A*'s
+    // estimate than the real way, so `findPath` spends its 200 nodes there.
+    const twoRooms = [
+        '####################################',
+        '#............#######.........#######',
+        '#.##########.........#######.#######',
+        '#.##########################.#######',
+        '#.##.............#####.......#######',
+        '#.##.............#####.#############',
+        '#.##.............#####.##.........##',
+        '#.##.............#####.##.........##',
+        '#.##.............#####.##.........##',
+        '#.##.............#####.##.........##',
+        '#........P.......#####.....L......##',
+        '####.............########.........##',
+        '####.............########.........##',
+        '####.............########.........##',
+        '####.............########.........##',
+        '####.............###################',
+        '####################################',
+    ];
+    const twoRoomsFloor = floorOf(twoRooms);
+    const twoRoomsWall = (pos: GridPosition) => (twoRooms[pos.y]?.[pos.x] ?? '#') === '#';
+    const partnerStart = { x: 9, y: 10 };
+    const leaderSpot = { x: 27, y: 10 };
+
+    it('the two-room board is past findPath\'s 200-node cap, and in reach of a floor-sized search', () => {
+        const open = (pos: GridPosition) => !twoRoomsWall(pos);
+        expect(DungeonPathfinder.findPath(partnerStart, leaderSpot, open, twoRoomsWall)).toEqual([]);
+        const far = DungeonPathfinder.findPathBySteps(
+            partnerStart,
+            leaderSpot,
+            (from, to) => open(to) && movementCornersClear(from, to, twoRoomsWall),
+            BALANCE.allyLeashSearchNodes,
+        );
+        expect(far.length).toBeGreaterThan(40);
+    });
+
+    for (const id of ['ally', 'escort-m1']) {
+        describe(`a ${id} two rooms and a winding corridor away, off his route`, () => {
+            function lost() {
+                const leader = makeEntity('player', leaderSpot, { isPlayer: true });
+                const ally = makeEntity(id, partnerStart, { isAlly: true });
+                const made = makeContext([leader, ally], twoRoomsFloor);
+                (made.context as { leaderRoute?: () => readonly GridPosition[] }).leaderRoute = () => [];
+                return { leader, ally, ...made };
+            }
+
+            it('steps toward the west door, away from the wall that points at him', () => {
+                const { ally, context } = lost();
+                const action = EnemyAI.decide(ally, context);
+                expect(action.type).toBe('move');
+                expect(action.targetPosition!.x).toBeLessThan(partnerStart.x);
+            });
+
+            it('walks all the way back to him', () => {
+                const { leader, ally, context, grid } = lost();
+                for (let turn = 0; turn < 80 && chebyshev(ally.position, leader.position) > 1; turn++) {
+                    const action = EnemyAI.decide(ally, context);
+                    if (action.type === 'move') grid.moveEntity(ally, { ...ally.position }, action.targetPosition!);
+                }
+                expect(chebyshev(ally.position, leader.position)).toBe(1);
+            });
+        });
+    }
+
+    it('picks the step findPath picked wherever findPath still answers', () => {
+        // Every tile more than `allyLeashTiles` from him (so lost however
+        // far it sees), with no route: the leash must take the same first
+        // step the 200-node `findPath` took before the floor-sized search
+        // was added behind it (#6135).
+        let compared = 0;
+        for (const [rows, leaderAt] of [
+            [twoRooms, leaderSpot],
+            [twoRooms, { x: 22, y: 6 }],
+            [twoRooms, { x: 10, y: 1 }],
+        ] as const) {
+            const wall = (pos: GridPosition) => (rows[pos.y]?.[pos.x] ?? '#') === '#';
+            rows.forEach((row, y) =>
+                [...row].forEach((_, x) => {
+                    const from = { x, y };
+                    if (wall(from) || chebyshev(from, leaderAt) <= BALANCE.allyLeashTiles) return;
+                    const before = DungeonPathfinder.getNextStep(from, leaderAt, pos => !wall(pos), wall);
+                    if (!before) return;
+                    const { partner, context } = leashed(floorOf(rows), leaderAt, from, []);
+                    expect(EnemyAI.decide(partner, context), `from ${x},${y}`).toMatchObject({
+                        type: 'move',
+                        targetPosition: before,
+                    });
+                    compared++;
+                }),
+            );
+        }
+        expect(compared).toBeGreaterThan(100);
     });
 
     it('does not move a partner told to wait there', () => {

@@ -24,12 +24,14 @@ build's. The e2e and community builds do not run the generator.
 | `core/page.ts` | The page contract (`SitePage`, `SiteContext`) |
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
-| `core/layout.ts` | Skip link, header nav, breadcrumbs, `<main>`, footer |
+| `core/layout.ts` | Skip link, header nav and search form, breadcrumbs, `<main>`, footer |
+| `core/search-index.ts` | The search index, read from every rendered page and written as `/static/search-index.<hash>.json` |
 | `core/sitemap.ts` | `sitemap.xml` |
 | `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
-| `pages/story-script/` | The Story script (#5818): every story line by act and scene, with Suggest edit, the site's one script |
+| `pages/story-script/` | The Story script (#5818): every story line by act and scene, with Suggest edit |
+| `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
 | `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |
@@ -72,8 +74,9 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      it with `<script type="module" src>`. Same-origin and external, so the
      site's CSP (`script-src 'self'`, in the superproject's
      `deploy/pages/pmd-online/_headers`) runs it with no hash to keep in
-     step; an inline script would need one. Only the Story script has one
-     (Suggest edit). The page must still read whole without it.
+     step; an inline script would need one. The Story script (Suggest
+     edit) and the search page have one. The page must still read whole
+     without it.
 6. Data comes from the game's own modules: import them with a relative
    path and the `.ts` extension
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in
@@ -83,6 +86,39 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
 7. Add `pages/<name>/page.spec.ts` for what your page decides. Run
    `pnpm run test:site-pages`, then `pnpm run site:pages -- --dist <dir>`
    over a build (`pnpm run build` once) to run the check on real output.
+
+## Search
+
+Every page's header has a search form (`core/layout.ts`), a GET to
+`/wiki/search/` with `q`, drawn only while `pages/search/` emits that page.
+Nothing for a page module to do: the index is built from the rendered
+output, so a new page is searchable the day it lands.
+
+- **The index** (`core/search-index.ts`). After every other page is
+  rendered, the build reads each one back: its path, title, h1,
+  description, each `<h2 id>` in `<main>` with its text, and the first
+  280 characters of `<main>` after the h1 as plain text (no hidden
+  element, button or dialog). It writes them as one
+  `/static/search-index.<hash>.json`, hashed like the stylesheet, prints its
+  raw and gzip size in the build log, and fails over
+  `SEARCH_INDEX_BUDGET` (`build.spec.ts` holds the real site under it). The
+  search page then renders last, with the index's path as
+  `SiteContext.searchIndex` (its `data-index`), since a page script may
+  import nothing.
+- **Left out of it:** the search page itself, and every page under `/es/` or
+  `/ja/`. The index is English only. No page module emits a translated page
+  today; when one does, it stays out of the search until the search page
+  can tell the languages apart.
+- **The search page** (`pages/search/`). Without its script it lists every
+  page, grouped as `/wiki/contents/` groups its hubs, so it reads whole.
+  With it, it reads `?q=`, keeps the query in the field, fetches the index
+  (same origin: the CSP's `connect-src 'self'`) and ranks: every term is
+  required, at the start of a word, with case and accents folded
+  (`pokemon` finds `Pokémon`); a page whose title has every term first,
+  then one heading (the result links to `#<id>`), the description, the
+  body. One polite status line counts them ("12 results for friend area").
+- **lastmod:** the form is in the header, outside what `lastmod.ts` hashes
+  (title, description, `<main>`), so it moves no page's date.
 
 ## What the check fails
 

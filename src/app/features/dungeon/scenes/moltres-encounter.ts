@@ -136,8 +136,8 @@ export async function playMoltresOutro(ctx: BossEncounterContext, storyState: En
             : moltres('story.act1.moltres.outro.zapdos', 'Angry')]);
         if (!active()) return;
         // Paid on the first clear only (owner 2026-12-06).
-        const paid = payStoryReward(ctx, 1000);
-        await ctx.say([script.narrator(paid ? 'story.act1.moltres.reward.1' : BOSS_REWARD_GIVEN_KEY)]);
+        const paid = payStoryReward(ctx);
+        await ctx.say([paid ? script.with(paid).narrator('story.act1.moltres.reward.1') : script.narrator(BOSS_REWARD_GIVEN_KEY)]);
         if (!active()) return;
         await bounded(director.fadeToWhite(500));
     } finally {
