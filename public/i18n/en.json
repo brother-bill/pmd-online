@@ -12627,6 +12627,7 @@
             },
             "retry": "Try again",
             "exit": "Main menu",
+            "exit_town": "Return to town",
             "reload": "Reload",
             "progress": "Loading progress"
         },
