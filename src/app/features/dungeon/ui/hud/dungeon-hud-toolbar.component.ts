@@ -69,7 +69,7 @@ function ariaKeyName(token: string): string {
         @if (skip.failed()) {
             <p class="skip-failure" role="status">{{ t('story.tutorial.skip.recoveryFailed') }}</p>
         }
-        <div class="toolbar" libRovingToolbar [attr.aria-label]="t('dungeon.hud.toolbar.aria')">
+        <div class="toolbar" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.toolbar.aria')">
             @if (skip.visible()) {
             <button
                 type="button"

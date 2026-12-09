@@ -72,6 +72,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             #deck
             class="deck"
             [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
+            [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
@@ -79,6 +80,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-l"
                 [attr.aria-label]="aria.l"
                 [class.pressed]="held().has(BTN.LT)"
@@ -96,6 +98,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
                 [title]="reportLabel()"
@@ -105,6 +108,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill start"
                 [attr.aria-label]="startLabel()"
                 [class.pressed]="held().has(BTN.START)"
@@ -122,6 +126,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-r"
                 [attr.aria-label]="aria.r"
                 [class.pressed]="held().has(BTN.RT)"
@@ -148,6 +153,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                     #stickBase
                     class="stick-base"
                     data-screen-notice-avoid
+                    data-hud-obstacle
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
@@ -179,6 +185,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                 class="diamond"
                 [class.xbox]="xboxFaces()"
                 data-screen-notice-avoid
+                data-hud-obstacle
             >
                 @for (btn of faceButtons(); track btn.index) {
                     <button

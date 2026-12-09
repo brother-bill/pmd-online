@@ -66,7 +66,7 @@ import { quickCells, quickGridMove, type QuickCell } from './quick-items';
         HudIconComponent,
     ],
     template: `
-        <div class="strip" data-hud-group="items">
+        <div class="strip" data-hud-obstacle data-hud-group="items">
             <div class="slots" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.aria')">
             @for (cell of cells(); track cell.slot) {
             <!-- One button per cell whatever it holds, so focus handed back
