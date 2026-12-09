@@ -54,6 +54,7 @@ import {
 } from '../../core/components/phaser-game/game-aspect';
 import { TOUCH_DEVICE_QUERY } from '../../core/services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../features/dungeon/ui/hud/dungeon-move-wheel.component';
+import { DungeonItemWheelComponent } from '../../features/dungeon/ui/hud/dungeon-item-wheel.component';
 import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
@@ -134,6 +135,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         BaseUiOverlayComponent,
         TouchControlsComponent,
         DungeonMoveWheelComponent,
+        DungeonItemWheelComponent,
         ChatWidgetComponent,
         DebugMenuComponent,
         HudDockComponent,

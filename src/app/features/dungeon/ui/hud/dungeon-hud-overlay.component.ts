@@ -67,6 +67,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -720,6 +721,7 @@ export class DungeonHudOverlayComponent {
 
     constructor() {
         this.registerFocusPad();
+        this.answerQuickSlotPresses();
         this.watchForAnnouncements();
         this.forwardLogLines();
         // A floor going down (or a scene taking over) ends the mode.
@@ -1046,6 +1048,19 @@ export class DungeonHudOverlayComponent {
         const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
         this.leaveFocusAfterAction();
         this.groundMenu()?.chooseForQuickSlot(slot, { returnFocus });
+    }
+
+    /**
+     * A quick slot pressed from outside the bar (#6105): the item wheel, a
+     * canvas sibling with no way into this HUD but `QuickSlotsService`. It
+     * is the bar's own press, so the wheel's pick does exactly what pressing
+     * the slot does: the ground menu opens the stack's actions (or uses it
+     * at once) or the bag to choose one, and "none left" is said.
+     */
+    private answerQuickSlotPresses(): void {
+        inject(QuickSlotsService)
+            .presses.pipe(takeUntilDestroyed(inject(DestroyRef)))
+            .subscribe(slot => this.quickItems()?.press(slot));
     }
 
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */

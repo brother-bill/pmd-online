@@ -15,6 +15,8 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { padGlyph } from '../../../../core/services/input/pad-glyphs';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 
 /**
  * What a screen reader hears on the quick move wheel.
@@ -28,9 +30,19 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 
 /** The phone bar's "More" card asks through this counter (doc 69 §7, H10). */
 const wheelRequests = signal(0);
+/** The store's one wheel flag, which the item wheel holds too (#6105). */
+const wheelFlag = signal(false);
+/** The device the prompts are written for. */
+const device = signal<'keyboard' | 'gamepad' | 'touch'>('keyboard');
+/** What the wheel registered with the pad, by action. */
+const registered = new Map<string, { gamepad: { buttons: number[] } }>();
 
 function render(slots: MoveSlotSnapshot[]) {
     TestBed.resetTestingModule();
+    wheelFlag.set(false);
+    device.set('keyboard');
+    registered.clear();
+    const buttons = new Subject<{ action: string; type: 'down' | 'up' }>();
     TestBed.configureTestingModule({
         imports: [DungeonMoveWheelComponent],
         providers: [
@@ -41,21 +53,26 @@ function render(slots: MoveSlotSnapshot[]) {
                 groundMenuOpen: () => false,
                 hudFocusActive: () => false,
                 moveWheelRequests: wheelRequests,
-                setMoveWheelOpen: vi.fn(),
+                moveWheelOpen: wheelFlag,
+                setMoveWheelOpen: (open: boolean) => wheelFlag.set(open),
             } },
             { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: InputDeviceService, useValue: {
                 isTouch: signal(false),
-                choose: (keyboard: string) => keyboard,
+                choose: (keyboard: string, gamepad: string, touch = '') =>
+                    device() === 'touch' ? touch : device() === 'gamepad' ? gamepad : keyboard,
+                padGlyph: (button: number) => padGlyph(button, 'xbox'),
             } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, string | number>) => logText(key, params),
             } },
             { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(),
-                buttonEvents: () => new Subject(), analog: () => new Subject(),
+                registerAction: (action: string, binding: { gamepad: { buttons: number[] } }) =>
+                    registered.set(action, binding),
+                unregisterAction: vi.fn(),
+                buttonEvents: () => buttons, analog: () => new Subject(),
             } },
         ],
     });
@@ -74,7 +91,11 @@ function render(slots: MoveSlotSnapshot[]) {
         document.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
         fixture.destroy();
     };
-    return { host, name, visible, close, fixture };
+    const pad = (action: string, type: 'down' | 'up') => {
+        buttons.next({ action, type });
+        fixture.detectChanges();
+    };
+    return { host, name, visible, close, fixture, pad };
 }
 
 describe('the move wheel names each spoke with everything its card shows', () => {
@@ -137,5 +158,48 @@ describe('the wheel opened from the phone bar’s More card (doc 69 §7, H10)', 
         fixture.detectChanges();
         expect(shown()).toBe(false);
         close();
+    });
+});
+
+describe('the move wheel holds LT only, beside the item wheel on RT (#6105)', () => {
+    const shown = (host: HTMLElement) => host.querySelectorAll('.spoke').length > 0;
+
+    it('is held open by LT alone: RT is the quick item wheel', () => {
+        const view = render([{ name: 'Tackle', currentPp: 10, maxPp: 10 }]);
+        expect(registered.get('moveWheelHold')?.gamepad.buttons).toEqual([LibGamepadButton.LT]);
+        view.close();
+    });
+
+    it('teaches both wheels on the pad: "LT · moves (RT · items)"', () => {
+        const view = render([{ name: 'Tackle', currentPp: 10, maxPp: 10 }]);
+        device.set('gamepad');
+        view.fixture.componentRef.changeDetectorRef.markForCheck();
+        view.fixture.detectChanges();
+        expect(view.host.querySelector('.hint')?.textContent?.trim()).toBe('LT · moves (RT · items)');
+        view.close();
+    });
+
+    it('never opens while the item wheel holds the flag, and an LT release never clears that flag', () => {
+        const view = render([{ name: 'Tackle', currentPp: 10, maxPp: 10 }]);
+        // Let go of the Q render() held, then hand the flag to the item wheel.
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
+        view.fixture.detectChanges();
+        expect(wheelFlag()).toBe(false);
+        wheelFlag.set(true);
+
+        view.pad('moveWheelHold', 'down');
+        expect(shown(view.host)).toBe(false);
+        view.pad('moveWheelHold', 'up');
+        expect(wheelFlag(), 'the item wheel still holds it').toBe(true);
+
+        // Once the item wheel lets go, LT opens it again, and its own release clears it.
+        wheelFlag.set(false);
+        view.pad('moveWheelHold', 'down');
+        expect(shown(view.host)).toBe(true);
+        expect(wheelFlag()).toBe(true);
+        view.pad('moveWheelHold', 'up');
+        expect(shown(view.host)).toBe(false);
+        expect(wheelFlag()).toBe(false);
+        view.close();
     });
 });
