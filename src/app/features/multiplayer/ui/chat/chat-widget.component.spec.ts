@@ -35,6 +35,14 @@ import { HudDockComponent } from '../../../../shared/components/overlays/hud-doc
 // the box busy (2026-10-06), and 2.6 s the day before.
 import '../dialog/party-dialog/party-dialog.component';
 
+/** The panel's buttons, each by its one class that names it (the head's: chat-move, log-fold, chat-resize). */
+function headButtons(root: HTMLElement): string[] {
+    const names = ['chat-move', 'log-fold', 'chat-resize'];
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('.chat-panel button')).map(
+        b => names.find(name => b.classList.contains(name)) ?? b.className,
+    );
+}
+
 /** Switch the world-talk flag (doc 50 §10.4 B) for one test — read at widget construction. */
 function worldTalk(on: boolean): void {
     const flags = BALANCE as { worldTeamTalk: boolean };
@@ -1316,8 +1324,9 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         for (const selector of ['.quick-btn', '.talk-open', '.keyboard-toggle', '.send-btn', '.off-notice', '.help-btn']) {
             expect(ui.root.querySelector(selector)).toBeNull();
         }
-        // The fold arrow is the one control, and it folds, never composes.
-        expect(ui.buttonLabels()).toHaveLength(1);
+        // The head's three are the only controls (the Move handle, the fold
+        // arrow and the Resize grip, #6128), and the arrow folds, never composes.
+        expect(headButtons(ui.root)).toEqual(['chat-move', 'log-fold', 'chat-resize']);
         ui.root.querySelector<HTMLButtonElement>('.log-fold')!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(false);
@@ -1327,9 +1336,9 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         const ui = await lockedFloor();
         const notice = ui.root.querySelector('.unlock-notice');
         expect(notice?.textContent).toContain('story.chat.unlockNotice');
-        // A line of text, not a control: the fold arrow is still the only button.
+        // A line of text, not a control: the head's are still the only buttons.
         expect(notice?.closest('button')).toBeNull();
-        expect(ui.buttonLabels()).toHaveLength(1);
+        expect(headButtons(ui.root)).toEqual(['chat-move', 'log-fold', 'chat-resize']);
     });
 
     it('drops that line once chat is unlocked', async () => {
@@ -2341,6 +2350,48 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
         expect(inDock(ui.panel())).toBe(true);
     });
 
+    /*
+     * Owner 2026-12-09: top-right, sideways, the floor's log sat over the
+     * minimap and pushed it down. On a floor it takes the dock's start lane,
+     * which the dock's touch landscape rule places top-left between the party
+     * column and HP / Belly; upright it stays in the band under the canvas,
+     * and off a floor the dock's corner keeps it (no minimap there).
+     */
+    it('on a touch screen on its side, rests a floor\'s log in the start lane, never the minimap\'s corner', async () => {
+        const ui = await setup(Scenes.Dungeon, { touch: true, short: true });
+        const lane = () => ui.root.querySelector('app-hud-dock .hud-dock-start');
+        // Off a floor: the dock's corner, as before (resting as its icon on
+        // a screen this short).
+        expect(lane()).toBeNull();
+        expect(ui.root.querySelector('.chat-panel.dock-left')).toBeNull();
+
+        ui.store.startDungeon();
+        ui.detect();
+        const panel = ui.panel()!;
+        expect(lane()?.contains(panel)).toBe(true);
+        expect(panel.classList).toContain('dock-left');
+        // Not the desktop's bottom-left corner and its bar-sized measure.
+        expect(panel.classList).not.toContain('dock-start');
+
+        // Composing still opens in screen space, and resting comes back to
+        // the lane.
+        ui.pill()!.click();
+        ui.detect();
+        expect(inWidget(ui.panel())).toBe(true);
+        ui.press('Escape');
+        expect(lane()?.contains(ui.panel()!)).toBe(true);
+    });
+
+    it('on a touch screen held upright, keeps a floor\'s log under the canvas, in the end row', async () => {
+        const ui = await setup(Scenes.Dungeon, { touch: true, portrait: true });
+        ui.store.startDungeon();
+        ui.detect();
+        expect(inDock(ui.panel())).toBe(true);
+        expect(ui.root.querySelector('app-hud-dock .hud-dock-start')).toBeNull();
+        expect(ui.panel()?.classList).not.toContain('dock-left');
+        expect(ui.panel()?.classList).not.toContain('dock-start');
+    });
+
     it('rests the transcript in the dock once a line exists', async () => {
         const ui = await setup();
         expect(ui.chat.sendTeamTalk('hello there')).toBe(true);
@@ -2579,9 +2630,10 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
         join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
         'utf8',
     ).replace(/\/\*[\s\S]*?\*\//g, '');
-    /** The body of the one top-level rule written against exactly `selector`. */
+    /** The body of the one top-level rule whose selector list holds exactly `selector`. */
     const rule = (selector: string): string => {
-        const start = source.indexOf(`\n            ${selector} {`);
+        const own = source.indexOf(`\n            ${selector} {`);
+        const start = own > -1 ? own : source.indexOf(`\n            ${selector},`);
         expect(start, `${selector} rule`).toBeGreaterThan(-1);
         return source.slice(start, source.indexOf('\n            }', start));
     };

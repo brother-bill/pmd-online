@@ -402,9 +402,12 @@ reading order).
 
 ### [I] Item quick slots, bottom bar right
 
-Eight slots (2×4): the first eight *usable* stacks in the bag's own order,
-each `app-item-icon` with a count badge. Click/tap uses it on the leader;
-Shift+1…8 uses slot n. A throwable opens the throw page.
+Eight slots (2×4), **the player's own** since 2026-12-09 (#6105, D13, see
+the last paragraph). Each is an `app-item-icon` with a count badge, and
+slot n is pressed by Shift+n (`DUNGEON_ITEM_ACTIONS`). As first built they
+filled themselves with the first eight *usable* stacks in the bag's own
+order. Click/tap used it on the leader, and a throwable opened the throw
+page.
 
 **2026-12-04 (owner report: a slot used the item at once).** Activating a
 slot (click, tap, Enter / Space / A on a focused slot, Shift+1…8) opens the
@@ -429,6 +432,56 @@ stack, eight to a page, with ‹ › at its sides (disabled at the ends) and a
 "2/3" count. Shift+1…8 press the page on show. The keys, the wheel, a swipe
 and LT / RT follow doc 86 §3-§4
 ([86-input-focus-standards.md](86-input-focus-standards.md)).
+
+**2026-12-09 (#6105, owner-approved; D13, "Quick-slot pinning (v2)").**
+The slots are eight the player fills from the bag, and nothing fills them
+by itself. The pages are gone with the auto-fill (‹ ›, the "2/3" count,
+the wheel and the swipe): they existed to reach stacks past the eighth,
+and the Bag key (`dhud.bag`, I by default) does that now. Which item each
+slot holds is `QuickSlotsService`, one string in the profile's synced
+settings bag (`QUICK_SLOTS_SETTING`, no schema bump), read when the HUD
+mounts on a floor; each cell is that item read against the bag
+(`resolveQuickSlots`), so sorting the bag or using a stack never moves a
+slot. The strip is still one 4×2 roving toolbar (Up / Down move a row),
+and every cell is a `libGameBtn`, pressed by click, tap, Enter, Space, A or
+its key, whatever it holds:
+
+- **Filled** ("Oran Berry, 3, Shift + 1"): the stack's action list, as
+  above. A slot whose only stacks are stuck is filled too (🔒 in the
+  badge, "Oran Berry, Stuck, Shift + 1"), and pressing it gets the bag's
+  refusal.
+- **Assigned, none left** ("Oran Berry, none left, Shift + 1"): the item
+  dimmed with 0, `aria-disabled`. Pressing it says "No Oran Berry left."
+  through the HUD announcer and opens nothing. The slot keeps the item,
+  and fills again when one is picked up. ngx-ui's roving toolbar steps over
+  an `aria-disabled` item, so the arrows and F6 skip such a cell; Shift+n
+  and a click still reach it.
+- **Empty** ("Quick slot 3, empty, Shift + 3. Choose an item", a dashed
+  frame and a +): opens the bag in "choose for slot 3" mode
+  (`DungeonGroundMenuComponent.chooseForQuickSlot`): the Items page titled
+  "Choose for quick slot 3", where picking a stack puts it in the slot,
+  says "Oran Berry is in quick slot 3." and closes to the floor. Back
+  closes to the floor too, and either way focus returns to the slot when
+  it held it (HUD focus mode).
+
+Filling a slot from the bag: an item's action list ends in **Quick
+slot…**, which opens a picker page ("Slot 1: Oran Berry" … "Slot 8:
+empty", the item's own slot marked ▶, then "Remove from slot n" when it
+has one). The cursor starts on the item's slot, else the first empty one.
+Choosing a slot puts the item there, moving it if it sat in another and
+replacing whatever that slot held; the result is said ("Oran Berry is in
+quick slot 3." / "Oran Berry is out of quick slot 4."). Any item may be
+assigned, throw-only ammunition and stuck stacks included (a stuck stack
+through the choose mode, since the bag refuses to open its actions).
+
+**On a phone** (2026-12-09, #6105): held upright the strip is one row of
+four with a flip to slots 5-8 (§7); on its side it still folds behind the
+Bag's count (§7 has the measurements).
+
+**Behavior (decided), #6105:** choosing a row of the picker goes back to
+the item's action list, the cursor on Quick slot… (the question is
+answered and the bag is still under it), rather than closing the menu; the
+choose-for-slot mode closes to the floor, as the brief asks.
 
 ### [J] Bag and menu buttons, bottom bar far right
 
@@ -771,7 +824,7 @@ nothing they need.
 | Log [F] | `role="log"`, focusable, scrollable | See below |
 | Leader block [G] | `region` "{{name}}, you" | HP/belly meters keep `role="img"` + label; low HP and hunger thresholds go to the announcer |
 | Move cards [H] | `toolbar` "Moves", each a `libGameBtn` | Name reads "1, Tackle, Normal, Front, Physical 35, 35 of 35 PP"; sealed/no-PP states in the name |
-| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1" |
+| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1"; "Oran Berry, none left, Shift+1" (`aria-disabled`); "Quick slot 3, empty, Shift+3. Choose an item" |
 | Bag/Menu [J] | buttons | |
 
 **The HUD announcer.** One visually-hidden `role="status"` (polite) owned by
@@ -802,8 +855,8 @@ in the Controls dialog):
 
 | Action | Default key | Pad |
 |---|---|---|
-| Use move 1–4 | 1–4 | wheel (LT/RT hold) as today |
-| Use quick item 1–8 | Shift+1–8 | (menu) |
+| Use move 1–4 | 1–4 | hold LT (move wheel) |
+| Use quick item 1–8 | Shift+1–8 | hold RT (item wheel) |
 | Minimap size | M | View/Back |
 | Fold party cards | P | |
 | Fold log | L | |
@@ -811,7 +864,18 @@ in the Controls dialog):
 | HUD focus mode | F6 | R3 |
 | Open the bag (again, or on any page of the menu: close it) | I | (none: X → Items, or R3 to Bag) |
 
-The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. The
+The ground menu (Tab/Esc/Start/X) is unchanged. The two quick wheels (#6105,
+owner 2026-12-09, option A) split the triggers: holding LT (or Q, or the
+deck's L pill) fans out the move wheel, and holding RT (or the R pill) the
+quick item wheel (`DungeonItemWheelComponent`). The item wheel lays out
+like the pad: slots 1–4 on a face-button diamond (Ⓨ up, Ⓑ right, Ⓐ down,
+Ⓧ left, the move wheel's order, the left stick too) and slots 5–8 on a
+d-pad diamond. A pick is the bar slot's own press, routed through
+`QuickSlotsService.press` to the overlay. While either wheel is open it
+holds the store's one wheel flag (`moveWheelOpen`, "a quick wheel is
+open"), so neither opens over the other and A never attacks while it
+picks. The item wheel lets go of the flag before it hands the slot to the
+ground menu. The
 bag key (`dhud.bag`, #6105) is the bottom bar's Bag button as a key: the
 ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
 `DUNGEON_ACTIONS`), opening the bag with the main page under it, and an
@@ -885,8 +949,38 @@ short side ≤ 500px):
   collapse into the Bag button with a count. Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
-- **Phone, portrait**: the bar is the portrait block only (moves by wheel,
-  items by Bag); party cards collapsed; log one line above the bar.
+  **2026-12-09 (#6105): the quick slots stay folded here.** The bar is
+  right-aligned along the bottom edge, and the deck's face diamond and
+  START stand over that row: measured at 844×390 with the slots folded, the
+  bar is x 520-841, y 316-387 CSS px, B is x 722-770, y 318-366 (already
+  over Bag), START x 380-464 and ! x 328-372, both y 338-382, the stick
+  x 24-134, y 256-366. One row of four slots and the flip adds about 234
+  CSS px, so the bar runs from about x 290 and the flip came out under B
+  (x ≈ 700-744); right-aligned, the flip and Bag are under B on any width,
+  and below about 790 px START covers slot 1. The middle column clear of
+  the stick and the diamond above START is x 142-664 at 844×390 (522 px),
+  against about 480 px for the bar with the row at its narrowest move
+  cards. Where the landscape bar goes relative to the deck is a follow-up.
+- **Phone, portrait**: the bar is the quick items: **one row of four quick
+  slots (1-4), a flip button, then Bag and Menu** (moves by wheel); party
+  cards collapsed; log one line above the bar. (#6105, 2026-12-09.)
+  - The flip ("Show quick slots 5 to 8", showing "5-8" and a chevron) swaps
+    the row to slots 5-8 and back, and each turn is said once through the
+    HUD announcer ("Quick slots 5 to 8."). It sits in the strip's roving
+    toolbar after the slots, so the arrows and the pad reach it; Up / Down
+    stay put on the one row. A floor starts on 1-4.
+  - The row is only what is drawn: Shift+5 is slot 5 whichever row shows,
+    and an empty slot tapped chooses its item, as on the desktop.
+  - Every slot, the flip, Bag and Menu are at least 44 CSS px
+    (`UI_TOUCH_TARGET_PX`) both ways at every UI size:
+    `max(54px, calc(44 * var(--ui-real-px)))`, design space's real px, never
+    `vw` / `vh`. Measured at 390×844: slots 44×44 CSS px from x 69 to 252,
+    the flip 255-299, Bag and Menu to 384, in a bar 325 px wide (x 62-387),
+    clear of the chat button and of every deck control (the deck is under
+    the canvas upright). `ui-scale-probe.spec.ts` holds it, taps the flip
+    both ways, and holds the landscape strip folded.
+  - The bar's cover (`hudBarCover`) and the camera framing measure the
+    taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.
 
 **Gate breakpoints** (pane width in zoomed px): **≥ 1100** three columns;
@@ -1022,7 +1116,7 @@ foregrounded is an art ticket for later (§11 G7).
 | D10 | **HUD prefs** | `DungeonHudPrefs` in `UiSettingsService` | folds, minimap size |
 | D11 | **Dungeon input group** | `INPUT_ACTIONS` `dungeon` group | 1-4, Shift+1-8, M/P/L/J, F6 |
 | D12 | Per-dungeon **recruit** and **monster house** flags | `DungeonDef` optional `recruit?: 'yes'|'boss'|'no'`, `monsterHouse?: number`; the generator reads the latter. Until then the chips use the global rules | flag chips (accurate per dungeon) |
-| D13 | **Quick-slot pinning** (v2) | a save field (needs a schema bump) or a per-device pref | pinned [I] |
+| D13 | **Quick-slot pinning** (v2) | **Built 2026-12-09** (#6105): one string in the profile's synced settings bag (`QUICK_SLOTS_SETTING`, no schema bump), held by `QuickSlotsService`; see [I] | pinned [I] |
 | D14 | Dungeon **name i18n** | `DungeonDef.nameKey` (`dungeon.name.<id>`) read through `dungeonName` / `dungeonNameById` (`dungeon-registry.ts`). **Keyed 2026-11-18**: every registry dungeon has its en row; es and ja wait for the translation pass, and a def with no key (a raid, a story run, the dojo) still says `displayName` | es/ja gate |
 | D15 | A **"seen" dex** | not needed: the reveal is tied to the clear (Owner rule). Noted because a later "seen in the wild" reveal would need it | none |
 | D16 | **Story descent length** ("Story: N of M floors", doc 71 §15 items 3 and 4) | `storyDescentFor(dungeonId, beat)` in `story-descents.config.ts` (the floors) and the director's `bossBeatAt(dungeonId)` (whether the descent applies now); the full depth is the registry's `floors + 1`. **Built 2026-11-04** (G11): the detail pane's Floors tile and the Story row say both while a descent applies (eight Act 4 dungeons; the Silent Chasm's is 40 of 99), the full depth hidden until the first clear | Story tab, [P] Depth tile |

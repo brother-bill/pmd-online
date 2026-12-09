@@ -74,6 +74,10 @@
             "count": 3,
             "reason": "internal 3: browser error text matched to detect a deleted database"
         },
+        "src/app/core/services/database/save-storage-unavailable.ts": {
+            "count": 2,
+            "reason": "internal 2: degradation report message (CrashReportService), never rendered"
+        },
         "src/app/core/services/save-slots/save-slot-pointer.ts": {
             "count": 1,
             "reason": "internal 1: IndexedDB database name"
@@ -530,6 +534,10 @@
             "count": 6,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/friend-area-words.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/spawn-index.ts": {
             "count": 34,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -550,8 +558,16 @@
             "count": 16,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-friend-areas.content.ts": {
+            "count": 41,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
             "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/wiki-shops.content.ts": {
+            "count": 87,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
@@ -559,7 +575,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1232,
+            "count": 1338,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

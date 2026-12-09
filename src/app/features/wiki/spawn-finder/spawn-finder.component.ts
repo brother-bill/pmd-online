@@ -2,6 +2,7 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { FRIEND_AREAS_READER_HREF, STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
 import type { DungeonSpawnRow, DungeonSpawns, SpawnIndex, SpeciesSpawns } from '../lib/spawn-index';
 import {
     DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchSpecies,
@@ -48,7 +49,8 @@ interface RelativeView {
  * dungeon and see who lives there, most common first, or browse the Pokédex
  * a generation at a time with every Pokémon's habitats on its row (Discord
  * #chat, 2026-12-05). Filters by type and by whether a wild one can be
- * recruited.
+ * recruited. Every card and row names the Friend Area the Pokémon lives in
+ * and its price (#6139), linked to the wiki's Friend Areas section.
  *
  * The data is `buildSpawnIndex` over the live spawn tables, loaded the
  * first time the finder scrolls near the screen or is touched
@@ -81,6 +83,9 @@ export class WikiSpawnFinderComponent {
     protected readonly percentText = percentText;
     protected readonly generations = DEX_GENERATIONS;
     protected readonly generationLabel = generationLabel;
+    protected readonly friendAreasHref = FRIEND_AREAS_READER_HREF;
+    protected readonly friendAreaPriceText = friendAreaPriceText;
+    protected readonly starterNote = STARTER_HOUSED_NOTE;
 
     protected readonly index = signal<SpawnIndex | null>(null);
     protected readonly loadState = signal<'idle' | 'loading' | 'failed'>('idle');

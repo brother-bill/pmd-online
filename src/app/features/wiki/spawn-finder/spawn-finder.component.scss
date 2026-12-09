@@ -59,6 +59,13 @@
     font-weight: 700;
 }
 
+// The wiki page's link look, restated. A link alone in a cell (the
+// Friend Area column) gets the row buttons' 44px target; one in a line of
+// text is a link in a sentence.
+a { color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0.2em; }
+td > a { display: inline-flex; align-items: center; min-height: 44px; }
+td > a + .reach { margin-top: 0; }
+
 // No tabindex of its own: every table here leads each row with a button,
 // and the columns are few enough to fit a phone held upright.
 .finder-scroll { overflow-x: auto; margin-block: 0.5rem; }

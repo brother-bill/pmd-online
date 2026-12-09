@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
     COMMUNITY_LINKS_CONFIG,
     type CommunityLinks,
+    DISCORD_FEEDBACK_FORUM_URL,
     discordInviteToShow,
     minecraftHostToShow,
     webPageToShow,
@@ -30,6 +31,7 @@ const SUPERPROJECT = existsSync(resolve(ROOT, 'deploy/registry.yaml')) ? ROOT : 
 const CLIENT_TIME_ENV = resolve(ROOT, 'apps/client-time/src/environments/environment.prod.ts');
 const CLIENT_TIME_PATHS = resolve(ROOT, 'apps/client-time/src/app/app.paths.ts');
 const DISCORD_HOME = resolve(ROOT, 'apps/discord-bot/servers/home.yaml');
+const DISCORD_HOME_LOCK = resolve(ROOT, 'apps/discord-bot/servers/home.lock.json');
 
 const links = (over: Partial<CommunityLinks>): CommunityLinks => ({ ...COMMUNITY_LINKS_CONFIG, ...over });
 
@@ -94,6 +96,19 @@ describe('community links', () => {
         // of its environment files (singularity #1864).
         const source = readFileSync(CLIENT_TIME_ENV, 'utf8');
         expect(/discordInvite:\s*'([^']+)'/.exec(source)?.[1]).toBe(COMMUNITY_LINKS_CONFIG.discordInvite);
+    });
+
+    it('links the feedback forum as a Discord channel, over https', () => {
+        expect(DISCORD_FEEDBACK_FORUM_URL).toMatch(/^https:\/\/discord\.com\/channels\/\d{17,20}\/\d{17,20}$/);
+    });
+
+    it.runIf(SUPERPROJECT)("is the #feedback forum of the server as code, by the ids its plan keeps", () => {
+        const [guild, channel] = new URL(DISCORD_FEEDBACK_FORUM_URL).pathname.split('/').slice(2);
+        const home = readFileSync(DISCORD_HOME, 'utf8');
+        expect(/^guild_id:\s*"(\d+)"/m.exec(home)?.[1]).toBe(guild);
+        expect(home).toMatch(/^\s+pmd-feedback:\n\s+type: forum\n\s+name: feedback$/m);
+        const lock = JSON.parse(readFileSync(DISCORD_HOME_LOCK, 'utf8')) as { channels: Record<string, string> };
+        expect(lock.channels['pmd-feedback']).toBe(channel);
     });
 
     it.runIf(SUPERPROJECT)("is labeled with the server's name from its server as code", () => {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { DungeonScene } from './dungeon.scene';
 import {
     PRESENCE_TICK_MS,
@@ -129,8 +130,17 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             spa: 25,
             spd: 19,
             mega: '',
+            fm: '',
             mvs: 'Ember,Scratch',
         });
+    });
+
+    it("names a move's forme (Relic Song's Pirouette) beside the mega, '' for the base", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, formeSpecies: 'Meloetta-Pirouette' } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ mega: '', fm: 'Meloetta-Pirouette' });
     });
 
     it('flags a step in flight, names the mega forme, and sends no statuses as empty', () => {
@@ -189,6 +199,22 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         land(manager);
         await vi.waitFor(() => expect(manager.destroy).toHaveBeenCalledOnce());
         expect(presence.ghosts.size).toBe(0);
+    });
+
+    it("rebuilds a ghost in its forme's art when a move changes its forme, and back", () => {
+        const { host, loadPokemon } = makeHost();
+        loadPokemon.mockReturnValue(new Promise(() => undefined));
+        const presence = new PartyPresence(host);
+        const meloetta = (fm?: string) => peer({ species: 'Meloetta', ...(fm !== undefined ? { fm } : {}) });
+        presence.reconcile([meloetta('')]);
+        presence.reconcile([meloetta('Meloetta-Pirouette')]);
+        presence.reconcile([meloetta('Meloetta-Pirouette')]);
+        expect(loadPokemon).toHaveBeenCalledTimes(2);
+        const calls = loadPokemon.mock.calls as unknown[][];
+        expect(calls[1]?.[3]).toMatchObject({ form: speciesFormVariant('Meloetta-Pirouette') });
+        expect(calls[0]?.[3]).not.toHaveProperty('form');
+        presence.reconcile([meloetta('')]);
+        expect(loadPokemon).toHaveBeenCalledTimes(3);
     });
 
     it('fetches a moveset’s particles once, and never more than a leader’s moves', () => {

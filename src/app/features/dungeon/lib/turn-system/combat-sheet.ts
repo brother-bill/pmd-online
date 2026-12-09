@@ -48,6 +48,9 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
         if (value > 0) sheet[key] = value;
     }
     if (entity.megaForme) sheet.megaForme = entity.megaForme;
+    // A move's forme (Relic Song's Pirouette): the stats above are already
+    // its numbers, and the host types the mirror by it. None = the base.
+    if (entity.formeSpecies) sheet.formeSpecies = entity.formeSpecies;
     if (stats.levelCap !== undefined) sheet.levelCap = stats.levelCap;
     if (stats.ability) sheet.ability = stats.ability;
     if (stats.ability && stats.secondAbility) sheet.secondAbility = stats.secondAbility;

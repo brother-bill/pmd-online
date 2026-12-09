@@ -30,9 +30,9 @@ describe('shared spec fakes', () => {
     describe('enTranslation', () => {
         it('reads the shipped English, params filled and unfilled ones empty', () => {
             const t = enTranslation();
-            const key = 'story.wiki.comments.inReplyTo';
-            expect(enText(key)).toMatch(/\{\{\s*name\s*\}\}/);
-            expect(t.instant(key, { name: 'Munchlax' })).toContain('Munchlax');
+            const key = 'story.wiki.discord.join';
+            expect(enText(key)).toMatch(/\{\{\s*server\s*\}\}/);
+            expect(t.instant(key, { server: 'Munchlax' })).toContain('Munchlax');
             expect(t.instant(key)).not.toContain('{{');
         });
 

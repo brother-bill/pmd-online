@@ -63,7 +63,7 @@ const faceLayoutStrings = en.story.settings.controls.faceLayout;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -302,6 +302,59 @@ describe('Settings Quick slots use instantly', () => {
 });
 
 /**
+ * Settings → Controls, "Warn before moves that hit my team" (owner request
+ * 2026-12-09): on by default; off, a move that catches a teammate never asks
+ * (`FriendlyFireGuardService`, pinned in its own spec).
+ */
+describe('Settings Warn before moves that hit my team', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('controls');
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#warn-friendly-fire-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox on the Controls tab, ON by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.warnFriendlyFire.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.warnFriendlyFire.hint'));
+        expect(box.checked).toBe(true);
+    });
+
+    it('a press turns it off and on, and the store follows', () => {
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(false);
+        TestBed.tick();
+        expect(box.checked).toBe(false);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
+        box.click();
+        expect(settings.warnFriendlyFire()).toBe(true);
+    });
+});
+
+/**
  * Settings → Chat, Show / Hide (owner 2026-12-06: "Some users just don't
  * want it at all"). Offered to every player, chat unlocked or not, because
  * Hide also takes the dungeon's battle log, which every floor shows.
@@ -364,6 +417,93 @@ describe('Settings Chat Show / Hide', () => {
         await TestBed.inject(ApplicationRef).whenStable();
         expect(settings.chatUi()).toBe('show');
         expect(document.querySelector('#team-talk-toggle')).not.toBeNull();
+    });
+});
+
+/**
+ * Settings → Chat, "Reset chat position and size" (#6128 item 4): puts a
+ * moved or resized chat panel back in its corner, and says so.
+ */
+describe('Settings Reset chat position and size', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    const reset = () => document.querySelector<HTMLButtonElement>('button.chat-layout-reset');
+    const status = () => document.querySelector<HTMLElement>('.chat-layout-reset-status');
+    const stable = () => TestBed.inject(ApplicationRef).whenStable();
+
+    async function open(): Promise<void> {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(ChatService, { useValue: {
+            chatEnabled: signal(false), teamTalkOn: signal(true), setTeamTalkOn: vi.fn(async () => undefined),
+        } });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('interface');
+        dialogs.open(AudioSettingsDialogComponent);
+        await stable();
+    }
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is a described secondary game button under Show / Hide, disabled while the layout is the default and enabled once one is stored', async () => {
+        await open();
+        const button = reset()!;
+        expect(button).not.toBeNull();
+        expect(button.classList.contains('lib-game-btn')).toBe(true);
+        expect(button.textContent?.trim()).toBe('story.chat.layoutReset.label');
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe('story.chat.layoutReset.hint');
+        const group = document.querySelector('input[name="pmd-chat-ui"]')!.closest('[role="radiogroup"]')!;
+        expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(button.disabled).toBe(true);
+        expect(status()?.getAttribute('role')).toBe('status');
+        expect(status()?.textContent?.trim()).toBe('');
+
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        expect(reset()!.disabled).toBe(false);
+
+        settings.resetChatLayout();
+        await stable();
+        expect(reset()!.disabled).toBe(true);
+    });
+
+    it('a press resets the stored layout, announces it politely and keeps focus in the Chat section', async () => {
+        await open();
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        reset()!.focus();
+        reset()!.click();
+        await stable();
+
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).not.toHaveProperty('chatLayout');
+        expect(reset()!.disabled).toBe(true);
+        expect(status()?.getAttribute('aria-live')).toBe('polite');
+        expect(status()?.textContent?.trim()).toBe('story.chat.layoutReset.done');
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+
+        // A new layout after the reset makes the announcement stale: it goes.
+        settings.setChatLayout({ x: 1, y: 1, widthEm: 30, heightEm: 18 });
+        await stable();
+        expect(status()?.textContent?.trim()).toBe('');
+    });
+
+    it('is not offered while the chat is hidden: there is no panel to put back', async () => {
+        await open();
+        settings.setChatUi('hide');
+        await stable();
+        expect(reset()).toBeNull();
+        expect(status()).toBeNull();
     });
 });
 
@@ -1450,6 +1590,7 @@ describe('Settings tabs', () => {
             ['Talk / Interact', 'E or Space, or click the prompt'],
             ['Walk on the map', 'Click a spot, or Shift+M → arrows → Enter'],
             ['Quick moves', 'Hold Q → direction'],
+            ['Quick items', 'Shift+1–8'],
             ['Menu / Items', 'Esc'],
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift / B'],
@@ -1463,12 +1604,20 @@ describe('Settings tabs', () => {
             'Ⓐ',
             'Ⓧ in town · Ⓐ in a dungeon',
             'L3 → d-pad → Ⓐ',
-            'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
+            'Hold LT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
+            'Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad',
             'START / Ⓧ',
             'Ⓨ',
             'Ⓑ',
             '',
             'No button until you set one in Change controls',
+        ]);
+        // The two quick wheels by touch (#6105): L the moves, R the items.
+        TestBed.inject(InputDeviceService).use('touch');
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(rows().slice(4, 6)).toEqual([
+            ['Quick moves', 'L → tap a move'],
+            ['Quick items', 'Hold R → tap an item, or tap a slot'],
         ]);
     });
 });

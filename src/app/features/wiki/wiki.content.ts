@@ -15,6 +15,7 @@ import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
@@ -27,7 +28,7 @@ import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
 import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
-import { TOWN_FEATURES } from '../../shared/config/town/town-features';
+import { TOWN_FEATURES, type TownFeatureId } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
@@ -47,6 +48,15 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
+import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
+import {
+    RECIPES, dishSteps, ingredientName, isCookedStep, isTimedDish, type DishDef, type IngredientStep,
+} from '../../shared/config/cafe/recipes.config';
+import {
+    FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, tierWeightFor,
+    type FishingJunkEntry, type FishingPrizeKind, type FishingRodId, type FishTier,
+} from '../../shared/config/fishing/fishing.config';
+import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
 import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
@@ -55,10 +65,12 @@ import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { evolutionShort } from './lib/spawn-words';
-import { commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
+import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -956,6 +968,7 @@ export const RESCUE_CODE_STEPS = {
 const BEAT_NAMES: Record<string, string> = {
     'square.charter': 'recovering the guild’s Charter',
     'act1.guild-induction': 'joining the guild',
+    'act1.first-graypatch': 'finding the first graypatch on Mt. Thunder',
 };
 
 function gateText(gate: {
@@ -986,7 +999,7 @@ function gateText(gate: {
 /** Names for the town-feature ids. The spec fails on an id with no name. */
 const TOWN_FEATURE_NAMES: Record<string, string> = {
     chat: 'Talking to other players',
-    pond: 'The pond',
+    pond: 'Whiscash Pond',
     yard: 'The Play Yard',
     dojo: 'The dojo',
     plot: 'Your own plot',
@@ -995,17 +1008,22 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     oldwell: 'The Old Well',
 };
 
+/** How a town feature opens, in words: its unlock, or its slow path (`TOWN_FEATURES`). */
+export function townFeatureOpens(id: TownFeatureId): string {
+    const feature = TOWN_FEATURES.find(f => f.id === id);
+    if (!feature) return 'a story moment';
+    const usual = gateText(feature.unlock);
+    const slow = gateText(feature.slowPath);
+    return usual === slow ? usual : `${usual}, or ${slow}`;
+}
+
 export const TOWN_FEATURE_TABLE: WikiTable = {
     caption: 'Places to unlock in town',
     headings: ['Place', 'How to unlock it'],
-    rows: TOWN_FEATURES.map(feature => {
-        const usual = gateText(feature.unlock);
-        const slow = gateText(feature.slowPath);
-        return [
-            TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
-            sentenceCase(usual === slow ? usual : `${usual}, or ${slow}`),
-        ];
-    }),
+    rows: TOWN_FEATURES.map(feature => [
+        TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
+        sentenceCase(townFeatureOpens(feature.id)),
+    ]),
 };
 
 // ─── Home ───
@@ -1496,6 +1514,292 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
  */
+// ─── Spinda's Café ───
+
+const CAFE = BALANCE.restaurant;
+const CAFE_ASSIST = CAFE.assist;
+
+/** Each dish's name as en.json words it (`story.restaurant.dish.*`); the spec checks every one. */
+export const CAFE_DISH_NAMES: Readonly<Record<string, string>> = {
+    steak: 'Steak',
+    hotcakes: 'Hotcakes',
+    apple_slices: 'Apple Slices',
+    oran_stew: 'Oran Stew',
+    sitrus_sizzle: 'Sitrus Sizzle',
+    dream_juice: 'Dream Juice',
+    gummi_salad: 'Gummi Salad',
+    cheri_chili: 'Cheri Chili',
+    blaze_fritter: 'Blaze Fritter',
+    aspear_sorbet: 'Aspear Sorbet',
+    leppa_smoothie: 'Leppa Smoothie',
+    lum_soup: 'Lum Cure-All Soup',
+    wonder_parfait: 'Wonder Parfait',
+};
+
+/** A timed dish's doneness bands as en.json words them (`story.restaurant.doneness.*`), lowercased for a sentence. */
+export const CAFE_DONENESS_NAMES: Readonly<Record<string, string>> = {
+    rare: 'rare',
+    medium: 'medium',
+    well: 'well done',
+    fluffy: 'fluffy',
+    golden: 'golden',
+    crispy: 'crispy',
+};
+
+/** The kitchen's stations as en.json names them (`story.restaurant.station.*`), lowercased. */
+export const CAFE_STATION_NAMES: Readonly<Record<'board' | 'stove' | 'press', string>> = {
+    board: 'chopping board',
+    stove: 'stove',
+    press: 'juice press',
+};
+
+const dishName = (id: string): string => CAFE_DISH_NAMES[id] ?? id;
+
+/** `Oran Berry ×2 and chopped Apple`: a vessel's contents, repeats counted. */
+function ingredientList(steps: readonly IngredientStep[]): string {
+    const counts = new Map<string, number>();
+    for (const step of steps) {
+        const words = `${step.via.includes('chop') ? 'chopped ' : ''}${ingredientName(step.item)}`;
+        counts.set(words, (counts.get(words) ?? 0) + 1);
+    }
+    return listAnd([...counts].map(([words, n]) => (n > 1 ? `${words} ×${n}` : words)));
+}
+
+/** A timed dish's bands as a cook meets them: `rare at 6 s, medium at 12 s, well done at 18 s, burnt at 26 s`. */
+function donenessWords(dish: DishDef): string {
+    const row = CAFE.doneness[dish.id];
+    if (!row || !dish.doneness) return '';
+    const bands = dish.doneness.map((band, i) => `${CAFE_DONENESS_NAMES[band] ?? band} at ${row.bandSeconds[i]} s`);
+    return `${bands.join(', ')}, burnt at ${row.burnSeconds} s`;
+}
+
+/** How a dish is made, one clause per component, in the recipe's order. */
+function dishMethod(dish: DishDef): string {
+    const clauses = dish.components.map(component => {
+        if (!isCookedStep(component)) {
+            return component.via.includes('chop')
+                ? `chop ${ingredientName(component.item)}`
+                : `${ingredientName(component.item)} from its crate`;
+        }
+        if (isTimedDish(dish)) return `cook ${ingredientList(component.of)} on a stove: ${donenessWords(dish)}`;
+        const contents = ingredientList(component.of);
+        switch (component.vessel) {
+            case 'pot': return `boil ${contents} in a pot`;
+            case 'pan': return `fry ${contents} in a pan`;
+            case 'press': return `press ${contents} into a bottle`;
+        }
+    });
+    return sentenceCase(clauses.join('; '));
+}
+
+/** The stations a dish needs, with the stove's pot or pan. */
+function dishStationWords(dish: DishDef): string {
+    const vessels = dishVessels(dish);
+    return sentenceCase(dishStations(dish).map(kind => {
+        const station = CAFE_STATION_NAMES[kind as keyof typeof CAFE_STATION_NAMES] ?? kind;
+        return kind === 'stove' && vessels.length > 0 ? `${station} with a ${vessels.join(' and a ')}` : station;
+    }).join(', '));
+}
+
+/**
+ * Every dish the café cooks (`RECIPES`), by the café level that opens it.
+ * Stations are `dishStations`, steps `dishSteps` (one per ingredient fetched,
+ * process and vessel), and the doneness times `BALANCE.restaurant.doneness`.
+ */
+export const CAFE_DISH_TABLE: WikiTable = {
+    caption: 'Dishes, by the café level that opens them. Pay is before the combo, the tip and the daily special.',
+    headings: ['Dish', 'Café level', 'Stations', 'How it is made', 'Steps', 'Pay'],
+    rows: [...RECIPES].sort((a, b) => a.tier - b.tier).map(dish => [
+        dishName(dish.id),
+        String(dish.tier),
+        dishStationWords(dish),
+        dishMethod(dish),
+        String(dishSteps(dish)),
+        `${dish.basePay} P`,
+    ]),
+};
+
+/** `×1.5`. */
+const times = (n: number): string => `×${n}`;
+
+/**
+ * The lobby's three assists (`BALANCE.restaurant.assist`), one row per
+ * choice. The setting and choice labels are the lobby's own; the spec holds
+ * them to en.json.
+ */
+export const CAFE_ASSIST_TABLE: WikiTable = {
+    caption: 'Lobby settings. One choice of each holds for the whole kitchen, and none of them lowers pay.',
+    headings: ['Setting', 'Choice', 'What it does', 'Star goals'],
+    rows: [
+        ...CAFE_ASSIST.patience.map((mult, i) => [
+            'Customer patience',
+            mult === 0 ? 'Relaxed' : times(mult),
+            mult === 0 ? 'Nobody walks out' : mult === 1 ? 'Customers wait as long as usual' : `Customers wait ${mult} times as long`,
+            mult === 0 ? 'Count dishes served instead of takings' : times(CAFE_ASSIST.patienceStarLift[i]),
+        ]),
+        ...CAFE_ASSIST.speed.map((mult, i) => [
+            'Kitchen speed',
+            times(mult),
+            mult === 1 ? 'The kitchen runs at full speed' : `Everything in the kitchen runs at ${percent(mult)} speed`,
+            times(CAFE_ASSIST.speedStarLift[i]),
+        ]),
+        ...CAFE_ASSIST.burn.map((mult, i) => [
+            'Burn grace',
+            mult === 0 ? 'Off' : times(mult),
+            mult === 0 ? 'Nothing burns' : mult === 1 ? 'A finished dish burns on time' : `A finished dish takes ${mult} times as long to burn`,
+            times(CAFE_ASSIST.burnStarLift[i]),
+        ]),
+    ],
+};
+
+/** The share of a full team's star goals a team of `chefs` must reach (`starsFor`). */
+export const cafeStarTeamShare = (chefs: number): number => CAFE.starTeamBase + (CAFE.starTeamPer * chefs) / CAFE.maxChefs;
+
+/** The timed dishes (`isTimedDish`), by name. */
+const CAFE_TIMED_DISHES = RECIPES.filter(dish => isTimedDish(dish)).map(dish => dishName(dish.id));
+
+/** A share of a dish's pay: `half`, `nothing`, or a percentage. */
+const payShare = (share: number): string => (share === 0 ? 'nothing' : share === 0.5 ? 'half' : percent(share));
+
+/** The first day whose survival multiplier reaches ×1. */
+const CAFE_FULL_BANK_DAY = CAFE.run.survivalMult.byDay.findIndex(mult => mult >= 1) + 1;
+
+// ─── Fishing ───
+
+/** The rods as en.json names them (`story.fishing.rod.*.name`); the spec checks it. */
+export const FISHING_ROD_NAMES: Readonly<Record<FishingRodId, string>> = {
+    old: 'Old Rod',
+    good: 'Good Rod',
+    super: 'Super Rod',
+};
+
+/** The bite tiers as en.json words them (`story.fishing.ui.tier.*`), lowercased for a sentence. */
+export const FISH_TIER_NAMES: Readonly<Record<FishTier, string>> = {
+    common: 'common',
+    uncommon: 'uncommon',
+    rare: 'rare',
+    veryRare: 'very rare',
+};
+
+/** How each rod opens, in words, from the numbers `rodUnlocked` reads; the spec holds each to it. */
+export const FISHING_ROD_UNLOCKS: Readonly<Record<FishingRodId, string>> = {
+    old: 'Comes with the pond',
+    good: `Reach ${RANK_TIERS.find(t => t.tier === BALANCE.fishGoodRodRankTier)?.name ?? BALANCE.fishGoodRodRankTier} rank, or land ${BALANCE.fishGoodRodCatches} Pokémon`,
+    super: `Find all ${BALANCE.fishLinesTotal} of Whiscash’s lost lines and land ${BALANCE.fishSuperRodCatches} Pokémon`,
+};
+
+/** The catch band's height against a fish of `tier` (no species nudge), as the reel plays it. */
+export const fishingBand = (rod: FishingRodId, tier: FishTier): number =>
+    reelZoneSize(reelParamsFor({ tier, seed: 0, rod }));
+
+const fishShinyOdds = (rod: FishingRodId): string =>
+    oneIn(rod === 'super' ? BALANCE.fishShinyChanceSuperRod : BALANCE.fishShinyChance);
+
+export const FISHING_ROD_TABLE: WikiTable = {
+    caption: 'Rods. The catch band is its share of the water, against a common fish and a very rare one.',
+    headings: ['Rod', 'How you get it', 'Catch band', 'Shiny odds'],
+    rows: FISHING_RODS.map(rod => [
+        FISHING_ROD_NAMES[rod.id],
+        FISHING_ROD_UNLOCKS[rod.id],
+        `${percent(fishingBand(rod.id, 'common'))} to ${percent(fishingBand(rod.id, 'veryRare'))}`,
+        fishShinyOdds(rod.id),
+    ]),
+};
+
+/** What a bite is, by rod, once every tier has a species open (`rollBite`: the junk gate, then the tier roll). */
+export function fishingBiteChance(rod: FishingRodId, tier: FishTier | 'junk'): number {
+    if (tier === 'junk') return BALANCE.fishJunkChance;
+    const total = FISH_TIERS.reduce((sum, t) => sum + tierWeightFor(rod, t), 0);
+    return (1 - BALANCE.fishJunkChance) * tierWeightFor(rod, tier) / total;
+}
+
+export const FISHING_BITE_TABLE: WikiTable = {
+    caption: 'What bites, by rod, once every kind of Pokémon is open to you',
+    headings: ['Bite', ...FISHING_RODS.map(rod => FISHING_ROD_NAMES[rod.id])],
+    rows: (['junk', ...FISH_TIERS] as const).map(tier => [
+        tier === 'junk' ? 'Junk' : `${sentenceCase(FISH_TIER_NAMES[tier])} Pokémon`,
+        ...FISHING_RODS.map(rod => chanceText(fishingBiteChance(rod.id, tier))),
+    ]),
+};
+
+/** A junk row's group: each money pull alone, every other kind as one. */
+const junkGroup = (junk: FishingJunkEntry): string => (junk.kind === 'money' ? junk.id : junk.kind);
+
+/** The junk groups' names; the four the pond's catch card has are its en.json words (`story.fishing.ui.catch.*`). */
+export const FISHING_JUNK_NAMES: Readonly<Record<string, string>> = {
+    pearl: 'Pearl',
+    'big-pearl': 'Big pearl',
+    berry: 'A Berry',
+    furniture: 'Sunken flotsam',
+    lines: 'A lost line',
+    material: 'Workbench flotsam',
+};
+
+function junkPrize(entries: readonly FishingJunkEntry[]): string {
+    const [first] = entries;
+    const items = listOr((first.itemIds ?? []).map(id => getItemDef(id)?.name ?? id));
+    switch (first.kind) {
+        case 'money': return `${commas(first.money ?? 0)} Poké on the spot`;
+        case 'berry': return `${items}, into your bag`;
+        case 'material': return `${items} ×${first.qty ?? 1}, into your bag`;
+        case 'furniture': {
+            const pieces = listOr(entries.map(junk => FURNITURE_REGISTRY[junk.furnitureId ?? '']?.label ?? junk.id));
+            return `${pieces} for your home. One you already own trades for ${commas(BALANCE.fishPearlMoney)} Poké.`;
+        }
+        case 'lines': return `One of Whiscash’s ${BALANCE.fishLinesTotal} lost lines. Once all are found, ${commas(BALANCE.fishPearlMoney)} Poké instead.`;
+    }
+}
+
+const JUNK_WEIGHT = FISHING_JUNK.reduce((sum, junk) => sum + junk.weight, 0);
+const JUNK_GROUPS = [...new Set(FISHING_JUNK.map(junkGroup))]
+    .map(group => FISHING_JUNK.filter(junk => junkGroup(junk) === group));
+
+/** The junk table (`FISHING_JUNK`), each row's chance out of every bite. */
+export const FISHING_JUNK_TABLE: WikiTable = {
+    caption: 'Junk, and its chance out of every bite',
+    headings: ['Junk', 'Chance', 'What you get'],
+    rows: JUNK_GROUPS.map(entries => [
+        FISHING_JUNK_NAMES[junkGroup(entries[0])] ?? junkGroup(entries[0]),
+        chanceText(BALANCE.fishJunkChance * entries.reduce((sum, junk) => sum + junk.weight, 0) / JUNK_WEIGHT),
+        junkPrize(entries),
+    ]),
+};
+
+/** The prize wall's own rows as en.json names them (`story.fishing.prize.*`); the emotes are counted, not named. */
+export const FISHING_PRIZE_NAMES: Readonly<Record<string, string>> = {
+    'skin-reed': 'Reed-wrapped rod skin',
+    'skin-gilded': 'Gilded rod skin',
+    aquarium: 'Aquarium',
+};
+
+const PRIZE_USE: Readonly<Record<FishingPrizeKind, string>> = {
+    'rod-skin': 'A new look for your rod',
+    furniture: 'A piece to place at home',
+    emote: 'Emotes for your emote wheel',
+};
+
+const POND_EMOTE_COSTS = FISHING_PRIZES.filter(prize => prize.kind === 'emote').map(prize => prize.costTickets);
+
+/** What pond tickets buy (`FISHING_PRIZES`). */
+export const FISHING_PRIZE_TABLE: WikiTable = {
+    caption: 'What pond tickets buy',
+    headings: ['Prize', 'Tickets', 'What it is'],
+    rows: [
+        ...FISHING_PRIZES.filter(prize => prize.kind !== 'emote').map(prize => [
+            FISHING_PRIZE_NAMES[prize.id] ?? prize.id,
+            String(prize.costTickets),
+            PRIZE_USE[prize.kind],
+        ]),
+        ...(POND_EMOTE_COSTS.length > 0
+            ? [[
+                `${POND_EMOTE_COSTS.length} pond emotes`,
+                `${Math.min(...POND_EMOTE_COSTS)} to ${Math.max(...POND_EMOTE_COSTS)} each`,
+                PRIZE_USE.emote,
+            ]]
+            : []),
+    ],
+};
+
 // ─── Shiny Pokémon ───
 
 /** `1 in 256`: a chance said the way players count shiny odds. */
@@ -1621,7 +1925,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section(REGISTER_SECTION_ID, 'The Guild Register: registered Pokémon, what the seal is for, and registered goods.'),
             ] },
             { title: 'Town and home', links: [
+                section(SHOPS_SECTION_ID, 'Money and shops: who sells what, and whether carried Poké, the bank, the Post or tickets pay.'),
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
+                section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: the homes your recruits need before they can join the party.'),
                 section('crafting', 'Crafting stations, recipes and materials from dungeons.'),
                 section('flowers', 'Flowers that grow on the server’s clock, and breeding for new colors.'),
                 section('fishing', 'Fishing at Whiscash Pond.'),
@@ -2052,6 +2358,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'Materials and tools exist only in PMD Online. See Crafting for what they make.' },
         ],
     },
+    SHOPS_SECTION,
     TREASURE_SECTION,
     {
         id: 'party', title: 'Your team',
@@ -2102,11 +2409,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
             ], table: RECRUIT_LEVEL_TABLE,
-            difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.' },
+            difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
+            links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
             { title: 'What raises the recruit chance', paragraphs: [
                 'Five things set the chance, and they add up: the species, your leader’s level, your team rank, a Friend Bow on your leader and your leader’s Fast Friend skill. Nothing else moves it.',
                 `IQ alone does not help. Gummis raise IQ, and IQ counts only once it brings your leader Fast Friend, at IQ ${FAST_FRIEND?.iqvReq ?? ''} for IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}. See Gummis and IQ below.`,
@@ -2136,6 +2444,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
             'src/app/features/dungeon/lib/progression/recruitment.ts',
             'src/app/shared/config/regions/regions.config.ts',
+            'src/app/shared/lib/camp-housing/camp-housing.ts',
             'src/app/features/wiki/lib/spawn-index.ts',
         ],
         topics: [
@@ -2146,11 +2455,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
                 'The Pokédex lists every Pokémon one generation at a time, in National Dex order, with every place it lives on its row: each dungeon, and any other way to meet it. A Pokémon with no home of its own says which one it evolves from.',
                 'Each Pokédex row and each card also says how that Pokémon evolves: what it evolves from and into, and what each step takes at the Luminous Spring.',
+                'Every card and row names the Friend Area that Pokémon lives in and its price at Sudowoodo’s Wares. A recruit can join your party only once you own its Friend Area, so check it before you set out.',
             ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
             finder: 'spawn-finder',
             links: [
                 section('recruitment', 'Recruitment & IQ: the bonuses'),
                 section('evolution', 'Evolution & evolution items'),
+                section('friend-areas', 'Friend Areas: where to buy each one'),
                 section('shiny', 'Shiny Pokémon'),
             ] },
             { title: 'Regional forms', paragraphs: [
@@ -2327,9 +2638,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Your base', paragraphs: [
-                'Your base stands on one of several camps. Change of Ground at Sudowoodo’s moves it.',
+                `Your base stands on a base camp: one of ${CAMPS.length} grounds you choose for it. Change of Ground at Sudowoodo’s moves it.`,
+                'A base camp is not a Friend Area. Friend Areas are the homes your recruits live in, and you buy them one by one.',
                 'Visitors see your home but cannot change it.',
-            ], figure: { kind: 'capture', media: 'base-camp',
+            ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
             { title: 'Furniture', paragraphs: [
                 'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
@@ -2360,6 +2672,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
         ],
     },
+    FRIEND_AREAS_SECTION,
     {
         id: 'crafting', title: 'Crafting',
         summary: 'Bring home materials, learn recipes, and make tools, furniture and clothes.',
@@ -2468,27 +2781,47 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'fishing', title: 'Fishing',
-        summary: 'Fish at the Landing pond for Pokémon, prizes and records.',
+        summary: 'Fish at Whiscash Pond on the Landing for Pokémon, junk, pond tickets, prizes and your catch log.',
         sources: [
             'src/app/shared/config/fishing/fishing.config.ts',
+            'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/features/fishing/services/fishing.service.ts',
             'src/app/features/fishing/lib/reel-sim.ts',
+            'src/app/shared/lib/fishing-records/fishing-records.ts',
         ],
         topics: [
             { title: 'Casting', paragraphs: [
+                `Whiscash Pond is on the Landing. It opens after ${townFeatureOpens('pond')}.`,
                 'Cast and wait for a bite. A bite stays on the hook until you strike, so there is no rush.',
                 'Then reel the fish in with the same button. Hold it to lift the catch band and let go to let it sink. Keep the fish inside the band until the meter fills. If the meter empties, the fish gets away.',
                 'Rarer fish fight harder. A better rod makes the band wider.',
-                'You can catch Pokémon or junk. The log keeps your catches, and daily contests pay tickets.',
+                `A bite is a Pokémon or junk. One bite in ${Math.round(1 / BALANCE.fishJunkChance)} is junk.`,
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [
-                'Your best rod is used. The Good Rod comes with more catches or team rank. The Super Rod comes with more catches and a story event.',
-                `Shiny odds are 1 in ${1 / BALANCE.fishShinyChance}, or 1 in ${1 / BALANCE.fishShinyChanceSuperRod} with the Super Rod.`,
-            ] },
+                'You always fish with your best rod. Rods & Prizes at the pond lists the rest and what opens each.',
+                'A better rod widens the catch band and changes what bites. The Old Rod never hooks a very rare Pokémon.',
+                `Shiny odds are ${oneIn(BALANCE.fishShinyChance)}, or ${oneIn(BALANCE.fishShinyChanceSuperRod)} with the Super Rod.`,
+            ], table: FISHING_ROD_TABLE, extraTable: FISHING_BITE_TABLE },
             { title: 'What bites', paragraphs: [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
-                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower.`,
+                'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
+                `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
                 'Legendary and mythical Pokémon never bite.',
+            ] },
+            { title: 'Tickets and the daily contest', paragraphs: [
+                `Each Pokémon you land pays ${BALANCE.fishTicketsPerCatch} pond ticket${BALANCE.fishTicketsPerCatch === 1 ? '' : 's'}, up to ${BALANCE.fishTicketCapPerDay} a game day. Junk pays none.`,
+                'Each game day one Pokémon is the contest catch, the same for every player. It is picked from the common and uncommon Pokémon that bite from the pond’s first day, so anyone can land it.',
+                `The first one you land that day pays ${BALANCE.fishContestBonus} more tickets, on top of the daily limit. Every contest catch has the Super Rod’s shiny odds, whatever rod you use.`,
+                'Spend tickets under Rods & Prizes.',
+            ], table: FISHING_PRIZE_TABLE },
+            { title: 'Junk', paragraphs: [
+                'Junk is never wasted. Pearls turn into Poké at once, a lost line is kept in your log, and everything else goes in your bag, or to storage when the bag is full.',
+                'The lost lines are Whiscash’s. Finding them all is part of earning the Super Rod.',
+            ], table: FISHING_JUNK_TABLE },
+            { title: 'The catch log', paragraphs: [
+                'The Log at the pond lists every Pokémon that can bite, in Pokédex order. One you have not caught yet shows only its number.',
+                'For each one you have caught it keeps how many, the size of your biggest, and a mark if one was shiny. It also counts your catches and the lost lines you have found.',
+                `A catch’s size is ${percent(BALANCE.fishSizeVarianceMin)} to ${percent(BALANCE.fishSizeVarianceMax)} of its species’ usual size, so a record is worth chasing.`,
             ] },
         ],
     },
@@ -2571,16 +2904,47 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'cafe', title: 'Spinda’s Café',
-        summary: `A cooking game on the Guild Grounds: run Spinda’s kitchen for ${BALANCE.restaurant.run.days} days, alone or with your party.`,
-        sources: ['src/app/features/restaurant/lib/kitchen/kitchen-run.ts', 'src/app/features/restaurant/scenes/restaurant.scene.ts'],
+        summary: `A cooking game on the Guild Grounds: run Spinda’s kitchen for ${CAFE.run.days} days, alone or with your party.`,
+        sources: [
+            'src/app/shared/config/cafe/recipes.config.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-recipes.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-machine.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
+            'src/app/features/restaurant/scenes/restaurant.scene.ts',
+        ],
         topics: [
+            { title: 'Starting a shift', paragraphs: [
+                `Spinda’s Café stands on the Guild Grounds, with Spinda at the door. It opens after ${townFeatureOpens('restaurant')}.`,
+                `Walking in shows the café’s card. New run starts a run of ${CAFE.run.days} days on your own. Continue picks a saved run up at its next day. Cook together seats you at the chef’s table.`,
+                `The first time, New run is Help Spinda out instead: a ${CAFE.tutorial.seconds}-second solo shift cooking ${listAnd(CAFE.tutorial.menu.map(dishName))}${CAFE_ASSIST.patience[CAFE.tutorial.patienceAssist] === 0 ? ', where nobody walks out' : ''}.`,
+                `At the chef’s table one player picks a layout, a menu of ${BALANCE.restaurantLobby.menuMin} to ${BALANCE.restaurantLobby.menuMax} dishes, where the customers come from, and the settings. Each chef readies or vetoes the picks. Up to ${CAFE.maxChefs} chefs from your party cook; anyone else in the party can watch.`,
+            ] },
             { title: 'The kitchen', paragraphs: [
-                `Cook alone or with up to ${BALANCE.restaurant.maxChefs} chefs from your party; anyone else in the party can watch.`,
-                `A day is lost once ${lostLimit(1)} customers walk out, one more for each extra chef. With relaxed patience nobody walks out.`,
-                `Chop in a steady rhythm for extra strokes. A finished pot burns after ${BALANCE.restaurant.potDoneWindowSeconds} seconds, a pan after ${BALANCE.restaurant.panDoneWindowSeconds}.`,
-                'The lobby sets patience, speed and burn grace for the whole kitchen. Star goals rise with the help, so three stars mean the same on any setting.',
-                `If a chef drops out, they are held for ${BALANCE.restaurant.leaveGraceMs / 1000} seconds. Then what they carried is put down.`,
+                `A day is lost once ${lostLimit(1)} customers walk out, one more for each extra chef. A customer walking out also breaks the combo.`,
+                `At ×1 patience a group waits ${CAFE.patience.queue} seconds in line, ${CAFE.patience.order} to order and ${CAFE.patience.food} for its food, ${CAFE.patience.foodPerTier} more for each café level the dish needs.`,
+                `Chop in a steady rhythm for extra strokes. A finished pot burns after ${CAFE.potDoneWindowSeconds} seconds, a pan after ${CAFE.panDoneWindowSeconds}.`,
+                'Every plated dish needs a clean plate. Bus the table after the meal and wash the plate at the sink. A pressed drink comes in a bottle and needs no plate.',
+                `Between days, the run’s till buys upgrades that last the rest of the run, and the menu grows by one dish, up to ${CAFE.run.menuMax}.`,
+                `If a chef drops out, they are held for ${CAFE.leaveGraceMs / 1000} seconds. Then what they carried is put down.`,
             ], difference: 'The café, its dishes and its kitchen exist only in PMD Online.' },
+            { title: 'Dishes', paragraphs: [
+                `${listAnd(CAFE_TIMED_DISHES)} ${CAFE_TIMED_DISHES.length === 1 ? 'is' : 'are'} timed: one ingredient straight onto a stove, and what it becomes depends only on how long it stays there. The ticket names the doneness the customer wants.`,
+                `Served one band off, a timed dish pays ${payShare(CAFE.donenessPayByMiss[1])}. Two bands off, it pays ${payShare(CAFE.donenessPayByMiss[2])}.`,
+                `Each game day has a special. It pays ×${CAFE.specialPayMult} and is ordered ${CAFE.specialOrderWeight} times as often as any other dish.`,
+            ], table: CAFE_DISH_TABLE },
+            { title: 'Stars and pay', paragraphs: [
+                `A served dish pays its price times the combo, plus a tip of up to ${percent(CAFE.tipFraction)} of that. The longer the group waited, the smaller the tip.`,
+                `Each dish served as ordered raises the combo by ×${CAFE.comboStepTenths / 10}, from ×${CAFE.comboStartTenths / 10} up to ×${CAFE.comboMaxTenths / 10}. A timed dish one band off holds it.`,
+                `A day’s takings earn up to 3 stars against goals the layout sets. A team’s goals grow with its size: alone they are ${percent(cafeStarTeamShare(1))} of a full kitchen’s. The settings lift them, so three stars mean the same on any setting. With relaxed patience the goals count dishes served instead.`,
+                `A day with no stars is lost. A three-star day gives you one ${listOr(CAFE.starGrantPool.map(id => getItemDef(id)?.name ?? id))}.`,
+                `Every star counts toward the café’s level. Levels ${listAnd(CAFE.levelStars.slice(1).map((_, i) => String(i + 1)))} need ${listAnd(CAFE.levelStars.slice(1).map(String))} stars in all, and each opens new dishes, layouts or upgrades.`,
+                `A run banks each day’s pay and pays it when the run ends: ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
+                `Cooking together splits the takings between the chefs, with a party bonus: ${CAFE.partyBonus.slice(1).map((bonus, i) => `×${bonus} for ${i + 2} chefs`).join(', ')}.`,
+                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after ${CAFE.run.staleBankDays} game days, if you start no other run first.`,
+            ] },
+            { title: 'Lobby settings', paragraphs: [
+                'The settings help a kitchen that wants more time. They change the star goals, never the pay.',
+            ], table: CAFE_ASSIST_TABLE },
         ],
     },
     {

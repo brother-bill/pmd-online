@@ -2,19 +2,19 @@
 <div class="page">
     <header id="wiki-top" tabindex="-1" data-lib-focus-target>
         <!--
-            Comments and Patch notes, reachable on load (#4263: they live at
-            the foot of a very long page). Plain links in the header's flow,
-            deliberately NOT a floating or sticky button: on a phone a fixed
-            button covers the text it floats over and can hide the focused
-            control under it (WCAG 2.4.11). The fragment machinery does the
-            rest: followWikiLink pushes the hash, the discussion selects the
-            tab, and scrollTo focuses it. Hidden when embedded, because the
-            Journal shows no discussion.
+            Discuss on Discord and Patch notes, reachable on load (#4263: they
+            live at the foot of a very long page). Plain links in the header's
+            flow, deliberately NOT a floating or sticky button: on a phone a
+            fixed button covers the text it floats over and can hide the
+            focused control under it (WCAG 2.4.11). The fragment machinery
+            does the rest: followWikiLink pushes the hash and scrollTo focuses
+            the section's heading. Hidden when embedded, because the Journal
+            shows no discussion.
         -->
         @if (!embedded()) {
             <div class="header-links">
                 <a class="game-link" href="/">Play PMD Online</a>
-                @if (online) { <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'discussion-links' }"></ng-container> }
+                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'discussion-links' }"></ng-container>
             </div>
         }
         <p class="eyebrow">PMD Online · Player handbook</p>
@@ -22,6 +22,33 @@
         <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.</p>
         <p>Contains story spoilers.</p>
     </header>
+    <!--
+        Search the whole page (lib/wiki-search.ts), with no index file and no
+        network, so the Journal has it too. Above the section nav and outside
+        the two columns. Its words follow the player's language; the results
+        are the page's own English. Results are plain links to their section,
+        which followWikiLink scrolls to. Escape clears it (onSearchEscape).
+    -->
+    <div class="search" role="search" (keydown.escape)="onSearchEscape($event)">
+        <label class="search-field">
+            <span [attr.lang]="journalLanguage()">{{ searchText('story.wiki.search.label') }}</span>
+            <input #searchInput type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                [attr.lang]="journalLanguage()" [placeholder]="searchText('story.wiki.search.placeholder')"
+                [value]="searchQuery()" (input)="onSearchInput($event)">
+        </label>
+        <p class="search-status" role="status" [attr.lang]="journalLanguage()">{{ searchStatus() }}</p>
+        @if (searchShown().length > 0) {
+            <ul class="search-results" [attr.aria-label]="searchText('story.wiki.search.results')">
+                @for (hit of searchShown(); track hit.sectionId + '|' + (hit.topicTitle ?? '')) {
+                    <li>
+                        <a [href]="'/wiki#' + hit.sectionId">{{ hit.topicTitle ?? hit.sectionTitle }}</a>
+                        @if (hit.topicTitle) { <span class="search-section">{{ hit.sectionTitle }}</span> }
+                        <span class="search-snippet">{{ hit.snippet }}</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
     <div class="layout">
         <!--
             Part of the page, never a scroll box of its own. It stays in view
@@ -33,7 +60,7 @@
             <!-- First, not last: the nav can be taller than the screen, so
                  links at its end may start below the fold. -->
             @if (!embedded()) {
-                @if (online) { <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container> }
+                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container>
             }
             <ul class="nav-sections">
                 @for (section of sections; track section.id) {
@@ -208,24 +235,15 @@
                 </section>
             }
             <!--
-                Player comments (owner, 2026-09-21) and, beside them in a
-                second tab, the game's patch notes (2026-09-23). Inside `main`
-                so it is in the same landmark as the guide and reachable from
-                the skip link, but outside the generated sections: the page's
-                content is derived from WIKI_SECTIONS and this is the part of
-                it that players and releases write.
+                Where to talk about the game (the Discord #feedback forum,
+                which replaced the page's comments on 2026-12-09) and the
+                game's patch notes. Inside `main` so it is in the same landmark
+                as the guide and reachable from the skip link, but outside the
+                generated sections: the page's content is derived from
+                WIKI_SECTIONS and this part is not. The community build's
+                notice for the patch notes is the discussion's own.
             -->
-            <!-- Comments and patch notes are api-time's: the community build
-                 (no server) says so in their place. -->
-            @if (!embedded()) {
-                @if (online) { <app-wiki-discussion /> }
-                @else {
-                    <section class="wiki-discussion-offline" aria-labelledby="wiki-discussion-offline-title">
-                        <h2 id="wiki-discussion-offline-title">{{ t('story.wiki.discussion.title') }}</h2>
-                        <app-online-unavailable />
-                    </section>
-                }
-            }
+            @if (!embedded()) { <app-wiki-discussion /> }
         </main>
     </div>
     <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>
@@ -233,7 +251,7 @@
 
 <ng-template #discussionLinks let-listClass>
     <ul [class]="listClass" [attr.aria-label]="t('story.wiki.discussion.title')" [attr.lang]="journalLanguage()">
-        <li><a href="/wiki#comments">{{ t('story.wiki.comments.title') }}</a></li>
+        <li><a href="/wiki#comments">{{ t('story.wiki.discord.title') }}</a></li>
         <li><a href="/wiki#patch-notes">{{ t('story.wiki.patchNotes.title') }}</a></li>
     </ul>
 </ng-template>

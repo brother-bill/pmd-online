@@ -139,4 +139,22 @@ describe('QuickSlotsService', () => {
         ]);
         expect(QUICK_SLOTS_WHERE).toBe('quick-slots');
     });
+
+    it('hands a press from outside the bar (the item wheel) to its listeners at once, and drops a slot that is not one', () => {
+        const { service } = setup();
+        const heard: number[] = [];
+        const sub = service.presses.subscribe(slot => heard.push(slot));
+        service.press(2);
+        // Synchronous: the wheel clears the wheel flag, presses, and the
+        // ground menu has answered before `press` returns.
+        expect(heard).toEqual([2]);
+        service.press(QUICK_SLOT_COUNT);
+        service.press(-1);
+        service.press(1.5);
+        service.press(7);
+        expect(heard).toEqual([2, 7]);
+        sub.unsubscribe();
+        // Pressing never touches the assignment.
+        expect(service.slots()).toEqual(slotsOf());
+    });
 });

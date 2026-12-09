@@ -31,7 +31,7 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
  * folded into Settings → Account on 2026-11-28 (`AccountSettingsSectionComponent`,
  * which carries the player card, Sign out and its Try again). This dialog is
  * what a Sign in button opens over whatever asked for it: that section, the
- * Post Vault, the Zosma row, the wiki's comments, and a sign-in flow
+ * Post Vault, the Zosma row, and a sign-in flow
  * returning from a redirect (`AuthFlowHostService`). After a successful INTERACTIVE
  * sign-in the restore/push/fork resolution runs from here and the silent
  * cases are narrated in the notice line.

@@ -2248,15 +2248,6 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
-    /**
-     * The dungeon HUD's quick item strip (doc 86 §4). A mouse wheel or a
-     * trackpad over it turns ONE page per gesture: a wheel event less than
-     * this long after the last one is the same gesture (a trackpad's
-     * inertia sends dozens), so it turns nothing and keeps the gesture open.
-     */
-    quickBarWheelGapMs: 180,
-    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
-    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -6683,6 +6674,37 @@ export const BALANCE = {
      * the 2026-09-12 playtest is what a hidden entry point costs.
      */
     chatIdleFadeMs: 5000,
+    /**
+     * The gap, real CSS px, the desktop chat's open composer keeps from every
+     * HUD piece it grows toward and from the canvas box's edge (#6128 item 3,
+     * `chat-composer-height.ts`). 16 clears the dungeon HUD's own 8 design px
+     * between the party column and the log at every UI size it ships, with
+     * the panel's head (the name tab and the fold arrow, which ride above
+     * its box) counted on top, so a composer grown to a short party's foot
+     * never squeezes its cards.
+     */
+    chatComposerObstacleGapPx: 16,
+    /**
+     * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
+     * `chat-panel-geometry.ts`).
+     *
+     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
+     *   `em` (12px times the UI magnification), so it holds the footer (Quick
+     *   Chat folded to its icon, the field's 120px, three icons) and two lines
+     *   of the log at every UI size. A drag stops there, and a re-solve
+     *   shrinks the panel no further before it moves it instead.
+     * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
+     *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
+     * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
+     *   and one with Shift held, real CSS px.
+     */
+    chatFloat: {
+        minWidthEm: 12,
+        minHeightEm: 4.5,
+        marginPx: 16,
+        stepPx: 16,
+        largeStepPx: 64,
+    },
 
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
@@ -8371,33 +8393,30 @@ export const REGISTRY = {
 } as const;
 
 /**
- * Wiki comments client behaviour (owner, 2026-09-21; api-time #73).
- *
- * Two numbers, and everything else is deliberately absent. The page size, the
- * 2,000-character body, the 100-comment lifetime cap and the refusal codes all
- * live in `WIKI_COMMENT_LIMITS` / `WIKI_COMMENT_ERRORS` in
- * @singularity/pmd-contracts, because the server enforces those and a second
- * copy here would be a promise this client cannot keep — a counter that says
- * 2,500 is fine while the server refuses at 2,001.
+ * Wiki client behaviour: how long the wiki's patch notes and their votes wait
+ * on api-time, and how far a release list walks. The page size and the
+ * refusal codes live in `PATCH_NOTE_LIMITS` / `WIKI_VOTE_ERRORS` in
+ * @singularity/pmd-contracts, because the server enforces those. (This was
+ * `WIKI_COMMENTS` until the wiki's comment section was retired for the
+ * Discord #feedback forum, owner 2026-12-09.)
  */
-export const WIKI_COMMENTS = {
+export const WIKI_REQUESTS = {
     /**
-     * Give up on a comment request this fast. Longer than the Post's 6s: the
+     * Give up on a wiki request this fast. Longer than the Post's 6s: the
      * wiki is a page a player is reading rather than a dungeon they are
-     * standing in, so a slow answer costs them nothing but a moment, and a
-     * comment they wrote is worth waiting a little longer to deliver.
+     * standing in, so a slow answer costs them nothing but a moment.
      */
     requestTimeoutMs: 8_000,
 
     /**
-     * Pages of patch notes the Comments tab's "Patch" filter walks to list
-     * the releases, at the contract's `PATCH_NOTE_LIMITS.pageMax` (20) a page.
-     * Five pages is a hundred releases — two years of the release train at its
-     * busiest — and the bound exists so a server that keeps answering
-     * `hasMore` cannot keep the page fetching. A release past it is still
-     * reachable: "All" shows its comments, and the Patch notes tab pages on.
+     * Pages of patch notes a walk of every release reads (the static
+     * `/wiki/patch-notes/` page's build-time walk), at the contract's
+     * `PATCH_NOTE_LIMITS.pageMax` (20) a page. Five pages is a hundred
+     * releases, two years of the release train at its busiest, and the bound
+     * exists so a server that keeps answering `hasMore` cannot keep the walk
+     * fetching.
      */
-    releaseFilterMaxPages: 5,
+    releaseListMaxPages: 5,
 } as const;
 
 /**
@@ -8496,25 +8515,6 @@ export const SAVE_SYNC = {
      * and a restore that lands later reloads into the restored save.
      */
     playWaitMs: 8_000,
-    /**
-     * What a save that has made no real progress can hold (`hasRealProgress`,
-     * `core/services/sync/save-progress.ts`): a new game played through the
-     * tutorial, or with it skipped. Above any of these, a save has progress
-     * that a fresh one must never silently replace (Discord report, user 842,
-     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
-     *
-     * - `rosterMax`: the quiz starter and the partner.
-     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
-     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
-     *   with room to spare: too low only asks a question (or restores a cloud
-     *   save with this one put aside), too high could let a fresh save win.
-     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
-     */
-    freshSave: {
-        rosterMax: 2,
-        pokeMax: 1_000,
-        rankPointsMax: 20,
-    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

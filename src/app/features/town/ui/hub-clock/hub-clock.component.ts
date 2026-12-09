@@ -87,6 +87,7 @@ export function formatTownTime(instant: Date, lang: string): string {
             <p
                 #clock
                 class="hub-clock"
+                data-hud-obstacle
                 data-screen-notice-avoid
                 data-testid="hub-clock"
                 [attr.data-phase]="phase()"

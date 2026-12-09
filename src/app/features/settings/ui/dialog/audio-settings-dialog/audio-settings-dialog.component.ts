@@ -495,6 +495,27 @@ import type { Provider } from '@angular/core';
                         </div>
                         <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
 
+                        <!-- Reset chat position and size (#6128 item 4): only while the
+                             chat shows (Hide has no panel to put back), chat unlocked or
+                             not, since the dungeon log is the same panel. Disabled while
+                             the layout is already the default. The chat widget reads the
+                             signal live, so no reload. -->
+                        @if (uiSettings.chatUi() === 'show') {
+                            <div class="scale-actions chat-layout-actions">
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    class="chat-layout-reset"
+                                    aria-describedby="chat-layout-reset-hint"
+                                    [disabled]="uiSettings.chatLayout() === undefined"
+                                    (click)="onResetChatLayout()">
+                                    {{ t('story.chat.layoutReset.label') }}
+                                </button>
+                            </div>
+                            <p id="chat-layout-reset-hint" class="chat-hint">{{ t('story.chat.layoutReset.hint') }}</p>
+                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
+                        }
+
                         <!-- Team Talk only while there is a chat to talk in: unlocked,
                              and shown. -->
                         @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
@@ -594,6 +615,29 @@ import type { Provider } from '@angular/core';
                         </label>
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
+                        </p>
+                        <!-- A move that would catch a teammate asks first, once a
+                             dungeon run; off, it never asks (owner request
+                             2026-12-09). -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="warn-friendly-fire-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="warn-friendly-fire-hint"
+                                [checked]="uiSettings.warnFriendlyFire()"
+                                (change)="onWarnFriendlyFireToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.warnFriendlyFire.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.warnFriendlyFire()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="warn-friendly-fire-hint" class="chat-hint">
+                            {{ t('story.settings.controls.warnFriendlyFire.hint') }}
                         </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
                             @for (row of controlReference; track row.label) {
@@ -920,13 +964,15 @@ import type { Provider } from '@angular/core';
 
             /* Styled like a hint but its own class: .chat-hint with a status
                role already names the account section's notice line. */
-            .language-pending {
+            .language-pending,
+            .chat-layout-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
-            .language-pending:empty {
+            .language-pending:empty,
+            .chat-layout-reset-status:empty {
                 margin: 0;
             }
 
@@ -1037,6 +1083,8 @@ export class AudioSettingsDialogComponent {
     protected readonly fullscreen = inject(FullscreenService);
     /** The browser turned down the last full-screen request; the row says why. */
     protected readonly fullScreenRefused = signal(false);
+    /** Set by Reset chat position and size; the status line says the chat is back in its corner. */
+    protected readonly chatLayoutResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     /**
@@ -1356,6 +1404,11 @@ export class AudioSettingsDialogComponent {
         this.blip();
     }
 
+    protected onWarnFriendlyFireToggle(event: Event): void {
+        this.uiSettings.setWarnFriendlyFire((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected onOnScreenControls(value: OnScreenControls): void {
         this.uiSettings.setOnScreenControls(value);
         this.blip();
@@ -1427,6 +1480,16 @@ export class AudioSettingsDialogComponent {
         this.blip();
     }
 
+    protected onResetChatLayout(): void {
+        this.uiSettings.resetChatLayout();
+        this.chatLayoutResetAnnounced.set(true);
+        this.blip();
+        // The press disables the button, and a disabled button drops focus to
+        // the page: keep the keyboard or pad cursor in the Chat section, on
+        // the Show / Hide choice just above.
+        this.element.nativeElement.querySelector<HTMLElement>('input[name="pmd-chat-ui"]:checked')?.focus();
+    }
+
     /** Audible preview at the new level (music previews itself live). */
     private blip(): void {
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
@@ -1477,11 +1540,20 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: 'story.settings.controls.ref.mapWalk.gamepad',
         touch: 'story.settings.controls.ref.mapWalk.touch',
     },
+    // The two quick wheels (#6105, owner 2026-12-09): LT (Q, the L pill)
+    // fans out the moves, RT (the R pill) the eight quick slots, and the
+    // keyboard presses a slot straight away with Shift+1-8.
     {
         label: 'story.settings.controls.ref.quickMoves.label',
         keyboard: 'story.settings.controls.ref.quickMoves.keyboard',
         gamepad: 'story.settings.controls.ref.quickMoves.gamepad',
         touch: 'story.settings.controls.ref.quickMoves.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.quickItems.label',
+        keyboard: 'story.settings.controls.ref.quickItems.keyboard',
+        gamepad: 'story.settings.controls.ref.quickItems.gamepad',
+        touch: 'story.settings.controls.ref.quickItems.touch',
     },
     {
         label: 'story.settings.controls.ref.menu.label',

@@ -443,6 +443,14 @@ export interface PeerPresence {
      */
     mega?: string;
     /**
+     * The forme species a move switched the leader into on this run (Relic
+     * Song: 'Meloetta-Pirouette'; '' / absent = its base forme). Dungeon
+     * only, like `mega`: the teammate's ghost draws in that forme's art
+     * (`peerSpriteVariant(peer, 'dungeon')`) and the host's mirror takes its
+     * types (`applyPeerPresenceToMirror`). Party-only, never a world key.
+     */
+    fm?: string;
+    /**
      * Town mega: the forme suffix the leader's held stone shows in town
      * ('Mega', 'Mega-X', 'Mega-Y'; '' / absent = base forme). Purely visual
      * (owner, 2026-12-04). IDENTITY, like `shiny`: read off the roster by
@@ -539,10 +547,12 @@ export interface PeerPresence {
      */
     pt?: string;
     /**
-     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`,
-     * granted by the owner); 0 or absent otherwise, and on older peers. A
+     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`):
+     * owner-granted, announced by a client whose own `/pmd/players/me` said
+     * `helper: true`. 0 or absent otherwise, and on older peers. A
      * `WORLD_PRESENCE_KEYS` entry, so strangers in Zosma see it. The peer
-     * announces it itself, so it is shown, never trusted for anything.
+     * announces it itself and nothing here can check it, so it is shown,
+     * never trusted for anything.
      */
     helper?: number;
     lastSeen: number;
@@ -608,6 +618,8 @@ interface PresencePayload {
     spd: number;
     /** Mega forme suffix while mega-evolved ('' = base forme). */
     mega: string;
+    /** A move's forme species in a dungeon ('' = base) — see PeerPresence.fm. */
+    fm: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
@@ -630,7 +642,7 @@ interface PresencePayload {
     wid: string;
     /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
     cs: string;
-    /** 1 = we wear the opt-in Helper badge — see PeerPresence.helper. */
+    /** 1 = the server says the owner granted us Helper — see PeerPresence.helper. */
     helper: number;
 }
 
@@ -964,6 +976,7 @@ export class PartySessionService {
         spa: 0,
         spd: 0,
         mega: '',
+        fm: '',
         shiny: 0,
         tm: '',
         mvs: '',
@@ -1007,9 +1020,11 @@ export class PartySessionService {
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
         });
-        // The Helper badge (#5812) is identity too, granted by the owner: a
-        // change is announced at once rather than on the next heartbeat, to
-        // the party and the world alike.
+        // The Helper badge (#5812) is identity too, granted by the owner and
+        // learned from the account's own card (`HelperBadgeService`), which
+        // answers some time after the join: a change (the card arriving, a
+        // sign-out) is announced at once rather than on the next heartbeat,
+        // to the party and the world alike.
         effect(() => {
             const helper = this.helperBadge.on() ? 1 : 0;
             untracked(() => {
@@ -2979,6 +2994,7 @@ export class PartySessionService {
                 | 'spa'
                 | 'spd'
                 | 'mega'
+                | 'fm'
                 | 'mvs'
                 | 'wab'
                 | 'atStairs'

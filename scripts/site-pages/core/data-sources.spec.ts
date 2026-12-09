@@ -14,6 +14,8 @@ const SOURCES = [
     ['item registry', '../../../src/app/shared/config/item-registry.ts', 'ITEM_REGISTRY'],
     ['camps', '../../../src/app/shared/config/terrain-registry.ts', 'CAMPS'],
     ['generated move data', '../../../src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts', 'PMD_MOVE_DATA'],
+    ['Friend Area prices', '../../../src/app/shared/lib/camp-housing/camps.config.ts', 'FRIEND_AREA_PRICE_TIER'],
+    ['Friend Area names', '../../../src/app/features/wiki/lib/friend-area-home.ts', 'FRIEND_AREA_NAMES'],
 ] as const;
 
 for (const [what, specifier, name] of SOURCES) {

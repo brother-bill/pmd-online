@@ -9,6 +9,7 @@ import {
     type WorldPlayerRelation,
     type WorldPlayerWalker,
 } from '@singularity/pmd-contracts';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
@@ -16,9 +17,11 @@ import { InputDeviceService, type InputDevice } from '../../../../core/services/
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { ACCESSORIES, isEarnedAccessory } from '../../../../shared/config/accessories.config';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { playerBadgesOf, type CardWithBadges, type PlayerBadgeView } from '../../../../shared/lib/player-badges/player-badges';
 import { FriendsService, type FriendsActionResult } from '../../../multiplayer/services/friends.service';
 import {
     PlayerProfileService,
+    type WorldPeerCard,
     type WorldPeerProfile,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
@@ -85,6 +88,8 @@ interface Setup {
     portrait?: boolean;
     /** The earned pieces the player owns (Edit look). */
     owned?: readonly string[];
+    /** My own card's badges and Helper flag (`GET /pmd/players/me`), once fetched. */
+    mine?: { badges?: string[]; helper?: boolean };
 }
 
 async function setup(options: Setup = {}) {
@@ -111,6 +116,11 @@ async function setup(options: Setup = {}) {
         if (outcome === 'sent' || outcome === 'already-reported') reportedPeers.update(set => new Set(set).add(peer));
         return outcome;
     });
+    const myBadges = signal<readonly PlayerBadgeView[]>([]);
+    const loadOnce = vi.fn(async () => {
+        if (options.mine) myBadges.set(playerBadgesOf(options.mine.badges, options.mine.helper === true));
+        return null;
+    });
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
@@ -122,6 +132,7 @@ async function setup(options: Setup = {}) {
         imports: [PlayerCardComponent],
         providers: [
             { provide: PlayerProfileService, useValue: { load, forget } },
+            { provide: PlayerAliasService, useValue: { badges: myBadges, loadOnce } },
             { provide: PortraitLoaderService, useValue: portraits },
             {
                 provide: TranslationService,
@@ -189,7 +200,10 @@ async function setup(options: Setup = {}) {
     const reasons = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.report input[type=radio]') ?? [])];
     const sendReport = () => popover()?.querySelector<HTMLButtonElement>('button.send-report') ?? null;
     const notice = () => popover()?.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+    /** The badges strip's badge ids, in order. */
+    const badgeIds = () => [...(popover()?.querySelectorAll('app-player-badges .player-badge') ?? [])].map(b => b.getAttribute('data-badge'));
     return {
+        badgeIds, loadOnce,
         fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
         editLook, radios, radio,
@@ -208,21 +222,84 @@ describe('PlayerCardComponent', () => {
         expect(popover()).toBeNull();
     });
 
-    describe('the opt-in Helper badge (#5812)', () => {
-        it('says "Helper" in words for a peer who wears it, under the rank', async () => {
-            const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
-            await h.open(target({}, { helper: true }));
-            const badge = h.popover()!.querySelector('.names .helper');
-            expect(badge).not.toBeNull();
-            expect(badge!.textContent!.trim()).toBe('story.player-card.helper');
-            // The icon is decoration; the word is the name.
-            expect(badge!.querySelector('lib-icon')!.getAttribute('aria-hidden')).toBe('true');
+    describe('badges (#6137)', () => {
+        /** The server's card with badge ids, as pmd-shared #42 types it (until the pin carries it). */
+        const badged = (badges: string[]): WorldPeerCard => ({ ...profile().card, badges }) as CardWithBadges<WorldPeerCard>;
+        const own = (presence: Partial<PlayerCardTarget['presence']> = {}) =>
+            target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null } }, presence);
+
+        it("shows a peer's badges off the server's card, known ids only, in its order", async () => {
+            const h = await setup({ profile: profile({ card: badged(['playtester', 'founder', 'sos-rescuer']) }) });
+            await h.open();
+            expect(h.badgeIds()).toEqual(['playtester', 'sos-rescuer']);
+            const list = h.popover()!.querySelector('app-player-badges ul')!;
+            expect(list.getAttribute('aria-label')).toBe('story.player-card.badges.label');
+            const triggers = [...list.querySelectorAll('.lib-info-tip__trigger')].map(b => b.getAttribute('aria-label'));
+            expect(triggers).toEqual([
+                'story.player-card.badges.badge story.player-card.badges.playtester.name',
+                'story.player-card.badges.badge story.player-card.badges.sos-rescuer.name',
+            ]);
         });
 
-        it('shows nothing for a peer who has not opted in', async () => {
+        it('shows none, and no error, for a card from an api-time without badges', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open();
+            expect(h.badgeIds()).toEqual([]);
+            expect(h.popover()!.querySelector<HTMLElement>('app-player-badges')!.hidden).toBe(true);
+            expect(h.notice()).toBe('');
+        });
+
+        it('shows Helper once when presence and the server card both say it', async () => {
+            const h = await setup({ profile: profile({ card: badged(['helper', 'sos-rescuer']) }) });
+            await h.open(target({}, { helper: true }));
+            expect(h.badgeIds()).toEqual(['helper', 'sos-rescuer']);
+        });
+
+        it('shows the Helper presence carries for a peer with no server card (a guest, no world)', async () => {
+            const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
+            await h.open(target({}, { helper: true }));
+            expect(h.badgeIds()).toEqual(['helper']);
+        });
+
+        it("shows nothing for a peer who holds none", async () => {
             const h = await setup({ profile: { ok: false, reason: 'signed-out' } });
             await h.open();
-            expect(h.popover()!.querySelector('.helper')).toBeNull();
+            expect(h.badgeIds()).toEqual([]);
+        });
+
+        it('shows my own badges off my card, with my Helper flag merged in once', async () => {
+            const h = await setup({ mine: { badges: ['playtester'], helper: true } });
+            await h.open(own());
+            expect(h.loadOnce).toHaveBeenCalledTimes(1);
+            expect(h.badgeIds()).toEqual(['playtester', 'helper']);
+        });
+
+        it('shows my Helper once when my card, my flag and presence all say it', async () => {
+            const h = await setup({ mine: { badges: ['helper', 'playtester'], helper: true } });
+            await h.open(own({ helper: true }));
+            expect(h.badgeIds()).toEqual(['helper', 'playtester']);
+        });
+
+        it('shows the Helper presence carries on my card before my card is fetched (signed out)', async () => {
+            const h = await setup();
+            await h.open(own({ helper: true }));
+            expect(h.badgeIds()).toEqual(['helper']);
+        });
+
+        it('asks for my card only on my own card, never on a peer\'s', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open();
+            expect(h.loadOnce).not.toHaveBeenCalled();
+        });
+
+        it('sits after the actions, so an opening still focuses the first action', async () => {
+            const h = await setup({ profile: profile({ card: badged(['sos-rescuer']) }) });
+            await h.open(target(), 'key');
+            const strip = h.popover()!.querySelector('app-player-badges')!;
+            const actions = h.popover()!.querySelector('.actions')!;
+            expect(actions.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(h.popover()!.contains(document.activeElement)).toBe(true);
+            expect(strip.contains(document.activeElement)).toBe(false);
         });
     });
 

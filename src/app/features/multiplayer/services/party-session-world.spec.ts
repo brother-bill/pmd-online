@@ -18,6 +18,13 @@ import { rememberParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
+import { provideRouter } from '@angular/router';
+import { provideFakeAuthSession } from '../../../../testing/fake-auth-session';
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { startPmdAuth } from '../../../core/services/auth/pmd-auth.providers';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
+import { HelperBadgeService } from './helper-badge.service';
 
 /**
  * `PartySessionService` holding a Zosma world room AND a party room at once
@@ -53,7 +60,22 @@ const worldRecord = (name: string, location = 'hub') => ({
     name, species: 'Squirtle', badge: '⚪', location, x: 10, y: 20, dir: 'down', mv: 0,
 });
 
-function harness() {
+/**
+ * Who is signed in for {@link harness}, over the REAL cookie session, and
+ * what their own card (`GET /pmd/players/me`) says. Null `user` is a guest.
+ */
+interface Account {
+    user: { id: number; email: string } | null;
+    /** The card's body, or `'offline'`. */
+    card: Record<string, unknown> | 'offline';
+}
+
+/** My own card as api-time answers it, `extra` laid over it (`helper`, say). */
+const myCard = (extra: Record<string, unknown> = {}) => ({
+    userId: 7, teamName: 'Team Me', alias: 'Shy Eevee #1200', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 1, ...extra,
+});
+
+function harness(account?: Account) {
     /** Which room was opened when: `world:<id>` and `party:<code>`. */
     const opened: string[] = [];
     const sockets: FakeWorldSocket[] = [];
@@ -141,8 +163,23 @@ function harness() {
             { provide: DungeonRunService, useValue: run },
             { provide: WORLD_ROOM, useValue: openWorld },
             { provide: JOIN_ROOM, useValue: fakeJoin },
+            ...(account
+                ? [
+                    provideRouter([]),
+                    ...provideFakeAuthSession({ user: account.user, refreshStatus: 401 }),
+                    answerPmdApiAsSent(request =>
+                        request.url === '/api/pmd/players/me'
+                            ? account.card === 'offline' ? 'offline' : { body: account.card }
+                            : { status: 404 }),
+                ]
+                : []),
         ],
     });
+    if (account) {
+        // The app's initializers, in app.config.ts's order.
+        TestBed.runInInjectionContext(startPmdAuth);
+        TestBed.inject(HelperBadgeService).start();
+    }
     const session = TestBed.inject(PartySessionService);
     const socket = (): FakeWorldSocket => sockets.at(-1)!;
 
@@ -335,19 +372,68 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(full).not.toHaveProperty('mega');
         });
 
-        it('announces no Helper badge to the world or the party while nobody is granted one (#5812)', async () => {
-            const h = harness();
-            await h.session.joinParty('ABCDEF');
-            await h.enterWorld();
-            const worldHelper = () =>
-                h.worldFrames().filter(f => f['t'] === 'state').map(f => (f['d'] as Record<string, unknown>)['helper']);
-            const partyHelper = () =>
-                h.party.sent.filter(s => s.name === 'presence').map(s => (s.payload as Record<string, unknown>)['helper']);
-            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
-            expect(worldHelper().length).toBeGreaterThan(0);
-            expect(partyHelper().length).toBeGreaterThan(0);
-            expect(worldHelper().every(v => v === undefined || v === 0)).toBe(true);
-            expect(partyHelper().every(v => v === undefined || v === 0)).toBe(true);
+        describe('the owner-granted Helper badge (#5812), as the account\'s own card says', () => {
+            const ME = { id: 7, email: 'me@example.com' };
+
+            /** Joined to a party and standing in the world, the card read answered. */
+            async function joined(account: Account) {
+                const h = harness(account);
+                await TestBed.inject(PmdAuthService).sessionReady;
+                await TestBed.inject(PlayerAliasService).load();
+                await h.session.joinParty('ABCDEF');
+                await h.enterWorld();
+                await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+                return h;
+            }
+
+            /** The `helper` of every state frame the world carried, and of every party presence. */
+            function announced(h: ReturnType<typeof harness>) {
+                const world = h.worldFrames().filter(f => f['t'] === 'state').map(f => (f['d'] as Record<string, unknown>)['helper']);
+                const party = h.party.sent.filter(s => s.name === 'presence').map(s => (s.payload as Record<string, unknown>)['helper']);
+                expect(world.length).toBeGreaterThan(0);
+                expect(party.length).toBeGreaterThan(0);
+                return { world, party };
+            }
+
+            const off = (values: unknown[]) => values.every(v => v === undefined || v === 0);
+
+            it('announces helper: 1 to the world and the party for a Helper account', async () => {
+                const h = await joined({ user: ME, card: myCard({ helper: true }) });
+                const { world, party } = announced(h);
+                expect(world.at(-1)).toBe(1);
+                expect(party.at(-1)).toBe(1);
+                const full = h.worldFrames().filter(f => f['t'] === 'state' && f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+                expect(full['helper']).toBe(1);
+            });
+
+            for (const [what, account] of [
+                ['an account that is not a Helper', { user: ME, card: myCard({ helper: false }) }],
+                ['a guest', { user: null, card: myCard({ helper: true }) }],
+                ['an api-time that sends no helper field', { user: ME, card: myCard() }],
+                ['a card that cannot be read', { user: ME, card: 'offline' }],
+            ] as const) {
+                it(`announces 0 for ${what}`, async () => {
+                    const h = await joined(account);
+                    const { world, party } = announced(h);
+                    expect(off(world)).toBe(true);
+                    expect(off(party)).toBe(true);
+                });
+            }
+
+            it('drops to 0 on the world and the party at once when a Helper signs out', async () => {
+                const h = await joined({ user: ME, card: myCard({ helper: true }) });
+                expect(announced(h).party.at(-1)).toBe(1);
+                const auth = TestBed.inject(PmdAuthService);
+
+                auth.signOut();
+                await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+                // Effects flush with the next tick, not the next heartbeat.
+                await vi.advanceTimersByTimeAsync(0);
+
+                const { world, party } = announced(h);
+                expect(world.at(-1)).toBe(0);
+                expect(party.at(-1)).toBe(0);
+            });
         });
 
         it('sends the doc 73 pose to the world, with hd and dir always naming one facing', async () => {

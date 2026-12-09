@@ -20,6 +20,12 @@ import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
 import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as contentsPages } from '../contents/page.ts';
+import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
+import {
+    COMMUNITY_LINKS_CONFIG,
+    DISCORD_FEEDBACK_FORUM_URL,
+    discordInviteToShow,
+} from '../../../../src/app/shared/config/community-links.config.ts';
 import {
     EEVEE_CHART, EVOLUTION_ITEM_TABLE, EVOLUTION_SECTION_ID, TREASURE_SECTION_ID,
 } from '../../../../src/app/features/wiki/wiki-treasure.content.ts';
@@ -35,7 +41,6 @@ import {
     READER_FIGURES,
     pages,
     englishWords,
-    readerHref,
     renderFigure,
     rewriteHref,
     sectionPath,
@@ -87,7 +92,6 @@ test('description overrides cover exactly the summaries outside 70-160, and fit 
         party: 'Your team in PMD Online: levels, experience, moves, evolution and which Pokémon come with you into a dungeon.',
         recruitment: 'Recruit the Pokémon you beat in PMD Online dungeons, and feed them Gummis to raise their IQ and learn IQ skills.',
         home: 'Build, decorate and sleep in your own place in PMD Online, and invite your friends over to visit your home.',
-        fishing: 'Fishing in PMD Online: cast a line at the Landing pond for Pokémon, prizes and records, and which rod is used.',
         dojo: 'The dojo in PMD Online: a belt ladder of practice bouts against set teams, and friendly spars with other players.',
         pastimes: 'The Play Yard and other pastimes in PMD Online: games that pay tickets, where nothing can set your progress back.',
         gaps: 'What is missing or not finished yet in PMD Online, and where it still differs from the Pokémon Mystery Dungeon games.',
@@ -286,19 +290,28 @@ test('a tool figure links its section on the reader, where it runs; a picture do
     assert.ok(WIKI_SECTIONS.some(section => section.topics.some(topic => topic.figure?.kind === 'damage-calculator')));
 });
 
-test('every page links Comments and Patch notes to the SPA reader, by fragment once the site allows it', () => {
-    for (const doc of docs.values()) {
-        const heading = doc.getElementById('comments-and-patch-notes')!;
+test('every page ends by sending the reader to the Discord #feedback forum and the patch notes', () => {
+    const invite = discordInviteToShow(COMMUNITY_LINKS_CONFIG);
+    assert.ok(invite, 'the build ships an invite');
+    for (const [path, doc] of docs) {
+        const heading = doc.getElementById('discussion-and-patch-notes')!;
+        assert.equal(text(heading), 'Discussion and patch notes', path);
         const hrefs = [...heading.parentElement!.querySelectorAll('a')].map(a => [text(a), a.getAttribute('href')]);
         assert.deepEqual(hrefs.slice(0, 2), [
-            ['Comments', readerHref(site, 'comments')],
-            ['Patch notes', readerHref(site, 'patch-notes')],
-        ]);
+            ['#feedback forum on Discord', DISCORD_FEEDBACK_FORUM_URL],
+            ['Join it first', invite],
+        ], path);
+        assert.ok(!/comment/i.test(text(heading.parentElement)), `${path}: no comments left to point at`);
     }
-    assert.equal(readerHref(site, 'comments'), '/wiki', 'the core lists only sections as /wiki fragments today');
-    const wider = createSiteContext(all, { ...spa, '/wiki': [...spa['/wiki'], 'comments', 'patch-notes'] });
-    assert.equal(readerHref(wider, 'comments'), '/wiki#comments');
-    assert.equal(readerHref(wider, 'patch-notes'), '/wiki#patch-notes');
+    // The patch notes page is linked once the site has it (this spec's site
+    // is the sections and the contents only, so the label stands as text).
+    const label = (context: typeof site, id: string) =>
+        parseHtml(renderPage(pages().find(page => page.path === sectionPath(id))!, context, { stylesheet: '/s.css' }))
+            .getElementById('discussion-and-patch-notes')!.parentElement!.querySelector(`a[href="${PATCH_NOTES_PATH}"]`);
+    const first = WIKI_SECTIONS[0].id;
+    assert.equal(label(site, first), null);
+    const withNotes = createSiteContext([...all, { ...all[0], path: PATCH_NOTES_PATH }], spa);
+    assert.equal(text(label(withNotes, first)), 'patch notes');
 });
 
 test('the build writes every section, lists each in sitemap.xml, and its check passes', async () => {

@@ -125,6 +125,53 @@ export function hudBarBlockSize(
 export const HUD_PARTY_BLOCK_END_VAR = '--hud-party-block-end';
 
 /**
+ * Where the dungeon's party column (its panel and the collapse tab) ENDS, in
+ * screen px from the canvas box's left edge, and where HP / Belly and the
+ * floor pill START, both published by the dungeon HUD on the same box while
+ * a floor is up. A touch screen on its side docks the floor's log between
+ * the two, along the top (owner 2026-12-09: top-right, by the minimap, read
+ * as broken), so the dock's start lane begins right of the first and stops
+ * short of the second. Unset off a floor.
+ */
+export const HUD_PARTY_INLINE_END_VAR = '--hud-party-inline-end';
+export const HUD_PILL_INLINE_START_VAR = '--hud-pill-inline-start';
+
+/**
+ * Where HP / Belly and the floor pill END, in screen px from the canvas box's
+ * top edge (the same publisher). When the gap between the party column and
+ * the pill is too narrow for the log (the party panel open on a 740x360
+ * phone leaves under 100px), the lane drops under the pill's row instead of
+ * running over it.
+ */
+export const HUD_PILL_BLOCK_END_VAR = '--hud-pill-block-end';
+
+/**
+ * The right edge of a HUD piece for `HUD_PARTY_INLINE_END_VAR`: its distance
+ * from the box's left edge, rounded up to whole px (a px past it is on the
+ * safe side); null when it is not drawn or not in the box.
+ */
+export function hudInlineEnd(
+    piece: Pick<DOMRectReadOnly, 'left' | 'right' | 'width'>,
+    box: Pick<DOMRectReadOnly, 'left' | 'right'>,
+): number | null {
+    if (piece.width <= 0 || piece.left >= box.right || piece.right <= box.left) return null;
+    return Math.max(0, Math.ceil(piece.right - box.left));
+}
+
+/**
+ * The bottom edge of a HUD piece for `HUD_PILL_BLOCK_END_VAR`: its distance
+ * from the box's top edge, rounded up to whole px; null when it is not drawn
+ * or not in the box.
+ */
+export function hudBlockEnd(
+    piece: Pick<DOMRectReadOnly, 'top' | 'bottom' | 'height'>,
+    box: Pick<DOMRectReadOnly, 'top' | 'bottom'>,
+): number | null {
+    if (piece.height <= 0 || piece.top >= box.bottom || piece.bottom <= box.top) return null;
+    return Math.max(0, Math.ceil(piece.bottom - box.top));
+}
+
+/**
  * The column's natural foot for `HUD_PARTY_BLOCK_END_VAR`. `rect` is the
  * party panel's rendered box (screen px, after the overlay's scale), and
  * `layout` its own layout-px sizes, which give the scale and how much
@@ -202,6 +249,15 @@ export class HudDockService {
      * placed under it (`touch-deck-band.ts`).
      */
     readonly bounds = signal<{ left: number; top: number; right: number; bottom: number } | null>(null);
+
+    /**
+     * The start lane's client rect, null while nothing is docked there. On a
+     * touch screen on its side it holds the floor's log along the top-left,
+     * and the deck caps the log at the room under it (`dockRoom` with this
+     * rect, touch-deck-band.ts): the end row's own room stops at R, which is
+     * on the other side of the screen.
+     */
+    readonly startBounds = signal<{ left: number; top: number; right: number; bottom: number } | null>(null);
 
     /**
      * How far the dock's items reach in from the canvas box's bottom and top

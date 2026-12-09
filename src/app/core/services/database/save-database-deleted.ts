@@ -69,7 +69,7 @@ function nestedErrors(error: Record<string, unknown>): unknown[] {
 }
 
 /** Whether `error`, or one it wraps, matches `test`. Bounded, so a cyclic error cannot hold the reporter. */
-function anyError(error: unknown, test: (error: Record<string, unknown>) => boolean, depth = 0): boolean {
+export function anyError(error: unknown, test: (error: Record<string, unknown>) => boolean, depth = 0): boolean {
     if (depth > 4 || !isRecord(error)) return false;
     if (test(error)) return true;
     return nestedErrors(error).some(inner => anyError(inner, test, depth + 1));

@@ -101,6 +101,7 @@ const SAMPLES: Record<string, Doc> = {
         registered: true,
         registeredAt: '2026-01-02T00:00:00.000Z',
         favorite: true,
+        forme: 'Pirouette',
     },
     pmdTownRecords: {
         id: 'main',

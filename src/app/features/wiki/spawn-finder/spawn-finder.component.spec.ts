@@ -2,6 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SpawnIndex } from '../lib/spawn-index';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { DEX_GENERATIONS } from '../lib/spawn-words';
+import { STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
 import { liveSpawnIndex } from './spawn-finder-data';
 import { FINDER_RESULT_LIMIT, WikiSpawnFinderComponent } from './spawn-finder.component';
 import { WikiSpawnIndexService } from './spawn-index.service';
@@ -231,6 +232,40 @@ describe('WikiSpawnFinderComponent', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.mode()).toBe('pokemon');
         expect(fixture.componentInstance.query()).toBe(dragons[0].name);
+    });
+
+    it('names each Pokémon’s Friend Area and price on every card and row, linked to the Friend Areas section', async () => {
+        const { fixture, root } = await render();
+        await loaded(fixture);
+        const gabite = index.speciesByName.get('Gabite')!;
+        await type(fixture, 'Gabite');
+        const home = root.querySelector('article .home')!;
+        expect(text(home)).toBe(`Friend Area: ${gabite.friendArea.name}, ${friendAreaPriceText(gabite.friendArea)}.`);
+        expect(home.querySelector('a')!.getAttribute('href')).toBe('/wiki#friend-areas');
+        // A starter is always housed, and only a starter's card says so.
+        const pikachu = index.speciesByName.get('Pikachu')!;
+        await type(fixture, 'Pikachu');
+        expect(text(root.querySelector('article .home'))).toBe(
+            `Friend Area: ${pikachu.friendArea.name}, ${friendAreaPriceText(pikachu.friendArea)}. ${STARTER_HOUSED_NOTE}`);
+
+        // The Pokédex's last column.
+        fixture.componentInstance.setMode('dex');
+        fixture.detectChanges();
+        expect(text([...root.querySelectorAll('thead th')].at(-1))).toBe('Friend Area');
+        const pikachuRow = [...root.querySelectorAll('tbody tr')].find(row => text(row.querySelector('th button')) === 'Pikachu')!;
+        const dexCell = pikachuRow.lastElementChild!;
+        expect(text(dexCell.querySelector('a'))).toBe(pikachu.friendArea.name);
+        expect(dexCell.querySelector('a')!.getAttribute('href')).toBe('/wiki#friend-areas');
+        expect(text(dexCell.querySelector('.reach'))).toBe(friendAreaPriceText(pikachu.friendArea));
+
+        // And the dungeon view's, row for row.
+        fixture.componentInstance.setMode('dungeon');
+        fixture.detectChanges();
+        expect(text([...root.querySelectorAll('thead th')].at(-1))).toBe('Friend Area');
+        for (const row of root.querySelectorAll('tbody tr')) {
+            const species = index.speciesByName.get(text(row.querySelector('th button')))!;
+            expect(text(row.lastElementChild!.querySelector('a'))).toBe(species.friendArea.name);
+        }
     });
 
     it('names the Pokémon a homeless one evolves from', async () => {

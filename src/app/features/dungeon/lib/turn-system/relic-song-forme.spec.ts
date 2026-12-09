@@ -24,7 +24,8 @@ import type { Direction8 } from '../../../../shared/types/grid';
  * miss (`switchBattleForme`), and the engine makes it (`changeForme`):
  * `reformStats` into the other forme, `formeSpecies` recorded, a log line,
  * and the scene told. Only a party-side body; an enemy keeps its forme,
- * and on a shared floor the host never re-forms a teammate's mirror.
+ * and on a shared floor the host's ENGINE never re-forms a teammate's
+ * mirror (the resolver does, `relic-song-party.spec.ts`).
  */
 
 function body(
@@ -275,8 +276,8 @@ describe('an enemy Meloetta keeps its forme (out of scope: nothing redraws a foe
     });
 });
 
-describe("on a shared floor the host never re-forms a teammate's mirror", () => {
-    it('resolves the song and leaves the mirror in its forme', () => {
+describe("on a shared floor the host's engine never re-forms a teammate's mirror", () => {
+    it('resolves the song and re-forms the mirror in the resolver, never through the engine', () => {
         const base = partyStrikeWorld();
         const mirror = new RemotePeerEntity('bbb-peer', 'Meloetta', 30, { x: 2, y: 2 });
         mirror.direction = 'right';
@@ -288,8 +289,6 @@ describe("on a shared floor the host never re-forms a teammate's mirror", () => 
                 throw new Error("a teammate's forme is never changed by the host's engine");
             },
         };
-        const before = formeNumbers(mirror.stats);
-
         const resolution = resolvePartyStrike(
             ctx,
             mirror,
@@ -299,8 +298,11 @@ describe("on a shared floor the host never re-forms a teammate's mirror", () => 
         );
 
         expect(resolution.strikes.length).toBeGreaterThan(0);
-        expect((mirror as DungeonEntity).formeSpecies).toBeUndefined();
-        expect(formeNumbers(mirror.stats)).toEqual(before);
+        // Host-recorded (`resolvePartyStrike`): the mirror is in Pirouette,
+        // the owner is told through `self.forme`, and no log prints it.
+        expect(mirror.formeSpecies).toBe('Meloetta-Pirouette');
+        expect(mirror.stats.types).toEqual(['Normal', 'Fighting']);
+        expect(resolution.self.forme).toBe('Meloetta-Pirouette');
         expect(resolution.log.some(line => line.key === 'dungeon.log.combat.forme-changed')).toBe(false);
     });
 

@@ -4793,7 +4793,10 @@
                 "town_look": "Town look",
                 "town_look_hint": "Look like this Pokémon in town. Dungeons still use your leader",
                 "town_look_end": "End town look",
-                "town_look_end_hint": "Look like your leader in town again"
+                "town_look_end_hint": "Look like your leader in town again",
+                "forme": "Switch to {{forme}}",
+                "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
+                "forme_refused": "Learns {{move}} first"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4926,7 +4929,8 @@
                 "footer-dex": "Dex #{{number}}",
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit",
-                "town_look": "Town look: how you and other players see you in town. Dungeons use your leader."
+                "town_look": "Town look: how you and other players see you in town. Dungeons use your leader.",
+                "forme": "Forme"
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -4950,7 +4954,8 @@
                 "favorite_on": "{{name}} is a favorite now.",
                 "favorite_off": "{{name}} is no longer a favorite.",
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
-                "town_look_off": "In town you look like your leader again."
+                "town_look_off": "In town you look like your leader again.",
+                "forme": "{{name}} is in {{forme}} now and enters dungeons that way."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4981,6 +4986,10 @@
             "mark": {
                 "minecraft": "Caught in Cobblemon",
                 "brobot": "From Twitch"
+            },
+            "forme": {
+                "aria": "Aria Forme",
+                "pirouette": "Pirouette Forme"
             }
         },
         "yard": {
@@ -7182,7 +7191,22 @@
                 "hide": "Hide",
                 "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
             },
-            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
+            "layoutReset": {
+                "label": "Reset chat position and size",
+                "hint": "Puts the chat panel back in its corner at its usual size. Remembered on this device.",
+                "done": "The chat is back in its corner."
+            },
+            "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild.",
+            "layout": {
+                "move": "Move the chat",
+                "moveHint": "Move the chat: drag it, or press it, then use the arrow keys or the d-pad",
+                "resize": "Resize the chat",
+                "resizeHint": "Resize the chat: drag up or right to grow it, or press it, then use the arrow keys or the d-pad",
+                "moved": "Chat moved.",
+                "resized": "Chat resized.",
+                "restored": "The chat is back where it was.",
+                "reset": "Reset position and size"
+            }
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",
@@ -7769,8 +7793,8 @@
                     "quickMoves": {
                         "label": "Quick moves",
                         "keyboard": "Hold Q → direction",
-                        "gamepad": "Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ",
-                        "touch": "L / R → tap a move"
+                        "gamepad": "Hold LT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "touch": "L → tap a move"
                     },
                     "menu": {
                         "label": "Menu / Items",
@@ -7811,6 +7835,12 @@
                         "keyboard": "Ctrl + M (⌘ Cmd + M on a Mac)",
                         "gamepad": "No button until you set one in Change controls",
                         "touch": "While muted, tap the speaker button to turn sound back on"
+                    },
+                    "quickItems": {
+                        "label": "Quick items",
+                        "keyboard": "Shift+1–8",
+                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad",
+                        "touch": "Hold R → tap an item, or tap a slot"
                     }
                 },
                 "change": "Change controls…",
@@ -7829,6 +7859,10 @@
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
+                },
+                "warnFriendlyFire": {
+                    "label": "Warn before moves that hit my team",
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
                 }
             },
             "version": {
@@ -9613,68 +9647,7 @@
             }
         },
         "wiki": {
-            "comments": {
-                "title": "Comments",
-                "intro": "Players' notes on this guide: tips, corrections and questions. Anyone can read them; posting needs an account.",
-                "empty": "No comments yet. Yours would be the first.",
-                "loading": "Loading comments…",
-                "loadMore": "Load more comments",
-                "moreReplies": "Load more replies",
-                "unreachable": "Comments could not be loaded just now.",
-                "retry": "Try again",
-                "signIn": "Sign in to comment",
-                "signInHint": "Anyone can read these; signing in is only for posting.",
-                "posted": "Comment posted.",
-                "replyPosted": "Reply posted.",
-                "edited": "Comment updated.",
-                "removed": "Comment deleted.",
-                "reply": "Reply",
-                "replyLabel": "Your reply",
-                "replyPost": "Post reply",
-                "inReplyTo": "in reply to {{name}}",
-                "showReplies": "Show replies ({{count}})",
-                "hideReplies": "Hide replies ({{count}})",
-                "edit": "Edit",
-                "editLabel": "Edit your comment",
-                "editedFlag": "edited",
-                "save": "Save changes",
-                "cancel": "Cancel",
-                "delete": "Delete",
-                "deleteConfirm": "Delete this comment? Any replies to it stay.",
-                "deleteYes": "Yes, delete it",
-                "compose": {
-                    "label": "Add a comment",
-                    "placeholder": "A tip, a correction, or a question.",
-                    "post": "Post comment",
-                    "posting": "Posting…",
-                    "counter": "{{count}} of {{max}} characters",
-                    "tooLong": "Too long by {{over}} characters."
-                },
-                "error": {
-                    "cap": "You've reached the {{max}}-comment limit. Thank you for every one of them.",
-                    "throttled": "That's a lot of comments in a short time. Try again in a little while.",
-                    "signedOut": "Your sign-in has expired. Sign in again to post.",
-                    "gone": "That comment is no longer here.",
-                    "notYours": "That comment isn't yours to change.",
-                    "parentDeleted": "The comment you're answering has been deleted.",
-                    "alreadyDeleted": "That comment has already been deleted.",
-                    "html": "Comments are plain text. Please take the HTML tags out.",
-                    "empty": "Write something first.",
-                    "tooLong": "That comment is too long.",
-                    "failed": "That didn't work. Try again in a moment.",
-                    "offline": "That didn't reach the server, so nothing was posted.",
-                    "patchNotFound": "That patch could not be found. Choose another one, or All patches."
-                },
-                "emptyPatch": "No comments were posted during this patch.",
-                "postedElsewhere": "Comment posted. It is listed under the latest patch.",
-                "versionLabel": "Game version",
-                "filter": {
-                    "label": "Patch",
-                    "all": "All patches"
-                }
-            },
             "votes": {
-                "commentGroup": "Votes on the comment by {{name}}",
                 "noteGroup": "Votes on the patch note {{title}}",
                 "up": "Thumbs up: {{count}}",
                 "down": "Thumbs down: {{count}}",
@@ -9691,7 +9664,14 @@
                 }
             },
             "discussion": {
-                "title": "Comments and patch notes"
+                "title": "Discussion and patch notes"
+            },
+            "discord": {
+                "title": "Discuss on Discord",
+                "intro": "Questions, ideas and corrections to this guide are welcome in the #feedback forum on {{server}}, the game's Discord server. Found a bug? Post it in #bugs there.",
+                "link": "Discuss on Discord",
+                "notMember": "Not on the server yet?",
+                "join": "Join {{server}}"
             },
             "patchNotes": {
                 "title": "Patch notes",
@@ -9920,6 +9900,17 @@
                     "monsterHouseSkipped": "None yet (set to {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Search the wiki",
+                "placeholder": "A topic, a move, an item…",
+                "results": "Search results",
+                "status": {
+                    "none": "Nothing in the wiki matches “{{query}}”.",
+                    "one": "1 topic matches.",
+                    "many": "{{count}} topics match.",
+                    "more": "{{count}} topics match. Showing the first {{shown}}: add a word to narrow it."
+                }
             }
         },
         "restaurant": {
@@ -10169,7 +10160,6 @@
                 "fetch": "take {{item}}",
                 "cook": "cook",
                 "emptyStove": "stove: bring food",
-                "bringPlate": "bring a plate",
                 "needsStove": "needs a free stove"
             },
             "lobby": {
@@ -10462,13 +10452,14 @@
                     "pan": "This one fries! Carry it to the pan on the stove and press {{interact}} to put it in.",
                     "frying": "It's frying. The ring fills: take it off in the green ✓ window. Amber ! means it's about to burn.",
                     "panDone": "✓ Done! With a plate in hand, press {{interact}} on the ready pot, pan or stove to take the cooked dish. Then carry it to the table.",
+                    "plateCooked": "Off the heat! Now plate it: press {{interact}} at the plate rack, or on a plate set on a counter.",
                     "serve": "Serve it: carry the plate to the table that ordered it and press {{interact}}.",
                     "bus": "They've eaten: press {{interact}} at the table to pick up the dirty plate.",
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
                     "hintKeys": "Enter or a click to hide",
                     "hintPad": "Ⓐ to hide",
                     "hintTouch": "Tap to hide",
-                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. Grab a plate, then press {{interact}} on the stove when it matches the ticket.",
+                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. When it matches the ticket, press {{interact}} on the stove to take it off, or to plate it right there with a plate in hand.",
                     "stove": "This one cooks straight on the stove! Carry it to a free stove and press {{interact}} to put it down."
                 }
             },
@@ -10586,7 +10577,8 @@
                 "records": "Records",
                 "settings": "Settings",
                 "lookAround": "Look around",
-                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!"
+                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
+                "juiceBar": "Juice Bar"
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -10885,6 +10877,59 @@
                 "onlyHeadChef": "Only the head chef can change the song.",
                 "nowPlaying": "Playing for everyone: {{title}}",
                 "close": "Close"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Juice Bar",
+                    "member": "Who drinks the {{item}} juice?"
+                },
+                "items": "Items Spinda can blend",
+                "hint": {
+                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                },
+                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "in your bag",
+                    "storage": "in storage",
+                    "storageLocked": "locked in storage"
+                },
+                "effect": {
+                    "stat": "raises {{stat}} by {{amount}}",
+                    "level": "raises the level by {{delta}}"
+                },
+                "left": "{{count}} left {{source}}",
+                "noRoster": "No Pokémon on your team yet.",
+                "level": "Lv. {{level}}",
+                "you": "(you)",
+                "party": "(party)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} so far",
+                    "level": "Lv. {{level}} → {{after}}",
+                    "levelMax": "already at Lv. {{max}}",
+                    "unusable": "can't drink this"
+                },
+                "other": "Other items",
+                "done": {
+                    "drank": "{{name}} drank the {{item}} juice.",
+                    "drankMany": "{{name}} drank {{count}} {{item}} juices.",
+                    "stat": "{{stat}} rose by {{amount}}!",
+                    "level": "Its level rose from {{before}} to {{after}}!",
+                    "learned": "{{name}} learned {{move}}!",
+                    "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+                    "kept": "{{name}} didn't learn {{move}}."
+                },
+                "lastOne": "That was the last {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda can't blend the {{item}}.",
+                    "noMember": "That Pokémon isn't on your team anymore.",
+                    "missing": "There's no {{item}} left there. Nothing was used.",
+                    "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                }
             }
         },
         "rescue_code": {
@@ -17192,7 +17237,22 @@
                     "unavailable": "Could not send the report just now. Please try again."
                 }
             },
-            "helper": "Helper"
+            "badges": {
+                "label": "Badges",
+                "badge": "Badge: {{name}}",
+                "sos-rescuer": {
+                    "name": "SOS Rescuer",
+                    "about": "Answers other players' SOS rescue requests."
+                },
+                "helper": {
+                    "name": "Helper",
+                    "about": "Helps newer players find their way."
+                },
+                "playtester": {
+                    "name": "Playtester",
+                    "about": "Tries new parts of the game before they ship."
+                }
+            }
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -17350,7 +17410,6 @@
             "resume": "Resume",
             "give-up": "Give up",
             "abandon": "Abandon",
-            "later": "Later",
             "already-rescued": "You were rescued! Choose Accept & return to go on.",
             "held": "Carried in {{name}}",
             "held-item": "{{name}} ×{{count}}",
@@ -17563,13 +17622,15 @@
         "x": "X button: interact or open menu",
         "y": "Y button: hold to aim without moving",
         "y_hold_turn": "Hold: turn",
-        "l": "L button: hold to open the move wheel",
-        "r": "R button: hold to open the move wheel",
+        "l": "L button: Moves, opens the move wheel",
+        "r": "R button: Items, opens the quick item wheel",
         "start": "Start button: toggle menu",
         "start_friends": {
             "one": "Start button: toggle menu. {{count}} friend request waiting",
             "other": "Start button: toggle menu. {{count}} friend requests waiting"
-        }
+        },
+        "l_caption": "Moves",
+        "r_caption": "Items"
     },
     "dialog_frame": {
         "close": "Close",
@@ -18533,7 +18594,7 @@
                 "empty": "Empty move slot",
                 "hint": {
                     "keyboard": "Q · pick a move",
-                    "gamepad": "LT / RT · pick a move",
+                    "gamepad": "{{lt}} · moves ({{rt}} · items)",
                     "touch": "Tap a move · tap outside to cancel"
                 }
             },
@@ -18557,7 +18618,15 @@
                 "use": "Use",
                 "give": "Give",
                 "sell": "Sell",
-                "stairs": "Stairs"
+                "stairs": "Stairs",
+                "quick": "Quick slot…",
+                "quick_title": "Quick slot: {{item}}",
+                "quick_row": "Slot {{slot}}: {{item}}",
+                "quick_row_empty": "Slot {{slot}}: empty",
+                "quick_remove": "Remove from slot {{slot}}",
+                "quick_assigned": "{{item}} is in quick slot {{slot}}.",
+                "quick_removed": "{{item}} is out of quick slot {{slot}}.",
+                "quick_choose": "Choose for quick slot {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18645,18 +18714,21 @@
             },
             "items": {
                 "aria": "Quick items",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
                 "bag": "Bag",
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
                 "bag_empty": "The bag is empty",
                 "bag_empty_aria": "Bag, empty",
-                "aria_paged": "Quick items, page {{page}} of {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Items page {{page}} of {{total}}",
-                "prev": "Previous items",
-                "next": "Next items",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, none left",
+                "slot_empty": "Quick slot {{slot}}, empty",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Choose an item",
+                "none_left": "No {{item}} left.",
+                "row_show": "Show quick slots {{from}} to {{to}}",
+                "row_shown": "Quick slots {{from}} to {{to}}.",
+                "row_range": "{{from}}–{{to}}"
             },
             "team": {
                 "aria": "Team",
@@ -18723,6 +18795,7 @@
                 "title": "Mind the blast!",
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
+                "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
                 "confirm": "Use it"
             },
             "map": {
@@ -18753,7 +18826,16 @@
                     "unexplored": "unexplored"
                 }
             },
-            "stairs_prompt": "Use the stairs"
+            "stairs_prompt": "Use the stairs",
+            "item_wheel": {
+                "aria": "Quick item wheel",
+                "empty": "Empty: choose an item",
+                "count": "×{{count}}",
+                "hint": {
+                    "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
+                    "touch": "Tap an item · tap outside to cancel"
+                }
+            }
         },
         "swap": {
             "title": "Bag full!",
@@ -19982,7 +20064,13 @@
             "keep_device": "Keep this device's save",
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
-            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back."
+            "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",
+            "fresh": {
+                "body": "Your cloud save has made progress, and this device holds a new game. A new game can't replace a save with progress, so your cloud save carries on here.",
+                "kept_device": "This device's new game is put aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
+                "not_kept_device": "This device's new game can't be put aside (there is no room, or a save with more progress is already put aside), so it is replaced.",
+                "start_over": "To start over on purpose, use the cloud save, then Settings → Save slots → Reset this save, and start a new game."
+            }
         },
         "foreign": {
             "label_interrupted": "A save that did not finish loading",

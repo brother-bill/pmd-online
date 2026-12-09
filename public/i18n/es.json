@@ -3046,7 +3046,10 @@
                 "town_look": "Aspecto en el pueblo",
                 "town_look_hint": "Luce como este Pokémon en el pueblo. En las mazmorras sigue tu líder",
                 "town_look_end": "Quitar aspecto en el pueblo",
-                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo"
+                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo",
+                "forme": "Cambiar a {{forme}}",
+                "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
+                "forme_refused": "Primero aprende {{move}}"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3179,7 +3182,8 @@
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
                 "footer-boss": "reclutado tras vencerlo como jefe",
-                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder."
+                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
+                "forme": "Forma"
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -3203,7 +3207,8 @@
                 "favorite_on": "{{name}} ahora es favorito.",
                 "favorite_off": "{{name}} ya no es favorito.",
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
-                "town_look_off": "En el pueblo vuelves a lucir como tu líder."
+                "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
+                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3226,6 +3231,10 @@
             "mark": {
                 "minecraft": "Atrapado en Cobblemon",
                 "brobot": "De Twitch"
+            },
+            "forme": {
+                "aria": "Forma Lírica",
+                "pirouette": "Forma Danza"
             }
         },
         "yard": {
@@ -5427,7 +5436,22 @@
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
             },
-            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
+            "layoutReset": {
+                "label": "Restablecer posición y tamaño del chat",
+                "hint": "Devuelve el panel del chat a su esquina con su tamaño habitual. Se recuerda en este dispositivo.",
+                "done": "El chat ha vuelto a su esquina."
+            },
+            "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio.",
+            "layout": {
+                "move": "Mover el chat",
+                "moveHint": "Mover el chat: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "resize": "Cambiar el tamaño del chat",
+                "resizeHint": "Cambiar el tamaño del chat: arrastra hacia arriba o a la derecha para agrandarlo, o púlsalo y usa las flechas o la cruceta",
+                "moved": "Chat movido.",
+                "resized": "Tamaño del chat cambiado.",
+                "restored": "El chat ha vuelto a donde estaba.",
+                "reset": "Restablecer posición y tamaño"
+            }
         },
         "party": {
             "full": "El equipo {{code}} está lleno. Ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -5953,10 +5977,10 @@
                         "touch": "Stick en pantalla"
                     },
                     "quickMoves": {
-                        "gamepad": "Mantén LT / RT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "gamepad": "Mantén LT → stick / cruceta / Ⓐ Ⓑ Ⓧ Ⓨ",
                         "keyboard": "Mantén Q → dirección",
                         "label": "Movimientos rápidos",
-                        "touch": "L / R → toca un movimiento"
+                        "touch": "L → toca un movimiento"
                     },
                     "run": {
                         "gamepad": "Ⓑ",
@@ -5969,6 +5993,12 @@
                         "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
                         "gamepad": "Ningún botón hasta que asignes uno en Cambiar controles",
                         "touch": "Con el sonido silenciado, toca el botón del altavoz para volver a activarlo"
+                    },
+                    "quickItems": {
+                        "label": "Objetos rápidos",
+                        "keyboard": "Mayús+1–8",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -5989,6 +6019,10 @@
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
+                },
+                "warnFriendlyFire": {
+                    "label": "Avisar antes de movimientos que dañan a mi equipo",
+                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. No: nunca pregunta."
                 }
             },
             "version": {
@@ -7848,68 +7882,7 @@
             }
         },
         "wiki": {
-            "comments": {
-                "title": "Comentarios",
-                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta.",
-                "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
-                "loading": "Cargando comentarios…",
-                "loadMore": "Cargar más comentarios",
-                "moreReplies": "Cargar más respuestas",
-                "unreachable": "No se han podido cargar los comentarios.",
-                "retry": "Reintentar",
-                "signIn": "Inicia sesión para comentar",
-                "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
-                "posted": "Comentario publicado.",
-                "replyPosted": "Respuesta publicada.",
-                "edited": "Comentario actualizado.",
-                "removed": "Comentario eliminado.",
-                "reply": "Responder",
-                "replyLabel": "Tu respuesta",
-                "replyPost": "Publicar respuesta",
-                "inReplyTo": "en respuesta a {{name}}",
-                "showReplies": "Ver respuestas ({{count}})",
-                "hideReplies": "Ocultar respuestas ({{count}})",
-                "edit": "Editar",
-                "editLabel": "Edita tu comentario",
-                "editedFlag": "editado",
-                "save": "Guardar cambios",
-                "cancel": "Cancelar",
-                "delete": "Eliminar",
-                "deleteConfirm": "¿Eliminar este comentario? Sus respuestas se quedan.",
-                "deleteYes": "Sí, eliminarlo",
-                "compose": {
-                    "label": "Añadir un comentario",
-                    "placeholder": "Un consejo, una corrección o una pregunta.",
-                    "post": "Publicar comentario",
-                    "posting": "Publicando…",
-                    "counter": "{{count}} de {{max}} caracteres",
-                    "tooLong": "Te pasas por {{over}} caracteres."
-                },
-                "error": {
-                    "cap": "Has llegado al límite de {{max}} comentarios. Gracias por todos y cada uno de ellos.",
-                    "throttled": "Son muchos comentarios en poco tiempo. Inténtalo de nuevo dentro de un rato.",
-                    "signedOut": "Tu sesión ha caducado. Vuelve a iniciar sesión para publicar.",
-                    "gone": "Ese comentario ya no está aquí.",
-                    "notYours": "Ese comentario no es tuyo.",
-                    "parentDeleted": "El comentario al que respondes se ha eliminado.",
-                    "alreadyDeleted": "Ese comentario ya se había eliminado.",
-                    "html": "Los comentarios son texto sin formato. Quita las etiquetas HTML, por favor.",
-                    "empty": "Escribe algo primero.",
-                    "tooLong": "Ese comentario es demasiado largo.",
-                    "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
-                    "offline": "No ha llegado al servidor, así que no se ha publicado nada.",
-                    "patchNotFound": "No se ha encontrado ese parche. Elige otro, o Todos los parches."
-                },
-                "emptyPatch": "No se publicaron comentarios durante este parche.",
-                "postedElsewhere": "Comentario publicado. Aparece en el parche más reciente.",
-                "versionLabel": "Versión del juego",
-                "filter": {
-                    "label": "Parche",
-                    "all": "Todos los parches"
-                }
-            },
             "votes": {
-                "commentGroup": "Votos del comentario de {{name}}",
                 "noteGroup": "Votos de la nota del parche {{title}}",
                 "up": "Me gusta: {{count}}",
                 "down": "No me gusta: {{count}}",
@@ -7926,7 +7899,14 @@
                 }
             },
             "discussion": {
-                "title": "Comentarios y notas del parche"
+                "title": "Conversación y notas del parche"
+            },
+            "discord": {
+                "title": "Habla en Discord",
+                "intro": "Las preguntas, ideas y correcciones a esta guía son bienvenidas en el foro #feedback de {{server}}, el servidor de Discord del juego. ¿Encontraste un error? Publícalo allí en #bugs.",
+                "link": "Habla en Discord",
+                "notMember": "¿Aún no estás en el servidor?",
+                "join": "Únete a {{server}}"
             },
             "patchNotes": {
                 "title": "Notas del parche",
@@ -8155,6 +8135,17 @@
                     "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Buscar en la wiki",
+                "placeholder": "Un tema, un movimiento, un objeto…",
+                "results": "Resultados de la búsqueda",
+                "status": {
+                    "none": "Nada en la wiki coincide con «{{query}}».",
+                    "one": "1 tema coincide.",
+                    "many": "{{count}} temas coinciden.",
+                    "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
+                }
             }
         },
         "restaurant": {
@@ -8404,7 +8395,6 @@
                 "fetch": "coger {{item}}",
                 "cook": "cocinar",
                 "emptyStove": "fogón: trae comida",
-                "bringPlate": "trae un plato",
                 "needsStove": "necesita un fogón libre"
             },
             "lobby": {
@@ -8697,13 +8687,14 @@
                     "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
                     "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
                     "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla, la sartén o el fogón listo para recoger la comida. Luego llévala a la mesa.",
+                    "plateCooked": "¡Fuera del fuego! Ahora emplátalo: pulsa {{interact}} en el escurridor de platos, o sobre un plato que esté en una encimera.",
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
                     "hintTouch": "Un toque para ocultar",
-                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre el fogón cuando coincida con el ticket.",
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Cuando coincida con el ticket, pulsa {{interact}} sobre el fogón para retirarlo, o para emplatarlo ahí mismo si llevas un plato en la mano.",
                     "stove": "¡Esto va directo al fogón! Llévalo a un fogón libre y pulsa {{interact}} para ponerlo."
                 }
             },
@@ -8821,7 +8812,8 @@
                 "records": "Récords",
                 "settings": "Ajustes",
                 "lookAround": "Echar un vistazo",
-                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!"
+                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
+                "juiceBar": "Bar de zumos"
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9120,6 +9112,59 @@
                 "onlyHeadChef": "Solo el jefe de cocina puede cambiar la canción.",
                 "nowPlaying": "Suena para todos: {{title}}",
                 "close": "Cerrar"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Bar de zumos",
+                    "member": "¿Quién se toma el zumo de {{item}}?"
+                },
+                "items": "Objetos que Spinda puede licuar",
+                "hint": {
+                    "items": "Spinda convierte en zumo las vitaminas y las semillas que suben el nivel o los PS. Elige una de tu bolsa o del almacén.",
+                    "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
+                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo."
+                },
+                "empty": "No hay nada que licuar. Las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "en tu bolsa",
+                    "storage": "en el almacén",
+                    "storageLocked": "bloqueado en el almacén"
+                },
+                "effect": {
+                    "stat": "sube {{stat}} en {{amount}}",
+                    "level": "sube el nivel en {{delta}}"
+                },
+                "left": "Quedan {{count}} {{source}}",
+                "noRoster": "Aún no hay Pokémon en tu equipo.",
+                "level": "Nv. {{level}}",
+                "you": "(tú)",
+                "party": "(grupo)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} hasta ahora",
+                    "level": "Nv. {{level}} → {{after}}",
+                    "levelMax": "ya está en Nv. {{max}}",
+                    "unusable": "no puede tomarlo"
+                },
+                "other": "Otros objetos",
+                "done": {
+                    "drank": "{{name}} se tomó el zumo de {{item}}.",
+                    "drankMany": "{{name}} se tomó {{count}} zumos de {{item}}.",
+                    "stat": "¡{{stat}} subió {{amount}}!",
+                    "level": "¡Su nivel subió de {{before}} a {{after}}!",
+                    "learned": "¡{{name}} aprendió {{move}}!",
+                    "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+                    "kept": "{{name}} no aprendió {{move}}."
+                },
+                "lastOne": "Era el último {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda no puede licuar {{item}}.",
+                    "noMember": "Ese Pokémon ya no está en tu equipo.",
+                    "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
+                    "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
+                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                }
             }
         },
         "rescue_code": {
@@ -15965,7 +16010,6 @@
             "resume": "Continuar",
             "give-up": "Rendirse",
             "abandon": "Abandonar",
-            "later": "Más tarde",
             "already-rescued": "¡Te rescataron! Elige Aceptar y volver para seguir.",
             "held": "Lo que llevas en {{name}}",
             "held-item": "{{name}} ×{{count}}",
@@ -16243,7 +16287,22 @@
             },
             "stats": "Récords",
             "team": "Equipo de rescate: {{team}}",
-            "helper": "Ayudante"
+            "badges": {
+                "label": "Insignias",
+                "badge": "Insignia: {{name}}",
+                "sos-rescuer": {
+                    "name": "Rescatador SOS",
+                    "about": "Responde a las peticiones de rescate SOS de otros jugadores."
+                },
+                "helper": {
+                    "name": "Ayudante",
+                    "about": "Ayuda a los jugadores nuevos a orientarse."
+                },
+                "playtester": {
+                    "name": "Probador",
+                    "about": "Prueba partes nuevas del juego antes de que salgan."
+                }
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -16355,13 +16414,15 @@
         "x": "Botón X: interactuar o abrir el menú",
         "y": "Botón Y: mantener para apuntar sin moverse",
         "y_hold_turn": "Mantén: girar",
-        "l": "Botón L: mantener para abrir la rueda de movimientos",
-        "r": "Botón R: mantener para abrir la rueda de movimientos",
+        "l": "Botón L: Movimientos, abre la rueda de movimientos",
+        "r": "Botón R: Objetos, abre la rueda rápida de objetos",
         "start": "Botón Start: alternar el menú",
         "start_friends": {
             "one": "Botón Start: abrir o cerrar el menú. {{count}} solicitud de amistad pendiente",
             "other": "Botón Start: abrir o cerrar el menú. {{count}} solicitudes de amistad pendientes"
-        }
+        },
+        "l_caption": "Movimientos",
+        "r_caption": "Objetos"
     },
     "natures": {
         "Hardy": "Fuerte",
@@ -18121,7 +18182,7 @@
                 "empty": "Casilla de movimiento vacía",
                 "hint": {
                     "keyboard": "Q · elige un movimiento",
-                    "gamepad": "LT / RT · elige un movimiento",
+                    "gamepad": "{{lt}} · movimientos ({{rt}} · objetos)",
                     "touch": "Toca un movimiento · toca fuera para cancelar"
                 }
             },
@@ -18145,7 +18206,15 @@
                 "use": "Usar",
                 "give": "Dar",
                 "sell": "Vender",
-                "stairs": "Escaleras"
+                "stairs": "Escaleras",
+                "quick": "Ranura rápida…",
+                "quick_title": "Ranura rápida: {{item}}",
+                "quick_row": "Ranura {{slot}}: {{item}}",
+                "quick_row_empty": "Ranura {{slot}}: vacía",
+                "quick_remove": "Quitar de la ranura {{slot}}",
+                "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
+                "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
+                "quick_choose": "Elegir para la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18195,13 +18264,16 @@
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
-                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Objetos, página {{page}} de {{total}}",
-                "prev": "Objetos anteriores",
-                "next": "Objetos siguientes",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, no queda ninguno",
+                "slot_empty": "Ranura rápida {{slot}}, vacía",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Elige un objeto",
+                "none_left": "No te queda: {{item}}.",
+                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
+                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
+                "row_range": "{{from}}–{{to}}"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -18311,6 +18383,7 @@
                 "title": "¡Cuidado con la onda!",
                 "body_one": "{{move}} alcanza a todo lo que esté en su radio: pillaría a un compañero. ¿Usarlo de todos modos?",
                 "body_many": "{{move}} alcanza a todo lo que esté en su radio: pillaría a {{count}} compañeros. ¿Usarlo de todos modos?",
+                "once": "Si eliges Usarlo, no se te volverá a preguntar en esta expedición. Puedes desactivar este aviso en Ajustes → Controles.",
                 "confirm": "Usarlo"
             },
             "map": {
@@ -18341,7 +18414,16 @@
                     "unexplored": "sin explorar"
                 }
             },
-            "stairs_prompt": "Usar las escaleras"
+            "stairs_prompt": "Usar las escaleras",
+            "item_wheel": {
+                "aria": "Rueda rápida de objetos",
+                "empty": "Vacía: elige un objeto",
+                "count": "×{{count}}",
+                "hint": {
+                    "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
+                    "touch": "Toca un objeto · toca fuera para cancelar"
+                }
+            }
         },
         "swap": {
             "title": "¡Bolsa llena!",
@@ -19689,7 +19771,13 @@
             "keep_device": "Conservar la partida de este dispositivo",
             "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
             "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
-            "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla."
+            "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla.",
+            "fresh": {
+                "body": "Tu partida en la nube tiene progreso, y este dispositivo tiene una partida nueva. Una partida nueva no puede reemplazar una partida con progreso, así que tu partida en la nube sigue aquí.",
+                "kept_device": "Antes se aparta la partida nueva de este dispositivo: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
+                "not_kept_device": "La partida nueva de este dispositivo no se puede apartar (no hay espacio, o ya hay apartada una partida con más progreso), así que se reemplaza.",
+                "start_over": "Para empezar de cero a propósito, usa la partida en la nube y luego Ajustes → Ranuras de guardado → Reiniciar esta partida, y empieza una partida nueva."
+            }
         },
         "foreign": {
             "label_interrupted": "Una partida que no terminó de cargarse",

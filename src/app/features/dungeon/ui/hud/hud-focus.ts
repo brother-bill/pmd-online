@@ -43,11 +43,18 @@ function visible(el: HTMLElement): boolean {
     return view?.getComputedStyle(el).display !== 'none';
 }
 
-/** The element a group puts focus on, or null when it has nothing to focus. */
+/**
+ * The element a group puts focus on, or null when it has nothing to focus.
+ * A group that is more than its landing marks the landing
+ * `data-hud-entry`: the chat panel is the log group, and its log, not the
+ * head's controls before it, is where focus lands (#6128).
+ */
 export function hudFocusTarget(root: ParentNode, group: HudFocusGroup): HTMLElement | null {
     const box = root.querySelector<HTMLElement>(`[data-hud-group="${group}"]`);
     if (!box) return null;
     if (box.matches('[tabindex="0"]') && visible(box)) return box;
+    const entry = box.querySelector<HTMLElement>('[data-hud-entry]');
+    if (entry?.matches(FOCUSABLE) && visible(entry)) return entry;
     for (const el of Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE))) {
         if (visible(el)) return el;
     }
@@ -68,6 +75,18 @@ export function stepInHudGroup(from: HTMLElement, delta: 1 | -1): HTMLElement | 
     const at = controls.indexOf(from);
     if (at < 0) return null;
     return controls[at + delta] ?? null;
+}
+
+/**
+ * Whether the pad's d-pad steps past `el` rather than pressing an arrow on
+ * it: a panel's move or resize handle (ngx-ui's `libGameDragHandle`) that is
+ * not grabbed. An arrow on such a handle moves the panel a step, which is
+ * the keyboard's way; the pad grabs it with A first (and the handle takes
+ * the d-pad itself while grabbed), so in focus mode its d-pad walks on to
+ * the next control instead (#6128).
+ */
+export function padStepsPast(el: HTMLElement): boolean {
+    return el.classList.contains('lib-game-drag-handle') && el.getAttribute('aria-pressed') !== 'true';
 }
 
 /**

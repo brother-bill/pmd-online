@@ -21,9 +21,11 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerReportReason } from '@singularity/pmd-contracts';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PlayerBadgesComponent } from '../../../../shared/components/player-badges/player-badges.component';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { RegisterOriginBadgeComponent } from '../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { SpeciesArtNoteComponent } from '../../../../shared/components/species-art-note/species-art-note.component';
@@ -32,6 +34,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
 import { loadSpeciesArt, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
+import { cardBadges, playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
 import {
     FriendActionComponent,
     type WorldFriendTarget,
@@ -96,9 +99,15 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *    the heading, and the server card's team name under it when it differs.
  *  - The rank badge, in words, and the level (presence first, else the
  *    server's leader level).
- *  - "Helper", when they wear the opt-in Helper badge (presence `helper`,
- *    #5812, Settings → Account): text, so a screen reader reads it with
- *    the rest of the heading block.
+ *  - Their badges (#6137: SOS Rescuer, Helper, Playtester), each a pill
+ *    with its name in words and an info button saying what it means
+ *    (`PlayerBadgesComponent`). A peer's come from the server's card, the
+ *    player's own from `GET /pmd/players/me` (`PlayerAliasService`), and
+ *    Helper merges presence `helper` and `MyPlayerCard.helper` with the
+ *    list's `helper` id, so it shows once. The strip is the card's LAST
+ *    row, under the actions: its info buttons are controls, and above the
+ *    actions the first of them would take the opening's focus (the
+ *    popover focuses its first control) and pop its bubble over the card.
  *  - "Caught in Cobblemon" (or "From Twitch") under the species, when the
  *    Pokémon came from another game (`playerCardOrigin`, owner
  *    2026-12-06): the own card reads its roster entry, a world peer's the
@@ -182,6 +191,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
         LibIconComponent,
         ...LIB_GAME_CHOICE,
         PmdBandSheetDirective,
+        PlayerBadgesComponent,
         RankBadgeComponent,
         RegisterOriginBadgeComponent,
         SpeciesArtNoteComponent,
@@ -248,13 +258,6 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                         @if (level(); as lv) {
                         <span class="level">{{ t('story.player-card.level', { level: lv }) }}</span>
                         }
-                    </p>
-                    }
-                    @if (card.target.presence.helper) {
-                    <!-- The opt-in Helper badge (#5812): words, the icon beside them only decoration. -->
-                    <p class="helper">
-                        <lib-icon class="helper-icon" name="handyman" />
-                        <span>{{ t('story.player-card.helper') }}</span>
                     </p>
                     }
                 </div>
@@ -356,6 +359,8 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     {{ t('story.player-card.close') }}
                 </button>
             </div>
+            <!-- Last, after the actions: see the class doc (focus on open). -->
+            <app-player-badges class="badges" [badges]="badges()" />
             <p class="notice" role="status">{{ notice() }}</p>
         </lib-game-popover>
         </ng-template>
@@ -546,22 +551,9 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 color: var(--dhud-level-text, var(--pmd-gold));
             }
 
-            /* The Helper badge: a quiet pill under the rank, in the info accent. */
-            .helper {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.3em;
-                margin: 0 0 0.25em;
-                padding: 0.1em 0.5em;
-                border-radius: 999px;
-                box-shadow: inset 0 0 0 1px var(--pmd-info);
-                color: var(--pmd-info);
-                font-size: 0.85em;
-                line-height: 1.3;
-            }
-
-            .helper-icon {
-                font-size: 1.1em;
+            /* The badges strip, under the actions (#6137). */
+            .badges {
+                margin-top: 0.6em;
             }
 
             /* The records as tiles: icon and label over the value. */
@@ -770,6 +762,7 @@ export class PlayerCardComponent {
 
     private readonly cardService = inject(PlayerCardService);
     private readonly profiles = inject(PlayerProfileService);
+    private readonly aliases = inject(PlayerAliasService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly looks = inject(OwnLookService);
     private readonly reports = inject(PlayerReportService);
@@ -845,6 +838,18 @@ export class PlayerCardComponent {
     protected readonly level = computed(() => {
         const target = this.cardService.target();
         return target ? playerCardLevel(target, this.card()?.stats ?? null) : null;
+    });
+
+    /**
+     * The card's badges (#6137). A peer's are the server card's, so a guest,
+     * or a peer with no world between us, sees only a Helper presence says;
+     * my own are my card's (`PlayerAliasService.badges`, Helper merged).
+     */
+    protected readonly badges = computed(() => {
+        const target = this.cardService.target();
+        if (!target) return [];
+        if (target.own) return this.ownBadges(target.presence.helper);
+        return playerBadgesOf(cardBadges(this.card()?.card), target.presence.helper);
     });
 
     protected readonly stats = computed(() => playerCardStatRows(this.card()?.stats ?? null, this.lang()));
@@ -945,6 +950,8 @@ export class PlayerCardComponent {
                 this.art.set(null);
                 this.figureSize.set(null);
                 this.loadProfile(opening, target.worldPeerId);
+                // My own badges ride on my card: one fetch a session, best-effort.
+                if (target.own) void this.aliases.loadOnce().catch(() => null);
                 this.loadArt(opening, target.presence.species, target.presence.shiny);
                 // Smeargle's studio opens the own card straight into Edit look.
                 if (target.own && this.cardService.opensInLook()) this.toggleLook();
@@ -1171,6 +1178,14 @@ export class PlayerCardComponent {
         void this.profiles.load(worldPeerId).then(result => {
             if (this.cardService.opening() === opening) this.profile.set({ opening, result });
         });
+    }
+
+    /** My own badges, with a Helper only presence carries added once. */
+    private ownBadges(presenceHelper: boolean) {
+        const mine = this.aliases.badges();
+        return presenceHelper && !mine.some(badge => badge.id === 'helper')
+            ? playerBadgesOf(mine.map(badge => badge.id), true)
+            : mine;
     }
 
     private loadArt(opening: number, species: string, shiny: boolean): void {

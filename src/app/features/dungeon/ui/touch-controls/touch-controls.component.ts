@@ -19,7 +19,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -72,6 +72,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             #deck
             class="deck"
             [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
+            [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
@@ -79,15 +80,23 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-l"
                 [attr.aria-label]="aria.l"
                 [class.pressed]="held().has(BTN.LT)"
+                [class.captioned]="wheelCaptions()"
                 (pointerdown)="press($event, BTN.LT)"
                 (pointerup)="release($event, BTN.LT)"
                 (pointercancel)="release($event, BTN.LT)"
                 (lostpointercapture)="release($event, BTN.LT)"
             >
                 L
+                <!-- On a floor each shoulder opens its own wheel (#6105):
+                     L the moves, R the quick items. The names say so; this
+                     is the sighted half, as Y's caption is. -->
+                @if (wheelCaptions()) {
+                    <span class="pill-caption" aria-hidden="true">{{ captions.l }}</span>
+                }
             </button>
             <!-- Select left, Start right, as on a real controller (owner
                  2026-11-06): ! is the pad's SELECT (the issue report,
@@ -96,6 +105,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
                 [title]="reportLabel()"
@@ -105,6 +115,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill start"
                 [attr.aria-label]="startLabel()"
                 [class.pressed]="held().has(BTN.START)"
@@ -122,15 +133,20 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             <button
                 type="button"
                 data-screen-notice-avoid
+                data-hud-obstacle
                 class="pill shoulder-r"
                 [attr.aria-label]="aria.r"
                 [class.pressed]="held().has(BTN.RT)"
+                [class.captioned]="wheelCaptions()"
                 (pointerdown)="press($event, BTN.RT)"
                 (pointerup)="release($event, BTN.RT)"
                 (pointercancel)="release($event, BTN.RT)"
                 (lostpointercapture)="release($event, BTN.RT)"
             >
                 R
+                @if (wheelCaptions()) {
+                    <span class="pill-caption" aria-hidden="true">{{ captions.r }}</span>
+                }
             </button>
             </div>
 
@@ -148,6 +164,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                     #stickBase
                     class="stick-base"
                     data-screen-notice-avoid
+                    data-hud-obstacle
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
@@ -179,6 +196,7 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
                 class="diamond"
                 [class.xbox]="xboxFaces()"
                 data-screen-notice-avoid
+                data-hud-obstacle
             >
                 @for (btn of faceButtons(); track btn.index) {
                     <button
@@ -259,6 +277,23 @@ import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets,
             }
 
             .report { min-width: 44px; }
+
+            /* L and R on a floor: the letter over its wheel's word. Both are
+               held to the pill's own 44px, which does not magnify, so the
+               pair still fits at the 2x text size. */
+            .pill.captioned {
+                flex-direction: column;
+                gap: 0.1em;
+                font-size: min(max(12px, calc(12px * var(--ui-magnification, 3))), 20px);
+                line-height: 1;
+            }
+
+            .pill-caption {
+                font-size: 0.65em;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+                white-space: nowrap;
+            }
 
             .face {
                 border-radius: 50%;
@@ -634,6 +669,13 @@ export class TouchControlsComponent {
 
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly dialogs = inject(DialogService);
+
+    /** L's and R's words, on a floor only, where L holds the move wheel and R the item wheel. */
+    protected readonly captions = {
+        l: this.trans.instant('touch_controls.l_caption'),
+        r: this.trans.instant('touch_controls.r_caption'),
+    };
+    protected readonly wheelCaptions = computed(() => this.dungeon.dungeonActive());
     /**
      * Y is face in place (`FACE_IN_PLACE_BUTTON`) while the player walks a
      * floor: hold it and the stick turns the leader without a step. A tap
@@ -752,6 +794,7 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             publishStoryInsets(root, null);
             publishDockRoom(root, null);
+            publishDockRoom(root, null, START_ROOM_VAR);
             publishEndBand(root, null);
         });
     }
@@ -788,11 +831,16 @@ export class TouchControlsComponent {
     private publishBand(): void {
         const deck = this.controls();
         const dock = this.hudDock.bounds();
+        const lane = this.hudDock.startBounds();
         const root = this.documentRef.documentElement;
-        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock]) : null);
-        // Only the dock's TOP edge is read, so the chat panel growing to
-        // this cap cannot feed back into it.
+        // The start lane holds the floor's log along the top-left on a
+        // screen on its side, so the story box keeps under it as it does
+        // under the end row.
+        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock, lane]) : null);
+        // Only the dock's (and the lane's) TOP edge and width are read, so
+        // the chat panel growing to this cap cannot feed back into it.
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
+        publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
     }
 

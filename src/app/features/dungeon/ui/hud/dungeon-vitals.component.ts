@@ -43,7 +43,7 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
     imports: [DungeonHudMeterComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="vitals" role="group" [attr.aria-label]="t('dungeon.hud.vitals_aria')">
+        <div class="vitals" data-hud-obstacle role="group" [attr.aria-label]="t('dungeon.hud.vitals_aria')">
             <app-dungeon-hud-meter
                 class="meter hp"
                 layout="inline"
