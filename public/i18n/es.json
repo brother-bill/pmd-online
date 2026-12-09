@@ -5425,6 +5425,11 @@
                 "hide": "Ocultar",
                 "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
             },
+            "layoutReset": {
+                "label": "Restablecer posición y tamaño del chat",
+                "hint": "Devuelve el panel del chat a su esquina con su tamaño habitual. Se recuerda en este dispositivo.",
+                "done": "El chat ha vuelto a su esquina."
+            },
             "unlockNotice": "El chat se desbloquea después de tu primera mazmorra, cuando Ampharos inscribe a tu equipo en el gremio."
         },
         "party": {

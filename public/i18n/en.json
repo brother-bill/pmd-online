@@ -7180,6 +7180,11 @@
                 "hide": "Hide",
                 "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
             },
+            "layoutReset": {
+                "label": "Reset chat position and size",
+                "hint": "Puts the chat panel back in its corner at its usual size. Remembered on this device.",
+                "done": "The chat is back in its corner."
+            },
             "unlockNotice": "Chat unlocks after your first dungeon, when Ampharos signs your team up at the guild."
         },
         "party": {

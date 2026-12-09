@@ -420,6 +420,93 @@ describe('Settings Chat Show / Hide', () => {
     });
 });
 
+/**
+ * Settings → Chat, "Reset chat position and size" (#6128 item 4): puts a
+ * moved or resized chat panel back in its corner, and says so.
+ */
+describe('Settings Reset chat position and size', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    const reset = () => document.querySelector<HTMLButtonElement>('button.chat-layout-reset');
+    const status = () => document.querySelector<HTMLElement>('.chat-layout-reset-status');
+    const stable = () => TestBed.inject(ApplicationRef).whenStable();
+
+    async function open(): Promise<void> {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(ChatService, { useValue: {
+            chatEnabled: signal(false), teamTalkOn: signal(true), setTeamTalkOn: vi.fn(async () => undefined),
+        } });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('interface');
+        dialogs.open(AudioSettingsDialogComponent);
+        await stable();
+    }
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is a described secondary game button under Show / Hide, disabled while the layout is the default and enabled once one is stored', async () => {
+        await open();
+        const button = reset()!;
+        expect(button).not.toBeNull();
+        expect(button.classList.contains('lib-game-btn')).toBe(true);
+        expect(button.textContent?.trim()).toBe('story.chat.layoutReset.label');
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe('story.chat.layoutReset.hint');
+        const group = document.querySelector('input[name="pmd-chat-ui"]')!.closest('[role="radiogroup"]')!;
+        expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(button.disabled).toBe(true);
+        expect(status()?.getAttribute('role')).toBe('status');
+        expect(status()?.textContent?.trim()).toBe('');
+
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        expect(reset()!.disabled).toBe(false);
+
+        settings.resetChatLayout();
+        await stable();
+        expect(reset()!.disabled).toBe(true);
+    });
+
+    it('a press resets the stored layout, announces it politely and keeps focus in the Chat section', async () => {
+        await open();
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        reset()!.focus();
+        reset()!.click();
+        await stable();
+
+        expect(settings.chatLayout()).toBeUndefined();
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).not.toHaveProperty('chatLayout');
+        expect(reset()!.disabled).toBe(true);
+        expect(status()?.getAttribute('aria-live')).toBe('polite');
+        expect(status()?.textContent?.trim()).toBe('story.chat.layoutReset.done');
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+
+        // A new layout after the reset makes the announcement stale: it goes.
+        settings.setChatLayout({ x: 1, y: 1, widthEm: 30, heightEm: 18 });
+        await stable();
+        expect(status()?.textContent?.trim()).toBe('');
+    });
+
+    it('is not offered while the chat is hidden: there is no panel to put back', async () => {
+        await open();
+        settings.setChatUi('hide');
+        await stable();
+        expect(reset()).toBeNull();
+        expect(status()).toBeNull();
+    });
+});
+
 describe('Settings screen options', () => {
     const controls = onScreenStrings;
     let dialogs: DialogService;

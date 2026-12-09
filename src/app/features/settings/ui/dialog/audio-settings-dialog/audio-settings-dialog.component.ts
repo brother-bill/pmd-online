@@ -495,6 +495,27 @@ import type { Provider } from '@angular/core';
                         </div>
                         <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
 
+                        <!-- Reset chat position and size (#6128 item 4): only while the
+                             chat shows (Hide has no panel to put back), chat unlocked or
+                             not, since the dungeon log is the same panel. Disabled while
+                             the layout is already the default. The chat widget reads the
+                             signal live, so no reload. -->
+                        @if (uiSettings.chatUi() === 'show') {
+                            <div class="scale-actions chat-layout-actions">
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    class="chat-layout-reset"
+                                    aria-describedby="chat-layout-reset-hint"
+                                    [disabled]="uiSettings.chatLayout() === undefined"
+                                    (click)="onResetChatLayout()">
+                                    {{ t('story.chat.layoutReset.label') }}
+                                </button>
+                            </div>
+                            <p id="chat-layout-reset-hint" class="chat-hint">{{ t('story.chat.layoutReset.hint') }}</p>
+                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
+                        }
+
                         <!-- Team Talk only while there is a chat to talk in: unlocked,
                              and shown. -->
                         @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
@@ -943,13 +964,15 @@ import type { Provider } from '@angular/core';
 
             /* Styled like a hint but its own class: .chat-hint with a status
                role already names the account section's notice line. */
-            .language-pending {
+            .language-pending,
+            .chat-layout-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
-            .language-pending:empty {
+            .language-pending:empty,
+            .chat-layout-reset-status:empty {
                 margin: 0;
             }
 
@@ -1060,6 +1083,8 @@ export class AudioSettingsDialogComponent {
     protected readonly fullscreen = inject(FullscreenService);
     /** The browser turned down the last full-screen request; the row says why. */
     protected readonly fullScreenRefused = signal(false);
+    /** Set by Reset chat position and size; the status line says the chat is back in its corner. */
+    protected readonly chatLayoutResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     /**
@@ -1453,6 +1478,16 @@ export class AudioSettingsDialogComponent {
     protected onResetScale(): void {
         this.uiSettings.resetScale();
         this.blip();
+    }
+
+    protected onResetChatLayout(): void {
+        this.uiSettings.resetChatLayout();
+        this.chatLayoutResetAnnounced.set(true);
+        this.blip();
+        // The press disables the button, and a disabled button drops focus to
+        // the page: keep the keyboard or pad cursor in the Chat section, on
+        // the Show / Hide choice just above.
+        this.element.nativeElement.querySelector<HTMLElement>('input[name="pmd-chat-ui"]:checked')?.focus();
     }
 
     /** Audible preview at the new level (music previews itself live). */
