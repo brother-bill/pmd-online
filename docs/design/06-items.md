@@ -34,7 +34,7 @@ export interface ItemDef {
 
 | Category | Items |
 |---|---|
-| Food | Apple, Big Apple, Grimy Food (belly + status risk: poison, sleep or muzzled), Gummis: 18 type Gummis, the Wonder Gummi (+15 IQ) and Nectar (+10 IQ), each raising IQ and, eaten in a dungeon, restoring 20 belly (`GUMMI_DUNGEON_BELLY`). The Rainbow Gummi is a belly item (30) and raises no IQ |
+| Food | Apple, Big Apple, Grimy Food (belly + status risk: poison, sleep or muzzled), Gummis: 18 type Gummis, the Wonder Gummi (+15 IQ) and Nectar (+10 IQ), each raising IQ and, eaten in a dungeon, restoring 20 belly (`GUMMI_DUNGEON_BELLY`). The Rainbow Gummi is a Gummi of every type (`allTypes`): any eater gets its own type's +5 IQ, and eaten in a dungeon it restores its own 30 belly (`belly`) |
 | Berries | Oran, Sitrus, Pecha (cure poison and bad poison), Cheri (cure paralysis), Chesto (cure sleep and yawning), Rawst (cure burn), Aspear (cure freeze) — cures land with doc 07's status system |
 | Seeds | Reviver (auto-revive, consumed — checked before faint), Blast, Sleep, Stun, Warp, Heal, Doom (level −1, classic trap loot), Joy (level +1, rare) |
 | Drinks | Elixir, Max Elixir (exist), Protein/Iron/Calcium/Zinc (+1 permanent stat, rare) |

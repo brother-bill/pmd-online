@@ -84,8 +84,11 @@ export type ItemEffect =
     | { kind: 'room-effect'; effect: RoomEffect }
     | { kind: 'teach-move'; move: string }
     // Gummi → IQ (doc 16): type gummis carry `gummiType` (gain is type-derived
-    // vs the eater), special gummis carry a `flat` amount (Wonder +15, Nectar +10).
-    | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number }
+    // vs the eater), special gummis carry a `flat` amount (Wonder +15, Nectar +10),
+    // and the Rainbow Gummi `allTypes`: a Gummi of every type, so the eater
+    // gets the best type-derived gain (`iqGainFor`). `belly` is what it
+    // restores eaten in a dungeon when that is not `GUMMI_DUNGEON_BELLY`.
+    | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number; allTypes?: true; belly?: number }
     | { kind: 'held' }
     /**
      * Cleanse Orb (doc 30 §1.4): unsticks every pile in the bag AND every
@@ -383,10 +386,19 @@ const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
 /**
  * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
  * and Nectar) restores when it is eaten in a dungeon, on top of its IQ. Read
- * by `item-use-handler.ts` and by the Info text below, so the two cannot
- * drift. The number is `BALANCE.gummiDungeonBelly`.
+ * by `item-use-handler.ts` and by the Info text below (both through
+ * `gummiDungeonBelly`), so the two cannot drift. The number is
+ * `BALANCE.gummiDungeonBelly`.
  */
 export const GUMMI_DUNGEON_BELLY = BALANCE.gummiDungeonBelly;
+
+/**
+ * Belly this Gummi restores eaten in a dungeon: its own `belly` (the Rainbow
+ * Gummi's 30), else `GUMMI_DUNGEON_BELLY`.
+ */
+export function gummiDungeonBelly(effect: { belly?: number }): number {
+    return effect.belly ?? GUMMI_DUNGEON_BELLY;
+}
 
 /**
  * Does eating this item from the bag also fill the belly a little
@@ -893,7 +905,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'huge_apple', name: 'Huge Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 10 }, shopWeight: 0, floorLoot: true, lootWeight: 1, stackable: true }),
         def({ id: 'golden_apple', name: 'Golden Apple', category: 'food', texture: 'Apple_Gold.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 50 }, shopWeight: 0, stackable: true }),
         def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
-        def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
+        def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'iq-gain', allTypes: true, belly: 30 }, shopWeight: 1, stackable: true }),
         // Crafting v2 (doc 53 §15). The order asked for a belly fill AND a
         // heal on each; an item has one effect, so each keeps its main one
         // (the Meal Box its belly, the Berry Snack its heal). Neither drops
@@ -1532,9 +1544,12 @@ function describeItemEffect(effect: ItemEffect): string {
         case 'iq-gain':
             // Fed at base (the team menu) or eaten in a dungeon, the IQ is the
             // same (`SaveService.applyGummiIq`); only the dungeon fills belly.
-            return effect.flat
-                ? `Raises the eater's IQ by ${effect.flat}. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`
-                : `A ${effect.gummiType}-type Gummi: raises the eater's IQ, most for a ${effect.gummiType}-type eater. Eaten in a dungeon, it also restores ${GUMMI_DUNGEON_BELLY} belly.`;
+            {
+                const belly = `Eaten in a dungeon, it also restores ${gummiDungeonBelly(effect)} belly.`;
+                if (effect.flat) return `Raises the eater's IQ by ${effect.flat}. ${belly}`;
+                if (effect.allTypes) return `A Gummi of every type: raises the eater's IQ as much as a Gummi of its own type does. ${belly}`;
+                return `A ${effect.gummiType}-type Gummi: raises the eater's IQ, most for a ${effect.gummiType}-type eater. ${belly}`;
+            }
         case 'cleanse-sticky':
             return 'Frees every sticky item in the bag and on the team.';
         case 'held':

@@ -56,8 +56,10 @@ in spaces counted as the bag counts slots:
 | Rank | Normal | Bronze | Silver | Gold | Diamond | Super | Ultra | Hyper | Master | Guildmaster |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Bag slots | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
-| Kangaskhan, since 2026-12-06 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
+| Kangaskhan, since 2026-12-09 | 64 | 80 | 96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
+| Kangaskhan, 2026-12-06 to 12-09 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
 | Kangaskhan, per copy, before | 80 | 96 | 128 | 192 | 256 | 320 | 384 | 448 | 512 | 999 |
+| Explorers of Sky, for comparison | 64 | 96 | 200 | 320 | 480 | 560 | 640 | 800 | 1,000 | 1,000 |
 
 Until 2026-12-06 Kangaskhan counted every copy except the stackable
 throwables, so 18 Apples were one bag slot and eighteen of her spaces
@@ -70,6 +72,28 @@ Normal bags and ends a little above one pile of every kind, so a hoarder of
 held items and TMs still chooses. A save over its new limit keeps every
 copy: the balancer (§5) moves the overflow into `lockedQty`, where it waits
 for room.
+
+**2026-12-09** (owner, answering the Discord storage request of
+2026-12-08): no change to how she counts, since a stack already takes one
+space and the storage dialog says which items do not stack, but every tier
+holds more. Hoarders filled her: one player left about 30,000 Poké of items
+behind in a single day because there was nowhere to put them. Each tier went
+up by about a third (Master and Guildmaster a little less, so the steps stay
+an even 32), from 48–256 to 64–320. Normal now holds four Normal bags, and
+Guildmaster about one and a half piles of each of the ~220 item kinds.
+
+The comparison is Explorers of Time, Darkness and Sky, where Kangaskhan
+Storage also grows with Explorer Rank, 64 at Normal to 1,000 at Master and
+no higher after that (the row above; source: Mystery Dungeon Wiki,
+"Explorers of Sky: Explorer Rank",
+<https://mysterydungeonwiki.com/wiki/Explorers_of_Sky:Explorer_Rank>, read
+2026-12-09; Bulbapedia's "Kangaskhan Storage" gives the same ladder). Most
+items there take one space per copy, so those numbers are copies. A space
+here is a whole pile of 99 for anything that stacks. So Normal matches it
+exactly and is already more generous for seeds, berries and other piles,
+and the top of the ladder stays below Explorers' 1,000 on purpose. Its
+1,000 copies were mostly piles that take one space here, and a hoarder of
+held items and TMs should still have to choose.
 
 Which items stack is said where the player looks: the storage dialog ends
 each pile's label and its detail pane on "Stacks up to 99" or "Does not

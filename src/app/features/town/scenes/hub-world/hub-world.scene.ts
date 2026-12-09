@@ -78,6 +78,7 @@ import {
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
+import { parkedRunResume } from './parked-resume';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
@@ -3320,8 +3321,10 @@ export class HubWorldScene extends DistrictScene {
      * "I need a place to live" (doc 65 §3): the newest recruit with no camp
      * asks for one, in its own voice, once — then never again; the Register
      * and the Friend Areas list keep saying who is waiting. Only on a quiet
-     * entry (no story beat, no team-name prompt up), one recruit per entry,
-     * so a run that brought home three does not open on three speeches.
+     * entry (no story beat, no team-name prompt up), one plea a play session,
+     * and one plea speaks for every recruit waiting for the same camp
+     * (`CampsService.markAsked`), so five pond catches of one species do not
+     * ask five times.
      */
     private async maybeAskForHome(): Promise<void> {
         try {
@@ -3329,7 +3332,7 @@ export class HubWorldScene extends DistrictScene {
             const recruit = await this.camps.nextPlea();
             if (!recruit || !this.scene.isActive() || this.dialogService.hasOpenDialogs()) return;
             // Marked first: once means once, even if the tab closes mid-line.
-            await this.camps.markAsked(recruit.id);
+            await this.camps.markAsked(recruit);
             const habitat = habitatOf(recruit.species);
             const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
@@ -4057,19 +4060,7 @@ export class HubWorldScene extends DistrictScene {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
         if (state) {
-            this.run.setResume({
-                floor: Math.min(state.floorNumber, this.run.totalFloors()),
-                belly: state.belly,
-                inventory: state.inventory,
-                party: state.party,
-                turnCount: state.turnCount,
-                turnsOnFloor: state.turnsOnFloor,
-                shopHostile: state.shopHostile,
-                shopTheftValue: state.shopTheftValue,
-                lootedTiles: state.lootedTiles,
-                trapUses: state.trapUses,
-                maxBellyRaise: state.maxBellyRaise,
-            });
+            this.run.setResume(parkedRunResume(state, Math.min(state.floorNumber, this.run.totalFloors())));
         }
         await this.changeScene();
     }
@@ -4619,20 +4610,7 @@ export class HubWorldScene extends DistrictScene {
         // Fresh contents on the parked floors, as any resume (owner
         // 2026-12-06, `launchFrozenRun`).
         this.run.rerollFloorContents();
-        this.run.setResume({
-            floor: state.floorNumber,
-            belly: state.belly,
-            inventory: state.inventory,
-            party: state.party,
-            turnCount: state.turnCount,
-            turnsOnFloor: state.turnsOnFloor,
-            shopHostile: state.shopHostile,
-            shopTheftValue: state.shopTheftValue,
-            pitParty: state.pitParty,
-            lootedTiles: state.lootedTiles,
-            trapUses: state.trapUses,
-            maxBellyRaise: state.maxBellyRaise,
-        });
+        this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
@@ -4711,18 +4689,8 @@ export class HubWorldScene extends DistrictScene {
         this.run.applyStoryDescent(descentBeat);
         const resumeFloor = Math.min(state.floorNumber, this.run.totalFloors());
         this.run.setResume({
-            floor: resumeFloor,
-            belly: state.belly,
-            inventory: state.inventory,
-            party: state.party,
-            turnCount: state.turnCount,
-            turnsOnFloor: state.turnsOnFloor,
-            shopHostile: state.shopHostile,
-            shopTheftValue: state.shopTheftValue,
-            lootedTiles: state.lootedTiles,
-            trapUses: state.trapUses,
+            ...parkedRunResume(state, resumeFloor),
             restedBellyBonus: state.restedBellyBonus,
-            maxBellyRaise: state.maxBellyRaise,
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(rescued ? { rescued: true } : {}),
         });

@@ -402,6 +402,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 onClickWalkEnd,
                 dispatch,
                 interact,
+                crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             });
             const walk = () => Reflect.get(f.scene, 'clickWalk') as {
                 active: boolean;
@@ -570,6 +571,24 @@ describe('the outdoor plot and the camp 3D view', () => {
                 expect(through).toHaveBeenCalledOnce();
                 expect(f.interact).not.toHaveBeenCalled();
             }
+        });
+
+        it('a walk through the inner door that fails from a tap is reported, never left unhandled (#6016)', async () => {
+            const main = { id: 'main', w: 12, h: 8, placed: [] };
+            const back = { id: 'ext', w: 8, h: 6, placed: [] };
+            const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: main });
+            const failure = new Error('curtain gone');
+            const reported = vi.fn();
+            const reportRejection = vi.fn((_where: string) => reported);
+            Object.assign(f.scene, {
+                walkThroughInnerDoor: vi.fn(async () => { throw failure; }),
+                cursorCell: () => ({ x: 9, y: 1 }),
+                crashReports: { reportRejection },
+            });
+            roomSource(f).tap?.({ cell: { x: 9, y: 1 }, point: { x: 9.5, y: 1.5 }, piece: null });
+            f.arriveAt({ x: 9.5 * CELL, y: 1.5 * CELL });
+            await vi.waitFor(() => expect(reported).toHaveBeenCalledWith(failure));
+            expect(reportRejection).toHaveBeenCalledWith('PlotScene.walkThroughInnerDoor');
         });
 
         it('in the back room, a tap on its own door walks there and goes back through to the main room, never outside', () => {
@@ -1518,5 +1537,240 @@ describe('padStandsUp: what of a pad stands a seated leader up (Discord pass 202
     it("the stick does too: the touch deck's only way to walk, which kept a phone player in the chair after 3D sat them down", () => {
         expect(padStandsUp(pad({ axes: [0, 1, 0, 0] }))).toBe(true);
         expect(padStandsUp(pad({ axes: [-0.8, 0, 0, 0] }))).toBe(true);
+    });
+});
+
+import { Scenes } from '../../../shared/enums/scenes';
+import { HOME_3D_WALK } from '../config/home-3d-walk.config';
+import { DoorHandoffRefused, DoorStepTimeout } from './room-input';
+
+describe('leaving the house never strands a locked walker (Discord 2026-12-07, #6016)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** What the cases read of the scene: its own fields are private, so not `PlotScene &`. */
+    interface DoorScene {
+        departing: boolean; restaging: boolean; stagingGeneration: number;
+        player: { inputLocked: boolean }; leavingFor?: string;
+    }
+
+    /**
+     * A room in 3D walk mode with the walker on its front door: every step of
+     * the way out is the real one down to the services, whose stand-ins the
+     * cases make fail.
+     */
+    function doorFixture() {
+        const sceneLoading = { begin: vi.fn(), whenCoverPainted: vi.fn(async () => undefined), abandon: vi.fn() };
+        const home3dWalk = {
+            isOpen: () => true, leaveRoom: vi.fn(async (_endVisit?: boolean) => undefined), enterRoom: vi.fn(),
+            willShow: () => false, whenDrawn: async () => undefined,
+        };
+        const camp3dWalk = { isOpen: () => false, leavePlot: vi.fn(async () => undefined) };
+        const editor = { open: () => false, setHouseDoor: vi.fn() };
+        const reported: unknown[] = [];
+        const crashReports = {
+            reportRejection: vi.fn((_where: string) => (error: unknown) => { reported.push(error); }),
+            addBreadcrumb: vi.fn(),
+        };
+        const door = { place: 'room', access: 'open' };
+        const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+            roomScene: true, interiorOpen: true, interiorEnteredAt: 0, houseSet: {},
+            departing: false, restaging: false, dialogBusy: false, visitBusy: false, digging: undefined,
+            stagingGeneration: 1,
+            player: { inputLocked: false },
+            scene: { isActive: () => true, key: Scenes.HomeRoom },
+            sceneLoading, home3dWalk, camp3dWalk, editor, crashReports,
+            home3d: { isOpen: () => false },
+            isUiCaptured: () => false,
+            atInnerDoor: () => null,
+            atDoor: () => true,
+            walkRoom: () => ({ id: 'main', w: 6, h: 6, placed: [] }),
+            lotView: () => null,
+            roomDoor: () => door,
+            attachLotCamp3d: () => false,
+            leaveYardCamp: vi.fn(),
+            fadeOut: vi.fn(async () => undefined),
+            suspendOutdoorLighting: vi.fn(),
+            resumeOutdoorLighting: vi.fn(),
+            cameras: { main: { fadeIn: vi.fn() } },
+            // A handoff Phaser took: the room is on its way out (`BaseScene.handingOff`).
+            transitionTo: vi.fn(async function (this: DoorScene, _key: Scenes, _data?: object) { this.leavingFor = Scenes.Plot; }),
+        }) as DoorScene;
+        const press = () => Reflect.get(PlotScene.prototype, 'interact').call(scene);
+        const transitionTo = Reflect.get(scene, 'transitionTo') as ReturnType<typeof vi.fn>;
+        return { scene, sceneLoading, home3dWalk, camp3dWalk, editor, crashReports, reported, door, press, transitionTo };
+    }
+
+    type Door = ReturnType<typeof doorFixture>;
+
+    /** What a failed walk out must have given back, and that the door then works. */
+    async function expectGivenBackThenLeaves(f: Door, failure: unknown): Promise<void> {
+        expect(f.reported).toEqual([failure]);
+        expect(f.crashReports.reportRejection).toHaveBeenCalledWith('PlotScene.leaveInterior');
+        expect(f.scene.departing).toBe(false);
+        expect(f.scene.player.inputLocked).toBe(false);
+        expect(f.sceneLoading.abandon).toHaveBeenCalledWith(Scenes.Plot);
+        expect(f.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+        expect(f.editor.setHouseDoor).toHaveBeenLastCalledWith(f.door, f.scene);
+        expect(f.transitionTo).not.toHaveBeenCalled();
+        // A second press goes out.
+        f.press();
+        await vi.waitFor(() => expect(f.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, { from: 'room' }));
+        expect(f.reported).toHaveLength(1);
+    }
+
+    it("the room's 3D view failing to go", async () => {
+        const f = doorFixture();
+        const failure = new Error('dispose threw');
+        f.home3dWalk.leaveRoom.mockRejectedValueOnce(failure);
+        f.press();
+        await vi.waitFor(() => expect(f.reported).toHaveLength(1));
+        expect(f.home3dWalk.leaveRoom).toHaveBeenCalledWith(true);
+        await expectGivenBackThenLeaves(f, failure);
+    });
+
+    it('the curtain failing to cover the room', async () => {
+        const f = doorFixture();
+        const failure = new Error('curtain gone');
+        f.sceneLoading.whenCoverPainted.mockRejectedValueOnce(failure);
+        f.press();
+        await vi.waitFor(() => expect(f.reported).toHaveLength(1));
+        expect(f.sceneLoading.begin).toHaveBeenCalledWith(Scenes.Plot, { cover: true });
+        expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
+        await expectGivenBackThenLeaves(f, failure);
+    });
+
+    it("a slot's camp view that never goes is waited for only HOME_3D_WALK.leaveViewMs", async () => {
+        vi.useFakeTimers();
+        const f = doorFixture();
+        Object.assign(f.scene, { detachCamp3d: vi.fn() });
+        f.camp3dWalk.leavePlot.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
+        f.press();
+        await vi.advanceTimersByTimeAsync(HOME_3D_WALK.leaveViewMs - 1);
+        expect(f.reported).toEqual([]);
+        expect(f.scene.departing).toBe(true);
+        expect(f.scene.player.inputLocked).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(f.reported).toHaveLength(1);
+        expect(f.reported[0]).toBeInstanceOf(DoorStepTimeout);
+        expect(f.reported[0]).toMatchObject({ step: 'Camp3dWalkService.leavePlot', ms: HOME_3D_WALK.leaveViewMs });
+        Object.assign(f.scene, { detachCamp3d: vi.fn() });
+        await expectGivenBackThenLeaves(f, f.reported[0]);
+    });
+
+    it('a handoff the scene manager refused gives the walker back too', async () => {
+        const f = doorFixture();
+        f.transitionTo.mockImplementationOnce(async () => undefined);
+        f.press();
+        await vi.waitFor(() => expect(f.reported).toHaveLength(1));
+        expect(f.reported[0]).toBeInstanceOf(DoorHandoffRefused);
+        // `handoffInterior` gave back the walker, the light and the walk mode; the curtain is lifted here.
+        expect(f.scene.departing).toBe(false);
+        expect(f.scene.restaging).toBe(false);
+        expect(f.scene.player.inputLocked).toBe(false);
+        expect(f.sceneLoading.abandon).toHaveBeenCalledWith(Scenes.Plot);
+        expect(f.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+        f.press();
+        await vi.waitFor(() => expect(f.transitionTo).toHaveBeenCalledTimes(2));
+        expect(f.reported).toHaveLength(1);
+    });
+
+    it('a failure in a scene that has moved on gives nothing back: the scene is not this walk\'s any more', async () => {
+        const f = doorFixture();
+        const failure = new Error('dispose threw');
+        f.home3dWalk.leaveRoom.mockImplementationOnce(async () => {
+            f.scene.stagingGeneration++;
+            throw failure;
+        });
+        f.press();
+        await vi.waitFor(() => expect(f.reported).toEqual([failure]));
+        expect(f.scene.departing).toBe(true);
+        expect(f.sceneLoading.abandon).not.toHaveBeenCalled();
+        expect(f.home3dWalk.enterRoom).not.toHaveBeenCalled();
+    });
+
+    it('the walk in from the camp gives the walker back when the camp\'s view never goes', async () => {
+        vi.useFakeTimers();
+        const visuals = { play: vi.fn(async () => 'skipped'), stage: vi.fn() };
+        const camp3dWalk = {
+            isOpen: () => false, leavePlot: vi.fn(() => new Promise<void>(() => undefined)),
+            pilots: () => true, attachSource: vi.fn(() => vi.fn()), willShow: () => false, whenDrawn: async () => undefined,
+        };
+        const sceneLoading = { abandon: vi.fn() };
+        const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+            roomScene: false, departing: false, restaging: false, stagingGeneration: 1,
+            player: { sprite: {}, inputLocked: false },
+            visits: { operation: () => 0 },
+            scene: { isActive: () => true },
+            houseVisuals: visuals,
+            terrain: terrainFor('forest'),
+            camp3dWalk,
+            home3dWalk: { carryThroughDoor: vi.fn() },
+            sceneLoading,
+            cameras: { main: {} },
+            transitionToLazy: vi.fn(async () => undefined),
+        }) as DoorScene;
+        const walking = Reflect.get(PlotScene.prototype, 'enterInterior').call(scene) as Promise<void>;
+        const verdict = expect(walking).rejects.toBeInstanceOf(DoorStepTimeout);
+        await vi.advanceTimersByTimeAsync(HOME_3D_WALK.leaveViewMs);
+        await verdict;
+        expect(scene.departing).toBe(false);
+        expect(scene.player.inputLocked).toBe(false);
+        expect(visuals.stage).toHaveBeenLastCalledWith('closed');
+        expect(sceneLoading.abandon).toHaveBeenCalledWith(Scenes.HomeRoom);
+        // The camp's 3D view it took down is back.
+        expect(camp3dWalk.attachSource).toHaveBeenCalledOnce();
+        expect(Reflect.get(scene, 'transitionToLazy')).not.toHaveBeenCalled();
+    });
+
+    describe('a refused press on the front door is recorded, once a room visit', () => {
+        it('names the guard that refused it', () => {
+            for (const [state, guard] of [
+                [{ departing: true }, 'departing'],
+                [{ dialogBusy: true }, 'dialogBusy'],
+                [{ visitBusy: true }, 'visitBusy'],
+                [{ editor: { open: () => true, setHouseDoor: vi.fn() } }, 'editorOpen'],
+                [{ isUiCaptured: () => true }, 'uiCaptured'],
+            ] as const) {
+                const f = doorFixture();
+                Object.assign(f.scene, state);
+                f.press();
+                expect(f.crashReports.addBreadcrumb).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                    category: 'home.door', message: 'front door press refused', data: { guard },
+                }));
+                expect(f.transitionTo).not.toHaveBeenCalled();
+            }
+        });
+
+        it('once per visit, and only on the front door inside', () => {
+            const f = doorFixture();
+            Object.assign(f.scene, { departing: true });
+            f.press();
+            f.press();
+            expect(f.crashReports.addBreadcrumb).toHaveBeenCalledOnce();
+            // A new visit records again.
+            f.scene.stagingGeneration++;
+            f.press();
+            expect(f.crashReports.addBreadcrumb).toHaveBeenCalledTimes(2);
+            // Off the door, or outdoors, nothing.
+            f.scene.stagingGeneration++;
+            Object.assign(f.scene, { atDoor: () => false });
+            f.press();
+            Object.assign(f.scene, { atDoor: () => true, interiorOpen: false });
+            f.press();
+            expect(f.crashReports.addBreadcrumb).toHaveBeenCalledTimes(2);
+        });
+
+        it('a seated leader standing up on the interact key is the seat refusing the door', () => {
+            const f = doorFixture();
+            Reflect.get(PlotScene.prototype, 'noteRefusedDoorPress').call(f.scene, 'sitting');
+            expect(f.crashReports.addBreadcrumb).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { guard: 'sitting' } }));
+        });
+
+        it('a press that goes through records nothing', async () => {
+            const f = doorFixture();
+            f.press();
+            await vi.waitFor(() => expect(f.transitionTo).toHaveBeenCalledOnce());
+            expect(f.crashReports.addBreadcrumb).not.toHaveBeenCalled();
+        });
     });
 });

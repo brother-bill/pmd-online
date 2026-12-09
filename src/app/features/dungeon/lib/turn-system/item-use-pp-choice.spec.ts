@@ -271,3 +271,52 @@ describe('Max Elixir — nothing to choose', () => {
         expect(h.keys()).toContain('dungeon.log.item.pp-all');
     });
 });
+
+describe('Leppa Berry — aimed at the partner, it is the partner’s PP (#6037)', () => {
+    function party() {
+        const leader = makeEntity();
+        const ally = makeEntity({
+            id: 'ally-1',
+            speciesName: 'Bulbasaur',
+            position: { x: 5, y: 6 },
+            isPlayer: false,
+            isAlly: true,
+            moves: ['Tackle', 'Vine Whip'],
+        });
+        const h = makeHarness(['leppa_berry'], leader, [ally]);
+        // Both sides thirsty, so a berry landing on the wrong one would show.
+        h.spend('player', 'Scratch', 12);
+        h.spend('ally-1', 'Tackle', 12);
+        return { leader, ally, h };
+    }
+
+    it('fed from the bag to the ally: the ally’s move fills, the leader’s does not', async () => {
+        const { leader, h } = party();
+        const leaderBefore = h.pp('player', 'Scratch');
+        const tackleBefore = h.pp('ally-1', 'Tackle');
+
+        expect(await h.handler.useItem('leppa_berry', leader, h.context, 'ally-1')).toBe(true);
+
+        expect(h.pp('ally-1', 'Tackle')).toBe(tackleBefore + 10);
+        expect(h.pp('player', 'Scratch')).toBe(leaderBefore);
+        expect(h.count('leppa_berry')).toBe(0);
+    });
+
+    it('thrown at the ally: it lands on the ally and restores the ally’s PP', async () => {
+        const { leader, ally, h } = party();
+        const leaderBefore = h.pp('player', 'Scratch');
+        const tackleBefore = h.pp('ally-1', 'Tackle');
+        // The leader faces down; the ally stands on the next tile.
+        const context = {
+            ...h.context,
+            getEntityAt: (pos: { x: number; y: number }) =>
+                pos.x === ally.position.x && pos.y === ally.position.y ? ally : undefined,
+        } as TurnEngineContext;
+
+        expect(await h.handler.throwItem('leppa_berry', leader, context)).toBe(true);
+
+        expect(h.pp('ally-1', 'Tackle')).toBe(tackleBefore + 10);
+        expect(h.pp('player', 'Scratch')).toBe(leaderBefore);
+        expect(h.count('leppa_berry')).toBe(0);
+    });
+});
