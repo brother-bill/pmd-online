@@ -58,7 +58,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(h.complete).toHaveBeenCalledTimes(1);
         expect(h.completeMission).not.toHaveBeenCalled();
         expect(h.entry.doc.status).toBe('accepted');
-        h.resolve({ kind: 'success', job });
+        h.resolve({ kind: 'success', job, reward: 'full' });
         await h.pending();
         expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
         expect(h.entry.doc.status).toBe('completed');
@@ -172,7 +172,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(h.abandonMission).not.toHaveBeenCalled();
         invoke(h.scene, 'settleMissionCompletion', mission.id);
         expect(h.complete).toHaveBeenCalledTimes(2);
-        h.resolve({ kind: 'success', job });
+        h.resolve({ kind: 'success', job, reward: 'full' });
         await h.pending();
     });
     it('does not write, log or animate into a replacement visit', async () => {
@@ -180,7 +180,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         invoke(h.scene, 'settleMissionCompletion', mission.id);
         Object.assign(h.scene, { rescueVisit: {}, activeMissions: [] });
         const log = vi.spyOn(h.store, 'addMessage');
-        h.resolve({ kind: 'success', job });
+        h.resolve({ kind: 'success', job, reward: 'full' });
         await h.pending();
         expect(h.completeMission).not.toHaveBeenCalled();
         expect(log).not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(persistLeader).not.toHaveBeenCalled();
         // Replaced while awaiting: the old return must not settle the new run either.
         Object.assign(h.scene, { rescueVisit: {} });
-        h.resolve({ kind: 'success', job });
+        h.resolve({ kind: 'success', job, reward: 'full' });
         await returning;
         expect(persistLeader).not.toHaveBeenCalled();
     });
@@ -205,7 +205,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         invoke(h.scene, 'adoptSharedFloor', { completedMissions: [mission.id], defeatedEnemies: [], reinforcements: [] }, 'resync');
         expect(h.complete).toHaveBeenCalledTimes(1);
         expect(h.completeMission).not.toHaveBeenCalled();
-        h.resolve({ kind: 'success', job });
+        h.resolve({ kind: 'success', job, reward: 'full' });
         await h.pending();
         expect(h.completeMission).toHaveBeenCalledTimes(1);
     });
@@ -230,7 +230,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         invoke(h.scene, 'settleMissionCompletion', mission.id);
         const returning = invoke(h.scene, 'returnToHub') as Promise<void>;
         expect(returnLootToBag).not.toHaveBeenCalled();
-        h.resolve(kind === 'success' ? { kind, job } : kind === 'refused' ? { kind, code: 'claim-expired' } : { kind });
+        h.resolve(kind === 'success' ? { kind, job, reward: 'full' } : kind === 'refused' ? { kind, code: 'claim-expired' } : { kind });
         await returning;
         const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1].data;
         expect(results.rescuesCompleted).toBe(kind === 'success' ? 1 : 0);

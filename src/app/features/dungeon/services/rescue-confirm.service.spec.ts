@@ -10,7 +10,7 @@ const job: RescueJob = {
     teamName: 'Fallen', leaderSpecies: 'Pikachu', status: 'rescued', createdAt: '2026-12-06',
 };
 const tooSoon: RescueCompletionResult = { kind: 'refused', code: 'rescue-too-soon' };
-const success: RescueCompletionResult = { kind: 'success', job };
+const success: RescueCompletionResult = { kind: 'success', job, reward: 'full' };
 
 /**
  * The marker's completion and every turn-in ask api-time through here, and a
@@ -45,6 +45,15 @@ describe('RescueConfirmService', () => {
         complete.mockResolvedValue(success);
         expect(await confirmer.confirm(42)).toEqual(success);
         expect(await confirmer.confirm(42)).toEqual(success);
+        expect(complete).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a points-only answer points-only when it answers again from the cache', async () => {
+        const confirmer = setup();
+        const lost = { ...job, rewardWon: false, rewardClaimed: true, rewardItemId: null };
+        complete.mockResolvedValue({ kind: 'success', job: lost, reward: 'points-only' });
+        expect(await confirmer.confirm(42)).toEqual({ kind: 'success', job: lost, reward: 'points-only' });
+        expect(await confirmer.confirm(42)).toEqual({ kind: 'success', job: lost, reward: 'points-only' });
         expect(complete).toHaveBeenCalledTimes(1);
     });
 

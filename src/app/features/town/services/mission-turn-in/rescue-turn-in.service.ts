@@ -37,6 +37,10 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  * withdrawn SOS, a lapsed claim) and an unreachable server are left for the
  * board's Turn in, which still works and says what happened in words. A
  * code rescue has no server to ask, and is paid at once.
+ *
+ * A shared SOS another rescuer reached first is confirmed with
+ * `reward: 'points-only'`: it pays the rank points alone
+ * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why.
  */
 @Injectable({ providedIn: 'root' })
 export class RescueTurnInService {
@@ -64,33 +68,40 @@ export class RescueTurnInService {
     private async pass(alive: () => boolean): Promise<RescueTurnedIn[]> {
         if (!alive()) return [];
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
-        const paid: { doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; crossed: RankTier[] }[] = [];
+        const paid: {
+            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; crossed: RankTier[];
+        }[] = [];
         for (const doc of docs) {
             if (!alive()) break;
             const mission = doc.missionJson as unknown as Mission;
             let bonusItem: string | null = null;
+            let pointsOnly = false;
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
                 const result = await this.confirmer.confirm(jobId);
                 if (!alive()) break;
                 if (result.kind !== 'success') continue;
+                // A shared SOS another rescuer reached first: their
+                // completion won the reward, and this one the points alone.
+                pointsOnly = result.reward === 'points-only';
                 // The offer the completion's own copy names (`rescueOfferPaid`),
                 // as the board's turn-in pays it.
-                bonusItem = rescueOfferPaid(result.job);
+                bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
             }
-            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null });
-            if (payment) paid.push({ doc, mission, bonusItem, crossed: payment.crossed });
+            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly });
+            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, crossed: payment.crossed });
         }
         if (paid.length === 0) return [];
         // Make room BEFORE the scenes, as the board does: a reward handed
         // over inside a scene the player cannot skip must not find the bag full.
         if (alive()) await this.grants.drain({ interactive: true });
-        for (const { mission, bonusItem } of paid) {
+        for (const { mission, bonusItem, pointsOnly } of paid) {
             if (!alive()) break;
             const scene = claimRewardScene(
                 { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
                 undefined,
                 itemId => getItemDef(itemId)?.name ?? itemId,
+                { pointsOnly },
             );
             if (scene) await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
         }

@@ -15,7 +15,9 @@ import type {
  *   quest's outro is read first (it says what the job came to), then the
  *   client hands the rewards over.
  * - **Player rescue** — the fallen team's leader (the species the marker
- *   wore in the dungeon) thanks the rescuer.
+ *   wore in the dungeon) thanks the rescuer. On a shared SOS another
+ *   rescuer reached first (`pointsOnly`), it says the reward went to them
+ *   and hands over the rescue points alone.
  * - **Daily job** — no scene. Those are the grind, and claiming three of
  *   them in a row keeps the board open with its notice line.
  *
@@ -27,12 +29,19 @@ export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
     itemName?: (itemId: string) => string,
+    options: { pointsOnly?: boolean } = {},
 ): RewardSceneSpec | null {
     if (mission.kind === 'daily') return null;
+    // A shared SOS another rescuer reached first (`pointsOnly`, a player
+    // rescue only): the reward went to them, so the scene hands over the
+    // rank points alone, as the turn-in paid them.
+    const pointsOnly = options.pointsOnly === true && mission.kind === 'player-rescue';
     const rewards: RewardSceneReward[] = [];
-    if (mission.reward.money > 0) rewards.push({ kind: 'money', amount: mission.reward.money });
-    if (mission.reward.item) rewards.push({ kind: 'item', itemId: mission.reward.item });
-    if (mission.reward.bonusItem) rewards.push({ kind: 'item', itemId: mission.reward.bonusItem });
+    if (!pointsOnly) {
+        if (mission.reward.money > 0) rewards.push({ kind: 'money', amount: mission.reward.money });
+        if (mission.reward.item) rewards.push({ kind: 'item', itemId: mission.reward.item });
+        if (mission.reward.bonusItem) rewards.push({ kind: 'item', itemId: mission.reward.bonusItem });
+    }
     if (mission.reward.rp > 0) rewards.push({ kind: 'rp', amount: mission.reward.rp });
 
     if (mission.kind === 'player-rescue') {
@@ -46,9 +55,13 @@ export function claimRewardScene(
                       species: mission.target,
                       lines: [
                           { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
-                          // The SOS offer is named: the fallen team set it
+                          // A points-only rescue says why there is no item:
+                          // another rescuer reached the team first. The SOS
+                          // offer is named otherwise: the fallen team set it
                           // aside for whoever saved them (owner 2026-12-02).
-                          mission.reward.bonusItem
+                          pointsOnly
+                              ? { key: 'story.reward.thanks.rescue.points-only' }
+                              : mission.reward.bonusItem
                               ? { key: 'story.reward.thanks.rescue.offer', params: { item: itemName?.(mission.reward.bonusItem) ?? mission.reward.bonusItem } }
                               : { key: 'story.reward.thanks.rescue.2' },
                       ],

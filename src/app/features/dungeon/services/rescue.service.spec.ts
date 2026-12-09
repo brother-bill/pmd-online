@@ -12,6 +12,7 @@ import {
     rescueRewardItem,
     rescueOfferPaid,
     rescueCodeMissionId,
+    rescueRewardWon,
     RESCUE_REWARD_ITEMS,
 } from './rescue.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -49,6 +50,25 @@ describe('rescue mission mapping (doc 05 §4)', () => {
         expect(mission.target).toBe('Pikachu');
         expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
         expect(mission.reward.money).toBe(0);
+    });
+
+    it('pays the reward item and the offer while the reward is still there (rewardClaimed absent or false)', () => {
+        for (const patch of [{}, { rewardClaimed: false }] as const) {
+            const mission = rescueJobToMission(job({ ...patch, rewardItemId: 'joy_seed' }));
+            expect(mission.reward.item).toBe(rescueRewardItem(mission.difficulty, mission.id));
+            expect(mission.reward.bonusItem).toBe('joy_seed');
+            expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        }
+    });
+
+    it('pays the rescue points alone on a shared SOS a first rescue already took the reward from', () => {
+        const mission = rescueJobToMission(job({ rewardClaimed: true, rewardItemId: 'joy_seed' }));
+        expect(mission.reward).toEqual({ money: 0, rp: RESCUE_REWARD_RP });
+        expect(mission.reward.item).toBeUndefined();
+        expect(mission.reward.bonusItem).toBeUndefined();
+        // Everything else about the run is the same SOS.
+        expect(mission.id).toBe(rescueMissionId(42));
+        expect(mission.targetFloor).toBe(3);
     });
 
     it('clamps boss-floor collapses onto the last regular floor', () => {
@@ -203,9 +223,24 @@ describe('rescue transport boundary', () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 400, body: { error: 'claim-expired', message: 'something else' } }))
             .toEqual({ kind: 'unavailable' });
     });
+    it('reads which reward a completion won from rewardWon, absent meaning won (an older server)', async () => {
+        // An older server sends no rewardWon: its one completion is the winner.
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued', rewardItemId: 'joy_seed' }) }))
+            .toEqual({ kind: 'success', job: job({ status: 'rescued', rewardItemId: 'joy_seed' }), reward: 'full' });
+        const won = job({ status: 'rescued', rewardWon: true, rewardClaimed: true, rewardItemId: 'joy_seed' });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: won }))
+            .toEqual({ kind: 'success', job: won, reward: 'full' });
+        // A shared SOS another rescuer reached first: success, rescue points only.
+        const lost = job({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: lost }))
+            .toEqual({ kind: 'success', job: lost, reward: 'points-only' });
+        expect(rescueRewardWon({})).toBe('full');
+        expect(rescueRewardWon({ rewardWon: true })).toBe('full');
+        expect(rescueRewardWon({ rewardWon: false })).toBe('points-only');
+    });
     it('requires a rescued acknowledgment, including idempotent replays', async () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued' }) }))
-            .toEqual({ kind: 'success', job: job({ status: 'rescued' }) });
+            .toEqual({ kind: 'success', job: job({ status: 'rescued' }), reward: 'full' });
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'claimed' }) })).toEqual({ kind: 'unavailable' });
         expect(await offline(service.complete(42), 'POST', COMPLETE)).toEqual({ kind: 'unavailable' });
     });
