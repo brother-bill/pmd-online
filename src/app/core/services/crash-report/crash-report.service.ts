@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import {
     CrashReportService as SharedCrashReportService,
+    type CrashReportContext,
     type CrashReportingOptions,
 } from '@singularity/ngx-utils';
 import { environment } from '../../../../environments/environment';
@@ -11,6 +12,8 @@ import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-seq
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import { SaveDatabaseOpenError } from '../database/open-save-database';
+import { SAVE_QUOTA_REPORT, isQuotaExceededError } from '../database/save-storage-unavailable';
 import {
     FOREIGN_SUMMARY_WHERE,
     ForeignReportTally,
@@ -191,6 +194,14 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    `save-database-deleted.ts`): the raw IndexedDB errors that throws go to
  *    devtools only, since the open reports the deletion once, as a
  *    degradation. Deleted under an open save, it is the closed save above.
+ *  - A save write the browser refused because its storage is full
+ *    (`QuotaExceededError`, PMD-ONLINE-9R) is a state of the device, not a
+ *    fault: once a page, as a degradation (`SAVE_QUOTA_REPORT`). That write
+ *    is lost, which is why it is still sent at all.
+ *  - These save rules hold for a call site's own `captureException` too,
+ *    not only for `reportRejection` and what reached the window
+ *    (PMD-ONLINE-45: a closed save's `SaveNotWrittenError`, sent as an error
+ *    by the tutorial skip's recovery and the road out).
  *  - The browser refusing to start media before a gesture
  *    (`isMediaStartRefusal`, PMD-ONLINE-10) is not sent either. Every
  *    `play()` the app makes catches its own refusal; this is the backstop
@@ -411,6 +422,28 @@ export class CrashReportService extends SharedCrashReportService {
             return true;
         }
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
+        return this.absorbSaveFailure(error, where);
+    }
+
+    /**
+     * A call site's own capture (`tutorial-skip/recovery`, `district/road-out`
+     * catch and send what they caught) meets the same save rules as the
+     * deduplicated paths: a write the closed save refused is the closed
+     * save's one report, not an error of its own. PMD-ONLINE-45 was 21
+     * `SaveNotWrittenError`s that came this way. A failed open
+     * (`SaveDatabaseOpenError`) is reported by the open itself.
+     */
+    override captureException(error: unknown, context: CrashReportContext): void {
+        if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, context.tags['where'] ?? 'direct')) return;
+        super.captureException(error, context);
+    }
+
+    /**
+     * The save's failures that are not errors of their own, wherever they
+     * were caught: true when dealt with here (reported as the state they
+     * are, or to devtools only).
+     */
+    private absorbSaveFailure(error: unknown, where: string): boolean {
         if (this.deletedSave.absorbs(error)) {
             // The browser deleted the save while it was opening
             // (PMD-ONLINE-14): the open reports that once, as a degradation.
@@ -428,6 +461,13 @@ export class CrashReportService extends SharedCrashReportService {
             // aborts a site-data clear leaves after an open that had already
             // finished): already reported, as the closed save.
             console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
+            return true;
+        }
+        if (isQuotaExceededError(error)) {
+            // The browser's storage is full (PMD-ONLINE-9R): a state of the
+            // device, and this write is lost. Once a page, as a degradation.
+            console.error('[crash-report] (save write refused: storage full)', { where }, error);
+            this.captureDegradation(SAVE_QUOTA_REPORT.where, SAVE_QUOTA_REPORT.message, { at: where });
             return true;
         }
         if (!isDatabaseClosedError(error)) return false;

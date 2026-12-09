@@ -60,8 +60,14 @@ export type ExpeditionBoardResult =
 /**
  * Hub expedition board (doc 05 §4 extension): every parked run — story
  * dungeons, the pit and the weekly raid — waits here. Resume any of them, abandon one
- * (loot returns to the bag), or "Later" keeps them all parked so the
- * player can go do something else for a change of pace.
+ * (loot returns to the bag), or the frame's X keeps them all parked so the
+ * player can go do something else for a change of pace (#6130).
+ *
+ * The opener passes `disableClose`, so a stray outside click, Escape or the
+ * pad's B never dismisses the board; the X is the one explicit Close
+ * (`explicitClose`), and it closes with `undefined`, which parks everything.
+ * It hides while a withdraw or release request is in flight
+ * (`[closable]="!busy()"`), so a close can never race `rescue.cancel()`.
  */
 @Component({
     selector: 'app-expedition-board-dialog',
@@ -69,7 +75,7 @@ export type ExpeditionBoardResult =
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.expeditions.label')">
+        <app-pmd-dialog-frame [label]="t('story.expeditions.label')" [explicitClose]="true" [closable]="!busy()">
             <h2 class="title" pmdDialogHeader>{{ t('story.expeditions.title') }}</h2>
             <ul class="rows">
                 @for (row of data.rows; track row.state.id) {
@@ -142,13 +148,6 @@ export type ExpeditionBoardResult =
                 }
             </ul>
             @if (notice()) { <p role="status">{{ notice() }}</p> }
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action later"
-                (click)="dialogRef.close(undefined)">
-                {{ t('story.expeditions.later') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -241,11 +240,6 @@ export type ExpeditionBoardResult =
             .action.resume {
                 border-color: var(--pmd-gold-bright);
                 color: var(--pmd-gold-bright);
-            }
-
-            .action.later {
-                margin-top: 10px;
-                align-self: flex-end;
             }
         `,
     ],

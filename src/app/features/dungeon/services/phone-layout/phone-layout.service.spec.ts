@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonHudOverlayComponent } from '../../ui/hud/dungeon-hud-overlay.component';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PhoneLayoutService } from './phone-layout.service';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -75,5 +76,63 @@ describe('PhoneLayoutService', () => {
         store.setCutsceneActive(false);
         fixture.detectChanges();
         expect(folded()).toEqual([false, false, false]);
+    });
+
+    /**
+     * Owner 2026-12-09: on a phone the log could end up over the minimap,
+     * which made the screen look broken. Where it rests is this service's
+     * one answer, and a phone never lets the player move it.
+     */
+    describe('chatLogPlacement', () => {
+        function placementSetup(opts: { phone: boolean; touch: boolean; portrait: boolean }) {
+            const touch = { isTouchDevice: signal(opts.touch), isPortraitTouch: signal(opts.touch && opts.portrait) };
+            const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: opts.phone });
+            TestBed.configureTestingModule({
+                providers: [media.provider(), { provide: TouchDeviceService, useValue: touch }],
+            });
+            return { touch, store: TestBed.inject(DungeonTurnStore), layout: TestBed.inject(PhoneLayoutService) };
+        }
+
+        it('rests in the desktop corner, in town and on a floor, where it may be moved', () => {
+            const { store, layout } = placementSetup({ phone: false, touch: false, portrait: false });
+            expect(layout.chatLogPlacement()).toBe('corner');
+            expect(layout.chatLogMovable()).toBe(true);
+            store.startDungeon();
+            expect(layout.chatLogPlacement()).toBe('corner');
+            expect(layout.chatLogMovable()).toBe(true);
+        });
+
+        it('stays under the canvas on a phone held upright (360x740, 390x844), on a floor too', () => {
+            const { store, layout } = placementSetup({ phone: true, touch: true, portrait: true });
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
+            store.startDungeon();
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
+            expect(layout.chatLogMovable()).toBe(false);
+        });
+
+        it('takes the left on a floor on a phone on its side (740x360, 844x390), never the minimap\'s corner', () => {
+            const { store, layout } = placementSetup({ phone: true, touch: true, portrait: false });
+            // Off a floor there is no minimap: the chat keeps the dock's corner.
+            expect(layout.chatLogPlacement()).toBe('top-right');
+            store.startDungeon();
+            expect(layout.chatLogPlacement()).toBe('left');
+            expect(layout.chatLogMovable()).toBe(false);
+        });
+
+        it('follows a rotation: upright under the canvas, sideways on the left', () => {
+            const { touch, store, layout } = placementSetup({ phone: true, touch: true, portrait: true });
+            store.startDungeon();
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
+            touch.isPortraitTouch.set(false);
+            expect(layout.chatLogPlacement()).toBe('left');
+            touch.isPortraitTouch.set(true);
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
+        });
+
+        it('never lets a phone-sized desktop window move the log either', () => {
+            const { layout } = placementSetup({ phone: true, touch: false, portrait: false });
+            expect(layout.chatLogPlacement()).toBe('corner');
+            expect(layout.chatLogMovable()).toBe(false);
+        });
     });
 });

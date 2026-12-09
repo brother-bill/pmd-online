@@ -250,22 +250,19 @@ describe('DatabaseService: the save deleted while it opens', () => {
                     const instance = await storage.createStorageInstance(params);
                     if (params.collectionName !== 'pmdProfile') return instance;
                     internals.saveConnectionClosed('close', { collection: 'pmdProfile' });
-                    // RxDB's close then rejects inside its detached teardown,
-                    // and the promise `close()` handed back never settles.
-                    instance.close = () => Promise.reject(new Error('Database deleted by request of the user'));
+                    // The deleted storage never answers its close, so the
+                    // promise RxDB's `close()` hands back never settles. In a
+                    // browser RxDB's detached teardown can also reject (the
+                    // crash reporter absorbs that as the deletion's noise),
+                    // but a rejection here outlives the test: whatever
+                    // listener caught it was gone before RxDB's teardown got
+                    // to it, and the run counted it as an unhandled error.
+                    instance.close = () => new Promise<void>(() => undefined);
                     return instance;
                 },
             };
             internals.storage = broken;
-            // That teardown's rejection is unhandled in RxDB itself; the
-            // app's crash reporter absorbs it as the deletion's noise.
-            const unhandled = () => undefined;
-            process.on('unhandledRejection', unhandled);
-            try {
-                expect(await internals.initDatabase()).toBe(false);
-            } finally {
-                process.off('unhandledRejection', unhandled);
-            }
+            expect(await internals.initDatabase()).toBe(false);
 
             expect(degradation).toHaveBeenCalledWith(SAVE_DELETED_REPORT.where, SAVE_DELETED_REPORT.message, expect.objectContaining({
                 cause: 'storage-deleted',
@@ -284,7 +281,8 @@ describe('DatabaseService: the save deleted while it opens', () => {
         const storage = saveTestStorage();
         internals.storage = {
             ...storage,
-            createStorageInstance: () => Promise.reject(Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' })),
+            // A storage full is the browser's state (save-storage-unavailable.spec.ts); a transaction is not.
+            createStorageInstance: () => Promise.reject(Object.assign(new Error('Transaction committed too early'), { name: 'PrematureCommitError' })),
         };
         expect(await internals.initDatabase()).toBe(false);
         expect(exception).toHaveBeenCalledOnce();

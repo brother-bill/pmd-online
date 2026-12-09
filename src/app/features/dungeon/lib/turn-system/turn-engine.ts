@@ -150,6 +150,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
+import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
@@ -7987,6 +7988,26 @@ export class TurnEngine implements TurnEngineContext {
         return this.leaderRouteTiles;
     }
 
+    /** Each shared escort's pick of the teammate it follows (`followTargetFor`). */
+    private readonly escortFollowTargets = new EscortFollowTargets();
+
+    /**
+     * The teammate a shared mission escort follows (`followTargetFor`): on
+     * the co-op floor host only, in round mode, while a teammate's mirror
+     * stands on the floor. A puppet never decides an escort's step (it
+     * replays `escortMoved`), and a solo floor, a spar or a partner gets
+     * undefined, which is the leader as before.
+     */
+    followTargetFor(entity: DungeonEntity): DungeonEntity | undefined {
+        if (!entity.isAlly || !entity.id.startsWith('escort-')) return undefined;
+        if (this.mpRoundMode?.() !== true || this.isPuppet()) return undefined;
+        const mates = this.entityGrid
+            .getAllAllies()
+            .filter(ally => ally.isRemotePeer && this.entityGrid.isIndexed(ally));
+        if (mates.length === 0) return undefined;
+        return this.escortFollowTargets.targetFor(entity, this, this.playerAdapter, mates);
+    }
+
     leaderStep(): LeaderStep | null {
         if (this.mpRoundMode?.() && !this.carriedLeaderStep) return null;
         return this.playerAdapter.currentStep?.() ?? null;
@@ -8644,6 +8665,7 @@ export class TurnEngine implements TurnEngineContext {
         return {
             leaderVacatedTile: () => this.leaderVacatedTile(),
             leaderRoute: () => this.leaderRoute(),
+            followTargetFor: entity => this.followTargetFor(entity),
             getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;

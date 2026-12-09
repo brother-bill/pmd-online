@@ -14,6 +14,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { DungeonRunService } from '../../services/dungeon-run.service';
 
 /**
  * The bottom bar's move cards (doc 69 §3 [H], ticket H3): four cards in one
@@ -61,6 +62,8 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
             // The blips go through the one UI-sound guard, which never throws.
             { provide: UiSfxService, useValue: { play } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, confirm } },
+            // The friendly-fire guard keys its once-a-run answer on this.
+            { provide: DungeonRunService, useValue: { runInstanceId: () => 'run-1' } },
             {
                 provide: TranslationService,
                 useValue: {
@@ -88,13 +91,24 @@ describe('the move cards’ shared cast guard (move-cast.ts)', () => {
 
     it('casts through submitAction, and never submits a refused slot', () => {
         const submitAction = vi.fn();
-        const dialog = { confirm: vi.fn() } as unknown as DialogService;
-        expect(castMoveSlot(TACKLE, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('cast');
+        const friendlyFire = { shouldAsk: () => false, confirm: vi.fn() };
+        expect(castMoveSlot(TACKLE, { friendlyFire, actions: { submitAction } })).toBe('cast');
         expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Tackle' });
         submitAction.mockClear();
-        expect(castMoveSlot({ ...TACKLE, sealed: true }, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('refused');
-        expect(castMoveSlot(undefined, { dialog, actions: { submitAction }, t: (key: string) => key })).toBe('refused');
+        expect(castMoveSlot({ ...TACKLE, sealed: true }, { friendlyFire, actions: { submitAction } })).toBe('refused');
+        expect(castMoveSlot(undefined, { friendlyFire, actions: { submitAction } })).toBe('refused');
         expect(submitAction).not.toHaveBeenCalled();
+        expect(friendlyFire.confirm).not.toHaveBeenCalled();
+    });
+
+    it('casts a blast at once when the guard would not ask (said yes this run, or the warning off)', () => {
+        const submitAction = vi.fn();
+        const friendlyFire = { shouldAsk: vi.fn(() => false), confirm: vi.fn() };
+        const surf: MoveSlotSnapshot = { name: 'Surf', currentPp: 10, maxPp: 15, alliesInBlast: 2 };
+        expect(castMoveSlot(surf, { friendlyFire, actions: { submitAction } })).toBe('cast');
+        expect(friendlyFire.shouldAsk).toHaveBeenCalledWith(2);
+        expect(friendlyFire.confirm).not.toHaveBeenCalled();
+        expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Surf' });
     });
 });
 
@@ -192,6 +206,12 @@ describe('casting from a card', () => {
         const yes = render([{ name: 'Surf', currentPp: 10, maxPp: 15, alliesInBlast: 1 }], { answer: true });
         yes.cmp.cast(0);
         await settle();
+        expect(yes.submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Surf' });
+
+        // Yes answered it for the run: the next blast casts at once.
+        yes.submitAction.mockClear();
+        expect(yes.cmp.cast(0)).toBe('cast');
+        expect(yes.confirm).toHaveBeenCalledOnce();
         expect(yes.submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Surf' });
     });
 

@@ -11,15 +11,23 @@ const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
 describe('the title card (doc 45 §16.5)', () => {
     it('leads with Continue — Day N when the save holds a run', () => {
         const rows = titleOptions(titleDataOf([CHECKPOINT], true));
-        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'juiceBar', 'records', 'settings']);
         expect(rows[0].params).toEqual({ day: 6 });
         expect(rows[0].detailKey).toBe('story.restaurant.blueprint.terrace');
     });
 
     it('offers no Continue with nothing to continue, and Spinda\'s shift on a first visit', () => {
         const rows = titleOptions(titleDataOf(undefined, false));
-        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'juiceBar', 'records', 'settings']);
         expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
+    });
+
+    it('offers the Juice Bar above Records on every visit, the first one included (#6030)', () => {
+        for (const data of [titleDataOf(undefined, false), titleDataOf([CHECKPOINT], true)]) {
+            const choices = titleOptions(data).map(row => row.choice);
+            expect(choices.indexOf('juiceBar')).toBe(choices.indexOf('records') - 1);
+            expect(titleOptions(data).find(row => row.choice === 'juiceBar')?.labelKey).toBe('story.restaurant.title.juiceBar');
+        }
     });
 });
 

@@ -547,10 +547,12 @@ export interface PeerPresence {
      */
     pt?: string;
     /**
-     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`,
-     * granted by the owner); 0 or absent otherwise, and on older peers. A
+     * 1 while the peer wears the Helper badge (#5812, `HelperBadgeService`):
+     * owner-granted, announced by a client whose own `/pmd/players/me` said
+     * `helper: true`. 0 or absent otherwise, and on older peers. A
      * `WORLD_PRESENCE_KEYS` entry, so strangers in Zosma see it. The peer
-     * announces it itself, so it is shown, never trusted for anything.
+     * announces it itself and nothing here can check it, so it is shown,
+     * never trusted for anything.
      */
     helper?: number;
     lastSeen: number;
@@ -640,7 +642,7 @@ interface PresencePayload {
     wid: string;
     /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
     cs: string;
-    /** 1 = we wear the opt-in Helper badge — see PeerPresence.helper. */
+    /** 1 = the server says the owner granted us Helper — see PeerPresence.helper. */
     helper: number;
 }
 
@@ -1018,9 +1020,11 @@ export class PartySessionService {
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
         });
-        // The Helper badge (#5812) is identity too, granted by the owner: a
-        // change is announced at once rather than on the next heartbeat, to
-        // the party and the world alike.
+        // The Helper badge (#5812) is identity too, granted by the owner and
+        // learned from the account's own card (`HelperBadgeService`), which
+        // answers some time after the join: a change (the card arriving, a
+        // sign-out) is announced at once rather than on the next heartbeat,
+        // to the party and the world alike.
         effect(() => {
             const helper = this.helperBadge.on() ? 1 : 0;
             untracked(() => {
