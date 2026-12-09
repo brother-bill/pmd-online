@@ -1010,7 +1010,7 @@ export class HomeVisitDialogComponent {
         // failed lookup is no portrait) and asks each species once.
         effect(() => {
             const species = [...new Set(this.friendRows().flatMap(row => (row.portraitSpecies ? [row.portraitSpecies] : [])))];
-            if (species.length > 0) void this.art.load(species.map(name => ({ species: name })));
+            if (species.length > 0) untracked(() => void this.art.load(species.map(name => ({ species: name }))));
         });
     }
 
