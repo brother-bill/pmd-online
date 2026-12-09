@@ -12,6 +12,7 @@ import { HomeVisitStore } from '../../../services/home-visit.store';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { HOME_VISIT_FACE, HomeVisitDialogComponent, provideFriendsDialog } from './home-visit-dialog.component';
+import type { CardWithBadges } from '../../../../../shared/lib/player-badges/player-badges';
 import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
 import type { DialogRegistration } from '../../../../../core/services/dialog/dialog-key';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
@@ -139,7 +140,8 @@ describe('home-visit dialog accessible name', () => {
  */
 describe('home-visit dialog Friends tab', () => {
     const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
-    const card = (userId: number, extra: Partial<PlayerCard> = {}): PlayerCard => ({
+    // A card as pmd-shared #42 types it (badges), until the pin carries it.
+    const card = (userId: number, extra: Partial<CardWithBadges<PlayerCard>> = {}): CardWithBadges<PlayerCard> => ({
         userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee',
         leaderSpecies: 'Eevee', rankTier: 3, ...extra,
     });
@@ -737,6 +739,65 @@ describe('home-visit dialog Friends tab', () => {
         const card0 = focusables.indexOf(cards()[0]);
         expect(focusables[card0 + 1]).toBe(actionButtons()[0]);
         expect(cards().filter(node => node.getAttribute('tabindex') === '0')).toEqual([cards()[0]]);
+    });
+
+    describe('badges (#6137)', () => {
+        const badgeIds = (root: Element) => [...root.querySelectorAll('app-player-badges .player-badge')].map(b => b.getAttribute('data-badge'));
+
+        /*
+         * Directory rows: their owner cards reach the dialog as HomeService
+         * hands them over (stubbed here). A friend row goes over the wire
+         * through the pinned contract's FriendSchema, which strips badges
+         * until the pmd-shared pin carries #42; both rows draw through the
+         * same badgesOf, so these cover the Friends tab's rows too.
+         */
+        const account = (userId: number, badges?: string[]) => ({
+            key: `async:${userId}`, kind: 'account', owner: card(userId, badges ? { badges } : {}), teamName: `Team ${userId}`,
+            leaderSpecies: 'Eevee', badge: '', rankTier: 3, tier: 1, updatedAt: '2026-10-14',
+        });
+
+        it("says an account's badges in words inside its card, known ids only, nothing focusable", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            directory = [account(9, ['sos-rescuer', 'founder', 'helper']), account(10)];
+            open();
+            await settle();
+            const [badged, plain] = cards();
+            expect(badgeIds(badged)).toEqual(['sos-rescuer', 'helper']);
+            // Still ONE button: the badges add no control inside it.
+            expect(badged.querySelector('button, [tabindex]')).toBeNull();
+            expect([...badged.querySelectorAll('.player-badge .sr-only')].map(node => node.textContent!.trim())).toEqual([
+                'story.player-card.badges.badge',
+                'story.player-card.badges.badge',
+            ]);
+            // A card from an api-time without badges shows none.
+            expect(badgeIds(plain)).toEqual([]);
+        });
+
+        it("puts what each badge means behind an info button in the selected card's actions, after Add friend", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            directory = [account(9, ['playtester'])];
+            open();
+            await settle();
+            cards()[0].focus();
+            await settle();
+            const group = q('.row-actions')!;
+            expect(badgeIds(group)).toEqual(['playtester']);
+            const tip = group.querySelector<HTMLButtonElement>('app-player-badges .lib-info-tip__trigger')!;
+            expect(tip.getAttribute('aria-label')).toBe('story.player-card.badges.badge');
+            expect(document.getElementById(tip.getAttribute('aria-describedby')!)!.textContent!.trim())
+                .toBe('story.player-card.badges.playtester.about');
+            // Add friend stays first.
+            expect(actionButtons()[0].getAttribute('aria-label')).toBe('story.friends.action.add-name|Team 9');
+        });
+
+        it("shows the owner's badges beside Add friend on an async visit", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            visit.set({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', status: 'ready', source: 'server',
+                snapshot: null, owner: card(328, { badges: ['helper'] }) });
+            open();
+            await settle();
+            expect(badgeIds(q('.visited')!)).toEqual(['helper']);
+        });
     });
 
     it('names the owner of an async visit and offers them Add friend', async () => {

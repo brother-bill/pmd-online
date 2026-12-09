@@ -17244,7 +17244,22 @@
                     "unavailable": "Could not send the report just now. Please try again."
                 }
             },
-            "helper": "Helper"
+            "badges": {
+                "label": "Badges",
+                "badge": "Badge: {{name}}",
+                "sos-rescuer": {
+                    "name": "SOS Rescuer",
+                    "about": "Answers other players' SOS rescue requests."
+                },
+                "helper": {
+                    "name": "Helper",
+                    "about": "Helps newer players find their way."
+                },
+                "playtester": {
+                    "name": "Playtester",
+                    "about": "Tries new parts of the game before they ship."
+                }
+            }
         },
         "ledger": {
             "title": "Scene Ledger",

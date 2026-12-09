@@ -16294,7 +16294,22 @@
             },
             "stats": "Récords",
             "team": "Equipo de rescate: {{team}}",
-            "helper": "Ayudante"
+            "badges": {
+                "label": "Insignias",
+                "badge": "Insignia: {{name}}",
+                "sos-rescuer": {
+                    "name": "Rescatador SOS",
+                    "about": "Responde a las peticiones de rescate SOS de otros jugadores."
+                },
+                "helper": {
+                    "name": "Ayudante",
+                    "about": "Ayuda a los jugadores nuevos a orientarse."
+                },
+                "playtester": {
+                    "name": "Probador",
+                    "about": "Prueba partes nuevas del juego antes de que salgan."
+                }
+            }
         },
         "tradeSummary": {
             "empty": {

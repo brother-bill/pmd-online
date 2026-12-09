@@ -1,0 +1,93 @@
+import type { LibIconName } from '@singularity/ngx-ui';
+
+/*
+ * LOCAL until the pin moves. The contract's copy of these (`PLAYER_BADGES`,
+ * `PlayerBadge`, `isPlayerBadge` and the card's optional `badges` list) is
+ * pmd-shared #42, not yet on the pinned libs/pmd-shared. Once the pin
+ * carries it, these three give way to the contract's imports, and
+ * `cardBadges` reads `card.badges` straight off the typed card. Until then
+ * the contract's `PlayerCardSchema` strips `badges` on parse, so a live card
+ * shows none (the "absent" case); `MyPlayerCard.helper` already arrives.
+ */
+
+/** The badges a client knows how to show on a player card (#6137), as pmd-shared #42 lists them. */
+export const PLAYER_BADGES = ['sos-rescuer', 'helper', 'playtester'] as const;
+export type PlayerBadge = (typeof PLAYER_BADGES)[number];
+
+/** True for a badge id this client knows how to show (`PLAYER_BADGES`). */
+export function isPlayerBadge(id: string): id is PlayerBadge {
+    return (PLAYER_BADGES as readonly string[]).includes(id);
+}
+
+/** A player card as pmd-shared #42 types it: the card, plus its optional badge ids. */
+export type CardWithBadges<C extends object> = C & { badges?: readonly string[] };
+
+/**
+ * A card's badge ids, or undefined when it carries none (an api-time, or a
+ * pinned contract, from before badges). Reads any card shape, so a caller
+ * passes the contract's typed card whether or not its type names `badges`.
+ */
+export function cardBadges(card: object | null | undefined): readonly unknown[] | undefined {
+    if (!card || !('badges' in card)) return undefined;
+    const badges = card.badges;
+    return Array.isArray(badges) ? (badges as readonly unknown[]) : undefined;
+}
+
+/**
+ * How one player-card badge reads (#6137): the words that carry its meaning
+ * and the icon beside them, which is only decoration. A badge is never told
+ * apart by its color.
+ */
+export interface PlayerBadgeView {
+    id: PlayerBadge;
+    icon: LibIconName;
+    /** "SOS Rescuer": the badge's name, shown in words. */
+    nameKey: string;
+    /** One sentence on what the badge means, behind its info button. */
+    aboutKey: string;
+}
+
+/** Every badge this client shows (`PLAYER_BADGES`), keyed by id. */
+export const PLAYER_BADGE_VIEWS: Readonly<Record<PlayerBadge, PlayerBadgeView>> = {
+    'sos-rescuer': {
+        id: 'sos-rescuer',
+        icon: 'medical_services',
+        nameKey: 'story.player-card.badges.sos-rescuer.name',
+        aboutKey: 'story.player-card.badges.sos-rescuer.about',
+    },
+    helper: {
+        id: 'helper',
+        icon: 'handyman',
+        nameKey: 'story.player-card.badges.helper.name',
+        aboutKey: 'story.player-card.badges.helper.about',
+    },
+    playtester: {
+        id: 'playtester',
+        icon: 'videogame_asset',
+        nameKey: 'story.player-card.badges.playtester.name',
+        aboutKey: 'story.player-card.badges.playtester.about',
+    },
+};
+
+/**
+ * The badges a card shows, in the order to show them.
+ *
+ * `badges` is a server card's list (`PlayerCard.badges`), in the server's
+ * order. Only the ids in `PLAYER_BADGES` are shown: an id this client does
+ * not know (a badge added after this build) is skipped, never an error, and
+ * an absent list (an api-time from before badges) is no badges. A repeated
+ * id shows once.
+ *
+ * `helper` is the Helper standing a card learns some other way: the
+ * player's own `MyPlayerCard.helper`, or presence `helper`. It is the same
+ * badge as the `helper` id, so Helper shows once whichever says it, and a
+ * Helper only the flag knows of goes last.
+ */
+export function playerBadgesOf(badges: readonly unknown[] | null | undefined, helper = false): PlayerBadgeView[] {
+    const ids: PlayerBadge[] = [];
+    for (const id of Array.isArray(badges) ? badges : []) {
+        if (typeof id === 'string' && isPlayerBadge(id) && !ids.includes(id)) ids.push(id);
+    }
+    if (helper && !ids.includes('helper')) ids.push('helper');
+    return ids.map(id => PLAYER_BADGE_VIEWS[id]);
+}
