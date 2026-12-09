@@ -6917,8 +6917,6 @@
                 "title-shiny": "¡Un {{name}} variocolor quiere unirse!",
                 "body": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. ¿Aceptas?",
                 "body-shiny": "¡Un {{name}} VARIOCOLOR ✨ (Nv {{level}}) quiere unirse a tu equipo! ¿Aceptas?",
-                "body-filed": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
-                "body-filed-sparkle": "✨ Su pelaje brilla con la luz: ¡un {{name}} VARIOCOLOR (Nv {{level}}) quiere unirse a tu equipo! Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
                 "accept": "Bienvenido",
                 "decline": "Rechazarlo"
             },
@@ -17907,6 +17905,7 @@
                 "offer": "¡Anda! ¡{{name}} quiere unirse a tu equipo!",
                 "offer-shiny": "¡Anda! ¡{{name}} VARIOCOLOR ✨ quiere unirse a tu equipo!",
                 "joined": "¡{{name}} se unió al grupo!",
+                "sparkle": "✨ Al unirse {{name}}, su pelaje brilló con la luz: ¡es VARIOCOLOR!",
                 "stored": "{{name}} fue enviado al almacén de Kangaskhan.",
                 "declined": "Rechazaste a {{name}}...",
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",

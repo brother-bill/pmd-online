@@ -5148,12 +5148,13 @@ export const BALANCE = {
      */
     rosterPageSize: 50,
     /**
-     * How long a recruit offer waits for its slot grant (doc 28 §3.1.9 step
-     * 4, decision C15) before it shows the local, unsealed offer instead. A
-     * design value: long enough for a grant to arrive on a decent link, short
-     * enough that a party floor's turn is not held behind a network call. A
-     * grant that lands after it is dropped; the server counts it as an
-     * abandoned slot.
+     * How long an accepted recruit waits for its slot grant (doc 28 §3.1.9
+     * step 4, decision C15) before it joins as the local, unsealed recruit
+     * instead. The slot is asked only after the player says yes, so a refusal
+     * never waits and never spends one. A design value: long enough for a
+     * grant to arrive on a decent link, short enough that a party floor's
+     * turn is not held behind a network call. A grant that lands after it is
+     * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
@@ -8242,7 +8243,7 @@ export const REGISTRY = {
      * reads as no answer: a queued write stays queued, and every one of these
      * routes is idempotent, so a write that landed after all is answered with
      * the same row on the replay. A slot ask still gives up at its own, much
-     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     * shorter recruit deadline (`BALANCE.acquisitionSlotWaitMs`).
      */
     requestTimeoutMs: 8_000,
 } as const;

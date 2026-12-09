@@ -8672,8 +8672,6 @@
                 "title-shiny": "A shiny {{name}} wants to join!",
                 "body": "{{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
-                "body-filed": "{{name}} (Lv {{level}}) is asking to join your team. Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
-                "body-filed-sparkle": "✨ Its coat catches the light: a SHINY {{name}} (Lv {{level}}) is asking to join your team! Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
                 "accept": "Welcome aboard",
                 "decline": "Turn them away"
             },
@@ -18319,6 +18317,7 @@
                 "offer": "Woah! {{name}} wants to join your team!",
                 "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
                 "joined": "{{name}} joined the party!",
+                "sparkle": "✨ As {{name}} joined, its coat caught the light: it's a SHINY!",
                 "stored": "{{name}} was sent to Kangaskhan Storage.",
                 "declined": "You turned {{name}} away...",
                 "raid-all-claimed": "{{name}} bows to the team, but everyone here has already earned its trust this week.",
