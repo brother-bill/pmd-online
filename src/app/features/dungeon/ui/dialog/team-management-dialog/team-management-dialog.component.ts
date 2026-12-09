@@ -81,7 +81,13 @@ import {
     iqLabel,
     iqGroupFor,
     pmdGenerations,
+    battleFormeDisplayName,
+    entryFormeSpecies,
+    speciesFormeToggle,
+    storedFormeValue,
+    townFormeChoices,
 } from '../../../../../shared/lib/pokemon-data';
+import type { BattleForme, BattleFormeToggle } from '../../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -173,8 +179,21 @@ interface FeedOption {
     gain: number;
 }
 
-/** The seven actions a cell's menu offers, in the order the menu lists them. */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'look' | 'free';
+/**
+ * The actions a cell's menu offers, in the order the menu lists them. Eight
+ * on every row, and a ninth, `forme`, on a species with formes to pick.
+ */
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'look' | 'forme' | 'free';
+
+/**
+ * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
+ * Pirouette), keyed by the forme species `battle-formes.ts` names. A forme
+ * missing here falls back to the table's English `displayName`.
+ */
+const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
+    Meloetta: 'story.register.forme.aria',
+    'Meloetta-Pirouette': 'story.register.forme.pirouette',
+};
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -411,6 +430,13 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'loo
                 @if (panelMember(); as pm) {
                 @if (speciesLine(pm); as line) {
                 <p class="detail-line" data-testid="panel-nickname-species">{{ line }}</p>
+                }
+                <!-- The forme it enters dungeons in, in words: the art is
+                     never the only place the choice shows. -->
+                @if (formeWords(pm); as forme) {
+                <p class="detail-line" data-testid="panel-forme">
+                    <span class="detail-label">{{ t('story.register.detail.forme') }}</span>{{ forme }}
+                </p>
                 }
                 <p class="detail-line">
                     <app-species-art-note [status]="art.status(pm.species, pm.shiny === true, pm.arrivedAs)" />
@@ -1875,7 +1901,10 @@ export class TeamManagementDialogComponent {
     /**
      * The eight actions: the five buttons the row used to carry, the
      * favorite star, the Town look, and Set free (owner 2026-12-06), which
-     * used to hide behind the footer's Select.
+     * used to hide behind the footer's Select. A ninth, the forme switch
+     * (owner 2026-12-07), sits before Set free on a species with formes to
+     * pick, and only there: on every other row it would be an action that
+     * could never be taken, by anyone, ever.
      *
      * The leader's two impossible ones (it can neither promote nor rest
      * itself) are `disabled` rather than absent, the same call the ground
@@ -1987,6 +2016,7 @@ export class TeamManagementDialogComponent {
                         : 'story.register.menu.town_look_hint',
                 ),
             },
+            ...this.formeMenuItem(member),
             {
                 // Last, away from the everyday actions: the one that cannot
                 // be undone. Refused in the same voice as the leader's two.
@@ -1997,6 +2027,51 @@ export class TeamManagementDialogComponent {
             },
         ];
     });
+
+    /**
+     * The forme switch (owner 2026-12-07): shown on a species with formes to
+     * pick (Meloetta), whatever it knows; taken only once it knows the move
+     * that switches them (Relic Song). Before that it is refused the way the
+     * leader's impossible actions are: soft-disabled, still focusable, the
+     * reason in the hint. The label names the forme it switches TO.
+     */
+    private formeMenuItem(member: PmdRosterEntry): PmdRowMenuItem[] {
+        const toggle = speciesFormeToggle(member.species);
+        if (!toggle) return [];
+        const knows = townFormeChoices(member).length > 0;
+        return [
+            {
+                id: 'forme' satisfies RowAction,
+                label: this.t('story.register.menu.forme', {
+                    forme: this.formeName(this.formeTarget(member, toggle).species),
+                }),
+                hint: knows
+                    ? this.t('story.register.menu.forme_hint', { move: toggle.move })
+                    : this.t('story.register.menu.forme_refused', { move: toggle.move }),
+                disabled: !knows,
+            },
+        ];
+    }
+
+    /** The forme the switch would put it in: the other one from the forme it enters dungeons in. */
+    private formeTarget(member: PmdRosterEntry, toggle: BattleFormeToggle): BattleForme {
+        return entryFormeSpecies(member) === toggle.alternate.species ? toggle.base : toggle.alternate;
+    }
+
+    /** A forme species in the player's words: 'Meloetta-Pirouette' → 'Pirouette Forme'. */
+    private formeName(formeSpecies: string): string {
+        const key = FORME_NAME_KEYS[formeSpecies];
+        return key ? this.t(key) : (battleFormeDisplayName(formeSpecies) ?? formeSpecies);
+    }
+
+    /**
+     * The forme this Pokémon enters dungeons in, in words, for the Info
+     * panel; '' for a species with one forme. A Meloetta that has not
+     * learned Relic Song reads Aria, which is the forme it enters in.
+     */
+    protected formeWords(member: PmdRosterEntry): string {
+        return speciesFormeToggle(member.species) ? this.formeName(entryFormeSpecies(member)) : '';
+    }
 
     /** Written by the rail with the id of the description it renders. */
     protected readonly listDescribedBy: WritableSignal<string> = signal('');
@@ -2885,8 +2960,8 @@ export class TeamManagementDialogComponent {
     }
 
     /**
-     * One of the eight, on the cell the menu was opened from. The menu has
-     * already closed and put focus back on that cell.
+     * One of the eight (or nine), on the cell the menu was opened from. The
+     * menu has already closed and put focus back on that cell.
      */
     protected onRowAction(action: string): void {
         const member = this.menuFor;
@@ -2916,6 +2991,9 @@ export class TeamManagementDialogComponent {
             case 'look':
                 void this.toggleTownLook(member);
                 break;
+            case 'forme':
+                void this.toggleForme(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
@@ -2935,6 +3013,29 @@ export class TeamManagementDialogComponent {
                 favorite ? 'story.register.notice.favorite_on' : 'story.register.notice.favorite_off',
                 { name: this.nameOf(member) },
             ),
+        );
+        await this.refresh();
+    }
+
+    /**
+     * Switch it to its other forme, the one it then enters dungeons in
+     * (owner 2026-12-07). The town keeps drawing it as before: the forme is
+     * a dungeon body's, and Relic Song still switches it in battle. A
+     * Pokémon that cannot switch yet never gets here from the menu (the
+     * item is refused); the guard is for any other caller.
+     */
+    protected async toggleForme(member: PmdRosterEntry): Promise<void> {
+        const toggle = speciesFormeToggle(member.species);
+        if (!toggle || townFormeChoices(member).length === 0) return;
+        const target = this.formeTarget(member, toggle);
+        const stored = storedFormeValue(target.species);
+        if (stored === undefined) return;
+        if (!(await this.save.setForme(member.id, stored))) return;
+        this.notice.set(
+            this.t('story.register.notice.forme', {
+                name: this.nameOf(member),
+                forme: this.formeName(target.species),
+            }),
         );
         await this.refresh();
     }

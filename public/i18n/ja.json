@@ -3044,7 +3044,10 @@
                 "town_look": "町での すがた",
                 "town_look_hint": "町では この ポケモンの すがたに なる。ダンジョンには リーダーが 行く",
                 "town_look_end": "町での すがたを もどす",
-                "town_look_end_hint": "町で また リーダーの すがたに なる"
+                "town_look_end_hint": "町で また リーダーの すがたに なる",
+                "forme": "{{forme}}に かえる",
+                "forme_hint": "ダンジョンには この フォルムで 行く。たたかいでは {{move}}で かわる",
+                "forme_refused": "さきに {{move}}を おぼえる"
             },
             "origin": {
                 "quiz": "しんだんで えらんだ ポケモン",
@@ -3177,7 +3180,8 @@
                 "footer-dex": "図鑑No.{{number}}",
                 "footer-recruited": "{{date}}に仲間入り",
                 "footer-boss": "ボスから仲間入り",
-                "town_look": "町での すがた：町で 自分と ほかの プレイヤーに 見える すがた。ダンジョンには リーダーが 行く。"
+                "town_look": "町での すがた：町で 自分と ほかの プレイヤーに 見える すがた。ダンジョンには リーダーが 行く。",
+                "forme": "フォルム"
             },
             "rank": {
                 "card": "{{rank}}ランク",
@@ -3201,7 +3205,8 @@
                 "favorite_on": "{{name}}を お気に入りに した。",
                 "favorite_off": "{{name}}を お気に入りから はずした。",
                 "town_look_on": "町では {{name}}の すがたに なった。かわるのは 見た目だけ。ダンジョンには リーダーが 行く。",
-                "town_look_off": "町で また リーダーの すがたに なった。"
+                "town_look_off": "町で また リーダーの すがたに なった。",
+                "forme": "{{name}}は {{forme}}に なった。ダンジョンにも この すがたで 行く。"
             },
             "release": {
                 "title_one": "{{species}}を にがしますか？",
@@ -3224,6 +3229,10 @@
             "mark": {
                 "minecraft": "Cobblemonで捕まえた",
                 "brobot": "Twitchから"
+            },
+            "forme": {
+                "aria": "ボイスフォルム",
+                "pirouette": "ステップフォルム"
             }
         },
         "yard": {

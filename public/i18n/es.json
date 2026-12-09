@@ -3044,7 +3044,10 @@
                 "town_look": "Aspecto en el pueblo",
                 "town_look_hint": "Luce como este Pokémon en el pueblo. En las mazmorras sigue tu líder",
                 "town_look_end": "Quitar aspecto en el pueblo",
-                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo"
+                "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo",
+                "forme": "Cambiar a {{forme}}",
+                "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
+                "forme_refused": "Primero aprende {{move}}"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3177,7 +3180,8 @@
                 "footer-dex": "N.º {{number}} de la Pokédex",
                 "footer-recruited": "reclutado el {{date}}",
                 "footer-boss": "reclutado tras vencerlo como jefe",
-                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder."
+                "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
+                "forme": "Forma"
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -3201,7 +3205,8 @@
                 "favorite_on": "{{name}} ahora es favorito.",
                 "favorite_off": "{{name}} ya no es favorito.",
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
-                "town_look_off": "En el pueblo vuelves a lucir como tu líder."
+                "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
+                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3224,6 +3229,10 @@
             "mark": {
                 "minecraft": "Atrapado en Cobblemon",
                 "brobot": "De Twitch"
+            },
+            "forme": {
+                "aria": "Forma Lírica",
+                "pirouette": "Forma Danza"
             }
         },
         "yard": {
