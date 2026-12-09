@@ -1413,14 +1413,6 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * The bag key (`dhud.bag`, I by default, #6105): the bottom bar's Bag
-     * button from the keyboard or a bound pad button. With the menu shut it
-     * opens the bag with the main page under it, so Back lands where Escape
-     * would have; with the menu open on any page it closes it. An empty bag
-     * opens nothing, as the disabled button does, and says so. Never while a
-     * dialog, the move wheel, a cutscene or HUD focus mode owns input.
-     */
-    /**
      * The bag key from the keyboard, from the binding the Bag button names
      * (`onGlobalKeydown`'s gates, before any list sees it). Never off a
      * field taking typed text: an i typed in chat stays an i. With the menu
@@ -1439,6 +1431,14 @@ export class DungeonGroundMenuComponent {
         this.pressBagKey();
     };
 
+    /**
+     * The bag key (`dhud.bag`, I by default, #6105): the bottom bar's Bag
+     * button from the keyboard or a bound pad button. With the menu shut it
+     * opens the bag with the main page under it, so Back lands where Escape
+     * would have; with the menu open on any page it closes it. An empty bag
+     * opens nothing, as the disabled button does, and says so. Never while a
+     * dialog, the move wheel, a cutscene or HUD focus mode owns input.
+     */
     pressBagKey(): void {
         if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
         if (this.store.hudFocusActive() || this.store.cutsceneActive()) return;
