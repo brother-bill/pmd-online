@@ -16,12 +16,11 @@ export interface PlayerAlias {
 /**
  * The signed-in player's OWN pseudonym (owner, 2026-09-22).
  *
- * Everybody else's arrives attached to whatever names them — a wiki comment
- * carries `authorName`/`authorAvatar`, a home directory entry carries a
- * `PlayerCard`. Your own is the one case with nothing to ride along on, which
+ * Everybody else's arrives attached to whatever names them — a home
+ * directory entry carries a `PlayerCard`. Your own is the one case with nothing to ride along on, which
  * is the entire reason this service exists: the account line has to be able
  * to say "you are Brave Charizard #4821" so a player recognises their own
- * byline in a thread.
+ * name where others see it.
  *
  * It cannot be derived here. The pseudonym is keyed by a server secret
  * precisely so that a client cannot turn an account id back into a name (or

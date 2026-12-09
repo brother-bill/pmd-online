@@ -918,7 +918,7 @@ is its own. Only the skewed device can correct itself.
 | `features/multiplayer/lib/dojo-seal.ts`, `core/services/registry/registry.service.ts`, `dojo-session.service.ts` | the server-signed attestation's 24 h `expiresAt` against `Date.now()` | a 47-minute window a day where a seat is refused, or its own attestation lapses early |
 | `features/multiplayer/lib/chat/chat-log.ts` | chat lines sorted by the sender's `ts`, then trimmed to the cap | a slow sender's lines sort old and are trimmed first in a busy room (cosmetic) |
 | `shared/lib/home-snapshot/home-snapshot.ts` | a bed's `plantedAt` capped at the device clock + 5 min | a slow visitor sees recent beds further grown (cosmetic) |
-| wiki comments' "x ago", the Post Vault's expiry labels, `zone.scene.ts`'s UTC day | server times rendered against the device clock | cosmetic |
+| the Post Vault's expiry labels, `zone.scene.ts`'s UTC day | server times rendered against the device clock | cosmetic |
 | run reports' `startedAt` | a device stamp api-time accepts for 48 h | the window shifts by the skew; whether api-time refuses a future one is unverified |
 
 Safe, because they measure on one device or read the server clock: party

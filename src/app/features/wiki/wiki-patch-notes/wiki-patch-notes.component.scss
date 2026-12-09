@@ -1,7 +1,7 @@
-// Same palette as the comments beside it (#101a28 page, #16233a card,
-// #69778b rule, --pmd-gold accent), restated because both stylesheets are
-// view-encapsulated. No transitions anywhere: a tab swap here is instant for
-// everyone, so there is nothing for prefers-reduced-motion to turn off.
+// The wiki's palette (#101a28 page, #16233a card, #69778b rule,
+// --pmd-gold accent), restated because the stylesheets are view-encapsulated.
+// No transitions anywhere, so there is nothing for prefers-reduced-motion to
+// turn off.
 
 :host {
     display: block;

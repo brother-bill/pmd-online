@@ -12,8 +12,7 @@ import { settle } from '../../../../testing/fakes/settle';
 import { enTranslation } from '../../../../testing/fakes/translation';
 
 /**
- * The Patch notes tab's panel, rendered against the REAL en.json (like the
- * comments beside it) so a dropped `story.wiki.patchNotes.*` key fails here.
+ * The wiki's Patch notes, rendered against the REAL en.json, so a dropped `story.wiki.patchNotes.*` key fails here.
  *
  * The sanitising assertions run on the rendered DOM, after BOTH gates — the
  * renderer's allowlist and Angular's sanitiser — because that is the page a
@@ -217,7 +216,7 @@ describe('WikiPatchNotesComponent', () => {
         expect(listNotes).toHaveBeenLastCalledWith('cursor-2');
     });
     /**
-     * Thumbs on each note: the comments' control on `{ kind: 'patch_note',
+     * Thumbs on each note: the vote control on `{ kind: 'patch_note',
      * tag }`, under the meta line. The server's tally is the only count
      * drawn, and it reaches the kept first page too.
      */

@@ -344,7 +344,7 @@ export function noteIds(notes: readonly ShownNote[]): string[] {
     });
 }
 
-/** The in-game reader: its Patch notes tab when the site lets a page link there, the wiki otherwise. */
+/** The in-game reader: its Patch notes when the site lets a page link there, the wiki otherwise. */
 function readerLink(site: SiteContext, label: string): Html {
     return site.has(READER_HREF) ? site.link(READER_HREF, label) : site.link('/wiki', label);
 }
