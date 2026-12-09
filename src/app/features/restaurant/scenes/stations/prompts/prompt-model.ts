@@ -2,6 +2,7 @@ import type { KitchenGrid } from '../../../lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../lib/kitchen/kitchen-machine';
 import {
     burnOffsets,
+    componentKey,
     cookMenu,
     griddleDish,
     griddleTakes,
@@ -13,7 +14,15 @@ import {
 } from '../../../lib/kitchen/kitchen-machine';
 import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { chopFits, cookTicks, ingredientKey, timedDishIn, vesselFits, vesselsTaking } from '../../../lib/kitchen/kitchen-recipes';
+import {
+    chopFits,
+    cookTicks,
+    ingredientKey,
+    plateFits,
+    timedDishIn,
+    vesselFits,
+    vesselsTaking,
+} from '../../../lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../lib/kitchen/kitchen-work';
 import type { IngredientProcess } from '../../../../../shared/config/cafe/recipes.config';
 import type { WorkMode } from '../../input/work/work-mode';
@@ -43,7 +52,11 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | stove | done / warning | **✓** / **!**, the *interact* glyph and "take off" (hands free) or "plate up" (a plate in hand) |
  * | stove | a timed dish, raw | "cooking…" — the ring's three band arcs are ahead of the fill |
  * | stove | a timed dish in a band | **✓** (**!** in the last of well done), *interact* with a plate in hand, and the BAND's word: "rare", "medium", "well done" |
- * | stove | a timed dish in a band on the bare stove, hands free | **✓** / **!**, "bring a plate" and the band: empty hands cannot lift it |
+ * | stove | a timed dish in a band on the bare stove, hands free | **✓** / **!**, *interact*, "take off" and the band: it lifts off as the cooked dish (#6134) |
+ * | stove | a timed dish cooking on the bare stove, hands free or a plate in hand | "cooking…" |
+ * | stove | burnt food on the bare stove, hands free | *interact* and "take off": it lifts as it is, for the bin |
+ * | counter / pass | a lifted dish in hand over a plate it fits, or a plate in hand over such a dish | *interact* and "plate up" (#6134) |
+ * | rack | a lifted dish in hand, clean plates on the rack | *interact* and "plate up": it goes onto a fresh plate (#6134) |
  * | press | a bottle ready | **✓** and *interact* |
  * | sink | dirty plates | the *work* glyph and "hold" (or "toggle") |
  * | table | a group waving to order | **!** and *interact* |
@@ -192,6 +205,11 @@ export function stationPrompt(
         }
         case 'crate':
             return handsFree && station.crate !== '' ? { verb: 'interact', mark: null, word: null, item: station.crate } : null;
+        case 'counter':
+        case 'pass':
+            return handsFree ? null : counterPrompt(state, state.items[chef.held], state.items[here.holds[0]]);
+        case 'rack':
+            return handsFree ? null : rackPrompt(state, state.items[chef.held], here.count);
         default:
             return null;
     }
@@ -251,21 +269,44 @@ function bareStovePrompt(state: KitchenState, held: KitchenItem | undefined): St
 }
 
 /**
- * Food cooking straight on a stove. It comes off only onto a plate, so hands
- * free in a band say "bring a plate" rather than "take off"; burnt says
- * nothing (the smoke, as for a pan), and free hands then clear it.
+ * Food cooking straight on a stove. In a band, free hands lift it off as the
+ * cooked dish and a plate in hand plates it (#6134, the owner's "✓ E take
+ * off": every prompt names the key that does it). Burnt, free hands lift it
+ * as it is, for the bin; the smoke says the rest, so no mark. Cooking, it
+ * says so to free hands and to a plate waiting for it.
  */
 function griddlePrompt(state: KitchenState, food: KitchenItem, held: KitchenItem | undefined): StationPrompt | null {
     const stage = vesselStage(state, food);
-    if (stage === 'burnt') return null;
+    if (stage === 'burnt') return held ? null : { verb: 'interact', mark: null, word: 'take' };
     if (stage === 'done' || stage === 'warning') {
         const mark = stage === 'done' ? '✓' : '!';
         const timed = timedBand(state, food);
         const band = timed ? { band: timed } : {};
-        if (!held) return { verb: null, mark, word: 'bringPlate', ...band };
+        if (!held) return { verb: 'interact', mark, word: 'take', ...band };
         return held.kind === 'plate' ? { verb: 'interact', mark, word: 'plate', ...band } : null;
     }
-    return held ? null : { verb: null, mark: null, word: 'cooking' };
+    return !held || held.kind === 'plate' ? { verb: null, mark: null, word: 'cooking' } : null;
+}
+
+/**
+ * A counter or pass where a press would plate a dish lifted off the griddle
+ * (#6134): the dish in hand over a plate set down, or a plate in hand over
+ * the dish set down. The machine's own test (`plateFits` on today's menu),
+ * so the prompt shows only where the press works.
+ */
+function counterPrompt(state: KitchenState, held: KitchenItem, top: KitchenItem | undefined): StationPrompt | null {
+    if (!top) return null;
+    const plate = held.kind === 'mix' && top.kind === 'plate' ? top : held.kind === 'plate' && top.kind === 'mix' ? held : null;
+    if (!plate) return null;
+    const dish = plate === top ? held : top;
+    const keys = [...(plate.contents ?? []).map(id => componentKey(state, id)), componentKey(state, dish.id)];
+    return plateFits(cookMenu(state), keys) ? { verb: 'interact', mark: null, word: 'plate' } : null;
+}
+
+/** The plate rack with a lifted dish in hand (#6134): a press puts it on a fresh plate, while there is a clean one. */
+function rackPrompt(state: KitchenState, held: KitchenItem, plates: number): StationPrompt | null {
+    if (held.kind !== 'mix' || plates <= 0) return null;
+    return plateFits(cookMenu(state), [componentKey(state, held.id)]) ? { verb: 'interact', mark: null, word: 'plate' } : null;
 }
 
 /**

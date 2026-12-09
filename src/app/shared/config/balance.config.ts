@@ -2248,15 +2248,6 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
-    /**
-     * The dungeon HUD's quick item strip (doc 86 §4). A mouse wheel or a
-     * trackpad over it turns ONE page per gesture: a wheel event less than
-     * this long after the last one is the same gesture (a trackpad's
-     * inertia sends dozens), so it turns nothing and keeps the gesture open.
-     */
-    quickBarWheelGapMs: 180,
-    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
-    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story

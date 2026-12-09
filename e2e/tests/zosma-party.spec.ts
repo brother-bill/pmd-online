@@ -638,9 +638,10 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         const aId = await worldId(a);
         const bId = await worldId(b);
         // The step before left Tiny Woods by the debug exit, which parks the
-        // run, so A's square put up its expedition board; Later keeps it parked.
+        // run, so A's square put up its expedition board; its X (the board's
+        // one Close, #6130) keeps it parked.
         const board = a.page.locator('app-expedition-board-dialog');
-        await board.getByRole('button', { name: /^later$/i }).click();
+        await board.locator('[data-pmd-frame-close]').click();
         await expect(board).toBeHidden();
         await Promise.all([enterStadium(a.page), enterStadium(b.page)]);
         // On the floor together, as the world's `club` room has it, before

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { answerPmdApi } from '../../../../testing/pmd-api-testing';
@@ -30,19 +30,19 @@ const CARD_URL = '/api/pmd/players/me';
  * The real service over the real shared read (`PmdReadService`), answered by
  * HttpTestingController: what reaches the wire is what the account line asked.
  */
-function build(signedIn: boolean): { service: PlayerAliasService; http: HttpTestingController } {
+function build(signedIn: boolean): {
+    service: PlayerAliasService;
+    http: HttpTestingController;
+    user: WritableSignal<{ id: number } | null>;
+    auth: { accountVersion: number };
+} {
     TestBed.resetTestingModule();
-    const user = signal(signedIn ? { id: CARD.userId } : null);
+    const user = signal<{ id: number } | null>(signedIn ? { id: CARD.userId } : null);
+    const auth = { isSignedIn: () => user() !== null, user, accountVersion: 0, renewSession: async () => false };
     TestBed.configureTestingModule({
-        providers: [
-            PlayerAliasService,
-            {
-                provide: PmdAuthService,
-                useValue: { isSignedIn: () => user() !== null, user, accountVersion: 0, renewSession: async () => false },
-            },
-        ],
+        providers: [PlayerAliasService, { provide: PmdAuthService, useValue: auth }],
     });
-    return { service: TestBed.inject(PlayerAliasService), http: TestBed.inject(HttpTestingController) };
+    return { service: TestBed.inject(PlayerAliasService), http: TestBed.inject(HttpTestingController), user, auth };
 }
 
 describe('PlayerAliasService', () => {
@@ -104,5 +104,56 @@ describe('PlayerAliasService', () => {
         // Otherwise the next player to sign in on this device reads the
         // previous one's pseudonym above their own email.
         expect(service.alias()).toBeNull();
+    });
+
+    describe('the owner-granted Helper flag (MyPlayerCardSchema)', () => {
+        it('reads helper: true on my own card', async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: true } });
+            await loaded;
+            expect(service.helper()).toBe(true);
+        });
+
+        it('reads false for helper: false and for an api-time that sends no field', async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: false } });
+            await loaded;
+            expect(service.helper()).toBe(false);
+
+            const again = build(true);
+            const reloaded = again.service.load();
+            answerPmdApi(again.http, 'GET', CARD_URL, { body: CARD });
+            await reloaded;
+            expect(again.service.alias()).not.toBeNull();
+            expect(again.service.helper()).toBe(false);
+        });
+
+        it('never speaks for another account than the one signed in', async () => {
+            const { service, http, user } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, helper: true } });
+            await loaded;
+            expect(service.helper()).toBe(true);
+
+            user.set({ id: CARD.userId + 1 });
+            expect(service.helper()).toBe(false);
+        });
+
+        it('asks again for a new account rather than joining the read begun for the last one', async () => {
+            const { service, http, user, auth } = build(true);
+            const first = service.load();
+            user.set({ id: CARD.userId + 1 });
+            auth.accountVersion += 1;
+            const second = service.load();
+            expect(second).not.toBe(first);
+
+            const requests = http.match({ method: 'GET', url: CARD_URL });
+            expect(requests).toHaveLength(2);
+            for (const request of requests) request.flush({ ...CARD, userId: CARD.userId + 1, helper: true });
+            await Promise.all([first, second]);
+            expect(service.helper()).toBe(true);
+        });
     });
 });

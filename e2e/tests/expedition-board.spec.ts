@@ -5,8 +5,8 @@ import { enterDungeon, openGateMap } from '../helpers/boot';
 /**
  * Expedition board (doc 05 §4 extension): Rest parks a run; several runs
  * can wait at once (story + pit); the hub board lists them all with
- * resume/abandon/later; a resumed pit brings its level-5 copies back at
- * their parked floor.
+ * resume/abandon, and its frame X keeps them all parked; a resumed pit
+ * brings its level-5 copies back at their parked floor.
  */
 
 
@@ -55,14 +55,17 @@ test.describe('expedition board (multi-run parking)', () => {
         await waitForDungeonLive(page);
         await restToHub(page);
 
-        // The board opens on hub entry with the parked run — keep it parked.
+        // The board opens on hub entry with the parked run — keep it parked
+        // with the frame's X, the board's one Close (#6130: no Later button,
+        // and Escape, B and an outside click do nothing).
         // 60s, not 15s: currentScene() flips at scene START, but the board
         // only opens after the hub's CDN preload + create() finish — on a
         // slow-CDN CI runner that gap alone has blown a 15s expect.
         const board = page.locator('app-expedition-board-dialog');
         await expect(board).toBeVisible({ timeout: 60_000 });
         await expect(board.getByText(/tiny woods/i)).toBeVisible();
-        await board.getByRole('button', { name: /^later/i }).click();
+        await board.locator('[data-pmd-frame-close]').click();
+        await expect(board).toBeHidden();
 
         // Run 2: enter the pit, descend to floor 2, then Rest there too
         // (The Pit is a node on the gate's Map view. The node opens its row

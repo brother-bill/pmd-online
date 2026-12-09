@@ -137,6 +137,45 @@ describe('the coach reads the next step off the kitchen', () => {
         expect(coachStep(s, grid, 0)).toBe('serve');
     });
 
+    it('the steak taken off by hand (#6134): plate it at the rack or on a plate set down, then serve', () => {
+        const s = shift();
+        const grid = gridOf(s);
+        order(s, 'steak');
+        const steak = ing(s, 'steak');
+        holdOn(s, 8, 1, steak);
+        s.items[steak].progress = R.doneness['steak'].bandSeconds[1] * R.tickHz;
+        expect(coachStep(s, grid, 0)).toBe('band');
+        // Lifted off with free hands: the cooked dish in hand, the stove bare.
+        s.cells[grid.stationAt[at(8, 1)]].holds = [];
+        const dish = s.nextId++;
+        s.items[dish] = { id: dish, kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 };
+        s.chefs[0].held = dish;
+        expect(coachStep(s, grid, 0)).toBe('plateCooked');
+        // Onto a plate from the rack: a finished dish, so serve.
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [dish], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(coachStep(s, grid, 0)).toBe('serve');
+    });
+
+    it('the card follows the steak from the bands to the plate, each once', () => {
+        const s = shift();
+        const grid = gridOf(s);
+        const coach = new TutorialCoach();
+        order(s, 'steak');
+        const steak = ing(s, 'steak');
+        holdOn(s, 8, 1, steak);
+        s.items[steak].progress = R.doneness['steak'].bandSeconds[1] * R.tickHz;
+        expect(coach.update(s, grid, 0)).toBe('band');
+        s.cells[grid.stationAt[at(8, 1)]].holds = [];
+        const dish = s.nextId++;
+        s.items[dish] = { id: dish, kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 };
+        s.chefs[0].held = dish;
+        expect(coach.update(s, grid, 0)).toBe('plateCooked');
+        coach.dismiss();
+        expect(coach.update(s, grid, 0)).toBeNull();
+    });
+
     it('a raw Sitrus goes to the board first — the pan will not take it', () => {
         const s = shift(OLD_MENU);
         s.chefs[0].held = ing(s, 'sitrus_berry');

@@ -5,6 +5,7 @@ import type { DeckRect, StoryInsets, TouchDeckControls } from './touch-deck-band
 import {
     DOCK_ROOM_VAR,
     END_BAND_VAR,
+    START_ROOM_VAR,
     STORY_INSET_VARS,
     TOUCH_DECK_BAND,
     dockRoom,
@@ -230,6 +231,59 @@ describe('publishDockRoom', () => {
         expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('372px');
         publishDockRoom(root, null);
         expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('');
+    });
+});
+
+/**
+ * Owner 2026-12-09: on a phone on its side the floor's log docks in the
+ * dock's START lane, top-left between the party column and HP / Belly
+ * (hud-dock.component.ts), instead of top-right over the minimap. Its room is
+ * `dockRoom` under the lane, whose first control is L or the stick, not R.
+ * The lanes are the client rects a Chromium phone emulation measured on
+ * Frosty Forest's first floor (2026-12-09), with the decks above (844x390)
+ * and here (740x360).
+ */
+describe('the start lane\'s room, sideways on a floor', () => {
+    const deck740: Measured = {
+        viewport: [740, 360],
+        L: [24, 164, 96, 208], report: [276, 308, 320, 352], start: [328, 308, 412, 352], R: [644, 126, 716, 170],
+        stick: [24, 226, 134, 336], faces: [568, 188, 716, 336], dock: [72, 12, 236, 67],
+    };
+
+    it('stops above L, which stands under the lane, not above R across the screen', () => {
+        const m = MEASURED['844x390'];
+        const lane = rect([72, 12, 288, 67]);
+        expect(dockRoom(deckOf(m), lane)).toBeCloseTo(194 - 8 - 12, 5);
+        expect(dockRoom(deckOf(deck740), rect(deck740.dock))).toBeCloseTo(164 - 8 - 12, 5);
+    });
+
+    it('gives a log that fills it a gap clear of every control', () => {
+        for (const [size, m, lane] of [
+            ['844x390', MEASURED['844x390'], rect([72, 12, 288, 67])],
+            ['740x360', deck740, rect(deck740.dock)],
+        ] as const) {
+            const room = dockRoom(deckOf(m), lane)!;
+            const log = { ...lane, bottom: lane.top + room + TOUCH_DECK_BAND.gap - 0.5 };
+            for (const [name, control] of controlsOf(m)) {
+                expect(intersects(log, control), `${size}: the log on ${name}`).toBe(false);
+            }
+        }
+    });
+
+    it('is null for a lane past the stick and L (the party panel open), which then keeps its own cap', () => {
+        expect(dockRoom(deckOf(MEASURED['844x390']), rect([140, 34, 289, 89]))).toBeNull();
+    });
+
+    it('is published under its own name, beside the end row\'s', () => {
+        const root = document.documentElement;
+        publishDockRoom(root, 136.6);
+        publishDockRoom(root, 174.4, START_ROOM_VAR);
+        expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('136px');
+        expect(root.style.getPropertyValue(START_ROOM_VAR)).toBe('174px');
+        publishDockRoom(root, null, START_ROOM_VAR);
+        expect(root.style.getPropertyValue(START_ROOM_VAR)).toBe('');
+        expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('136px');
+        publishDockRoom(root, null);
     });
 });
 

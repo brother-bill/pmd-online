@@ -8402,7 +8402,6 @@
                 "fetch": "coger {{item}}",
                 "cook": "cocinar",
                 "emptyStove": "fogón: trae comida",
-                "bringPlate": "trae un plato",
                 "needsStove": "necesita un fogón libre"
             },
             "lobby": {
@@ -8695,13 +8694,14 @@
                     "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
                     "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
                     "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla, la sartén o el fogón listo para recoger la comida. Luego llévala a la mesa.",
+                    "plateCooked": "¡Fuera del fuego! Ahora emplátalo: pulsa {{interact}} en el escurridor de platos, o sobre un plato que esté en una encimera.",
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
                     "hintTouch": "Un toque para ocultar",
-                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre el fogón cuando coincida con el ticket.",
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Cuando coincida con el ticket, pulsa {{interact}} sobre el fogón para retirarlo, o para emplatarlo ahí mismo si llevas un plato en la mano.",
                     "stove": "¡Esto va directo al fogón! Llévalo a un fogón libre y pulsa {{interact}} para ponerlo."
                 }
             },
@@ -8819,7 +8819,8 @@
                 "records": "Récords",
                 "settings": "Ajustes",
                 "lookAround": "Echar un vistazo",
-                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!"
+                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
+                "juiceBar": "Bar de zumos"
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9118,6 +9119,59 @@
                 "onlyHeadChef": "Solo el jefe de cocina puede cambiar la canción.",
                 "nowPlaying": "Suena para todos: {{title}}",
                 "close": "Cerrar"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Bar de zumos",
+                    "member": "¿Quién se toma el zumo de {{item}}?"
+                },
+                "items": "Objetos que Spinda puede licuar",
+                "hint": {
+                    "items": "Spinda convierte en zumo las vitaminas y las semillas que suben el nivel o los PS. Elige una de tu bolsa o del almacén.",
+                    "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
+                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo."
+                },
+                "empty": "No hay nada que licuar. Las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "en tu bolsa",
+                    "storage": "en el almacén",
+                    "storageLocked": "bloqueado en el almacén"
+                },
+                "effect": {
+                    "stat": "sube {{stat}} en {{amount}}",
+                    "level": "sube el nivel en {{delta}}"
+                },
+                "left": "Quedan {{count}} {{source}}",
+                "noRoster": "Aún no hay Pokémon en tu equipo.",
+                "level": "Nv. {{level}}",
+                "you": "(tú)",
+                "party": "(grupo)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} hasta ahora",
+                    "level": "Nv. {{level}} → {{after}}",
+                    "levelMax": "ya está en Nv. {{max}}",
+                    "unusable": "no puede tomarlo"
+                },
+                "other": "Otros objetos",
+                "done": {
+                    "drank": "{{name}} se tomó el zumo de {{item}}.",
+                    "drankMany": "{{name}} se tomó {{count}} zumos de {{item}}.",
+                    "stat": "¡{{stat}} subió {{amount}}!",
+                    "level": "¡Su nivel subió de {{before}} a {{after}}!",
+                    "learned": "¡{{name}} aprendió {{move}}!",
+                    "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+                    "kept": "{{name}} no aprendió {{move}}."
+                },
+                "lastOne": "Era el último {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda no puede licuar {{item}}.",
+                    "noMember": "Ese Pokémon ya no está en tu equipo.",
+                    "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
+                    "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
+                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                }
             }
         },
         "rescue_code": {
@@ -15959,7 +16013,6 @@
             "resume": "Continuar",
             "give-up": "Rendirse",
             "abandon": "Abandonar",
-            "later": "Más tarde",
             "already-rescued": "¡Te rescataron! Elige Aceptar y volver para seguir.",
             "held": "Lo que llevas en {{name}}",
             "held-item": "{{name}} ×{{count}}",
@@ -18139,7 +18192,15 @@
                 "use": "Usar",
                 "give": "Dar",
                 "sell": "Vender",
-                "stairs": "Escaleras"
+                "stairs": "Escaleras",
+                "quick": "Ranura rápida…",
+                "quick_title": "Ranura rápida: {{item}}",
+                "quick_row": "Ranura {{slot}}: {{item}}",
+                "quick_row_empty": "Ranura {{slot}}: vacía",
+                "quick_remove": "Quitar de la ranura {{slot}}",
+                "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
+                "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
+                "quick_choose": "Elegir para la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18189,13 +18250,13 @@
                 "bag_empty": "La bolsa está vacía",
                 "bag_empty_aria": "Bolsa, vacía",
                 "menu": "Menú",
-                "slot_aria": "{{item}}, {{count}}, {{key}}",
-                "aria_paged": "Objetos rápidos, página {{page}} de {{total}}",
-                "page": "{{page}}/{{total}}",
-                "page_aria": "Objetos, página {{page}} de {{total}}",
-                "prev": "Objetos anteriores",
-                "next": "Objetos siguientes",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "slot_count": "{{item}}, {{count}}",
+                "slot_stuck": "{{item}}, {{marker}}",
+                "slot_none_left": "{{item}}, no queda ninguno",
+                "slot_empty": "Ranura rápida {{slot}}, vacía",
+                "slot_key": "{{label}}, {{key}}",
+                "slot_choose": "{{label}}. Elige un objeto",
+                "none_left": "No te queda: {{item}}."
             },
             "leader": {
                 "aria": "{{name}}, tú"
