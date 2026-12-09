@@ -8162,6 +8162,17 @@
                     "monsterHouseSkipped": "Ninguna por ahora (ajustada al {{percent}}%)"
                 },
                 "listSeparator": "; "
+            },
+            "search": {
+                "label": "Buscar en la wiki",
+                "placeholder": "Un tema, un movimiento, un objeto…",
+                "results": "Resultados de la búsqueda",
+                "status": {
+                    "none": "Nada en la wiki coincide con «{{query}}».",
+                    "one": "1 tema coincide.",
+                    "many": "{{count}} temas coinciden.",
+                    "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
+                }
             }
         },
         "restaurant": {
