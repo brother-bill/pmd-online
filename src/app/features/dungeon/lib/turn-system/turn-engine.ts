@@ -5865,6 +5865,21 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.experienceYieldLevel = level;
     }
+
+    /**
+     * The share of EoS's award this floor's kills pay
+     * (`dungeonExpLadderScale` of the run's dungeon, through
+     * `DungeonRunService.expLadderScale`). Unset is the main quest's,
+     * `BALANCE.eosExpLadderScale`.
+     */
+    private experienceLadderScale?: number;
+
+    setExperienceLadderScale(scale: number | undefined): void {
+        if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) {
+            throw new Error('Experience ladder scale must be a positive number');
+        }
+        this.experienceLadderScale = scale;
+    }
     /** No-belly mode (the Marowak Dojo). Off by default. */
     private bellyDisabled = false;
 
@@ -9133,6 +9148,7 @@ export class TurnEngine implements TurnEngineContext {
                 defeated.speciesName,
                 this.experienceYieldLevel ?? defeated.level,
                 member.stats.xp ?? xpForLevel(member.stats.level),
+                this.experienceLadderScale,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.

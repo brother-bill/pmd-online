@@ -30,8 +30,9 @@
  * - Floor loot is `getFloorItemDensity(dl)` draws a floor, each a Poké pile
  *   at `BALANCE.moneyPileChance`, else one draw of `FLOOR_LOOT_POOL`; only
  *   healing berries and seeds are kept, the rest changes no fight here.
- * - XP is the engine's payout: EoS's award, the whole of it to every
- *   standing member, leaders and partners alike. A level-up rebuilds
+ * - XP is the engine's payout: EoS's award at the dungeon's share
+ *   (`dungeonExpLadderScale`), the whole of it to every standing member,
+ *   leaders and partners alike. A level-up rebuilds
  *   the stats at the new level and relearns the level's default moveset.
  *
  * It estimates, it does not replay: no corridors, traps, belly, statuses
@@ -44,6 +45,7 @@ import {
     dungeonBossLevel,
     clampSpawnLevel,
     dungeonEnemyLevel,
+    dungeonExpLadderScale,
     dungeonLevel,
     getDungeonById,
     type DungeonDef,
@@ -546,7 +548,7 @@ export class OpeningRunSim {
             for (const member of [team.leader, team.partner]) {
                 if (!member || member.stats.hp <= 0) continue;
                 // EoS's rule, as the engine pays it: every member the whole award.
-                this.gainXp(member, xpYield(defeated.speciesName, defeated.stats.level, member.stats.xp ?? xpForLevel(member.stats.level)));
+                this.gainXp(member, xpYield(defeated.speciesName, defeated.stats.level, member.stats.xp ?? xpForLevel(member.stats.level), dungeonExpLadderScale(this.def)));
             }
         }
     }
