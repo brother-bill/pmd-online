@@ -3836,6 +3836,17 @@ export const BALANCE = {
          */
         timeLimitMs: 30_000,
         /**
+         * Phaser's game loop counts as stopped once `game.loop.frame` has not
+         * moved for this long while the tab is visible and the loop is not
+         * parked (`game-loop-watch.ts`): a throw inside Phaser's frame step
+         * ends its requestAnimationFrame chain for good, and the curtain then
+         * offers Reload. Far above any frame a busy page draws, and a main
+         * thread blocked that long delays the watch's own ticks too.
+         */
+        loopStoppedAfterMs: 5_000,
+        /** How often the loop watch reads the frame count. */
+        loopCheckEveryMs: 1_000,
+        /**
          * The request bound on every file a scene's preload queues
          * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no
          * bound at all, and the file's own value wins over the loader's

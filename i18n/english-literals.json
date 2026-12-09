@@ -754,6 +754,10 @@
             "count": 3,
             "reason": "internal 3: ObjectConfig.name: internal name, used only to build the animation key"
         },
+        "src/app/shell/phaser-game/game-loop-watch.ts": {
+            "count": 1,
+            "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
+        },
         "src/app/shell/phaser-game/webgl-framebuffer-guard.ts": {
             "count": 3,
             "reason": "internal 3: captureDegradation report message (Sentry), never rendered"
