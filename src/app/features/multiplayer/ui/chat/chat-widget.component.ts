@@ -75,6 +75,7 @@ import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
+import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -1658,7 +1659,11 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             /* Resting only: composing keeps the base caps (48dvh, and the
-               on-screen keyboard's whole height), which are never lower. */
+               on-screen keyboard's whole height), which are never lower.
+               On a desktop the open composer may outgrow them: the widget
+               writes an inline max-height, the larger of these caps and the
+               free height in its column clear of the HUD
+               (chat-composer-height.ts, #6128). */
             .chat-panel.dock-start.resting {
                 max-height: var(--chat-dock-h);
             }
@@ -1797,6 +1802,8 @@ export class ChatWidgetComponent {
         this.chat.emoteWheelOpen() || this.hubMenu.open(),
     );
     private toggleHeld = false;
+    /** The desktop composer's height off the HUD (`chat-composer-height.ts`). */
+    private readonly composerSizer = new ComposerHeightSizer(BALANCE.chatComposerObstacleGapPx);
 
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
@@ -2255,6 +2262,22 @@ export class ChatWidgetComponent {
             this.logShown = box;
         });
 
+        // The desktop composer's height (#6128 item 3, chat-composer-height.ts):
+        // composing in the dock's corner it takes the larger of the base caps
+        // and the free height in its own column, clear of the marked HUD.
+        // Resting, folded and idle panels, and every touch layout, keep the
+        // stylesheet's rules. Re-run on the keyboard, a floor starting or
+        // ending and the scene changing; the sizer watches resizes itself.
+        afterRenderEffect(() => {
+            const panel = this.panelBox()?.nativeElement ?? null;
+            const corner = this.logPlacement() === 'corner';
+            const state: ComposerState = !corner ? 'off' : this.chat.panelOpen() ? 'composing' : 'resting';
+            this.keyboardOpen();
+            this.store.dungeonActive();
+            this.sceneKey();
+            untracked(() => this.composerSizer.track(panel, state));
+        });
+
         // Track arrivals only: opening history must not re-announce old lines.
         effect(() => {
             const entries = this.chat.entries();
@@ -2318,6 +2341,7 @@ export class ChatWidgetComponent {
         document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
 
         this.destroyRef.onDestroy(() => {
+            this.composerSizer.destroy();
             document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
