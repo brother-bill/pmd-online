@@ -37,6 +37,7 @@ class FakeSession {
     readonly shareCode = signal<string | null>(null);
     readonly isActive = signal(false);
     readonly unavailable = signal(false);
+    readonly noWebRtc = signal(false);
     readonly peers = signal<unknown[]>([]);
     readonly refusedFull = signal<string | null>(null);
     readonly maxPlayers = 8;
@@ -177,6 +178,27 @@ describe('PartyDialogComponent — no device clock notice', () => {
         ui.fixture.detectChanges();
         expect(ui.root.querySelector('.device-clock-notice')).toBeNull();
         expect(ui.root.textContent).not.toContain('min behind');
+    });
+});
+
+/** A join refused for want of WebRTC says so, not "right now" (PMD-ONLINE-AF). */
+describe('PartyDialogComponent — multiplayer unavailable', () => {
+    it('says "right now" when the signaling network was out', async () => {
+        const ui = await setup();
+        ui.session.unavailable.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.notice')?.textContent?.trim())
+            .toBe('Multiplayer is unavailable right now. The game is fully playable solo.');
+    });
+
+    it('names the browser when it has no WebRTC', async () => {
+        const ui = await setup();
+        ui.session.unavailable.set(true);
+        ui.session.noWebRtc.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.notice')?.textContent?.trim()).toBe(
+            'Multiplayer is unavailable in this browser, because WebRTC is turned off in it. The game is fully playable solo.',
+        );
     });
 });
 

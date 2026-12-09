@@ -5843,6 +5843,7 @@
                 "tabs-aria": "Secciones de Jugar juntos",
                 "title": "Jugar juntos",
                 "unavailable": "El multijugador no está disponible ahora mismo. El juego se puede jugar entero en solitario.",
+                "no-webrtc": "El multijugador no está disponible en este navegador, porque tiene WebRTC desactivado. El juego se puede jugar entero en solitario.",
                 "waiting-teammates": "Esperando a los compañeros…",
                 "you": "Tú"
             },
@@ -17464,6 +17465,7 @@
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
                 "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
+                "forme-changed": "¡{{name}} cambió a su {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",

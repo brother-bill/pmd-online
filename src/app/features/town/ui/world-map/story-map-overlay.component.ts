@@ -32,6 +32,7 @@ import {
 } from '../../lib/story-map/story-map';
 import { StoryMapService } from '../../services/story-map.service';
 import { WorldMapArtService } from '../../services/world-map-art.service';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
  * How much of the design box the map's sheet may take. The parchment sits at
@@ -671,7 +672,7 @@ export class StoryMapOverlayComponent {
     }
 
     private list(names: readonly string[]): string {
-        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || 'en';
+        const lang = documentLocale(this.host.nativeElement.ownerDocument);
         try {
             return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(names);
         } catch {

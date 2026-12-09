@@ -23,6 +23,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     heldItemSticky?: boolean;
     /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
     megaForme?: string;
+    /** The forme Relic Song switched the leader into (`DungeonEntity.formeSpecies`). */
+    formeSpecies?: string;
     /** The leader's nickname (`DungeonEntity.nickname`), from its roster entry. */
     nickname?: string;
     /** Status badges / stat arrows above the leader (doc 30 §3.1, A2). */
