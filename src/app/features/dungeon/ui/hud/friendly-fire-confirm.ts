@@ -6,7 +6,9 @@ import type { DialogService } from '../../../../core/services/dialog/dialog.serv
  *
  * Room-wide `target: 'all'` moves hitting teammates is canon PMD (doc 07
  * §3.5) and deliberately kept — so this asks rather than blocks, and only
- * when a teammate is actually standing in the blast right now.
+ * when a teammate is actually standing in the blast right now. WHETHER it
+ * asks (once a run, or never with the setting off) is
+ * `FriendlyFireGuardService`'s; the note under the question says so.
  */
 export function confirmFriendlyFire(
     dialog: DialogService,
@@ -22,6 +24,7 @@ export function confirmFriendlyFire(
             alliesInBlast === 1 ? 'dungeon.hud.friendlyFire.body_one' : 'dungeon.hud.friendlyFire.body_many',
             params,
         ),
+        note: t('dungeon.hud.friendlyFire.once'),
         confirmLabel: t('dungeon.hud.friendlyFire.confirm'),
         cancelLabel: t('story.controls.cancel'),
         defaultTo: 'cancel',

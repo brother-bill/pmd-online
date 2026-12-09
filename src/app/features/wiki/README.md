@@ -161,6 +161,22 @@ The register has no request a player makes: "How to register, step by step"
 is how a Pokémon comes to be filed, and `wiki.content.spec.ts` holds the
 Minecraft rule to `minecraftSendBlock`.
 
+## The café and the pond
+
+The `cafe` section's dish table walks `RECIPES`
+(`shared/config/cafe/recipes.config.ts`) through the kitchen's own
+`dishStations`, `dishVessels` and `dishSteps`
+(`features/restaurant/lib/kitchen/kitchen-recipes.ts`), with the doneness
+times from `BALANCE.restaurant.doneness`, and the lobby settings table is
+`BALANCE.restaurant.assist`, labeled as the lobby labels it. The `fishing`
+section's rod table prints the catch band the reel really plays
+(`reelZoneSize` over `reelParamsFor`, `features/fishing/lib/reel-sim.ts`),
+its bite odds are the roll's tier weights, and the junk and prize tables are
+`FISHING_JUNK` and `FISHING_PRIZES`. Dish, rod and junk names are named
+constants held to en.json, and each rod's unlock line is held to
+`rodUnlocked`. The pond is Whiscash Pond everywhere on the page, the game's
+own name for it.
+
 ## Claims that only a real strike can check
 
 The Abilities page's "When boosts stack" says two things the calculator's

@@ -14,6 +14,12 @@ export interface PlayerAlias {
     avatar: string;
 }
 
+/** One `GET /pmd/players/me` in flight, for one account. */
+interface CardRead {
+    account: string;
+    promise: Promise<PlayerAlias | null>;
+}
+
 /**
  * The signed-in player's OWN pseudonym (owner, 2026-09-22).
  *
@@ -31,6 +37,11 @@ export interface PlayerAlias {
  *
  * Signed out there is nothing to ask for and `alias()` stays null; the dialog
  * shows the sign-in button in that state anyway.
+ *
+ * The same answer says whether the owner granted this account Helper
+ * (`MyPlayerCardSchema`'s `helper`, owner 2026-12-08), which only the player
+ * themselves is told. `HelperBadgeService` reads it as `helper()` and asks
+ * for the card whenever an account session is ready or starts.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerAliasService {
@@ -40,7 +51,8 @@ export class PlayerAliasService {
     private readonly http = inject(HttpClient);
 
     private readonly _card = signal<MyPlayerCard | null>(null);
-    private inFlight: Promise<PlayerAlias | null> | null = null;
+    /** The read in flight, and whose account it asks for (`accountKey`). */
+    private inFlight: CardRead | null = null;
 
     /** The player's pseudonym, once fetched. Null until then. */
     readonly alias = computed<PlayerAlias | null>(() => {
@@ -49,13 +61,27 @@ export class PlayerAliasService {
     });
 
     /**
-     * The badges on my own card (#6137): the card's `badges`, with my Helper
-     * flag (`MyPlayerCard.helper`) merged in, so Helper shows once. None
-     * until the card is fetched, and none from an api-time without badges.
+     * True only when the latest card says the owner granted this account
+     * Helper, and that card is the signed-in account's own (a card fetched
+     * for the previous account never speaks for the next). A card from an
+     * api-time that predates the field, no card, or a card for someone else
+     * reads false.
+     */
+    readonly helper = computed(() => {
+        const card = this._card();
+        return card !== null && card.helper === true && card.userId === this.auth.user()?.id;
+    });
+
+    /**
+     * The badges on my own card (#6137): the card's `badges`, with `helper()`
+     * merged in, so Helper shows once. Under the same rule as `helper()`: a
+     * card for another account (the previous one) shows none. None until the
+     * card is fetched, and none from an api-time without badges.
      */
     readonly badges = computed<readonly PlayerBadgeView[]>(() => {
         const card = this._card();
-        return card ? playerBadgesOf(cardBadges(card), card.helper === true) : [];
+        if (card === null || card.userId !== this.auth.user()?.id) return [];
+        return playerBadgesOf(cardBadges(card), this.helper());
     });
 
     /**
@@ -65,15 +91,25 @@ export class PlayerAliasService {
      */
     load(): Promise<PlayerAlias | null> {
         if (!this.auth.isSignedIn()) return Promise.resolve(null);
-        this.inFlight ??= this.fetch().finally(() => {
-            this.inFlight = null;
-        });
-        return this.inFlight;
+        // Shared between concurrent callers of ONE account: a read begun for
+        // the previous account answers nothing for this one (`PmdReadService`
+        // drops it), so a switch asks again rather than waiting on it.
+        const account = this.accountKey();
+        if (this.inFlight?.account === account) return this.inFlight.promise;
+        const flight: CardRead = {
+            account,
+            promise: this.fetch().finally(() => {
+                if (this.inFlight === flight) this.inFlight = null;
+            }),
+        };
+        this.inFlight = flight;
+        return flight.promise;
     }
 
-    /** `load()`, unless this session's card is already here. */
+    /** `load()`, unless the signed-in account's card is already here. */
     loadOnce(): Promise<PlayerAlias | null> {
-        return this._card() ? Promise.resolve(this.alias()) : this.load();
+        const card = this._card();
+        return card && card.userId === this.auth.user()?.id ? Promise.resolve(this.alias()) : this.load();
     }
 
     /** Drop the cached card — the next `load()` asks again (sign-out/in). */
@@ -91,7 +127,13 @@ export class PlayerAliasService {
                 return parsed.success ? parsed.data : null;
             },
         );
+        // A failed read (offline, a refusal, a malformed body) keeps the last
+        // answer: it never clears the name, and never turns Helper on.
         if (data) this._card.set(data);
         return this.alias();
+    }
+
+    private accountKey(): string {
+        return `${this.auth.accountVersion}:${this.auth.user()?.id ?? ''}`;
     }
 }

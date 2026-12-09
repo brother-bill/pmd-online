@@ -245,6 +245,52 @@ describe('SaveConflictDialogComponent', () => {
         });
     });
 
+    describe("api-time refused a new game over a save with progress (409 save.freshOverProgress)", () => {
+        const pack = EN_PACK as unknown as { save_recovery: { conflict: Record<string, string> & { fresh: Record<string, string> } } };
+        const lines = pack.save_recovery.conflict;
+        const conflict = {
+            server: blob({ teamName: 'Team Mature', party: 2, benched: 31, cleared: ['tiny-woods'] }),
+            local: blob({ teamName: 'Team Fresh', party: 2 }),
+            freshOverProgress: true,
+        };
+
+        it('offers the cloud save only: keeping the new game would be refused again', async () => {
+            const { el, close } = await render({ ...conflict, deviceKept: true });
+            const buttons = [...el.querySelectorAll('button')];
+
+            expect(buttons).toHaveLength(1);
+            expect(buttons[0].textContent).toContain(lines['use_cloud']);
+            expect(el.textContent).not.toContain(lines['keep_device']);
+            buttons[0].click();
+            expect(close).toHaveBeenCalledWith('server');
+        });
+
+        it('says why, where the new game went, and how to start over on purpose', async () => {
+            const { el } = await render({ ...conflict, deviceKept: true });
+            const text = el.textContent ?? '';
+
+            // Still both saves side by side, so the player sees what they keep.
+            expect(text).toContain('Team Mature');
+            expect(text).toContain('Team Fresh');
+            expect(text).toContain(lines.fresh['body']);
+            expect(text).not.toContain(lines['body']);
+            expect(text).toContain(lines.fresh['kept_device']);
+            expect(lines.fresh['kept_device']).toContain('Download set-aside save');
+            expect(text).toContain(lines.fresh['start_over']);
+            expect(lines.fresh['start_over']).toContain('Reset this save');
+            // No fork happens, so nothing is promised about the server's history.
+            expect(text).not.toContain(lines['kept_cloud']);
+        });
+
+        it('says the new game is replaced when it could not be put aside', async () => {
+            const { el } = await render({ ...conflict, deviceKept: false });
+            const text = el.textContent ?? '';
+
+            expect(text).toContain(lines.fresh['not_kept_device']);
+            expect(text).not.toContain(lines.fresh['kept_device']);
+        });
+    });
+
     it('dates the device save on the server clock when SyncService corrected it (a 47-minute-slow device)', async () => {
         // The profile was stamped by the device's own clock, 47 minutes slow;
         // `localPlayedAt` is that stamp on the server's clock, as the cloud

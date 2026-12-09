@@ -293,8 +293,8 @@ manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
   message names an `itemKey`, never a bag index (`useItem`, `throwItem`,
   `dropItem`, `itemClaimed` and the rest in `multiplayer/lib/protocol.ts`),
   and a peer's bag is never sent. The run bag is reordered in one store
-  write (`DungeonTurnStore.sortInventory`). The quick slots are rebuilt
-  from the bag by item (`quickItemSlots`), so they follow the items.
+  write (`DungeonTurnStore.sortInventory`). The quick slots name items,
+  never stacks (`resolveQuickSlots`, #6105), so they follow the items.
 - **What persists:** in a dungeon the order is the run bag's, and the
   quicksave keeps stack order (`RunResume.inventory`), so it survives a
   floor change, a Rest and a reload from the last floor boundary. The

@@ -142,7 +142,10 @@ export class SaveDatabaseOpenError extends Error {
          */
         readonly storageDeleted = false,
     ) {
-        super(`Save database failed to open: ${code}${collection ? ` in ${collection}` : ''} — ${detail}`);
+        // `cause`, so the tracker sends the browser's or Dexie's error, with
+        // its own stack, beside this one: without it PMD-ONLINE-4N arrived as
+        // a code and the stack of the catch.
+        super(`Save database failed to open: ${code}${collection ? ` in ${collection}` : ''} — ${detail}`, source === undefined ? undefined : { cause: source });
         this.name = 'SaveDatabaseOpenError';
     }
 }

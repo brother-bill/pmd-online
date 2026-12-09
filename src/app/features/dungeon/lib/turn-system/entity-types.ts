@@ -728,6 +728,15 @@ export interface TurnEngineContext {
      * step from the next): a warp or a knockback starts it over.
      */
     leaderRoute?(): readonly GridPosition[];
+    /**
+     * The teammate a shared mission escort follows on a co-op floor, in
+     * place of the leader (`getEntitiesById('player')`). Only the floor
+     * host answers it, and only for an `escort-` body in round mode while a
+     * teammate's mirror stands on the floor: it is the host's own leader or
+     * a peer's mirror (`EscortFollowTargets`). Undefined everywhere else,
+     * so a solo partner or escort follows the leader exactly as before.
+     */
+    followTargetFor?(entity: DungeonEntity): DungeonEntity | undefined;
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */

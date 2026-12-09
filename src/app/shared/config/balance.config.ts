@@ -2248,15 +2248,6 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
-    /**
-     * The dungeon HUD's quick item strip (doc 86 §4). A mouse wheel or a
-     * trackpad over it turns ONE page per gesture: a wheel event less than
-     * this long after the last one is the same gesture (a trackpad's
-     * inertia sends dozens), so it turns nothing and keeps the gesture open.
-     */
-    quickBarWheelGapMs: 180,
-    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
-    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -8496,25 +8487,6 @@ export const SAVE_SYNC = {
      * and a restore that lands later reloads into the restored save.
      */
     playWaitMs: 8_000,
-    /**
-     * What a save that has made no real progress can hold (`hasRealProgress`,
-     * `core/services/sync/save-progress.ts`): a new game played through the
-     * tutorial, or with it skipped. Above any of these, a save has progress
-     * that a fresh one must never silently replace (Discord report, user 842,
-     * 2026-12-04: a guest game PUT over 33 Pokémon and 3,471 Poké banked).
-     *
-     * - `rosterMax`: the quiz starter and the partner.
-     * - `pokeMax`: Poké on hand plus banked. The tutorial's thanks reward
-     *   (`BALANCE.tutorialRewardMoney`, 300) and what its floor can drop,
-     *   with room to spare: too low only asks a question (or restores a cloud
-     *   save with this one put aside), too high could let a fresh save win.
-     * - `rankPointsMax`: the tutorial's thanks reward (`BALANCE.tutorialRewardRp`).
-     */
-    freshSave: {
-        rosterMax: 2,
-        pokeMax: 1_000,
-        rankPointsMax: 20,
-    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
