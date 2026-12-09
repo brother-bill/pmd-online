@@ -15,6 +15,8 @@ import {
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
     DUNGEON_ACTIONS,
+    DUNGEON_MENU_ACTIONS,
+    GLOBAL_ACTIONS,
     findBindingConflict,
 } from '../../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
@@ -277,6 +279,8 @@ describe('ControlsDialogComponent', () => {
                 "Move between the HUD's panels",
                 'Talk to who the prompt names',
                 'Walk to a spot on the map',
+                // The ground menu's bag key (#6105), listed by itself after the HUD's keys.
+                'Open the bag',
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
             // (The section's first line is its pointer intro, #4540.)
@@ -292,17 +296,50 @@ describe('ControlsDialogComponent', () => {
             const focus = h.row("Move between the HUD's panels").textContent ?? '';
             expect(focus).toContain('Keyboard: F6');
             expect(focus).toContain('Controller: Right stick press (R3)');
+            expect(h.row('Open the bag').textContent).toContain('Keyboard: I');
+            expect(h.row('Open the bag').textContent).toContain('Controller: none');
             expect(h.change('Use move 1').getAttribute('aria-label')).toBe('Change Use move 1');
         });
 
         it('ships with no route shared inside the dungeon, Sprint and the report shortcut included', () => {
-            for (const action of DUNGEON_ACTIONS) {
+            for (const action of [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS]) {
                 const { keys, buttons } = DEFAULT_INPUT_BINDINGS[action];
                 for (const key of keys) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key }), `${action} ${key}`).toBeNull();
                 for (const button of buttons) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button }), `${action} ${button}`).toBeNull();
             }
             // Doc 69 proposed View (SELECT) for the map; SELECT is chat and the report shortcut there.
             expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.DUNGEON_MINIMAP].buttons).not.toContain(LibGamepadButton.SELECT);
+        });
+
+        it("takes I for the bag, free beside the HUD's keys, the walk and the global shortcuts (#6105)", () => {
+            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.DUNGEON_BAG]).toEqual({ keys: ['i'], buttons: [] });
+            // The ground menu reads it, not the overlay's matcher.
+            expect(DUNGEON_ACTIONS).not.toContain(INPUT_ACTIONS.DUNGEON_BAG);
+            const dungeon = INPUT_ACTION_GROUPS.find(group => group.id === 'dungeon')!;
+            expect(dungeon.actions).toContain(INPUT_ACTIONS.DUNGEON_BAG);
+            for (const action of [...dungeon.actions, ...GLOBAL_ACTIONS]) {
+                if (action === INPUT_ACTIONS.DUNGEON_BAG) continue;
+                expect(DEFAULT_INPUT_BINDINGS[action].keys, action).not.toContain('i');
+            }
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_BAG, { key: 'i' })).toBeNull();
+            // Live on the ground menu's Items page, so Sort's key is refused in its name.
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_BAG, { key: 's' })).toEqual({
+                action: INPUT_ACTIONS.BAG_SORT,
+                group: 'bag',
+            });
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_BAG, { key: 'm' })).toEqual({
+                action: INPUT_ACTIONS.DUNGEON_MINIMAP,
+                group: 'dungeon',
+            });
+        });
+
+        it('names the bag key in a note under The bag, whose rows are set under In a dungeon', () => {
+            h = render();
+            const bag = h.el.querySelector('section[data-group="bag"]')!;
+            const rows = [...bag.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+            expect(rows).not.toContain('Open the bag');
+            const hints = [...bag.querySelectorAll(':scope > .hint')].map(p => p.textContent?.trim());
+            expect(hints).toContain('Also uses Open the bag, set below.');
         });
 
         it('refuses a dungeon key that another dungeon action holds, and says which', () => {

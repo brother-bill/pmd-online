@@ -452,13 +452,34 @@ function pressReady(state: TradeState, now: number): TradeStep {
  * Their Ready counts only on the CURRENT terms hash. One on an older hash
  * is a message that crossed an offer change, and the change already cleared
  * it on their side.
+ *
+ * A Ready carrying MY reply key is from this same install (`isSameInstall`),
+ * and calls the trade off before anything moves.
  */
 function theirReady(state: TradeState, h: number, rk: string, now: number): TradeStep {
     const neg = state.neg;
-    if (state.phase !== 'open' || neg === null || h !== currentTermsHash(state)) return step(state);
+    if (state.phase !== 'open' || neg === null) return step(state);
+    if (isSameInstall(state, rk)) {
+        return step(phase(state, 'cancelled', now), send('peer', { k: 'cancel', id: state.id }));
+    }
+    if (h !== currentTermsHash(state)) return step(state);
     if (neg.theirReady === h && neg.theirKey === rk) return step(state);
     const next = announce({ ...state, neg: { ...neg, theirReady: h, theirKey: rk } }, { c: 'theirReady' });
     return state.role === 'requester' && neg.myReady === h ? escrow(next, now) : step(next);
+}
+
+/**
+ * Whether the counterparty's reply key is my own. Both keys are
+ * `deriveReplyKey(secret, id)` over one trade id, so they are equal only when
+ * both sides hold the same `pmd.trade.secret`: two tabs of one browser, which
+ * also share one save and one `pmdTrades` ledger. Such a "trade" would move
+ * items within a single bag, and the partner's commit would find the
+ * requester's escrow row under its own id (Sentry PMD-ONLINE-AV). The
+ * requester always hears the partner's Ready before it escrows, so checking
+ * every Ready received stops it before any write.
+ */
+export function isSameInstall(state: TradeState, rk: string): boolean {
+    return rk === state.myKey;
 }
 
 // ─── commit (§3.3, §4.2) ───

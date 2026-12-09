@@ -84,7 +84,12 @@ import {
 import { describeMove } from '../../../../shared/lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import { BAG_ACTIONS, DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import {
+    BAG_ACTIONS,
+    DIALOG_PAGE_ACTIONS,
+    DUNGEON_MENU_ACTIONS,
+    INPUT_ACTIONS,
+} from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
@@ -176,6 +181,8 @@ const PAD_ACTIONS = {
     BACK: 'dungeonGroundMenuBack',
     /** The Items page's Sort (`bag.sort`, doc 85 §9 Q1): the bound buttons, Y by default. */
     SORT: 'dungeonGroundMenuSort',
+    /** The bag key (`dhud.bag`, #6105): the bound buttons, none by default. */
+    BAG: 'dungeonGroundMenuBag',
 } as const;
 
 /** A row of the party-member submenu (`memberActions`). */
@@ -1178,6 +1185,9 @@ export class DungeonGroundMenuComponent {
 
         this.registerPadActions();
 
+        this.doc.addEventListener('keydown', this.onBagKeyCapture, true);
+        this.destroyRef.onDestroy(() => this.doc.removeEventListener('keydown', this.onBagKeyCapture, true));
+
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1191,6 +1201,10 @@ export class DungeonGroundMenuComponent {
                 if (this.store.hudFocusActive()) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
+                    return;
+                }
+                if (event.action === PAD_ACTIONS.BAG) {
+                    this.pressBagKey();
                     return;
                 }
                 // B with the menu closed: take back a buffered pick (Esc's twin)
@@ -1295,6 +1309,11 @@ export class DungeonGroundMenuComponent {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
             untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
         });
+        // So are the bag key's (none ship, `dhud.bag`): a bound button works at once
+        effect(() => {
+            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG);
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons: [...buttons] } }));
+        });
     }
 
     /** The pad is ours: the menu is open and nothing is stacked over it. */
@@ -1388,6 +1407,30 @@ export class DungeonGroundMenuComponent {
         this.toggleMenu();
         if (this.menuState() !== 'closed') this.holdPadConfirmThisPress();
         if (page === 'items' && this.menuState() === 'main') this.openItems();
+    }
+
+    /**
+     * The bag key (`dhud.bag`, I by default, or a pad button bound to it;
+     * #6105). With the menu shut it is the bottom bar's Bag button
+     * (`openFromHud('items')`): the bag, with the main page under it, so
+     * Back lands where Escape would. With the menu open, on any page, it
+     * closes it, as Escape does from the top. An empty bag opens nothing,
+     * as the disabled button does, and says so through the HUD announcer.
+     * The callers have already stood down for a dialog and HUD focus mode;
+     * the rest of what may own input is checked here.
+     */
+    private pressBagKey(): boolean {
+        if (this.store.moveWheelOpen() || this.store.cutsceneActive() || !this.store.dungeonActive()) return false;
+        if (this.menuState() !== 'closed') {
+            this.dismissMenu();
+            return true;
+        }
+        if (this.store.inventory().length === 0) {
+            this.announcer.announce(this.t('dungeon.hud.items.bag_empty'));
+            return true;
+        }
+        this.openFromHud('items');
+        return true;
     }
 
     /**
@@ -1506,6 +1549,27 @@ export class DungeonGroundMenuComponent {
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
     }
+
+    /**
+     * The bag key (`dhud.bag`, #6105), open or shut, read in the CAPTURE
+     * phase on the document: a list page's listbox (`lib-game-menu`) reads
+     * a letter as typeahead and stops its propagation, so the bubbling
+     * `onGlobalKeydown` never hears an I pressed on the main page's rows.
+     * When it acts, the list does not get the letter either (no typeahead
+     * step under a closing menu). Never while a dialog or HUD focus mode
+     * owns input (`pressBagKey` checks the rest), never off a field taking
+     * typed text (an i typed in chat stays an i), and never on a held key's
+     * repeats, which would open and shut the menu in turn.
+     */
+    private readonly onBagKeyCapture = (event: KeyboardEvent): void => {
+        if (event.repeat || this.dialogService.hasOpenDialogs() || this.store.hudFocusActive()) return;
+        if (acceptsTypedText(event.target)) return;
+        if (!this.bindings.actionFor(event, DUNGEON_MENU_ACTIONS)) return;
+        const wasOpen = this.menuState() !== 'closed';
+        if (!this.pressBagKey()) return;
+        event.preventDefault();
+        if (wasOpen) event.stopPropagation();
+    };
 
     onGlobalKeydown(event: KeyboardEvent): void {
         // An open dialog owns input — Escape must not open the ground menu
@@ -2113,11 +2177,13 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * The open ally's moves, one row each, in slot order, with On / Off in
-     * the right column (in words, and the Off in the out-of-PP red, never
-     * color alone: WCAG 1.4.1). Choosing a row flips that move. A row is
-     * never refused: switching a move off is always allowed, every move
-     * included (then the ally makes the plain regular attack).
+     * The open ally's moves, one row each, in slot order, with its PP and
+     * On / Off in the right column ("22/25 On"; #6037, partners spend PP).
+     * The state is in words, and an Off or dry move is in the out-of-PP
+     * red, never color alone: WCAG 1.4.1. Choosing a row flips that move. A
+     * row is never refused: switching a move off (or a dry one back on) is
+     * always allowed, every move included (then the ally makes the plain
+     * regular attack). A slot with no PP data shows the word alone.
      */
     private readonly allyMoveRows = computed((): GroundOption[] => {
         const member = this.selectedMember();
@@ -2128,15 +2194,23 @@ export class DungeonGroundMenuComponent {
             const isOff = off.includes(move);
             const state = this.t(allyMoveSwitchKey(isOff));
             const mark = this.linkGlyph(i, slots);
-            const aria = this.t('story.party.moves.row_aria', { move, state });
+            const slot = slots[i];
+            const pp =
+                slot && Number.isFinite(slot.currentPp) && Number.isFinite(slot.maxPp)
+                    ? { current: slot.currentPp, max: slot.maxPp }
+                    : null;
+            const aria = [this.t('story.party.moves.row_aria', { move, state })];
+            if (pp) aria.push(this.t('dungeon.hud.move.pp_aria', pp));
+            // The partner's own chain bracket (owner 2026-12-06), in words
+            // too: a glyph alone is not a name.
+            if (mark) aria.push(this.t('story.moves.link.aria.in-chain'));
             return groundRow(move, () => this.toggleAllyMove(move), {
-                fact: state,
+                // A space, not a dot: the game font has no middle dot.
+                fact: pp ? `${pp.current}/${pp.max} ${state}` : state,
                 factClass: 'move-pp',
-                factEmpty: isOff,
-                // The partner's own chain bracket (owner 2026-12-06), in
-                // words too: a glyph alone is not a name.
+                factEmpty: isOff || pp?.current === 0,
                 mark: mark || undefined,
-                ariaLabel: mark ? `${aria}, ${this.t('story.moves.link.aria.in-chain')}` : aria,
+                ariaLabel: aria.join(', '),
             });
         });
         for (const extra of this.allyMoveArrangeRows()) {

@@ -18,7 +18,10 @@ import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
+import {
+    DoorHandoffRefused, boundDoorStep, doorPressRefusal, doorRefusalBreadcrumb, handoffRoom, interactInRoom, roomInteractionCell,
+    type DoorPressGuard,
+} from './room-input';
 import { groundMove, visitGround } from './visit-ground';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HOME_3D_WALK } from '../config/home-3d-walk.config';
@@ -876,6 +879,8 @@ export class PlotScene extends DistrictScene {
      * Absent, a restage puts them on the room's front door.
      */
     private pendingRoomSpawn?: { cell: { x: number; y: number }; face?: 'up' | 'down' };
+    /** The room visit (`stagingGeneration`) a refused door press was recorded for (`noteRefusedDoorPress`). */
+    private doorRefusalNoted?: number;
     /** Bumped per inner-door walk: only the latest one's reveal gives the walker back (`walkThroughInnerDoor`). */
     private innerDoorWalk = 0;
     /**
@@ -1719,8 +1724,12 @@ export class PlotScene extends DistrictScene {
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
-            if (this.standUpOnInput()) return;
-            switch (this.bindings.actionFor(event, PLOT_ACTIONS)) {
+            const action = this.bindings.actionFor(event, PLOT_ACTIONS);
+            if (this.standUpOnInput()) {
+                if (action === INPUT_ACTIONS.HOME_INTERACT) this.noteRefusedDoorPress('sitting');
+                return;
+            }
+            switch (action) {
                 case INPUT_ACTIONS.HOME_INTERACT:
                     this.interact();
                     break;
@@ -1753,15 +1762,16 @@ export class PlotScene extends DistrictScene {
             // to walk is its stick, and a phone player sat down by a 3D tap
             // on a chair, then put into 2D, pushed it and stayed seated
             // (Discord pass 2026-12-06, "switching to 2D traps you").
+            const pressed = this.bindings
+                .buttonsFor(INPUT_ACTIONS.HOME_INTERACT)
+                .some(button => padButtonPressed(pad, button));
             if (this.sitting && padStandsUp(pad)) {
                 if (this.standUpOnInput()) {
+                    if (pressed && !prevPadInteract) this.noteRefusedDoorPress('sitting');
                     prevPadInteract = true;
                     return;
                 }
             }
-            const pressed = this.bindings
-                .buttonsFor(INPUT_ACTIONS.HOME_INTERACT)
-                .some(button => padButtonPressed(pad, button));
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
         };
@@ -2043,7 +2053,9 @@ export class PlotScene extends DistrictScene {
                 key: INNER_DOOR_WALK_KEY,
                 point: roomCellCentre(origin, inner.at),
                 arrive: end => {
-                    if (end !== 'stuck' && this.atInnerDoor()) void this.walkThroughInnerDoor();
+                    if (end !== 'stuck' && this.atInnerDoor()) {
+                        void this.walkThroughInnerDoor().catch(this.crashReports.reportRejection('PlotScene.walkThroughInnerDoor'));
+                    }
                 },
             });
             return;
@@ -3978,12 +3990,20 @@ export class PlotScene extends DistrictScene {
     }
 
     private interact(): void {
-        if (this.dialogBusy || this.departing || this.isUiCaptured()) return;
-        // A visit in flight owns the scene; `sayLines` clears `dialogBusy`
-        // between its own lines, so this is the term that actually holds.
-        if (this.visitBusy) return;
-        // While the editor owns input, Enter is the editor's (doc 22 §5.5)
-        if (this.editor.open()) return;
+        const refused = doorPressRefusal({
+            departing: () => this.departing,
+            dialogBusy: () => this.dialogBusy,
+            // A visit in flight owns the scene; `sayLines` clears `dialogBusy`
+            // between its own lines, so this is the term that actually holds.
+            visitBusy: () => this.visitBusy,
+            // While the editor owns input, Enter is the editor's (doc 22 §5.5)
+            editorOpen: () => this.editor.open(),
+            uiCaptured: () => this.isUiCaptured(),
+        });
+        if (refused) {
+            this.noteRefusedDoorPress(refused);
+            return;
+        }
         // Carrying a dug-up flower (v2): the key sets it down, nothing else.
         if (this.digging) {
             void this.setDownDug();
@@ -3996,8 +4016,8 @@ export class PlotScene extends DistrictScene {
             interactInRoom({
                 atDoor: !!inner || this.atDoor(),
                 leave: () => {
-                    if (inner) void this.walkThroughInnerDoor();
-                    else void this.leaveInterior();
+                    if (inner) void this.walkThroughInnerDoor().catch(this.crashReports.reportRejection('PlotScene.walkThroughInnerDoor'));
+                    else void this.leaveInterior().catch(this.crashReports.reportRejection('PlotScene.leaveInterior'));
                 },
                 talk: () => this.houseOpen && this.talkToResidentUnderCursor(),
                 useFurniture: () => { if (this.houseOpen) this.dispatch(this.interiorInteraction(), this.houseOrigin); },
@@ -4007,6 +4027,18 @@ export class PlotScene extends DistrictScene {
         if (this.nearestTarget && this.openAnchor(this.nearestTarget)) return;
         // Outside, with no anchor in reach: the yard's own furniture answers.
         this.dispatch(this.yardInteraction, this.yardOrigin);
+    }
+
+    /**
+     * The interact key was refused by `guard`: when the walker stands on the
+     * front door inside, that is a door that did not open, so it is recorded
+     * for the next crash report, once per room visit (#6016, "sometimes
+     * impossible to leave the house"). Nothing is said to the player.
+     */
+    private noteRefusedDoorPress(guard: DoorPressGuard): void {
+        if (!this.interiorOpen || this.doorRefusalNoted === this.stagingGeneration || !this.atDoor()) return;
+        this.doorRefusalNoted = this.stagingGeneration;
+        this.crashReports.addBreadcrumb(doorRefusalBreadcrumb(guard, Date.now()));
     }
 
     /**
@@ -5258,8 +5290,25 @@ export class PlotScene extends DistrictScene {
         // choice crosses the door with the walker.
         const from3d = this.camp3dWalk.isOpen();
         if (from3d) this.home3dWalk.carryThroughDoor('3d');
-        await this.coverBefore3dLeaves(Scenes.HomeRoom, from3d);
-        await this.camp3dWalk.leavePlot();
+        try {
+            await this.coverBefore3dLeaves(Scenes.HomeRoom, from3d);
+            // Bounded as the way out is (`leaveInterior`, #6016): the view
+            // resolves only once its overlay has unmounted.
+            await boundDoorStep('Camp3dWalkService.leavePlot', this.camp3dWalk.leavePlot(), HOME_3D_WALK.leaveViewMs);
+        } catch (error) {
+            // The camp stays up: the walker, the curtain, the closed door and
+            // the camp's 3D view `leavePlot` took down all come back, and the
+            // choice carried for the room goes, as a failed handoff's do.
+            if (current()) {
+                this.sceneLoading?.abandon(Scenes.HomeRoom);
+                this.departing = false;
+                this.player.inputLocked = false;
+                visuals?.stage('closed');
+                this.attachCamp3d();
+                if (from3d) this.home3dWalk.leaveRoom(true).catch(() => undefined);
+            }
+            throw error;
+        }
         if (!current()) {
             if (from3d) this.sceneLoading?.abandon(Scenes.HomeRoom);
             return;
@@ -5551,19 +5600,60 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
-        // Walking the room in 3D, the curtain covers it before it goes, so
-        // the 2D room it gives back is never on screen (owner 2026-11-04).
-        await this.coverBefore3dLeaves(Scenes.Plot, !!back || this.home3d.isOpen() || this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
-        // The docked editor's camp goes with the room it was handed from.
-        this.leaveYardCamp();
-        await this.home3dWalk.leaveRoom(true);
-        await this.leaveLotCamp3d();
+        // Whatever fails on the way out gives back what this walk took
+        // (#6016: "sometimes impossible to leave the house without
+        // reloading"), unless the scene is no longer this walk's to give:
+        // shut down, restarted, or already handed to Phaser by something else.
+        const visit = this.stagingGeneration;
+        const stillHere = () => this.scene.isActive() && visit === this.stagingGeneration && !this.handingOff;
+        try {
+            // Walking the room in 3D, the curtain covers it before it goes, so
+            // the 2D room it gives back is never on screen (owner 2026-11-04).
+            await this.coverBefore3dLeaves(Scenes.Plot, !!back || this.home3d.isOpen() || this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
+            // The docked editor's camp goes with the room it was handed from.
+            this.leaveYardCamp();
+            // Each view resolves only once its overlay has unmounted, which
+            // nothing else bounds: past `leaveViewMs` the walk has failed.
+            await boundDoorStep('Home3dWalkService.leaveRoom', this.home3dWalk.leaveRoom(true), HOME_3D_WALK.leaveViewMs);
+            await boundDoorStep('Camp3dWalkService.leavePlot', this.leaveLotCamp3d(), HOME_3D_WALK.leaveViewMs);
+        } catch (error) {
+            if (stillHere()) this.giveBackAfterFailedLeave();
+            throw error;
+        }
         this.editor.setHouseDoor(null, this);
-        await this.handoffInterior(
-            () => this.fadeOut(BALANCE.homeRoomFadeMs),
-            () => { this.restaging = true; },
-            () => this.transitionTo(Scenes.Plot, back ? { from: 'room', back } : { from: 'room' }),
-        );
+        try {
+            await this.handoffInterior(
+                () => this.fadeOut(BALANCE.homeRoomFadeMs),
+                () => { this.restaging = true; },
+                async () => {
+                    await this.transitionTo(Scenes.Plot, back ? { from: 'room', back } : { from: 'room' });
+                    // Resolved with the room still here and nothing leaving
+                    // it: the handoff was refused (`BaseScene.transitionToKey`).
+                    if (stillHere()) throw new DoorHandoffRefused(Scenes.Plot);
+                },
+            );
+        } catch (error) {
+            // `handoffInterior` has given back the walker, the walk mode and
+            // the light; the curtain put down for the camp is this walk's.
+            if (stillHere()) this.sceneLoading?.abandon(Scenes.Plot);
+            throw error;
+        }
+    }
+
+    /**
+     * A walk out of the house that failed before its handoff: back what it
+     * took, as `handoffInterior`'s catch gives it back for a room that stays
+     * up. The curtain put down for the camp lifts on the room, the walker is
+     * unlocked, the editor's house door is back, and walk mode comes up on
+     * the terms `mountRoom` armed it (never for the yard).
+     */
+    private giveBackAfterFailedLeave(): void {
+        this.sceneLoading?.abandon(Scenes.Plot);
+        this.departing = false;
+        this.player.inputLocked = false;
+        this.editor.setHouseDoor(this.roomDoor(), this);
+        const room = this.walkRoom();
+        if (room && (!isOutdoorRoom(room) || this.lotView())) this.enterWalk();
     }
 
     private atDoor(): boolean {

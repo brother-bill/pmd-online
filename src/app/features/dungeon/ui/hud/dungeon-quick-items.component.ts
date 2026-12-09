@@ -57,7 +57,9 @@ import {
  * (`DungeonGroundMenuComponent.activateQuickSlot`), with Use (Throw for
  * ammunition) under the cursor; Settings, Controls, "Quick slots use
  * instantly" makes it the old one-press use. Bag opens the menu on the
- * bag, Menu on its main page: the touch player's way to both.
+ * bag, Menu on its main page: the touch player's way to both. Bag's title
+ * and name say the key bound to `dhud.bag` ("Bag (I)"), which the ground
+ * menu answers the same way (#6105).
  *
  * This component only reports which; the overlay owns the menu. Each slot
  * is a `libGameBtn` in a `libRovingToolbar` named "Quick items", named
@@ -152,8 +154,8 @@ import {
                 variant="secondary"
                 class="sys bag"
                 [disabled]="bagEmpty()"
-                [attr.aria-label]="t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() })"
-                [title]="bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag')"
+                [attr.aria-label]="bagHint(t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() }))"
+                [title]="bagHint(bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag'))"
                 (mousedown)="$event.preventDefault()"
                 (click)="pressBag()">
                 <app-hud-icon class="glyph" name="bag" />
@@ -459,6 +461,16 @@ export class DungeonQuickItemsComponent {
     pressBag(): void {
         if (this.bagEmpty()) return;
         this.openBag.emit();
+    }
+
+    /**
+     * "Bag (I)": `label` with the key bound to `dhud.bag` (#6105), so the
+     * button's title and name say the bound key and a remap re-labels them
+     * (doc 69 §6.2). Just `label` when the action has no key.
+     */
+    protected bagHint(label: string): string {
+        const token = this.bindings.keysFor(INPUT_ACTIONS.DUNGEON_BAG)[0];
+        return token ? this.t('dungeon.hud.log.fold_hint', { label, key: keyName(token, (k, p) => this.t(k, p)) }) : label;
     }
 
     /** The bag index cell `index` (0-based) of the page on show points at, or null. */

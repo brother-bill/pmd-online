@@ -82,7 +82,7 @@ server already witnesses or can be made to witness cheaply:
 | `partner` | The partner pick after the first quiz (`recruitPartner`, `:103`, stamps `partnerRosterId`) | none | same route with `kind: 'partner'`; exactly one per account, species validated against `PARTNER_CANDIDATES` (also to contracts) |
 | `raid` | The weekly raid prize (`dungeon.scene.ts:3272-3308`, `hasClaimedRaid`/`markRaidClaimed` on `storyFlags`) | none — the claim is a client flag | the `PmdRaidClaim { user, weekKey }` row doc 24 §2.3 proposes; `POST /pmd/raid/claim` mints the prize Pokémon as a register row (species/shiny per the shared `raid-gen` table for that week — the server rolls shiny itself, `raidShinyChance` moves to the server side of the table) |
 | `vault` | Market buy / parcel accept | doc 24 | the row changes `holder`, never identity |
-| `recruit` | A wild recruit whose offer the server granted before it was shown (§3.1, protocol v1) | none — recruitment is owner-authoritative on the client | **Not built (architecture 2026-10-16).** Run grant, slot grant and redemption under `/pmd/registry/acquisition/*`; the server authors the coat and gender, pool-checks the species against a generated catalog and caps the rate (§3.1) |
+| `recruit` | A wild recruit the server granted once the player accepted its offer (§3.1, protocol v1) | none — recruitment is owner-authoritative on the client | **Not built (architecture 2026-10-16).** Run grant, slot grant and redemption under `/pmd/registry/acquisition/*`; the server authors the coat and gender, pool-checks the species against a generated catalog and caps the rate (§3.1) |
 | `event` | later: festival drops, "Wonder Mail" eggs | — | authored server events |
 
 **What the server can and cannot vouch for, stated plainly.** For all three
@@ -134,12 +134,16 @@ at superproject `da19f7261` (each is its `origin/main`).
 #### 3.1.2 The protocol in one paragraph
 
 The server authors the recruit's **identity** — species, dex number, coat
-and gender — and hands it to the client **before the offer is shown**. The
-offer shows exactly that identity. If the player accepts, the client writes
-the roster entry under the id the server reserved and *redeems* the grant,
-which creates the register row with that same identity. So redemption only
-seals what is already on the roster. Nothing is re-skinned when the seal
-lands, and nothing is re-skinned when it never does.
+and gender — and hands it to the client **after the player accepts the
+offer** (owner, 2026-12-09, #6029: refusing a recruit must not use up a
+registration slot). The offer is the local one, the wild the floor showed.
+On a yes the client asks for the slot, writes the roster entry under the id
+the server reserved with the granted identity, and *redeems* the grant,
+which creates the register row with that same identity. A rare coat granted
+to a wild that was plain on the floor is revealed as it joins, in a keyed
+log line. So redemption only seals what is already on the roster. Nothing
+is re-skinned when the seal lands, and nothing is re-skinned when it never
+does.
 
 #### 3.1.3 What the server can vouch for, and what it cannot
 
@@ -204,8 +208,8 @@ stored for the audit trail and is never evidence of anything.
 `{ protocolVersion, catalogVersion, floor, species }` →
 `{ runKey, slotKey, acquisitionKey, species, dexNo, shiny, gender, floor,
 grantedAt, redeemBy }`.
-Asked when the recruit roll has succeeded and the roster cap check has
-passed, before the offer is drawn. The checks run in this order, inside one
+Asked when the recruit roll has succeeded, the roster cap check has
+passed and the player has accepted the offer. The checks run in this order, inside one
 transaction (§3.1.6). The first one that fails refuses with a keyed code
 and writes nothing:
 
@@ -261,9 +265,13 @@ a deploy between the two must not void an honest recruit.
 | Run grants per game day | 60 | the day row; bounds storage, not gameplay |
 | `rareCoatChance` | 1/256 | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
 
-A slot counts the moment it is granted. A declined offer, a timed-out
+A slot counts the moment it is granted, redeemed or not. A timed-out
 request or a reload keeps its count, because a cap that refunded unredeemed
-grants would let a client ask, look at the coat, decline and ask again.
+grants would let a client ask, look at the coat, decline and ask again. A
+declined offer cannot fish for coats for a simpler reason: a decline asks
+nothing (#6029). The client asks for the slot only after the player
+accepts, so a refusal never reaches the server and costs no slot. A client
+that asks before its offer is answered only burns its own limit.
 
 One transaction holds checks 2–12. The run and day counters move by
 conditional updates (`… SET slots = slots + 1 WHERE slots < 3`, and the
@@ -342,25 +350,29 @@ is the honest cost of a deploy.
    `combat-replay.golden.spec.ts` are untouched.
 3. **Cap check**, unchanged, before anything is asked, so a full roster
    never spends a slot.
-4. **Slot request**, when there is a `runKey` and the wild was **not** shown
-   shiny (decision C1 in the handoff). The client waits at most
-   `BALANCE.acquisitionSlotWaitMs` (1,500 ms, a design value) and checks that
-   the grant names the species it asked about, with the dex number the
-   client has for it. A grant that fails that check, or arrives late, is
-   dropped and the offer is the local one. The server still counts it, as
-   an abandoned slot.
-5. **The offer** shows the granted identity: species, the granted coat (a
-   rare grant on a plain wild gets a keyed line of its own) and a keyed
-   line saying the guild will file it. Without a grant, the offer is the
-   local one, with no filing line. The offer's title and body become i18n
-   keys in the same ticket, since they are inline English today.
-6. **Accept.** In this order: the queue entry in
+4. **The offer** is always the local one: the species, level and floor coat
+   the wild showed (`story.dungeon.recruit.body` / `body-shiny` and their
+   titles). It says nothing about the register, because nothing has been
+   asked yet. Until 2026-12-09 the slot was asked before the offer and the
+   offer showed the granted coat with a filing line; that spent a slot on
+   every refusal (#6029).
+5. **Slot request**, only once the player has accepted, when there is a
+   `runKey` and the wild was **not** shown shiny (decision C1 in the
+   handoff). The client waits at most `BALANCE.acquisitionSlotWaitMs`
+   (1,500 ms, a design value) and checks that the grant names the species
+   it asked about, with the dex number the client has for it. A grant that
+   fails that check, or arrives late, is dropped and the recruit joins as
+   the local one. The server still counts it, as an abandoned slot. A rare
+   coat granted to a plain wild is revealed as it joins: the keyed log line
+   `dungeon.log.recruit.sparkle` says so in words, beside the shiny sound
+   and sparkle.
+6. **Join.** With a grant, in this order: the queue entry in
    `pmdTownRecords.pendingAcquisitions`, then
    `addToRoster(species, level, { id: acquisitionKey, shiny, gender,
    origin: 'wild', moves })` with the granted values (a `null` gender is a
    genderless species, for which `rollGender` also returns nothing), then
-   redemption. A crash between any two
-   steps fails closed. A queue entry with no roster entry is retired
+   redemption. Without a grant it is the local `addToRoster`, unsealed.
+   A crash between any two steps fails closed. A queue entry with no roster entry is retired
    unposted, and a roster entry with no queue entry is never redeemed.
 7. **Redeem.** A receipt goes through the checks `postRegistration`
    already makes (`registry.service.ts:496-504`: the id, `active`, the
@@ -371,7 +383,8 @@ is the honest cost of a deploy.
    unsealed, and its **species, coat and gender never change**, because
    they were the granted ones all along.
 8. **Decline**, a closed dialog, or the run ending under the offer: no
-   roster write and no queue entry. The slot expires unredeemed.
+   request, no roster write and no queue entry. No slot was asked, so none
+   is spent.
 
 The redemption queue is drained beside the mint queue, under the drain's
 existing pacing and budget, and **only** for an entry whose roster row still
@@ -411,8 +424,10 @@ would need a server in the party loop, and there is none.
   clock starts at that receipt, so a slot on a deep floor soon after
   joining can be refused for pace. That recruit is local, and nothing else
   changes.
-- **Abandoned slots** (declined, timed out, a dialog closed by a run end, a
-  disconnect or a reload) stay counted and expire unredeemed. **Missed
+- **Abandoned slots** (a grant that timed out, or a disconnect or a reload
+  between the grant and its redemption) stay counted and expire unredeemed.
+  A refusal is not one: a declined offer, or a dialog closed by a run end,
+  asks for no slot at all (#6029). **Missed
   slots** (offline, no `runKey`, a cap reached, an unsupported floor, a
   version mismatch, a wild shown shiny) are today's local recruit,
   unsealed, with nothing queued.
@@ -452,8 +467,8 @@ fully playable** — party, storage, dungeons, home, evolution, everything
 but trading and sparring, as today (§2).
 
 **No route seals an existing local Pokémon by assertion.** Redemption names
-a server grant by its keys, and the grant was written before the offer
-existed. There is no request that says "this Pokémon of mine". None of the
+a server grant by its keys, and the grant was written before the roster
+entry existed. There is no request that says "this Pokémon of mine". None of the
 following counts as evidence of anything: a posted species or name, a
 shiny flag, a level, a timestamp, a local or shared seed, a run id, a
 synced snapshot (`PmdSave.blob`/`previousBlob`, client-authored), an unlock

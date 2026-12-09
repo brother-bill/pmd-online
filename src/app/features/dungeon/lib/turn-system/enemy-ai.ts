@@ -108,10 +108,13 @@ import { activeAbilities, activeAbility } from './ability-engine';
  *   attack in every facing from where it stands, by expected damage on the
  *   real stats (type, STAB, accuracy, HP left, knock-outs, multi-hit,
  *   charge turns, recoil) through `ally-move-scoring.ts`, and takes the
- *   best with no draw: at range it fires that, in melee its status and
- *   team-support moves still get their shares of it and one weighted draw
- *   decides (`pickPartnerMove`). It never casts at a target its move cannot
- *   touch, and never a self-KO move.
+ *   best with no draw. Its status and team-support moves get their shares
+ *   of that pick and one weighted draw decides (`pickPartnerMove`), at
+ *   range as in melee; at range a move is offered only where its own range
+ *   reaches, and a self attack boost joins them. With no damaging move that
+ *   reaches, a status move whose range does still competes with closing in
+ *   (`partnerRangedSupport`, owner 2026-12-09). It never casts at a target
+ *   its move cannot touch, and never a self-KO move.
  *   When nothing reaches and its order lets it step toward a foe, the step
  *   goes past the crowd rule (`avoidCrowd`, `crowdSafeStep` in
  *   `ally-positioning.ts`): no tile `BALANCE.allyCrowdFoes` foes could
@@ -607,17 +610,54 @@ function statusCanLand(user: DungeonEntity, moveName: string, state: StatusType,
 
 /**
  * Who a partner's status or setup move is scored against (#5608): the foes
- * in `reach` still worth the turn (`worthAStatusTurn`) and, for a move that
+ * in `reach` still worth the turn (`worthAStatusTurn`; for a stat drop, only
+ * those with a stage left to drop, `stagesLeftToDrop`) and, for a move that
  * lays a state on them, only those it can land on. Null when nobody is
  * left, so the move is not a candidate at all.
  */
 function partnerStatusReach(user: DungeonEntity, moveName: string, reach: DungeonEntity[]): DungeonEntity[] | null {
-    const worth = reach.filter(worthAStatusTurn);
+    const drops = foeStageDrops(moveName);
+    const worth = reach.filter(t => worthAStatusTurn(t) && (!drops || stagesLeftToDrop(t, drops)));
     if (worth.length === 0) return null;
     const state = foeFacingState(user, moveName);
     if (!state) return worth;
     const landable = worth.filter(t => statusCanLand(user, moveName, state, t));
     return landable.length > 0 ? landable : null;
+}
+
+/** The dex's boost ids onto the 0–20 stage keys (Speed is a travel level, not a stage). */
+const DEX_STAGE_KEYS: Readonly<Record<string, StageKey>> = {
+    atk: 'atk',
+    def: 'def',
+    spa: 'spAtk',
+    spd: 'spDef',
+    accuracy: 'accuracy',
+    evasion: 'evasion',
+};
+
+/**
+ * The stages a foe-facing status move only LOWERS on the bodies it hits
+ * (Growl, Leer, Tail Whip, Screech, Tickle, Sand Attack…), or null for any
+ * other move. Read off the dex's own `boosts`, as the resolver applies
+ * them, so a new stat drop needs no row.
+ */
+function foeStageDrops(moveName: string): StageKey[] | null {
+    const dex = pmdGenerations.get(9).moves.get(moveName);
+    if (dex?.category !== 'Status' || !dex.boosts || dex.target === 'self') return null;
+    const entries = Object.entries(dex.boosts as Record<string, number>);
+    if (entries.length === 0 || entries.some(([, delta]) => delta >= 0)) return null;
+    const keys = entries.map(([id]) => DEX_STAGE_KEYS[id]).filter((key): key is StageKey => !!key);
+    return keys.length > 0 ? keys : null;
+}
+
+/**
+ * Has this foe a stage left that a partner's stat drop is still worth a
+ * turn on? Above `BALANCE.allyDebuffMinStage` (two Growls), and after
+ * that the partner attacks rather than call the same drop again.
+ */
+function stagesLeftToDrop(foe: DungeonEntity, keys: readonly StageKey[]): boolean {
+    const stages = foe.stats.statStages as Record<StageKey, number>;
+    return keys.some(key => (stages[key] ?? 10) > BALANCE.allyDebuffMinStage);
 }
 
 /** `score` when at least one target doesn't already have `state` up, else 0. */
@@ -1043,15 +1083,24 @@ export class EnemyAI {
                           engages ?? undefined,
                       )
                     : null;
-                const rangedAttack: EntityAction | null = partner
-                    ? dist > 1 && damagePick
-                        ? {
-                              type: 'attack',
-                              direction: damagePick.direction,
-                              moveName: this.allyMoveChoice(entity, damagePick.moveName, context),
-                          }
-                        : null
-                    : this.tryRangedAttack(entity, player, context);
+                // A partner's shot from range still weighs its status and
+                // support moves whose own range reaches (owner 2026-12-09),
+                // as it does beside a foe.
+                const towardFoe = directionFromOffset(
+                    player.position.x - entity.position.x,
+                    player.position.y - entity.position.y,
+                );
+                let rangedAttack: EntityAction | null = null;
+                if (!partner) {
+                    rangedAttack = this.tryRangedAttack(entity, player, context);
+                } else if (dist > 1 && damagePick) {
+                    const choice = this.pickPartnerMove(entity, [player], context, towardFoe, damagePick, true);
+                    rangedAttack = {
+                        type: 'attack',
+                        direction: choice.direction,
+                        moveName: this.allyMoveChoice(entity, choice.moveName, context),
+                    };
+                }
                 if (rangedAttack) {
                     // Boss variety (doc 03 §1): a legendary that can snipe from
                     // here but ALSO carries moves it can't use yet (melee /
@@ -1083,6 +1132,12 @@ export class EnemyAI {
                     if (guard) return guard;
                     const buff = this.tryAllyBuff(entity, player, context);
                     if (buff) return buff;
+                    // …and a partner's Growl, Thunder Wave or team heal that
+                    // reaches from here though no hit does (owner 2026-12-09).
+                    if (partner) {
+                        const support = this.partnerRangedSupport(entity, player, context, towardFoe);
+                        if (support) return support;
+                    }
                 }
 
                 // 3. Try melee attack (adjacent)
@@ -1680,9 +1735,11 @@ export class EnemyAI {
         if (chebyshev(from, tile) !== 1) return null;
         // A sprung trap stays armed and a partner trips it too
         // (`TileInteractionHandler.checkTrapTile`). The leader's tile is the
-        // one tile on the floor known to hold one when he has just set it
-        // off, so nobody trails onto a trap: that step is the old rule's.
-        if (context.hasTrapAt?.(tile)) return null;
+        // one tile on the floor known to hold one when they have just set it
+        // off, so nobody trails onto a hazard: that step is the old rule's.
+        // A Wonder Tile is no hazard (`trapIsHazard`), so a partner trails
+        // onto it like any floor.
+        if (context.hasTrapHazardAt ? context.hasTrapHazardAt(tile) : context.hasTrapAt?.(tile)) return null;
         if (!moveWalkable(tile) || !context.canMoveTo(entity, tile)) return null;
         if (!movementCornersClear(from, tile, movementWallBlocker(entity, context))) return null;
         return {
@@ -1778,22 +1835,30 @@ export class EnemyAI {
      * around. Only overlays MOVEMENT — sight/room checks keep the plain
      * walkable so the ally still perceives the floor past a hazard.
      *
-     * Two layers. The IQ skills (Trap Avoider: every trap, hidden ones too;
-     * Lava Evader; House Avoider) are firm. Under them, a partner keeps off a
-     * trap the team can SEE with no skill at all (#5608): before, it walked
-     * onto an armed, revealed trap exactly as the leader would. That layer is
-     * soft: `lastResortAvoid` is the overlay without it, which a walk back to
-     * the leader falls back on when every route crosses a seen trap (a
-     * one-tile corridor), so the partner follows over it rather than stand
-     * stuck. Null `lastResortAvoid` means there is no soft layer to drop:
-     * Trap Avoider already covers every trap, and a Colosseum fighter
-     * (`neutralSides`) has no leader and no partner rules.
+     * Two layers. The IQ skills (Trap Avoider: every hazard, hidden ones
+     * too; Lava Evader; House Avoider) are firm. Under them, a partner keeps
+     * off a hazard the team can SEE with no skill at all (#5608): before, it
+     * walked onto an armed, revealed trap exactly as the leader would. That
+     * layer is soft: `lastResortAvoid` is the overlay without it, which a
+     * walk back to the leader falls back on when every route crosses a seen
+     * hazard (a one-tile corridor), so the partner follows over it rather
+     * than stand stuck. Null `lastResortAvoid` means there is no soft layer
+     * to drop: Trap Avoider already covers every hazard, and a Colosseum
+     * fighter (`neutralSides`) has no leader and no partner rules.
+     *
+     * A hazard is a trap that is not a boon tile (`trapIsHazard`): a Wonder
+     * Tile is in `hasTrapAt` and always revealed, but neither layer avoids it
+     * (`hasTrapHazardAt`, `hasRevealedTrapAt`).
      */
     private static buildHazardAvoider(
         entity: DungeonEntity,
         context: TurnEngineContext,
     ): { avoid: (pos: GridPosition) => boolean; lastResortAvoid: ((pos: GridPosition) => boolean) | null } | null {
-        const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
+        // A context without the hazard predicate falls back to every trap.
+        const hazardAt = context.hasTrapHazardAt
+            ? (pos: GridPosition) => context.hasTrapHazardAt!(pos)
+            : context.hasTrapAt && ((pos: GridPosition) => context.hasTrapAt!(pos));
+        const avoidTraps = iqTrapAvoider(entity) && !!hazardAt;
         const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
         const avoidHouse = iqHouseAvoider(entity) && !!context.isArmedMonsterHouseAt;
         const avoidSeenTraps =
@@ -1801,7 +1866,7 @@ export class EnemyAI {
         const firm =
             avoidTraps || avoidLava || avoidHouse
                 ? (pos: GridPosition) =>
-                      (avoidTraps && context.hasTrapAt!(pos)) ||
+                      (avoidTraps && hazardAt!(pos)) ||
                       (avoidLava && context.isLavaAt!(pos)) ||
                       (avoidHouse && context.isArmedMonsterHouseAt!(pos))
                 : null;
@@ -2153,8 +2218,6 @@ export class EnemyAI {
     ): EntityAction | null {
         if (!entity.isAlly || context.neutralSides) return null;
         if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
-        if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
-        if (!worthAStatusTurn(foe)) return null;
         const foeDist = chebyshev(entity.position, foe.position);
         if (foeDist > BALANCE.allyBuffFoeRange) return null;
         // The foe has to be coming at the PARTNER. One nearer the leader is
@@ -2170,6 +2233,26 @@ export class EnemyAI {
         ) {
             return null;
         }
+        const moveName = this.allyBuffMove(entity, foe, context);
+        if (!moveName || !chance(BALANCE.allyBuffShare)) return null;
+        return { type: 'attack', direction: entity.direction, moveName };
+    }
+
+    /**
+     * The self stat boost a partner could spend this turn on against `foe`,
+     * or null: the gates of `tryAllyBuff` that are about the partner and
+     * the foe rather than the leader (HP, the foe worth a turn, nothing
+     * adjacent, the stage that feeds its best damaging category still under
+     * `BALANCE.allyBuffMaxStage`). Draws no RNG.
+     */
+    private static allyBuffMove(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+    ): string | null {
+        if (!entity.moves.some(name => SELF_ATTACK_BOOSTS[name])) return null;
+        if (entity.stats.hp < entity.stats.maxHp * BALANCE.allyBuffMinHp) return null;
+        if (!worthAStatusTurn(foe)) return null;
         const foeAdjacent = getAdjacentPositions(entity.position).some(({ pos }) => {
             const occupant = context.getEntityAt(pos);
             return !!occupant && occupant.stats.hp > 0 && areHostile(entity, occupant);
@@ -2179,13 +2262,13 @@ export class EnemyAI {
         if (!category) return null;
         const stage = category === 'Physical' ? 'atk' : 'spAtk';
         if (entity.stats.statStages[stage] >= BALANCE.allyBuffMaxStage) return null;
-        const moveName = entity.moves.find(
-            name =>
-                SELF_ATTACK_BOOSTS[name]?.includes(stage) &&
-                context.canEntityUseMove?.(entity.id, name) !== false,
+        return (
+            entity.moves.find(
+                name =>
+                    SELF_ATTACK_BOOSTS[name]?.includes(stage) &&
+                    context.canEntityUseMove?.(entity.id, name) !== false,
+            ) ?? null
         );
-        if (!moveName || !chance(BALANCE.allyBuffShare)) return null;
-        return { type: 'attack', direction: entity.direction, moveName };
     }
 
     /**
@@ -2623,6 +2706,11 @@ export class EnemyAI {
      * gives this situation. Appended in slot order after whatever the
      * caller already holds, so the weighted draw sees the order it always
      * has.
+     *
+     * An enemy with no damaging move that scores gets no status candidate
+     * at all, as before. A partner (owner 2026-12-09) scores its shares
+     * against `BALANCE.allyRangedStatusTurn` instead, so a Growl that
+     * reaches from across the room is a candidate though no hit does.
      */
     private static addStatusCandidates(
         entity: DungeonEntity,
@@ -2634,6 +2722,12 @@ export class EnemyAI {
         context?: TurnEngineContext,
         /** A partner's damaging pick knocks a foe out this turn (`AllyDamageOption.knocksOut`). */
         knockoutInHand = false,
+        /**
+         * A partner casting from range, facing this way: each move's reach
+         * is what its own range catches from here (`rangedStatusReach`),
+         * not the foes it was handed.
+         */
+        rangedFacing?: Direction8,
     ): void {
         // Status moves are scored as a share of the best damaging move.
         // A move the engine models specifically reads its own situation
@@ -2648,9 +2742,12 @@ export class EnemyAI {
         // move at all, and otherwise scores each one only against the foes it
         // can land on and that are still worth the turn (`partnerStatusReach`).
         const partner = isPartner(entity, context);
-        if (bestDamageScore > 0 && statusMoves.length > 0 && !(partner && knockoutInHand)) {
+        const base = bestDamageScore > 0 ? bestDamageScore : partner ? BALANCE.allyRangedStatusTurn : 0;
+        if (base > 0 && statusMoves.length > 0 && !(partner && knockoutInHand)) {
             for (const name of statusMoves) {
-                let reach = this.statusMoveTargets(entity, name, targets, context);
+                let reach = partner && rangedFacing && context
+                    ? this.rangedStatusReach(entity, name, targets, rangedFacing, context)
+                    : this.statusMoveTargets(entity, name, targets, context);
                 if (partner) {
                     const landable = partnerStatusReach(entity, name, reach);
                     if (!landable) continue;
@@ -2669,19 +2766,50 @@ export class EnemyAI {
                       : reach.some(t => !hasAfflictingStatus(t))
                         ? BALANCE.aiStatusMoveScore
                         : 0;
-                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
+                if (share > 0) candidates.push({ name, score: base * share });
             }
         }
-        if (bestDamageScore > 0 && context) {
+        if (base > 0 && context) {
             for (const name of supportMoves) {
                 const share = teamSupportShare(entity, name, context);
-                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
+                if (share > 0) candidates.push({ name, score: base * share });
             }
         }
     }
 
     /**
-     * A partner's turn against an adjacent foe (`isScoredPartner`): the
+     * Who a partner's status move reaches from where it stands, facing
+     * `faceDir` (owner 2026-12-09): for a move aimed at foes, the living
+     * hostiles its own range catches (Growl the room, Sand Attack the tile
+     * in front, so nobody from three tiles off); for one cast on the user,
+     * its team or the floor itself (Reflect, Agility, a weather), the foes
+     * it is facing down, as in melee.
+     */
+    private static rangedStatusReach(
+        entity: DungeonEntity,
+        moveName: string,
+        foes: DungeonEntity[],
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): DungeonEntity[] {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return [];
+        }
+        if (move.range === 'self' || (move.target !== 'enemy' && move.target !== 'all')) return foes;
+        if (move.range === 'floor' && move.target === 'all') return foes;
+        const origDir = entity.direction;
+        entity.direction = faceDir;
+        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        entity.direction = origDir;
+        return caught.filter(t => t.stats.hp > 0 && areHostile(entity, t));
+    }
+
+    /**
+     * A partner's turn against an adjacent foe, or one its damaging pick
+     * reaches from range (`isScoredPartner`): the
      * damaging pick `bestAllyDamageOption` already made (argmax, no draw),
      * against the status and team-support moves scored as shares of its
      * value by the same rows an enemy reads. One weighted draw between them,
@@ -2694,7 +2822,53 @@ export class EnemyAI {
         context: TurnEngineContext,
         faceDir: Direction8,
         damage: AllyDamageOption,
+        /**
+         * The foe is not adjacent and the damaging pick is a shot from
+         * range (owner 2026-12-09): each status move is offered only where
+         * its own range reaches, and a self attack boost
+         * (`allyBuffMove`) gets `BALANCE.allyBuffShare` of the shot.
+         */
+        ranged = false,
     ): { moveName: string | undefined; direction: Direction8 } {
+        const { statusMoves, supportMoves } = this.partnerNonDamage(entity, context, faceDir);
+        const others: { name: string; score: number }[] = [];
+        this.addStatusCandidates(
+            entity,
+            targets,
+            statusMoves,
+            supportMoves,
+            damage.value,
+            others,
+            context,
+            damage.knocksOut,
+            ranged ? faceDir : undefined,
+        );
+        const foe = targets[0];
+        if (ranged && foe && !damage.knocksOut && damage.value > 0) {
+            const boost = this.allyBuffMove(entity, foe, context);
+            if (boost && !others.some(c => c.name === boost)) {
+                others.push({ name: boost, score: damage.value * BALANCE.allyBuffShare });
+            }
+        }
+        if (others.length === 0) return { moveName: damage.moveName, direction: damage.direction };
+        const scores = [damage.value, ...others.map(c => c.score)];
+        const index = weightedIndex(scores);
+        return index === 0
+            ? { moveName: damage.moveName, direction: damage.direction }
+            : { moveName: others[index - 1]!.name, direction: faceDir };
+    }
+
+    /**
+     * A partner's moves that are not a damaging hit, filed as `sortNonDamage`
+     * files them, past the refusals every partner pick reads: no PP or
+     * switched off (`canEntityUseMove`), a self-KO move, and a move that
+     * would catch its own side facing `faceDir`.
+     */
+    private static partnerNonDamage(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        faceDir: Direction8,
+    ): { statusMoves: string[]; supportMoves: string[] } {
         const statusMoves: string[] = [];
         const supportMoves: string[] = [];
         for (const moveName of entity.moves) {
@@ -2709,23 +2883,32 @@ export class EnemyAI {
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context);
         }
+        return { statusMoves, supportMoves };
+    }
+
+    /**
+     * A partner's turn at range with no damaging move that reaches (owner
+     * 2026-12-09): a status or team-support move whose own range does reach
+     * a foe (Growl across the room) or an ally (a team heal), against the
+     * turn spent closing in or holding, worth `BALANCE.allyRangedStatusTurn`.
+     * One weighted draw; null when closing in wins, or when nothing reaches,
+     * which draws no RNG at all. The self setups (Reflect, Protect, a
+     * decoy) are not here: `trySetupState` rolls for those just before, and
+     * the self attack boosts are `tryAllyBuff`'s.
+     */
+    private static partnerRangedSupport(
+        entity: DungeonEntity,
+        foe: DungeonEntity,
+        context: TurnEngineContext,
+        faceDir: Direction8,
+    ): EntityAction | null {
+        const { statusMoves, supportMoves } = this.partnerNonDamage(entity, context, faceDir);
+        const aimed = statusMoves.filter(name => !(SELF_SETUP_MOVES[name] ?? DEFENSIVE_STATUS_MOVES[name]));
         const others: { name: string; score: number }[] = [];
-        this.addStatusCandidates(
-            entity,
-            targets,
-            statusMoves,
-            supportMoves,
-            damage.value,
-            others,
-            context,
-            damage.knocksOut,
-        );
-        if (others.length === 0) return { moveName: damage.moveName, direction: damage.direction };
-        const scores = [damage.value, ...others.map(c => c.score)];
-        const index = weightedIndex(scores);
-        return index === 0
-            ? { moveName: damage.moveName, direction: damage.direction }
-            : { moveName: others[index - 1]!.name, direction: faceDir };
+        this.addStatusCandidates(entity, [foe], aimed, supportMoves, 0, others, context, false, faceDir);
+        if (others.length === 0) return null;
+        const index = weightedIndex([BALANCE.allyRangedStatusTurn, ...others.map(c => c.score)]);
+        return index === 0 ? null : { type: 'attack', direction: faceDir, moveName: others[index - 1]!.name };
     }
 
     // ─── Low HP (#5608) ───

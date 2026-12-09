@@ -120,6 +120,8 @@ import {
     type ShaderFailure,
 } from './webgl-support';
 import { framebufferFailureReport, guardFramebuffers, type FramebufferFailure } from './webgl-framebuffer-guard';
+import { loopStoppedReport, watchGameLoop } from './game-loop-watch';
+import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { webglRendererName } from '../../shared/lib/rendering/software-renderer';
 
 @Component({
@@ -189,6 +191,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly rhythm = inject(RhythmService);
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
+    private readonly sceneLoading = inject(SceneLoadingService);
 
     /**
      * Why this browser cannot draw the game with WebGL, while the
@@ -452,6 +455,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     /** Orphaned-frame reports already sent this page, by scene and object type. */
     private readonly orphansReported = new Set<string>();
     private releaseSfxGuard?: () => void;
+    private releaseLoopWatch?: () => void;
+    /** The one stopped-loop report a page sends (`loopStoppedReport`). */
+    private loopStopReported = false;
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
     private releaseFramebufferGuard?: () => void;
@@ -489,6 +495,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.releaseCanvasTint,
             this.releaseOrphanGuard,
             this.releaseSfxGuard,
+            this.releaseLoopWatch,
         ]) {
             release?.();
         }
@@ -500,6 +507,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseCanvasTint = undefined;
         this.releaseOrphanGuard = undefined;
         this.releaseSfxGuard = undefined;
+        this.releaseLoopWatch = undefined;
     }
 
     /**
@@ -597,6 +605,24 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     /** One handled report per program that would not build (`guardShaderPrograms`); the game plays on. */
+    /**
+     * Phaser's loop stopped stepping (`watchGameLoop`): a loading curtain
+     * down now, or put down later, stalls with Reload instead of waiting on
+     * a scene that can never arrive, and the page reports it once.
+     */
+    private onLoopStopped(game: Phaser.Game, stalledMs: number): void {
+        if (game !== this.game) return;
+        this.sceneLoading.loopStopped();
+        if (this.loopStopReported) return;
+        this.loopStopReported = true;
+        const report = loopStoppedReport({
+            stalledMs,
+            scene: this.sceneService.currentScene()?.scene.key,
+            curtain: this.sceneLoading.curtain()?.target,
+        });
+        this.crashReports.captureDegradation(report.where, report.message, report.tags);
+    }
+
     private onShaderFailed(game: Phaser.Game, failure: ShaderFailure): void {
         if (game !== this.game) return;
         const gl = (game.renderer as { gl?: WebGLRenderingContext | null } | null)?.gl;
@@ -728,6 +754,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             gain: () => this.audioSettings.sfxGain(),
         });
         setCanvasTextScale(this.game, this.uiSettings.scale());
+        // …and a loop that stopped for good (a throw inside Phaser's frame
+        // step ends its requestAnimationFrame chain) turns a loading curtain
+        // into a stalled card with Reload, rather than one that lifts onto a
+        // frozen picture or waits on it forever (#6007, game-loop-watch.ts)
+        this.releaseLoopWatch = watchGameLoop(game, {
+            stopped: stalledMs => this.onLoopStopped(game, stalledMs),
+            resumed: () => this.sceneLoading.loopResumed(),
+        });
         // setTimeout(() => {
         //     this.game?.destroy(true);
         // }, 30000);

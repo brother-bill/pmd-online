@@ -1,4 +1,4 @@
-import { GUMMI_DUNGEON_BELLY, fillsBellyWhenEaten, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -1421,7 +1421,7 @@ export class ItemUseHandler {
                 // the scene persists the type-derived gain to the eater's
                 // roster entry (team-menu Feed at base does the same math).
                 // The belly is the Info text's number too (`describeItem`).
-                this.store.restoreBelly(GUMMI_DUNGEON_BELLY);
+                this.store.restoreBelly(gummiDungeonBelly(effect));
                 EventBus.emit(AppEvents.ITEM_IQ_GAIN, {
                     entityId: target.id,
                     itemKey: def.id,
