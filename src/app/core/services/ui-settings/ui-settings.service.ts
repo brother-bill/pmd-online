@@ -14,6 +14,7 @@ import {
     parseDungeonHudPrefs,
     resolveDungeonHudPrefs,
 } from './dungeon-hud-prefs';
+import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -36,6 +37,8 @@ interface StoredSettings {
     quickSlotsInstant?: boolean;
     /** Written only while Hide — see `chatUi`. */
     chatUi?: ChatUi;
+    /** Written only while set — see `chatLayout`. */
+    chatLayout?: ChatLayout;
 }
 
 /**
@@ -119,6 +122,7 @@ export class UiSettingsService {
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
+    private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -192,6 +196,14 @@ export class UiSettingsService {
      */
     readonly chatUi = this._chatUi.asReadonly();
 
+    /**
+     * Where the player moved the chat panel and how big they made it
+     * (`ChatLayout`, #6128), or undefined for the default docked panel.
+     * Stored as fractions and `em`, never pixels; the minimum size and the
+     * viewport clamps are the chat widget's, applied when it draws.
+     */
+    readonly chatLayout = this._chatLayout.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -224,6 +236,7 @@ export class UiSettingsService {
                 if (isChatUi(stored.chatUi)) {
                     this._chatUi.set(stored.chatUi);
                 }
+                this._chatLayout.set(parseChatLayout(stored.chatLayout));
             }
         } catch {
             /* corrupted storage — keep defaults */
@@ -275,6 +288,20 @@ export class UiSettingsService {
     setChatUi(value: ChatUi): void {
         if (!isChatUi(value)) return;
         this._chatUi.set(value);
+        this.persist();
+    }
+
+    /** Remember a moved or resized chat panel; a malformed layout is ignored. */
+    setChatLayout(layout: ChatLayout): void {
+        const parsed = parseChatLayout(layout);
+        if (!parsed) return;
+        this._chatLayout.set(parsed);
+        this.persist();
+    }
+
+    /** Back to the default docked panel, and forget the stored layout. */
+    resetChatLayout(): void {
+        this._chatLayout.set(undefined);
         this.persist();
     }
 
@@ -330,6 +357,7 @@ export class UiSettingsService {
                         : { onScreenControls: this._onScreenControls() }),
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                     ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
+                    ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
                 } satisfies StoredSettings),
             );
         } catch {
