@@ -200,8 +200,8 @@ Discord** links the #feedback forum on Bill's server
 and the server's invite. **Patch notes** (`wiki-patch-notes/`) lists every
 release, with thumbs up and down from `wiki-votes/`. The page had its own
 comment section until 2026-12-09, when the owner retired it for the forum:
-every open comment was answered first, and all of them are kept in
-`docs/wiki-comments/`. The comment routes are still api-time's, and this app
+every open comment was answered first, and all of them are kept in the
+[comment archive](../../../../docs/wiki-comments/README.md). The comment routes are still api-time's, and this app
 no longer calls them. Wire shapes and limits come from
 `@singularity/pmd-contracts`. The strings are under `story.wiki.*` in the
 language packs. The Journal hides the discussion.
