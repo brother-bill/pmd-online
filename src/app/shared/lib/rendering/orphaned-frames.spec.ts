@@ -1,6 +1,10 @@
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import {
     BLANK_TEXTURE,
+    IMAGE_TEXTURER_NODE,
     frameIsGone,
+    guardTexturerNode,
     installOrphanedFrameGuard,
     installWebglDrawGuard,
     orphanedFrameReport,
@@ -148,6 +152,131 @@ describe('installOrphanedFrameGuard', () => {
     it('a game with no texture manager yet is left alone', () => {
         expect(() => installOrphanedFrameGuard({})()).not.toThrow();
     });
+
+    it('repairs when a texture is destroyed on its own (`Texture.destroy` only calls `removeKey`), and sweeps once for a `remove`', () => {
+        const walker = sprite(liveFrame());
+        const scenes = [sceneWith('HubWorldScene', 5, [walker.object])];
+        const removedKeys: string[] = [];
+        const listeners = new Map<string, (key: unknown) => void>();
+        const textures = {
+            on: (event: string, fn: (key: unknown) => void) => { listeners.set(event, fn); },
+            off: (event: string) => { listeners.delete(event); },
+            removeKey(key: string) { removedKeys.push(key); return textures; },
+        };
+        const originalRemoveKey = textures.removeKey;
+        const reported: unknown[] = [];
+        const release = installOrphanedFrameGuard({ textures, scene: { scenes } }, orphan => reported.push(orphan));
+
+        // A RenderTexture going: its frames die, then `removeKey`, no event.
+        Object.assign(walker.object.frame as object, deadFrame());
+        textures.removeKey('rt-snapshot');
+        expect(removedKeys).toEqual(['rt-snapshot']);
+        expect(frameIsGone(walker.object.frame)).toBe(false);
+        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'rt-snapshot' }]);
+
+        // `remove`: destroy (→ removeKey) then the event, swept once.
+        Object.assign(walker.object.frame as object, deadFrame());
+        textures.removeKey('pokemon-0004-walk');
+        listeners.get('removetexture')?.('pokemon-0004-walk');
+        expect(reported).toHaveLength(2);
+
+        release();
+        expect(textures.removeKey).toBe(originalRemoveKey);
+        expect(listeners.size).toBe(0);
+    });
+
+    it('guards the WebGL image texturer once the renderer has built its nodes (`ready`), never before', () => {
+        const node = { run: vi.fn() };
+        const originalRun = node.run;
+        let ready: (() => void) | undefined;
+        const renderer: { renderNodes: { getNode: (name: string) => unknown } | null } = { renderNodes: null };
+        const g = {
+            textures: { getFrame: () => liveFrame() },
+            renderer,
+            events: { once: (_event: string, fn: () => void) => { ready = fn; }, off: vi.fn() },
+        };
+        const release = installOrphanedFrameGuard(g);
+        expect(node.run).toBe(originalRun);
+        renderer.renderNodes = { getNode: name => (name === IMAGE_TEXTURER_NODE ? node : null) };
+        ready?.();
+        expect(node.run).not.toBe(originalRun);
+        release();
+        expect(node.run).toBe(originalRun);
+    });
+
+    it('the Canvas renderer, which has no render nodes, is swept only', () => {
+        const g = { renderer: {}, events: { once: vi.fn(), off: vi.fn() } };
+        expect(() => installOrphanedFrameGuard(g)()).not.toThrow();
+    });
+});
+
+describe('guardTexturerNode (PMD-ONLINE-M: "Cannot read properties of null (reading \'resolution\') at initialize.run")', () => {
+    /** Phaser's own `TexturerImage` (minified `initialize.run`), from the vendor source. */
+    function vendorTexturer(): { run: (ctx: unknown, gameObject: unknown) => void; frameWidth: number } {
+        const require = createRequire(join(process.cwd(), 'package.json'));
+        const Ctor = require(
+            join(process.cwd(), 'node_modules/phaser/src/renderer/webgl/renderNodes/texturer/TexturerImage.js'),
+        ) as new (manager: unknown) => { run: (ctx: unknown, gameObject: unknown) => void; frameWidth: number };
+        return new Ctor({});
+    }
+
+    /** A frame as `Frame.destroy` leaves it: the numbers kept, `source`, `data` and `texture` nulled. */
+    const destroyedFrame = () => ({ cutWidth: 32, cutHeight: 32, source: null, data: null, texture: null, customData: null });
+
+    it("is the crash: Phaser's texturer throws on a destroyed frame", () => {
+        const texturer = vendorTexturer();
+        expect(() => texturer.run({}, { type: 'Sprite', frame: destroyedFrame() })).toThrow(/resolution/);
+    });
+
+    it('repairs the object onto the blank texture before the texturer reads it, and reports it', () => {
+        const texturer = vendorTexturer();
+        const walker = sprite(destroyedFrame());
+        (walker.object as Record<string, unknown>)['texture'] = { key: 'pokemon-0004-walk' };
+        (walker.object as Record<string, unknown>)['scene'] = { sys: { settings: { key: 'HubWorldScene', status: 5 } } };
+        walker.object.setTexture = (key: string) => {
+            walker.calls.push(`setTexture ${key}`);
+            walker.object.frame = { ...liveFrame(), cutWidth: 32, cutHeight: 32, texture: { key } };
+            return walker.object;
+        };
+        const reported: unknown[] = [];
+        guardTexturerNode(texturer, orphan => reported.push(orphan));
+        expect(() => texturer.run({}, walker.object)).not.toThrow();
+        expect(walker.calls).toEqual(['stop', `setTexture ${BLANK_TEXTURE}`]);
+        expect(texturer.frameWidth).toBe(32);
+        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'pokemon-0004-walk' }]);
+    });
+
+    it('draws one it cannot re-texture from the blank frame this once, rather than throw', () => {
+        const texturer = vendorTexturer();
+        const object = {
+            type: 'Image',
+            frame: destroyedFrame() as object,
+            setTexture: () => { throw new Error('scene gone'); },
+            setVisible: vi.fn(),
+        };
+        guardTexturerNode(texturer, () => undefined, () => ({ ...liveFrame(), cutWidth: 1, cutHeight: 1 }));
+        expect(() => texturer.run({}, object)).not.toThrow();
+        expect(frameIsGone(object.frame as never)).toBe(false);
+        expect(object.setVisible).toHaveBeenCalledWith(false);
+    });
+
+    it('leaves a live object to the texturer untouched, and a report that throws never stops the draw', () => {
+        const texturer = vendorTexturer();
+        const fine = sprite({ ...liveFrame(), cutWidth: 16, cutHeight: 8 });
+        guardTexturerNode(texturer, () => { throw new Error('report'); });
+        texturer.run({}, fine.object);
+        expect(fine.calls).toEqual([]);
+        expect(texturer.frameWidth).toBe(16);
+        const dead = sprite(destroyedFrame());
+        expect(() => texturer.run({}, dead.object)).not.toThrow();
+    });
+
+    it('the release puts the node back', () => {
+        const node = { run: vi.fn() };
+        const original = node.run;
+        guardTexturerNode(node, () => undefined)();
+        expect(node.run).toBe(original);
+    });
 });
 
 describe('installWebglDrawGuard', () => {
@@ -267,6 +396,33 @@ describe('installWebglDrawGuard', () => {
         submit(submitter, inScene(sprite(deadFrame()).object, 'HubWorldScene', 8));
         expect(reported).toEqual([
             { scene: 'HubWorldScene', live: false, type: 'Sprite', texture: 'pokemon-0004-walk', caught: 'draw' },
+        ]);
+        release();
+        expect(submitter.run).toBe(original);
+    });
+
+    it('waits for `ready` when installed before the renderer has built its nodes, as right after `new Phaser.Game`', () => {
+        const { submitter, getNode } = webgl();
+        const original = submitter.run;
+        const renderer: { renderNodes: { getNode: typeof getNode } | null } = { renderNodes: null };
+        let ready: (() => void) | undefined;
+        const reported: unknown[] = [];
+        const release = installOrphanedFrameGuard(
+            {
+                renderer,
+                textures: { on: vi.fn(), off: vi.fn() },
+                events: { once: (_event: string, fn: () => void) => { ready = fn; }, off: vi.fn() },
+            },
+            orphan => reported.push(orphan),
+        );
+        expect(submitter.run).toBe(original);
+
+        renderer.renderNodes = { getNode };
+        ready?.();
+        expect(getNode).toHaveBeenCalledWith('SubmitterQuad');
+        expect(() => submit(submitter, inScene(sprite(deadFrame()).object))).not.toThrow();
+        expect(reported).toEqual([
+            { scene: 'DungeonScene', live: true, type: 'Sprite', texture: 'pokemon-0004-walk', caught: 'draw' },
         ]);
         release();
         expect(submitter.run).toBe(original);
