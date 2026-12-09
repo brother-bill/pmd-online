@@ -132,6 +132,7 @@ function harness(opts: { reduced?: boolean; partner?: CutsceneBody | null; cast?
         spawn: vi.fn(async () => cub),
         passWithoutFight: async () => undefined,
         awardMoney: vi.fn(),
+        dungeonLevel: 50,
         walkAlliesTo: async () => undefined,
         walkInTarget: { x: 5, y: 5 },
         bossTile: BOSS_TILE,
@@ -768,14 +769,20 @@ describe('{ chains } (Pecharunt\'s chains, keeper-chains.ts)', () => {
 });
 
 describe('The Keeper gift pays on the first clear only (owner 2026-12-06)', () => {
-    const gift = { money: 1000, key: 'gift' };
+    const gift = { key: 'gift' };
 
-    it('pays and says the gift line while the save is owed it', async () => {
+    it("pays the curve's sum for the run's dungeon level (DL 50: 3,380) and says the gift line while the save is owed it", async () => {
         const h = harness();
         (h.ctx as { storyRewardOwed?: () => boolean }).storyRewardOwed = () => true;
         await playKeeperOutro(h.ctx, spec([], { outro: [line('o1')], reward: gift }));
-        expect(h.ctx.awardMoney).toHaveBeenCalledWith(1000);
+        expect(h.ctx.awardMoney).toHaveBeenCalledExactlyOnceWith(3380);
         expect(h.batches).toContainEqual(['gift']);
+    });
+
+    it('a smaller gift pays its share of the curve', async () => {
+        const h = harness();
+        await playKeeperOutro(h.ctx, spec([], { outro: [line('o1')], reward: { key: 'gift', share: 0.5 } }));
+        expect(h.ctx.awardMoney).toHaveBeenCalledExactlyOnceWith(1690);
     });
 
     it('pays nothing on a later clear, and says one line in its place so a party stays in step', async () => {
