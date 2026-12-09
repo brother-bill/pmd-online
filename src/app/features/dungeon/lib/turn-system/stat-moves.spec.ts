@@ -126,10 +126,10 @@ describe('stat moves: an EoS move takes EoS’s own count', () => {
 describe('stat moves: a booster EoS never had is held to the cap', () => {
     const { singleStatCap, multiStatCap } = BALANCE.nonEosStages;
 
-    it('Shell Smash raises each of its stats one step and still pays its defenses', () => {
+    it('Shell Smash raises Attack and Sp. Atk two steps each and still pays its defenses', () => {
         const { attacker } = use('Shell Smash');
-        expect(multiStatCap).toBe(1);
-        expect(offNeutral(attacker)).toEqual({ atk: multiStatCap, spAtk: multiStatCap, def: -1, spDef: -1 });
+        expect(singleStatCap).toBe(2);
+        expect(offNeutral(attacker)).toEqual({ atk: singleStatCap, spAtk: singleStatCap, def: -1, spDef: -1 });
         expect(attacker.stats.travelSpeed).toBe(2);
     });
 
@@ -145,7 +145,7 @@ describe('stat moves: a booster EoS never had is held to the cap', () => {
 
     it("the cap reaches every listed booster's resolved stages", () => {
         const listed = [
-            'Shell Smash', 'Quiver Dance', 'No Retreat', 'Clangorous Soul', 'Fillet Away',
+            'Quiver Dance', 'No Retreat', 'Clangorous Soul', 'Fillet Away',
             'Coil', 'Shift Gear', 'Victory Dance', 'Tidy Up',
         ];
         for (const name of listed) {
