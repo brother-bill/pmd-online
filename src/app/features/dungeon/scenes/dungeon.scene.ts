@@ -439,6 +439,7 @@ import {
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { pickMissionTile } from '../lib/missions/mission-tile';
@@ -6877,7 +6878,12 @@ export class DungeonScene extends BaseScene {
         // the fallback sprite — or the run is left with no one to control.
         const cfg = newManager ? undefined : allPokemonList.find(p => p.id === pokemonId);
         if (cfg) {
-            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name, {
+            // The roster leader's own species name, as `loadInitialLeader`
+            // passes: the loader reads a sprite form off the name when the
+            // coat names none, and a dex list's name for the number is not
+            // the Pokémon the player has (Decidueye vs Decidueye-Hisui).
+            const name = leaderSpeciesName(this.leaderEntry, pokemonId) ?? cfg.name;
+            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, name, {
                 ...variant,
                 animations: this.leaderAnimations(),
             });

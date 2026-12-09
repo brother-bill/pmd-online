@@ -809,8 +809,15 @@ in the Controls dialog):
 | Fold log | L | |
 | Fold requests | J | |
 | HUD focus mode | F6 | R3 |
+| Open the bag (again, or on any page of the menu: close it) | I | (none: X → Items, or R3 to Bag) |
 
-The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. Every
+The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. The
+bag key (`dhud.bag`, #6105) is the bottom bar's Bag button as a key: the
+ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
+`DUNGEON_ACTIONS`), opening the bag with the main page under it, and an
+empty bag opens nothing and is announced. Every pad button already has a
+job on a floor, so it ships with none; one bound in the Controls dialog
+works at once. The Bag button names the key ("Bag (I)"). Every
 on-screen key hint names the bound key and the pad button.
 
 **Touch.** Every toolbar button, move card, item slot, fold chevron and the
