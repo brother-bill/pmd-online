@@ -128,6 +128,9 @@ export const EOS_STAT_STAGES: Readonly<Record<string, EosStageRow>> = {
     dracometeor: { selfBoosts: { spa: -2 } }, // DoMoveDracoMeteor
     leafstorm: { selfBoosts: { spa: -2 } }, // DoMoveLeafStorm
     psychoboost: { selfBoosts: { spa: -2 } }, // DoMovePsychoBoost
+    // DoMoveOverheat sets `overheat_special_attack_drop_flag` on a hit, and
+    // ExecuteMoveEffect spends it after the move: LowerOffensiveStat(user, 2)
+    overheat: { selfBoosts: { spa: -2 } },
     hammerarm: { selfBoosts: { spe: -1 } }, // DoMoveHammerArm
     // ── Side effects of damaging moves ──
     crunch: { effect: { percent: 20, boosts: { def: -1 } } }, // CRUNCH_LOWER_DEFENSE_CHANCE
@@ -183,7 +186,6 @@ export const EOS_NOT_STAGES: Readonly<Record<string, string>> = {
     aurorabeam: 'a 60% chance to halve Attack, a multiplier no body here carries',
     smokescreen: 'Whiffer, which MOVE_INFLICTED_STATUSES lays in place of the stage',
     rocksmash: 'breaking the wall in front; the dungeon plays the mainline attack',
-    overheat: 'a deferred Sp. Atk drop through a flag whose count the symbols do not name',
 };
 
 /**
@@ -224,17 +226,21 @@ export function dexSteps(boosts: MoveBoosts | null): StageSteps | null {
  * target are held the same way, counted apart from the raises (EoS's Tickle
  * is −1 each, Feather Dance −2). A drop on the user itself is the move's
  * price (Shell Smash's defenses, Make It Rain's Sp. Atk) and is converted
- * but never capped. So Shell Smash is +1 Attack, Sp. Atk and speed level,
- * −1 Defense and Sp. Def; Quiver Dance +1 each; Shelter +2.
+ * but never capped. So Quiver Dance is +1 each and Shelter +2.
+ *
+ * `perStatCap` holds each raise to the single-stat cap however many stats
+ * the move raises: a move in `BALANCE.nonEosStages.perStatCapMoves`. That is
+ * Shell Smash, +2 Attack, +2 Sp. Atk and one speed level for −1 Defense
+ * and Sp. Def.
  */
-export function nonEosStageSteps(boosts: MoveBoosts | null, onUser: boolean): StageSteps | null {
+export function nonEosStageSteps(boosts: MoveBoosts | null, onUser: boolean, perStatCap = false): StageSteps | null {
     const steps = toSteps(boosts, BALANCE.nonEosStages.stepsPerMainlineStage);
     if (!steps) return null;
     const entries = Object.entries(steps) as [BoostID, number][];
     const raised = entries.filter(([, change]) => change > 0).length;
     const lowered = entries.filter(([, change]) => change < 0).length;
     const cap = (count: number): number =>
-        count > 1 ? BALANCE.nonEosStages.multiStatCap : BALANCE.nonEosStages.singleStatCap;
+        count > 1 && !perStatCap ? BALANCE.nonEosStages.multiStatCap : BALANCE.nonEosStages.singleStatCap;
     const out: Partial<Record<BoostID, number>> = {};
     for (const [stat, change] of entries) {
         if (change > 0) out[stat] = Math.min(change, cap(raised));
@@ -247,7 +253,7 @@ export function nonEosStageSteps(boosts: MoveBoosts | null, onUser: boolean): St
 /** The rule layer: §4.9's steps for a move EoS never had, nothing for an EoS move. */
 function ruleSteps(input: MoveRuleInput, boosts: MoveBoosts | null, onUser: boolean): StageSteps | null | undefined {
     if (input.isEos || !boosts) return undefined;
-    return nonEosStageSteps(boosts, onUser);
+    return nonEosStageSteps(boosts, onUser, BALANCE.nonEosStages.perStatCapMoves.includes(input.id));
 }
 
 /** An EoS row's field, `undefined` when the row has nothing to say about it. */

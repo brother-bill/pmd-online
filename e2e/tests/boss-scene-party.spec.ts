@@ -184,7 +184,10 @@ async function standInSquare(players: Player[]): Promise<void> {
         for (;;) {
             const state = await page.waitForFunction(() => {
                 const api = (window as any).__pmdTestApi;
-                const line = document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text');
+                // A line a press can act on, as `readUntil` reads it: not an idle box's last one.
+                const box = document.querySelector('app-story-text-dialog');
+                const line = box?.querySelector('button.advance-hint, .choice-option:not([disabled])')
+                    ? box.querySelector('.story-line-sizer')?.getAttribute('data-text') : null;
                 if (line) return 'line';
                 if (api.currentScene() !== 'HubWorldScene' || api.hubStations()?.promptReady !== true) return false;
                 const walker = api.walkerInput();
@@ -340,9 +343,21 @@ async function readUntil(page: Page, until: Until): Promise<number> {
                 const met = 'waiting' in want ? s?.waiting?.messageKey === want.waiting : s?.local === want.local;
                 if (met) return { done: true, line: '' };
                 const box = document.querySelector('app-story-text-dialog');
+                // Only a line a press can act on: Continue, or a reply still
+                // to pick. A box that has read out its batch rests IDLE with
+                // its last line still in the sizer and neither, until
+                // `StorySayService` closes it a task later or hands it the
+                // next batch, and an answered party vote's replies stay up
+                // disabled until every voter has picked. The last box of a
+                // phase gets no next batch, so a reader handed its idle line
+                // waited in `advanceReadyLine` for a Continue that never came,
+                // to the test's 270s (deploy run 48169425582 on the host's
+                // skip, nightly 48134411768 on the guest's): under load the
+                // idle box outlived a frame before the phase moved on.
+                if (!box?.querySelector('button.advance-hint, .choice-option:not([disabled])')) return false;
                 // A box that has just mounted has no line yet: wait for it,
                 // or the line it is about to show goes uncounted.
-                const line = box?.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? '';
+                const line = box.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? '';
                 return line ? { done: false, line } : false;
             },
             until,
@@ -354,12 +369,17 @@ async function readUntil(page: Page, until: Until): Promise<number> {
     }
 }
 
-/** Advance the story box's line; a choice (Bidoof's savings, a first visit's one) takes its first option. */
+/**
+ * Advance the story box's line; a choice (Bidoof's savings, a first visit's
+ * one) takes its first option. A party vote's replies stay up, disabled,
+ * until the other player has picked too, which may be lines away for them:
+ * the pick is taken once no reply can be picked again, and `readUntil` waits
+ * out the rest.
+ */
 async function readLine(page: Page): Promise<void> {
     if (await advanceReadyLine(page) === 'choice') {
-        const options = storyBox(page).locator('.choice-option');
-        await options.first().click();
-        await expect(options).toHaveCount(0);
+        await storyBox(page).locator('.choice-option').first().click();
+        await expect(storyBox(page).locator('.choice-option:not([disabled])')).toHaveCount(0);
     }
 }
 

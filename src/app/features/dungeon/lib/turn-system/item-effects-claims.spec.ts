@@ -30,7 +30,8 @@ import {
 } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { IQ_SKILL_EFFECTS } from '../../../../shared/lib/pokemon-data/pmd-iq-effects';
-import { gummiIqGain } from '../../../../shared/lib/pokemon-data/pmd-gummi';
+import { gummiIqGain, iqGainFor } from '../../../../shared/lib/pokemon-data/pmd-gummi';
+import type { TypeName } from '@pkmn/data';
 import { cafeMealBellyDrainScale } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -191,7 +192,7 @@ describe('heal-hp (Oran Berry, Sitrus Berry, Berry Snack)', () => {
     });
 });
 
-describe('heal-belly (Apple, Big Apple, Grimy Food, Rainbow Gummi)', () => {
+describe('heal-belly (Apple, Big Apple, Grimy Food)', () => {
     it('Info text "Restores 50 belly." (describeItem): fills 50, never past the run’s max belly', async () => {
         expect(describeItem('apple_red')).toBe('Restores 50 belly. Eaten with a full belly, it raises max belly by 5 for the rest of the expedition (up to 200).');
         const h = harness(['apple_red', 'apple_red'], { belly: 10, maxBelly: 100 });
@@ -206,11 +207,6 @@ describe('heal-belly (Apple, Big Apple, Grimy Food, Rainbow Gummi)', () => {
         await h.handler.useItem('big_apple', body('player'), h.context);
         expect(h.belly.now).toBe(100);
         expect(h.messages.join('\n')).toContain('Belly restored by 100.');
-    });
-
-    it('Rainbow Gummi is a belly food and raises no IQ (doc 06 §2, corrected)', () => {
-        expect(getItemDef('rainbow_gummi')!.effect).toEqual({ kind: 'heal-belly', amount: 30 });
-        expect(describeItem('rainbow_gummi')).toBe('Restores 30 belly.');
     });
 
     it('Grimy Food Info text names all three outcomes and the chance (describeItem; was "poison or sleep")', () => {
@@ -525,6 +521,31 @@ describe('iq-gain (Gummis, Wonder Gummi, Nectar)', () => {
             expect(h.belly.now, item).toBe(10 + GUMMI_DUNGEON_BELLY);
             expect(gains, item).toEqual([{ entityId: 'player', itemKey: item }]);
         }
+    });
+
+    it('the Rainbow Gummi is a Gummi (Discord 2026-12-08: it only filled 30 belly): it announces its IQ and keeps its own 30 belly', async () => {
+        expect(getItemDef('rainbow_gummi')!.effect).toEqual({ kind: 'iq-gain', allTypes: true, belly: 30 });
+        const gains: unknown[] = [];
+        const on = (data: unknown) => gains.push(data);
+        EventBus.on(AppEvents.ITEM_IQ_GAIN, on);
+        const h = harness(['rainbow_gummi'], { belly: 10 });
+        await h.handler.useItem('rainbow_gummi', body('player'), h.context);
+        EventBus.off(AppEvents.ITEM_IQ_GAIN, on);
+        expect(h.belly.now).toBe(40);
+        expect(gains).toEqual([{ entityId: 'player', itemKey: 'rainbow_gummi' }]);
+        expect(describeItem('rainbow_gummi')).toBe(
+            "A Gummi of every type: raises the eater's IQ as much as a Gummi of its own type does. Eaten in a dungeon, it also restores 30 belly.",
+        );
+    });
+
+    it('the Rainbow Gummi counts as every type: +5 (own type) for any eater, mono or dual, where a Fire Gummi varies', () => {
+        const rainbow = getItemDef('rainbow_gummi')!.effect;
+        const fire = getItemDef('fire_gummi')!.effect;
+        if (rainbow.kind !== 'iq-gain' || fire.kind !== 'iq-gain') throw new Error('not Gummis');
+        for (const types of [['Fire'], ['Water'], ['Ghost'], ['Water', 'Ground'], ['Steel', 'Fairy']] as TypeName[][]) {
+            expect(iqGainFor(rainbow, types), types.join('/')).toBe(5);
+        }
+        expect(iqGainFor(fire, ['Water'])).toBe(2);
     });
 
     it('Info text says the IQ and the dungeon belly (describeItem; was "when fed at base" only)', () => {

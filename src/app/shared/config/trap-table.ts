@@ -336,6 +336,16 @@ export function trapBlocksWayOut(type: string): boolean {
     return trapDef(type)?.displaces ?? true;
 }
 
+/**
+ * Is a trap of this type something to keep off? Every `kind: 'trap'` row is;
+ * a `kind: 'tile'` row (the Wonder Tile) is a boon, so a partner walks over
+ * it. An id no row claims answers yes, as in `trapBlocksWayOut`.
+ */
+export function trapIsHazard(type: string): boolean {
+    const def = trapDef(type);
+    return !def || def.kind !== 'tile';
+}
+
 /** Tiles that are drawn from floor build, never hidden (Wonder Tile). */
 export const ALWAYS_VISIBLE_TRAP_TYPES: readonly string[] = TRAP_DEFS.filter(
     d => d.kind === 'tile',

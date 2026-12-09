@@ -21,6 +21,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import {
     STORAGE_DELETED_CODE,
     SaveDatabaseOpenError,
+    closeSaveDatabase,
     openLockName,
     openSaveDatabase,
     toSaveDatabaseOpenError,
@@ -1186,17 +1187,19 @@ export class DatabaseService {
     private async initDatabase(): Promise<boolean> {
         this.deletedSave.beginOpen();
         try {
-            const database = (await openSaveDatabase({
-                name: this.DB_NAME,
-                storage: this.storage,
-                collections: this.collectionCreators,
-                onMigrationReset: reset => this.reportMigrationReset(reset),
-            })) as unknown as MyDatabase;
+            const database = (await this.openUnlessDeleted(
+                openSaveDatabase({
+                    name: this.DB_NAME,
+                    storage: this.storage,
+                    collections: this.collectionCreators,
+                    onMigrationReset: reset => this.reportMigrationReset(reset),
+                }),
+            )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
             // reopened what it could: not a save to play on. The open fails
             // like any other, and Reload opens a fresh one.
             if (this.deletedSave.deletion()) {
-                await database.close().catch(() => undefined);
+                await closeSaveDatabase(database);
                 throw new SaveDatabaseOpenError(
                     STORAGE_DELETED_CODE,
                     null,
@@ -1243,6 +1246,55 @@ export class DatabaseService {
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /**
+     * The open, or its failure as the save deleted once the browser has
+     * deleted the storage under it and the open has not ended by itself
+     * within `BALANCE.saveDeletedMidOpen.openGraceMs`.
+     *
+     * Once the site's data is cleared, a query the open is waiting on may
+     * never answer (the same storage under the level-cap repair, #2518), and
+     * the open would then hold the failed-open dialog off for good: under
+     * the full suite's load the deletion was heard, the crash reporter held
+     * its raw errors back for the open to report, and the open never did
+     * (deploy run 48169425582, `save-deleted-mid-open.spec.ts`'s `during`
+     * case). An open given up on that still ends later is closed behind, never
+     * played on.
+     */
+    private openUnlessDeleted(opening: Promise<RxDatabase>): Promise<RxDatabase> {
+        return new Promise<RxDatabase>((resolve, reject) => {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            let settled = false;
+            const settle = (): boolean => {
+                if (settled) return false;
+                settled = true;
+                clearTimeout(timer);
+                return true;
+            };
+            opening.then(
+                database => {
+                    if (settle()) resolve(database);
+                    else void closeSaveDatabase(database);
+                },
+                (error: unknown) => {
+                    if (settle()) reject(error);
+                },
+            );
+            void this.deletedSave.whenDeleted().then(() => {
+                if (settled) return;
+                timer = setTimeout(() => {
+                    if (!settle()) return;
+                    reject(
+                        new SaveDatabaseOpenError(
+                            STORAGE_DELETED_CODE,
+                            null,
+                            'the browser deleted the save while it was opening, and the open did not end',
+                        ),
+                    );
+                }, BALANCE.saveDeletedMidOpen.openGraceMs);
+            });
+        });
     }
 
     /**

@@ -231,6 +231,10 @@ their active time on it (whole suite 3–10 min and ~7.8 GiB each run). So a
 branch runs the checks below **scoped to what it changed**, and widens one
 only where the list says. The bump gate is the safety net; it holds a red
 pointer off `main`, so a miss costs a held bump, never a broken deploy.
+**Amended 2026-12-08, once #5968 and #5966 land**: a library-only bump runs
+the library's own checks plus its consumers' typecheck; each app runs its own
+lint and unit tests when it ships. Libraries stay unversioned. Why, and the
+conditions: [`workflow/test-once-decisions.md`](../../guidelines/workflow/test-once-decisions.md).
 
 1. **Lint**: `pnpm exec eslint <changed files>` in their package, plus the
    app's own text checks when it has them (pmd-online: `pnpm run
@@ -792,6 +796,20 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
     keeps the loopback relay.
+  - **The Zosma crowd probe is `e2e/perf/`, not the suite** (#5460 step 1,
+    doc 50 §5.3). `cd e2e && npx playwright test --config=perf.config.ts
+    perf/zosma-crowd.spec.ts` (`pnpm run test:e2e:perf` from the app root),
+    after `pnpm run e2e:build`. It starts a local relay with
+    `WORLD_CAPACITY_MAX` seats (`startWorldRelay({ capacity })`), boots one
+    guest into the Square through `useWorldRelay`, and fills the `hub` room
+    with the relay's own harness (`load-sweep.mjs --url`, through
+    `startRelayBots`, which hands it the relay's ticket secret). For N = 0,
+    30, 50, 100 and 200 it prints frame time p50/p95/p99 from an in-page rAF
+    sampler, `frameStats()`, the ghosts drawn, the JS heap, long tasks and
+    the renderer string. It asserts no time: a fleet box and a CI runner
+    render with software GL, so a row means something only against the
+    N = 0 row of the same run. It fails only when the relay, the bots or the
+    client cannot connect. About four minutes; no workflow runs it.
   - **The suite reads the asset CDN through a disk mirror** (2026-10-29,
     after a Cloudflare wobble failed 47 and 65 specs at boot in build-sites
     runs 40656350368 and 40667441749). `e2e/helpers/asset-mirror-core.ts`:

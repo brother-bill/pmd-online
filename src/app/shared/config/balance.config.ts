@@ -1870,6 +1870,29 @@ export const BALANCE = {
         timeoutMs: 15_000,
     },
 
+    /**
+     * The save deleted by the browser while the game opens it
+     * (`save-database-deleted.ts`). Its queries and its close may never
+     * settle once the storage is gone, so the open bounds both rather than
+     * leave the player on a dead title screen with no dialog (deploy run
+     * 48169425582, `save-deleted-mid-open.spec.ts`'s `during` case).
+     */
+    saveDeletedMidOpen: {
+        /**
+         * Once the deletion is heard, how long the open may still take to
+         * end by itself (failing with the browser's own error, or finishing
+         * on storage that is no longer the save) before it is given up as
+         * deleted.
+         */
+        openGraceMs: 3_000,
+        /**
+         * How long closing a database the open will not play on may take.
+         * RxDB's `close()` never settles when a step of its teardown rejects
+         * (`closeSaveDatabase`); past this its name is released by hand.
+         */
+        closeTimeoutMs: 5_000,
+    },
+
     bootWatch: {
         /** "Still loading: your connection to our servers is slow", with progress. */
         slowAfterMs: 8_000,
@@ -3262,9 +3285,9 @@ export const BALANCE = {
      * scale. EoS adds a move's count straight onto that scale (Swords Dance
      * +2, Growl −1, Calm Mind +1 and +1), so a mainline stage is one step,
      * and no EoS stat move raises one stat by more than 2 or each of
-     * several stats by more than 1. Shell Smash, Quiver Dance, No Retreat,
-     * Clangorous Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy
-     * Up are held to that; a drop on the user itself (Shell Smash's
+     * several stats by more than 1. Quiver Dance, No Retreat, Clangorous
+     * Soul, Fillet Away, Coil, Shift Gear, Victory Dance and Tidy Up are
+     * held to that (Shell Smash: `perStatCapMoves`); a drop on the user itself (Shell Smash's
      * defenses) is the move's price and is converted but not capped.
      */
     nonEosStages: {
@@ -3274,6 +3297,14 @@ export const BALANCE = {
         singleStatCap: 2,
         /** The most one use moves each of several stats moved the same way (EoS: Bulk Up +1 and +1). */
         multiStatCap: 1,
+        /**
+         * Moves whose raises are each held to `singleStatCap` instead of
+         * `multiStatCap`: Shell Smash is +2 Attack and +2 Sp. Atk (and one
+         * speed level) for its −1 Defense and Sp. Def, the price that buys
+         * the "sharply" in its name (player reports 2026-12-08). Every other
+         * multi-stat booster keeps the +1 each of doc 83 §4.9.
+         */
+        perStatCapMoves: ['shellsmash'] as readonly string[],
     },
     /**
      * The most a drain move Explorers of Sky never had (Draining Kiss,
@@ -3492,6 +3523,7 @@ export const BALANCE = {
     /**
      * Belly a Gummi (any `iq-gain` item: the 18 type Gummis, the Wonder Gummi
      * and Nectar) restores when it is eaten in a dungeon, on top of its IQ.
+     * The Rainbow Gummi keeps its own 30 (its effect's `belly`).
      * Explorers of Sky's varies with the eater's type (Mystery Dungeon Wiki,
      * `Explorers_of_Sky:Blue_Gummi`, "Fullness: Varies"); this is the game's
      * one flat amount, unchanged since Gummis shipped. Read through
@@ -3610,6 +3642,14 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
+     * to be read again before it opens on the figure it already had
+     * (`DungeonTurnStore.rereadWallet`). One profile read from IndexedDB
+     * takes a few ms; the bound is only there so a save that never answers
+     * cannot hold the shop shut.
+     */
+    shopWalletReadMs: 1500,
     /** What Kecleon PAYS for your item, as a share of his own asking price. */
     dungeonShopSellShare: 0.35,
     /**
@@ -3803,6 +3843,17 @@ export const BALANCE = {
          * back) never reads as a stalled scene.
          */
         timeLimitMs: 30_000,
+        /**
+         * Phaser's game loop counts as stopped once `game.loop.frame` has not
+         * moved for this long while the tab is visible and the loop is not
+         * parked (`game-loop-watch.ts`): a throw inside Phaser's frame step
+         * ends its requestAnimationFrame chain for good, and the curtain then
+         * offers Reload. Far above any frame a busy page draws, and a main
+         * thread blocked that long delays the watch's own ticks too.
+         */
+        loopStoppedAfterMs: 5_000,
+        /** How often the loop watch reads the frame count. */
+        loopCheckEveryMs: 1_000,
         /**
          * The request bound on every file a scene's preload queues
          * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no

@@ -29,7 +29,7 @@ import { HudDockService, type HudDockSide } from './hud-dock.service';
 export class HudDockItemDirective {
     /** Lower is nearer the corner. */
     readonly dockOrder = input(100);
-    /** The bottom corner it docks to: `end` (right, the default) or `start`. */
+    /** Where it docks: `end` (the bottom-right row, the default), `start` or `float` (`HudDockSide`). */
     readonly dockSide = input<HudDockSide>('end');
 
     constructor() {

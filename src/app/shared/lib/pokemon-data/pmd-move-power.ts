@@ -14,7 +14,7 @@ export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
-    | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift'
+    | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
 
 /** Call ONCE per use on the floor host, before iterating targets (doc 55).
@@ -71,16 +71,27 @@ export function naturalGiftFor(itemName: string | null | undefined): VariableMov
     return { type, power };
 }
 
+/** Weather Ball's type and damage factor on a floor with `weather` (EoS: a weather it does not name is clear). */
+export function weatherBallFor(weather: string | null | undefined): { type: TypeName; scalar: number } {
+    const { weatherBall, weatherBallClear } = PMD_VARIABLE_DAMAGE;
+    const row = weather && Object.hasOwn(weatherBall, weather)
+        ? weatherBall[weather as keyof typeof weatherBall]
+        : weatherBallClear;
+    return { type: row.type, scalar: row.scalar };
+}
+
 /** The type a variable-type move takes this use, or undefined for every other move. */
 export function variableMoveType(
     moveId: string,
-    context: Pick<Partial<PMDDamageContext>, 'dungeonId' | 'naturalGiftItem'>,
+    context: Pick<Partial<PMDDamageContext>, 'dungeonId' | 'naturalGiftItem' | 'weather'>,
 ): TypeName | undefined {
     switch (PMD_MOVE_OVERRIDES[moveId]?.damageRule) {
         case 'hidden-power':
             return hiddenPowerFor(context.dungeonId ?? '').type;
         case 'natural-gift':
             return naturalGiftFor(context.naturalGiftItem).type;
+        case 'weather-ball':
+            return weatherBallFor(context.weather).type;
         default:
             return undefined;
     }
@@ -281,6 +292,10 @@ export function resolveMovePower(
             return { ...hiddenPowerFor(context.dungeonId ?? ''), scalar };
         case 'natural-gift':
             return { ...naturalGiftFor(context.naturalGiftItem), scalar };
+        case 'weather-ball':
+            // The dex's power, the sky's type, and EoS's ×2 on the damage
+            // (`DealDamageWithType`'s multiplier, not a power change).
+            return { power: move.basePower, ...weatherBallFor(context.weather) };
         case 'magnitude': {
             const level = required(context.magnitudeLevel, move.name, 'magnitudeLevel (rolled once per use)');
             const row = config.magnitude.find(row => row.level === level);

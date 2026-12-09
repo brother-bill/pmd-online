@@ -127,3 +127,84 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
         remove.mockRestore();
     });
 });
+
+describe('AudioSettingsService: every open tab follows the quick mute (owner 2026-12-09)', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    /** What the browser fires in THIS tab when another tab of the origin writes the record. */
+    function otherTabWrites(record: object | string | null, key: string | null = STORAGE_KEY): void {
+        const newValue = record === null ? null : typeof record === 'string' ? record : JSON.stringify(record);
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+    }
+
+    function started(): AudioSettingsService {
+        const settings = TestBed.inject(AudioSettingsService);
+        settings.start();
+        return settings;
+    }
+
+    it('mutes when another tab mutes, and turns sound back on when it does', () => {
+        const settings = started();
+        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true, muteInBackground: false });
+        expect(settings.muted()).toBe(true);
+        expect(settings.musicGain()).toBe(0);
+        expect(settings.sfxGain()).toBe(0);
+
+        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: false, muteInBackground: false });
+        expect(settings.muted()).toBe(false);
+        expect(settings.sfxGain()).toBeCloseTo(0.3);
+    });
+
+    it('takes the sliders and the background switch too, so its own next write cannot put old levels back', () => {
+        const settings = started();
+        otherTabWrites({ v: 2, master: 0.9, music: 0.2, sfx: 0.5, muted: false, muteInBackground: true });
+        expect(settings.master()).toBe(0.9);
+        expect(settings.music()).toBe(0.2);
+        expect(settings.sfx()).toBe(0.5);
+        expect(settings.muteInBackground()).toBe(true);
+
+        settings.toggleMuted();
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+            v: 2,
+            master: 0.9,
+            music: 0.2,
+            sfx: 0.5,
+            muted: true,
+            muteInBackground: true,
+        });
+    });
+
+    it('does not write back what it took, so two tabs never echo', () => {
+        const settings = started();
+        const write = vi.spyOn(Storage.prototype, 'setItem');
+        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        expect(settings.muted()).toBe(true);
+        expect(write).not.toHaveBeenCalled();
+        write.mockRestore();
+    });
+
+    it('ignores another key, a cleared storage and a record it cannot read', () => {
+        const settings = started();
+        otherTabWrites({ muted: true }, 'pmd:something-else');
+        otherTabWrites(null, null);
+        otherTabWrites(null);
+        otherTabWrites('{not json');
+        otherTabWrites({ v: 2, master: 'loud', muted: 'yes' });
+        expect(settings.muted()).toBe(false);
+        expect(settings.master()).toBe(0.3);
+    });
+
+    it('hears nothing before start(), and stops hearing when the injector is destroyed', () => {
+        const settings = TestBed.inject(AudioSettingsService);
+        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        expect(settings.muted()).toBe(false);
+
+        const remove = vi.spyOn(window, 'removeEventListener');
+        settings.start();
+        TestBed.resetTestingModule();
+        expect(remove.mock.calls.filter(([type]) => type === 'storage')).toHaveLength(1);
+        remove.mockRestore();
+        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        expect(settings.muted()).toBe(false);
+    });
+});
