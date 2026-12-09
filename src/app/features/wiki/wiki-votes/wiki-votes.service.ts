@@ -16,7 +16,10 @@ import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
  * retired for the Discord #feedback forum (owner, 2026-12-09), so a patch
  * note is the one thing left on the page to vote on.
  */
-export type WikiVoteTarget = { readonly kind: 'patch_note'; readonly tag: string };
+export interface WikiVoteTarget {
+    readonly kind: 'patch_note';
+    readonly tag: string;
+}
 
 /**
  * Why a vote did not land, in ONE union the control switches on.
