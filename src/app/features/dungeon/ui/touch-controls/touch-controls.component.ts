@@ -19,7 +19,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -752,6 +752,7 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             publishStoryInsets(root, null);
             publishDockRoom(root, null);
+            publishDockRoom(root, null, START_ROOM_VAR);
             publishEndBand(root, null);
         });
     }
@@ -788,11 +789,16 @@ export class TouchControlsComponent {
     private publishBand(): void {
         const deck = this.controls();
         const dock = this.hudDock.bounds();
+        const lane = this.hudDock.startBounds();
         const root = this.documentRef.documentElement;
-        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock]) : null);
-        // Only the dock's TOP edge is read, so the chat panel growing to
-        // this cap cannot feed back into it.
+        // The start lane holds the floor's log along the top-left on a
+        // screen on its side, so the story box keeps under it as it does
+        // under the end row.
+        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock, lane]) : null);
+        // Only the dock's (and the lane's) TOP edge and width are read, so
+        // the chat panel growing to this cap cannot feed back into it.
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
+        publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
     }
 
