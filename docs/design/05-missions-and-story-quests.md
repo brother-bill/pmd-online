@@ -151,6 +151,37 @@ Rules added 2026-07-11 (implemented):
   bag was too full to carry it (`deliver-ask-left-in-bag`,
   `deliver-left-in-bag`). Only with none in the bag do they name storage.
 
+Shared SOS rules (2026-12-09, parent #6019; the wire contract is
+`RescueJobSchema` in `@singularity/pmd-contracts`):
+
+- **Several rescuers, one reward.** Claims are per rescuer, so more than one
+  player can hold the same SOS at once, and it stays on the board after its
+  first rescue until the server's `closesAt`. The first completion wins the
+  reward: the job's own item and the poster's offer, the post credit and the
+  thank-you. api-time decides that winner in one transaction. Every later
+  completion still succeeds with `rewardWon: false` and earns
+  `RESCUE_REWARD_RP` alone.
+- **Before accepting.** A board row whose reward is gone (`rewardClaimed`)
+  reads "Reward claimed: rescue points only" and shows no offer item, and
+  accepting it maps to a mission paying the rescue points only
+  (`rescueJobToMission`). Rows whose reward is still there sort first
+  (`sortRescueJobs`). The time left reads `closesAt` when the server sends
+  it, otherwise the post time plus 48 hours.
+- **At turn-in.** `RescueService.complete` reports
+  `reward: 'full' | 'points-only'`, read from `rewardWon`.
+  `MissionPayoutService.pay` with `pointsOnly` pays the RP and nothing
+  else. The board's Turn in and the square's automatic turn-in
+  (`RescueTurnInService`) both go through it. The ledger's one
+  `completed → claimed` flip and grant ids keyed by the mission id (which
+  carries the SOS id) mean a retry, a second tab or a refresh pays once.
+  The board's notice and the reward scene say the reward went to the
+  rescuer who reached the team first.
+- **The poster** sees `rescuersOnTheWay` on their own SOS row when it is
+  above 0.
+- **An older server** sends none of these fields, and the client then
+  behaves as before: a missing `rewardClaimed` means the reward is still
+  there, and a missing `rewardWon` means this completion won it.
+
 This is server-authoritative end to end (both parties may be offline at
 different times) — exactly the split chosen in the persistence decision.
 

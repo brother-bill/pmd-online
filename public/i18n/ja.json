@@ -521,7 +521,9 @@
                 "offer-back": "お礼の{{item}}は倉庫に戻った。",
                 "ok": "OK",
                 "close": "閉じる"
-            }
+            },
+            "rescuers-on-the-way-one": "救助隊1組が向かっている",
+            "rescuers-on-the-way-many": "救助隊{{count}}組が向かっている"
         },
         "campaign": {
             "act1": {
@@ -9943,7 +9945,8 @@
                 "rescue": {
                     "1": "こんなところまで来てくれたなんて…… ありがとう、{{player}}！",
                     "2": "このことはずっとわすれないよ。お礼に、これを受け取って。",
-                    "offer": "助けてくれた人のために取っておいたんだ。{{item}}、受け取って！ 本当にありがとう！"
+                    "offer": "助けてくれた人のために取っておいたんだ。{{item}}、受け取って！ 本当にありがとう！",
+                    "points-only": "ほかの救助隊が先に来てくれて、お礼はそちらに渡したんだ。でも、きみも助けに来てくれた。救助ポイントはきみのものだよ！"
                 }
             },
             "handout": {
@@ -10935,7 +10938,8 @@
                 "claim-rescue": "{{team}}の救助報酬を受け取る",
                 "claim-reward": "{{title}}の報酬を受け取る",
                 "open-codes": "救助コードを開く",
-                "review-expedition": "{{name}}の探検を確認"
+                "review-expedition": "{{name}}の探検を確認",
+                "claim-rescue-points-only": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -10994,7 +10998,8 @@
                 "full": "すでに{{count}}件の依頼を受けています。先にどれかを完了するか放棄してください。",
                 "rescue-claimed": "救助を受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。",
                 "rescue-revived": "チームは無事です。「探検」タブから、{{dungeon}}の探検を再開できます。",
-                "rescue-taken": "救助を引き受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。"
+                "rescue-taken": "救助を引き受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。",
+                "claimed-points-only": "{{rp}} RPを受け取りました！ ほかの救助隊が先にたどり着いたので、お礼はそちらに渡りました。"
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -11005,7 +11010,8 @@
             },
             "rescue-job": {
                 "detail": "{{dungeon}}でたおれた · B{{floor}}F · 同じシードの探検 · {{rp}} RP",
-                "title": "🆘 {{team}}（{{species}}）"
+                "title": "🆘 {{team}}（{{species}}）",
+                "reward-claimed": "お礼は受け取り済み：救助ポイントのみ"
             },
             "tab": {
                 "accepted": "受注中",

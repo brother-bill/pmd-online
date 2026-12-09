@@ -1,5 +1,5 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
-import { rescueOffersItem, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
+import { rescueOffersItem, rescueRewardClaimed, rescueSosDeadline, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
 
 const job = (id: number, patch: Partial<RescueJob> = {}): RescueJob => ({
     id, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: '1', teamName: `T${id}`, leaderSpecies: 'Pikachu',
@@ -25,6 +25,34 @@ describe('the rescue tab order', () => {
 
     it('keeps the board order for a tie and for an unreadable post time', () => {
         expect(sortRescueJobs([job(1, { createdAt: 'never' }), job(2, { createdAt: 'never' })]).map(j => j.id)).toEqual([1, 2]);
+    });
+
+    it('puts an SOS whose reward is still there before one a first rescue already paid out', () => {
+        const jobs = [
+            job(1, { floor: 1, rewardClaimed: true, rewardItemId: 'oran_berry' }),
+            job(2, { floor: 5 }),
+            job(3, { floor: 1, rewardClaimed: false }),
+            job(4, { floor: 2, rewardClaimed: true }),
+            job(5, { floor: 4, rewardItemId: 'oran_berry' }),
+        ];
+        // Available: the offer (5), then the shallower floor (3, then 2);
+        // claimed after them, by floor alone: the offer went with the reward.
+        expect(sortRescueJobs(jobs).map(j => j.id)).toEqual([5, 3, 2, 1, 4]);
+        expect(rescueRewardClaimed({ rewardClaimed: true })).toBe(true);
+        expect(rescueRewardClaimed({})).toBe(false);
+        expect(rescueOffersItem({ rewardItemId: 'oran_berry', rewardClaimed: true })).toBe(false);
+    });
+
+    it("reads the time left from the server's closesAt when it sends one", () => {
+        const posted = job(1, { createdAt: '2026-12-01T00:00:00.000Z', closesAt: '2026-12-01T06:00:00.000Z' });
+        expect(rescueSosTimeLeft(posted, Date.parse('2026-12-01T01:00:00.000Z'))).toBe('5h 0m');
+        expect(rescueSosDeadline(posted)).toBe(Date.parse('2026-12-01T06:00:00.000Z'));
+        // Null, absent or unreadable: the post time's 48 hours, as before.
+        for (const closesAt of [null, undefined, 'never']) {
+            expect(rescueSosTimeLeft(job(2, { closesAt }), Date.parse('2026-12-02T00:00:00.000Z'))).toBe('24h 0m');
+        }
+        // The soonest to close sorts first among equals.
+        expect(sortRescueJobs([job(1), job(2, { closesAt: '2026-12-01T03:00:00.000Z' })]).map(j => j.id)).toEqual([2, 1]);
     });
 
     it('counts down the 48 hours from the post time', () => {
