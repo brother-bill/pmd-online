@@ -15,6 +15,7 @@ import { ProgressService } from '../../../core/services/progress/progress.servic
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { FishingService } from './fishing.service';
+import { RegistryService } from '../../../core/services/registry/registry.service';
 
 /**
  * "The catch message plays, the item is nowhere" (owner, 2026-09-23).
@@ -86,6 +87,7 @@ function setup(seed: Seed = {}, answers: unknown[] = []) {
                     useValue: { hasBeat: async () => false, markBeat: async () => undefined },
                 },
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
+                { provide: RegistryService, useValue: { release: async () => undefined } },
             ],
         });
         const fishing = TestBed.inject(FishingService);
@@ -251,5 +253,36 @@ describe('Fishing — every item catch lands somewhere the player can see', () =
             await h.fishing.leave();
             expect(h.opened).toEqual([]);
         });
+    });
+});
+
+/**
+ * Keep or let it go (Discord 2026-12-08: every pond catch asked the square
+ * for a camp). Through the real save: a released catch is off the roster, so
+ * it is nobody the camp plea can find.
+ */
+describe('Fishing — a Pokémon catch can be let go', () => {
+    const magikarp: FishingCatch = {
+        kind: 'pokemon',
+        entry: { species: 'Magikarp', dexNo: 129, bst: 200, baseSizeCm: 90, stage: 'basic', opensAtLevel: 0 },
+        tier: 'common',
+        shiny: false,
+        sizeCm: 95,
+        isContest: false,
+    };
+
+    it('lets it go off the roster, and keeps one that was kept', async () => {
+        const pond = setup();
+        await pond.land(magikarp);
+        expect(pond.fishing.lastCatch()?.choice).toBe('open');
+        expect((await pond.save.getRoster()).map(r => r.species)).toEqual(['Magikarp']);
+
+        expect(await pond.fishing.releaseCatch()).toBe(true);
+        expect(await pond.save.getRoster()).toEqual([]);
+
+        await pond.land(magikarp);
+        expect(pond.fishing.keepCatch()).toBe(true);
+        pond.fishing.end();
+        expect((await pond.save.getRoster()).map(r => r.species)).toEqual(['Magikarp']);
     });
 });

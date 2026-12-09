@@ -1692,6 +1692,38 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(rollbacks).toHaveLength(1);
     });
 
+    it('a replayed claim on an instance the tile has moved on from leaves the fresh drop alone', () => {
+        // A full-bag swap claims and drops on the SAME tile, and the host
+        // re-broadcasts a standing verdict when the winner retries its
+        // claim. A replay landing after the drop names the OLD instance:
+        // the ledger records nothing, so the scene must not retire the
+        // fresh stack either.
+        followFloor('aaa-host');
+        const at = { x: 4, y: 4 };
+        const retired: GridPos[] = [];
+        const snatched: string[] = [];
+        sync.onPeerClaimedItem = tile => void retired.push(tile);
+        sync.onItemSnatched = (_at, by) => void snatched.push(by);
+        const claimed: FloorEvent['body'] = {
+            kind: 'itemClaimed', peerId: PEER, at, itemKey: 'oran_berry', instanceId: 'i1:1',
+        };
+
+        // 1. The genuine claim, then the swapper's drop on the same tile.
+        session.onFloorEvent!({ seq: 1, floor: 1, body: claimed }, 'aaa-host');
+        expect(retired).toEqual([at]);
+        expect(snatched).toEqual([PEER]);
+        session.onFloorEvent!({ seq: 2, floor: 1, body: {
+            kind: 'itemDropped', byPeerId: PEER, at, itemKey: 'apple_red', instanceId: 'i1:2',
+        } }, 'aaa-host');
+
+        // 2. The host's replay of the standing claim arrives late.
+        session.onFloorEvent!({ seq: 3, floor: 1, body: claimed }, 'aaa-host');
+
+        // 3. Nobody is told to take the apple off the floor.
+        expect(retired).toEqual([at]);
+        expect(snatched).toEqual([PEER]);
+    });
+
     it('winning the race leaves the bag alone and stops the re-assert', async () => {
         followFloor('aaa-host');
         const at = { x: 4, y: 4 };

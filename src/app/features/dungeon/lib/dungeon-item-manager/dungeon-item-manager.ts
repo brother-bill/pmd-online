@@ -12,6 +12,8 @@ import { type FloorItemArt, floorItemArt, ownArtImage } from './floor-item-art';
 
 export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;
+    /** The tile state's `itemKey` this sprite draws. */
+    itemKey: string;
     config: ItemConfig;
     count: number;
     /** Stack-count label — owned by the item, destroyed with it. */
@@ -99,19 +101,51 @@ export class DungeonItemManager {
         });
     }
 
-    // Place items based on state manager data
+    /**
+     * Make the drawn items the floor's live items, `itemLocations` being
+     * `DungeonStateManager.getItemLocations()`: a sprite whose tile no longer
+     * holds that item (taken, claimed, swapped, a new floor) goes, with its
+     * count label, and a live item with no sprite gets one. A sprite already
+     * drawing its tile's item, at its count, stays as it is.
+     *
+     * This is a diff, not a clear-and-redraw, so it is cheap enough to run
+     * after every item change; a floor build that has just loaded new art
+     * calls `clear()` first to redraw everything with it.
+     */
     renderItems(
-        itemLocations: {
+        itemLocations: readonly {
             x: number;
             y: number;
             itemKey: string;
             count: number;
         }[],
     ) {
-        this.clear();
-        itemLocations.forEach(loc => {
+        const wanted = new Map<string, (typeof itemLocations)[number]>();
+        for (const loc of itemLocations) wanted.set(`${loc.x},${loc.y}`, loc);
+        for (const [key, item] of this.items) {
+            const loc = wanted.get(key);
+            if (loc && this.stillDraws(item, loc.itemKey, loc.count)) {
+                wanted.delete(key);
+                continue;
+            }
+            this.destroyPlaced(item);
+            this.items.delete(key);
+        }
+        for (const loc of wanted.values()) {
             this.placeItem(loc.x, loc.y, loc.itemKey, loc.count);
-        });
+        }
+    }
+
+    /** Whether `item`'s sprite (and label) still draw `itemKey` × `count`. */
+    private stillDraws(item: PlacedItem, itemKey: string, count: number): boolean {
+        if (!item.sprite.active || item.itemKey !== itemKey || item.count !== count) return false;
+        if (count > 1 && item.config.stackable) return item.countText?.active === true;
+        return true;
+    }
+
+    private destroyPlaced(item: PlacedItem): void {
+        item.sprite.destroy();
+        item.countText?.destroy();
     }
 
     private placeItem(x: number, y: number, itemKey: string, count = 1): PlacedItem | null {
@@ -120,6 +154,11 @@ export class DungeonItemManager {
             console.warn(`No configuration found for item: ${itemKey}`);
             return null;
         }
+
+        // One item per tile, as in the tile state: whatever was drawn here
+        // goes first. Overwriting the map entry instead left the old sprite
+        // on screen with nothing holding it, so nothing could take it down.
+        this.removeItem(x, y);
 
         const worldX = (x + 0.5) * this.tileSize;
         const worldY = (y + 0.5) * this.tileSize;
@@ -133,6 +172,7 @@ export class DungeonItemManager {
 
         const placedItem: PlacedItem = {
             sprite,
+            itemKey,
             config,
             count,
         };
@@ -234,17 +274,13 @@ export class DungeonItemManager {
         const key = `${x},${y}`;
         const item = this.items.get(key);
         if (item) {
-            item.sprite.destroy();
-            item.countText?.destroy();
+            this.destroyPlaced(item);
             this.items.delete(key);
         }
     }
 
     clear() {
-        this.items.forEach(item => {
-            item.sprite.destroy();
-            item.countText?.destroy();
-        });
+        this.items.forEach(item => this.destroyPlaced(item));
         this.items.clear();
     }
 

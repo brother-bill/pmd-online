@@ -142,8 +142,8 @@ describe('Party → a partner → Moves arranges the partner links', () => {
         expect(ember.textContent).toContain('┌');
         expect(scratch.textContent).toContain('└');
         expect(growl.textContent).not.toMatch(/[┌├└]/);
-        expect(ember.getAttribute('aria-label')).toBe('Ember, On, part of a linked chain');
-        expect(growl.getAttribute('aria-label')).toBe('Growl, On');
+        expect(ember.getAttribute('aria-label')).toBe('Ember, On, 10 of 20 PP, part of a linked chain');
+        expect(growl.getAttribute('aria-label')).toBe('Growl, On, 10 of 20 PP');
     });
 
     it('links the partner moves, asking the engine with the partner id', () => {

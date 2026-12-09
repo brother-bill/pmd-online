@@ -57,6 +57,7 @@ describe('toneOf', () => {
         expect(toneOf(logLine('dungeon.log.exp.level-up', { name: 'A', level: 6, hp: 2 }))).toBe('levelUp');
         expect(toneOf(logLine('dungeon.log.item.heal-hp', { name: 'A' }))).toBe('heal');
         expect(toneOf(logLine('dungeon.log.party.peer-down', { name: 'A' }))).toBe('danger');
+        expect(toneOf(logLine('dungeon.log.recruit.sparkle', { name: 'A' }))).toBe('reward');
     });
 
     it('reads damage as hurt for your side and hit for a foe', () => {

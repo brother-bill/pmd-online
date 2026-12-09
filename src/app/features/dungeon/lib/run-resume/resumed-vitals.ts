@@ -53,3 +53,25 @@ export function thawedByAllClear(state: { status: string; rescueCode?: string | 
 export function resumedFloorClock(turnsOnFloor: number | undefined, rescued: boolean): number | undefined {
     return rescued ? undefined : turnsOnFloor;
 }
+
+/**
+ * The team's vitals and floor clock for a run's ENTRY save (#6007), the save
+ * written the moment the home bag is in the run and before the floor's
+ * engine or leader exist, so neither can be read: they come from the resume.
+ *
+ * A resumed run is saved as it was parked: its party vitals and the turns it
+ * had spent on the floor (`resumedFloorClock`). A zeroed clock would hand a
+ * floor's wind back in full to any run whose build failed once. A rescued
+ * run is saved as the rescue left it, everyone at full HP and PP with the
+ * clock started again, because the saved row no longer says it was rescued.
+ * A fresh run has no vitals to keep: every member spawns full.
+ */
+export function entrySaveVitals<M extends { hp: number; maxHp: number; pp: number[] }>(
+    resumed: { party: readonly M[]; rescued: boolean } | null,
+    turnsOnFloor: number | undefined,
+): { party: M[]; turnsOnFloor: number } {
+    const party = (resumed?.party ?? []).map(member =>
+        resumed?.rescued ? { ...member, hp: member.maxHp, pp: [] } : { ...member },
+    );
+    return { party, turnsOnFloor: turnsOnFloor ?? 0 };
+}

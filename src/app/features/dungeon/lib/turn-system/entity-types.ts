@@ -585,13 +585,25 @@ export interface TurnEngineContext {
      * nobody breaks walls.
      */
     breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
-    /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
+    /**
+     * A trap record sits on this tile, Wonder Tile included: whether a step
+     * here gets a trap check. Partner pathing reads `hasTrapHazardAt`.
+     */
     hasTrapAt?(pos: GridPosition): boolean;
     /**
-     * A trap the team can SEE sits on this tile (its record is `revealed`).
-     * Partners route around these by default, Trap Avoider or not; a partner
-     * whose only way to the leader crosses one still takes it as a last
-     * resort (`EnemyAI.decide`). Hidden traps stay `hasTrapAt`'s alone.
+     * A HAZARD sits on this tile: a trap record whose row is not a boon tile
+     * (`trapIsHazard`, so a Wonder Tile answers false), hidden or revealed.
+     * What Trap Avoider keeps off, what a trailing partner will not step onto
+     * and what a coasting sprite will not lean toward. A context without it
+     * falls back to `hasTrapAt`.
+     */
+    hasTrapHazardAt?(pos: GridPosition): boolean;
+    /**
+     * A hazard the team can SEE sits on this tile (its trap record is
+     * `revealed`, and `trapIsHazard`: never a Wonder Tile). Partners route
+     * around these by default, Trap Avoider or not; a partner whose only way
+     * to the leader crosses one still takes it as a last resort
+     * (`EnemyAI.decide`). Hidden hazards stay `hasTrapHazardAt`'s alone.
      */
     hasRevealedTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */

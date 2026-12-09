@@ -250,15 +250,22 @@ const TM_MIN_STOCK = 4;
 const TM_MAX_STOCK = 6;
 
 /**
- * What the green counter stocks EVERY day, before its roll (owner,
- * 2026-12-06, players' request: "food is never optional"). Each staple is
+ * What the green counter stocks EVERY day, before its roll. Each staple is
  * the day's first rows, `BALANCE.greenCounterStapleQty` copies each, inside
  * the counter's 6–10 rows; the roll fills the rest from everything else
  * (`rolledShopCandidates`). A staple is still one of the counter's
  * candidates (`dailyShopCandidates`), so the Spring's "where to find it"
  * names the counter for it.
+ *
+ * None today. The Apple was one from 2026-12-06 (players' request: "food is
+ * never optional") to 2026-12-09, when the owner took it off (food supply
+ * audit, `docs/audit/food-supply.md`): with Explorers of Sky's belly drain an
+ * early run needs no food, and the staple was the largest share of the
+ * Apples a player ended each dungeon with. The Apple is back in the day's
+ * roll at its `shopWeight`, and every clear still delivers two
+ * (`BALANCE.shopFoodRestock`).
  */
-export const GREEN_COUNTER_STAPLES: readonly string[] = ['apple_red'];
+export const GREEN_COUNTER_STAPLES: readonly string[] = [];
 
 /** The two rolled Kecleon counters (the mega counter carries its whole catalog). */
 export type RolledShopKind = Exclude<KecleonShopKind, 'megas'>;
@@ -323,8 +330,8 @@ export function rolledShopCandidates(kind: RolledShopKind): [string, ShopPricing
  * rows and Master and Guildmaster three more, up to 10 (the TM counter 4–6,
  * up to 6). The Mega counter ignores it. Sudowoodo's Wares are not one of
  * these counters: their day stock is api-time's (`WaresStockService`). The
- * green counter's first rows are its staples (`GREEN_COUNTER_STAPLES`, an
- * Apple every day), counted inside that size.
+ * green counter's first rows are its staples (`GREEN_COUNTER_STAPLES`, none
+ * today), counted inside that size.
  *
  * Seeds from whatever key it is handed and reads no clock. Which day that is
  * belongs to the caller: the Kecleon shop passes `DailyCycleService`'s day,
@@ -436,7 +443,7 @@ export function foodRestockStock(priceFactor = 1): ShopStockEntry[] {
 
 /**
  * The green counter's shelf with the delivery on it: ONE cell per ware, so
- * an Apple from the day's staples and an Apple from the delivery are one
+ * an Apple from the day's roll and an Apple from the delivery are one
  * Apple cell. The day's copies sell first, at the day's price; once they are
  * gone the cell sells the delivery's, at its price. A delivered ware the day
  * does not list comes after the day's rows, in the delivery's order.
