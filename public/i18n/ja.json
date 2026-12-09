@@ -18310,7 +18310,10 @@
                 "slot_empty": "クイックスロット{{slot}}、からっぽ",
                 "slot_key": "{{label}}、{{key}}",
                 "slot_choose": "{{label}}。どうぐを えらぶ",
-                "none_left": "{{item}}は もう ない！"
+                "none_left": "{{item}}は もう ない！",
+                "row_show": "クイックスロット{{from}}〜{{to}}を ひょうじ",
+                "row_shown": "クイックスロット{{from}}〜{{to}}",
+                "row_range": "{{from}}〜{{to}}"
             },
             "leader": {
                 "aria": "{{name}}（きみ）"

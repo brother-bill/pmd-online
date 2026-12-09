@@ -53,3 +53,17 @@ export function quickGridMove(
             return null;
     }
 }
+
+/** Which row of four a phone's bar shows (doc 69 §7): 0 is slots 1-4, 1 is slots 5-8. */
+export type PhoneQuickRow = 0 | 1;
+
+/** A phone's row of the strip: the four cells of `row`, in slot order. */
+export function phoneRowCells(cells: readonly QuickCell[], row: PhoneQuickRow, columns = QUICK_SLOT_COLUMNS): QuickCell[] {
+    const start = row * columns;
+    return cells.slice(start, start + columns);
+}
+
+/** The 1-based slots a phone's `row` holds, for its words: `{ from: 5, to: 8 }`. */
+export function phoneRowRange(row: PhoneQuickRow, columns = QUICK_SLOT_COLUMNS): { from: number; to: number } {
+    return { from: row * columns + 1, to: (row + 1) * columns };
+}
