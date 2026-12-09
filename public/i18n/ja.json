@@ -8812,7 +8812,8 @@
                 "records": "きろく",
                 "settings": "せってい",
                 "lookAround": "みてまわる",
-                "badCheckpoint": "セーブした きろくが よめなかったので、しまいました。あたらしく はじめよう!"
+                "badCheckpoint": "セーブした きろくが よめなかったので、しまいました。あたらしく はじめよう!",
+                "juiceBar": "ジュースバー"
             },
             "daycard": {
                 "hint": "なにかキーを おすか タップで スタート。",
@@ -9111,6 +9112,59 @@
                 "onlyHeadChef": "曲を変えられるのは料理長だけです。",
                 "nowPlaying": "みんなに流れている曲：{{title}}",
                 "close": "閉じる"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "ジュースバー",
+                    "member": "{{item}}のジュースを だれが のむ？"
+                },
+                "items": "パッチールが ジュースに できる どうぐ",
+                "hint": {
+                    "items": "パッチールが ビタミンや、レベルや HPを あげる タネを ジュースに してくれる。バッグか そうこから えらぼう。",
+                    "stat": "ダンジョンと おなじく、{{stat}}が ずっと あがる。",
+                    "level": "ダンジョンと おなじく、レベルが あがる。Lv.{{max}}の ポケモンは のめない。"
+                },
+                "empty": "ジュースに できる ものが ない。ビタミンや、レベルや HPを あげる タネは ダンジョンや おみせで みつかる。",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "バッグ",
+                    "storage": "そうこ",
+                    "storageLocked": "そうこ（ロック）"
+                },
+                "effect": {
+                    "stat": "{{stat}}が {{amount}} あがる",
+                    "level": "レベルが {{delta}} あがる"
+                },
+                "left": "{{source}}に のこり {{count}}こ",
+                "noRoster": "まだ チームに ポケモンが いない。",
+                "level": "Lv.{{level}}",
+                "you": "(じぶん)",
+                "party": "(パーティ)",
+                "fact": {
+                    "stat": "{{stat}} いままで +{{boost}}",
+                    "level": "Lv.{{level}} → {{after}}",
+                    "levelMax": "すでに Lv.{{max}}",
+                    "unusable": "のめない"
+                },
+                "other": "ほかの どうぐ",
+                "done": {
+                    "drank": "{{name}}は {{item}}の ジュースを のんだ。",
+                    "drankMany": "{{name}}は {{item}}の ジュースを {{count}}はい のんだ。",
+                    "stat": "{{stat}}が {{amount}} あがった！",
+                    "level": "レベルが {{before}}から {{after}}に あがった！",
+                    "learned": "{{name}}は {{move}}を おぼえた！",
+                    "replaced": "{{name}}は {{forgot}}を わすれて {{move}}を おぼえた！",
+                    "kept": "{{name}}は {{move}}を おぼえなかった。"
+                },
+                "lastOne": "{{source}}の {{item}}は これで さいごだった。",
+                "refused": {
+                    "unusable": "パッチールは {{item}}を ジュースに できない。",
+                    "noMember": "その ポケモンは もう チームに いない。",
+                    "missing": "そこには もう {{item}}が ない。なにも つかわなかった。",
+                    "levelMax": "{{name}}は すでに Lv.{{max}}。{{item}}を のんでも なにも おきない。なにも つかわなかった。",
+                    "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。"
+                }
             }
         },
         "rescue_code": {

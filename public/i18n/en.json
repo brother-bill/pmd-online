@@ -10577,7 +10577,8 @@
                 "records": "Records",
                 "settings": "Settings",
                 "lookAround": "Look around",
-                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!"
+                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
+                "juiceBar": "Juice Bar"
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -10876,6 +10877,59 @@
                 "onlyHeadChef": "Only the head chef can change the song.",
                 "nowPlaying": "Playing for everyone: {{title}}",
                 "close": "Close"
+            },
+            "juice_bar": {
+                "title": {
+                    "items": "Juice Bar",
+                    "member": "Who drinks the {{item}} juice?"
+                },
+                "items": "Items Spinda can blend",
+                "hint": {
+                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                },
+                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "pile": "{{item}} ×{{count}}",
+                "pileDetail": "{{source}} · {{effect}}",
+                "source": {
+                    "bag": "in your bag",
+                    "storage": "in storage",
+                    "storageLocked": "locked in storage"
+                },
+                "effect": {
+                    "stat": "raises {{stat}} by {{amount}}",
+                    "level": "raises the level by {{delta}}"
+                },
+                "left": "{{count}} left {{source}}",
+                "noRoster": "No Pokémon on your team yet.",
+                "level": "Lv. {{level}}",
+                "you": "(you)",
+                "party": "(party)",
+                "fact": {
+                    "stat": "{{stat}} +{{boost}} so far",
+                    "level": "Lv. {{level}} → {{after}}",
+                    "levelMax": "already at Lv. {{max}}",
+                    "unusable": "can't drink this"
+                },
+                "other": "Other items",
+                "done": {
+                    "drank": "{{name}} drank the {{item}} juice.",
+                    "drankMany": "{{name}} drank {{count}} {{item}} juices.",
+                    "stat": "{{stat}} rose by {{amount}}!",
+                    "level": "Its level rose from {{before}} to {{after}}!",
+                    "learned": "{{name}} learned {{move}}!",
+                    "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+                    "kept": "{{name}} didn't learn {{move}}."
+                },
+                "lastOne": "That was the last {{item}} {{source}}.",
+                "refused": {
+                    "unusable": "Spinda can't blend the {{item}}.",
+                    "noMember": "That Pokémon isn't on your team anymore.",
+                    "missing": "There's no {{item}} left there. Nothing was used.",
+                    "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                }
             }
         },
         "rescue_code": {

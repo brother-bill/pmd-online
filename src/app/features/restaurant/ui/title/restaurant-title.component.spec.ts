@@ -29,8 +29,16 @@ describe('RestaurantTitleComponent', () => {
         });
         const fixture = TestBed.createComponent(RestaurantTitleComponent);
         fixture.detectChanges();
-        return { fixture, host: fixture.nativeElement as HTMLElement };
+        return { fixture, host: fixture.nativeElement as HTMLElement, close: TestBed.inject(DialogRef).close as ReturnType<typeof vi.fn> };
     }
+
+    it('closes with juiceBar when the Juice Bar row is pressed', () => {
+        const { host, close } = render();
+        const rows = [...host.querySelectorAll<HTMLButtonElement>('.menu button')];
+        expect(rows.map(row => row.textContent?.trim())).toContain('story.restaurant.title.juiceBar');
+        rows.find(row => row.textContent?.trim() === 'story.restaurant.title.juiceBar')!.click();
+        expect(close).toHaveBeenCalledWith('juiceBar');
+    });
 
     it('shows the emblem image from the café’s CDN folder', () => {
         const { host } = render();

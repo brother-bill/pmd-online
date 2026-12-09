@@ -74,6 +74,7 @@ import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lob
 import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../core/dialogs/audio-settings.dialog';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
+import { JuiceBarDialogComponent } from '../ui/dialog/juice-bar/juice-bar-dialog.component';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
 import type {
     RestaurantTitleChoice,
@@ -1172,7 +1173,7 @@ export class RestaurantScene extends DistrictScene {
 
     /**
      * What walking in shows: *Continue — Day N*, *New run*, *Cook together*,
-     * *Records*, *Settings*. Closing it leaves the player in the café, where
+     * *Juice Bar*, *Records*, *Settings*. Closing it leaves the player in the café, where
      * the chef's table and Spinda are still a walk-up away.
      */
     private async openTitle(): Promise<void> {
@@ -1200,6 +1201,11 @@ export class RestaurantScene extends DistrictScene {
                 return;
             case 'together':
                 await this.openChefTable();
+                return;
+            case 'juiceBar':
+                // Not cooking: the kitchen's tutorial does not gate it.
+                await this.openJuiceBar();
+                await this.openTitle();
                 return;
             case 'records':
                 await this.openRecordsBoard();
@@ -1273,6 +1279,21 @@ export class RestaurantScene extends DistrictScene {
         );
         await firstValueFrom(ref.closed);
         this.dialogBusy = false;
+    }
+
+    /**
+     * The juice bar (#6030): a vitamin, Life Seed, Joy or Golden Seed fed to
+     * a roster Pokémon (`JuiceBarDialogComponent`). Reached from the title
+     * card for now, so no tutorial gate.
+     */
+    private async openJuiceBar(): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open<JuiceBarDialogComponent, never, void>(JuiceBarDialogComponent);
+            await firstValueFrom(ref.closed);
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     private async openSettings(): Promise<void> {
