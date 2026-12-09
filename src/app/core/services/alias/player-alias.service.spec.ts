@@ -64,6 +64,29 @@ describe('PlayerAliasService', () => {
         expect(service.alias()).toEqual({ name: 'Brave Charizard #4821', avatar: 'Charizard' });
     });
 
+    it('exposes my badges (#6137): known ids, with my Helper flag merged in once', async () => {
+        const { service, http } = build(true);
+        expect(service.badges()).toEqual([]);
+
+        const loaded = service.load();
+        answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, badges: ['playtester', 'founder'], helper: true } });
+        await loaded;
+        expect(service.badges().map(badge => badge.id)).toEqual(['playtester', 'helper']);
+
+        // Once the card is here, loadOnce asks for nothing more.
+        await service.loadOnce();
+        http.expectNone(CARD_URL);
+    });
+
+    it('reads a card from an api-time without badges or Helper as no badges', async () => {
+        const { service, http } = build(true);
+        const loaded = service.loadOnce();
+        answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+        await loaded;
+        expect(service.alias()).not.toBeNull();
+        expect(service.badges()).toEqual([]);
+    });
+
     it('asks for nothing at all when there is no account', async () => {
         const { service, http } = build(false);
 

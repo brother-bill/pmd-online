@@ -669,6 +669,56 @@ describe('home-visit dialog Friends tab', () => {
         expect(cards().filter(node => node.getAttribute('tabindex') === '0')).toEqual([cards()[0]]);
     });
 
+    describe('badges (#6137)', () => {
+        const badgeIds = (root: Element) => [...root.querySelectorAll('app-player-badges .player-badge')].map(b => b.getAttribute('data-badge'));
+
+        it("says a friend's badges in words inside their card, known ids only, nothing focusable", async () => {
+            lists = { ...lists, friends: [{ ...card(328, { badges: ['sos-rescuer', 'founder', 'helper'] }), since: '2026-10-14' }] };
+            open();
+            await settle();
+            await friendsTab();
+            const friend = cards()[1];
+            expect(badgeIds(friend)).toEqual(['sos-rescuer', 'helper']);
+            // Still ONE button: the badges add no control inside it.
+            expect(friend.querySelector('button, [tabindex]')).toBeNull();
+            expect([...friend.querySelectorAll('.player-badge .sr-only')].map(node => node.textContent!.trim())).toEqual([
+                'story.player-card.badges.badge',
+                'story.player-card.badges.badge',
+            ]);
+            // A card from an api-time without badges shows none.
+            expect(badgeIds(cards()[0])).toEqual([]);
+            expect(badgeIds(cards()[2])).toEqual([]);
+        });
+
+        it("puts what each badge means behind an info button in the selected card's actions", async () => {
+            lists = { ...lists, incoming: [{ id: 41, from: card(2, { badges: ['playtester'] }), to: card(1), createdAt: '2026-10-14' }] };
+            open();
+            await settle();
+            await friendsTab();
+            cards()[0].focus();
+            await settle();
+            const group = q('.row-actions')!;
+            expect(badgeIds(group)).toEqual(['playtester']);
+            const tip = group.querySelector<HTMLButtonElement>('app-player-badges .lib-info-tip__trigger')!;
+            expect(tip.getAttribute('aria-label')).toBe('story.player-card.badges.badge');
+            expect(document.getElementById(tip.getAttribute('aria-describedby')!)!.textContent!.trim())
+                .toBe('story.player-card.badges.playtester.about');
+            // After Accept and Decline, which stay first.
+            const [accept, decline] = actionButtons();
+            expect(accept.getAttribute('aria-label')).toBe('story.friends.action.accept-name|Team 2');
+            expect(decline.getAttribute('aria-label')).toBe('story.friends.action.decline-name|Team 2');
+        });
+
+        it("shows the owner's badges beside Add friend on an async visit", async () => {
+            lists = { friends: [], incoming: [], outgoing: [] };
+            visit.set({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', status: 'ready', source: 'server',
+                snapshot: null, owner: card(328, { badges: ['helper'] }) });
+            open();
+            await settle();
+            expect(badgeIds(q('.visited')!)).toEqual(['helper']);
+        });
+    });
+
     it('names the owner of an async visit and offers them Add friend', async () => {
         lists = { friends: [], incoming: [], outgoing: [] };
         visit.set({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', status: 'ready', source: 'server',

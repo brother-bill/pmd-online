@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
-import type { PlayerCard } from '@singularity/pmd-contracts';
+import { MyPlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
+import type { MyPlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
+import { playerBadgesOf, type PlayerBadgeView } from '../../../shared/lib/player-badges/player-badges';
 
 /** What a surface needs to draw a player: a byline and a face. */
 export interface PlayerAlias {
@@ -38,13 +39,23 @@ export class PlayerAliasService {
     /** `GET /pmd/players/me`, through its route definition (`pmdRouteSend`). */
     private readonly http = inject(HttpClient);
 
-    private readonly _card = signal<PlayerCard | null>(null);
+    private readonly _card = signal<MyPlayerCard | null>(null);
     private inFlight: Promise<PlayerAlias | null> | null = null;
 
     /** The player's pseudonym, once fetched. Null until then. */
     readonly alias = computed<PlayerAlias | null>(() => {
         const card = this._card();
         return card ? { name: card.alias, avatar: card.aliasAvatar } : null;
+    });
+
+    /**
+     * The badges on my own card (#6137): the card's `badges`, with my Helper
+     * flag (`MyPlayerCard.helper`) merged in, so Helper shows once. None
+     * until the card is fetched, and none from an api-time without badges.
+     */
+    readonly badges = computed<readonly PlayerBadgeView[]>(() => {
+        const card = this._card();
+        return card ? playerBadgesOf(card.badges, card.helper === true) : [];
     });
 
     /**
@@ -60,6 +71,11 @@ export class PlayerAliasService {
         return this.inFlight;
     }
 
+    /** `load()`, unless this session's card is already here. */
+    loadOnce(): Promise<PlayerAlias | null> {
+        return this._card() ? Promise.resolve(this.alias()) : this.load();
+    }
+
     /** Drop the cached card — the next `load()` asks again (sign-out/in). */
     reset(): void {
         this._card.set(null);
@@ -71,7 +87,7 @@ export class PlayerAliasService {
             '/pmd/players/me',
             pmdRouteSend(this.http, pmdHome.pmdGetMyPlayerCard, {}),
             body => {
-                const parsed = PlayerCardSchema.safeParse(body);
+                const parsed = MyPlayerCardSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
             },
         );

@@ -41,6 +41,8 @@ import { HOME_TIERS, clampHomeTier } from '../../../../../shared/config/home.con
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
+import { PlayerBadgesComponent } from '../../../../../shared/components/player-badges/player-badges.component';
+import { playerBadgesOf, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import type { FriendsOutcome } from '../../../../multiplayer/services/friends.service';
@@ -147,6 +149,8 @@ interface VisitRow {
     card: Readonly<PlayerCard> | null;
     /** Resolved once per row — the card is the only rank marker it has. */
     badge: RankBadgeView | null;
+    /** The account's badges (#6137), off its card: none for a row with no card. */
+    badges: readonly PlayerBadgeView[];
     teamName: string;
     detail: string;
     /**
@@ -170,6 +174,7 @@ interface VisitRow {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         RankBadgeComponent,
+        PlayerBadgesComponent,
         AutoScrollOverflowDirective,
         FriendActionComponent,
     ],
@@ -230,6 +235,9 @@ interface VisitRow {
                                 <span class="card-name" appAutoScrollLine>
                                     <app-rank-badge [rank]="row.badge" />
                                     {{ row.teamName }}
+                                    <!-- Words inside the card's one button; what
+                                         each means is in the actions below. -->
+                                    <app-player-badges inline [badges]="row.badges" />
                                 </span>
                                 <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
                                 <!-- Rendered whenever the TAB has blurbs, even
@@ -271,6 +279,7 @@ interface VisitRow {
                     } @else {
                     <app-friend-action [card]="row.card" (outcome)="announce($event)" />
                     }
+                    <app-player-badges class="row-badges" [badges]="row.badges" />
                 </div>
                 }
 
@@ -378,6 +387,7 @@ interface VisitRow {
                 <div class="visited">
                     <span class="visited-name">{{ t('story.home.visit.friends.visiting', { team: ownerName(owner) }) }}</span>
                     <app-friend-action [card]="owner" (outcome)="announce($event)" />
+                    <app-player-badges class="row-badges" [badges]="visitedBadges()" />
                 </div>
                 }
                 }
@@ -580,6 +590,11 @@ interface VisitRow {
                 flex-wrap: wrap;
                 gap: 6px;
                 margin-top: 4px;
+            }
+
+            /* The selected account's badges, each with its info button (#6137). */
+            .row-badges {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
 
             .visited-name,
@@ -795,6 +810,7 @@ export class HomeVisitDialogComponent {
                 kind: 'visit' as const,
                 card: null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
+                badges: [],
                 teamName: this.entryTeamName(entry),
                 detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 // Never undefined on this tab: a model entry with no blurb
@@ -811,6 +827,7 @@ export class HomeVisitDialogComponent {
                 // A live peer is a party presence, not an account: no card.
                 card: null,
                 badge: peer.badge,
+                badges: [],
                 teamName: peer.teamName,
                 detail: `${this.speciesLabel(peer.leaderSpecies)} · ${this.t('story.home.visit.live')}`,
                 blurb: null,
@@ -821,6 +838,7 @@ export class HomeVisitDialogComponent {
                 kind: 'visit' as const,
                 card: entry.owner ?? null,
                 badge: rankBadgeView(entry.rankTier, entry.badge),
+                badges: this.badgesOf(entry.owner),
                 teamName: entry.teamName,
                 detail: `${this.speciesLabel(entry.leaderSpecies)} · ${this.tierName(entry.tier)}`,
                 blurb: null,
@@ -849,6 +867,9 @@ export class HomeVisitDialogComponent {
         const owner = visit?.kind === 'async' ? visit.owner : undefined;
         return owner && owner.userId !== this.auth.user()?.id ? owner : null;
     });
+
+    /** That owner's badges, held in a computed so the binding is one array a visit. */
+    protected readonly visitedBadges = computed(() => this.badgesOf(this.visitedOwner()));
 
     protected readonly listLabel = computed(() =>
         this.t(
@@ -1049,6 +1070,7 @@ export class HomeVisitDialogComponent {
             kind: 'visit',
             card: friend,
             badge: rankBadgeView(friend.rankTier),
+            badges: this.badgesOf(friend),
             teamName,
             detail: `${this.leaderName(friend)} · ${this.t('story.home.visit.friends.friend')}`,
             blurb: null,
@@ -1063,6 +1085,7 @@ export class HomeVisitDialogComponent {
             kind,
             card,
             badge: rankBadgeView(card.rankTier),
+            badges: this.badgesOf(card),
             teamName: friendCardName(card),
             detail: `${this.leaderName(card)} · ${this.t(
                 kind === 'incoming' ? 'story.home.visit.friends.incoming' : 'story.home.visit.friends.outgoing',
@@ -1080,6 +1103,11 @@ export class HomeVisitDialogComponent {
 
     private leaderName(card: Pick<PlayerCard, 'leaderSpecies'>): string {
         return card.leaderSpecies ?? this.t('story.home.visit.friends.no-leader');
+    }
+
+    /** An account's badges (#6137): the ids this build knows, off its card. */
+    protected badgesOf(card: Readonly<PlayerCard> | null | undefined): readonly PlayerBadgeView[] {
+        return playerBadgesOf(card?.badges);
     }
 
     protected ownerName(card: Readonly<PlayerCard>): string {
