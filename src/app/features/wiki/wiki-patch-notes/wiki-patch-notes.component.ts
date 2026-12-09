@@ -52,7 +52,8 @@ interface RenderedNote {
  * `pn-<slug>-a` and `pn-<slug>-a3`, so a feedback reply or a player can link
  * `/wiki#pn-<slug>-a3` and land on the item. The renderer marks them with a
  * class, because the sanitiser drops `id`; {@link placeAnchors} sets each id
- * (and `tabindex="-1"`, so the wiki's scroll can focus it) after render. The
+ * (with `tabindex="-1"`, so the wiki's scroll can focus it, and
+ * `data-lib-cursor`, so the game focus ring outlines it) after render. The
  * notes load after the page, so the wiki's own fragment handling has run by
  * then: once a `#pn-…` fragment's target exists, this asks the wiki to scroll
  * to it again, with the same `hashchange` its own links send.
@@ -245,6 +246,9 @@ export class WikiPatchNotesComponent {
             if (!id || node.id === id) continue;
             node.id = id;
             node.tabIndex = -1;
+            // The shared game focus ring draws on it, so the item a link
+            // opened at is outlined (no focus style of this component's own).
+            node.setAttribute('data-lib-cursor', '');
         }
         const fragment = safeDecode(this.document.location.hash.slice(1));
         if (!fragment.startsWith('pn-') || fragment === this.scrolledTo) return;

@@ -127,6 +127,7 @@ describe('WikiPatchNotesComponent', () => {
             expect(item?.tagName).toBe('LI');
             expect(item?.textContent).toContain('Stamina Band');
             expect(item?.tabIndex).toBe(-1);
+            expect(item?.hasAttribute('data-lib-cursor')).toBe(true);
             expect(host.querySelector('#pn-2026-09-04-37431dc-a')?.tagName).toBe('H4');
             expect(hashes).toHaveLength(1);
             // A later render does not scroll the reader back.

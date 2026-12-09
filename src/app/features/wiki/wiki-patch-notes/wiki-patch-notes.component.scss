@@ -160,12 +160,3 @@ button:disabled {
         border-color: CanvasText;
     }
 }
-
-// A numbered item a link opened at (`/wiki#pn-<slug>-a3`): the wiki's scroll
-// focuses it, so the reader can see which line the link meant.
-.note-body .pn-anchor:focus-visible,
-.note-body .pn-anchor:focus {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-    border-radius: 2px;
-}
