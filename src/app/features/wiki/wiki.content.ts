@@ -2441,6 +2441,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/wildlife/wildlife-tiers.ts',
             'src/app/features/dungeon/lib/progression/recruitment.ts',
             'src/app/shared/config/regions/regions.config.ts',
+            'src/app/shared/lib/camp-housing/camp-housing.ts',
             'src/app/features/wiki/lib/spawn-index.ts',
         ],
         topics: [
@@ -2451,11 +2452,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A searched Pokémon also lists its evolution family and where each of them lives, so if one is hard to find you can recruit another and evolve it.',
                 'The Pokédex lists every Pokémon one generation at a time, in National Dex order, with every place it lives on its row: each dungeon, and any other way to meet it. A Pokémon with no home of its own says which one it evolves from.',
                 'Each Pokédex row and each card also says how that Pokémon evolves: what it evolves from and into, and what each step takes at the Luminous Spring.',
+                'Every card and row names the Friend Area that Pokémon lives in and its price at Sudowoodo’s Wares. A recruit can join your party only once you own its Friend Area, so check it before you set out.',
             ], note: 'The dungeon gate hides Rare and Very rare Pokémon until your first clear there. This page shows them all.',
             finder: 'spawn-finder',
             links: [
                 section('recruitment', 'Recruitment & IQ: the bonuses'),
                 section('evolution', 'Evolution & evolution items'),
+                section('friend-areas', 'Friend Areas: where to buy each one'),
                 section('shiny', 'Shiny Pokémon'),
             ] },
             { title: 'Regional forms', paragraphs: [

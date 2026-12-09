@@ -12,7 +12,9 @@
  * called the way the turn engine calls them. "Moves it learns" is its
  * level-up list (`learnedMoves` in `pages/moves/`: the Explorers of Sky table
  * in `pmd-learnset.generated.ts`, @pkmn's for a species that table lacks),
- * each move linked to its row on its type's move page.
+ * each move linked to its row on its type's move page. Its "Friend Area" is
+ * where it lives once recruited and what that home costs
+ * (`features/wiki/lib/friend-area-home.ts`, the finder's own words, #6139).
  */
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -43,6 +45,12 @@ export const SHINY_PATH = '/wiki/shiny/';
 /** The wiki's "Evolution & evolution items" section page. */
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
+import {
+    FRIEND_AREAS_PAGE_PATH,
+    STARTER_HOUSED_NOTE,
+    friendAreaHome,
+    friendAreaPriceText,
+} from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 
 /**
  * The phrases a player searches a species by (owner 2026-11-29): where to
@@ -272,6 +280,12 @@ ${body}</section>
 `;
 }
 
+/** Its Friend Area, linked to the Friend Areas page, and the price; a starter's note where the page calls it one. */
+export function friendAreaCell(species: SpeciesFacts, site: SiteContext): Html {
+    const home = friendAreaHome(species.name);
+    return html`${site.link(FRIEND_AREAS_PAGE_PATH, home.name)}, ${friendAreaPriceText(home)}.${species.partner ? ` ${STARTER_HOUSED_NOTE}` : ''}`;
+}
+
 function speciesBody(species: SpeciesFacts, learnset: Learnset, line: EvolutionLine | null) {
     return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
 ${portrait(species)}<table>
@@ -282,6 +296,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Found in</th><td>${species.foundIn.length === 1 ? '1 dungeon' : `${species.foundIn.length} dungeons`}</td></tr>
 <tr><th scope="row">Boss of</th><td>${bossOfText(species, site)}</td></tr>
 <tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
+<tr><th scope="row">Friend Area</th><td>${friendAreaCell(species, site)}</td></tr>
 </tbody>
 </table>
 ${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
