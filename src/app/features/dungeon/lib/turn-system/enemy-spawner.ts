@@ -50,8 +50,9 @@ export interface SpawnOptions {
      */
     secondaryTerrain?: SecondaryTerrainKind;
     /**
-     * A rescue visit's or a resume's shiny roll (`contentsShinyRoll`,
-     * `floor-contents.ts`). Present → each spawn's coat comes from it, while
+     * A salted run's shiny roll, every run but an authored one
+     * (`contentsShinyRoll`, `floor-contents.ts`). Present → each spawn's
+     * coat comes from it, while
      * the gameplay stream's shiny draw is still taken, so the species and
      * levels after it are the seed's. Absent → the gameplay draw decides,
      * exactly as before.
@@ -319,7 +320,7 @@ export class EnemySpawner {
      * alone skipped the slot, every later `enemy-N` and draw shifted, and it
      * saw a roster nobody else did. Absent (solo) → today's occupancy filter,
      * byte for byte, which seeded solo runs and rescue replays depend on: a
-     * rescue run or a resume deals the seed's roster and rerolls only its
+     * shared seed deals the seed's roster and rolls only its own
      * shiny coats (`SpawnOptions.shinyRoll`, `floor-contents.ts`).
      */
     static async spawnEnemies(

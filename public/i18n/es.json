@@ -9175,7 +9175,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9189,7 +9189,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos serán idénticos a los suyos.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",

@@ -10988,7 +10988,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will and meets the same Pokémon. The items on the floors, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11002,7 +11002,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors will match theirs exactly.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors and Pokémon will match theirs. The items and the shiny Pokémon are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
