@@ -21,7 +21,8 @@
  *  - the other ways in from the boss rows, the weekly raid schedule, the Pit's
  *    trial floors, the fishing pools and the partner list;
  *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: no table
- *    spawns one, so another game is the only way in;
+ *    spawns one, so the ways in are another game and the regional Springs
+ *    (`regional-springs.ts`);
  *  - the Friend Area it lives in, its name and its price from
  *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
  */
@@ -45,6 +46,7 @@ import { friendAreaHome } from './friend-area-home';
 import { REGION_JA, evolvesElsewhere, regionalForm, regionalFormNames } from './regional-forms';
 import { percentText } from './spawn-words';
 import { REGION_NAMES } from './region-names';
+import { regionalEvolutions, springPlaceOf } from './regional-springs';
 import type {
     DungeonSpawnRow, DungeonSpawns, FloorBand, OtherSource, RecruitInfo, SpawnIndex, SpawnIndexSources, SpeciesSpawns,
 } from './spawn-types';
@@ -230,6 +232,7 @@ function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
     }
     for (const species of PARTNER_CANDIDATES) add(species, { kind: 'partner' });
     for (const species of regionalFormNames()) add(species, { kind: 'travel' });
+    for (const evo of regionalEvolutions()) add(evo.to, { kind: 'spring', from: evo.from, regionId: evo.regionId });
     return out;
 }
 
@@ -314,7 +317,8 @@ export function otherSourceText(source: OtherSource): string {
             ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
         case 'partner': return 'Offered as a partner after the personality quiz.';
-        case 'travel': return 'No dungeon has one. It comes only from the Minecraft server: one caught there in this form keeps it when it travels here.';
+        case 'travel': return 'No dungeon has one. One caught in this form on the Minecraft server keeps it when it travels here.';
+        case 'spring': return `Evolves from ${source.from} at the Luminous Spring at ${springPlaceOf(source.regionId)}, in ${regionNameOf(source.regionId)}.`;
     }
 }
 
@@ -329,5 +333,6 @@ export function otherSourceShort(source: OtherSource): string {
         case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
         case 'partner': return 'Partner choice';
         case 'travel': return 'Travels here from Minecraft';
+        case 'spring': return `Evolves at the ${springPlaceOf(source.regionId)} Spring`;
     }
 }

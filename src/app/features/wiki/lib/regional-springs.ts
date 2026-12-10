@@ -18,6 +18,11 @@ export const REGIONAL_SPRING_PLACES: Readonly<Record<string, string>> = {
     'the-hollow-crown': 'Harrowfield',
 };
 
+/** The town where `regionId`'s Spring stands (`Saltlight`), or the id for a region with none. */
+export function springPlaceOf(regionId: string): string {
+    return REGIONAL_SPRING_PLACES[regionId] ?? regionId;
+}
+
 /** One regional Spring, in words. */
 export interface RegionalSpringRow {
     form: FormRegion;
@@ -48,7 +53,7 @@ export function regionalSpringRows(): RegionalSpringRow[] {
     return REGIONAL_SPRINGS.map(spring => ({
         form: spring.form,
         adjective: REGION_ADJECTIVES[spring.form],
-        place: REGIONAL_SPRING_PLACES[spring.regionId] ?? spring.regionId,
+        place: springPlaceOf(spring.regionId),
         region: REGION_NAMES[spring.regionId] ?? spring.regionId,
         evolutions: all
             .filter(evo => evo.regionId === spring.regionId)

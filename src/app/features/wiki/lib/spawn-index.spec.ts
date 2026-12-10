@@ -268,21 +268,34 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
             expect(named.has(name), name).toBe(false);
             const row = index.speciesByName.get(name)!;
             expect(row.regional?.label, name).toBe(regionalForm(name)!.label);
-            expect(row.other, name).toEqual([{ kind: 'travel' }]);
-            expect(row.otherShort).toEqual(['Travels here from Minecraft']);
+            // Travel first; anything after it is a regional Spring (Discord 2026-12-10, epic #84).
+            expect(row.other[0], name).toEqual({ kind: 'travel' });
+            expect(row.otherShort[0]).toBe('Travels here from Minecraft');
+            for (const source of row.other.slice(1)) expect(source.kind, name).toBe('spring');
         }
     });
 
-    it('is never what the Luminous Spring evolves a Pokémon into, and says so on the row', () => {
+    it('is evolved into only at its own region’s Spring, never the town’s, and says so on the row', () => {
         for (const species of pmdGenerations.get(9).species) {
             for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();
         }
-        expect(index.speciesByName.get('Vulpix-Alola')!.evolvesElsewhere).toEqual(['Ninetales-Alola']);
-        expect(index.speciesByName.get('Cubone')!.evolvesElsewhere).toEqual(['Marowak-Alola']);
-        // A forme the Spring offers as its base Pokémon is not a missing evolution.
-        expect(index.speciesByName.get('Espurr')!.evolvesElsewhere).toEqual([]);
-        expect(evolutionShort(index.speciesByName.get('Zigzagoon-Galar')!)).toEqual(['Into Linoone-Galar: not here yet']);
-        expect(evolutionShort(index.speciesByName.get('Linoone-Galar')!)).toEqual(['Into Obstagoon at level 35']);
+        // Every regional evolution has a Spring now, so none is missing from a row.
+        for (const row of index.species) expect(row.evolvesElsewhere, row.name).toEqual([]);
+        const raichu = index.speciesByName.get('Raichu-Alola')!;
+        expect(raichu.other).toEqual([{ kind: 'travel' }, { kind: 'spring', from: 'Pikachu', regionId: 'the-sealed-coast' }]);
+        expect(raichu.otherShort).toEqual(['Travels here from Minecraft', 'Evolves at the Saltlight Spring']);
+        expect(raichu.otherLines[1]).toBe('Evolves from Pikachu at the Luminous Spring at Saltlight, in The Sealed Coast.');
+        expect(evolutionShort(index.speciesByName.get('Cubone')!)).toEqual([
+            'Into Marowak at level 28',
+            'Into Marowak-Alola at level 28 at the Luminous Spring in The Sealed Coast',
+        ]);
+        expect(evolutionShort(index.speciesByName.get('Zigzagoon-Galar')!)).toEqual([
+            'Into Linoone-Galar at level 20 at the Luminous Spring in The Hollow Crown',
+        ]);
+        expect(evolutionShort(index.speciesByName.get('Linoone-Galar')!)).toEqual([
+            'From Zigzagoon-Galar at level 20 at the Luminous Spring in The Hollow Crown',
+            'Into Obstagoon at level 35',
+        ]);
     });
 
     it('is found the way players say it, and the way each language names it', () => {

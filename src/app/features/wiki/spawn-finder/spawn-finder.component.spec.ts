@@ -55,12 +55,15 @@ describe('WikiSpawnFinderComponent', () => {
         expect(text(card.querySelector('.card-title'))).toContain('Linoone-Galar');
         expect(text(card.querySelector('.card-title'))).toContain('Galarian Linoone');
         expect(text(card)).toContain('Not found in dungeons.');
-        expect(text(card)).toContain('comes only from the Minecraft server');
-        expect(text(card)).toContain('Evolution: Linoone-Galar → Obstagoon at level 35');
+        expect(text(card)).toContain('One caught in this form on the Minecraft server keeps it');
+        expect(text(card)).toContain('Evolves from Zigzagoon-Galar at the Luminous Spring at Harrowfield, in The Hollow Crown.');
+        expect(text(card)).toContain('Linoone-Galar → Obstagoon at level 35');
 
+        // Discord 2026-12-10 (epic #84): its own region's Spring evolves it, so nothing is missing.
         await type(fixture, 'Galarian Zigzagoon');
         expect(text(root.querySelector('article'))).toContain(
-            'Zigzagoon-Galar does not evolve into Linoone-Galar here yet: the Luminous Spring has no such evolution.');
+            'Zigzagoon-Galar → Linoone-Galar at level 20 at the Luminous Spring in The Hollow Crown');
+        expect(text(root.querySelector('article'))).not.toContain('here yet');
     });
 
     it('fetches nothing until it is near the screen or touched, then once', async () => {
@@ -209,7 +212,7 @@ describe('WikiSpawnFinderComponent', () => {
         // A regional form has its own row, next to the usual one.
         const vulpixRow = rows().find(row => text(row.querySelector('th button')) === 'Vulpix-Alola')!;
         expect(text(vulpixRow.children[2])).toBe('Travels here from Minecraft');
-        expect(text(vulpixRow.children[4])).toBe('Into Ninetales-Alola: not here yet');
+        expect(text(vulpixRow.children[4])).toBe('Into Ninetales-Alola with a Luminous Ribbon at the Luminous Spring in The Sealed Coast');
 
         // Another generation, then a type filter on it.
         const select = root.querySelector<HTMLSelectElement>('.filters select')!;
