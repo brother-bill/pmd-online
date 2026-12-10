@@ -273,6 +273,7 @@ import type { MoveVfxHit } from '../lib/turn-system/combat-vfx';
 import {
     assignArenaSlots,
     assignSpawnTiles,
+    escortSpawnTile,
     nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
@@ -12940,7 +12941,7 @@ export class DungeonScene extends BaseScene {
             const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : multiplayer
-                  ? this.findFreeMissionTile(reserved)
+                  ? this.partyEscortTile(reserved)
                   : this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
             reserved.add(`${pos.x},${pos.y}`);
@@ -12995,6 +12996,26 @@ export class DungeonScene extends BaseScene {
                 });
             }
         }
+    }
+
+    /**
+     * A party escort's tile on this floor: beside the party's seeded spawn,
+     * off every party member's spawn tile (`escortSpawnTile`), the same tile
+     * on every client. A floor built without a seeded spawn (none today)
+     * falls back to the solo rule, beside our own leader.
+     */
+    private partyEscortTile(taken: ReadonlySet<string>): GridPosition | null {
+        const seed = this.mpSeededSpawn;
+        const grid = this.entityGrid;
+        if (!seed || !grid) {
+            return this.playerAdapter ? this.findAdjacentFreeTile(this.playerAdapter.position) : null;
+        }
+        return escortSpawnTile(
+            seed,
+            this.mpSpawnAssignments(seed.x, seed.y).values(),
+            this.ringWalkable(),
+            (x, y) => !taken.has(`${x},${y}`) && !grid.getAt({ x, y }),
+        );
     }
 
     /**
