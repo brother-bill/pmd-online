@@ -64,6 +64,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
+import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -630,9 +631,16 @@ export const REGIONAL_FORM_TABLE: WikiTable = {
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
 export const REGIONAL_EVOLVING = REGIONAL_FORMS.flatMap(row =>
     row.evolvesHere.map(step => `${step.from} into ${step.to} ${step.condition}`));
-/** The forms whose own regional evolution the Spring does not offer. */
+/** The forms whose own regional evolution no Spring offers (none since the regional Springs). */
 export const REGIONAL_STUCK = REGIONAL_FORMS.filter(row => row.evolution.some(line => line.endsWith('not here yet')))
     .map(row => row.name);
+
+/** Each region's Spring and what it evolves, a sentence a Spring: `Alolan forms at Saltlight, in The Sealed Coast: …`. */
+export const REGIONAL_SPRING_LINES = regionalSpringRows().map(row =>
+    `${row.adjective} forms evolve at the Luminous Spring at ${row.place}, in ${row.region}: ${listAnd(row.evolutions)}.`);
+
+/** The Guild Register does not record regional evolutions yet, so a registered Pokémon cannot take one. */
+export const REGIONAL_REGISTER_PENDING = !registerTakesRegionalForms();
 
 
 /** The leader-level recruit bonus, grouped from `recruitLevelBand` itself. */
@@ -2393,6 +2401,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
+                'A regional form, like Alolan Raichu, is evolved into only at the Luminous Spring in its own region: Saltlight, Skyreach Steps or Harrowfield.',
                 'Evolving keeps your moves, experience and party slot.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
@@ -2466,10 +2475,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Regional forms', paragraphs: [
                 `The Pokédex lists ${REGIONAL_FORMS.length} regional forms, each under its own number next to the usual form. Search for one the way you would say it, “Galarian Linoone”, or as the Pokédex spells it, Linoone-Galar.`,
-                'No dungeon, boss, raid, fishing spot or partner choice has one. A regional form comes only from the Minecraft server: one caught there in its form keeps it, and its own types, when it travels here. Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.',
-                `${REGIONAL_EVOLVING.length} of them evolve at the Luminous Spring: ${listAnd(REGIONAL_EVOLVING)}.`,
+                'No dungeon, boss, raid, fishing spot or partner choice has one. A regional form comes two ways: by evolving at the Luminous Spring in its own region, or from the Minecraft server, where one caught in its form keeps it, and its own types, when it travels here. Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.',
+                ...REGIONAL_SPRING_LINES,
+                'A regional form takes what its usual form takes: a Pikachu needs a Thunder Stone for Alolan Raichu as for Raichu, and at Saltlight you choose which. The Spring in town offers only the usual forms, and names the Spring to visit for a regional one your Pokémon is ready for.',
+                `${REGIONAL_EVOLVING.length} regional forms evolve further at the Luminous Spring: ${listAnd(REGIONAL_EVOLVING)}.`,
             ], table: REGIONAL_FORM_TABLE,
-            note: `The Luminous Spring never evolves a Pokémon into a regional form yet. ${listAnd(REGIONAL_STUCK)} stay as they are, and a Cubone becomes the usual Marowak.` },
+            ...(REGIONAL_REGISTER_PENDING ? {
+                note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
+            } : {}) },
         ],
     },
     {
@@ -3046,6 +3059,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
+                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',
