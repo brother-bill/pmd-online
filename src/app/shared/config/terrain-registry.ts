@@ -64,18 +64,8 @@ import {
  * stays solid; neither the arrival nor the exit belongs inside it.
  */
 
-/**
- * The camps a player may build on, and the only ground a base stands on
- * (`BaseTerrainId`). `peak` is absent — the dump has no collision for it.
- */
-export type CampId =
-    | 'forest'
-    | 'canyon'
-    | 'cliff'
-    | 'snow'
-    | 'garden'
-    | 'spring'
-    | 'cavestop';
+export type { CampId } from './camp-id';
+import type { CampId } from './camp-id';
 
 /**
  * A ground the plot scene can draw: a base camp, and nothing else. Until
