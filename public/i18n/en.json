@@ -17470,7 +17470,14 @@
             },
             "cost-held": "(the {{item}} it holds)",
             "have-held": "(it holds one)",
-            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)"
+            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)",
+            "need-region-line": "→ {{into}} evolves only at the Luminous Spring in {{region}}.",
+            "need-register-line": "→ {{into}}: the Guild Register cannot record this evolution for a registered Pokémon yet.",
+            "regional": {
+                "alola": "Sea spray drifts over this spring. Here, a Pokémon whose evolution has an Alolan form may take that form instead.",
+                "hisui": "Mountain mist hangs over this spring, as it did in an older age. Here, a Pokémon whose evolution has a Hisuian form may take that form instead.",
+                "galar": "Apple blossom floats on this spring. Here, a Pokémon whose evolution has a Galarian form may take that form instead."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
