@@ -2476,6 +2476,12 @@ export const BALANCE = {
     /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
     dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
     /**
+     * How long the friendly-fire prompt's "Don't ask again for 24 hours"
+     * keeps it away on this device (owner 2026-12-10, the same day-long
+     * snooze as the carried-Poké warning's).
+     */
+    friendlyFireSnoozeMs: 24 * 60 * 60 * 1000,
+    /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
      * expedition-settlement.ts). The live collapse folds stacks into one row
