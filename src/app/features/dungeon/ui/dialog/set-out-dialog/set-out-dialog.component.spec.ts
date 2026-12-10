@@ -32,7 +32,8 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
-import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
+import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
+import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -91,6 +92,8 @@ describe('SetOutDialogComponent', () => {
     let jirachiWeek: JirachiWeekState | null = null;
     /** Story runs the director says are due (R74); none unless a test says so. */
     let waitingRuns: WaitingStoryRun[] = [];
+    /** The Team Log's Story page as the director reads it; empty (no marker) unless a test says so. */
+    let journalRows: StoryJournalRow[] = [];
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -111,6 +114,7 @@ describe('SetOutDialogComponent', () => {
         unplayed = new Set();
         jirachiWeek = null;
         waitingRuns = [];
+        journalRows = [];
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -186,6 +190,7 @@ describe('SetOutDialogComponent', () => {
                         clockHeldNudge: async () => heldNudge,
                         jirachiWeek: async () => jirachiWeek,
                         waitingStoryRuns: async () => waitingRuns,
+                        journal: async () => journalRows,
                     },
                 },
                 {
@@ -859,6 +864,141 @@ describe('SetOutDialogComponent', () => {
             tab('set_out.tab.story.name').click();
             await settle();
             expect(storyRunRow()).toBeNull();
+        });
+    });
+
+    describe('the gold "next for the story" marker (owner 2026-12-09)', () => {
+        const markers = () => [...pane().querySelectorAll<HTMLElement>('[data-set-out-story-next]')];
+        const markerOn = (el: Element | null) => el?.querySelector<HTMLElement>('[data-set-out-story-next]') ?? null;
+        const spoken = (reasonKey: string, params?: Record<string, string>) =>
+            enInstant('set_out.row.story_next', { reason: enInstant(reasonKey, params) });
+
+        /** Act 1 under way, its next scene on Tiny Woods' deepest floor, as the Team Log says. */
+        function nextIsTinyWoods(): void {
+            journalRows = [
+                {
+                    id: 'act1',
+                    nameKey: CAMPAIGN_ROUTE[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 7,
+                    next: { key: 'story.square.log.story.next.boss', dungeonId: TINY_WOODS.id },
+                },
+            ];
+        }
+
+        it('keyboard: one marker, on the place the story needs, its reason in words when the cursor lands there', async () => {
+            nextIsTinyWoods();
+            await openFree();
+            expect(markers()).toHaveLength(1);
+            const region = groupButtons()[0];
+            region.focus();
+            await settle();
+            expect(markerOn(region)).toBeNull();
+
+            key('ArrowDown', region);
+            await settle();
+            const focused = document.activeElement as HTMLElement;
+            expect(focused).toBe(row(/tiny woods/i));
+            const badge = markerOn(focused)!;
+            expect(badge).not.toBeNull();
+            expect(badge.classList).toContain('next');
+            // Seen: a flag and a word, never the gold alone (1.4.1).
+            const seen = badge.querySelector('[aria-hidden="true"]')!.textContent!;
+            expect(seen).toContain('⚑');
+            expect(seen).toContain(enText('set_out.row.story_next_short'));
+            // Heard: the Team Log's own line, inside the focused row's name.
+            const heard = spoken('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName });
+            expect(badge.querySelector('.sr-only')!.textContent!.trim()).toBe(heard);
+            expect(focused.textContent).toContain(heard);
+
+            // The cursor moves on; the marker stays where the story is.
+            key('ArrowUp', focused);
+            await settle();
+            expect(document.activeElement).toBe(groupButtons()[0]);
+            expect(markers()).toHaveLength(1);
+            expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
+        });
+
+        it('controller: the d-pad lands on the marked row; folding its region hands the marker to the header', async () => {
+            nextIsTinyWoods();
+            await openFree();
+            groupButtons()[0].focus();
+            await settle();
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(markerOn(document.activeElement)).not.toBeNull();
+
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
+            await settle();
+            const region = groupButtons()[0];
+            expect(document.activeElement).toBe(region);
+            now += GRACE + 10;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            const folded = groupButtons()[0];
+            expect(folded.getAttribute('aria-expanded')).toBe('false');
+            expect(rowButtons().some(b => /tiny woods/i.test(b.textContent ?? ''))).toBe(false);
+            // Still one marker, now on the closed fold that opens onto Tiny Woods.
+            expect(markers()).toHaveLength(1);
+            expect(markerOn(folded)).not.toBeNull();
+            expect(folded.textContent).toContain(
+                spoken('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName }),
+            );
+        });
+
+        it('the Story tab marks the same place, under its act', async () => {
+            nextIsTinyWoods();
+            // Act 1 not yet done, so its fold is the open one.
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat]);
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(markers()).toHaveLength(1);
+            expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
+        });
+
+        it('a story run left for later carries it when the act waits on that run (R74)', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+            waitingRuns = [{ runId: RASCAL_CHASE_ID, campaignId: CAMPAIGN_ROUTE[1].campaignId }];
+            journalRows = [
+                {
+                    id: CAMPAIGN_ROUTE[1].campaignId,
+                    nameKey: CAMPAIGN_ROUTE[1].nameKey,
+                    status: 'in-progress',
+                    done: 3,
+                    total: 9,
+                    next: { key: 'story.square.log.story.next.square' },
+                },
+            ];
+            await open();
+            const run = pane().querySelector<HTMLButtonElement>('.place-list button.place[data-kind="story-run"]')!;
+            expect(markers()).toHaveLength(1);
+            expect(markerOn(run)!.querySelector('.sr-only')!.textContent!.trim()).toBe(
+                spoken(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
+            );
+        });
+
+        it('nothing the story needs is in the gate: no marker anywhere', async () => {
+            journalRows = [
+                {
+                    id: 'act1',
+                    nameKey: CAMPAIGN_ROUTE[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 7,
+                    next: { key: 'story.square.log.story.next.square' },
+                },
+            ];
+            await openFree();
+            expect(markers()).toHaveLength(0);
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(markers()).toHaveLength(0);
         });
     });
 

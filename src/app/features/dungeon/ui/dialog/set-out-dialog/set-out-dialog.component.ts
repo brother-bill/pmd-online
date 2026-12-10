@@ -116,6 +116,8 @@ import {
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
+import { storyNextItemId, storyNextReason, storyNextTarget } from './story-next';
+import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import {
     readGateNoticesOnly,
     readMoneyWarnSnoozedUntil,
@@ -388,6 +390,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                 (click)="choose(item, slot.index)">
                                 <span class="fold" aria-hidden="true">{{ foldGlyph(row) }}</span>
                                 <span class="group-name">{{ groupLabel(row) }}</span>
+                                @if (item.id === storyNextId()) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
                                 <span class="group-meta">{{ groupMeta(row) }}</span>
                             </button>
                             } @else {
@@ -427,11 +432,17 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                      never the only cue (1.4.1). -->
                                 @if (row.kind === 'story-run') {
                                 <span class="badges">
+                                    @if (item.id === storyNextId()) {
+                                    <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                    }
                                     <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
                                 </span>
                                 }
                                 @if (row.kind === 'dungeon' && row.unlocked) {
                                 <span class="badges">
+                                    @if (item.id === storyNextId()) {
+                                    <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                    }
                                     @if (item.beacon) {
                                     <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
                                     }
@@ -930,6 +941,21 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 color: var(--pmd-ok);
             }
 
+            /*
+             * The story's next place (owner 2026-12-09): the gate's one
+             * outlined badge, gold like the unread count, with a flag and a
+             * word, so neither the color nor the shape is the only cue.
+             */
+            .badge.next {
+                flex: none;
+                padding: 0 calc(3px * var(--ui-chrome, 1));
+                border: 1px solid var(--pmd-gold-bright);
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                background: color-mix(in srgb, var(--pmd-gold) 18%, transparent);
+                color: var(--pmd-gold-bright);
+                font-weight: bold;
+            }
+
             .badge.board {
                 color: var(--pmd-info);
             }
@@ -1027,6 +1053,8 @@ export class SetOutDialogComponent {
     private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
     /** Story runs whose beat is due (R74): rows under their act on the Story tab. */
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
+    /** The Team Log's Story page, as the director reads it: what the marker points at. */
+    private readonly storyJournal = signal<readonly StoryJournalRow[]>([]);
     /**
      * In a party, as the square reads it (`launchRascalChase`): story runs
      * are solo, so a story-run row says so and Enter stays off.
@@ -1196,6 +1224,24 @@ export class SetOutDialogComponent {
             case 'regions':
                 return regionItems(ctx);
         }
+    });
+
+    /**
+     * The one place the story needs next (owner 2026-12-09: players got lost
+     * here), read from the Team Log's own journal; null when it needs nothing
+     * the gate holds.
+     */
+    private readonly storyNext = computed(() =>
+        storyNextTarget(this.storyJournal(), this.storyRuns(), id => this.progress.isUnlocked(id)),
+    );
+
+    /** The list item that carries the gold marker: the place, or the closed fold holding it. */
+    protected readonly storyNextId = computed(() => storyNextItemId(this.items(), this.storyNext(), CAMPAIGN_ROUTE));
+
+    /** The marker's words for a screen reader: "Next for the story", then the log's reason. */
+    protected readonly storyNextLabel = computed(() => {
+        const target = this.storyNext();
+        return target ? this.t('set_out.row.story_next', { reason: storyNextReason(this.translate, target) }) : '';
     });
 
     /** Rebuild the list (and reset its cursor) when what it lists changes in kind. */
@@ -1673,6 +1719,7 @@ export class SetOutDialogComponent {
         void this.progression.refresh();
         void this.loadStoryDungeons();
         void this.loadStoryRuns();
+        void this.loadStoryJournal();
         void this.loadStoryDescents();
         void this.loadClockNudge();
         void this.loadRouteBeats();
@@ -2268,6 +2315,11 @@ export class SetOutDialogComponent {
     /** The story runs left for later (R74); the director's read never throws. */
     private async loadStoryRuns(): Promise<void> {
         this.storyRuns.set(await this.director.waitingStoryRuns());
+    }
+
+    /** The Team Log's Story page (the marker's source); the director's read never throws. */
+    private async loadStoryJournal(): Promise<void> {
+        this.storyJournal.set(await this.director.journal());
     }
 
     /** Which dungeons still hold an unplayed campaign beat (doc 69 §4 [P] 4). */

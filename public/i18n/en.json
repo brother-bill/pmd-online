@@ -403,6 +403,8 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story_next": "Next for the story. {{reason}}",
+            "story_next_short": "Next",
             "story": "{{count}} side quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
