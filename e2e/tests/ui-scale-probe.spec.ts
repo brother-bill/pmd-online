@@ -161,7 +161,9 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   stamped so the register has a leader to draw: every station
  *   `openHubStation` knows and Settings, each held to the phone floors
  *   (`helpers/phone-floors.ts`): every control at least `UI_TOUCH_TARGET_PX`
- *   both ways and every visible text run at least `UI_TEXT_FLOOR_PX`. No
+ *   both ways, every visible text run at least `UI_TEXT_FLOOR_PX` and every
+ *   text field's font at least `UI_FIELD_FONT_MIN_PX` (iOS zooms the page
+ *   onto a smaller one), then the issue report opened from Settings' Help. No
  *   CDN: the dialogs need none.
  *   First, in the same touch context turned on its side (844x390, a live
  *   resize, polish pass 2026-11-22): the Trade Post as a guest with no
@@ -1782,6 +1784,13 @@ test.describe('small phone, 360x640, every station', () => {
             await expect(tab, `settings, ${name}`).toHaveAttribute('aria-selected', 'true');
             faults.push(...(await phoneFloorFaultLines(page, `settings, ${name}`)));
         }
+        // The issue report, opened over Settings from Help: its message box
+        // zoomed an iPhone's page in when tapped (Discord #bugs, 2026-12-10),
+        // and the floors' field check is what holds it at 16px.
+        await settingsTabs.filter({ hasText: /^\s*Help\s*$/ }).click();
+        await frame.locator('button.issue-report').click();
+        await expect(page.locator('.pmd-dialog-pane textarea#issue-report-message')).toBeVisible({ timeout: 15_000 });
+        faults.push(...(await phoneFloorFaultLines(page, 'issue report')));
 
         expect(faults, 'under the phone floors (styles.scss "Phone floors")').toEqual([]);
     });

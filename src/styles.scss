@@ -1184,6 +1184,46 @@ textarea {
     }
 }
 
+// Text fields never zoom the page on a touch screen (Discord #bugs,
+// 2026-12-10, iPhone 16 in Brave and Chrome: tapping the Report box or a
+// Filter field zoomed the page in, and the canvas and its overlays block the
+// pinch that would zoom it back out, so only a new tab got the game back).
+// iOS zooms onto any focused input, textarea or select whose font size is
+// under 16px, and every iOS browser is WebKit, so a field's font size is
+// floored at 16 here (`UI_FIELD_FONT_MIN_PX`). `any-pointer`, not `pointer`, so an iPad with a
+// trackpad attached is still covered.
+//
+// The floor is 16 in BOTH the units WebKit might check: plain 16 authored px,
+// and 16 real px (`--ui-real-px`, the context's own 1px). In a dialog pane
+// the second is 16 / magnification, which is what the pane's `zoom` draws at
+// 16 on screen, and the plain 16 still covers a phone whose magnification is
+// over 1, whichever of the zoomed and unzoomed sizes WebKit reads. In design
+// space the transform is ignored by WebKit's check, and 16 real px is over 16
+// authored there anyway. `1em` keeps a field that inherits a bigger size.
+// `!important` because a component's own field font (12px in the Report box)
+// must not win: this is the one rule that keeps the viewport at scale 1.
+// Types that hold no typed text are left out (a checkbox is a 1.1em glyph):
+// typed-text.ts's NON_TEXT_INPUT_TYPES, which ui-scale.config.spec.ts holds
+// this list to.
+// What resets a zoom that happens anyway: `provideFocusZoomReset`.
+@media (any-pointer: coarse) {
+    input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='image']
+        ),
+    textarea,
+    select {
+        font-size: max(1em, 16px, calc(16 * var(--ui-real-px, 1px))) !important;
+    }
+}
+
 // Native select popups (owner, 2026-10-21, Kangaskhan's "Show" filter: "the
 // options text are white and the background is white so i can't see
 // anything"). Every select in the game sits on a dark panel and sets
