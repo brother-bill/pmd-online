@@ -39,6 +39,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -2211,6 +2212,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
+            'src/app/shared/lib/pokemon-data/move-range-tiles.ts',
         ],
         topics: [
             { title: 'Withheld moves', paragraphs: [
@@ -2218,8 +2220,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The gap is all status moves: ${MOVE_SUPPORT.statusImplemented} of ${MOVE_SUPPORT.statusTotal} work. Every damaging move works.`,
             ], table: BLOCKED_MOVES },
             { title: 'Range', paragraphs: [
-                'Each move has a reach on the grid: the tile in front, the three tiles in front, two tiles ahead, a line, a piercing line, the eight tiles around you, the whole room, yourself, or the whole floor.',
+                `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',

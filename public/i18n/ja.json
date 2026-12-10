@@ -7728,6 +7728,7 @@
                 "floor": "フロア全体",
                 "self": "自分"
             },
+            "rangeLine": "範囲: {{range}}",
             "target": {
                 "enemy": "敵",
                 "ally": "味方1匹",
@@ -18328,15 +18329,15 @@
                 "pp_aria": "PP {{current}}／{{max}}",
                 "range": {
                     "around-1": "まわり",
-                    "around-2": "まわり2",
+                    "around-2": "2マス いない",
                     "floor": "フロア",
                     "front-1": "まえ",
                     "front-1-wide": "まえ ワイド",
-                    "front-10": "ちょくせん",
-                    "front-10-piercing": "かんつう ちょくせん",
-                    "front-2": "まえ2",
+                    "front-10": "ちょくせん10マス",
+                    "front-10-piercing": "かんつう10マス",
+                    "front-2": "まえ2マス",
                     "front-area": "おうぎがた",
-                    "front-endlessly": "ビーム",
+                    "front-endlessly": "かべまで ちょくせん",
                     "room": "へや",
                     "self": "じぶん"
                 },

@@ -7728,6 +7728,7 @@
                 "floor": "Todo el piso",
                 "self": "El usuario"
             },
+            "rangeLine": "Alcance: {{range}}",
             "target": {
                 "enemy": "Enemigos",
                 "ally": "Un compañero",
@@ -18328,15 +18329,15 @@
                 "pp_aria": "{{current}} de {{max}} PP",
                 "range": {
                     "around-1": "Alrededor",
-                    "around-2": "Alrededor 2",
+                    "around-2": "A 2 casillas",
                     "floor": "Piso",
                     "front-1": "Delante",
                     "front-1-wide": "Delante amplio",
-                    "front-10": "Línea",
-                    "front-10-piercing": "Línea perforante",
-                    "front-2": "Delante 2",
+                    "front-10": "Línea 10 casillas",
+                    "front-10-piercing": "Atraviesa 10 casillas",
+                    "front-2": "2 casillas delante",
                     "front-area": "Abanico",
-                    "front-endlessly": "Rayo",
+                    "front-endlessly": "Línea hasta muro",
                     "room": "Sala",
                     "self": "Uno mismo"
                 },

@@ -969,7 +969,7 @@ export class HubMenuComponent {
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        if (state === 'moves') return describeMove(entry.key);
+        if (state === 'moves') return describeMove(entry.key, (key, params) => this.t(key, params));
         // A usable item says so FIRST, so the 4-line box never clips the cue.
         if (!isTownUsable(entry.key)) return describeItem(entry.key);
         const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
