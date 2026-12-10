@@ -3626,8 +3626,9 @@ export class DungeonScene extends BaseScene {
                   // stream off the floor's layout seed (`wild-moveset.ts`):
                   // the same on every client and every visit, salt or none.
                   movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
-                  // A rescue visit or a resume rolls fresh shiny coats on the
-                  // seed's roster (`floor-contents.ts`, owner 2026-12-06).
+                  // Every run but an authored one rolls its own shiny coats
+                  // on the seed's roster (`floor-contents.ts`, owner
+                  // 2026-12-06 and 2026-12-10).
                   ...(this.run.contentsSalt() !== null
                       ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
                       : {}),
@@ -7881,10 +7882,11 @@ export class DungeonScene extends BaseScene {
         }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
-        // layout AND every gameplay roll replay from the same run seed. A
-        // rescue run or a resume rerolls only the floor's items and shiny
-        // coats, off its CONTENTS seed (`floor-contents.ts`, owner
-        // 2026-12-06); without a salt that is the floor seed itself.
+        // layout AND every gameplay roll replay from the same run seed,
+        // except the floor's items and shiny coats, which every run rolls
+        // off its CONTENTS seed, under a salt of its own
+        // (`floor-contents.ts`, owner 2026-12-06 and 2026-12-10); without a
+        // salt (an authored run) that is the floor seed itself.
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
         const contentsSeed = seeded ? this.run.floorContentsSeed(floorNumber) : undefined;
@@ -7988,10 +7990,10 @@ export class DungeonScene extends BaseScene {
         // sprites go now, not after the item art below has loaded: drawn
         // over the new floor, they were items nothing could pick up or map.
         this.itemManager?.clear();
-        // A visit with fresh contents rolls new items onto the same tiles,
-        // on a stream of its own: the pass above has already spent the
-        // gameplay stream on the seed's items, so the wild Pokémon rolled
-        // on it next are the seed's (owner 2026-12-06).
+        // A salted visit (every run but an authored one) rolls its own
+        // items onto the same tiles, on a stream of its own: the pass above
+        // has already spent the gameplay stream on the seed's items, so the
+        // wild Pokémon rolled on it next are the seed's (owner 2026-12-06).
         if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
             this.dungeonState.rerollFloorItems(contentsSeed);
         }
@@ -8093,8 +8095,8 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The seed a detour's items, chamber box and Secret Bazaar shelves roll
-     * from: `detourSeed` unless this visit is a rescue run or a resume,
-     * whose items reroll (`floor-contents.ts`, owner 2026-12-06).
+     * from: the floor's contents seed, under this visit's salt
+     * (`floor-contents.ts`, owner 2026-12-06 and 2026-12-10).
      */
     private detourContentsSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
@@ -8174,8 +8176,8 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
-        // What lies in the room rerolls on a rescue visit or a resume
-        // (`floor-contents.ts`); its shape and its tiles are the seed's.
+        // What lies in the room is this visit's own (`floor-contents.ts`);
+        // its shape and its tiles are the seed's.
         const contentsSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         if (this.run.isTutorial?.()) {
             this.tutorialMemoryLayout = buildMemoryRoom(seed);
