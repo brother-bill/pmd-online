@@ -92,6 +92,8 @@ describe('battle formes (Relic Song switches Meloetta)', () => {
                 'Meloetta-Pirouette',
             );
             expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Psychic'], forme: 'Pirouette' })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Meloetta', moves: ['Relic Song'], forme: 'Aria' })).toBe('Meloetta');
+            expect(entryFormeSpecies({ species: 'Pikachu', moves: ['Relic Song'], forme: 'Pirouette' })).toBe('Pikachu');
         });
 
         it('falls back to the base when nothing is stored, the base is stored, or the move is forgotten', () => {

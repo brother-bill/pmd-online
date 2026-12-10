@@ -1,6 +1,6 @@
 import type { EntityStats, EntityStatus } from './entity-types';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
-import { DEFAULT_PMD_STAT_STAGES, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, entryFormeSpecies, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -119,6 +119,21 @@ export function carriedForme(
     // Its base forme is no forme at all (`DungeonEntity.formeSpecies` absent).
     const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
     return id(forme) === id(member.species) ? undefined : forme;
+}
+
+/**
+ * The forme a member STARTS a run in: the one chosen for it in town (the
+ * roster's `forme`, through `entryFormeSpecies`, so a Meloetta that forgot
+ * Relic Song enters as Aria), or undefined for its base forme. Read once,
+ * when a run begins (the leader's `leaderForme`, an ally spawned with no
+ * carry). From then on the run's own forme (a carry, `leaderForme`) wins.
+ */
+export function townEntryForme(member: {
+    readonly species: string;
+    readonly moves: readonly string[];
+    readonly forme?: string;
+}): string | undefined {
+    return carriedForme(member, { formeSpecies: entryFormeSpecies(member) });
 }
 
 /**
