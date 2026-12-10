@@ -439,6 +439,44 @@ describe('rosterStatusSubject — the town leader', () => {
         expect(report.maxHpVitaminBoost).toBe(3);
     });
 
+    /**
+     * A Pokémon kept in a forme in town shows the body it would enter a
+     * dungeon in: the forme's stats, types and ability, built the way the
+     * dungeon builds it (`createRosterStats` over `entryFormeSpecies`).
+     */
+    describe('a Meloetta kept in a forme', () => {
+        const meloetta = { species: 'Meloetta', dexNo: 648, level: 30, iq: 0, moves: ['Relic Song', 'Psychic'] };
+
+        it('shows Pirouette stats and types for a Pirouette choice', () => {
+            const kept = rosterStatusSubject({ ...meloetta, forme: 'Pirouette' });
+            const pirouette = createRosterStats({ ...meloetta, xp: 0 }, 'Meloetta-Pirouette');
+            expect(kept.stats.types).toEqual(pirouette.types);
+            expect(kept.stats.types).toContain('Fighting');
+            expect(kept.stats.atk).toBe(pirouette.atk);
+            expect(kept.stats.spAtk).toBe(pirouette.spAtk);
+            expect(kept.stats.ability).toBe(pirouette.ability);
+            // The name stays the species: the forme is a body, not a rename.
+            expect(kept.speciesName).toBe('Meloetta');
+            const report = describeStatus(kept);
+            for (const row of report.baseStats) expect(row.value, row.stat).toBe(pirouette[row.stat]);
+        });
+
+        it('shows the base for no choice, an Aria choice, or a Pirouette that forgot Relic Song', () => {
+            const aria = createRosterStats({ ...meloetta, xp: 0 });
+            expect(aria.types).not.toContain('Fighting');
+            for (const entry of [
+                meloetta,
+                { ...meloetta, forme: 'Aria' },
+                { ...meloetta, moves: ['Psychic'], forme: 'Pirouette' },
+            ]) {
+                const shown = rosterStatusSubject(entry);
+                expect(shown.stats.types).toEqual(aria.types);
+                expect(shown.stats.atk).toBe(aria.atk);
+                expect(shown.stats.spAtk).toBe(aria.spAtk);
+            }
+        });
+    });
+
     it('marks nothing for a subject whose boosts it was not told', () => {
         const report = describeStatus(subject());
         expect(report.maxHpVitaminBoost).toBe(0);
