@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
@@ -9,6 +9,7 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
+import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bandFloorFor,
@@ -249,7 +250,7 @@ function isParam(value: unknown, depth: number): value is LogParamValue {
 }
 
 @Injectable({ providedIn: 'root' })
-export class DungeonRunService {
+export class DungeonRunService implements RunInPlay {
     /**
      * The previous run's log, bounded — see "The previous expedition's
      * combat log" above. Read from storage at construction so a reload keeps
@@ -358,6 +359,11 @@ export class DungeonRunService {
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
+
+    /** A run is being played (`RUN_IN_PLAY`): the cloud save's background checkpoint waits for its end. */
+    inPlay(): boolean {
+        return this.isActive();
+    }
     readonly isPit = computed(() => this._pitFloor() > 0);
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
@@ -1239,4 +1245,9 @@ export class DungeonRunService {
         this._lastRunLog.set(null);
         writeLastRunLog(defaultLastRunLogStorage(), null);
     }
+}
+
+/** The cloud save's checkpoint asks this run whether one is in play (`RUN_IN_PLAY`). Provided once, in `app.config.ts`. */
+export function provideRunInPlay(): Provider {
+    return { provide: RUN_IN_PLAY, useExisting: DungeonRunService };
 }

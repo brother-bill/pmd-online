@@ -244,6 +244,19 @@ describe('PersianBankDialogComponent — the yard (#4606)', () => {
         expect(root.querySelector('.notice')?.textContent).toContain('story.home.yard.save-failed');
     });
 
+    it('says the yard is as large as Persian sells when no camp would hold more', async () => {
+        const { root } = await setup({ current: { w: 15, h: 15 } });
+        expect(root.querySelector('button.yard-buy')).toBeNull();
+        expect(root.querySelector('.yard-maxed')?.textContent?.trim()).toBe('story.home.yard.maxed(15,15,225)');
+    });
+
+    it('names the ground when the camp is what stops the yard (#6142)', async () => {
+        const { root } = await setup({ current: { w: 15, h: 15 }, stoppedBy: 'garden' });
+        expect(root.querySelector('button.yard-buy')).toBeNull();
+        expect(root.querySelector('.yard-maxed')?.textContent?.trim())
+            .toBe('story.home.yard.maxed-ground(15,15,225,story.home.terrain.garden.name)');
+    });
+
     it('buys on Enter and on Space alike', async () => {
         for (const key of ['Enter', ' '] as const) {
             const { root, fixture, buySpy } = await setup(onOffer);

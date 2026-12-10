@@ -20,6 +20,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
+import { terrainFor } from '../../../../../shared/config/terrain-registry';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { DOCUMENT } from '@angular/common';
@@ -209,7 +210,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                 </figure>
                 }
                 } @else {
-                <p class="yard-maxed">{{ t('story.home.yard.maxed', sizeParams(standing.current)) }}</p>
+                <p class="yard-maxed">{{ maxedLine(standing) }}</p>
                 }
             </section>
             }
@@ -590,6 +591,17 @@ export class PersianBankDialogComponent {
             price: String(offer.price),
             ...this.sizeParams(offer.plot),
         });
+    }
+
+    /**
+     * The line when nothing is on sale: the yard is as large as Persian
+     * sells, or, when its camp is what stops it (#6142), as large as that
+     * ground allows, by the camp's name.
+     */
+    protected maxedLine(standing: YardPlotStanding): string {
+        const size = this.sizeParams(standing.current);
+        if (!standing.stoppedBy) return this.t('story.home.yard.maxed', size);
+        return this.t('story.home.yard.maxed-ground', { ...size, camp: this.t(terrainFor(standing.stoppedBy).nameKey) });
     }
 
     /** `w`, `h` and the cell count, as strings, for a size's lines. */

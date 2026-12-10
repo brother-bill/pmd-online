@@ -6,15 +6,17 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
+import { CAMP_IDS } from '../../../shared/config/terrain-registry';
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 
 type Purchase = 'bought' | 'stale' | 'short';
 
-function setup(seed: { tier?: number; yard?: { w: number; h: number }; banked?: number; purchase?: Purchase }) {
+function setup(seed: { tier?: number; yard?: { w: number; h: number }; banked?: number; purchase?: Purchase; terrain?: string }) {
     const tier = seed.tier;
     const home = {
         id: 'main',
         ...(tier === undefined ? {} : { tier, rooms: growHomeRooms(tier, [], seed.yard) }),
+        ...(seed.terrain === undefined ? {} : { terrain: seed.terrain }),
     };
     const buyYardPlot = vi.fn(async (): Promise<Purchase> => seed.purchase ?? 'bought');
     const syncDirty = vi.fn();
@@ -73,6 +75,18 @@ describe('HomeYardPlotsService (#4606)', () => {
         const standing = await service.standing();
         expect(standing?.current).toEqual({ w: 13, h: 13 });
         expect(standing?.next?.plot.id).toBe(offered.includes('full') ? 'full' : undefined);
+    });
+
+    it('stops at the camp\'s limit: 15×15 on every camp today, and the ground goes unnamed while they share it (#6142)', async () => {
+        for (const terrain of [undefined, ...CAMP_IDS, 'tiny-woods-not-a-camp']) {
+            const { service, buyYardPlot } = setup({ tier: 1, yard: { w: 15, h: 15 }, terrain, banked: 1_000_000 });
+            expect(await service.standing(), String(terrain)).toEqual({ current: { w: 15, h: 15 } });
+            for (const id of ['broad', 'grand'] as const) {
+                expect(await service.buy(id), `${String(terrain)} ${id}`).toEqual({ ok: false, reason: 'no-next-plot' });
+            }
+            expect(buyYardPlot).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+        }
     });
 
     it('buys the row on offer, then marks the save and the published home dirty', async () => {

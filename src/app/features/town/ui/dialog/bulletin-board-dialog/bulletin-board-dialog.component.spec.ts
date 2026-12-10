@@ -5,7 +5,7 @@ import { AppEvents, EventBus } from '../../../../../shared/events';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { fakeDatabaseService } from '../../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../dungeon/services/rescue.service';
-import { rescueJobToMission } from '../../../../dungeon/services/rescue.service';
+import { RESCUE_REWARD_RP, rescueJobToMission } from '../../../../dungeon/services/rescue.service';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
@@ -19,6 +19,9 @@ import { join } from 'node:path';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { By } from '@angular/platform-browser';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { RewardSceneService } from '../../../../story/services/reward-scene.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { RescueTurnInService } from '../../../services/mission-turn-in/rescue-turn-in.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
@@ -782,7 +785,7 @@ describe('BulletinBoardDialogComponent', () => {
         [null, 'no_such_item', null],
     ] as const)('pays the offer the completion names (claimed %s, completed %s)', async (atClaim, atCompletion, paid) => {
         const h = rescueProviders([]);
-        h.complete.mockResolvedValue({ kind: 'success', job: rescueJob({ status: 'rescued', rewardItemId: atCompletion }) });
+        h.complete.mockResolvedValue({ kind: 'success', job: rescueJob({ status: 'rescued', rewardItemId: atCompletion }), reward: 'full' });
         const setMissionStatus = vi.fn().mockResolvedValue(true);
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
             expireBoardMissions: async () => [], setMissionStatus, earnMoney: vi.fn(), awardRp: vi.fn().mockResolvedValue({ crossed: [] }), mutateProfile: vi.fn() } });
@@ -1018,5 +1021,180 @@ describe('BulletinBoardDialogComponent', () => {
         claim.click();
         await settle();
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
+    });
+
+    // ─── Parent #6019: a shared SOS, one reward winner ───
+
+    /** The open board reads unlocks to list a job; every dungeon here is open. */
+    const allUnlocked = () => TestBed.overrideProvider(ProgressService,
+        { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+    /** The board's rescue rows, in the order the tab lists them (the codes row first). */
+    const rescueRows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.missions .mission')]
+        .filter(row => row.querySelector('button')?.getAttribute('aria-label')?.includes('Team '));
+
+    it('labels an SOS whose reward a first rescue took, shows it no offer item, and lists it after the rest', async () => {
+        rescueProviders([]);
+        allUnlocked();
+        openJobs = [
+            rescueJob({ id: 1, status: 'open', floor: 1, teamName: 'Team Late', rewardClaimed: true, rewardItemId: 'oran_berry' }),
+            rescueJob({ id: 2, status: 'open', floor: 4, teamName: 'Team Open', rewardClaimed: false, rewardItemId: 'joy_seed' }),
+            // An older server sends no rewardClaimed: the reward is still there.
+            rescueJob({ id: 3, status: 'open', floor: 5, teamName: 'Team Old' }),
+        ];
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const rows = rescueRows(el);
+        expect(rows.map(row => row.querySelector('button')!.getAttribute('aria-label'))).toEqual([
+            enInstant('story.board.aria.claim-rescue', { team: 'Team Open' }),
+            enInstant('story.board.aria.claim-rescue', { team: 'Team Old' }),
+            enInstant('story.board.aria.claim-rescue-points-only', { team: 'Team Late' }),
+        ]);
+        const late = rows[2];
+        expect(late.querySelector('.reward-note')!.textContent!.trim()).toBe('Reward claimed: rescue points only');
+        expect(late.querySelector('.bonus')).toBeNull();
+        expect(late.textContent).not.toContain(getItemDef('oran_berry')!.name);
+        expect(rows[0].querySelector('.bonus')!.textContent).toContain(getItemDef('joy_seed')!.name);
+        expect(rows[0].querySelector('.reward-note')).toBeNull();
+        expect(rows[1].querySelector('.reward-note')).toBeNull();
+    });
+
+    it("reads an SOS's time left from the server's closesAt when it sends one", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-14T12:00:00Z'));
+        onTestFinished(() => { vi.useRealTimers(); });
+        rescueProviders([]);
+        allUnlocked();
+        openJobs = [rescueJob({ status: 'open', teamName: 'Team Late', rewardClaimed: true, closesAt: '2026-10-14T15:30:00Z' })];
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(rescueRows(el)[0].textContent).toContain('3h 30m left');
+    });
+
+    it('accepts a points-only SOS as points only, even when the claim answer leaves rewardClaimed out', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Late', rewardClaimed: true, rewardItemId: 'joy_seed' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77, status: 'claimed', rewardItemId: 'joy_seed' }) });
+        const acceptMission = vi.fn().mockResolvedValue('accepted');
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], acceptMission } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        rescueRows(el)[0].querySelector('button')!.click();
+        await settle();
+        const accepted = acceptMission.mock.calls[0][0] as Mission;
+        expect(accepted.reward.item).toBeUndefined();
+        expect(accepted.reward.bonusItem).toBeUndefined();
+        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+    });
+
+    it.each([
+        [2, 'story.rescue.rescuers-on-the-way-many'],
+        [1, 'story.rescue.rescuers-on-the-way-one'],
+        [0, null],
+        [undefined, null],
+    ] as const)('shows the poster %s rescuers on the way on their SOS row (nothing at none or from an older server)', async (count, key) => {
+        rescueProviders([rescueJob({ postedByMe: true, status: 'open', rescuersOnTheWay: count })]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const mine = [...el.querySelectorAll<HTMLElement>('.missions .mission')]
+            .find(row => row.textContent!.includes('story.rescue.my-sos'))!;
+        expect(mine.textContent!.includes('rescuers-on-the-way')).toBe(key !== null);
+        if (key) expect(mine.textContent).toContain(key);
+    });
+
+    /** A completed board rescue turned in at the board, the server confirming it with `reward`. */
+    async function turnInConfirmed(job: RescueJob, reward: 'full' | 'points-only') {
+        const h = rescueProviders([]);
+        h.complete.mockResolvedValue({ kind: 'success', job, reward });
+        const setMissionStatus = vi.fn().mockResolvedValue(true);
+        const earnMoney = vi.fn();
+        const awardRp = vi.fn().mockResolvedValue({ crossed: [] });
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], setMissionStatus, earnMoney, awardRp, mutateProfile: vi.fn() } });
+        const mission = rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' }));
+        missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: mission, progress: {} }];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        el.querySelector<HTMLButtonElement>('.missions button')!.click();
+        await settle();
+        const grant = TestBed.inject(ItemGrantService).grant as ReturnType<typeof vi.fn>;
+        const grants = grant.mock.calls.map(([request]) => (request as { id: string }).id);
+        return { mission, grants, awardRp, earnMoney, setMissionStatus, notice: noticeOf() };
+    }
+
+    it('pays a points-only rescue its RP alone and says the reward went to the rescuer who reached the team first', async () => {
+        const lost = rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
+        const r = await turnInConfirmed(lost, 'points-only');
+        expect(r.grants).toEqual([]);
+        expect(r.earnMoney).not.toHaveBeenCalled();
+        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(r.mission.reward.rp);
+        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
+    });
+
+    it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {
+        const old = rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' });
+        const r = await turnInConfirmed(old, 'full');
+        expect(r.grants).toEqual(['mission:player-rescue-42:reward', 'mission:player-rescue-42:bonus']);
+        expect(r.awardRp).toHaveBeenCalledOnce();
+        expect(r.notice).toContain(getItemDef('joy_seed')!.name);
+        expect(r.notice).not.toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
+    });
+
+    // The board's Turn in and the square's automatic turn-in
+    // (`RescueTurnInService`) racing over one completed rescue: the ledger's
+    // one `completed → claimed` flip pays the RP once, and the grant ids,
+    // keyed by the mission id (so by the SOS id), owe each item once.
+    it.each([
+        ['full', 2],
+        ['points-only', 0],
+    ] as const)('pays a %s rescue turned in at the board and in the square at once exactly once', async (reward, items) => {
+        const h = rescueProviders([]);
+        const job = reward === 'full'
+            ? rescueJob({ status: 'rescued', rewardWon: true, rewardClaimed: true, rewardItemId: 'joy_seed' })
+            : rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
+        h.complete.mockResolvedValue({ kind: 'success', job, reward });
+        const mission = rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' }));
+        let status = 'completed';
+        const docs = () => [{ id: mission.id, status, missionJson: mission, progress: {} }];
+        const awardRp = vi.fn().mockResolvedValue({ crossed: [] });
+        const flips: boolean[] = [];
+        TestBed.overrideProvider(SaveService, { useValue: {
+            getProfile: async () => PROFILE, profileChanges: () => NEVER, expireBoardMissions: async () => [], mutateProfile: vi.fn(),
+            getMissions: async () => docs(), earnMoney: vi.fn(), awardRp,
+            setMissionStatus: async (_id: string, next: string) => {
+                await Promise.resolve();
+                const took = status === 'completed';
+                if (took) status = next;
+                flips.push(took);
+                return took;
+            },
+        } });
+        // The pending-grant store keeps one row per grant id: a second
+        // request under the same id owes nothing more.
+        const owed = new Map<string, string>();
+        const grant = vi.fn(async (request: { id: string; itemId: string }) => {
+            await Promise.resolve();
+            if (!owed.has(request.id)) owed.set(request.id, request.itemId);
+            return 'bag';
+        });
+        TestBed.overrideProvider(ItemGrantService, { useValue: { grant, drain: vi.fn(async () => []) } });
+        TestBed.overrideProvider(RewardSceneService, { useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } });
+        TestBed.overrideProvider(CrashReportService, { useValue: { reportRejection: () => () => undefined } });
+        missionDocs = docs();
+        const el = await render();
+        clickTab(el, 'Accepted');
+        const square = TestBed.inject(RescueTurnInService).turnInCompleted(() => true);
+        el.querySelector<HTMLButtonElement>('.missions button')!.click();
+        await square;
+        await settle();
+        expect(status).toBe('claimed');
+        expect(flips.filter(Boolean)).toHaveLength(1);
+        expect(awardRp).toHaveBeenCalledExactlyOnceWith(mission.reward.rp);
+        expect([...owed.keys()].filter(id => id.endsWith(':reward'))).toHaveLength(items ? 1 : 0);
+        expect(owed.size).toBe(items);
+        // Every request either path made named one of those ids.
+        for (const [request] of grant.mock.calls) expect(owed.has(request.id)).toBe(true);
     });
 });

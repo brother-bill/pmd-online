@@ -1,29 +1,39 @@
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
 import { HOME_TIER_COUNT } from '../home.config';
+import { CAMP_IDS } from '../terrain-registry';
+import type { BaseTerrainId } from '../terrain-registry';
 import { exteriorSize } from '../../lib/home-layout/placement';
 import {
+    YARD_LIMIT_BY_CAMP,
     YARD_PLOTS,
     YARD_PLOT_LARGEST,
     YARD_PLOT_MAX_SIDE,
+    campStopsYard,
+    campYardLimit,
     yardHolds,
     yardPlotExteriorSlots,
     yardPlotPrice,
+    yardPlotsUpTo,
+    type YardPlotId,
 } from './yard-plots.config';
 
 const tiers = Array.from({ length: HOME_TIER_COUNT }, (_, tier) => tier);
 
 describe('YARD_PLOTS (#4606)', () => {
-    it('lists the four sizes, every one on sale since the 3D camp draws the largest (#4606)', () => {
+    it('lists the six sizes, the two past 15×15 sold only where a camp holds them (#4606, #6142)', () => {
         expect(YARD_PLOTS.map(plot => [plot.id, plot.w, plot.h, plot.offered])).toEqual([
             ['ring', 9, 9, true],
             ['farm-strip', 13, 9, true],
             ['wide', 13, 13, true],
             ['full', 15, 15, true],
+            ['broad', 17, 17, true],
+            ['grand', 19, 19, true],
         ]);
         expect(new Set(YARD_PLOTS.map(plot => plot.id)).size).toBe(YARD_PLOTS.length);
     });
 
-    it('has odd sides of at most 15, so the door keeps a centre and the contract its 16', () => {
+    it('has odd sides under the contract\'s room side, so the door keeps a centre and the wire carries every row', () => {
         for (const plot of YARD_PLOTS) {
             for (const side of [plot.w, plot.h]) {
                 expect(Number.isInteger(side) && side % 2 === 1, `${plot.id} side ${side} is odd`).toBe(true);
@@ -31,7 +41,8 @@ describe('YARD_PLOTS (#4606)', () => {
                 expect(side, plot.id).toBeLessThanOrEqual(YARD_PLOT_MAX_SIDE);
             }
         }
-        expect(YARD_PLOT_MAX_SIDE).toBeLessThan(16);
+        expect(YARD_PLOT_MAX_SIDE).toBe(HOME_LIMITS.maxRoomSide - 1);
+        expect(YARD_PLOT_MAX_SIDE).toBe(23);
     });
 
     it('has every size contain the one before it, and grow', () => {
@@ -43,9 +54,10 @@ describe('YARD_PLOTS (#4606)', () => {
         }
     });
 
-    it('names its largest row, which holds every other row and every tier\'s own yard', () => {
+    it('names its largest row: the largest any camp sells, which holds every camp\'s limit and every tier\'s own yard', () => {
         expect(YARD_PLOT_LARGEST).toEqual({ id: 'full', w: 15, h: 15, offered: true });
-        for (const plot of YARD_PLOTS) expect(yardHolds(YARD_PLOT_LARGEST, plot), plot.id).toBe(true);
+        for (const id of CAMP_IDS) expect(yardHolds(YARD_PLOT_LARGEST, campYardLimit(id)), id).toBe(true);
+        expect(CAMP_IDS.some(id => campYardLimit(id) === YARD_PLOT_LARGEST)).toBe(true);
         for (const tier of tiers) expect(yardHolds(YARD_PLOT_LARGEST, exteriorSize(tier)), `tier ${tier}`).toBe(true);
     });
 
@@ -57,13 +69,60 @@ describe('YARD_PLOTS (#4606)', () => {
     });
 });
 
+describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
+    it('has one row per camp and no other, every camp at 15×15 today', () => {
+        expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
+        for (const id of CAMP_IDS) {
+            expect(YARD_LIMIT_BY_CAMP[id], id).toBe('full');
+            expect(campYardLimit(id), id).toEqual({ id: 'full', w: 15, h: 15, offered: true });
+        }
+    });
+
+    it('names an offered row for every camp, and none smaller than the first tier that has a yard', () => {
+        for (const id of CAMP_IDS) {
+            const limit = campYardLimit(id);
+            expect(limit.offered, id).toBe(true);
+            expect(yardHolds(limit, exteriorSize(HOME_TIER_COUNT - 1)), id).toBe(true);
+        }
+    });
+
+    it('lists the rows up to a size in order, the size\'s own row included', () => {
+        expect(yardPlotsUpTo(campYardLimit('forest')).map(plot => plot.id)).toEqual(['ring', 'farm-strip', 'wide', 'full']);
+        expect(yardPlotsUpTo({ w: 13, h: 11 }).map(plot => plot.id)).toEqual(['ring', 'farm-strip']);
+        expect(yardPlotsUpTo({ w: 19, h: 19 })).toEqual(YARD_PLOTS);
+    });
+});
+
+describe('campStopsYard (#6142)', () => {
+    const allFull = YARD_LIMIT_BY_CAMP;
+    const raised: Record<BaseTerrainId, YardPlotId> = { ...YARD_LIMIT_BY_CAMP, canyon: 'grand' };
+
+    it('is false on every camp while they share one limit, at any size', () => {
+        for (const id of CAMP_IDS) {
+            for (const size of [exteriorSize(1), ...YARD_PLOTS]) expect(campStopsYard(size, id, allFull), `${id} ${size.w}×${size.h}`).toBe(false);
+            expect(campStopsYard({ w: 15, h: 15 }, id), id).toBe(false);
+        }
+    });
+
+    it('is true at a camp\'s limit once another camp holds more, and only there', () => {
+        expect(campStopsYard({ w: 15, h: 15 }, 'forest', raised)).toBe(true);
+        expect(campStopsYard({ w: 13, h: 13 }, 'forest', raised)).toBe(false);
+        expect(campStopsYard({ w: 15, h: 13 }, 'forest', raised)).toBe(false);
+        // A yard bought bigger on another camp is still stopped here.
+        expect(campStopsYard({ w: 17, h: 17 }, 'forest', raised)).toBe(true);
+        // The camp with the largest limit is never the one stopping it.
+        expect(campStopsYard({ w: 19, h: 19 }, 'canyon', raised)).toBe(false);
+        expect(campStopsYard({ w: 15, h: 15 }, 'canyon', raised)).toBe(false);
+    });
+});
+
 describe('BALANCE.yardPlots (#4606)', () => {
     it('has one row per size and no other, and none ends in ByTier', () => {
         expect(Object.keys(BALANCE.yardPlots).sort()).toEqual(YARD_PLOTS.map(plot => plot.id).sort());
         for (const key of Object.keys(BALANCE.yardPlots)) expect(key.endsWith('ByTier')).toBe(false);
     });
 
-    it('prices climb between Change of Ground and the last deed', () => {
+    it('prices climb from Change of Ground, and the rows up to 15×15 stay under the last deed', () => {
         let last: number = BALANCE.terrainRepickPrice;
         for (const plot of YARD_PLOTS) {
             const price = yardPlotPrice(plot.id);
@@ -71,7 +130,23 @@ describe('BALANCE.yardPlots (#4606)', () => {
             expect(price, plot.id).toBeGreaterThan(last);
             last = price;
         }
-        expect(last).toBeLessThan(BALANCE.homeLoanTier4);
+        const full = YARD_PLOTS.find(plot => plot.id === 'full')!;
+        for (const plot of yardPlotsUpTo(full)) expect(yardPlotPrice(plot.id), plot.id).toBeLessThan(BALANCE.homeLoanTier4);
+        // Past 15×15 (#6142) the ladder goes on past the last deed: see the price rule's comment.
+        for (const plot of YARD_PLOTS.filter(row => !yardHolds(full, row))) {
+            expect(yardPlotPrice(plot.id), plot.id).toBeGreaterThan(BALANCE.homeLoanTier4);
+        }
+    });
+
+    it('charges more for each added cell than the row before did, so a bigger yard is never cheaper ground', () => {
+        let lastPerCell = 0;
+        for (let i = 1; i < YARD_PLOTS.length; i++) {
+            const before = YARD_PLOTS[i - 1];
+            const plot = YARD_PLOTS[i];
+            const perCell = (yardPlotPrice(plot.id) - yardPlotPrice(before.id)) / (plot.w * plot.h - before.w * before.h);
+            expect(perCell, plot.id).toBeGreaterThan(lastPerCell);
+            lastPerCell = perCell;
+        }
     });
 
     it('outdoor slot caps rise with each size, from at least the first tier that has a yard', () => {

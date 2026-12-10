@@ -186,7 +186,10 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         expect(loadPokemon).toHaveBeenCalledTimes(2);
     });
 
-    it('drops a load that comes back for an identity presence has since moved past', async () => {
+    // The manager is the loader's, shared with every caller of the key on
+    // the floor: destroying it freed their sheets under them. The cache
+    // frees it at the scene's shutdown.
+    it('drops a load that comes back for an identity presence has since moved past, leaving the shared manager be', async () => {
         const { host, loadPokemon } = makeHost();
         const manager = { destroy: vi.fn() };
         let land!: (value: unknown) => void;
@@ -197,7 +200,9 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         // They mega-evolved while the base art loaded
         presence.reconcile([peer({ mega: 'Mega' })]);
         land(manager);
-        await vi.waitFor(() => expect(manager.destroy).toHaveBeenCalledOnce());
+        // The spawn's continuation runs on the microtasks after the load lands.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(manager.destroy).not.toHaveBeenCalled();
         expect(presence.ghosts.size).toBe(0);
     });
 

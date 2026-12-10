@@ -5271,6 +5271,14 @@ export const BALANCE = {
      * dropped; the server counts it as an abandoned slot.
      */
     acquisitionSlotWaitMs: 1_500,
+    /**
+     * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
+     * a 429) is asked again after each of these waits (`askRunGrant`), under
+     * the same Idempotency-Key, while the run lasts. Every dungeon entry must
+     * reach the server (2026-12-09: an entry with no run row); three retries
+     * at most, and only for an entry whose ask failed.
+     */
+    acquisitionRunRetryMs: [5_000, 30_000, 120_000],
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its
@@ -5801,8 +5809,10 @@ export const BALANCE = {
      * 13×13 (16 through `exteriorSlotCap`, since a 13×13 yard holds the
      * `wide` size). The grid is always roomier than the slot cap,
      * deliberately — WHERE a piece goes should be the decision, not whether
-     * there is a free cell left. Capped by `MAX_ROOM_SIDE` (16) in the
-     * snapshot, which 13 is comfortably inside.
+     * there is a free cell left. Capped by `MAX_ROOM_SIDE` in the snapshot
+     * (the contract's `HOME_LIMITS.maxRoomSide`, 24), which 13 is
+     * comfortably inside. A bought yard goes past the tier's own, up to the
+     * camp's limit (`YARD_LIMIT_BY_CAMP`, 15×15 on every camp today, #6142).
      *
      * Tiers 0 to 2 share a 7×7 default (radius 3, #4606): one ring more than
      * the 5×5 it was, so a first yard fits a 2×2 piece a walker can go round.
@@ -5814,10 +5824,18 @@ export const BALANCE = {
      * Yard upgrades (#4606), keyed by `YARD_PLOTS` id
      * (`shared/config/home/yard-plots.config.ts`).
      *
-     * - `price`: Poké at the counter. They climb from just over Change of
-     *   Ground (`terrainRepickPrice`, 5000) to just under the last deed
-     *   (`homeLoanTier4`, 45000): more ground is a long-game sink, never the
-     *   thing a player saves up for instead of the next tier.
+     * - `price`: Poké at the counter. Each row costs more than the one
+     *   before, and more for each cell it adds than the row before did.
+     *   The rows every camp sells, up to `full` (15×15), climb from just
+     *   over Change of Ground (`terrainRepickPrice`, 5000) to just under the
+     *   last deed (`homeLoanTier4`, 45000): more ground is a long-game sink,
+     *   never the thing a player saves up for instead of the next tier.
+     *   `broad` (17×17) and `grand` (19×19) go past the last deed (#6142).
+     *   They are sold only after `full` is bought, and only on a camp whose
+     *   ground holds them, so they are the end of the ladder rather than a
+     *   rival to a deed. Squeezing them under 45000 would leave the 64 and
+     *   72 cells they add at about 50 Poké a cell, against `full`'s 250,
+     *   so the biggest yards would be the cheapest ground.
      * - `exteriorSlots`: the outdoor pieces a yard of that size holds. They
      *   rise with each size, and `exteriorSlotCap` never lets one fall below
      *   the tier's own `homeExteriorSlotsByTier`.
@@ -5829,6 +5847,8 @@ export const BALANCE = {
         'farm-strip': { price: 14000, exteriorSlots: 12 },
         wide: { price: 24000, exteriorSlots: 16 },
         full: { price: 38000, exteriorSlots: 20 },
+        broad: { price: 56000, exteriorSlots: 24 },
+        grand: { price: 78000, exteriorSlots: 28 },
     },
     /**
      * The pilot camp's prop colliders (ticket #3303 step 3,
@@ -6684,6 +6704,27 @@ export const BALANCE = {
      * never squeezes its cards.
      */
     chatComposerObstacleGapPx: 16,
+    /**
+     * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
+     * `chat-panel-geometry.ts`).
+     *
+     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
+     *   `em` (12px times the UI magnification), so it holds the footer (Quick
+     *   Chat folded to its icon, the field's 120px, three icons) and two lines
+     *   of the log at every UI size. A drag stops there, and a re-solve
+     *   shrinks the panel no further before it moves it instead.
+     * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
+     *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
+     * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
+     *   and one with Shift held, real CSS px.
+     */
+    chatFloat: {
+        minWidthEm: 12,
+        minHeightEm: 4.5,
+        marginPx: 16,
+        stepPx: 16,
+        largeStepPx: 64,
+    },
 
     // ─── Emotes (doc 23 §11, W7b) ───
     /**
@@ -8372,33 +8413,30 @@ export const REGISTRY = {
 } as const;
 
 /**
- * Wiki comments client behaviour (owner, 2026-09-21; api-time #73).
- *
- * Two numbers, and everything else is deliberately absent. The page size, the
- * 2,000-character body, the 100-comment lifetime cap and the refusal codes all
- * live in `WIKI_COMMENT_LIMITS` / `WIKI_COMMENT_ERRORS` in
- * @singularity/pmd-contracts, because the server enforces those and a second
- * copy here would be a promise this client cannot keep — a counter that says
- * 2,500 is fine while the server refuses at 2,001.
+ * Wiki client behaviour: how long the wiki's patch notes and their votes wait
+ * on api-time, and how far a release list walks. The page size and the
+ * refusal codes live in `PATCH_NOTE_LIMITS` / `WIKI_VOTE_ERRORS` in
+ * @singularity/pmd-contracts, because the server enforces those. (This was
+ * `WIKI_COMMENTS` until the wiki's comment section was retired for the
+ * Discord #feedback forum, owner 2026-12-09.)
  */
-export const WIKI_COMMENTS = {
+export const WIKI_REQUESTS = {
     /**
-     * Give up on a comment request this fast. Longer than the Post's 6s: the
+     * Give up on a wiki request this fast. Longer than the Post's 6s: the
      * wiki is a page a player is reading rather than a dungeon they are
-     * standing in, so a slow answer costs them nothing but a moment, and a
-     * comment they wrote is worth waiting a little longer to deliver.
+     * standing in, so a slow answer costs them nothing but a moment.
      */
     requestTimeoutMs: 8_000,
 
     /**
-     * Pages of patch notes the Comments tab's "Patch" filter walks to list
-     * the releases, at the contract's `PATCH_NOTE_LIMITS.pageMax` (20) a page.
-     * Five pages is a hundred releases — two years of the release train at its
-     * busiest — and the bound exists so a server that keeps answering
-     * `hasMore` cannot keep the page fetching. A release past it is still
-     * reachable: "All" shows its comments, and the Patch notes tab pages on.
+     * Pages of patch notes a walk of every release reads (the static
+     * `/wiki/patch-notes/` page's build-time walk), at the contract's
+     * `PATCH_NOTE_LIMITS.pageMax` (20) a page. Five pages is a hundred
+     * releases, two years of the release train at its busiest, and the bound
+     * exists so a server that keeps answering `hasMore` cannot keep the walk
+     * fetching.
      */
-    releaseFilterMaxPages: 5,
+    releaseListMaxPages: 5,
 } as const;
 
 /**
@@ -8497,6 +8535,14 @@ export const SAVE_SYNC = {
      * and a restore that lands later reloads into the restored save.
      */
     playWaitMs: 8_000,
+    /**
+     * Rest and leave's upload (`SyncService.pushSuspendedRun`, owner
+     * 2026-12-09): after a push that did not land, it is tried again after
+     * each of these waits in turn, then left to the ordinary checkpoint
+     * timer and the next boot's reconcile. Three more PUTs at most, and only
+     * for a Rest whose first one failed.
+     */
+    restRetryMs: [15_000, 60_000, 300_000],
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

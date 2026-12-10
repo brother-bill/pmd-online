@@ -1,3 +1,4 @@
+import type { WeatherType } from './weather-type';
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { computed, inject } from '@angular/core';
@@ -75,20 +76,7 @@ export interface StatusEffect {
     damagePerTurn: number;
 }
 
-/**
- * The eight EoS skies, minus Clear (which is `weather: null`). Cloudy and
- * Snow joined the union with doc 17: Cloudy weakens every non-Normal move,
- * Snow chips like Hail. They are NOT aliases of anything already here —
- * see `weather-rules.ts` for why Snow is not folded into Hail.
- */
-export type WeatherType =
-    | 'sunny'
-    | 'rain'
-    | 'sandstorm'
-    | 'hail'
-    | 'snow'
-    | 'cloudy'
-    | 'fog';
+export type { WeatherType } from './weather-type';
 
 export type DungeonEndReason = 'defeat' | 'clear' | 'escape';
 

@@ -1,8 +1,10 @@
 import { Injectable, inject, signal, type Signal } from '@angular/core';
+import { Subject, type Observable } from 'rxjs';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import {
     QUICK_SLOTS_SETTING,
+    QUICK_SLOT_COUNT,
     assignQuickSlot,
     clearQuickSlot,
     emptyQuickSlots,
@@ -39,6 +41,25 @@ export class QuickSlotsService {
      * read never puts back what the player just moved.
      */
     private version = 0;
+
+    private readonly pressed = new Subject<number>();
+
+    /**
+     * Quick slots pressed from somewhere other than the bar (#6105): the
+     * item wheel (`DungeonItemWheelComponent`), which lives outside the HUD
+     * overlay. Each value is a 0-based slot. The overlay answers it the way
+     * the bar's own press does (its `DungeonQuickItemsComponent.press`), so
+     * the ground menu opens it with `activateQuickSlot` or
+     * `chooseForQuickSlot`, and an item with none left is said, not opened.
+     * Delivered synchronously, inside `press`.
+     */
+    readonly presses: Observable<number> = this.pressed.asObservable();
+
+    /** Press quick slot `slot` (0-based), as the bar would; see `presses`. */
+    press(slot: number): void {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= QUICK_SLOT_COUNT) return;
+        this.pressed.next(slot);
+    }
 
     /** Read the slots from the save into `slots`. */
     async load(): Promise<void> {

@@ -76,6 +76,8 @@ export {
     entryFormeSpecies,
     formeAfterMove,
     isBattleFormeOf,
+    speciesFormeToggle,
+    storedFormeValue,
     townFormeChoices,
 } from './battle-formes';
 

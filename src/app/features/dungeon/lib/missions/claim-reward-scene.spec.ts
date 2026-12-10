@@ -80,6 +80,41 @@ describe('claimRewardScene', () => {
         ]);
     });
 
+    it('a points-only rescue: says another rescuer reached the team first, and hands over the rank points alone', () => {
+        const scene = claimRewardScene(
+            mission({
+                kind: 'player-rescue',
+                type: 'rescue',
+                client: 'Team Sparks',
+                target: 'Pikachu',
+                reward: { money: 0, rp: 30, item: 'reviver_seed', bonusItem: 'joy_seed' },
+            }),
+            undefined,
+            undefined,
+            { pointsOnly: true },
+        )!;
+        expect(scene.thankers).toEqual([
+            {
+                species: 'Pikachu',
+                lines: [
+                    { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
+                    { key: 'story.reward.thanks.rescue.points-only' },
+                ],
+            },
+        ]);
+        expect(scene.rewards).toEqual([{ kind: 'rp', amount: 30 }]);
+    });
+
+    it('pointsOnly means nothing to a job that is not a player rescue', () => {
+        const scene = claimRewardScene(
+            mission({ reward: { money: 300, rp: 20, item: 'oran_berry' } }),
+            undefined,
+            undefined,
+            { pointsOnly: true },
+        )!;
+        expect(scene.rewards).toHaveLength(3);
+    });
+
     it("a code rescue's placeholder target stages nobody, but still hands over", () => {
         const scene = claimRewardScene(
             mission({ kind: 'player-rescue', type: 'rescue', target: 'Substitute' }),

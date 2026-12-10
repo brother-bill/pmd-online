@@ -421,12 +421,14 @@ describe('a ghost on the dance floor', () => {
         expect(layer.snapshot()[0]?.species).toBe('Wartortle');
 
         // The pre-evolution request is allowed to finish (a browser cannot
-        // cancel Phaser's shared loader), but it owns no body anymore.
+        // cancel Phaser's shared loader), but it owns no body anymore. Its
+        // manager is the loader's, shared with any other Squirtle in the
+        // room, so the layer leaves it to the cache (Sentry PMD-ONLINE-BG).
         releases.get('Squirtle')!({ destroy: destroyed.Squirtle });
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(layer.snapshot()).toHaveLength(1);
         expect(layer.snapshot()[0]?.species).toBe('Wartortle');
-        expect(destroyed.Squirtle).toHaveBeenCalledOnce();
+        expect(destroyed.Squirtle).not.toHaveBeenCalled();
         expect(destroyed.Wartortle).not.toHaveBeenCalled();
     });
 

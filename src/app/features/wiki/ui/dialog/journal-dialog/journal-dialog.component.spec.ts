@@ -38,7 +38,7 @@ describe('Journal modal input and focus', () => {
             expect(region.querySelector('app-wiki')?.getAttribute('lang')).toBe('en');
             expect(region.querySelector('app-wiki-discussion')).toBeNull();
             // Nor the header's and nav's links to it (#4263): they would
-            // name a tab this reader does not have.
+            // name a section this reader does not have.
             expect(region.querySelector('a[href="/wiki#comments"], a[href="/wiki#patch-notes"]')).toBeNull();
             expect(region.querySelector('.discussion-links, .nav-discussion')).toBeNull();
             button.focus();

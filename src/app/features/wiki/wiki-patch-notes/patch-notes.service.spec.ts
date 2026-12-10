@@ -7,7 +7,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { PATCH_NOTE_LIMITS } from '@singularity/pmd-contracts';
 import type { PatchNote } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
-import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
+import { WIKI_REQUESTS } from '../../../shared/config/balance.config';
 import { answerPmdApi, answerPmdApiUnreadable, failPmdApiOffline } from '../../../../testing/pmd-api-testing';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
@@ -15,7 +15,7 @@ import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
  * The patch notes transport, through its route definition
  * (`pmdPatchNotes.pmdListPatchNotes`) and `pmdRoute`, answered by
  * `HttpTestingController`: public reads with no session to renew, `null` for
- * every no-answer, and a release walk that is bounded.
+ * every no-answer, and a first page kept for one viewer.
  */
 
 function note(tag: string): PatchNote {
@@ -35,8 +35,6 @@ function notesUrl(limit: number, cursor?: string): string {
 
 /** The panel's own first page, at the contract's default size. */
 const FIRST = notesUrl(PATCH_NOTE_LIMITS.pageDefault);
-/** The release walk's first page, at the contract's ceiling. */
-const WALK = notesUrl(PATCH_NOTE_LIMITS.pageMax);
 
 function build() {
     // The session, as far as the kept first page cares: who is reading.
@@ -65,9 +63,6 @@ function pageOf(...items: PatchNote[]) {
 function onePage(...items: PatchNote[]): PmdApiAnswer {
     return { body: pageOf(...items) };
 }
-
-/** Lets the release walk's next page go out once the last one is read. */
-const flushAsync = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 describe('PatchNotesService', () => {
     afterEach(() => {
@@ -113,51 +108,14 @@ describe('PatchNotesService', () => {
         expect(await page).toBeNull();
     });
 
-    it('gives up after the comments’ own timeout', async () => {
+    it('gives up after the wiki’s request timeout', async () => {
         vi.useFakeTimers();
         const { service, http } = build();
         const page = service.listNotes();
         const request = http.expectOne({ method: 'GET', url: FIRST });
-        await vi.advanceTimersByTimeAsync(WIKI_COMMENTS.requestTimeoutMs);
+        await vi.advanceTimersByTimeAsync(WIKI_REQUESTS.requestTimeoutMs);
         expect(await page).toBeNull();
         expect(request.cancelled).toBe(true);
-    });
-
-    it('walks every page of releases for the filter, and asks only once', async () => {
-        const { service, answer } = build();
-        const walk = service.listReleases();
-        answer(WALK, { body: { items: [note('a'), note('b')], nextCursor: 'c-2', hasMore: true } });
-        await flushAsync();
-        answer(notesUrl(PATCH_NOTE_LIMITS.pageMax, 'c-2'), onePage(note('c')));
-
-        expect((await walk)?.map(n => n.tag)).toEqual(['a', 'b', 'c']);
-        // Kept: the second ask sends nothing (`verify()` after the test).
-        expect((await service.listReleases())?.map(n => n.tag)).toEqual(['a', 'b', 'c']);
-    });
-
-    it('stops walking at the balance bound, however long the server says there is more', async () => {
-        const { service, http } = build();
-        const walk = service.listReleases();
-        let pages = 0;
-        for (; pages < WIKI_COMMENTS.releaseFilterMaxPages; pages++) {
-            const url = notesUrl(PATCH_NOTE_LIMITS.pageMax, pages === 0 ? undefined : 'more');
-            answerPmdApi(http, 'GET', url, { body: { items: [note('x')], nextCursor: 'more', hasMore: true } });
-            await flushAsync();
-        }
-        const releases = await walk;
-        // One request a page, and none past the bound (`verify()` after the test).
-        expect(pages).toBe(WIKI_COMMENTS.releaseFilterMaxPages);
-        expect(releases).toHaveLength(WIKI_COMMENTS.releaseFilterMaxPages);
-    });
-
-    it('does not keep a failure, so the next ask tries again', async () => {
-        const { service, answer } = build();
-        let walk = service.listReleases();
-        answer(WALK, { status: 503, body: {} });
-        expect(await walk).toBeNull();
-        walk = service.listReleases();
-        answer(WALK, onePage(note('a')));
-        expect((await walk)?.map(n => n.tag)).toEqual(['a']);
     });
 
     describe('the first page', () => {
@@ -200,34 +158,6 @@ describe('PatchNotesService', () => {
             expect(service.firstPageInHand()).toBeNull();
         });
 
-        it('is served from the release walk once the walk has read its own first page', async () => {
-            const { service, answer } = build();
-            const walk = service.listReleases();
-            answer(WALK, { body: { items: [note('a'), note('b')], nextCursor: 'c-2', hasMore: true } });
-            await flushAsync();
-            answer(notesUrl(PATCH_NOTE_LIMITS.pageMax, 'c-2'), onePage(note('c')));
-            await walk;
-
-            const first = await service.listNotes();
-
-            // The walk's first page, verbatim: its real keyset cursor, no read of its own.
-            expect(first?.items.map(n => n.tag)).toEqual(['a', 'b']);
-            expect(first?.nextCursor).toBe('c-2');
-            expect(first?.hasMore).toBe(true);
-            expect(service.firstPageInHand()).toBe(first);
-        });
-
-        it('shares a release walk already in flight rather than asking twice', async () => {
-            const { service, answer } = build();
-
-            const releases = service.listReleases();
-            const first = service.listNotes();
-            // The one request: the walk's.
-            answer(WALK, onePage(note('a')));
-            await Promise.all([releases, first]);
-
-            expect((await first)?.items.map(n => n.tag)).toEqual(['a']);
-        });
         it('takes a vote’s tally into the kept page, so the next visit draws the server’s count', async () => {
             const { service, answer } = build();
             const page = service.listNotes();

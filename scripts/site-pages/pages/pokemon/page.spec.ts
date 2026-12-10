@@ -17,6 +17,11 @@ import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData 
 import { evolutionLine, requirementText } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 import { EVOLUTION_PATH, pages, portraitAlt } from './page.ts';
 import { pages as sectionPages } from '../wiki-sections/page.ts';
+import { friendAreaFor } from '../../../../src/app/shared/config/zones/friend-area.ts';
+import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
+import {
+    FRIEND_AREAS_PAGE_PATH, STARTER_HOUSED_NOTE, friendAreaPriceText,
+} from '../../../../src/app/features/wiki/lib/friend-area-words.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
@@ -175,4 +180,30 @@ test('a species page with an evolution links the evolution page, which exists (D
     };
     assert.ok(linked('Charmeleon'));
     assert.equal(linked('Farfetch’d'), false, 'no evolution, no link to the evolution page');
+});
+
+test('a species page names its Friend Area and price, linked to the Friend Areas page (#6139)', () => {
+    const site = createSiteContext([...all(), ...sectionPages()], {});
+    assert.ok(site.has(FRIEND_AREAS_PAGE_PATH), 'the wiki builds /wiki/friend-areas/');
+    const cell = (name: string) => {
+        const doc = parseHtml(renderPage(pokemon.find(p => p.h1 === name)!, site, { stylesheet: '/s.css' }));
+        const row = [...doc.querySelectorAll('main tr')].find(tr => tr.querySelector('th')?.textContent === 'Friend Area')!;
+        const td = row.querySelector('td')!;
+        const out = { text: td.textContent!.replace(/\s+/g, ' ').trim(), href: td.querySelector('a')?.getAttribute('href'), link: td.querySelector('a')?.textContent };
+        releaseHtml(doc);
+        return out;
+    };
+    for (const species of wikiData().species) {
+        const home = friendAreaHome(species.name);
+        assert.equal(home.slug, friendAreaFor(species.name), species.name);
+    }
+    const pikachu = friendAreaHome('Pikachu');
+    assert.deepEqual(cell('Pikachu'), {
+        text: `${pikachu.name}, ${friendAreaPriceText(pikachu)}. ${STARTER_HOUSED_NOTE}`,
+        href: FRIEND_AREAS_PAGE_PATH,
+        link: pikachu.name,
+    }, 'a story partner is a starter, and a starter is always housed');
+    const gabite = friendAreaHome('Gabite');
+    assert.equal(wikiData().speciesByName.get('Gabite')!.partner, false);
+    assert.deepEqual(cell('Gabite'), { text: `${gabite.name}, ${friendAreaPriceText(gabite)}.`, href: FRIEND_AREAS_PAGE_PATH, link: gabite.name });
 });

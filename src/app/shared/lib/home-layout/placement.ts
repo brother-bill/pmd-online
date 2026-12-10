@@ -1,7 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
-import { YARD_PLOTS, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import { YARD_PLOTS, campYardLimit, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import type { CampId as BaseTerrainId } from '../../config/camp-id';
 import type { YardPlot } from '../../config/home/yard-plots.config';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
@@ -237,10 +238,19 @@ export function ownedYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> |
     return owned;
 }
 
-/** The first row on sale that the yard does not hold yet, or none. */
-export function nextYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): YardPlot | undefined {
+/**
+ * The first row on sale on this camp that the yard does not hold yet, or
+ * none. A camp sells rows only up to its own limit (`campYardLimit`, #6142):
+ * past it the yard is as large as that ground allows.
+ */
+export function nextYardPlot(
+    tier: number,
+    yard: Pick<RoomLayout, 'w' | 'h'> | null | undefined,
+    terrain: BaseTerrainId,
+): YardPlot | undefined {
     const shape = yardShape(tier, yard);
-    return YARD_PLOTS.find(plot => plot.offered && !yardHolds(shape, plot));
+    const limit = campYardLimit(terrain);
+    return YARD_PLOTS.find(plot => plot.offered && yardHolds(limit, plot) && !yardHolds(shape, plot));
 }
 
 /**

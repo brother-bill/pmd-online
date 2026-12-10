@@ -256,8 +256,14 @@ page. `wiki.component.spec.ts` covers the rendered page.
 
 The search field above the section nav is `lib/wiki-search.ts`, a pure search over `WIKI_SECTIONS` (every term required, case and accents folded, titles first), so it needs no index file or network and works the same in the Journal.
 
-The foot of the page is two tabs, Comments and Patch notes
-(`wiki-discussion/`, `wiki-comments/`, `wiki-patch-notes/`), with thumbs up
-and down from `wiki-votes/`. Wire shapes and limits come from
-`@singularity/pmd-contracts`. Their strings are under `story.wiki.*` in the
+The foot of the page (`wiki-discussion/`) is two sections. **Discuss on
+Discord** links the #feedback forum on Bill's server
+(`DISCORD_FEEDBACK_FORUM_URL` in `shared/config/community-links.config.ts`)
+and the server's invite. **Patch notes** (`wiki-patch-notes/`) lists every
+release, with thumbs up and down from `wiki-votes/`. The page had its own
+comment section until 2026-12-09, when the owner retired it for the forum:
+every open comment was answered first, and all of them are kept in the
+[comment archive](../../../../docs/wiki-comments/README.md). The comment routes are still api-time's, and this app
+no longer calls them. Wire shapes and limits come from
+`@singularity/pmd-contracts`. The strings are under `story.wiki.*` in the
 language packs. The Journal hides the discussion.

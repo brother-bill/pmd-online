@@ -286,7 +286,9 @@ export function manifestVariants(manifest: SpriteVariantManifest): PokemonVarian
  *
  * Five CDN manifests name a default they do not carry (2026-12-05, `pnpm
  * run emit:sprite-sets`): Pyroar 0668 (female art only), Oricorio 0741
- * (Pom-Pom only), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
+ * (Pom-Pom only: SpriteCollab added Pa'u, Baile and Sensu in Aug-Oct 2026,
+ * after the CDN's 2026-07-16 pin, so every style walks as Pom-Pom until a
+ * re-ingest; player report 2026-12-08), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
  * has no Chest Form sprite) and Miraidon 1008. Drawing the missing id was a
  * `missing-variant` fallback to the Substitute doll for a species whose
  * other form was right there (player report 2026-12-03, Gimmighoul).

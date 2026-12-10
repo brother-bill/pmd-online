@@ -31,6 +31,19 @@
  * each one is reported (`onOrphan`) with the texture, the scene and the
  * object's type: that is the lead to the sweep at fault.
  *
+ * An object Phaser has already destroyed is not one of them, and the sweep
+ * skips it. `GameObject.destroy` takes a body off the display list at once,
+ * but its update list only queues the removal (`ProcessQueue.remove`), so
+ * until the scene's next step `getActive()` still returns the dead body. A
+ * body destroyed and its art freed in the same call (a leader swapping
+ * species, `HubWorldPlayer.switchPokemon`; the Colosseum re-seating its
+ * stands, which destroys each `SpriteGPULayer` and then repacks
+ * `colosseum-crowd-pack`) was reported as a live orphan (Sentry
+ * PMD-ONLINE-BF, -BK, 2026-12-08). Nothing steps or draws a destroyed body
+ * (its `active` is false, its `scene` gone), and `setTexture` on one throws,
+ * so there is nothing to repair either. Phaser sets `scene` to undefined as
+ * the last step of `destroy`, which is how the sweep tells one.
+ *
  * The removal event alone did not hold the floor. PMD-ONLINE-M went on in
  * Chrome's words ("Cannot read properties of null (reading 'resolution') at
  * initialize.run", 171 events, 2026-12-07 to -08, #6007): `initialize.run`
@@ -124,6 +137,15 @@ export function frameIsGone(frame: FrameLike | null | undefined): boolean {
     return frame.source == null || frame.data == null || frame.texture == null;
 }
 
+/**
+ * Has Phaser destroyed this object? `GameObject.destroy` ends by setting
+ * `scene` to undefined; a live one always has its scene. An object with no
+ * `scene` field at all (a double) is taken as live.
+ */
+function isDestroyedObject(object: object): boolean {
+    return 'scene' in object && (object as { scene?: unknown }).scene == null;
+}
+
 /** Does this object show a texture frame (an Image, a Sprite, a Text…)? */
 function showsFrame(object: ObjectLike): boolean {
     return 'frame' in object && typeof object.setTexture === 'function';
@@ -154,7 +176,8 @@ export function repairOrphanedObject(object: ObjectLike): boolean {
 /**
  * Repair every object in these scenes that holds a dead frame: each scene's
  * display list (into containers and layers) and its update list (a sprite
- * stepped but not drawn). Returns what was repaired.
+ * stepped but not drawn). An object already destroyed is skipped (see the
+ * file's header). Returns what was repaired.
  */
 export function repairOrphanedObjects(scenes: readonly SceneLike[], texture?: string): OrphanedObject[] {
     const found: OrphanedObject[] = [];
@@ -167,6 +190,8 @@ export function repairOrphanedObjects(scenes: readonly SceneLike[], texture?: st
         const visit = (node: unknown, depth: number): void => {
             if (!node || typeof node !== 'object' || seen.has(node) || depth > 32) return;
             seen.add(node);
+            // A body destroyed this step, still in the update list's queue.
+            if (isDestroyedObject(node)) return;
             const object = node as ObjectLike;
             if (repairOrphanedObject(object)) {
                 found.push({ scene: key, live, type: object.type ?? 'unknown', ...(texture ? { texture } : {}) });

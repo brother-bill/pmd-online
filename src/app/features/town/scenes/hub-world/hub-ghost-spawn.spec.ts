@@ -80,6 +80,28 @@ describe('HubWorldScene: a teammate in the square', () => {
         expect(double.debugGhosts()[0].accessories).toEqual([]);
     });
 
+    // Sentry PMD-ONLINE-BF (2026-12-08): the loader hands one manager to
+    // every caller of the same species and coat in the square (two players'
+    // Pikachus), and a load that came back unwanted destroyed it, freeing
+    // the sheets the other bodies still showed. The cache frees it.
+    it.each([
+        ['a body already stands for that peer', peer],
+        ['the peer changed species while it loaded', { ...peer, species: 'Eevee' }],
+    ])('leaves the shared manager be when a load comes back unwanted: %s', async (_case, latest) => {
+        const double = await square(peer);
+        await double.spawnHubGhost(peer);
+        const manager = await (double as unknown as { pokemonLoader: { loadPokemon(): Promise<PokemonSpriteManager> } })
+            .pokemonLoader.loadPokemon();
+        const destroy = vi.spyOn(manager, 'destroy');
+        (double as unknown as { hubGhostsWanted: Map<string, PeerPresence> }).hubGhostsWanted.set(peer.peerId, latest);
+
+        await double.spawnHubGhost(peer);
+
+        expect(destroy).not.toHaveBeenCalled();
+        expect(manager.fault()).toBeUndefined();
+        expect(double.hubGhosts.size).toBe(1);
+    });
+
     // Sentry PMD-ONLINE 7879826284: the click-walk cursor hit-tests these
     // bodies on every pointer move, and a dead one threw out of `getBounds`.
     it('lets go of a body destroyed under it: the pointer over it hits nothing and throws nothing', async () => {

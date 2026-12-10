@@ -412,3 +412,62 @@ describe('DungeonLoaderService on a degraded link (iPhone audit F5)', () => {
         expect(loader.loadedNames()).toEqual([]);
     });
 });
+
+/**
+ * Sentry PMD-ONLINE-BJ (2026-12-08): `dungeon:atlas:TinyWoods` was removed
+ * while a live DungeonScene's tiles still drew it. The loader is the game's,
+ * and every floor build ends by unloading every tileset but its own, so an
+ * atlas a live scene still draws stays until nothing does.
+ */
+describe('DungeonLoaderService.unload', () => {
+    const OTHER = 'LushPrairie';
+    const RUNNING = 5;
+    const SHUTDOWN = 8;
+
+    beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true }))));
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** Give the fake scene a manager whose scenes draw these objects. */
+    function withScenes(scene: object, scenes: { status: number; list: unknown[] }[]): void {
+        Object.assign(scene, {
+            scene: {
+                manager: {
+                    scenes: scenes.map(s => ({ sys: { settings: { status: s.status }, displayList: { list: s.list } } })),
+                },
+            },
+        });
+    }
+
+    it('keeps a tileset a live scene still draws, and frees it once nothing does', async () => {
+        const { fake, loader } = setup();
+        await loader.load(fake.scene, MAP);
+        await loader.load(fake.scene, OTHER);
+        // A tile of the floor being left, inside the renderer's container.
+        const display: unknown[] = [{ type: 'Container', list: [{ type: 'Sprite', texture: { key: ATLAS } }] }];
+        withScenes(fake.scene, [{ status: RUNNING, list: display }]);
+
+        loader.unloadAllExcept(fake.scene, OTHER);
+
+        expect(fake.scene.textures.exists(ATLAS)).toBe(true);
+        expect(fake.scene.textures.exists(IMAGE)).toBe(true);
+        expect(loader.loadedNames()).toContain(MAP);
+
+        display.length = 0;
+        loader.unloadAllExcept(fake.scene, OTHER);
+
+        expect(fake.scene.textures.exists(ATLAS)).toBe(false);
+        expect(fake.scene.textures.exists(IMAGE)).toBe(false);
+        expect(loader.loadedNames()).toEqual([OTHER]);
+    });
+
+    it('frees a tileset only a shut-down scene drew (its own floor, at its shutdown)', async () => {
+        const { fake, loader } = setup();
+        await loader.load(fake.scene, MAP);
+        withScenes(fake.scene, [{ status: SHUTDOWN, list: [{ type: 'Image', texture: { key: ATLAS } }] }]);
+
+        loader.unload(fake.scene, MAP);
+
+        expect(fake.scene.textures.exists(ATLAS)).toBe(false);
+        expect(loader.loadedNames()).toEqual([]);
+    });
+});

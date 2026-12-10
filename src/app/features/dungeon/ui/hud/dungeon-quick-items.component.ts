@@ -1,18 +1,28 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, output, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { quickCells, quickGridMove, type QuickCell } from './quick-items';
+import {
+    phoneRowCells,
+    phoneRowRange,
+    quickCellLabel,
+    quickCells,
+    quickGridMove,
+    quickItemName,
+    quickSlotKey,
+    type PhoneQuickRow,
+    type QuickCell,
+} from './quick-items';
 
 /**
  * The bottom bar's right end (doc 69 §3 [I] and [J], ticket H4): the quick
@@ -51,8 +61,16 @@ import { quickCells, quickGridMove, type QuickCell } from './quick-items';
  * This component only reports which; the overlay owns the menu. A pointer
  * press never takes focus, so Space after a tap is still the walker's.
  *
- * On a phone the slots fold away (the Bag button carries the count) until
- * the phone bar variant (H10).
+ * On a phone held upright (`PhoneLayoutService.phone` and `portrait`; doc
+ * 69 §7) the strip is ONE row of four, slots 1-4 or 5-8, and a flip button
+ * after them swaps the row ("Show quick slots 5 to 8"), each turn said once
+ * through the HUD announcer. The row is only what is drawn: a slot's key
+ * still presses that slot whichever row is showing (Shift+5 is slot 5).
+ * Every slot and the flip are a finger's 44 CSS px or more at any UI size
+ * (`$touch-floor` below). On a phone on its side the slots still fold away
+ * behind the Bag's count: there the touch deck's face diamond and START
+ * stand over the bar's row, and the flip came out under B (measured
+ * 2026-12-09, doc 69 §7).
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -68,7 +86,7 @@ import { quickCells, quickGridMove, type QuickCell } from './quick-items';
     template: `
         <div class="strip" data-hud-obstacle data-hud-group="items">
             <div class="slots" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.aria')">
-            @for (cell of cells(); track cell.slot) {
+            @for (cell of shownCells(); track cell.slot) {
             <!-- One button per cell whatever it holds, so focus handed back
                  to a slot survives the slot changing kind. A spent cell is
                  aria-disabled and out of the Tab order (the roving toolbar
@@ -100,6 +118,26 @@ import { quickCells, quickGridMove, type QuickCell } from './quick-items';
                 } @else {
                 <span class="choose" aria-hidden="true">+</span>
                 }
+            </button>
+            }
+            @if (phoneRowShown()) {
+            <!-- A phone's one row (doc 69 §7): the flip shows the other
+                 four. In the toolbar, so the arrows and the pad reach it;
+                 its name says what it shows next, and the turn is said
+                 once through the announcer. -->
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                libRovingToolbarItem
+                class="flip"
+                data-quick-flip
+                [attr.aria-label]="flipLabel()"
+                [title]="flipLabel()"
+                (mousedown)="$event.preventDefault()"
+                (click)="flipRow()">
+                <span class="flip-range" aria-hidden="true">{{ t('dungeon.hud.items.row_range', nextRowRange()) }}</span>
+                <app-hud-icon class="flip-glyph" [name]="phoneRow() === 0 ? 'chevron-right' : 'chevron-left'" />
             </button>
             }
             </div>
@@ -273,17 +311,82 @@ import { quickCells, quickGridMove, type QuickCell } from './quick-items';
                 display: none;
             }
 
-            /* Phone: no slots (the Bag carries the count) until H10 */
-            :host-context(.phone) {
-                padding: 4px 6px;
-            }
-
+            /* Phone, landscape: no slots (the Bag carries the count); the
+               deck's diamond and START stand over the bar's row there. */
             :host-context(.phone) .strip {
                 display: none;
             }
 
+            /* Phone, portrait (doc 69 §7, #6105): one row of four slots and
+               the flip that swaps it, beside Bag and Menu. Each is a finger's
+               target, 44 CSS px (UI_TOUCH_TARGET_PX): --ui-real-px is one
+               CSS px in design px whatever the scale (the player's UI size
+               included), so this is 44 real px on every phone, and never
+               under the desktop's 54 design px. Never vw / vh. */
+            $touch-floor: max(54px, calc(44 * var(--ui-real-px, 1px)));
+
+            :host-context(.phone) {
+                padding: 4px 6px;
+            }
+
+            :host-context(.phone.portrait) {
+                --quick-slot-size: #{$touch-floor};
+            }
+
+            :host-context(.phone.portrait) .strip {
+                display: flex;
+                align-items: center;
+            }
+
+            :host-context(.phone.portrait) .slots {
+                grid-template-columns: repeat(4, var(--quick-slot-size)) auto;
+                grid-auto-rows: var(--quick-slot-size);
+            }
+
+            :host-context(.phone.portrait) .slot {
+                width: var(--quick-slot-size);
+                height: var(--quick-slot-size);
+            }
+
+            /* The art grows with the cell, as on the desktop (34 of 54) */
+            :host-context(.phone.portrait) .icon {
+                width: calc(var(--quick-slot-size) * 0.63);
+                height: calc(var(--quick-slot-size) * 0.63);
+            }
+
+            /* The flip: as tall as a slot, at least as wide, the range it
+               shows next ("5-8") and which way */
+            .flip {
+                pointer-events: auto;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                min-width: var(--quick-slot-size);
+                height: var(--quick-slot-size);
+                min-height: 0;
+                padding: 4px 8px;
+                border-radius: 10px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .flip-glyph {
+                --hud-icon-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
             :host-context(.phone) .system {
                 flex-direction: row;
+            }
+
+            /* Bag and Menu beside the row: as tall as a slot (the row
+               stretches them) and at least as wide */
+            :host-context(.phone.portrait) .sys {
+                min-width: max(96px, var(--quick-slot-size));
             }
 
             /* The count follows the word, in the row: a corner badge sat
@@ -306,6 +409,7 @@ export class DungeonQuickItemsComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
     private readonly announcer = inject(HudAnnouncerService);
+    private readonly layout = inject(PhoneLayoutService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
     /**
@@ -339,6 +443,35 @@ export class DungeonQuickItemsComponent {
     readonly cells = computed((): QuickCell[] =>
         quickCells(resolveQuickSlots(this.quickSlots.slots(), this.store.inventory())),
     );
+
+    /** A phone held upright: one row of four and the flip (doc 69 §7). */
+    protected readonly phoneRowShown = computed(() => this.layout.phone() && this.layout.portrait());
+
+    /**
+     * Which row a phone held upright shows: 0 is slots 1-4, 1 is slots 5-8. The HUD
+     * mounts with each floor, so a floor starts on 1-4.
+     */
+    readonly phoneRow = signal<PhoneQuickRow>(0);
+
+    /** The cells drawn: all eight, or an upright phone's row of four. */
+    readonly shownCells = computed((): QuickCell[] =>
+        this.phoneRowShown() ? phoneRowCells(this.cells(), this.phoneRow()) : this.cells(),
+    );
+
+    /** The slots the flip shows next, 1-based ("5" and "8"). */
+    protected readonly nextRowRange = computed(() => phoneRowRange(this.phoneRow() === 0 ? 1 : 0));
+
+    /** The flip's name: "Show quick slots 5 to 8", or 1 to 4. */
+    protected flipLabel(): string {
+        return this.t('dungeon.hud.items.row_show', this.nextRowRange());
+    }
+
+    /** The flip: the other row, said once ("Quick slots 5 to 8."). Focus stays on the flip. */
+    flipRow(): void {
+        const next: PhoneQuickRow = this.phoneRow() === 0 ? 1 : 0;
+        this.phoneRow.set(next);
+        this.announcer.announce(this.t('dungeon.hud.items.row_shown', phoneRowRange(next)));
+    }
 
     /** Items in the bag, every stack counted. */
     protected readonly bagCount = computed(() =>
@@ -395,7 +528,9 @@ export class DungeonQuickItemsComponent {
      * Up / Down move a row of the 4x2 grid (doc 86 §3), which the roving
      * toolbar does not do; Left / Right, Home and End are its own, round all
      * eight. Up on the top row, Down on the bottom one, or onto a cell with
-     * none left (the toolbar steps over those too) stays put. The event is
+     * none left (the toolbar steps over those too) stays put, and so does
+     * either on an upright phone, whose one row has none above or below it (the flip
+     * shows the other four). The event is
      * never stopped: only its default is, so Phaser's window listener still
      * sees the key.
      */
@@ -406,7 +541,7 @@ export class DungeonQuickItemsComponent {
         const move = quickGridMove(event.key, slot);
         if (move === null) return;
         event.preventDefault();
-        if (move === 'stay' || this.cells()[move]?.kind === 'spent') return;
+        if (move === 'stay' || this.phoneRowShown() || this.cells()[move]?.kind === 'spent') return;
         this.host.querySelector<HTMLElement>(`button[data-quick-slot="${move + 1}"]`)?.focus();
     };
 
@@ -418,37 +553,13 @@ export class DungeonQuickItemsComponent {
         return Number.isInteger(n) && n > 0 ? n - 1 : null;
     }
 
-    /**
-     * What a cell is called (doc 69 §6.1), with the key that presses it:
-     * "Oran Berry, 3, Shift + 1", "Oran Berry, Stuck, Shift + 1", "Oran
-     * Berry, none left, Shift + 1", or "Quick slot 3, empty, Shift + 3.
-     * Choose an item". A slot whose key was unbound leaves the key out.
-     */
+    /** What a cell is called, with the key that presses it (`quickCellLabel`). */
     protected cellLabel(cell: QuickCell): string {
-        const item = cell.item;
-        if (!item) {
-            const empty = this.withKey(this.t('dungeon.hud.items.slot_empty', { slot: cell.slot + 1 }), cell.slot);
-            return this.t('dungeon.hud.items.slot_choose', { label: empty });
-        }
-        const name = this.itemName(item.itemKey);
-        if (cell.kind === 'spent') return this.withKey(this.t('dungeon.hud.items.slot_none_left', { item: name }), cell.slot);
-        if (item.sticky) {
-            return this.withKey(
-                this.t('dungeon.hud.items.slot_stuck', { item: name, marker: this.t('story.bag.sticky.marker') }),
-                cell.slot,
-            );
-        }
-        return this.withKey(this.t('dungeon.hud.items.slot_count', { item: name, count: item.count }), cell.slot);
-    }
-
-    /** `label` and the key bound to slot `slot`, or just `label` when it has none. */
-    private withKey(label: string, slot: number): string {
-        const token = this.bindings.keysFor(DUNGEON_ITEM_ACTIONS[slot])[0];
-        if (!token) return label;
-        return this.t('dungeon.hud.items.slot_key', { label, key: keyName(token, (k, params) => this.t(k, params)) });
+        const t = (key: string, params?: object) => this.t(key, params);
+        return quickCellLabel(cell, t, quickSlotKey(this.bindings, cell.slot, t));
     }
 
     private itemName(itemKey: string): string {
-        return getItemDef(itemKey)?.name ?? itemKey;
+        return quickItemName(itemKey);
     }
 }

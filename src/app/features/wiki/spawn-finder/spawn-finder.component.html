@@ -63,6 +63,10 @@
                             @if (species.es) { <span class="alt" lang="es">{{ species.es }}</span> }
                         </p>
                         <p class="meta">No. {{ species.dexNo }} · {{ species.types.join(' / ') }}</p>
+                        <p class="meta home">
+                            Friend Area: <a [href]="friendAreasHref">{{ species.friendArea.name }}</a>, {{ friendAreaPriceText(species.friendArea) }}.
+                            @if (species.starter) { {{ starterNote }} }
+                        </p>
                         @if (species.foundIn.length > 0) {
                             <p class="meta">Recruiting: {{ species.recruitLine }}</p>
                             <div class="finder-scroll">
@@ -122,6 +126,7 @@
                                 <th scope="col">Where it lives</th>
                                 <th scope="col">Wild recruit</th>
                                 <th scope="col">Evolution</th>
+                                <th scope="col">Friend Area</th>
                             </tr></thead>
                             <tbody>
                                 @for (item of dexRows(); track item.species.name) {
@@ -152,6 +157,10 @@
                                                 </ul>
                                             }
                                         </td>
+                                        <td>
+                                            <a [href]="friendAreasHref">{{ item.species.friendArea.name }}</a>
+                                            <span class="reach">{{ friendAreaPriceText(item.species.friendArea) }}</span>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -174,6 +183,7 @@
                                         <button type="button" libGameBtn variant="ghost" class="sort" (click)="sortBy('share')">How common<span aria-hidden="true">{{ ariaSort('share') === 'ascending' ? ' ▲' : ariaSort('share') === 'descending' ? ' ▼' : '' }}</span></button>
                                     </th>
                                     <th scope="col">Recruit</th>
+                                    <th scope="col">Friend Area</th>
                                 </tr></thead>
                                 <tbody>
                                     @for (item of dungeonRows(); track item.row.species) {
@@ -185,6 +195,12 @@
                                             <td>{{ floorsText(item.row) }}</td>
                                             <td>{{ tierWords[item.row.tier] }}, {{ percentText(item.row.share) }}</td>
                                             <td>{{ recruitShort(item.species) }}</td>
+                                            <td>
+                                                @if (item.species; as species) {
+                                                    <a [href]="friendAreasHref">{{ species.friendArea.name }}</a>
+                                                    <span class="reach">{{ friendAreaPriceText(species.friendArea) }}</span>
+                                                }
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>

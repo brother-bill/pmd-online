@@ -274,9 +274,23 @@ describe('a partner uses its support moves from range (owner 2026-12-09)', () =>
         expect((picks.get('Vine Whip') ?? 0) + (picks.get('(regular)') ?? 0)).toBe(DECIDES);
     });
 
-    it('an enemy still never Growls from range', () => {
+    // A wild Pokémon does not take this rule. Since #2554 (owner 2026-12-09,
+    // docs/audit/wild-move-variance.md §7) it draws as Explorers of Sky's AI
+    // does: one weighted draw over its moves and the regular attack, then a
+    // reach check. Growl hits every foe in the room, so it is cast from range
+    // on the turns the draw lands on it, and the drawn Tackle or regular
+    // attack, which cannot reach, is a step instead. wild-move-draw.spec.ts
+    // pins that draw.
+    it('an enemy Growls from range only on the turns its Explorers of Sky draw lands on Growl', () => {
         const kit: BodySpec = { species: 'Eevee', moves: ['Growl', 'Tackle'] };
-        expect(enemyPicksAtRange(kit, { species: 'Pikachu' }).get('Growl') ?? 0).toBe(0);
+        const picks = enemyPicksAtRange(kit, { species: 'Pikachu' });
+        const growls = picks.get('Growl') ?? 0;
+        const share = BALANCE.enemyMoveAiWeight / (2 * BALANCE.enemyMoveAiWeight + BALANCE.enemyRegularAttackWeights[2]!);
+        expect(growls).toBeGreaterThan(DECIDES * share * 0.5);
+        expect(growls).toBeLessThan(DECIDES * share * 1.5);
+        expect(picks.get('Tackle') ?? 0).toBe(0);
+        expect(picks.get('(regular)') ?? 0).toBe(0);
+        expect(picks.get('(move)') ?? 0).toBe(DECIDES - growls);
     });
 });
 

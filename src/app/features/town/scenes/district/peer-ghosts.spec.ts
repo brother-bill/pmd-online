@@ -45,7 +45,10 @@ describe('peer ghost readiness and pending lifetime', () => {
         f.layer.reset();
     });
 
-    it.each(['leave', 'reset', 'close'] as const)('retires a pending spawn on %s', async action => {
+    // The manager is the loader's, shared with every caller of the key in the
+    // scene (a station keeper, another player's ghost): destroying it freed
+    // their sheets under them (Sentry PMD-ONLINE-BG). The cache frees it.
+    it.each(['leave', 'reset', 'close'] as const)('retires a pending spawn on %s, leaving the shared manager to the cache', async action => {
         const f = await setup('intended-only');
         const destroy = vi.spyOn(f.manager, 'destroy');
         f.layer.render([peer]);
@@ -54,7 +57,8 @@ describe('peer ghost readiness and pending lifetime', () => {
         if (action === 'close') f.opts.isActive = () => false;
         f.complete(f.manager);
         await f.pending;
-        expect(destroy).toHaveBeenCalledOnce();
+        expect(destroy).not.toHaveBeenCalled();
+        expect(f.manager.fault()).toBeUndefined();
         expect(f.layer.size).toBe(0);
         expect(f.onSpawn).not.toHaveBeenCalled();
         expect(f.fake.sprites).toHaveLength(0);
@@ -73,7 +77,7 @@ it('drops a previous visit load even after the same peer re-enters the room', as
     const destroy = vi.spyOn(f.manager, 'destroy');
     f.complete(f.manager);
     await f.pending;
-    expect(destroy).toHaveBeenCalledOnce();
+    expect(destroy).not.toHaveBeenCalled();
     expect(f.onSpawn).not.toHaveBeenCalled();
     expect(f.layer.size).toBe(0);
     const manager = new PokemonSpriteManager(f.fake.scene, '0025', { animations: ['Idle'] });

@@ -11,9 +11,10 @@ import {
     serializedSaveBytes,
     pmdDaily,
     pmdSave,
+    saveBlobHash,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
@@ -59,6 +60,8 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
+import { RUN_IN_PLAY } from './run-in-play';
+import { suspendedRunNote, suspendedRunsToKeep, type SuspendedRunNote } from '../save/suspended-runs';
 import {
     adoptedRevisionKey,
     isSuperseded,
@@ -157,6 +160,14 @@ export interface SaveConflict {
      * refuses, because pushing it again is the same refusal.
      */
     readonly freshOverProgress?: boolean;
+    /**
+     * This device's parked runs (Rest and leave, a floor quicksave), each
+     * with its floor and how many items its bag holds, and whether "Use the
+     * cloud save" keeps it (`SuspendedRunNote.keptOnCloudChoice`). The cloud
+     * copy never holds one, so the dialog says what becomes of each, plainly
+     * (Discord report 2026-12-09). Absent with none.
+     */
+    readonly suspendedRuns?: readonly SuspendedRunNote[];
     /**
      * The slot's revision the refusal answered with (`slotRevision`), adopted
      * with the cloud save so the next push is based on it.
@@ -340,6 +351,8 @@ export class SyncService {
     private readonly clock = inject(ServerClock);
     /** Which scene is running, so a restore past the title reloads into it (`reloadIfRestoredInPlay`). */
     private readonly scenes = inject(SceneService);
+    /** Is a dungeon run being played? The background checkpoint waits for its end (`RUN_IN_PLAY`). */
+    private readonly runInPlay = inject(RUN_IN_PLAY);
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
@@ -352,6 +365,10 @@ export class SyncService {
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
+    /** When `markDirty` was last called: a push built after it covers the timer it armed. */
+    private lastDirtyAt = 0;
+    /** Rest and leave's next retry (`pushSuspendedRun`), while one is waiting. */
+    private restRetry: ReturnType<typeof setTimeout> | null = null;
 
     /**
      * The save slot this page plays (`save-slot-pointer.ts`), read once: a
@@ -386,6 +403,15 @@ export class SyncService {
      * `slot` and would store this save OVER slot 1's.
      */
     private serverKeepsSlots = false;
+
+    /**
+     * The save this page's last PUT stored, as a world ticket names it
+     * (`WorldTicketRequestSchema`: slot, revision, `saveBlobHash`), and the
+     * account it was stored for. Null until a PUT lands, after one the server
+     * did not store as sent (`adjusted`), and when this context cannot hash.
+     * Read by `worldTicketSave`.
+     */
+    private storedSave: (WorldTicketRequest & { readonly userId: number }) | null = null;
 
     /**
      * Has this session already told the player their save is too big for the
@@ -695,14 +721,81 @@ export class SyncService {
      * immediate checkpoints (run end, logout).
      */
     markDirty(): void {
+        this.lastDirtyAt = Date.now();
         // Paused on a refused session: the session that lifts it reconciles
         // the whole save, so there is nothing to hold a timer for.
         if (this.pushTimer || this._authPaused()) return;
-        const wait = Math.max(0, this.lastPushAt + PUSH_THROTTLE_MS - Date.now());
+        this.armCheckpoint(Math.max(0, this.lastPushAt + PUSH_THROTTLE_MS - Date.now()));
+    }
+
+    /**
+     * The checkpoint timer. Never during floor play (owner, 2026-12-09):
+     * fired while a run is in play (`RUN_IN_PLAY`), it waits another window
+     * instead of pushing, and the run's own exit push (its end, a Rest)
+     * usually covers it first (`coverCheckpoint`).
+     */
+    private armCheckpoint(wait: number): void {
         this.pushTimer = setTimeout(() => {
             this.pushTimer = null;
+            if (this.runInPlay.inPlay()) {
+                this.armCheckpoint(PUSH_THROTTLE_MS);
+                return;
+            }
             void this.pushSnapshot();
         }, wait);
+    }
+
+    /**
+     * A push stored a save built at `builtAt`: a checkpoint armed by writes
+     * no later than that has nothing left to send, so it is dropped rather
+     * than spend a second PUT on the same save. One armed by a write after
+     * the build stays.
+     */
+    private coverCheckpoint(builtAt: number): void {
+        if (!this.pushTimer || this.lastDirtyAt > builtAt) return;
+        clearTimeout(this.pushTimer);
+        this.pushTimer = null;
+    }
+
+    /**
+     * Rest and leave's upload (owner, 2026-12-09): the one full save upload a
+     * run adds, coalesced with the run's exit push (it IS that push). The run
+     * is already parked on this device (`DungeonScene.quicksaveRun`), and a
+     * restore of this account's save keeps it (`restoreFromServer`), so a
+     * push that does not land loses nothing; it is tried again after each of
+     * `SAVE_SYNC.restRetryMs`, never during floor play (a run started in
+     * between pushes on its own exit), and stops as soon as any push lands.
+     * After the last try the ordinary checkpoint is armed, and the next
+     * boot's reconcile sends the save in any case.
+     */
+    pushSuspendedRun(): Promise<boolean> {
+        if (this.restRetry) {
+            clearTimeout(this.restRetry);
+            this.restRetry = null;
+        }
+        return this.pushUntilLanded(Date.now(), 0);
+    }
+
+    private async pushUntilLanded(since: number, attempt: number): Promise<boolean> {
+        if (await this.pushSnapshot()) return true;
+        if (this.lastPushAt >= since) return true;
+        const waits = SAVE_SYNC.restRetryMs;
+        if (attempt >= waits.length) {
+            this.markDirty();
+            return false;
+        }
+        this.restRetry = setTimeout(() => {
+            this.restRetry = null;
+            // Another push carried the save since the Rest.
+            if (this.lastPushAt >= since) return;
+            // Back in a dungeon: that run's exit push carries it.
+            if (this.runInPlay.inPlay()) {
+                this.markDirty();
+                return;
+            }
+            void this.pushUntilLanded(since, attempt + 1);
+        }, waits[attempt]);
+        return false;
     }
 
     /**
@@ -795,6 +888,7 @@ export class SyncService {
         if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return 'failed';
         if (!this.auth.isSignedIn() || this._authPaused()) return 'failed';
         try {
+            const builtAt = Date.now();
             let blob: PmdSaveBlob;
             try {
                 blob = await this.buildSaveBlob();
@@ -856,6 +950,7 @@ export class SyncService {
             const stored = res.ok || isSuccessStatus(res.status);
             if (stored) {
                 this.lastPushAt = Date.now();
+                this.coverCheckpoint(builtAt);
                 this.tooLargeAnnounced = false;
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
@@ -885,11 +980,52 @@ export class SyncService {
                 // The register signs its attestation's mirror from the save
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
+                this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
             }
             return stored ? 'pushed' : 'failed';
         } catch {
             return 'failed';
         }
+    }
+
+    /**
+     * The save a world ticket names (`POST /pmd/world/ticket`, whose body is
+     * `WorldTicketRequestSchema`): api-time mints a ticket only when its
+     * stored save of the slot is at that revision with that hash, so a world
+     * session never starts from a save the server has not seen. So this
+     * pushes first, through `pushSnapshot` and every gate it keeps, and names
+     * what that push stored. A reconcile that found the save in sync answers
+     * without a PUT, so a second push is the one that lands.
+     *
+     * Null when no push lands (signed out, an offer on screen, a preview, the
+     * server unreachable or refusing), or the server stored something else
+     * (`adjusted`): the ticket is then one failed attempt, and the next one
+     * pushes again.
+     */
+    async worldTicketSave(): Promise<WorldTicketRequest | null> {
+        for (let push = 0; push < 2; push++) {
+            const before = this.storedSave;
+            if (!(await this.pushSnapshot())) return null;
+            const stored = this.storedSave;
+            if (stored !== null && stored !== before && stored.userId === this.userId()) {
+                return { slot: stored.slot, revision: stored.revision, blobHash: stored.blobHash };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The save as this device holds it, named the way a world ticket names a
+     * save, with nothing pushed: the slot, the revision this page last
+     * adopted (0 when none) and the hash of the save built now. For a ticket
+     * no api-time checks (the e2e's test relay, `ticketsWithoutSession`).
+     */
+    async localWorldTicketSave(): Promise<WorldTicketRequest> {
+        return {
+            slot: this.slot,
+            revision: this.adoptedRevision() ?? 0,
+            blobHash: await saveBlobHash(await this.buildSaveBlob()),
+        };
     }
 
     /**
@@ -987,7 +1123,7 @@ export class SyncService {
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
-        if (server) this.raiseConflict(server, local);
+        if (server) this.raiseConflict(server, local, await this.suspendedRunNotes());
     }
 
     /**
@@ -1032,11 +1168,43 @@ export class SyncService {
     /**
      * Put the restore-or-keep question to the player. The device save is put
      * aside first, so "Use the cloud save" leaves a copy, and the dialog says
-     * whether it could be (`SaveConflict.deviceKept`).
+     * whether it could be (`SaveConflict.deviceKept`), and what becomes of
+     * each parked run on the device (`suspendedRuns`, `suspendedRunNotes`).
      */
-    private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob): void {
+    private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob, suspendedRuns: readonly SuspendedRunNote[]): void {
         const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
-        this._conflict.set({ server, local, deviceKept, localPlayedAt: this.onServerClock(local.profile.updatedAt) });
+        this._conflict.set({
+            server,
+            local,
+            deviceKept,
+            localPlayedAt: this.onServerClock(local.profile.updatedAt),
+            ...(suspendedRuns.length > 0 ? { suspendedRuns } : {}),
+        });
+    }
+
+    /**
+     * This device's parked runs, as the prompt names them, and whether "Use
+     * the cloud save" keeps them: it does exactly when that restore is of
+     * this account's own save (`keepsLocalOnRestore`, the condition
+     * `restoreFromServer` applies). Empty when the rows cannot be read: the
+     * prompt then says what it said before.
+     */
+    private async suspendedRunNotes(): Promise<SuspendedRunNote[]> {
+        try {
+            const kept = this.keepsLocalOnRestore(this.userId());
+            return suspendedRunsToKeep(await this.db.listRunStates()).map(row => suspendedRunNote(row, kept));
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * Does a restore of `userId`'s cloud save keep what is this device's
+     * own (known recipes, play time, parked runs)? Only when the local save
+     * is already that account's, with no restore pending.
+     */
+    private keepsLocalOnRestore(userId: number | null): boolean {
+        return userId !== null && !readPendingRestore() && this.localOwner() === userId;
     }
 
     /**
@@ -1721,7 +1889,9 @@ export class SyncService {
             if (sameSaveIgnoringPlaytime(local, serverBlob)) {
                 return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
             }
-            this.raiseConflict(serverBlob, local);
+            const suspendedRuns = await this.suspendedRunNotes();
+            if (session !== this.session) return null;
+            this.raiseConflict(serverBlob, local, suspendedRuns);
             return { action: 'offer-restore', done: false, serverBlob };
         }
         return { action: 'offline', done: true };
@@ -1825,7 +1995,9 @@ export class SyncService {
             // the import (`PendingRestore`). A browser that refuses it is as
             // full as one that refused the park: ask, never replace.
             if (!kept || !this.beginRestore(userId)) {
-                this.raiseConflict(pulled.blob, local);
+                const suspendedRuns = await this.suspendedRunNotes();
+                if (session !== this.session) return null;
+                this.raiseConflict(pulled.blob, local, suspendedRuns);
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
             await this.restoreFromServer(pulled.blob, userId);
@@ -2085,10 +2257,17 @@ export class SyncService {
      * push the same way.
      */
     async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
-        const sameAccount = userId !== null && !readPendingRestore() && this.localOwner() === userId;
+        const sameAccount = this.keepsLocalOnRestore(userId);
         if (userId !== null) this.beginRestore(userId);
         this.imports++;
-        const kept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount, keepPlaytime: sameAccount });
+        const kept = await this.save.importBlob(blob, {
+            keepKnownRecipes: sameAccount,
+            keepPlaytime: sameAccount,
+            // The cloud copy never holds a parked run, so a restore of this
+            // account's own save leaves this device's in place, with its bag
+            // (`suspended-runs.ts`; Discord report 2026-12-09).
+            keepSuspendedRuns: sameAccount,
+        });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
         // rather than the blob as it arrived: `importBlob` normalises a few
@@ -2228,4 +2407,28 @@ function isSuccessStatus(status: number | null): boolean {
 function echoedSavedAt(body: unknown): string | null {
     const savedAt = (body as { savedAt?: unknown } | null)?.savedAt;
     return typeof savedAt === 'string' ? savedAt : null;
+}
+
+/**
+ * What a PUT that landed stored, as a world ticket names it: the hash of the
+ * blob sent, which api-time stores verbatim (the revision handshake's
+ * `basedOnRevision` and `expectedAccountId` ride beside it, never in it). Null
+ * for a push the server stored clamped (`adjusted`): its copy is not this
+ * device's save until the client adopts it, and a ticket must not vouch for a
+ * save the player does not hold. Null as well where the page cannot hash (no
+ * `crypto.subtle` outside a secure context).
+ */
+async function storedSaveOf(
+    sent: PmdSaveBlob,
+    body: unknown,
+    userId: number,
+    slot: WorldTicketRequest['slot'],
+    revision: number,
+): Promise<(WorldTicketRequest & { readonly userId: number }) | null> {
+    if (isRecord(body) && body['adjusted'] !== undefined) return null;
+    try {
+        return { userId, slot, revision, blobHash: await saveBlobHash(sent) };
+    } catch {
+        return null;
+    }
 }

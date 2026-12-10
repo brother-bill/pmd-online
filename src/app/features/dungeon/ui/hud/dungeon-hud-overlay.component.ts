@@ -45,6 +45,7 @@ import {
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
+    padStepsPast,
     panelLevelUpIndex,
     stepInHudGroup,
     type HudFocusGroup,
@@ -66,6 +67,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -719,6 +721,7 @@ export class DungeonHudOverlayComponent {
 
     constructor() {
         this.registerFocusPad();
+        this.answerQuickSlotPresses();
         this.watchForAnnouncements();
         this.forwardLogLines();
         // A floor going down (or a scene taking over) ends the mode.
@@ -1047,6 +1050,19 @@ export class DungeonHudOverlayComponent {
         this.groundMenu()?.chooseForQuickSlot(slot, { returnFocus });
     }
 
+    /**
+     * A quick slot pressed from outside the bar (#6105): the item wheel, a
+     * canvas sibling with no way into this HUD but `QuickSlotsService`. It
+     * is the bar's own press, so the wheel's pick does exactly what pressing
+     * the slot does: the ground menu opens the stack's actions (or uses it
+     * at once) or the bag to choose one, and "none left" is said.
+     */
+    private answerQuickSlotPresses(): void {
+        inject(QuickSlotsService)
+            .presses.pipe(takeUntilDestroyed(inject(DestroyRef)))
+            .subscribe(slot => this.quickItems()?.press(slot));
+    }
+
     /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
     private slotReturn(slot: number): () => void {
         return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
@@ -1172,6 +1188,13 @@ export class DungeonHudOverlayComponent {
         const arrow = PAD_ARROWS[action];
         if (arrow) {
             if (!active) return;
+            const forward = arrow === 'ArrowDown' || arrow === 'ArrowRight';
+            // An ungrabbed move or resize handle (the chat's, #6128): A
+            // grabs it, so the d-pad walks on rather than nudging it.
+            if (padStepsPast(active)) {
+                stepInHudGroup(active, forward ? 1 : -1)?.focus();
+                return;
+            }
             const event = new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true });
             active.dispatchEvent(event);
             // Nothing answered the arrow (the party panel is buttons, not a
@@ -1179,7 +1202,6 @@ export class DungeonHudOverlayComponent {
             // group, as Tab would. Without it the pad reached the panel's
             // first button only (integration pass 2026-11-06).
             if (event.defaultPrevented || this.document.activeElement !== active) return;
-            const forward = arrow === 'ArrowDown' || arrow === 'ArrowRight';
             stepInHudGroup(active, forward ? 1 : -1)?.focus();
             return;
         }

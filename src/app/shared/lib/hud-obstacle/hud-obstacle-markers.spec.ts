@@ -27,6 +27,7 @@ const MARKED: readonly { piece: string; file: string; tag: RegExp }[] = [
     { piece: 'the requests card', file: 'features/dungeon/ui/hud/dungeon-mission-tracker.component.ts', tag: /class="tracker"/ },
     { piece: 'the ground menu', file: 'features/dungeon/ui/hud/dungeon-ground-menu.component.ts', tag: /class="ground-menu[\s"]/ },
     { piece: 'the move wheel', file: 'features/dungeon/ui/hud/dungeon-move-wheel.component.ts', tag: /class="wheel"/ },
+    { piece: 'the quick item wheel', file: 'features/dungeon/ui/hud/dungeon-item-wheel.component.ts', tag: /class="wheel"/ },
     { piece: 'the touch deck in portrait', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="deck"/ },
     { piece: 'the touch deck\'s shoulders, ! and START', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="pill / },
     { piece: 'the touch deck\'s stick', file: 'features/dungeon/ui/touch-controls/touch-controls.component.ts', tag: /class="stick-base"/ },
@@ -59,7 +60,7 @@ describe('HUD obstacle markers', () => {
     });
 
     it('no backdrop wears it: a full-screen layer would leave no spot clear', () => {
-        for (const file of ['features/dungeon/ui/hud/dungeon-move-wheel.component.ts', 'features/dungeon/ui/hud/dungeon-ground-menu.component.ts', 'features/town/ui/hub-menu/hub-menu.component.ts']) {
+        for (const file of ['features/dungeon/ui/hud/dungeon-move-wheel.component.ts', 'features/dungeon/ui/hud/dungeon-item-wheel.component.ts', 'features/dungeon/ui/hud/dungeon-ground-menu.component.ts', 'features/town/ui/hub-menu/hub-menu.component.ts']) {
             for (const text of openingTags(read(file), /backdrop/)) expect(text, file).not.toContain(HUD_OBSTACLE_ATTR);
         }
     });

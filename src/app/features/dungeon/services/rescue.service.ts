@@ -55,8 +55,25 @@ export function rescueOfferPaid(job: Pick<RescueJob, 'rewardItemId'> | null | un
 export const RESCUE_COMPLETION_REFUSALS = ['rescue-withdrawn', 'claim-expired', 'rescue-too-soon'] as const;
 export type RescueCompletionRefusal = (typeof RESCUE_COMPLETION_REFUSALS)[number];
 
+/**
+ * Which reward a completed rescue won (shared SOS, parent #6019). Several
+ * rescuers can complete one SOS, and only the first completion wins the
+ * reward: the job's own item and the poster's offer. A later one still
+ * earns the rescue points (`RESCUE_REWARD_RP`) and nothing else.
+ */
+export type RescueReward = 'full' | 'points-only';
+
+/**
+ * The reward a completion's own copy of the job says it won, from
+ * `rewardWon`. Absent means won: an older server lets only one rescuer
+ * complete, so its one completion is always the winner.
+ */
+export function rescueRewardWon(job: Pick<RescueJob, 'rewardWon'>): RescueReward {
+    return job.rewardWon === false ? 'points-only' : 'full';
+}
+
 export type RescueCompletionResult =
-    | { kind: 'success'; job: RescueJob }
+    | { kind: 'success'; job: RescueJob; reward: RescueReward }
     | { kind: 'refused'; code: RescueCompletionRefusal }
     | { kind: 'unavailable' };
 
@@ -195,10 +212,15 @@ export { RESCUE_REWARD_ITEMS, rescueRewardItem } from '../lib/rescue-reward/resc
  * A claimed rescue job rides the shared mission runtime (doc 05 §4): the
  * fallen-team marker is a 'rescue' client on the collapse floor, reached by
  * running the same dungeon with the job's seed.
+ *
+ * A job whose reward a first rescue already took (`rewardClaimed`, a shared
+ * SOS) pays the rescue points alone: no reward item and no offer. Absent
+ * from an older server, meaning the reward is still there.
  */
 export function rescueJobToMission(job: RescueJob): Mission {
     const difficulty = rescueDifficulty(job.dungeonIndex);
     const id = rescueMissionId(job.id);
+    const claimed = job.rewardClaimed === true;
     return {
         id,
         kind: 'player-rescue',
@@ -210,14 +232,16 @@ export function rescueJobToMission(job: RescueJob): Mission {
         // target doubles as the marker sprite in-dungeon — show the fallen leader
         target: job.leaderSpecies,
         difficulty,
-        reward: {
-            money: 0,
-            rp: RESCUE_REWARD_RP,
-            item: rescueRewardItem(difficulty, id),
-            // The poster's thank-you offer, shown on the Accepted row. What is
-            // PAID is the completion's own copy (`rescueOfferPaid` at turn-in).
-            bonusItem: rescueOfferPaid(job) ?? undefined,
-        },
+        reward: claimed
+            ? { money: 0, rp: RESCUE_REWARD_RP }
+            : {
+                money: 0,
+                rp: RESCUE_REWARD_RP,
+                item: rescueRewardItem(difficulty, id),
+                // The poster's thank-you offer, shown on the Accepted row. What is
+                // PAID is the completion's own copy (`rescueOfferPaid` at turn-in).
+                bonusItem: rescueOfferPaid(job) ?? undefined,
+            },
     };
 }
 
@@ -378,7 +402,12 @@ export class RescueService {
         return jobs.length >= OPEN_RESCUE_PAGE ? 'claimable' : 'gone';
     }
 
-    /** Mark a claimed job rescued — called when the marker is touched in-dungeon. */
+    /**
+     * Mark a claimed job rescued — called when the marker is touched
+     * in-dungeon. `reward` on a success says whether this completion won the
+     * reward or, on a shared SOS another rescuer reached first, only the
+     * rescue points (`rescueRewardWon`).
+     */
     async complete(jobId: number): Promise<RescueCompletionResult> {
         const account = this.auth.accountVersion;
         // The timeout bounds the whole call, a shared session renewal after
@@ -388,7 +417,11 @@ export class RescueService {
             RescueJobSchema,
         );
         if (!answer || this.auth.accountVersion !== account) return { kind: 'unavailable' };
-        if (answer.ok) return answer.data.status === 'rescued' ? { kind: 'success', job: answer.data } : { kind: 'unavailable' };
+        if (answer.ok) {
+            return answer.data.status === 'rescued'
+                ? { kind: 'success', job: answer.data, reward: rescueRewardWon(answer.data) }
+                : { kind: 'unavailable' };
+        }
         // A refusal's code is the server's no; a 2xx it could not read is not one.
         const code = answer.refusal === 'malformed' ? null : refusalCode(answer.body, RESCUE_COMPLETION_REFUSALS);
         return code ? { kind: 'refused', code } : { kind: 'unavailable' };

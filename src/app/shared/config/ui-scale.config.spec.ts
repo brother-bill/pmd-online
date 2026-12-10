@@ -823,7 +823,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             // The parse is what the rest leans on: a regex that found nothing
             // would pass every check below.
             expect(siblings.length).toBeGreaterThanOrEqual(18);
-            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-boot-notice', 'app-pond-overlay']) {
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-dungeon-item-wheel', 'app-boot-notice', 'app-pond-overlay']) {
                 expect(siblings.map(sibling => sibling.selector)).toContain(name);
             }
         });
@@ -873,8 +873,20 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                 .filter(sibling => /(?<![-\w])zoom:/.test(stripComments(sibling.css)))
                 .map(sibling => sibling.selector);
             expect(both).toEqual([]);
-            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel']) {
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-dungeon-item-wheel']) {
                 expect(siblings.find(sibling => sibling.selector === name)?.css).toMatch(/env\(safe-area-inset/);
+            }
+        });
+
+        it('draws the two quick wheels from one layout, magnified the same way (#6105)', () => {
+            // The item wheel looks, sits, sizes and magnifies exactly like
+            // the move wheel because both take quick-wheel.scss whole: the
+            // one magnified length, the safe-area gutter and the fade.
+            const layout = stripComments(read('src/app/features/dungeon/ui/hud/quick-wheel.scss'));
+            expect(layout).toMatch(/\.wheel\s*\{[^}]*font-size:\s*calc\(14px \* var\(--ui-magnification, 3\)\);/);
+            for (const name of ['app-dungeon-move-wheel', 'app-dungeon-item-wheel']) {
+                const wheel = siblings.find(sibling => sibling.selector === name)!;
+                expect(read(wheel.file), name).toMatch(/styleUrls:\s*\['\.\/quick-wheel\.scss'\]/);
             }
         });
 
@@ -1700,6 +1712,29 @@ describe('UI magnification — the formulas behind the retired browser probes', 
                 }
             }
         });
+
+        /**
+         * #6128: moved or resized, the panel leaves the dock (design space)
+         * for screen space beside the canvas, and nothing scales it there.
+         * It keeps the docked panel's lengths, in em off the one host font,
+         * never a zoom (it would multiply env()) or a viewport-unit font; its
+         * handles keep the 24px target floor.
+         */
+        it('keeps the moved panel on the host font: em lengths, no zoom, 24px handles', () => {
+            const rule = (selector: string): string => {
+                const start = styles.indexOf(`${selector} {`);
+                expect(start, selector).toBeGreaterThan(-1);
+                return styles.slice(start, styles.indexOf('}', start));
+            };
+            const floating = rule('.chat-panel.floating');
+            expect(floating).not.toMatch(/zoom:/);
+            expect(floating).not.toMatch(/\d(vw|vh|vmin|vmax)\b/);
+            expect(floating).toMatch(/padding:\s*design-em\(/);
+            const handle = rule('.chat-panel.floating .log-handle');
+            expect(handle).toMatch(/min-width:\s*max\(24px, 1\.1em\);/);
+            expect(handle).toMatch(/min-height:\s*max\(24px, 1\.1em\);/);
+            expect(handle).toMatch(/font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*0\.72em\);/);
+        });
     });
 
     it('caps every dialog frame at the real viewport, whatever width it asks for', () => {
@@ -2205,7 +2240,8 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/features/multiplayer/ui/chat/chat-widget.component.ts',
             'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts',
             'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts',
-            'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts',
+            // Both quick wheels' layer (#6105): their shared stylesheet.
+            'src/app/features/dungeon/ui/hud/quick-wheel.scss',
             'src/app/features/town/ui/gift-prompt/gift-prompt.component.ts',
             'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
             'src/app/features/dev-tools/ui/story-dev/story-dev-banner.component.ts',

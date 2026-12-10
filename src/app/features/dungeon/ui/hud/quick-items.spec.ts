@@ -7,9 +7,12 @@ import { TestBed } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
-import { QUICK_SLOT_COLUMNS, quickCells, quickGridMove } from './quick-items';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
+import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
+import { QUICK_SLOT_COLUMNS, phoneRowCells, phoneRowRange, quickCells, quickGridMove } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
-import { HudAnnouncerService } from './hud-announcer.service';
+import { HUD_ANNOUNCE_INTERVAL_MS, HudAnnouncerService } from './hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { InventoryItem } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
@@ -64,9 +67,20 @@ describe('the strip’s cells', () => {
             expect(quickGridMove(key, 3)).toBeNull();
         }
     });
+
+    it('a phone’s row is four of them, 1-4 or 5-8, in slot order (doc 69 §7)', () => {
+        const cells = quickCells(resolveQuickSlots(slotsOf(), []));
+        expect(phoneRowCells(cells, 0).map(cell => cell.slot)).toEqual([0, 1, 2, 3]);
+        expect(phoneRowCells(cells, 1).map(cell => cell.slot)).toEqual([4, 5, 6, 7]);
+        expect(phoneRowRange(0)).toEqual({ from: 1, to: 4 });
+        expect(phoneRowRange(1)).toEqual({ from: 5, to: 8 });
+    });
 });
 
-function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf()) {
+/** The screen the strip is drawn on: a desktop, or a phone held either way. */
+type Screen = 'desktop' | 'phone-portrait' | 'phone-landscape';
+
+function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), screen: Screen = 'desktop') {
     TestBed.resetTestingModule();
     const inventory = signal(bag);
     const assigned = signal(slots);
@@ -76,6 +90,10 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf()) {
         providers: [
             { provide: DungeonTurnStore, useValue: { inventory } },
             { provide: QuickSlotsService, useValue: { slots: assigned.asReadonly(), load } },
+            new FakeMediaMatcher({
+                [UI_PHONE_LAYOUT_QUERY]: screen !== 'desktop',
+                [PORTRAIT_QUERY]: screen === 'phone-portrait',
+            }).provider(),
             {
                 provide: TranslationService,
                 useValue: {
@@ -270,6 +288,93 @@ describe('the strip is ONE stop, Up / Down a row (doc 86 §2, §3)', () => {
         view.slot(2).focus();
         expect(view.key('ArrowDown').defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(view.slot(2));
+    });
+});
+
+describe('a phone held upright shows ONE row of four and a flip (doc 69 §7, #6105)', () => {
+    const drawn = (host: HTMLElement) =>
+        Array.from(host.querySelectorAll<HTMLElement>('[data-quick-slot]')).map(el => Number(el.dataset['quickSlot']));
+    const flip = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-quick-flip]');
+
+    afterEach(() => vi.useRealTimers());
+
+    it('slots 1-4, then the flip: named for what it shows, it swaps the row and says so once', () => {
+        // The announcer speaks once per HUD_ANNOUNCE_INTERVAL_MS: the clock is ours
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        const view = render([stack(BERRY)], slotsOf(BERRY), 'phone-portrait');
+        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
+        const button = flip(view.host)!;
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.hasAttribute('libgamebtn')).toBe(true);
+        expect(button.getAttribute('aria-label')).toBe('Show quick slots 5 to 8');
+        expect(button.title).toBe('Show quick slots 5 to 8');
+        // In the strip's ONE toolbar, after the slots
+        expect(button.closest('[role="toolbar"]')).toBe(view.slot(1).closest('[role="toolbar"]'));
+        button.click();
+        view.flush();
+        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
+        expect(view.announced()).toBe('Quick slots 5 to 8.');
+        expect(flip(view.host)!.getAttribute('aria-label')).toBe('Show quick slots 1 to 4');
+        flip(view.host)!.click();
+        view.flush();
+        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
+        vi.advanceTimersByTime(HUD_ANNOUNCE_INTERVAL_MS);
+        expect(view.announced()).toBe('Quick slots 1 to 4.');
+    });
+
+    it('a slot key keeps its slot whichever row shows: slot 5 from the row 1-4, slot 1 from the row 5-8', () => {
+        const view = render([stack(BERRY), stack(SEED)], slotsOf(BERRY, null, null, null, SEED), 'phone-portrait');
+        view.comp.press(4);
+        expect(view.used).toEqual([{ slot: 4, bagIndex: 1 }]);
+        flip(view.host)!.click();
+        view.flush();
+        view.comp.press(0);
+        expect(view.used).toEqual([{ slot: 4, bagIndex: 1 }, { slot: 0, bagIndex: 0 }]);
+        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
+    });
+
+    it('a tap on an empty slot of the row 5-8 chooses its item, as on the desktop', () => {
+        const view = render([stack(BERRY)], slotsOf(), 'phone-portrait');
+        flip(view.host)!.click();
+        view.flush();
+        view.slot(6).click();
+        expect(view.chosen).toEqual([5]);
+    });
+
+    it('the arrows walk the row and the flip and wrap; Up / Down stay (the row has none above or below)', () => {
+        const view = render([], slotsOf(), 'phone-portrait');
+        view.slot(4).focus();
+        view.key('ArrowRight');
+        expect(document.activeElement).toBe(flip(view.host));
+        view.key('ArrowRight');
+        expect(document.activeElement).toBe(view.slot(1));
+        expect(view.key('ArrowDown').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(view.slot(1));
+        expect(view.key('ArrowUp').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(view.slot(1));
+    });
+
+    it('the flip pressed by Enter or Space keeps focus, on the flip', () => {
+        const view = render([], slotsOf(), 'phone-portrait');
+        const button = flip(view.host)!;
+        button.focus();
+        expect(pressActivationKey(button, 'Enter')).toBe(true);
+        view.flush();
+        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
+        expect(document.activeElement).toBe(flip(view.host));
+        expect(pressActivationKey(flip(view.host)!, ' ')).toBe(true);
+        view.flush();
+        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
+        expect(document.activeElement).toBe(flip(view.host));
+    });
+
+    it('a phone on its side and a desktop draw no flip and all eight (the landscape bar folds them by its stylesheet)', () => {
+        for (const screen of ['phone-landscape', 'desktop'] as const) {
+            const view = render([], slotsOf(), screen);
+            expect(drawn(view.host), screen).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+            expect(flip(view.host), screen).toBeNull();
+            view.fixture.destroy();
+        }
     });
 });
 
