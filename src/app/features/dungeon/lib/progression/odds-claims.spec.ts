@@ -18,7 +18,7 @@ import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { cafeMealXpMultiplier } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
-import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpecies, isLegendarySpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { chance, setGameplayRng, resetGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
 import { baseExpOf, eosExpToGame, eosKillExp, levelForXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
@@ -27,8 +27,9 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { recruitInfo } from '../../../wiki/lib/spawn-index';
 import { RECRUIT_LEVEL_TABLE, SHINY_TABLE, WIKI_SECTIONS, oneIn } from '../../../wiki/wiki.content';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
-import { bossAlwaysShiny } from '../boss/boss-variant';
+import { bossAlwaysShiny, bossMayRollShiny } from '../boss/boss-variant';
 import { EnemySpawner } from '../turn-system/enemy-spawner';
+import type { SpawnOptions } from '../turn-system/enemy-spawner';
 import { EntityGrid } from '../turn-system/entity-grid';
 import type { DungeonEntity, EntityStats } from '../turn-system/entity-types';
 import { FAST_FRIEND_RECRUIT_BONUS, iqFastFriendBonus, iqXpMultiplier } from '../turn-system/iq-skills';
@@ -134,26 +135,37 @@ async function withConstantStream<R>(draw: number, body: () => Promise<R>): Prom
 }
 
 /** The three ways a wild Pokémon reaches a floor, each with its coat roll. */
-const SPAWN_PATHS: Record<string, () => Promise<{ isShiny?: boolean }[]>> = {
-    'the opening spawn': () =>
-        EnemySpawner.spawnEnemies(scene, openFloor(), new EntityGrid(), loader, POOL, OPTIONS),
-    'a Monster House wave': () =>
-        EnemySpawner.spawnMonsterHouseWave(
-            scene,
-            [{ x: 3, y: 3 }, { x: 4, y: 4 }, { x: 5, y: 5 }],
-            openFloor(),
-            new EntityGrid(),
-            loader,
-            POOL,
-            OPTIONS,
-        ),
-    'a reinforcement': async () => {
-        const enemy = await EnemySpawner.spawnSingleEnemy(
-            scene, openFloor(), new EntityGrid(), loader, POOL, { x: 19, y: 19 }, 0, OPTIONS,
-        );
-        return enemy ? [enemy] : [];
-    },
-};
+function spawnPaths(
+    pool: PokemonConfig[],
+    options: SpawnOptions = OPTIONS,
+): Record<string, () => Promise<{ isShiny?: boolean }[]>> {
+    return {
+        'the opening spawn': () =>
+            EnemySpawner.spawnEnemies(scene, openFloor(), new EntityGrid(), loader, pool, options),
+        'a Monster House wave': () =>
+            EnemySpawner.spawnMonsterHouseWave(
+                scene,
+                [{ x: 3, y: 3 }, { x: 4, y: 4 }, { x: 5, y: 5 }],
+                openFloor(),
+                new EntityGrid(),
+                loader,
+                pool,
+                options,
+            ),
+        'a reinforcement': async () => {
+            const enemy = await EnemySpawner.spawnSingleEnemy(
+                scene, openFloor(), new EntityGrid(), loader, pool, { x: 19, y: 19 }, 0, options,
+            );
+            return enemy ? [enemy] : [];
+        },
+    };
+}
+const SPAWN_PATHS = spawnPaths(POOL);
+/** Two wild legendaries an Explorers of Sky table really holds (Mt. Thunder's, Hidden Land's). */
+const LEGENDARY_POOL: PokemonConfig[] = [
+    { id: '0145', name: 'Zapdos' },
+    { id: '0251', name: 'Celebi' },
+];
 
 // ═══ Wild recruitment ═══
 
@@ -390,7 +402,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     it('a story boss rolls 1 in 64 exactly, from the run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < BALANCE.shinyBossChance);',
+            '(bossMayRollShiny(speciesAt(i)) && this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < BALANCE.shinyBossChance);',
         );
         // (h >>> 8) / 2^24 < p over a 32-bit hash h: 2^8 · ceil(p · 2^24) values in 2^32
         const threshold = Math.ceil(BALANCE.shinyBossChance * 0x1000000);
@@ -401,6 +413,65 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
         expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
         expect(bossAlwaysShiny({ isPit: false, isRaid: false })).toBe(false);
+    });
+
+    // Owner 2026-12-10 (epic #84): a legendary never rolls shiny in a regular
+    // dungeon; shiny legendaries are the Pit trials' and the raid's.
+    it('the legendary pool below is real: the Explorers of Sky tables put both in the wild', () => {
+        const wild = new Set(Object.values(DUNGEON_SPAWN_TABLES).flatMap(pool => pool.map(entry => entry.species)));
+        for (const { name } of LEGENDARY_POOL) {
+            expect(wild.has(name), name).toBe(true);
+            expect(isLegendarySpecies(name), name).toBe(true);
+        }
+    });
+
+    for (const [path, spawn] of Object.entries(spawnPaths(LEGENDARY_POOL))) {
+        it(`${path} never makes a legendary shiny, on a draw that makes anything else shiny`, async () => {
+            const legendary = await withConstantStream(0, spawn);
+            expect(legendary.length).toBeGreaterThan(0);
+            expect(legendary.every(e => e.isShiny !== true)).toBe(true);
+            const plain = await withConstantStream(0, SPAWN_PATHS[path]!);
+            expect(plain.every(e => e.isShiny === true)).toBe(true);
+        });
+    }
+
+    for (const [path, spawn] of Object.entries(
+        spawnPaths(LEGENDARY_POOL, { ...OPTIONS, shinyRoll: () => true }),
+    )) {
+        it(`${path} on a rescue or a resume: the salted coat roll cannot make a legendary shiny either`, async () => {
+            const enemies = await withConstantStream(0.5, spawn);
+            expect(enemies.length).toBeGreaterThan(0);
+            expect(enemies.every(e => e.isShiny !== true)).toBe(true);
+        });
+    }
+
+    it('a legendary still spends its shiny draws, so the stream after it is the seed\'s', async () => {
+        const counted = async (pool: PokemonConfig[]) => {
+            let draws = 0;
+            let salted = 0;
+            setGameplayRng(() => {
+                draws++;
+                return 0;
+            });
+            try {
+                await spawnPaths(pool, { ...OPTIONS, shinyRoll: () => (salted++, true) })['the opening spawn']!();
+            } finally {
+                resetGameplayRng();
+            }
+            return { draws, salted };
+        };
+        const legendary = await counted(LEGENDARY_POOL);
+        expect(legendary.salted).toBeGreaterThan(0);
+        expect(legendary).toEqual(await counted(POOL));
+    });
+
+    it('a legendary story boss never rolls; the Pit trial and the raid still always field a shiny one', () => {
+        for (const species of ['Zapdos', 'Groudon', 'Deoxys-Attack', 'Darkrai']) {
+            expect(bossMayRollShiny(species), species).toBe(false);
+        }
+        expect(bossMayRollShiny('Skarmory')).toBe(true);
+        expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
+        expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
     });
 
     it("the wiki's SHINY_TABLE prints the odds BALANCE holds", () => {

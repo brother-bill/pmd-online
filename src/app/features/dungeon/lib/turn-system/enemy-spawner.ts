@@ -19,7 +19,7 @@ import { clampSpawnLevel } from '../../../../shared/config/dungeon-registry';
 import { canSpawnOnSecondary } from '../../config/secondary-terrain.config';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import { traversalFor } from './terrain-traversal';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpecies, isLegendarySpecies } from '../../../../shared/lib/pokemon-data';
 
 
 export interface SpawnOptions {
@@ -90,10 +90,17 @@ export function spawnMovesetFor(
  * part of the stream every later species and level is rolled on, so a
  * floor whose coats reroll (`SpawnOptions.shinyRoll`) still deals the
  * seed's roster.
+ *
+ * A legendary or mythical is never shiny in the wild (owner, 2026-12-10):
+ * a shiny legendary is the prize of a Pit trial and the weekly raid, and a
+ * wild one recruited off a regular floor would make those pointless. Both
+ * draws are still taken for it, the salted coat stream's too, so every
+ * other spawn's coat, species and level stays the seed's.
  */
-function rollShiny(options?: SpawnOptions): boolean {
+function rollShiny(species: string, options?: SpawnOptions): boolean {
     const seeded = chance(BALANCE.shinySpawnChance);
-    return options?.shinyRoll ? options.shinyRoll() : seeded;
+    const shiny = options?.shinyRoll ? options.shinyRoll() : seeded;
+    return shiny && !isLegendarySpecies(species);
 }
 
 /** A candidate spawn tile and whether it is secondary terrain. */
@@ -364,7 +371,7 @@ export class EnemySpawner {
                 // level, fitted to this dungeon's curve;
                 // otherwise roll the per-floor formula range.
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(options);
+                const shiny = rollShiny(species.name, options);
                 return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -529,7 +536,7 @@ export class EnemySpawner {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(options);
+                const shiny = rollShiny(species.name, options);
                 return { pos, species, level, shiny, id: `enemy-mh${i}-${waveStamp}` };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -697,7 +704,7 @@ export class EnemySpawner {
         try {
             // Host-only path in MP (spawns are announced) — the shiny flag
             // rides the enemyReinforced event to the party
-            const shiny = rollShiny(options);
+            const shiny = rollShiny(species.name, options);
             // Both seeded draws (shiny, then level) are taken here, BEFORE
             // the sprite load, so the stream advances by the same amount
             // whether or not the CDN hands back a manager — the level is

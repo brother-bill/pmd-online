@@ -1,3 +1,4 @@
+import { isLegendarySpecies } from '../../../../shared/lib/pokemon-data/legendary';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
 
 /**
@@ -14,7 +15,8 @@ import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generati
  * - **Coat.** A Pit trial and the weekly raid always guard a shiny
  *   (`bossAlwaysShiny`, which `BossFloor` calls). A story boss rolls
  *   `BALANCE.shinyBossChance` from the run seed when the floor builds, so
- *   nothing before the run can name its coat.
+ *   nothing before the run can name its coat, unless it is a legendary or
+ *   a mythical, which never rolls (`bossMayRollShiny`).
  */
 
 /** The run modes whose boss is shiny without a roll. */
@@ -26,6 +28,16 @@ export interface BossCoatContext {
 /** A Pit trial's legendary is its guaranteed prize, and the raid's IS the shiny. */
 export function bossAlwaysShiny(ctx: BossCoatContext): boolean {
     return ctx.isPit || ctx.isRaid;
+}
+
+/**
+ * Whether a story boss of this species rolls for a shiny coat at all: never
+ * a legendary or a mythical (owner, 2026-12-10). A shiny legendary comes
+ * from a Pit trial or the weekly raid (`bossAlwaysShiny`), not from a
+ * regular dungeon's boss floor, where a later visit could recruit it.
+ */
+export function bossMayRollShiny(species: string): boolean {
+    return !isLegendarySpecies(species);
 }
 
 /**

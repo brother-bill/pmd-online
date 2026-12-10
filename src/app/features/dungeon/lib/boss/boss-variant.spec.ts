@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { bossAlwaysShiny, bossForme } from './boss-variant';
+import { bossAlwaysShiny, bossForme, bossMayRollShiny } from './boss-variant';
 
 /**
  * What a boss spawns as, stated once for the boss floor and the Set Out gate
@@ -42,5 +42,21 @@ describe('bossAlwaysShiny', () => {
         expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
         expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
         expect(bossAlwaysShiny({ isPit: false, isRaid: false })).toBe(false);
+    });
+});
+
+describe('bossMayRollShiny (owner 2026-12-10)', () => {
+    it('a legendary or mythical story boss never rolls a shiny coat; anyone else does', () => {
+        expect(bossMayRollShiny('Groudon')).toBe(false);
+        expect(bossMayRollShiny('Articuno')).toBe(false);
+        expect(bossMayRollShiny('Darkrai')).toBe(false);
+        expect(bossMayRollShiny('Giratina-Origin')).toBe(false);
+        expect(bossMayRollShiny('Skarmory')).toBe(true);
+        expect(bossMayRollShiny('Gengar')).toBe(true);
+    });
+
+    it('every raid legendary is still always shiny: the raid never asks bossMayRollShiny', () => {
+        for (const week of RAID_SCHEDULE) expect(bossMayRollShiny(week.boss), week.boss).toBe(false);
+        expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
     });
 });
