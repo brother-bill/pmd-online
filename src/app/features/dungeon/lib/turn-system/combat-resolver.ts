@@ -96,7 +96,6 @@ import {
     abilitySecondaryChanceScalar,
     abilityDropsSecondaries,
     abilityStatChangeScalar,
-    abilitySuppressesExplosions,
     abilityWondersGuard,
     abilityNamed,
     abilityMaxesHits,
@@ -176,6 +175,7 @@ import {
 } from './move-support';
 import { who } from './log-ref';
 import { smashFacedWall } from './wall-dig';
+import { blastFloor, explosionStopped } from './explosion-blast';
 
 
 /**
@@ -773,7 +773,7 @@ export class CombatResolver {
         // stops the whole of it before it reaches anybody (EoS's
         // `TryExplosion`), so the user is spared as well as the room.
         const explosion = mechanics.explosion;
-        const stopped = explosion ? this.explosionStopped(attacker, context) : null;
+        const stopped = explosion ? explosionStopped(attacker, context) : null;
         if (stopped) {
             context.addMessage(usedMove(attacker, moveName));
             context.addMessage(stopped);
@@ -944,7 +944,23 @@ export class CombatResolver {
         // An explosion catches its own user last, like every other body in
         // the blast (EoS): a team member loses half its current HP, anyone
         // else the blast's flat number. Damp and rain were checked above.
-        if (explosion && attacker.stats.hp > 0) this.catchUserInBlast(attacker, moveName, explosion, context);
+        // The blast also destroys the ground items in its square and breaks
+        // its walls (`explosion-blast.ts`). With nobody caught it is still
+        // drawn: one cast on the user (the move's `vfxAnchor`).
+        if (explosion) {
+            blastFloor(attacker, explosion, context);
+            if (attacker.stats.hp > 0) this.catchUserInBlast(attacker, moveName, explosion, context);
+            if (results.length === 0) {
+                results.push({
+                    hit: false,
+                    damage: 0,
+                    messages: [],
+                    targetDefeated: false,
+                    ...moveVfx(moveData),
+                    attackerPosition: { ...attacker.position },
+                });
+            }
+        }
 
         // What the move costs its user once it is done (doc 83 §3.16):
         // Memento and Final Gambit leave it at 1 HP when they worked, Steel
@@ -1510,25 +1526,6 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
-    }
-
-    /**
-     * What stops an explosion outright, as EoS's `TryExplosion` checks it:
-     * Damp on any Pokémon on the floor, then rain. The line to print, or
-     * `null` when the blast goes off.
-     */
-    private static explosionStopped(attacker: DungeonEntity, context: TurnEngineContext): LogLine | null {
-        const damp = abilitySuppressesExplosions(this.everyoneOnFloor(context));
-        if (damp) {
-            return logLine('dungeon.log.ability.prevents-explosions', {
-                name: who(damp),
-                ability: abilityNamed(damp, 'suppressExplosions'),
-            });
-        }
-        if (context.getWeather?.() === 'rain') {
-            return logLine('dungeon.log.combat.rain-stops-explosion', { name: who(attacker) });
-        }
-        return null;
     }
 
     /**

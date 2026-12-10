@@ -47,7 +47,7 @@ describe('pmd-move-data (generated EoS import)', () => {
 
     it("describeMove prefers this game's own line over the mainline shortDesc", () => {
         expect(describeMove('Tackle')).toMatch(/ — Hits the target\.$/);
-        expect(describeMove('Explosion')).toMatch(/The user explodes\. Every Pokémon within two tiles, the user too/);
+        expect(describeMove('Explosion')).toMatch(/The user explodes, even with nobody near\. Every Pokémon within two tiles of it, the user too/);
     });
 });
 

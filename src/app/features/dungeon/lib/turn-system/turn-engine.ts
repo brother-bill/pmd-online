@@ -2432,6 +2432,28 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * An explosion's blast (`explosion-blast.ts`, doc 83 §3.16): the ground
+     * items within `radius` of `center` are destroyed, as EoS's
+     * `TryExplosion` destroys them. Two are spared, by this game's rule: a
+     * Kecleon shop's priced stock (the keeper's, not the floor's) and a
+     * find-item mission's item, whose job would otherwise be lost for the
+     * run. Reported as consumed, never as a pick-up, so a party claims the
+     * tiles for everyone and no mission is credited.
+     */
+    destroyFloorItemsAround(center: GridPosition, radius: number): number {
+        const destroyed = this.dungeonState.getItemLocations().filter(item => {
+            if (chebyshev(item, center) > radius) return false;
+            const held = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+            return held?.shopPrice === undefined && held?.missionId === undefined;
+        });
+        for (const item of destroyed) this.dungeonState.pickUpItem(item.x, item.y);
+        if (destroyed.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: destroyed, cause: 'blast' });
+        }
+        return destroyed.length;
+    }
+
+    /**
      * Would `entity` break the wall at `pos` by stepping onto it? A
      * breakable wall, under a local party member (the leader or an ally,
      * never an enemy, a teammate's mirror or a decoy) whose traversal breaks

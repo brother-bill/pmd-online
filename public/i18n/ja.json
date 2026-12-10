@@ -17495,6 +17495,7 @@
                 "attacked-nothing": "Lv{{level}} {{name}}の こうげき！ しかし なにも おこらなかった。",
                 "blew-up": "{{name}}は ばくはつした！",
                 "rain-stops-explosion": "あめで {{name}}は ばくはつ できなかった！",
+                "blast-destroyed-items": "ばくはつで じめんの どうぐが こわれた！",
                 "fainted": "{{name}}は たおれた！",
                 "missed": "{{name}}の {{move}}は {{target}}に あたらなかった！",
                 "missed-attack": "{{name}}の こうげきは {{target}}に あたらなかった！",
