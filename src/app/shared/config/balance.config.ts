@@ -45,6 +45,19 @@ export const BALANCE = {
     modelHeadTimeoutMs: 8_000,
     modelFileTimeoutMs: 30_000,
     /**
+     * The 3D room asks again for a piece that gave no model, after each of
+     * these waits in turn, its picture standing meanwhile; after the last,
+     * the picture stays until the next visit's library tries again. Only a
+     * file that failed on the way or ran out its bound is fetched again
+     * (`PmdModelLibrary` forgets those since #2440); a definite miss (a 404)
+     * or a placeholder slot is answered from memory, with no request. A
+     * dropped request (a network change, a phone's tab put away) is usually
+     * back within seconds. Discord
+     * 2026-12-06, "Chairs aren't loading in 3D": a chair whose one request
+     * failed stayed its picture for the whole visit.
+     */
+    home3dModelRetryMs: [3_000, 10_000, 30_000] as readonly number[],
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after

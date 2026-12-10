@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLAT_FURNITURE_3D, flatPanelDepth } from '../../../shared/config/flat-furniture-3d.config';
+import { FLAT_FURNITURE_3D, flatModelSlot, flatPanelDepth } from '../../../shared/config/flat-furniture-3d.config';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { furniture3dKind } from '../../../shared/lib/home-layout/furniture-3d-kind';
@@ -8,6 +8,7 @@ import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../shared/l
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-field';
 import { decorOnHost } from '../../../../testing/decor-on-host';
 import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
+import { interactVerbOf } from './home-interact';
 import { home3dPieces, type Home3dPiece } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpots } from '../view-3d/home/home-3d-models';
 import {
@@ -160,6 +161,45 @@ describe('furniture3dCoverage', () => {
         expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 4, total: 4 });
         expect(missingModel(row('crop_bed_reviver'))).toBe(false);
         expect(awaitingFile(row('crop_bed_reviver'))).toBe(false);
+    });
+
+    /**
+     * Discord 2026-12-06, "Chairs aren't loading in 3D": every seat a player
+     * can place (a row whose verb is sit, a seating row, a floor cushion)
+     * stands as a SHIPPED model in each place it goes, or as the shipped
+     * stand-in its flat row names (`FlatFurniture3d.meanwhile`). None of the
+     * chairs lacked one; what they lacked was a second ask after a failed
+     * request (`home-3d-scene.spec.ts`). The floor cushions with no model of
+     * their own draw nothing in 3D today: they are named here until their
+     * stand-in lands (#6046, which owns them), and this list only shrinks.
+     */
+    const SEATS_AWAITING_STAND_IN = ['cushion', 'pokeball_cushion', 'yarn_cushion'];
+
+    it('stands every placeable seat as a shipped model, or its shipped stand-in, wherever it goes', () => {
+        const seats = Object.values(FURNITURE_REGISTRY).filter(def =>
+            interactVerbOf(def) === 'sit' || def.category === 'seating' || /(^|_)cushion$/.test(def.id));
+        // Every chair-type row the catalogue had on 2026-12-10, so a new one is counted, not missed.
+        expect(seats.length).toBeGreaterThanOrEqual(33);
+        for (const id of ['chair_wood', 'chair_soft', 'hearth_chair', 'burrow_chair', 'chart_captain_chair', 'extra_armchair_leather']) {
+            expect(seats.map(def => def.id), id).toContain(id);
+        }
+        const standsIn = (id: string, draw: Furniture3dDraw): boolean => {
+            if (draw.kind === 'not-placed') return true;
+            if (draw.kind !== 'model') return false;
+            // A flat row's model: its own slot shipped, or the stand-in it names, which `flatModelAsk` asks for instead.
+            const flat = flatModelSlot({ id });
+            return flat === null || flat === draw.modelId;
+        };
+        const short = seats.filter(def => {
+            const { room, yard } = row(def.id);
+            const placedSomewhere = room.kind !== 'not-placed' || yard.kind !== 'not-placed';
+            return !placedSomewhere || !standsIn(def.id, room) || !standsIn(def.id, yard);
+        }).map(def => def.id);
+        expect(short).toEqual(SEATS_AWAITING_STAND_IN);
+        // …and while they wait, they are slots with no file whose picture is never drawn: nothing stands.
+        for (const id of SEATS_AWAITING_STAND_IN) {
+            expect(row(id).room, id).toMatchObject({ kind: 'model-pending', pictureless: true });
+        }
     });
 
     it("asks the placement, not the row (#4859): an object-layer row on a host's top draws as the views stand it there", () => {
