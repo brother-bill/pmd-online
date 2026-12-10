@@ -718,11 +718,30 @@ lib-game-popover {
 // themselves in em off the dock's font (hud-dock.component.ts), so the
 // geometry below stays .pmd-hud-btn's. A docked control that wants another
 // solid fill sets its own tokens (the 2D/3D switch, view-3d-toggle).
+//
+// The chat / dungeon log panel wears them wherever it renders (owner
+// 2026-12-10): docked it is inside app-hud-dock, but moved or resized
+// (floating), or composing on a touch screen, it renders in its own host,
+// and its head controls (Move, the fold arrow, Resize, Team/Town) ride the
+// panel's top edge, half over the game. On the lib's wash their white icons
+// measured 1.00:1 over a white floor. Every panel's move or resize handle
+// (ngx-ui's libGameDragHandle, .lib-game-drag-handle) is one of those edge
+// controls by nature, so it carries the fills itself: the next draggable
+// panel is solid without a class of its own.
+//
+// Selected is solid too: the brand's gold wash (30% and 42%) composited
+// over the resting fill, so a grabbed handle (aria-pressed) or a toggled
+// dock button keeps its look and its contrast over a bright floor, where
+// the bare wash measured 1.13:1.
 .pmd-hud-btn,
-app-hud-dock {
+.lib-game-drag-handle,
+app-hud-dock,
+app-chat-widget {
     --lib-game-btn-bg: #142a5c;
     --lib-game-btn-bg-hover: #23418a;
     --lib-game-btn-bg-active: #2c4f9e;
+    --lib-game-btn-bg-selected: #585c4f;
+    --lib-game-btn-bg-selected-hover: #74704a;
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
     --lib-game-btn-color: #fff;
