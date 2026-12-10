@@ -219,6 +219,18 @@ describe('juice bar dialog — the item shelf', () => {
         expect(text(ui.el.querySelector('.panel-kind'))).toBe('In your bag');
     });
 
+    it('opens with focus on the first pile, not the frame\'s X', async () => {
+        const ui = open({ bag: [{ itemId: 'zinc', qty: 1, stickyQty: 0 }, { itemId: 'iron', qty: 1, stickyQty: 0 }], storage: [], roster });
+        document.body.appendChild(ui.el);
+        try {
+            await ui.ready();
+            await ui.fixture.whenStable();
+            expect(document.activeElement).toBe(ui.itemTiles()[0]);
+        } finally {
+            ui.el.remove();
+        }
+    });
+
     it('says there is nothing to blend in the empty grid, with no pane', async () => {
         const ui = open({ bag: [{ itemId: 'apple', qty: 3, stickyQty: 0 }], storage: [], roster });
         await ui.ready();

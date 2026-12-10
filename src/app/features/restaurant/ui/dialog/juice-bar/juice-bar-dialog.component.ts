@@ -425,7 +425,11 @@ export class JuiceBarDialogComponent {
     readonly loaded: Promise<void>;
 
     constructor() {
-        this.loaded = this.reload();
+        // Focus opens on the first pile (or the empty shelf's line), not the
+        // frame's X: a keyboard or pad player's first press picks an item.
+        this.loaded = this.reload().then(() => {
+            afterNextRender(() => this.itemGrid()?.restoreCursor(0), { injector: this.injector });
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
