@@ -191,6 +191,14 @@ describe('the faint song: what keeps it out', () => {
         expect(hasStatus(leader, 'perishSong')).toBe(true);
     });
 
+    it('the sky: a teammate mid-Fly is out of the song\'s reach, as from the move', () => {
+        const { fallen, leader, partner, board } = floor();
+        partner.stats.charging = { moveName: 'Fly', direction: 'right' };
+        rollFaintSong(fallen, 1, board);
+        expect(hasStatus(partner, 'perishSong')).toBe(false);
+        expect(hasStatus(leader, 'perishSong')).toBe(true);
+    });
+
     it('a count already running is kept, not restarted', () => {
         const { fallen, leader, board, statusEngine } = floor();
         statusEngine.apply(leader, 'perishSong');

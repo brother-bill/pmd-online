@@ -3,6 +3,7 @@ import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data'
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { abilityBlocksMoveFlag, abilityNamed } from './ability-engine';
 import { areHostile, isEnemy } from './entity-queries';
+import { hiddenFromMove } from './range-resolver';
 import { who } from './log-ref';
 import { guardAgainst, statusUnaffectedMessage } from './status-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -24,7 +25,9 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *    fraction of a percent of one. What turns the move away still does:
  *    Protect and the guards that hold against it, and Soundproof. A body
  *    already counting down keeps its count (the status engine refuses a
- *    second one).
+ *    second one). The reach is the move's own floor read
+ *    (`RangeResolver.findTargetsInRange`): a body inside a wall hears it,
+ *    one already down or hidden in the sky or underground does not.
  *  - Remote-peer mirrors are not on `getAllCombatants`: on a party floor
  *    the song reaches the team of the client whose engine ran the faint,
  *    the same owner rule the recruit roll keeps.
@@ -44,7 +47,15 @@ export function rollFaintSong(
     const flags = pmdGenerations.get(9).moves.get(PERISH_SONG)?.flags;
     const heard: DungeonEntity[] = [];
     for (const foe of board.getAllCombatants?.() ?? []) {
-        if (foe.id === fallen.id || foe.isRemotePeer || !areHostile(fallen, foe)) continue;
+        if (
+            foe.id === fallen.id ||
+            foe.isRemotePeer ||
+            foe.stats.hp <= 0 ||
+            !areHostile(fallen, foe) ||
+            hiddenFromMove(foe, PERISH_SONG)
+        ) {
+            continue;
+        }
         const guarded = guardAgainst(foe, {
             category: move.category,
             range: move.range,
