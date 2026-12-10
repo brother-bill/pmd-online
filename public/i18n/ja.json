@@ -9562,7 +9562,10 @@
             "lobby": {
                 "heading": "ワールド いちらん",
                 "here": "いま ここ",
-                "switch": "{{world}}に いどう"
+                "switch": "{{world}}に いどう",
+                "recommended": "おすすめ",
+                "full": "まんいん",
+                "closed": "しまっています"
             },
             "roster": {
                 "title": "いま いる ひと",
