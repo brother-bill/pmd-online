@@ -107,7 +107,7 @@ export {
 
 // IQ groups + skills
 export type { IqSkill } from './pmd-iq';
-export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
+export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill, normalizeIqSkillsOff } from './pmd-iq';
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';

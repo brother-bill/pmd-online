@@ -371,7 +371,7 @@ describe('describeStatus — ability and IQ', () => {
     it('lists EVERY unlocked IQ skill with its effect line, read-only (owner 2026-12-06)', () => {
         const report = describeStatus(subject({ stats: { ...subject().stats, iq: 800, iqGroup: 'A' } }));
         const expected = unlockedIqSkills(800, 'A');
-        expect(report.iqSkills).toEqual(expected.map(skill => ({ name: skill.name, effect: skill.effect })));
+        expect(report.iqSkills).toEqual(expected.map(skill => ({ name: skill.name, effect: skill.effect, on: true })));
         // The whole list, not only the stat skills the modifiers keep.
         const statRows = report.modifiers.filter(row => row.source === 'iq' && row.id !== 'iq.points');
         expect(report.iqSkills!.length).toBeGreaterThan(statRows.length);
@@ -380,8 +380,30 @@ describe('describeStatus — ability and IQ', () => {
 
     it('has an empty skill list at low IQ, and no list at all without an IQ group', () => {
         const low = describeStatus(subject({ stats: { ...subject().stats, iq: 0, iqGroup: 'A' } }));
-        expect(low.iqSkills).toEqual(unlockedIqSkills(0, 'A').map(s => ({ name: s.name, effect: s.effect })));
+        expect(low.iqSkills).toEqual(unlockedIqSkills(0, 'A').map(s => ({ name: s.name, effect: s.effect, on: true })));
         expect(describeStatus(subject()).iqSkills).toBeNull();
+    });
+});
+
+describe('IQ skills switched off (owner 2026-12-10)', () => {
+    // Charmander (dex 4) is IQ group C: Brick Tough at 100 IQ, Aggressor at 220.
+    const charmander = { species: 'Charmander', dexNo: 4, level: 20, iq: 999 };
+
+    it('still lists a switched-off skill, marked off, and every other one on', () => {
+        const report = describeStatus(rosterStatusSubject({ ...charmander, iqSkillsOff: ['Brick Tough'] }));
+        const rows = report.iqSkills!;
+        expect(rows.find(row => row.name === 'Brick Tough')).toMatchObject({ on: false });
+        expect(rows.filter(row => !row.on).map(row => row.name)).toEqual(['Brick Tough']);
+        expect(rows.length).toBe(unlockedIqSkills(999, 'C').length);
+    });
+
+    it('drops a switched-off stat skill from the modifiers, and from the numbers', () => {
+        const on = describeStatus(rosterStatusSubject(charmander));
+        const off = describeStatus(rosterStatusSubject({ ...charmander, iqSkillsOff: ['Brick Tough'] }));
+        const names = (report: typeof on) => report.modifiers.filter(row => row.source === 'iq').map(row => row.name);
+        expect(names(on)).toContain('Brick Tough');
+        expect(names(off)).not.toContain('Brick Tough');
+        expect(off.maxHp).toBe(on.maxHp - 10);
     });
 });
 
