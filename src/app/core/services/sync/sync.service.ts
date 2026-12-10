@@ -48,7 +48,7 @@ import {
 } from './save-owner';
 import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
-import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
+import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
@@ -82,9 +82,6 @@ import {
     isTooLargeStatus,
     type SaveTooLargeSource,
 } from './save-too-large';
-
-/** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
-const PUSH_THROTTLE_MS = 5 * 60 * 1000;
 
 /** The banner lines for Pokémon a PUT reports away in another game, by game. */
 const AWAY_NOTICES = {
@@ -253,9 +250,19 @@ export type PlaySaveState = 'guest' | 'ready' | 'asking' | 'unanswered';
 /**
  * How one PUT ended: stored, not stored, refused as superseded and the server
  * copy adopted, or refused for size (`save-too-large.ts`), which the player
- * is told about rather than left to retry in silence.
+ * is told about rather than left to retry in silence. `unanswered` is a PUT
+ * that went out and got no answer worth reading (offline, a timeout, a 5xx):
+ * the one failure a later checkpoint retries (`keepCheckpoint`).
  */
-type PutOutcome = 'pushed' | 'failed' | 'adopted' | 'too-large';
+type PutOutcome = 'pushed' | 'failed' | 'unanswered' | 'adopted' | 'too-large';
+
+/**
+ * How one checkpoint ended (`SyncService.checkpoint`): the save reached the
+ * server (or already matched it), something held it back on purpose (signed
+ * out, a question on screen, a refusal, a preview), or the server gave no
+ * answer, which is retried.
+ */
+type CheckpointResult = 'landed' | 'held' | 'unanswered';
 
 export type SyncOutcome =
     | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
@@ -365,6 +372,21 @@ export class SyncService {
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
+    /** When `pushTimer` fires (`Date.now()` time). */
+    private pushTimerDue = 0;
+    /** Was `pushTimer` armed by a change to progress (`markDirty({ soon: true })`)? */
+    private pushTimerSoon = false;
+    /**
+     * `progressHash` of the save this page last agreed with the server on (a
+     * PUT that landed, a restore, a reconcile that found it in sync): what an
+     * early checkpoint compares against, so that a shop visit with nothing
+     * bought spends no PUT. Null until this page has agreed with the server.
+     */
+    private syncedProgress: string | null = null;
+    /** How this page's last PUT ended, for the checkpoint that waited on a reconcile's push. */
+    private lastPut: PutOutcome | null = null;
+    /** The background flush in flight (`flushOnHide`). */
+    private hideFlush: Promise<unknown> | null = null;
     /** When `markDirty` was last called: a push built after it covers the timer it armed. */
     private lastDirtyAt = 0;
     /** Rest and leave's next retry (`pushSuspendedRun`), while one is waiting. */
@@ -497,10 +519,15 @@ export class SyncService {
         // was just deleted under it.
         const onStorage = (event: StorageEvent) => this.revisionChangedElsewhere(event);
         if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+        // The page going to the background is the last moment it is sure to
+        // run: a phone that switches apps may never wake it again.
+        const onVisibility = () => this.pageVisibilityChanged();
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
             elsewhere.unsubscribe();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
         });
         // A remembered session means reconciliation is OWED, and it is owed
         // before any push. Starting it here rather than from a caller is what
@@ -522,6 +549,8 @@ export class SyncService {
      */
     private sessionChanged(): void {
         this.session++;
+        // What this page agreed with the server on was the last session's.
+        this.syncedProgress = null;
         // The auth state changed, so a refusal of the session before it no
         // longer stands. The notice stays up until this session reaches the
         // server (`cloudSaveReached`): a change to signed-out resumes nothing.
@@ -717,15 +746,40 @@ export class SyncService {
 
     /**
      * Hub-change checkpoint (doc 09 §2 "max 1/5min timer"): coalesces
-     * bursts of writes into one PUT per window. Use pushSnapshot() for the
-     * immediate checkpoints (run end, logout).
+     * bursts of writes into one PUT per window
+     * (`SAVE_SYNC.checkpointWindowMs`). Use pushSnapshot() for the immediate
+     * checkpoints (run end, a save slot switch).
+     *
+     * `soon` is for a change to what the player owns, at a shop counter or in
+     * storage (Discord, owner 2026-12-09: progress that never reached the
+     * server was lost to an older cloud copy). It goes up
+     * `SAVE_SYNC.progressCheckpointMs` after the last such change, no sooner
+     * than `progressCheckpointGapMs` after the last PUT, and never later than
+     * the window would have sent it. When it fires and the save differs from
+     * the one last stored only in play time (a shop browsed, nothing bought),
+     * it sends nothing and waits for the window instead.
      */
-    markDirty(): void {
-        this.lastDirtyAt = Date.now();
+    markDirty(options: { readonly soon?: boolean } = {}): void {
+        const now = Date.now();
+        this.lastDirtyAt = now;
         // Paused on a refused session: the session that lifts it reconciles
         // the whole save, so there is nothing to hold a timer for.
-        if (this.pushTimer || this._authPaused()) return;
-        this.armCheckpoint(Math.max(0, this.lastPushAt + PUSH_THROTTLE_MS - Date.now()));
+        if (this._authPaused()) return;
+        const windowDue = this.lastPushAt + SAVE_SYNC.checkpointWindowMs;
+        if (options.soon) {
+            const soonDue = Math.max(
+                now + SAVE_SYNC.progressCheckpointMs,
+                this.lastPushAt + SAVE_SYNC.progressCheckpointGapMs,
+            );
+            // Debounced (a later change moves it on), but never past the
+            // window's own push, nor past a timer already due sooner.
+            if (soonDue < windowDue && (!this.pushTimer || this.pushTimerSoon || soonDue < this.pushTimerDue)) {
+                this.armCheckpoint(soonDue - now, true);
+                return;
+            }
+        }
+        if (this.pushTimer) return;
+        this.armCheckpoint(Math.max(0, windowDue - now));
     }
 
     /**
@@ -734,15 +788,90 @@ export class SyncService {
      * instead of pushing, and the run's own exit push (its end, a Rest)
      * usually covers it first (`coverCheckpoint`).
      */
-    private armCheckpoint(wait: number): void {
+    private armCheckpoint(wait: number, soon = false): void {
+        if (this.pushTimer) clearTimeout(this.pushTimer);
+        this.pushTimerDue = Date.now() + wait;
+        this.pushTimerSoon = soon;
         this.pushTimer = setTimeout(() => {
             this.pushTimer = null;
             if (this.runInPlay.inPlay()) {
-                this.armCheckpoint(PUSH_THROTTLE_MS);
+                this.armCheckpoint(SAVE_SYNC.checkpointWindowMs);
                 return;
             }
-            void this.pushSnapshot();
+            void (soon ? this.sendProgressCheckpoint() : this.pushSnapshot());
         }, wait);
+    }
+
+    /**
+     * A `soon` checkpoint fired: push when the save's progress differs from
+     * what the server was last known to hold, and otherwise leave the rest
+     * (play time, a write with no progress in it) to the window.
+     */
+    private async sendProgressCheckpoint(): Promise<void> {
+        if (await this.progressUnsent()) {
+            await this.pushSnapshot();
+            return;
+        }
+        if (!this.pushTimer && !this._authPaused()) {
+            this.armCheckpoint(Math.max(0, this.lastPushAt + SAVE_SYNC.checkpointWindowMs - Date.now()));
+        }
+    }
+
+    /**
+     * Does the save hold progress the server was not last known to have
+     * (`syncedProgress`)? True when this page has not agreed with the server
+     * yet, or the save cannot be read: a push then says what is wrong.
+     */
+    private async progressUnsent(): Promise<boolean> {
+        if (this.syncedProgress === null) return true;
+        try {
+            return progressHash(await this.buildSaveBlob()) !== this.syncedProgress;
+        } catch {
+            return true;
+        }
+    }
+
+    /**
+     * A checkpoint the server gave no answer to stays owed: armed again for
+     * the next window (unless one is already armed), until a push lands. A
+     * push that lands later covers it (`coverCheckpoint`). Never on a refusal
+     * or a held push: those have their own way back.
+     */
+    private keepCheckpoint(): void {
+        if (this.pushTimer || this._authPaused() || this.offerOpen()) return;
+        this.armCheckpoint(SAVE_SYNC.checkpointWindowMs);
+    }
+
+    /**
+     * The page went to the background (a phone switching apps, a tab
+     * minimized or closed). A page in the background may never run again,
+     * so progress the server does not have goes up now instead of at the
+     * end of its window (Discord, owner 2026-12-09). Not during floor play
+     * (`RUN_IN_PLAY`: the run's exit push sends it), not within
+     * `SAVE_SYNC.hideFlushGapMs` of a PUT that landed, and not when the save
+     * differs from the last one stored only in play time.
+     *
+     * A closed tab may not live long enough for the PUT (the save is built
+     * from the database first): the background is what this is for.
+     */
+    private pageVisibilityChanged(): void {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
+        if (this.hideFlush) return;
+        const flush = (this.hideFlush = this.flushOnHide()
+            .catch(this.crashReports.reportRejection('sync/flush-on-hide'))
+            .finally(() => {
+                if (this.hideFlush === flush) this.hideFlush = null;
+            }));
+    }
+
+    private async flushOnHide(): Promise<void> {
+        if (!this.auth.isSignedIn() || this._authPaused() || this.offerOpen()) return;
+        if (this.runInPlay.inPlay()) return;
+        if (Date.now() - this.lastPushAt < SAVE_SYNC.hideFlushGapMs) return;
+        // Nothing waiting, and nothing known to compare with: nothing to send.
+        if (!this.pushTimer && this.syncedProgress === null) return;
+        if (!(await this.progressUnsent())) return;
+        await this.pushSnapshot();
     }
 
     /**
@@ -777,7 +906,8 @@ export class SyncService {
     }
 
     private async pushUntilLanded(since: number, attempt: number): Promise<boolean> {
-        if (await this.pushSnapshot()) return true;
+        // Its own retries, below, rather than the checkpoint's (`keepCheckpoint`).
+        if ((await this.checkpoint()) === 'landed') return true;
         if (this.lastPushAt >= since) return true;
         const waits = SAVE_SYNC.restRetryMs;
         if (attempt >= waits.length) {
@@ -810,35 +940,52 @@ export class SyncService {
      * pushes (fork) or restores immediately.
      */
     async pushSnapshot(): Promise<boolean> {
-        if (this.offerOpen() || this._authPaused()) return false;
+        const result = await this.checkpoint();
+        // No answer from the server: the progress it carried is still only
+        // on this device, so the checkpoint stays owed (Discord, owner
+        // 2026-12-09). A run's exit push that hits a dead link used to be
+        // forgotten until the next change or the next boot.
+        if (result === 'unanswered') this.keepCheckpoint();
+        return result === 'landed';
+    }
+
+    /** `pushSnapshot` without the retry, saying how it ended. */
+    private async checkpoint(): Promise<CheckpointResult> {
+        if (this.offerOpen() || this._authPaused()) return 'held';
         // Never mid-preview (Dev tools → Maps → Map browser): the save
         // on disk may be a previewed map's, and it is put back on Return.
         // The checkpoint is held, not dropped: it runs as the preview ends.
         if (this.mapPreview.active()) {
             this.mapPreview.whenInactive(() => this.markDirty());
-            return false;
+            return 'held';
         }
         // Never from the story browser's dev slot: the save on disk is a
         // throwaway, and the real one is parked until the slot is left.
         if (this.storyDev.active()) {
             this.storyDev.whenInactive(() => this.markDirty());
-            return false;
+            return 'held';
         }
         if (this.reconciling) await this.reconciling;
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
-        if (this.offerOpen()) return false;
+        if (this.offerOpen()) return 'held';
         if (this.auth.isSignedIn() && this.reconcileOwed()) {
             // This session has not been reconciled (the last pull got no
             // answer, or the session is new): reconcile it now, instead of
             // pushing blind. That pass pushes itself when pushing is its
             // answer, so a second PUT here would only spend a history slot.
+            this.lastPut = null;
             await this.reconcileSession();
-            if (this.reconcileOwed() || this.offerOpen()) return false;
+            if (this.offerOpen()) return 'held';
+            // Still owed: the pull got no answer.
+            if (this.reconcileOwed()) return this.auth.isSignedIn() && !this._authPaused() ? 'unanswered' : 'held';
             const outcome = this.lastOutcome?.action;
-            return outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent';
+            if (outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent') return 'landed';
+            return this.lastPut === 'unanswered' ? 'unanswered' : 'held';
         }
-        return this.putSnapshot();
+        const outcome = await this.put();
+        if (outcome === 'pushed') return 'landed';
+        return outcome === 'unanswered' ? 'unanswered' : 'held';
     }
 
     /**
@@ -870,7 +1017,14 @@ export class SyncService {
      * (review of #1388, item 3).
      */
     private async put(options: PutOptions = {}): Promise<PutOutcome> {
+        const outcome = await this.putOnce(options);
+        this.lastPut = outcome;
+        return outcome;
+    }
+
+    private async putOnce(options: PutOptions): Promise<PutOutcome> {
         const session = options.session ?? this.session;
+        let sent = false;
         // A session that threw its local save away (the recovery screen) holds
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
@@ -910,6 +1064,7 @@ export class SyncService {
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
             if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
+            sent = true;
             const res = await pmdRoute(
                 pmdSave.pmdPutSave,
                 // The blob passed the contract's own schema in `buildSaveBlob`.
@@ -982,9 +1137,12 @@ export class SyncService {
                 this.pushed.emit();
                 this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
             }
-            return stored ? 'pushed' : 'failed';
+            if (stored) return 'pushed';
+            // No answer, or the server's own trouble: worth sending again.
+            // Any other refusal would only be refused again.
+            return isUnanswered(res.status) ? 'unanswered' : 'failed';
         } catch {
-            return 'failed';
+            return sent ? 'unanswered' : 'failed';
         }
     }
 
@@ -1859,6 +2017,7 @@ export class SyncService {
             // ask — but there may still be something to SEND, so the local
             // save is weighed against what it looked like when we accepted.
             if (this.unchangedSinceSync(local, stamp, serverBlob)) {
+                this.syncedProgress = progressHash(local);
                 return { action: 'in-sync', done: true };
             }
             // Played since: push, and do not spend a history slot otherwise
@@ -2322,6 +2481,7 @@ export class SyncService {
 
     /** `userId`: the account whose snapshot it is; by default the one signed in. */
     private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
+        this.syncedProgress = progressHash(content);
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
@@ -2392,6 +2552,14 @@ function oneSlot(blob: PmdSaveBlob): PmdSaveBlob {
 
 /** A `GET /pmd/save` answer worth reading: a JSON object. Its fields are checked where they are read. */
 const SAVE_ANSWER = parsedBy(body => (isRecord(body) ? body : null));
+
+/**
+ * A PUT that is worth sending again later: no answer at all (offline, a
+ * timeout), a timeout or rate limit said by the server, or its own 5xx.
+ */
+function isUnanswered(status: number | null): boolean {
+    return status === null || status === 408 || status === 429 || status >= 500;
+}
 
 /** A 2xx: the server did what was asked, whatever its body says. */
 function isSuccessStatus(status: number | null): boolean {

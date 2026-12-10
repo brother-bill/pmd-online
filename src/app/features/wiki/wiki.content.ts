@@ -1873,6 +1873,7 @@ export const ACCOUNT_TABLE: WikiTable = {
         ['Registered Pokémon', 'No', 'Yes'],
         ['Sparring another player in the dojo', 'No', 'Yes, with a registered leader'],
         ['Pelipper’s Trade Post', 'Look only', 'Yes'],
+        ['A copy of your save on the server', 'No, it is only on this device', 'Yes'],
     ],
 };
 
@@ -2579,6 +2580,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Do I need an account?', table: ACCOUNT_TABLE,
                 paragraphs: [
                     'You can play a party without signing in. Signing in also lets the game route a party through its relay when a network blocks a direct link, such as a school network or mobile data. A guest who cannot reach a friend is asked to sign in and try again.',
+                    // `SyncService`: the run's exit push, `markDirty({ soon })` at the shop and storage, the hide flush, and the window.
+                    'Signed in, your save goes to the server when a run ends, shortly after you buy, sell or move items at a shop or in storage, when you switch away from the game outside a dungeon, and every few minutes in between. A save the server did not answer is sent again.',
                 ] },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',
