@@ -1980,7 +1980,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In a party, if anyone has not cleared the dungeon, everyone goes in capped. The gate shows the cap before you enter. The Pit, the raid and the dojo are never capped.',
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
-                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does.',
+                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
                 'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
             ] },
@@ -2571,7 +2571,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `A party code is ${SHARE_CODE_LENGTH} letters and digits. It never uses 0, O, 1 or I, and capitals, spaces and dashes do not matter when you type it.`,
-                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,
+                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel. In a dungeon you go back into the run as it was saved when you reached your floor: your bag, your team and, in the Pit, the levels you reached. If the whole party reloaded, one of you resumes it from Expeditions in progress, on the bulletin board, and everyone else follows back into their own saved run.`,
             ], more: { paragraphs: [
                 'Whoever opens the dungeon gate picks from their own list of dungeons, and the whole party goes in together, whatever each player has cleared. Each player brings only their leader.',
             ] }, figure: { kind: 'capture', media: 'play-together',
