@@ -1,4 +1,5 @@
 import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
+import { rollFaintSong } from './faint-song';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
@@ -5928,6 +5929,17 @@ export class TurnEngine implements TurnEngineContext {
         this.floorEntryPickupDisabled = disabled;
     }
 
+    /**
+     * The chance a wild sings Perish Song as it faints (`faint-song.ts`):
+     * `BALANCE.pitFaintPerishSongChance` in the Pit of 104 Trials, set by
+     * the scene. 0 by default, which draws nothing.
+     */
+    private faintSongChance = 0;
+
+    setFaintSongChance(songChance: number): void {
+        this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /**
@@ -8941,6 +8953,9 @@ export class TurnEngine implements TurnEngineContext {
         // Aftermath explodes on the fallen holder before it's removed.
         const blasted: DungeonEntity[] = [];
         this.applyAftermath(defeated, { felled: blasted });
+        // The Pit's faint song (`faint-song.ts`): 0 everywhere else, and
+        // then nothing is drawn.
+        rollFaintSong(defeated, this.faintSongChance, this);
 
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());

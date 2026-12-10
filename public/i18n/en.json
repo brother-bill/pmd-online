@@ -18169,7 +18169,8 @@
                 },
                 "perishSong": {
                     "applied": "{{name}} heard the Perish Song!",
-                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!",
+                    "faint-song": "{{name}} sang Perish Song as it fainted!"
                 },
                 "torment": {
                     "applied": "{{name}} was tormented!",

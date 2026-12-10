@@ -1113,6 +1113,7 @@
         "dungeon.log.status.paused.expired": ["ae6ff64bad9988f4","ae6ff64bad9988f4"],
         "dungeon.log.status.perishSong.applied": ["9880888506ef395c","9880888506ef395c"],
         "dungeon.log.status.perishSong.countdown": ["404f2152e8dc4752","404f2152e8dc4752"],
+        "dungeon.log.status.perishSong.faint-song": ["a37785d8a6310444","a37785d8a6310444"],
         "dungeon.log.status.petrified.applied": ["d36920debaa230db","d36920debaa230db"],
         "dungeon.log.status.petrified.blocked": ["1f92e138ce6efd88","1f92e138ce6efd88"],
         "dungeon.log.status.petrified.expired": ["f4a391de05d4ba55","f4a391de05d4ba55"],

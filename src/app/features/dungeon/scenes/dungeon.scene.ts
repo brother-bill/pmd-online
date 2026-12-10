@@ -3952,6 +3952,9 @@ export class DungeonScene extends BaseScene {
             this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
                 : async recruit => this.offerWildRecruit(recruit);
+        // The Pit of 104 Trials only: a fainting wild very rarely sings
+        // Perish Song (owner 2026-12-10, `faint-song.ts`).
+        this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];

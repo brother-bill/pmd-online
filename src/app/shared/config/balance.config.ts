@@ -4322,6 +4322,16 @@ export const BALANCE = {
      */
     pitFloorTurnLimit: 500,
     /**
+     * The Pit's faint song (owner 2026-12-10, epic #84: "perish song
+     * happening at very low percents in the 104 trial pit would be fine"):
+     * the chance a wild Pokémon sings Perish Song as it faints in the Pit
+     * of 104 Trials, and nowhere else (`faint-song.ts`). One draw per wild
+     * faint; when it lands, every foe of the singer on the floor hears it
+     * (Protect and Soundproof still hold), with no accuracy roll on top, so
+     * this number is the whole rarity. Bosses and decoys never sing.
+     */
+    pitFaintPerishSongChance: 0.01,
+    /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
      * retuned threshold can't drift away from the line that announces it.
