@@ -1741,7 +1741,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const participants = body.participants
                 ? [...body.participants]
                 : defeatRoster(next, body.enemyId, body.byPeerId);
-            return {
+            const defeated: FloorSimState = {
                 ...next,
                 defeatedEnemies: [...next.defeatedEnemies, body.enemyId],
                 enemies,
@@ -1756,6 +1756,13 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     [body.enemyId]: body.regularOnly === true ? 0 : MIXED_DAMAGE,
                 },
             };
+            // A fallen sniper threatens nobody: its entry goes with it.
+            if (defeated.rangedThreats?.[body.enemyId] !== undefined) {
+                const { [body.enemyId]: _gone, ...rest } = defeated.rangedThreats;
+                if (Object.keys(rest).length > 0) defeated.rangedThreats = rest;
+                else delete defeated.rangedThreats;
+            }
+            return defeated;
         }
         case 'missionCompleted': {
             if (!(state.missionIds ?? []).includes(body.missionId)) return next;

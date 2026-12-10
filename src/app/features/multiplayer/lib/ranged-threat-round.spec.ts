@@ -99,7 +99,7 @@ describe('an enemy sniping from beyond the danger radius acts once per round', (
             // The ally has spent this round; a second action waits for it.
             expect(floor.act(ALLY, { kind: 'wait' })).toEqual([]);
 
-            const snipedEvents = floor.act(SNIPED, { kind: 'useItem', itemKey: 'oran_berry' });
+            const snipedEvents = floor.act(SNIPED, { kind: 'attack', direction: 'right', moveName: 'Swift' });
             expect(snipedEvents.map(e => e.body.kind)).toContain('roundAdvanced');
             expect(floor.enemyTurns).toBe(before + 1);
         }
@@ -150,6 +150,7 @@ describe('an enemy sniping from beyond the danger radius acts once per round', (
             body: { kind: 'enemyDefeated', enemyId: SNIPER, byPeerId: ALLY, participants: [ALLY] },
         });
         expect(peersInDanger(floor.state).size).toBe(0);
+        expect(floor.state.rangedThreats).toBeUndefined();
     });
 
     it('never stands for a player who left the board (downed or on the stairs)', () => {
