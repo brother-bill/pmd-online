@@ -234,6 +234,16 @@ describe('checkbox keyboard operability', () => {
                             setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
                             chatUi: signal('show').asReadonly(),
                             setChatUi: () => undefined,
+                            // Every other setting the dialog reads, at the service's defaults.
+                            resetScale: () => undefined,
+                            chatLayout: signal(undefined).asReadonly(),
+                            resetChatLayout: () => undefined,
+                            onScreenControls: signal('auto').asReadonly(),
+                            setOnScreenControls: () => undefined,
+                            touchFaceLayout: signal('nintendo').asReadonly(),
+                            setTouchFaceLayout: () => undefined,
+                            warnFriendlyFire: signal(true).asReadonly(),
+                            setWarnFriendlyFire: () => undefined,
                         },
                     },
                     {
