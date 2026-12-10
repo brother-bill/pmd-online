@@ -531,15 +531,23 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 6,
+            "count": 7,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/region-names.ts": {
+            "count": 10,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/regional-springs.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 34,
+            "count": 26,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
@@ -571,11 +579,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 144,
+            "count": 145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1338,
+            "count": 1342,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
