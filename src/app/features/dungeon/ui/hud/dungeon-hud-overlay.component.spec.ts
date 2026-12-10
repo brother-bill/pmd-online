@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -408,6 +408,73 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         skip.disabled = true;
         f6();
         expect(document.activeElement).toBe(map);
+    });
+
+    /**
+     * Tab into the HUD (owner 2026-12-09: "I can't tab through the HUD
+     * UI"). jsdom has no focus modality, so the overlay's seam stands in for
+     * the browser's `:focus-visible`.
+     */
+    function keyboardFocus(view: ReturnType<typeof setup>, keyboard = true) {
+        vi.spyOn(view.overlay as unknown as { focusIsKeyboard: (el: HTMLElement) => boolean }, 'focusIsKeyboard').mockReturnValue(keyboard);
+    }
+
+    it('keyboard focus arriving in a group enters the mode there, and Tab out of every group leaves it', () => {
+        const view = setup();
+        keyboardFocus(view);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'the walker lets go of the arrows').toBe(true);
+        expect(view.overlay.activeFocusGroup()).toBe('moves');
+        view.map.focus();
+        expect(view.overlay.activeFocusGroup()).toBe('toolbar');
+        view.game.focus();
+        expect(view.store.hudFocusActive()).toBe(false);
+    });
+
+    it('pointer focus, the log, an open menu or a dialog do not enter it', () => {
+        const view = setup();
+        keyboardFocus(view, false);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'a pointer press').toBe(false);
+        view.game.focus();
+
+        keyboardFocus(view);
+        const chat = document.createElement('section');
+        chat.dataset['hudGroup'] = 'log';
+        const fold = document.createElement('button');
+        chat.append(fold);
+        document.body.append(chat);
+        fold.focus();
+        expect(view.store.hudFocusActive(), 'the chat holds the keys itself').toBe(false);
+        view.game.focus();
+
+        view.store.setGroundMenuOpen(true);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'the ground menu is up').toBe(false);
+    });
+
+    it('a press on the game ends a Tab-entered mode and lets go of the control', () => {
+        const view = setup();
+        keyboardFocus(view);
+        view.card.focus();
+        expect(view.store.hudFocusActive()).toBe(true);
+        // A press on the HUD itself is not on the game.
+        view.card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        expect(view.store.hudFocusActive()).toBe(true);
+        view.game.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).not.toBe(view.card);
+    });
+
+    it('focus going nowhere in the mode hands the game back once the dispatch is over', async () => {
+        const view = setup();
+        keyboardFocus(view);
+        vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+        view.card.focus();
+        view.card.blur();
+        expect(view.store.hudFocusActive(), 'not inside the dispatch').toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        expect(view.store.hudFocusActive()).toBe(false);
     });
 
     it('a toolbar press hands focus back first, so a skip warning closes onto the game, not Skip', () => {
