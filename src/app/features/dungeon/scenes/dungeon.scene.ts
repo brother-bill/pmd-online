@@ -6048,6 +6048,17 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Linking any two moves (owner 2026-12-10): a join can reorder, so
+        // the quick-attack binding follows slot 1 as after a Reorder step.
+        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) => {
+            const leaderId = this.playerAdapter?.id;
+            const landed = this.turnEngine?.linkMoves(first, second, memberId ?? leaderId) ?? null;
+            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
+            if (this.playerAdapter && this.player) {
+                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            }
+        });
+
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
         // plain-object scene that carries only what the settlement reads.

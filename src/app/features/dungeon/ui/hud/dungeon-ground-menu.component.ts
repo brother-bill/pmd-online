@@ -59,7 +59,7 @@ import type {
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
 import { megaEligibility } from '../../../../shared/lib/pokemon-data';
-import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../lib/progression';
+import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -157,8 +157,17 @@ type MenuState =
      * (`ally-move-switch.ts`, owner 2026-12-03). Choosing a row flips it.
      */
     | 'ally-moves'
-    /** One row per GAP between move slots: chain it, or break it (doc 30 §1.6). */
+    /**
+     * One row per MOVE (doc 30 §1.6, reworked 2026-12-10): a move linked to
+     * the one under it breaks that link; any other move opens
+     * `link-partner` to pick what it links with.
+     */
     | 'link-moves'
+    /**
+     * Link a picked move with ANY other move: the picked one fires first,
+     * and a partner that is not its neighbor moves under it (`joinMoves`).
+     */
+    | 'link-partner'
     /**
      * The leader's moves with up / down controls (owner, 2026-12-04): pick a
      * move up, move it, put it down (`MoveReorderListComponent`). A chain
@@ -738,7 +747,19 @@ export class DungeonGroundMenuComponent {
             return describeMove(slot.name);
         }
         if (state === 'link-moves') {
+            const row = this.linkRows()[idx];
+            if (row?.linked) {
+                return this.t('story.moves.link.info-break', {
+                    first: row.name,
+                    second: this.arrangedSlots()[idx + 1]?.name ?? '',
+                });
+            }
             return this.linkHint();
+        }
+        if (state === 'link-partner') {
+            const row = this.partnerRows()[idx];
+            if (!row?.plan) return row?.info ?? '';
+            return `${row.info} ${this.linkCostLine()}`.trim();
         }
         if (state === 'reorder-moves') {
             return this.t('story.moves.reorder.hint');
@@ -1010,14 +1031,23 @@ export class DungeonGroundMenuComponent {
             case 'moves':
                 return this.moveRows();
             case 'link-moves':
-                return this.linkGaps().map((gap, i) => {
-                    const refused = !gap.linked && (!gap.canLink || gap.needsBox);
-                    return groundRow(gap.label, () => this.toggleLink(i), {
-                        fact: gap.state,
-                        refused,
-                        ariaLabel: gap.aria,
-                    });
-                });
+                return this.linkRows().map(row =>
+                    groundRow(row.name, () => this.chooseLinkRow(row.index), {
+                        mark: row.mark,
+                        fact: row.fact,
+                        refused: row.refused,
+                        ariaLabel: row.aria,
+                    }),
+                );
+            case 'link-partner':
+                return this.partnerRows().map(row =>
+                    groundRow(row.name, () => this.choosePartner(row.index), {
+                        mark: row.mark,
+                        fact: row.fact,
+                        refused: !row.plan && row.index !== this.linkFrom(),
+                        ariaLabel: row.aria,
+                    }),
+                );
             case 'item-action':
                 return this.itemActions().map(action =>
                     groundRow(this.t(ITEM_ACTION_KEYS[action]), () => this.selectItemAction(action)),
@@ -1150,6 +1180,10 @@ export class DungeonGroundMenuComponent {
             case 'ally-moves': return this.t('story.party.moves.title');
             case 'moves': return this.t('dungeon.hud.menu.moves');
             case 'link-moves': return this.t('story.moves.link.title');
+            case 'link-partner':
+                return this.t('story.moves.link.partner.title', {
+                    move: this.arrangedSlots()[this.linkFrom()]?.name ?? '',
+                });
             case 'reorder-moves': return this.t('story.moves.reorder.title');
             case 'item-action': return this.getItemName(this.pendingItemKey());
             case 'quick-slot': return this.t('dungeon.hud.menu.quick_title', { item: this.getItemName(this.pendingItemKey()) });
@@ -1860,55 +1894,159 @@ export class DungeonGroundMenuComponent {
      */
     protected readonly linkHint = computed(() => {
         const what = this.t('story.moves.link.hint');
-        if (!linkBoxRequiredAt('dungeon')) return what;
-        return `${what} ${this.t('story.moves.link.cost', {
-            item: this.linkBoxName,
-            count: this.linkBoxes(),
-        })}`;
+        const cost = this.linkCostLine();
+        return cost ? `${what} ${cost}` : what;
     });
 
     /**
-     * One row per GAP between move slots. `canLink` is the same predicate
-     * the engine re-checks (`canLinkAt`), so a gap the cap refuses is greyed
-     * here for the reason it would be refused there — and greyed with
-     * `aria-disabled`, never the disabled attribute, so a screen reader
-     * still reads the row and the info line still says why (doc 29 §3.2).
-     *
-     * `needsBox` is the second refusal and reads the same way: a gap you
-     * cannot afford says so in WORDS in its own state column and in its
-     * aria-label, never by dimming alone (WCAG 1.4.1). Rows that would BREAK
-     * a chain never ask — unlinking is free — which is why the page itself
-     * stays reachable with an empty bag.
+     * What a new link costs and how many the bag can pay for, or '' when
+     * `BALANCE.linkBoxRequiredInDungeon` is off.
      */
-    protected readonly linkGaps = computed(() => {
+    private linkCostLine(): string {
+        if (!linkBoxRequiredAt('dungeon')) return '';
+        return this.t('story.moves.link.cost', { item: this.linkBoxName, count: this.linkBoxes() });
+    }
+
+    /** The arranged member's move names and link flags, off the entity sync. */
+    private readonly arrangedMoveset = computed(() => {
         const slots = this.arrangedSlots();
-        const moves = slots.map(slot => slot.name);
-        const links = slots.slice(0, -1).map(slot => slot.linkedToNext === true);
-        const unaffordable = linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0;
-        return links.map((linked, index) => {
-            const needsBox = !linked && unaffordable;
+        return {
+            moves: slots.map(slot => slot.name),
+            links: slots.slice(0, -1).map(slot => slot.linkedToNext === true),
+        };
+    });
+
+    /** No Link Box to spend, where a link costs one. */
+    private readonly linkUnaffordable = computed(
+        () => linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0,
+    );
+
+    /**
+     * The Link Moves page: one row per MOVE, in slot order, with the chain
+     * bracket (owner 2026-12-10; it was one row per GAP, which only ever
+     * offered neighbors, Discord feedback 2026-12-04).
+     *
+     * - A move linked to the one under it reads "Linked", and choosing it
+     *   breaks that link (free, so never refused).
+     * - Any other move reads "Link…" and opens the partner page, where ANY
+     *   other move can be picked.
+     * - It is refused, in words and in its aria-label (doc 29 §3.2, WCAG
+     *   1.4.1), when no partner could fit under the cap ("Chain full") or
+     *   when the bag holds no Link Box ("Needs a Link Box"). A refused row
+     *   stays focusable and answers its press with the reason.
+     */
+    protected readonly linkRows = computed(() => {
+        const slots = this.arrangedSlots();
+        const { moves, links } = this.arrangedMoveset();
+        return slots.map((slot, index) => {
+            const linked = links[index] === true;
+            const mark = this.linkGlyph(index, slots) || undefined;
+            const name = slot.name;
+            if (linked) {
+                return {
+                    index, name, mark, linked, refused: false,
+                    fact: this.t('story.moves.link.linked'),
+                    aria: this.t('story.moves.link.aria.break', { first: name, second: moves[index + 1] }),
+                    refusal: null as 'full' | 'no-box' | null,
+                };
+            }
+            const full = !moves.some((_, other) => joinRefusal(moves, links, index, other) === null);
+            const refusal = full ? 'full' : this.linkUnaffordable() ? 'no-box' : null;
+            const inChain = mark ? `, ${this.t('story.moves.link.aria.in-chain')}` : '';
             return {
-                index,
-                linked,
-                canLink: canLinkAt(moves, links, index),
-                needsBox,
-                label: `${moves[index]} + ${moves[index + 1]}`,
-                state: this.t(
-                    linked
-                        ? 'story.moves.link.linked'
-                        : needsBox
-                          ? 'story.moves.link.needs-box'
-                          : 'story.moves.link.unlinked',
-                    { item: this.linkBoxName },
-                ),
+                index, name, mark, linked, refused: refusal !== null, refusal,
+                fact: refusal === 'full'
+                    ? this.t('story.moves.link.full')
+                    : refusal === 'no-box'
+                      ? this.t('story.moves.link.needs-box', { item: this.linkBoxName })
+                      : this.t('story.moves.link.pick'),
+                aria: refusal === 'full'
+                    ? this.t('story.moves.link.aria.full', { move: name, max: BALANCE.maxLinkedMoves })
+                    : refusal === 'no-box'
+                      ? `${this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName })}${inChain}`
+                      : `${this.t('story.moves.link.aria.pick', { move: name })}${inChain}`,
+            };
+        });
+    });
+
+    /** The move the partner page links FROM (a slot of the arranged member). */
+    protected readonly linkFrom = signal(0);
+
+    /**
+     * The partner page: every move again, each saying what picking it does.
+     * A legal partner carries its `plan` (`joinMoves`, the same function the
+     * engine runs), so the row can say "To slot 2" before anything moves and
+     * the info line can say where it goes and why. The picked move itself
+     * reads "Picked" and choosing it goes back; a move already in its chain,
+     * one the cap refuses and any move without a Link Box are refused with
+     * the reason, in words.
+     */
+    protected readonly partnerRows = computed(() => {
+        const slots = this.arrangedSlots();
+        const { moves, links } = this.arrangedMoveset();
+        const from = this.linkFrom();
+        const first = moves[from] ?? '';
+        return slots.map((slot, index) => {
+            const name = slot.name;
+            const mark = this.linkGlyph(index, slots) || undefined;
+            const refusal = joinRefusal(moves, links, from, index);
+            const base = { index, name, mark, refusal };
+            if (refusal === 'same') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.picked'),
+                    aria: this.t('story.moves.link.partner.aria.picked', { move: name }),
+                    info: this.t('story.moves.link.partner.info-picked'),
+                };
+            }
+            if (refusal === 'same-chain' || refusal === 'out-of-range') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.in-chain'),
+                    aria: this.t('story.moves.link.partner.aria.in-chain', { move: name }),
+                    info: this.t('story.moves.link.same-chain', { first, second: name }),
+                };
+            }
+            if (refusal === 'too-long') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.too-long'),
+                    aria: this.t('story.moves.link.partner.aria.too-long', { move: name, max: BALANCE.maxLinkedMoves }),
+                    info: this.t('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves }),
+                };
+            }
+            const plan = joinMoves(moves, links, undefined, from, index);
+            const slotNo = (plan?.to ?? index) + 1;
+            // A partner inside a chain brings the chain from its head, so
+            // the line names the head rather than saying "right under".
+            const head = moves[chainBlockAt(moves, links, index).start] ?? name;
+            const params = { first, second: name, slot: slotNo, item: this.linkBoxName, head };
+            const info = this.t(
+                head !== name
+                    ? 'story.moves.link.partner.info-chain'
+                    : plan?.reordered
+                      ? 'story.moves.link.partner.info-move'
+                      : 'story.moves.link.partner.info-next',
+                params,
+            );
+            if (this.linkUnaffordable()) {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.needs-box', { item: this.linkBoxName }),
+                    aria: this.t('story.moves.link.partner.aria.needs-box', params),
+                    info: `${info} ${this.t('story.moves.link.no-box', { item: this.linkBoxName })}`,
+                };
+            }
+            return {
+                ...base, plan,
+                fact: plan?.reordered
+                    ? this.t('story.moves.link.partner.to-slot', { slot: slotNo })
+                    : this.t('story.moves.link.partner.next'),
                 aria: this.t(
-                    linked
-                        ? 'story.moves.link.aria.break'
-                        : needsBox
-                          ? 'story.moves.link.aria.needs-box'
-                          : 'story.moves.link.aria.chain',
-                    { first: moves[index], second: moves[index + 1], item: this.linkBoxName },
+                    plan?.reordered ? 'story.moves.link.partner.aria.move' : 'story.moves.link.partner.aria.next',
+                    params,
                 ),
+                info,
             };
         });
     });
@@ -1965,34 +2103,84 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * Ask the engine to flip a gap. It re-validates and owns the flags, so
-     * the page stays open and re-renders off the next entity sync —
-     * arranging links is not a turn, and a player linking three moves should
-     * not have to re-open the menu twice to do it.
-     *
-     * Both refusals are announced as KEYS: the log resolves them at render, so
-     * "you need a Link Box" re-translates with a language switch like every
-     * other line in the scrollback (doc 30 §1.7). The engine re-checks the bag
-     * before it spends anything, so this is the fast answer and not the
-     * authority.
+     * A row of the Link Moves page was chosen. A linked row breaks its link
+     * (free: the engine flips the gap, `TurnEngine.toggleMoveLink`); a
+     * refused one says why in the log, as a KEY the log re-translates (doc
+     * 30 §1.7); any other opens the partner page with the cursor on the
+     * move right under the chain, so two presses link a move with its
+     * neighbor, as the per-gap page did in one.
      */
-    protected toggleLink(index: number): void {
-        const gap = this.linkGaps()[index];
-        if (!gap) return;
-        if (!gap.linked && !gap.canLink) {
-            this.store.addMessage('story.moves.link.too-long', {
-                max: BALANCE.maxLinkedMoves,
-            });
+    protected chooseLinkRow(index: number): void {
+        const row = this.linkRows()[index];
+        if (!row) return;
+        if (row.linked) {
+            EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index, ...this.arrangedMember() });
+            this.playSound('menuConfirm');
+            return;
+        }
+        if (row.refusal === 'full') {
+            this.store.addMessage('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves });
             this.playSound('menuCancel');
             return;
         }
-        if (gap.needsBox) {
+        if (row.refusal === 'no-box') {
             this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
             this.playSound('menuCancel');
             return;
         }
-        EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index, ...this.arrangedMember() });
+        this.linkFrom.set(index);
+        this.pushMenu('link-partner');
+        const { moves, links } = this.arrangedMoveset();
+        const under = chainBlockAt(moves, links, index).end + 1;
+        const legal = this.partnerRows().filter(partner => partner.plan);
+        const start = legal.find(partner => partner.index === under) ?? legal[0];
+        this.selectedIndex.set(start?.index ?? index);
+    }
+
+    /**
+     * A partner was chosen. The engine joins the two (`TurnEngine.linkMoves`:
+     * the partner's chain moves under the picked move's, the gap links, a
+     * Link Box is spent) and re-validates everything; this page has already
+     * said what it would do, and now says what it did, then goes back to the
+     * Link Moves page with the cursor on the partner, which is the chain's
+     * foot: the row to choose to make the chain longer still.
+     */
+    protected choosePartner(index: number): void {
+        const from = this.linkFrom();
+        const row = this.partnerRows()[index];
+        if (!row) return;
+        if (index === from) {
+            this.goBack();
+            return;
+        }
+        if (!row.plan) {
+            const first = this.arrangedSlots()[from]?.name ?? '';
+            if (row.refusal === 'too-long') {
+                this.store.addMessage('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves });
+            } else if (row.refusal) {
+                this.store.addMessage('story.moves.link.same-chain', { first, second: row.name });
+            } else {
+                this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
+            }
+            this.playSound('menuCancel');
+            return;
+        }
+        const plan = row.plan;
+        const first = this.arrangedSlots()[from]?.name ?? '';
+        EventBus.emit(AppEvents.LINK_MOVES, { first: from, second: index, ...this.arrangedMember() });
+        this.announcer.announce(
+            plan.reordered
+                ? this.t('story.moves.link.done-moved', { first, second: row.name, slot: plan.to + 1 })
+                : this.t('story.moves.link.done', { first, second: row.name }),
+        );
         this.playSound('menuConfirm');
+        const previous = this.returnStack.pop();
+        if (!previous) {
+            this.closeMenu();
+            return;
+        }
+        this.menuState.set(previous.state);
+        this.selectedIndex.set(plan.to);
     }
 
     // ─── Reordering moves (owner, 2026-12-04) ───

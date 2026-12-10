@@ -17,17 +17,22 @@ import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { HudAnnouncerService } from './hud-announcer.service';
 
 /**
- * The Link Moves page, and what a link COSTS (owner, 2026-09-22): "shouldn't
- * it need a Link Box or some one-time-use item to link moves together? Right
- * now it seems like it's just an option to do in the dungeon if available."
+ * The Link Moves page (doc 30 §1.6), reworked 2026-12-10 after Discord
+ * feedback ("you can only link neighboring moves, so if u got a move u wanna
+ * link on slot 1 and 4 youre cooked?").
  *
- * The page is gated per GAP rather than at the door, and this file is where
- * that decision is pinned: with an empty bag the page still opens (breaking a
- * chain is free and must stay reachable), a gap that would CHAIN is refused
- * with `aria-disabled` and a reason in WORDS — never dimming alone (WCAG
- * 1.4.1) — and a gap that would BREAK one is untouched. The engine owns the
+ * The page is one row per MOVE now. A move linked to the one under it
+ * breaks that link (free); any other move opens a second page, "Link X
+ * with…", where ANY other move can be picked, and a partner that is not a
+ * neighbor is moved under the first one by the engine (`joinMoves`). Each
+ * row says what choosing it does, in words, before anything moves.
+ *
+ * What a link COSTS is pinned here too (owner, 2026-09-22): a refused row
+ * keeps `aria-disabled` and a reason in WORDS — never dimming alone (WCAG
+ * 1.4.1) — and breaking a chain is never refused. The engine owns the
  * spend; nothing here takes an item out of the bag.
  */
 
@@ -51,6 +56,8 @@ function leader(moves: string[], links: boolean[]) {
         },
     } as never;
 }
+
+const FOUR = ['Ember', 'Scratch', 'Growl', 'Smokescreen'];
 
 function render(moves: string[], links: boolean[], linkBoxes: number) {
     const pad = new Subject<{ type: string; action: string }>();
@@ -87,106 +94,209 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
+    const announce = vi.spyOn(TestBed.inject(HudAnnouncerService), 'announce');
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
     fixture.detectChanges();
     const host = () => fixture.nativeElement as HTMLElement;
+    const settle = () => {
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+    };
     function click(label: string) {
         const button = [...host().querySelectorAll('button')].find(b =>
             b.textContent?.trim().startsWith(label),
         );
         expect(button, label).toBeDefined();
         button!.click();
-        fixture.detectChanges();
+        settle();
     }
+    function key(name: string) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+        settle();
+    }
+    function press(action: string) {
+        pad.next({ type: 'down', action });
+        settle();
+    }
+    const rows = () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')];
     // Tab opens the ground menu; Moves, then the Link moves row.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
+    key('Escape');
     click('dungeon.hud.menu.moves');
     return {
         fixture,
         addMessage,
+        announce,
         click,
+        key,
+        press,
         openLinkPage: () => click('story.moves.link.open'),
-        /** One row per gap, in order. */
-        gapRows: () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')],
+        rows,
+        /** Each row's label, without its bracket or fact. */
+        names: () => rows().map(row => {
+            const name = row.querySelector('.item-name')?.cloneNode(true) as HTMLElement | undefined;
+            name?.querySelector('.link-mark')?.remove();
+            return name?.textContent?.trim();
+        }),
+        marks: () => rows().map(row => row.querySelector('.link-mark')?.textContent?.trim() ?? ''),
+        /** The row the cursor is on: the one the list marks active. */
+        cursor: () => rows().findIndex(row => row.classList.contains('active')),
+        title: () => host().querySelector('.menu-title')?.textContent?.trim() ?? '',
         info: () => host().querySelector('.menu-info')?.textContent?.trim() ?? '',
-        hasRow: (label: string) =>
-            [...host().querySelectorAll('button')].some(b =>
-                b.textContent?.trim().startsWith(label),
-            ),
     };
 }
 
-describe('the Link Moves page needs a Link Box to CHAIN', () => {
-    let emitted: { index: number }[];
+describe('the Link Moves page lists the MOVES, any two of which can link', () => {
+    let emitted: { event: string; payload: unknown }[];
 
     beforeEach(() => {
         emitted = [];
         vi.spyOn(EventBus, 'emit').mockImplementation(((event: string, payload: unknown) => {
-            if (event === AppEvents.TOGGLE_MOVE_LINK) emitted.push(payload as { index: number });
+            if (event === AppEvents.TOGGLE_MOVE_LINK || event === AppEvents.LINK_MOVES) {
+                emitted.push({ event, payload });
+            }
             return true;
         }) as never);
     });
 
     afterEach(() => vi.restoreAllMocks());
 
-    it('chains a gap when the bag holds a box, and asks the engine to spend it', () => {
-        const view = render(['Ember', 'Scratch'], [false], 1);
+    it('is one row per move, with the chain bracket and what choosing each does', () => {
+        const view = render(FOUR, [true, false, false], 1);
         view.openLinkPage();
-        const [gap] = view.gapRows();
-        expect(gap.textContent).toContain('story.moves.link.unlinked');
-        expect(gap.getAttribute('aria-disabled')).not.toBe('true');
-
-        gap.click();
-        view.fixture.detectChanges();
-        expect(emitted).toEqual([{ index: 0 }]);
+        expect(view.title()).toBe('story.moves.link.title');
+        expect(view.names()).toEqual(FOUR);
+        expect(view.marks()).toEqual(['┌', '└', '', '']);
+        const [ember, scratch, growl] = view.rows();
+        expect(ember.textContent).toContain('story.moves.link.linked');
+        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.break');
+        expect(scratch.textContent).toContain('story.moves.link.pick');
+        // The bracket in words, beside what the row does.
+        expect(scratch.getAttribute('aria-label')).toBe(
+            'story.moves.link.aria.pick, story.moves.link.aria.in-chain',
+        );
+        expect(growl.getAttribute('aria-label')).toBe('story.moves.link.aria.pick');
+        expect(view.info()).toContain('story.moves.link.info-break');
     });
 
-    it('refuses the gap with an empty bag, in words and in the log', () => {
-        const view = render(['Ember', 'Scratch'], [false], 0);
+    it('links slot 1 with slot 4: pick Ember, then Smokescreen, which moves to slot 2', () => {
+        const view = render(FOUR, [false, false, false], 1);
         view.openLinkPage();
-        const [gap] = view.gapRows();
-        // The reason is TEXT in the state column and in the aria-label (which
-        // replaces the row's content for a screen reader), never the dimming.
-        expect(gap.textContent).toContain('story.moves.link.needs-box');
-        expect(gap.getAttribute('aria-label')).toBe('story.moves.link.aria.needs-box');
-        expect(gap.getAttribute('aria-disabled')).toBe('true');
+        view.click('Ember');
+        expect(view.title()).toBe('story.moves.link.partner.title');
+        // Every move is offered, and each says what picking it does.
+        expect(view.names()).toEqual(FOUR);
+        const facts = view.rows().map(row => row.querySelector('.item-count')?.textContent?.trim());
+        expect(facts).toEqual([
+            'story.moves.link.partner.picked',
+            'story.moves.link.partner.next',
+            'story.moves.link.partner.to-slot',
+            'story.moves.link.partner.to-slot',
+        ]);
+        const smokescreen = view.rows()[3];
+        expect(smokescreen.getAttribute('aria-label')).toBe('story.moves.link.partner.aria.move');
+        expect(smokescreen.getAttribute('aria-disabled')).not.toBe('true');
 
-        gap.click();
+        smokescreen.click();
         view.fixture.detectChanges();
-        expect(emitted).toEqual([]);
-        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', {
-            item: 'Link Box',
-        });
+        expect(emitted).toEqual([{ event: AppEvents.LINK_MOVES, payload: { first: 0, second: 3 } }]);
+        // It says what it did, and is back on the Link Moves page.
+        expect(view.announce).toHaveBeenCalledWith('story.moves.link.done-moved');
+        expect(view.title()).toBe('story.moves.link.title');
     });
 
-    it('still opens the page with an empty bag, and breaks a chain for free', () => {
-        const view = render(['Ember', 'Scratch'], [true], 0);
-        expect(view.hasRow('story.moves.link.open')).toBe(true);
+    it('says where a far partner goes before anything moves', () => {
+        const view = render(FOUR, [false, false, false], 2);
         view.openLinkPage();
-        const [gap] = view.gapRows();
-        expect(gap.textContent).toContain('story.moves.link.linked');
-        expect(gap.getAttribute('aria-disabled')).not.toBe('true');
+        view.click('Ember');
+        view.key('ArrowDown');
+        view.key('ArrowDown');
+        expect(view.cursor()).toBe(3);
+        expect(view.info()).toBe('story.moves.link.partner.info-move story.moves.link.cost');
+    });
 
-        gap.click();
+    it('breaks a chain for free, from the move linked into the next, with an empty bag', () => {
+        const view = render(FOUR, [false, true, false], 0);
+        view.openLinkPage();
+        const scratch = view.rows()[1];
+        expect(scratch.getAttribute('aria-disabled')).not.toBe('true');
+        scratch.click();
         view.fixture.detectChanges();
-        expect(emitted).toEqual([{ index: 0 }]);
+        expect(emitted).toEqual([{ event: AppEvents.TOGGLE_MOVE_LINK, payload: { index: 1 } }]);
         expect(view.addMessage).not.toHaveBeenCalled();
     });
 
-    it('refuses a gap over the chain cap for its own reason, box or no box', () => {
-        // Three already chained: the fourth link is the cap's refusal, and it
-        // must not be reported as a missing item.
-        const view = render(['Ember', 'Scratch', 'Growl', 'Smokescreen'], [true, true, false], 5);
+    it('refuses to start a link with an empty bag, in words and in the log', () => {
+        const view = render(FOUR, [false, false, false], 0);
         view.openLinkPage();
-        const last = view.gapRows()[2];
-        expect(last.getAttribute('aria-disabled')).toBe('true');
-        last.click();
+        const [ember] = view.rows();
+        // The reason is TEXT in the state column and in the aria-label (which
+        // replaces the row's content for a screen reader), never the dimming.
+        expect(ember.textContent).toContain('story.moves.link.needs-box');
+        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.pick-needs-box');
+        expect(ember.getAttribute('aria-disabled')).toBe('true');
+
+        ember.click();
+        view.fixture.detectChanges();
+        expect(emitted).toEqual([]);
+        expect(view.title()).toBe('story.moves.link.title');
+        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', { item: 'Link Box' });
+    });
+
+    it('links all FOUR moves: the cap is the whole moveset', () => {
+        expect(BALANCE.maxLinkedMoves).toBe(4);
+        // Three already chained: Growl, the foot, can still take Smokescreen.
+        const view = render(FOUR, [true, true, false], 1);
+        view.openLinkPage();
+        const growl = view.rows()[2];
+        expect(growl.getAttribute('aria-disabled')).not.toBe('true');
+        growl.click();
+        view.fixture.detectChanges();
+        expect(view.cursor()).toBe(3);
+        view.rows()[3].click();
+        view.fixture.detectChanges();
+        expect(emitted).toEqual([{ event: AppEvents.LINK_MOVES, payload: { first: 2, second: 3 } }]);
+        expect(view.announce).toHaveBeenCalledWith('story.moves.link.done');
+    });
+
+    it('refuses a move whose chain is already full, for the cap and not the bag', () => {
+        // Five moves never happen in play; a full four-chain plus one is the
+        // one way to reach the cap's refusal on this page.
+        const view = render([...FOUR, 'Tackle'], [true, true, true, false], 5);
+        view.openLinkPage();
+        const tackle = view.rows()[4];
+        expect(tackle.textContent).toContain('story.moves.link.full');
+        expect(tackle.getAttribute('aria-label')).toBe('story.moves.link.aria.full');
+        expect(tackle.getAttribute('aria-disabled')).toBe('true');
+        tackle.click();
         view.fixture.detectChanges();
         expect(emitted).toEqual([]);
         expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.too-long', {
             max: BALANCE.maxLinkedMoves,
         });
+    });
+
+    it('refuses a partner already in the chain, and backs out on the picked move', () => {
+        const view = render(FOUR, [true, false, false], 1);
+        view.openLinkPage();
+        // Scratch is the chain's foot (its row starts with the bracket).
+        view.rows()[1].click();
+        view.fixture.detectChanges();
+        const [ember, scratch] = view.rows();
+        expect(ember.textContent).toContain('story.moves.link.partner.in-chain');
+        expect(ember.getAttribute('aria-disabled')).toBe('true');
+        ember.click();
+        view.fixture.detectChanges();
+        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.same-chain', {
+            first: 'Scratch',
+            second: 'Ember',
+        });
+        // The picked move itself is the way back, as Back is.
+        expect(scratch.textContent).toContain('story.moves.link.partner.picked');
+        scratch.click();
+        view.fixture.detectChanges();
+        expect(view.title()).toBe('story.moves.link.title');
+        expect(emitted).toEqual([]);
     });
 
     it('prices the page in its info line, and drops the price when the flag is off', () => {
@@ -201,11 +311,72 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
             const free = render(['Ember', 'Scratch'], [false], 0);
             free.openLinkPage();
             expect(free.info()).not.toContain('story.moves.link.cost');
-            const [gap] = free.gapRows();
-            expect(gap.textContent).toContain('story.moves.link.unlinked');
-            expect(gap.getAttribute('aria-disabled')).not.toBe('true');
+            const [ember] = free.rows();
+            expect(ember.textContent).toContain('story.moves.link.pick');
+            expect(ember.getAttribute('aria-disabled')).not.toBe('true');
         } finally {
             flags.linkBoxRequiredInDungeon = original;
         }
+    });
+});
+
+/**
+ * The page walked, not clicked: the keyboard's arrows and Enter, and the
+ * pad's d-pad and A, with the cursor visible as the list's active row the
+ * whole way (the global ring is drawn on it: it holds DOM focus).
+ */
+describe('the Link Moves page walks by keyboard and by pad', () => {
+    let emitted: unknown[];
+
+    beforeEach(() => {
+        emitted = [];
+        vi.spyOn(EventBus, 'emit').mockImplementation(((event: string, payload: unknown) => {
+            if (event === AppEvents.LINK_MOVES || event === AppEvents.TOGGLE_MOVE_LINK) emitted.push(payload);
+            return true;
+        }) as never);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('keyboard: Enter on Ember, down to Growl, Enter links them; Escape backs out', () => {
+        const view = render(FOUR, [false, false, false], 3);
+        view.openLinkPage();
+        expect(view.cursor()).toBe(0);
+        view.key('Enter');
+        expect(view.title()).toBe('story.moves.link.partner.title');
+        // The cursor starts on the move right under Ember: Enter twice is
+        // "link with the next one".
+        expect(view.cursor()).toBe(1);
+        view.key('ArrowDown');
+        expect(view.cursor()).toBe(2);
+        view.key('Enter');
+        expect(emitted).toEqual([{ first: 0, second: 2 }]);
+        expect(view.title()).toBe('story.moves.link.title');
+        // Back on the list, the cursor on where Growl now sits (slot 2).
+        expect(view.cursor()).toBe(1);
+
+        view.key('Enter');
+        expect(view.title()).toBe('story.moves.link.partner.title');
+        view.key('Escape');
+        expect(view.title()).toBe('story.moves.link.title');
+        expect(emitted).toHaveLength(1);
+    });
+
+    it('pad: A, d-pad, A links; B backs out of the partner page', () => {
+        const view = render(FOUR, [false, false, false], 3);
+        view.openLinkPage();
+        view.press('dungeonGroundMenuDown');
+        expect(view.cursor()).toBe(1);
+        view.press('dungeonGroundMenuConfirm');
+        expect(view.title()).toBe('story.moves.link.partner.title');
+        expect(view.cursor()).toBe(2);
+        view.press('dungeonGroundMenuDown');
+        view.press('dungeonGroundMenuConfirm');
+        expect(emitted).toEqual([{ first: 1, second: 3 }]);
+
+        view.press('dungeonGroundMenuConfirm');
+        expect(view.title()).toBe('story.moves.link.partner.title');
+        view.press('dungeonGroundMenuBack');
+        expect(view.title()).toBe('story.moves.link.title');
     });
 });

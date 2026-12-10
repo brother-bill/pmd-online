@@ -628,7 +628,11 @@ describe('player wiki claims', () => {
     it('tells the player what a link costs', () => {
         const text = prose('party');
         expect(text).toContain('Link Box');
-        expect(text).toMatch(/three-move chain is two/);
+        expect(text).toMatch(/up to 4 moves/);
+        expect(text).toMatch(/4-move chain costs 3/);
+        // Any two moves link: the page brings them together (Discord feedback 2026-12-04).
+        expect(text).toMatch(/the second moves to sit right under the first/);
+        expect(text).not.toMatch(/neighboring moves/);
         expect(text).toMatch(/Breaking a link gives nothing back and costs nothing/);
     });
 
