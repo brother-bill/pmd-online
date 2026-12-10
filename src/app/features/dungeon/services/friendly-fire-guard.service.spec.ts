@@ -21,10 +21,11 @@ import { FRIENDLY_FIRE_SNOOZE_KEY, FriendlyFireGuardService } from './friendly-f
 const DAY = 24 * 60 * 60 * 1000;
 const T = Date.UTC(2026, 11, 10, 9, 11);
 
-function setup(answer: FriendlyFireWarningAnswer | undefined = { go: true, snooze: false }) {
+function setup(answer: FriendlyFireWarningAnswer = { go: true, snooze: false }) {
     TestBed.resetTestingModule();
     let runId = 'run-1';
-    let next = answer;
+    // undefined: the dialog closed with no answer.
+    let next: FriendlyFireWarningAnswer | undefined = answer;
     const open = vi.fn(
         (_component: unknown, _config: { data: FriendlyFireWarningData; role?: string; disableClose?: boolean }) => ({
             closed: of(next),
@@ -93,7 +94,8 @@ describe('FriendlyFireGuardService', () => {
     });
 
     it('a dialog closed with no answer is a No', async () => {
-        const { guard } = setup(undefined);
+        const { guard, answerNext } = setup();
+        answerNext(undefined);
         await expect(guard.confirm('Earthquake', 1)).resolves.toBe(false);
         expect(guard.shouldAsk(1)).toBe(true);
     });
