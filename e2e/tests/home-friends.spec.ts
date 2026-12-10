@@ -6,7 +6,7 @@ import {
     type PlayerCard,
 } from '@singularity/pmd-contracts';
 import { test, expect } from '../helpers/fixtures';
-import { openApp } from '../helpers/boot';
+import { openApp, playFromMenu } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -20,6 +20,14 @@ import EN from '../../public/i18n/en.json';
  * rather than passing. No real account, friendship or server readiness is
  * claimed: the coordinated release runs the same flow against a real
  * api-time with two real accounts.
+ *
+ * It starts in the square, where the request waiting puts the HUD dock's
+ * Friends button in the bottom-right corner, and reaches it the way a
+ * keyboard player does: real Tab presses from the game, the app's ring on
+ * it, Enter opening the Friends list (owner 2026-12-09: "Can't reach the
+ * friends button in the bottom right"). The rest of the HUD's tab order is
+ * `hud-keyboard-walk.spec.ts`; the order itself is written down in
+ * `docs/ui-accessibility.md`, "The HUD's tab order".
  *
  * COLD BOOT: an account session is read when the app boots (the cookie
  * session's restore, answered by the stub below, and the last-known-user
@@ -103,6 +111,29 @@ test('accept a friend, visit their friends-only home, remove them, and the door 
     }, [LAST_USER_HINT_KEY, ME.userId] as const);
     const { calls, authorization } = await stubServer(page);
     await openApp(page);
+    await playFromMenu(page);
+
+    // The dock's Friends button, by Tab alone from the game, with its ring.
+    const dockFriends = page.locator('[data-testid="hub-dock-friends"]');
+    await expect(dockFriends).toBeVisible();
+    let presses = 0;
+    while (!(await dockFriends.evaluate(el => el === document.activeElement)) && presses++ < 30) {
+        await page.keyboard.press('Tab');
+    }
+    await expect(dockFriends).toBeFocused();
+    expect(await dockFriends.evaluate(el => {
+        const style = getComputedStyle(el);
+        return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1;
+    }), 'the focused Friends button shows the ring').toBe(true);
+    // The square's arrival holds every town menu shut for a moment, the
+    // dock's Friends among them (`HubMenuComponent.canOpen`).
+    await page.waitForFunction(() => (window as any).__pmdTestApi.hubMenu().canOpen === true);
+    await page.keyboard.press('Enter');
+    const friendsList = page.getByRole('dialog', { name: EN.story.friends.menu.title });
+    await expect(friendsList).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(friendsList).toHaveCount(0);
+
     // page.evaluate callbacks cannot close over Node functions.
     await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.openVisitDialog());
     const dialog = page.getByRole('dialog', { name: EN.story.home.visit.title });

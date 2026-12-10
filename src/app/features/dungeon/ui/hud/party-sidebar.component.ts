@@ -46,7 +46,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
@@ -86,6 +86,8 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
     host: { '[class.compact]': 'cardsCollapsed()' },
     imports: [
         LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
         NgTemplateOutlet,
         RegisteredSealComponent,
         RankBadgeComponent,
@@ -308,7 +310,19 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <!-- No fold of its own since 2026-11-04: the party panel's
                      collapse control (the overlay's, on the panel's right
                      edge, and P) folds the whole panel, these rows with it. -->
-                <div id="dhud-team-cards" class="cards">
+                <!-- ONE tab stop for the whole column (owner 2026-12-09: a
+                     list is one stop, walked with the arrows): a vertical
+                     roving toolbar over each card's button and a peer's
+                     mute toggle. Up and Down step, Home and End go to the
+                     ends, and the arrow past an end is left to the HUD,
+                     whose pad step goes on to the panel's next control. -->
+                <div
+                    id="dhud-team-cards"
+                    class="cards"
+                    libRovingToolbar
+                    orientation="vertical"
+                    [wrap]="false"
+                    [attr.aria-label]="t('dungeon.hud.team.aria')">
                     @if (cardsCollapsed()) {
                     @for (ally of store.allyEntities(); track ally.id) {
                     <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
@@ -317,6 +331,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
                             (mousedown)="$event.preventDefault()"
@@ -345,6 +360,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="peerMenuId(peer.peerId)"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
                             (mousedown)="$event.preventDefault()"
@@ -378,6 +394,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
                             (mousedown)="$event.preventDefault()"
@@ -434,6 +451,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     libGameBtn
                     variant="ghost"
                     class="member-hit"
+                            libRovingToolbarItem
                     [attr.data-member-id]="peerMenuId(peer.peerId)"
                     [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
                     (mousedown)="$event.preventDefault()"
@@ -492,6 +510,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         libGameBtn
                         variant="ghost"
                         class="mute-btn"
+                        libRovingToolbarItem
                         (click)="chat.toggleMute(peer.name)"
                         [attr.aria-pressed]="chat.isMuted(peer.name)"
                         [attr.aria-label]="t('story.party.mute', { name: peer.name })">

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { DUNGEON_ASSETS, enterDungeon } from '../helpers/boot';
 import { takeTurn, waitForPointerReady } from '../helpers/dungeon-turn';
 import { nextFrame } from '../helpers/walk';
+import { openHubMenu } from '../helpers/hub-menu';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
@@ -21,10 +22,10 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * (`chat-widget.component.spec.ts`, "the HUD tab order";
  * `dungeon-hud-overlay.component.spec.ts`, HUD focus mode).
  *
- * The square's Friends button is not walked: it is drawn only for a
- * signed-in player with requests waiting, which here would be a cold boot
- * with an account stub. It is a plain dock button in the same row the mute
- * button and the chat stand in, and the dock's tab order is DOM order.
+ * The square's Friends button is not walked here: it is drawn only for a
+ * signed-in player with requests waiting, which is a cold boot with an
+ * account stub, so `home-friends.spec.ts` (already that boot) Tabs to it
+ * from the game and opens it with Enter.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -60,6 +61,7 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['dock.friends', '[data-testid="hub-dock-friends"]'],
     ['party.status', 'app-party-sidebar .status-btn'],
     ['party.member', 'app-dungeon-status-panel .member-hit'],
+    ['party.team', '#dhud-team-cards .member-hit, #dhud-team-cards .mute-btn'],
     ['party.collapse', '.side-collapse'],
     ['map', 'app-dungeon-minimap .map-button'],
     ['requests', 'app-dungeon-mission-tracker button'],
@@ -162,20 +164,28 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         await expect(page.locator('.chat-panel')).toHaveClass(/resting/);
         await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.chat-panel'))).toBe(false);
         await expect(page.locator('app-hub-menu .ground-menu')).toHaveCount(0);
+        // ...and the game has its keys again: its own Escape opens the menu.
+        await expect(await openHubMenu(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('app-hub-menu .ground-menu')).toHaveCount(0);
     });
 
     test('on a floor, Tab walks the HUD region by region, a toolbar is one stop, and the arrows stay with the HUD until Escape', async ({ game }) => {
         await game.skipWithoutAssets(DUNGEON_ASSETS);
         const page = game.page;
+        // A partner, so the team column (one stop for every card) is drawn.
+        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Piplup'));
         await enterDungeon(page, 'tiny-woods', { seed: TURN_PACING_RUN_SEED });
         await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
         await waitForPointerReady(page);
 
         const forward = await walk(page, 'Tab');
         expectSeen(forward);
-        // Top-left to top-right, the bottom bar left to right, then the log.
-        expectInOrder(forward, ['party.status', 'party.collapse', 'map', 'requests', 'toolbar', 'moves', 'items', 'menu', 'chat.fold', 'chat.log']);
-        for (const roving of ['toolbar', 'moves', 'items']) {
+        // The party panel (Status, the leader's card, the team column as
+        // one stop, its collapse tab), the minimap and the requests, the
+        // bottom bar left to right, then the log.
+        expectInOrder(forward, ['party.status', 'party.member', 'party.team', 'party.collapse', 'map', 'requests', 'toolbar', 'moves', 'items', 'menu', 'chat.fold', 'chat.log']);
+        for (const roving of ['party.team', 'toolbar', 'moves', 'items']) {
             expect(count(forward, roving), `${roving} is ONE tab stop with roving focus`).toBe(1);
         }
         await expect(page.locator('.chat-panel')).toHaveClass(/resting/);
