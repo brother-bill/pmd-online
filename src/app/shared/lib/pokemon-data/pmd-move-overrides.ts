@@ -442,6 +442,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
             'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
     },
 
+    // Pollen Puff (no PMD game; the main series since generation 7): the
+    // line stops at the first Pokémon on either side, a foe is hit and a
+    // teammate healed (Discord 2026-12-09, owner 2026-12-10;
+    // `move-rules/ally-heal.ts`).
+    pollenpuff: {
+        pmdDescription:
+            'Hits the first Pokémon in a line from range. A teammate it reaches is healed by half its max HP instead of hurt.',
+    },
+
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).

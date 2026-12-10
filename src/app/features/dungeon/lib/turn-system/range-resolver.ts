@@ -1,12 +1,11 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
-import { getPMDMove, hiddenPlaceOf, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, hiddenPlaceOf, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { isEnemy, isNeutralToAi } from './entity-queries';
 import { reachFor } from './movement-corners';
-import { ALLY_HEALING_STRIKES } from './move-support';
 
 const ROOM_FLOOD_CAP = 100;
 
@@ -228,9 +227,10 @@ export class RangeResolver {
                 }
             }
         }
-        // Pollen Puff (ALLY_HEALING_STRIKES) stops at the first Pokémon on
-        // either side: a foe is hit, a teammate is healed.
-        const eitherSide = ALLY_HEALING_STRIKES.has(moveName);
+        // A move that heals a teammate (Pollen Puff, `allyHeal`,
+        // move-rules/ally-heal.ts) stops at the first Pokémon on either
+        // side: a foe is hit, a teammate is healed.
+        const eitherSide = getMoveMechanics(moveName).allyHeal !== null;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (

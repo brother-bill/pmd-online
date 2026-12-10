@@ -226,6 +226,8 @@ export interface MoveMechanicFields {
     readonly guard: MoveGuard | null;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
     readonly swapsBehind: boolean;
+    /** `ally-heal.ts`: the share of max HP a teammate it reaches is healed instead of hit, `null` for none. */
+    readonly allyHeal: number | null;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */

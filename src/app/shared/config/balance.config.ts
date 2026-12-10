@@ -3298,8 +3298,8 @@ export const BALANCE = {
     weatherHealShare: { clear: 0.5, sunny: 0.75, other: 0.25 },
     /**
      * Pollen Puff on a teammate heals this share of the teammate's max HP
-     * instead of hurting it: the main series' half (move-support.ts,
-     * ALLY_HEALING_STRIKES).
+     * instead of hurting it: the main series' half
+     * (`shared/lib/pokemon-data/move-rules/ally-heal.ts`).
      */
     pollenPuffAllyHealShare: 0.5,
     /** Swallow (EoS): HP back by how many stocks it spends, index = stocks. */

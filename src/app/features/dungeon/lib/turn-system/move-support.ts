@@ -297,17 +297,6 @@ export function weatherScaledBoosts<T extends Partial<Record<string, number | un
     return doubled as T;
 }
 
-/**
- * Damaging moves that HEAL a teammate they reach instead of hurting it
- * (Pollen Puff, the main series since generation 7; no PMD game has it):
- * the line stops at the first Pokémon on either side, a foe takes the hit
- * and a teammate gets back `BALANCE.pollenPuffAllyHealShare` of its max HP
- * (Discord 2026-12-09, owner 2026-12-10). Their target stays `enemy` for
- * everything else that reads it (the friendly-fire warning, the AI's
- * collateral check), because the move never hurts a teammate.
- */
-export const ALLY_HEALING_STRIKES: ReadonlySet<string> = new Set(['Pollen Puff']);
-
 /** The MOVE_BOOSTS rows that reach only a Pokémon with Plus or Minus. */
 export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
 

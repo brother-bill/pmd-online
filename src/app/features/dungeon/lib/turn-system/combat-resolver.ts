@@ -148,7 +148,6 @@ import {
     MOVE_BOOSTS,
     MOVE_CALLERS,
     MOVE_HEALS,
-    ALLY_HEALING_STRIKES,
     weatherScaledBoosts,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
@@ -2416,18 +2415,14 @@ export class CombatResolver {
             };
         }
 
-        // Pollen Puff on a teammate (ALLY_HEALING_STRIKES): a heal, never a
-        // hit. After the guards (a Protect or a Bulletproof holds it off, as
-        // in the main series) and before the accuracy roll, so a teammate is
-        // never missed. Confusion does not turn it on a friend: a confused
-        // swing that lands on one heals it all the same.
-        if (
-            !typeless &&
-            target.id !== attacker.id &&
-            ALLY_HEALING_STRIKES.has(moveName) &&
-            isEnemy(target) === isEnemy(attacker)
-        ) {
-            return this.resolveGiftHeal(attacker, target, move, context, BALANCE.pollenPuffAllyHealShare);
+        // Pollen Puff on a teammate (`allyHeal`, move-rules/ally-heal.ts): a
+        // heal, never a hit. After the guards (a Protect or a Bulletproof
+        // holds it off, as in the main series) and before the accuracy roll,
+        // so a teammate is never missed. Confusion does not turn it on a
+        // friend: a confused swing that lands on one heals it all the same.
+        const allyHeal = typeless ? null : getMoveMechanics(moveName).allyHeal;
+        if (allyHeal !== null && target.id !== attacker.id && isEnemy(target) === isEnemy(attacker)) {
+            return this.resolveGiftHeal(attacker, target, move, context, allyHeal);
         }
 
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
