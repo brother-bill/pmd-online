@@ -963,8 +963,10 @@ always wins, so no EoS move changes. Every number below lives in
 The dungeon has no in-turn order to move up, so priority becomes reach.
 Every damaging move with `priority > 0` and no canon range is `front-2`,
 the dash (the user closes one empty tile and strikes). This applies to
-physical and special moves alike, and does not cut corners, as the EoS
-dash group in `pmd-canon-ranges.ts` does not. Default: **+1 and +2 both
+physical and special moves alike, and its row does not cut corners, as
+the EoS dash group's in `pmd-canon-ranges.ts` does not. Used, a dash still
+passes a wall corner (every 2-tile move does in EoS, doc 07 §3.5); the row
+only keeps the AI from aiming it past one. Default: **+1 and +2 both
 map to `front-2`** (§6(d)), and +3 or more maps the same way. A mainline
 "first turn only" condition (First Impression) becomes "the user's first
 use on this floor". A negative priority means nothing and is dropped.

@@ -225,7 +225,7 @@ export class RangeResolver {
         confused: boolean,
         view: ReachView,
     ): DungeonEntity[] {
-        let move;
+        let move: { range: PMDMoveRange; target: PMDMoveTarget; cutsCorners: boolean };
         try {
             move = getPMDMove(moveName);
         } catch {
