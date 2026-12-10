@@ -4,11 +4,24 @@ import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/dist
 import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import { regionsHaveMaps } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
-import { REGION_MAPS, regionZoneId } from './region-maps';
+import { REGION_MAPS, REGION_SPRING_STATION, regionSpringStation, regionZoneId } from './region-maps';
+import { REGIONAL_SPRINGS } from '../../../dungeon/lib/progression/regional-evolution';
+import { mapReach, type ObstacleFixture } from '../../../../../testing/station-reach';
+import { poiPlacementProblems } from '../../../../../testing/poi-placement';
 import { isRegionSceneKey } from './region-scene-keys';
 
+function jsonOf(path: string): TiledMapJson {
+    return JSON.parse(readFileSync(resolve('public', path), 'utf8')) as TiledMapJson;
+}
+
 function mapOf(path: string) {
-    return readDistrictMap(JSON.parse(readFileSync(resolve('public', path), 'utf8')) as TiledMapJson);
+    return readDistrictMap(jsonOf(path));
+}
+
+/** The map's own collision, as `station-reach.ts` floods it. */
+function fixtureOf(path: string): ObstacleFixture {
+    const json = jsonOf(path) as TiledMapJson & { width: number; height: number; tilewidth: number; tileheight: number };
+    return { source: path, mapWidth: json.width * json.tilewidth, mapHeight: json.height * json.tileheight, colliders: mapOf(path).colliders };
 }
 
 function inside(point: { x: number; y: number }, rect: { x: number; y: number; w: number; h: number }): boolean {
@@ -42,6 +55,44 @@ describe('region maps (doc 68 §5)', () => {
             });
         });
     }
+
+    // Discord 2026-12-10 (epic #84): each region whose forms a Spring offers keeps that Spring on its map.
+    describe('regional Luminous Springs', () => {
+        it('stands one on the map of exactly the regions REGIONAL_SPRINGS names', () => {
+            const withSpring = REGION_MAPS.filter(region => region.spring).map(region => region.regionId).sort();
+            expect(withSpring).toEqual(REGIONAL_SPRINGS.map(spring => spring.regionId).sort());
+        });
+
+        for (const region of REGION_MAPS.filter(row => row.spring)) {
+            it(`${region.regionId}: on its map's own point, reachable from the road in, clear of every townsfolk`, () => {
+                const path = region.descriptor.mapJson;
+                const map = mapOf(path);
+                const station = regionSpringStation(region)!;
+                expect(station.key).toBe(REGION_SPRING_STATION);
+                expect(station.labelKey).toBe('story.spring.title');
+                const point = map.anchors.get(station.anchor);
+                expect(point).toEqual({ x: station.x, y: station.y });
+                const fixture = fixtureOf(path);
+                const spawn = region.descriptor.spawnDefault;
+                const reach = mapReach(fixture, spawn);
+                // Swappable, so the keeper's post is open ground, and the prompt answers from every side.
+                expect(station.swappable).toBe(true);
+                expect(reach.standable(point!)).toBe(true);
+                expect(reach.approach(point!).octants.length).toBeGreaterThanOrEqual(6);
+                // The Spring adds no problem to the map's rows: nothing drawn over its
+                // keeper, no townsfolk whose prompt it takes, and itself offered. (A
+                // row the conservative flood already calls unreachable, Lanturn on
+                // his islet, is the map's own, before and after.)
+                const judge = (stations: { key: string; x: number; y: number }[]) =>
+                    poiPlacementProblems(region.pois, { map: region.descriptor.key, fixture, spawn, anchors: map.anchors, stations });
+                expect(judge([{ key: station.key, ...point! }])).toEqual(judge([]));
+            });
+        }
+
+        it('has none where no regional form is offered', () => {
+            for (const region of REGION_MAPS.filter(row => !row.spring)) expect(regionSpringStation(region)).toBeNull();
+        });
+    });
 
     it('lights up the gate\'s Regions tab', () => {
         expect(regionsHaveMaps()).toBe(true);

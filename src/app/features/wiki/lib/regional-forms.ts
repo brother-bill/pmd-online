@@ -56,10 +56,11 @@ export function regionalFormNames(): string[] {
 
 /**
  * The regional forms the main series evolves `name` into and no Luminous
- * Spring does (none since the regional Springs; kept so a dex bump that
- * adds a form with no Spring shows on the row rather than vanishing) (Vulpix-Alola into Ninetales-Alola, Cubone into
- * Marowak-Alola), given its family (`evolutionLine`). Another forme the
- * Spring lacks (Meowstic-F) is the Pokémon it does offer, so it is not counted.
+ * Spring does, given its family (`evolutionLine`). None since the regional
+ * Springs, whose steps are in every family; kept so a dex bump that adds a
+ * form with no Spring shows on the row rather than vanishing. Another
+ * forme the Spring lacks (Meowstic-F) is the Pokémon it does offer, so it
+ * is not counted.
  */
 export function evolvesElsewhere(name: string, family: EvolutionLine | null): string[] {
     const evos = dex().species.get(name)?.evos ?? [];
