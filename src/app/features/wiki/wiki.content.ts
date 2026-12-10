@@ -324,7 +324,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
-    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions.',
+    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions. Time Tripper’s speed stays.',
 };
 
 const BAND_NAMES: Readonly<Record<TrapBand, string>> = { early: 'early', mid: 'middle', late: 'late' };
