@@ -623,8 +623,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 205,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348"
+            "count": 235,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,

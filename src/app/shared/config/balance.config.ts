@@ -7666,6 +7666,61 @@ export const BALANCE = {
      */
     eggMoveRankTier: 3,
     /**
+     * Where a TM's move comes from besides the purple Kecleon's counter
+     * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM
+     * stall, by depth, and Electivire's counter, for crafted materials
+     * (`tm-stall.config.ts`, `features/town/lib/tm-tutor.ts`).
+     *
+     * A TM's TIER is its counter price, so one ladder says how strong a move
+     * is everywhere: tier 1 is the 1,200 Poké status disc (and the launch
+     * ten's two cheaper attacks), tier 2 the 1,500 workhorse attack, tier 3
+     * the 2,500 finisher (`tmTier`).
+     */
+    tmSupply: {
+        /** Counter price at or above which a TM is tier 2, then tier 3. */
+        tierPrice: { 2: 1500, 3: 2500 },
+        /**
+         * The shallowest dungeon level whose TM stall can stock a tier. A
+         * disc on a starter floor is a move thirty levels early, so the first
+         * stall opens at DL 10 (about the eighth dungeon) with status discs
+         * only, attacks join at 20 and the finishers at 40.
+         */
+        minDungeonLevel: { 1: 10, 2: 20, 3: 40 },
+        /**
+         * Share of an expedition's Kecleon stalls that are TM stalls once the
+         * dungeon is deep enough for tier 1. A floor builds a stall 20% of
+         * the time, so 0.25 puts one on about 5% of floors: one every couple
+         * of mid-length trips. An evolution stall's roll comes first, so a
+         * dungeon with those keeps its share of them.
+         */
+        stallShare: 0.25,
+        /** Distinct discs on a TM stall (inclusive, seeded per floor). */
+        stallStockSize: { min: 2, max: 4 },
+        /**
+         * What a TM stall prices a disc from before the depth markup
+         * (`dungeonBuyPrice`), by tier. Below the counter's price, like the
+         * evolution stall's 1,000, because run money is only what the run
+         * found: at DL 40 a finisher still costs 2,640.
+         */
+        stallBasePrice: { 1: 600, 2: 800, 3: 1200 },
+        /** Electivire teaches TM moves (a third page at his counter). OFF hides the page. */
+        tutorEnabled: true,
+        /**
+         * What Electivire asks to teach a TM's move, by tier: CRAFTED
+         * materials only, never a raw find or Poké, so the tutor is a use
+         * for a workshop rather than a second counter. Tier 1 is a starter
+         * table's output (planks, and nails from one ingot); tier 2 needs an
+         * anvil and a loom; tier 3 a potter's wheel as well. The raw cost is
+         * 10 wood and 3 iron ore, then 9 ore and 8 fiber, then 15 ore, 12
+         * fiber and 9 sand.
+         */
+        tutorCost: {
+            1: [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }],
+            2: [{ itemId: 'iron_ingot', qty: 3 }, { itemId: 'cloth', qty: 2 }],
+            3: [{ itemId: 'iron_ingot', qty: 5 }, { itemId: 'cloth', qty: 3 }, { itemId: 'glass', qty: 3 }],
+        },
+    },
+    /**
      * Move linking (doc 30 §1.6): a run of adjacent move slots fires in
      * sequence on ONE turn, paying PP from each. OFF leaves saved links in
      * place and simply stops chaining them.

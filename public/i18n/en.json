@@ -9400,14 +9400,17 @@
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
+                "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
+                "confirm-tm": "Teach {{move}} to {{name}} for {{cost}}? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
-                "egg-locked": "Egg moves: Silver rank teams only"
+                "egg-locked": "Egg moves: Silver rank teams only",
+                "tm-row": "TM moves: paid in crafted materials"
             },
             "rank": {
                 "needed": "Silver"
@@ -9415,19 +9418,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
-                "none": "Nothing here for this one."
+                "none": "Nothing here for this one.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
+                "other": "Choose another move",
+                "tm-teach": "Teach it: {{cost}}"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!",
+                "tm-learn": "{{name}} learned {{move}}!",
+                "tm-swap": "{{name}} forgot {{forgot}} and learned {{move}}!"
             },
             "refused": {
                 "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked. Nothing was charged."
+                "stale": "Its moves changed while we talked. Nothing was charged.",
+                "materials": "You do not have those materials. Nothing was taken."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "You have: {{list}}"
             }
         },
         "moves": {
@@ -18459,7 +18472,8 @@
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
-                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",

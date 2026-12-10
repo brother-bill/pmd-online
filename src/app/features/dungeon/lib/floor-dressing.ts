@@ -30,11 +30,12 @@ import { isGroundTile, stairsGroundRegion } from './dungeon-generator/floor-reac
 
 /**
  * The wares a stall laid, and which kind of stall it was: `band` is the
- * evolution band it sells (`evolution-stall.config.ts`), null for an
- * ordinary stall or a floor with none. An array still, so a caller that
- * only wants the wares reads it as one.
+ * evolution band it sells (`evolution-stall.config.ts`), null for any other
+ * stall or a floor with none, and `tm` is true for a TM stall
+ * (`tm-stall.config.ts`). An array still, so a caller that only wants the
+ * wares reads it as one.
  */
-export type LaidShopWares = DungeonShopEntry[] & { readonly band: StallBand | null };
+export type LaidShopWares = DungeonShopEntry[] & { readonly band: StallBand | null; readonly tm: boolean };
 
 /**
  * Stock the floor's Kecleon carpet: clear whatever the generator dropped on
@@ -44,7 +45,7 @@ export type LaidShopWares = DungeonShopEntry[] & { readonly band: StallBand | nu
  * level, dungeon), so every peer lays the same shelf.
  *
  * @param dungeonId - the registry dungeon of an ordinary expedition, whose
- *   stall may be an evolution stall; null (the default) for every other run
+ *   stall may be an evolution or a TM stall; null (the default) for every other run
  *   (a pit, a raid, the dojo, a story run, a debug floor), which always lays
  *   the ordinary shelf
  */
@@ -54,15 +55,15 @@ export function layShopWares(
     dungeonLevel: number,
     dungeonId: string | null = null,
 ): LaidShopWares {
-    if (!state.hasKecleonShop()) return Object.assign([], { band: null });
-    const { band, stock } = floorStallStock(floorSeed, dungeonLevel, dungeonId);
+    if (!state.hasKecleonShop()) return Object.assign([], { band: null, tm: false });
+    const { band, tm, stock } = floorStallStock(floorSeed, dungeonLevel, dungeonId);
     state.clearShopFloorItems();
     const tiles = dungeonShopPlacement(state.getShopTiles(), floorSeed, stock.length);
     const laid = stock.slice(0, tiles.length);
     laid.forEach((entry, i) => {
         state.setShopItemAt(tiles[i].x, tiles[i].y, entry.itemKey, entry.count, entry.buyPrice);
     });
-    return Object.assign(laid, { band });
+    return Object.assign(laid, { band, tm });
 }
 
 /**

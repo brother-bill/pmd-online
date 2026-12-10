@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CraftRecipeDef } from '../../config/craft-recipes.config';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
-import { craftability, craftCountLimit, craftCounts, recipeNeeds, spendPlan } from './craft-resolver';
+import { craftability, craftCountLimit, craftCounts, ingredientSpendPlan, recipeNeeds, spendPlan } from './craft-resolver';
 
 /** Doc 53 §3.4's refusals and spend order, on a recipe with two inputs and two tools. */
 const TOOLBOX: CraftRecipeDef = {
@@ -200,5 +200,25 @@ describe('several crafts at once (doc 53 §15)', () => {
     it('makes a Wardrobe piece once', () => {
         const scarf: CraftRecipeDef = { ...TOOLBOX, output: { kind: 'accessory', id: 'scarf-red', qty: 1 } };
         expect(craftCountLimit(scarf, counts, () => true)).toEqual({ max: 1, limitedBy: 'once' });
+    });
+});
+
+describe('ingredientSpendPlan (the TM tutor\'s price, 2026-12-10)', () => {
+    it('spends by the craft rule: loose bag copies, then free storage, then locked; never a stuck copy', () => {
+        const plan = ingredientSpendPlan(
+            [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 2 }],
+            [{ itemId: 'plank', qty: 3, stickyQty: 1 }, { itemId: 'nails', qty: 2 }],
+            [{ itemId: 'plank', qty: 1, lockedQty: 5 }],
+        );
+        expect(plan).toEqual([
+            { itemId: 'plank', from: 'bag', qty: 2 },
+            { itemId: 'plank', from: 'storage', qty: 1 },
+            { itemId: 'plank', from: 'storageLocked', qty: 2 },
+            { itemId: 'nails', from: 'bag', qty: 2 },
+        ]);
+    });
+
+    it('is null when anything is short, so a partial payment is never written', () => {
+        expect(ingredientSpendPlan([{ itemId: 'glass', qty: 3 }], [{ itemId: 'glass', qty: 2 }], [])).toBeNull();
     });
 });

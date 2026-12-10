@@ -445,8 +445,8 @@ const GUMMI_DEFS: ItemDef[] = [
 /**
  * One row per teachable move. Generated rather than hand-listed because a TM
  * is entirely described by three facts — which move, what it costs, and what
- * the disc looks like — and thirty-eight copies of the same object literal is
- * thirty-eight chances to mistype one.
+ * the disc looks like — and a hundred copies of the same object literal is
+ * a hundred chances to mistype one.
  *
  * **The disc colour carries the move's TYPE** (2026-10-04): every type has
  * its own `TM_Disc_<Type>` icon, so a Fire TM reads as fire before its Info
@@ -537,6 +537,75 @@ const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
     ['Protect', 'stat', 'Normal', 1200, 350],
     ['Light Screen', 'stat', 'Psychic', 1200, 350],
     ['Reflect', 'stat', 'Psychic', 1200, 350],
+    // The Explorers of Sky pass (Discord, owner-approved 2026-12-10, epic
+    // #84): every Sky TM and HM the list above lacked, on the same price
+    // ladder. Left out, each for the reason `WITHHELD_MOVE_REASONS` gives:
+    // Skill Swap, Snatch, Recycle, Stealth Rock and Sleep Talk (the engine
+    // cannot perform them), and Cut and Vacuum-Cut (the dex has neither).
+    ['Focus Punch', 'phys', 'Fighting', 2500, 750],
+    ['Water Pulse', 'spec', 'Water', 1500, 450],
+    ['Roar', 'stat', 'Normal', 1200, 350],
+    ['Hail', 'stat', 'Ice', 1200, 350],
+    ['Bullet Seed', 'phys', 'Grass', 1500, 450],
+    ['Hidden Power', 'spec', 'Normal', 1500, 450],
+    ['Sunny Day', 'stat', 'Fire', 1200, 350],
+    ['Taunt', 'stat', 'Dark', 1200, 350],
+    ['Hyper Beam', 'spec', 'Normal', 2500, 750],
+    ['Rain Dance', 'stat', 'Water', 1200, 350],
+    ['Giga Drain', 'spec', 'Grass', 1500, 450],
+    ['Safeguard', 'stat', 'Normal', 1200, 350],
+    ['Frustration', 'phys', 'Normal', 1500, 450],
+    ['Thunder', 'spec', 'Electric', 2500, 750],
+    ['Return', 'phys', 'Normal', 1500, 450],
+    ['Double Team', 'stat', 'Normal', 1200, 350],
+    ['Shock Wave', 'spec', 'Electric', 1500, 450],
+    ['Sandstorm', 'stat', 'Rock', 1200, 350],
+    ['Rock Tomb', 'phys', 'Rock', 1500, 450],
+    ['Torment', 'stat', 'Dark', 1200, 350],
+    ['Facade', 'phys', 'Normal', 1500, 450],
+    ['Secret Power', 'phys', 'Normal', 1500, 450],
+    ['Rest', 'stat', 'Psychic', 1200, 350],
+    ['Attract', 'stat', 'Normal', 1200, 350],
+    ['Thief', 'phys', 'Dark', 1500, 450],
+    ['Steel Wing', 'phys', 'Steel', 1500, 450],
+    ['Overheat', 'spec', 'Fire', 2500, 750],
+    ['Roost', 'stat', 'Flying', 1200, 350],
+    ['Focus Blast', 'spec', 'Fighting', 2500, 750],
+    ['False Swipe', 'phys', 'Normal', 1500, 450],
+    ['Brine', 'spec', 'Water', 1500, 450],
+    ['Fling', 'phys', 'Dark', 1500, 450],
+    ['Charge Beam', 'spec', 'Electric', 1500, 450],
+    ['Endure', 'stat', 'Normal', 1200, 350],
+    ['Dragon Pulse', 'spec', 'Dragon', 1500, 450],
+    ['Silver Wind', 'spec', 'Bug', 1500, 450],
+    ['Embargo', 'stat', 'Dark', 1200, 350],
+    ['Explosion', 'phys', 'Normal', 2500, 750],
+    ['Payback', 'phys', 'Dark', 1500, 450],
+    ['Giga Impact', 'phys', 'Normal', 2500, 750],
+    ['Rock Polish', 'stat', 'Rock', 1200, 350],
+    ['Flash', 'stat', 'Normal', 1200, 350],
+    ['Avalanche', 'phys', 'Ice', 1500, 450],
+    ['Gyro Ball', 'phys', 'Steel', 1500, 450],
+    ['Psych Up', 'stat', 'Normal', 1200, 350],
+    ['Captivate', 'stat', 'Normal', 1200, 350],
+    ['Natural Gift', 'phys', 'Normal', 1500, 450],
+    ['Dream Eater', 'spec', 'Psychic', 2500, 750],
+    ['Grass Knot', 'spec', 'Grass', 1500, 450],
+    ['Swagger', 'stat', 'Normal', 1200, 350],
+    ['Pluck', 'phys', 'Flying', 1500, 450],
+    ['U-turn', 'phys', 'Bug', 1500, 450],
+    ['Substitute', 'stat', 'Normal', 1200, 350],
+    ['Trick Room', 'stat', 'Psychic', 1200, 350],
+    // Sky's HMs are TMs in a dungeon game (no field moves to keep).
+    ['Fly', 'phys', 'Flying', 1500, 450],
+    ['Strength', 'phys', 'Normal', 1500, 450],
+    ['Defog', 'stat', 'Flying', 1200, 350],
+    ['Rock Smash', 'phys', 'Fighting', 1500, 450],
+    ['Waterfall', 'phys', 'Water', 1500, 450],
+    ['Rock Climb', 'phys', 'Normal', 1500, 450],
+    // Asked for by name in the same thread, though Sky never sold them.
+    ['Heat Wave', 'spec', 'Fire', 1500, 450],
+    ['Work Up', 'stat', 'Normal', 1200, 350],
 ];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
@@ -551,8 +620,10 @@ const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice])
         buyPrice,
         sellPrice,
         effect: { kind: 'teach-move', move },
-        // Shop-only, like every TM before them: a disc on the floor of a
-        // starter dungeon is a move thirty levels early.
+        // Never floor loot: a disc on the floor of a starter dungeon is a
+        // move thirty levels early. A dungeon sells them instead, by depth
+        // (`tm-stall.config.ts`), and Electivire teaches them for crafted
+        // materials (`tm-tutor.ts`).
         shopWeight: 1,
     }),
 );

@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import type { CraftRecipeDef } from '../../config/craft-recipes.config';
+import type { CraftIngredient, CraftRecipeDef } from '../../config/craft-recipes.config';
 
 /**
  * Recipes as a craft sees them (doc 53 §3.4): can this player make this
@@ -179,8 +179,31 @@ export function spendPlan(
     storage: readonly CraftStorageRow[],
     count = 1,
 ): SpendStep[] | null {
+    return needsSpendPlan(recipeNeeds(recipe, wholeCount(count)), bag, storage);
+}
+
+/**
+ * The same plan for materials a craft does not spend: what Electivire
+ * charges to teach a TM's move (`features/town/lib/tm-tutor.ts`). One rule
+ * for which copies are spent, so a stuck copy is never a payment either.
+ */
+export function ingredientSpendPlan(
+    inputs: readonly CraftIngredient[],
+    bag: readonly CraftBagRow[],
+    storage: readonly CraftStorageRow[],
+): SpendStep[] | null {
+    const needs = new Map<string, number>();
+    for (const input of inputs) needs.set(input.itemId, (needs.get(input.itemId) ?? 0) + input.qty);
+    return needsSpendPlan(needs, bag, storage);
+}
+
+function needsSpendPlan(
+    needs: ReadonlyMap<string, number>,
+    bag: readonly CraftBagRow[],
+    storage: readonly CraftStorageRow[],
+): SpendStep[] | null {
     const steps: SpendStep[] = [];
-    for (const [itemId, need] of recipeNeeds(recipe, wholeCount(count))) {
+    for (const [itemId, need] of needs) {
         let left = need;
         const take = (from: SpendStep['from'], available: number): void => {
             const qty = Math.min(left, available);

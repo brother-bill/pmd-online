@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../balance.config';
 import { getDungeonById } from '../dungeon-registry';
+import { tmStallStock } from './tm-stall.config';
 import { ITEM_REGISTRY } from '../item-registry';
 import {
     EVOLUTION_STALL_DUNGEONS,
@@ -116,21 +117,27 @@ describe('evolutionStallStock — the shelf', () => {
 });
 
 describe('floorStallStock — the stall a floor actually lays out', () => {
-    it("is the ordinary stall's shelf wherever there is no evolution stall", () => {
+    it("is the ordinary stall's shelf wherever there is no evolution or TM stall", () => {
+        // Tiny Woods' own DL is 3, shallower than any TM stall
+        // (`tm-stall.config.spec.ts` holds the TM roll).
         for (const seed of SEEDS.slice(0, 100)) {
-            expect(floorStallStock(seed, 30, null)).toEqual({ band: null, stock: dungeonShopStock(seed, 30) });
-            expect(floorStallStock(seed, 30, 'tiny-woods')).toEqual({ band: null, stock: dungeonShopStock(seed, 30) });
+            expect(floorStallStock(seed, 30, null)).toEqual({ band: null, tm: false, stock: dungeonShopStock(seed, 30) });
+            expect(floorStallStock(seed, 3, 'tiny-woods')).toEqual({ band: null, tm: false, stock: dungeonShopStock(seed, 3) });
         }
     });
 
     it("is the evolution shelf on a floor whose roll says so, and the ordinary one otherwise", () => {
         let evolution = 0;
         for (const seed of SEEDS.slice(0, 500)) {
-            const { band, stock } = floorStallStock(seed, 48, 'mystifying-forest');
+            const { band, tm, stock } = floorStallStock(seed, 48, 'mystifying-forest');
             if (band) {
                 evolution++;
                 expect(band).toBe('common');
+                expect(tm).toBe(false);
                 expect(stock).toEqual(evolutionStallStock(seed, 48, 'common'));
+            } else if (tm) {
+                // Deep enough for a TM stall (2026-12-10): its own shelf.
+                expect(stock).toEqual(tmStallStock(seed, 48));
             } else {
                 expect(stock).toEqual(dungeonShopStock(seed, 48));
                 for (const entry of stock) expect(ITEM_REGISTRY[entry.itemKey].evolutionItem ?? false).toBe(false);

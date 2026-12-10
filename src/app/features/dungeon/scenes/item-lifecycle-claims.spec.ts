@@ -152,11 +152,11 @@ describe('stacks and slots', () => {
         expect(stacking.map(item => item.id)).toEqual([]);
     });
 
-    it('doc 30 §1.4 table (STALE TEXT, fixed): the registry has 13 orbs and 38 TMs, not "orbs (8)" and "TMs (10)"', () => {
+    it('doc 30 §1.4 table (STALE TEXT, fixed): the registry has 13 orbs and 100 TMs, not "orbs (8)" and "TMs (10)"', () => {
         const count = (category: string) => Object.values(ITEM_REGISTRY).filter(item => item.category === category).length;
         // 13: the twelve orbs and the Tunnel Wand, filed with them (used from the bag, spent on use).
         expect(count('orb')).toBe(13);
-        expect(count('tm')).toBe(38);
+        expect(count('tm')).toBe(100);
     });
 
     it('item-stacking.ts addStacked: a sticky stack is never topped up by a pickup', () => {

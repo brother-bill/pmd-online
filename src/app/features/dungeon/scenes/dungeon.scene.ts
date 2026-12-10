@@ -8672,15 +8672,16 @@ export class DungeonScene extends BaseScene {
     private shopkeeper?: EnemyEntity;
     /** Separate from the ledger flag: committing theft sets that before its MP event arrives. */
     private shopHostilityApplied = false;
-    /** This floor's stall is the purple brother's (seeded). */
+    /** This floor's stall is the purple brother's (seeded, and always on a TM stall). */
     private shopIsPurple = false;
 
     /**
      * Stock the floor's shop, if it has one: clear the free loot the
      * generator dropped on the carpet, lay 4–8 priced wares on it (3–5
-     * evolution items on an evolution stall), and draw the carpet. Stock,
-     * prices and placement are pure functions of the floor's contents seed
-     * (`kecleon-shop.config.ts`, `evolution-stall.config.ts`; a rescue run or
+     * evolution items on an evolution stall, 2–4 discs on a TM stall), and
+     * draw the carpet. Stock, prices and placement are pure functions of the
+     * floor's contents seed (`kecleon-shop.config.ts`,
+     * `evolution-stall.config.ts`, `tm-stall.config.ts`; a rescue run or
      * a resume restocks, `floor-contents.ts`) — no rng draws here, so a
      * party whose clients rebuild the floor at different moments still reads
      * one shelf, and a mid-floor rebuild doesn't reroll the shop.
@@ -8700,14 +8701,23 @@ export class DungeonScene extends BaseScene {
         this.shopIsPurple = isPurpleStall(floorSeed);
 
         // On a dungeon with evolution stalls (owner 2026-12-04), some floors'
-        // stall sells evolution items instead. Only a registry dungeon
+        // stall sells evolution items instead, and deep enough down some sell
+        // TMs (`tm-stall.config.ts`, 2026-12-10). Only a registry dungeon
         // entered as itself has them: a pit, raid, dojo, story or debug
         // floor has no row, so it passes no dungeon.
         const dungeonId =
             this.run.isActive() && this.run.capRunKind() === 'expedition' ? (this.run.dungeon()?.id ?? null) : null;
-        const { band } = layShopWares(this.dungeonState, floorSeed, dungeonLevel, dungeonId);
+        const { band, tm } = layShopWares(this.dungeonState, floorSeed, dungeonLevel, dungeonId);
+        // A TM stall is the purple brother's, as the square's TM counter is.
+        if (tm) this.shopIsPurple = true;
         this.drawShopCarpet();
-        this.dungeonTurnStore.addMessage(band ? 'dungeon.log.floor.evolution-shop-here' : 'dungeon.log.floor.shop-here');
+        this.dungeonTurnStore.addMessage(
+            band
+                ? 'dungeon.log.floor.evolution-shop-here'
+                : tm
+                  ? 'dungeon.log.floor.tm-shop-here'
+                  : 'dungeon.log.floor.shop-here',
+        );
     }
 
     /**
