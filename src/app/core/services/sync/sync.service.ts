@@ -144,9 +144,17 @@ export interface SaveConflict {
      * the server's clock where this device has measured its own against it
      * (`SyncService.onServerClock`): the cloud column is dated by the server
      * copy's `savedAt`, and a slow device clock must not make its own save
-     * look older than it is.
+     * look older than it is. With progress unsent (`unsentOnDevice`), no
+     * earlier than the snapshot this device last synced: it was played since.
      */
     readonly localPlayedAt: string;
+    /**
+     * The device save holds progress made since this device last agreed with
+     * the server, which the cloud copy never received
+     * (`SyncService.unsentSince`). The dialog says so: "Use the cloud save"
+     * would replace it (Discord, owner 2026-12-09).
+     */
+    readonly unsentOnDevice?: true;
     /**
      * Raised by api-time's 409 `save.freshOverProgress` (api-time #773): this
      * device's save is a new game (`hasRealProgress`, the contract's rule)
@@ -1331,13 +1339,33 @@ export class SyncService {
      */
     private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob, suspendedRuns: readonly SuspendedRunNote[]): void {
         const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
+        const unsent = this.unsentSince(local);
+        const profilePlayedAt = this.onServerClock(local.profile.updatedAt);
         this._conflict.set({
             server,
             local,
             deviceKept,
-            localPlayedAt: this.onServerClock(local.profile.updatedAt),
+            // Played since that sync, so no earlier than it, whatever the
+            // profile's own stamp says: a storage move or a recruit never
+            // moves it, and an older date there made the cloud copy look like
+            // the newer save (Discord, owner 2026-12-09).
+            localPlayedAt: unsent && Date.parse(unsent.savedAt) > Date.parse(profilePlayedAt) ? unsent.savedAt : profilePlayedAt,
+            ...(unsent ? { unsentOnDevice: true } : {}),
             ...(suspendedRuns.length > 0 ? { suspendedRuns } : {}),
         });
+    }
+
+    /**
+     * The stamp of the snapshot this device last agreed with the server on,
+     * when `local` holds progress made since (its `progressHash` differs from
+     * the stamp's): progress the server never received. Null when there is
+     * none, and when there is no stamp with a progress hash to say so.
+     */
+    private unsentSince(local: PmdSaveBlob): LastSyncedStamp | null {
+        const stamp = this.acceptedStamp();
+        if (!stamp?.progressHash) return null;
+        const hash = progressHash(local);
+        return hash !== null && hash !== stamp.progressHash ? stamp : null;
     }
 
     /**
@@ -2481,10 +2509,12 @@ export class SyncService {
 
     /** `userId`: the account whose snapshot it is; by default the one signed in. */
     private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
-        this.syncedProgress = progressHash(content);
+        const progress = progressHash(content);
+        this.syncedProgress = progress;
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
+            progressHash: progress,
             userId,
         });
     }

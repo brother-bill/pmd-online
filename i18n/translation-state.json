@@ -2054,6 +2054,7 @@
         "save_recovery.conflict.suspended.raid": ["43dabf70b0a86569","43dabf70b0a86569"],
         "save_recovery.conflict.suspended.unknown": ["1b47c9336e72a72d","1b47c9336e72a72d"],
         "save_recovery.conflict.title": ["961289a152735278","961289a152735278"],
+        "save_recovery.conflict.unsent_device": ["6a9fecf7f9df60ba","6a9fecf7f9df60ba"],
         "save_recovery.conflict.use_cloud": ["d22250d1f89e08fc","d22250d1f89e08fc"],
         "save_recovery.db_failure.back": ["76900f1bfd16c8d4","76900f1bfd16c8d4"],
         "save_recovery.db_failure.body": ["333d9e54e179d046","333d9e54e179d046"],

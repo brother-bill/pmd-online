@@ -2580,8 +2580,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Do I need an account?', table: ACCOUNT_TABLE,
                 paragraphs: [
                     'You can play a party without signing in. Signing in also lets the game route a party through its relay when a network blocks a direct link, such as a school network or mobile data. A guest who cannot reach a friend is asked to sign in and try again.',
-                    // `SyncService`: the run's exit push, `markDirty({ soon })` at the shop and storage, the hide flush, and the window.
-                    'Signed in, your save goes to the server when a run ends, shortly after you buy, sell or move items at a shop or in storage, when you switch away from the game outside a dungeon, and every few minutes in between. A save the server did not answer is sent again.',
+                    // `SyncService`: the run's exit push, `markDirty({ soon })` at the shop and storage, the hide flush, the window, and the conflict prompt's `unsentOnDevice`.
+                    'Signed in, your save goes to the server when a run ends, shortly after you buy, sell or move items at a shop or in storage, when you switch away from the game outside a dungeon, and every few minutes in between. A save the server did not answer is sent again. When the server holds a different save from this device, you are asked which one to keep, never replaced in silence, and the question says when this device has progress the server never received.',
                 ] },
             { title: 'A shared dungeon', bullets: [
                 'Every player builds the same floor from the same seed. One player hosts the floor, marked with a crown, and settles every hit on an enemy so all screens agree.',

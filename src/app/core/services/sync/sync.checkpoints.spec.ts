@@ -35,6 +35,11 @@ import { SyncService } from './sync.service';
  *   dropped until the next change or boot; it is now tried once per window
  *   until one lands.
  *
+ * And when a cloud copy from elsewhere does meet unsent progress, the prompt
+ * says so (`SaveConflict.unsentOnDevice`) and dates the device save no
+ * earlier than its last sync, never by a profile stamp a storage move or a
+ * recruit leaves behind.
+ *
  * Over the real `SyncService` and `SaveService` (an in-memory database), the
  * real cookie session, and api-time's save routes answered by `serve`, on a
  * fake clock.
@@ -57,6 +62,8 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
     let calls: SaveCall[];
     /** Answers for the next PUTs, in order; a 200 that stores the blob once they run out. */
     let putStatuses: number[];
+    /** The body a refused PUT answers with (a 409's server copy); `{}` by default. */
+    let refusalBody: unknown;
     /** What `RUN_IN_PLAY` answers. */
     let playing: boolean;
     let visibility: DocumentVisibilityState;
@@ -70,7 +77,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
         calls.push({ method, at: Date.now(), body: method === 'PUT' ? (body as PmdSaveBlob) : null });
         if (method === 'GET') return json(200, { blob: cloud });
         const status = putStatuses.shift();
-        if (status !== undefined && status !== 200) return json(status, {});
+        if (status !== undefined && status !== 200) return json(status, refusalBody);
         cloud = body as PmdSaveBlob;
         return json(200, { savedAt: cloud.savedAt });
     }
@@ -83,6 +90,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
         cloud = null;
         calls = [];
         putStatuses = [];
+        refusalBody = {};
         playing = false;
         visibility = 'visible';
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
@@ -343,6 +351,49 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
      * only while progress keeps changing), a hide only when the save's
      * progress differs from the last one stored.
      */
+    describe('a server copy never replaces unsent progress without saying so', () => {
+        /** Another device pushed over the copy this one last synced: its next PUT is refused 409 with that copy. */
+        function anotherDevicePushed(): void {
+            const theirs = { ...(cloud as PmdSaveBlob) };
+            theirs.profile = { ...theirs.profile, teamName: 'Team Tablet', money: 9_000 };
+            theirs.savedAt = new Date(Date.now() - MINUTE).toISOString();
+            cloud = theirs;
+            putStatuses = [409];
+            refusalBody = { blob: theirs };
+        }
+
+        it('the prompt says the device has progress the cloud never received, dated no earlier than its last sync', async () => {
+            const sync = await boot();
+            await vi.advanceTimersByTimeAsync(MINUTE);
+            await earn(500);
+            sync.markDirty();
+            await vi.advanceTimersByTimeAsync(10 * MINUTE);
+            expect(puts()).toHaveLength(2);
+            const syncedAt = cloud?.savedAt as string;
+            await vi.advanceTimersByTimeAsync(10 * MINUTE);
+            // Not a profile field: the profile's date stays at the sale, before that push.
+            await save().addToBag('oran-berry', 3);
+            anotherDevicePushed();
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            const conflict = sync.conflict();
+            expect(conflict?.unsentOnDevice).toBe(true);
+            expect(Date.parse(conflict?.local.profile.updatedAt ?? '')).toBeLessThan(Date.parse(syncedAt));
+            // Older than the other device's copy by its profile's date alone; not by when it was played.
+            expect(conflict?.localPlayedAt).toBe(syncedAt);
+        });
+
+        it('says nothing of the kind when the device has played nothing since', async () => {
+            const sync = await boot();
+            await vi.advanceTimersByTimeAsync(10 * MINUTE);
+            anotherDevicePushed();
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(sync.conflict()).not.toBeNull();
+            expect(sync.conflict()?.unsentOnDevice).toBeUndefined();
+        });
+    });
+
     describe('load: one hour of play', () => {
         async function playAnHour(sync: SyncService, newCheckpoints: boolean): Promise<number[]> {
             const townArrivals: number[] = [];
