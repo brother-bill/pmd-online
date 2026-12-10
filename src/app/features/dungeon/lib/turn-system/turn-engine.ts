@@ -3435,7 +3435,7 @@ export class TurnEngine implements TurnEngineContext {
         const after = toggleMoveLink(holder.moves, before, index);
         const linking = after[index] === true && before[index] !== true;
         if (linking && linkBoxRequiredAt('dungeon')) {
-            const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+            const item = linkBoxName();
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
                 this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
                 this.moveLinksById.set(entityId, before);
@@ -3531,7 +3531,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (linkBoxRequiredAt('dungeon')) {
             this.addMessage('dungeon.log.move.link-box-spent', {
-                item: getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box',
+                item: linkBoxName(),
                 first: joined.moves[joined.gap],
                 second: joined.moves[joined.gap + 1],
             });
@@ -9388,4 +9388,9 @@ export class TurnEngine implements TurnEngineContext {
 function sameSpeciesName(a: string, b: string): boolean {
     const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
     return id(a) === id(b);
+}
+
+/** The item a link spends, by its registry name, for the log. */
+function linkBoxName(): string {
+    return getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
 }
