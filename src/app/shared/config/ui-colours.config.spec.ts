@@ -437,6 +437,42 @@ describe('native select popups', () => {
 });
 
 /**
+ * A disabled or refused lib-game-menu row (owner, 2026-12-10: "disabled
+ * options turn black and fail contrast on the dark blue"). ngx-ui declares
+ * --lib-game-menu-item-disabled-color only under a look class this page
+ * never gets, and its fallback is black at 38%. styles.scss declares it once,
+ * for every menu, as the native options' disabled grey: dimmed, still read.
+ */
+describe('disabled menu rows', () => {
+    const BRAND = JSON.parse(readFileSync(join(SRC, 'brand.config.json'), 'utf8')) as {
+        game: { backdrops: string[] };
+    };
+
+    it('declares the row colour once, at the root, from the disabled-option token', () => {
+        expect(withoutComments(STYLES)).toMatch(
+            /^\s*--lib-game-menu-item-disabled-color:\s*var\(--pmd-option-disabled-fg\);/m,
+        );
+    });
+
+    it('holds 4.5:1 on every game backdrop and the panel fill', () => {
+        const fg = rgb(token('pmd-option-disabled-fg'));
+        const fills = [...BRAND.game.backdrops, token('pmd-panel-bg'), token('pmd-option-bg')];
+        for (const fill of fills) {
+            expect(contrast(fg, rgb(fill)), `disabled row on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('lets no component set it back to a dark colour', () => {
+        const offenders = FILES.filter(file => file.path !== 'styles.scss').flatMap(file =>
+            [...withoutComments(file.text).matchAll(/--lib-game-menu-item-disabled-color:\s*([^;]+);/g)]
+                .filter(match => /rgba?\(\s*0\s*,?\s*0\s*,?\s*0\b|#000\b|#000000\b|black/i.test(match[1]))
+                .map(match => `${file.path}: ${match[1]}`),
+        );
+        expect(offenders).toEqual([]);
+    });
+});
+
+/**
  * The dungeon HUD's panel family (layout B of #3114): the --dhud-* tokens in
  * styles.scss, drawn by dungeon-hud-overlay/_dungeon-hud-chrome.scss. The
  * floor under the HUD can be anything, and for light text on a dark

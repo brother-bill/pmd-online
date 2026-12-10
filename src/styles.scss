@@ -301,6 +301,18 @@
     --pmd-option-checked-bg: #2c3f73;
     --pmd-option-disabled-fg: #9aa3b5;
 
+    // A disabled or refused row of ngx-ui's lib-game-menu (the bag's "Use
+    // it on…" picker, the move relearner, the juice bar until 2026-12-10,
+    // every menu built on it). The lib declares this token only under
+    // `look-retro` / `look-material`, which this page never gets, so its
+    // fallback drew the row in BLACK at 38% on the navy panels (owner,
+    // 2026-12-10: "disabled options turn black"). The native options' grey
+    // instead: dimmed against white, ~7:1 on the navy, so it reads, and the
+    // row says WHY it is out of reach in words (its description, or the
+    // reason a press on a refused row answers with). Declared once, here: a
+    // menu that sets its own (the dungeon ground menu) still wins.
+    --lib-game-menu-item-disabled-color: var(--pmd-option-disabled-fg);
+
     // The one game-button text colour. It used to be `color: inherit`, and
     // this page never gets ngx-ui's `look-retro` root class, so wherever no
     // ancestor set a colour (the 3D home's walk mode, mounted straight in

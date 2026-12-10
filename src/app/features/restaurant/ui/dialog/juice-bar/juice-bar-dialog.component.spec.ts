@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
-import { By } from '@angular/platform-browser';
+import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameMenuComponent } from '@singularity/ngx-ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { JuiceBarDialogComponent } from './juice-bar-dialog.component';
 import type { JuiceBarPile } from './juice-bar.model';
 import { SaveService, type BagRow } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import {
     StatItemFeedService,
     type StatItemFeedOutcome,
@@ -17,9 +17,9 @@ import { enText } from '../../../../../../testing/en-pack';
 
 /**
  * Spinda's Café juice bar at the component level, against the REAL en.json:
- * a row is the words a player picks by, so a stub dictionary would pass
- * with the copy deleted. The feed is a stand-in here; its rules are
- * `stat-item-feed.service.spec.ts`'s, over the real save.
+ * a tile is the words and symbols a player picks by, so a stub dictionary
+ * would pass with the copy deleted. The feed is a stand-in here; its rules
+ * are `stat-item-feed.service.spec.ts`'s, over the real save.
  */
 
 const transStub = {
@@ -32,6 +32,13 @@ const transStub = {
         }
         return value.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`));
     },
+};
+
+/** No art lookups leave the spec: every species draws the face's "?". */
+const portraits = {
+    getManifest: async () => null,
+    preloadTraits: async () => undefined,
+    buildImageUrl: () => '',
 };
 
 const member = (id: string, species: string, partySlot: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
@@ -47,14 +54,21 @@ const member = (id: string, species: string, partySlot: number, extra: Partial<P
     ...extra,
 });
 
+interface Detail {
+    label: string;
+    title: string;
+    sub: string;
+    description: string;
+    kind?: string;
+}
+
 interface Internals {
-    itemOptions(): { label: string; description?: string; value?: number; disabled?: boolean }[];
-    memberOptions(): { label: string; description?: string; value?: string; disabled?: boolean; refused?: boolean }[];
     notice(): string;
     pile(): JuiceBarPile | null;
     qty: { (): number; set(value: number): void };
-    onItem(event: { index: number; option: { label: string; value?: number; disabled?: boolean } }): void;
-    onMember(event: { index: number; option: { label: string; value?: string; disabled?: boolean; refused?: boolean } }): void;
+    itemDetail(): Detail | null;
+    memberDetail(): Detail | null;
+    memberCursor: { set(value: number): void };
     feedTo(memberId: string): Promise<StatItemFeedOutcome | undefined>;
     choose(pile: JuiceBarPile): void;
     loaded: Promise<void>;
@@ -94,13 +108,16 @@ function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
             },
             { provide: StatItemFeedService, useValue: { feed } },
             { provide: TranslationService, useValue: transStub },
+            // The shelf's key hint reads ngx-translate directly.
+            { provide: TranslateService, useValue: transStub },
+            { provide: PortraitLoaderService, useValue: portraits },
             { provide: DialogRef, useValue: { close } },
         ],
     });
     const fixture = TestBed.createComponent(JuiceBarDialogComponent);
     const component = fixture.componentInstance as unknown as Internals;
     const el = fixture.nativeElement as HTMLElement;
-    return {
+    const ui = {
         fixture,
         component,
         el,
@@ -111,27 +128,47 @@ function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
             await fixture.whenStable();
             fixture.detectChanges();
         },
-        /** Pick the item list's row whose label starts with `label`. */
-        pickItem(label: string) {
-            const options = component.itemOptions();
-            const index = options.findIndex(option => option.label.startsWith(label));
-            if (index < 0) throw new Error(`no item row ${label}: ${options.map(o => o.label).join(' | ')}`);
-            component.onItem({ index, option: options[index] });
+        /** The item tiles, as a player sees them. */
+        itemTiles() {
+            return [...el.querySelectorAll<HTMLButtonElement>('button.tile.item')];
+        },
+        /** The roster tiles, as a player sees them. */
+        memberTiles() {
+            return [...el.querySelectorAll<HTMLButtonElement>('button.tile.member')];
+        },
+        /** Press the item tile whose name starts with `name` (the nth such, for two piles of one item). */
+        pickItem(name: string, nth = 0) {
+            const tiles = ui.itemTiles().filter(tile => tile.querySelector('.name')?.textContent?.trim().startsWith(name));
+            if (!tiles[nth]) throw new Error(`no item tile ${name}: ${ui.itemTiles().map(t => t.getAttribute('aria-label')).join(' | ')}`);
+            tiles[nth].click();
             fixture.detectChanges();
         },
+        /** Put the roster cursor on this Pokémon (a focus, as the grid's arrows do). */
+        pointAt(id: string) {
+            const tile = ui.memberTiles().find(candidate => candidate.dataset['memberId'] === id);
+            if (!tile) throw new Error(`no roster tile ${id}`);
+            tile.dispatchEvent(new FocusEvent('focus'));
+            fixture.detectChanges();
+        },
+        give() {
+            return el.querySelector<HTMLButtonElement>('button.give');
+        },
     };
+    return ui;
 }
 
 afterEach(() => TestBed.resetTestingModule());
 
 const roster = [
     member('boxed', 'Abra', -1, { level: 30 }),
-    member('partner', 'Bulbasaur', 1, { statBoosts: { atk: 3 } }),
+    member('partner', 'Bulbasaur', 1, { statBoosts: { atk: 3 }, favorite: true }),
     member('leader', 'Charmander', 0, { level: 100 }),
 ];
 
-describe('juice bar dialog — the item list', () => {
-    it('lists every pile the bar can blend from the bag and storage, with its count and where it is', async () => {
+const text = (node: Element | null | undefined) => node?.textContent?.trim() ?? '';
+
+describe('juice bar dialog — the item shelf', () => {
+    it('draws every pile the bar can blend as a tile: icon, count badge, source glyph and the effect as a chip', async () => {
         const ui = open({
             bag: [
                 { itemId: 'protein', qty: 2, stickyQty: 0 },
@@ -145,87 +182,146 @@ describe('juice bar dialog — the item list', () => {
             roster,
         });
         await ui.ready();
-        const options = ui.component.itemOptions();
+        const tiles = ui.itemTiles();
         // A berry and a Doom Seed are not on the menu.
-        expect(options.map(option => option.label)).toEqual(['Joy Seed ×1', 'Protein ×2', 'Protein ×4', 'Protein ×1']);
-        expect(options.map(option => option.description)).toEqual([
-            'in your bag · raises the level by 1',
-            'in your bag · raises Attack by 1',
-            'in storage · raises Attack by 1',
-            'locked in storage · raises Attack by 1',
+        expect(tiles.map(tile => tile.getAttribute('aria-label'))).toEqual([
+            'Joy Seed ×1, in your bag · raises the level by 1',
+            'Protein ×2, in your bag · raises Attack by 1',
+            'Protein ×4, in storage · raises Attack by 1',
+            'Protein ×1, locked in storage · raises Attack by 1',
         ]);
-        const text = ui.el.textContent ?? '';
-        expect(text).toContain('Juice Bar');
-        expect(text).toContain('Protein ×4');
-        // Each row's second line is drawn, not only announced.
-        const facts = [...ui.el.querySelectorAll('.row-fact')].map(node => node.textContent?.trim());
-        expect(facts).toContain('locked in storage · raises Attack by 1');
+        expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual([
+            '▲ Lv. +1',
+            '▲ Attack +1',
+            '▲ Attack +1',
+            '▲ Attack +1',
+        ]);
+        expect(tiles.map(tile => text(tile.querySelector('.qty')))).toEqual(['×1', '×2', '×4', '×1']);
+        expect(tiles.map(tile => text(tile.querySelector('.mark')))).toEqual(['🎒', '🎒', '📦', '🔒']);
+        // Each tile draws the item's own bag icon.
+        expect(tiles.every(tile => tile.querySelector('app-item-icon') !== null)).toBe(true);
+        // The locked bin is the shelf's gold locked tile, beside its glyph and words.
+        expect(tiles.map(tile => tile.classList.contains('locked'))).toEqual([false, false, false, true]);
+        expect(text(ui.el.querySelector('h2.title'))).toBe('Juice Bar');
     });
 
-    it('says there is nothing to blend, in a row that cannot be picked', async () => {
+    it('the pane tells the cursor pile in words: where it is, how many, what it does', async () => {
+        const ui = open({ bag: [{ itemId: 'calcium', qty: 3, stickyQty: 0 }], storage: [], roster });
+        await ui.ready();
+        expect(ui.component.itemDetail()).toEqual({
+            label: 'What the Calcium juice does',
+            kind: 'In your bag',
+            title: 'Calcium',
+            sub: '×3 · raises Sp. Atk by 1 each',
+            description: 'It raises Sp. Atk for good, just as it would in a dungeon.',
+        });
+        expect(text(ui.el.querySelector('.panel-title'))).toBe('Calcium');
+        expect(text(ui.el.querySelector('.panel-kind'))).toBe('In your bag');
+    });
+
+    it('says there is nothing to blend in the empty grid, with no pane', async () => {
         const ui = open({ bag: [{ itemId: 'apple', qty: 3, stickyQty: 0 }], storage: [], roster });
         await ui.ready();
-        const options = ui.component.itemOptions();
-        expect(options).toHaveLength(1);
-        expect(options[0].disabled).toBe(true);
-        expect(options[0].label).toBe(enText('story.restaurant.juice_bar.empty'));
+        expect(ui.itemTiles()).toHaveLength(0);
+        expect(text(ui.el.querySelector('.cell.empty'))).toBe(enText('story.restaurant.juice_bar.empty'));
+        expect(ui.component.itemDetail()).toBeNull();
+        expect(ui.el.querySelector('.panel')).toBeNull();
     });
 
-    it('closes with B or Escape (the menu\'s back) and with the X, from either step, with nothing', async () => {
+    it('closes with the X, from either step, with nothing', async () => {
         const ui = open({ bag: [{ itemId: 'protein', qty: 1, stickyQty: 0 }], storage: [], roster });
         await ui.ready();
-        const back = () => ui.fixture.debugElement.query(By.directive(LibGameMenuComponent)).componentInstance.back.emit();
-        back();
+        ui.el.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
         expect(ui.close).toHaveBeenCalledWith();
         ui.close.mockClear();
         ui.pickItem('Protein');
-        back();
-        expect(ui.close).toHaveBeenCalledWith();
-        ui.close.mockClear();
         ui.el.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
         expect(ui.close).toHaveBeenCalledWith();
     });
 });
 
 describe('juice bar dialog — who drinks it', () => {
-    it('lists the roster party first, each with the boost so far for a vitamin, and Other items goes back', async () => {
+    it('draws the roster party first as portrait tiles, each with the boost so far, and Other items goes back', async () => {
         const ui = open({ bag: [{ itemId: 'protein', qty: 1, stickyQty: 0 }], storage: [], roster });
         await ui.ready();
         ui.pickItem('Protein');
-        const options = ui.component.memberOptions();
-        expect(options.map(option => option.value)).toEqual(['leader', 'partner', 'boxed']);
-        expect(options[1].label).toBe('Bulbasaur  Lv. 12 (party)');
-        expect(options[1].description).toBe('Attack +3 so far');
-        expect(options[2].description).toBe('Attack +0 so far');
-        // No cap on a vitamin: nobody is refused.
-        expect(options.some(option => option.refused)).toBe(false);
-        expect(ui.el.textContent).toContain('Who drinks the Protein juice?');
+        const tiles = ui.memberTiles();
+        expect(tiles.map(tile => tile.dataset['memberId'])).toEqual(['leader', 'partner', 'boxed']);
+        expect(tiles.map(tile => text(tile.querySelector('.name')))).toEqual(['Charmander', 'Bulbasaur', 'Abra']);
+        expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual(['Attack +0', 'Attack +3', 'Attack +0']);
+        expect(tiles[1].getAttribute('aria-label')).toBe('Bulbasaur  Lv. 12 (party), Attack +3 so far');
+        // The register's face: a portrait with the level badge, and the star of a favorite.
+        const face = tiles[1].querySelector('app-pokemon-icon')!;
+        expect(text(face.querySelector('.level'))).toBe('Lv12');
+        expect(face.querySelector('.favorite')).not.toBeNull();
+        // No cap on a vitamin: nobody is blocked.
+        expect(tiles.some(tile => tile.classList.contains('blocked'))).toBe(false);
+        expect(text(ui.el.querySelector('h2.title'))).toBe('Who drinks the Protein juice?');
         expect(ui.el.textContent).toContain('1 left in your bag');
-        ui.fixture.detectChanges();
-        expect([...ui.el.querySelectorAll('.row-fact')].map(node => node.textContent?.trim())).toEqual([
-            'Attack +0 so far',
-            'Attack +3 so far',
-            'Attack +0 so far',
-        ]);
 
-        const back = [...ui.el.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Other items');
+        const back = [...ui.el.querySelectorAll<HTMLButtonElement>('button')].find(b => text(b) === 'Other items');
         back!.click();
         ui.fixture.detectChanges();
         expect(ui.component.pile()).toBeNull();
         expect(ui.el.textContent).not.toContain('Other items');
+        expect(ui.itemTiles()).toHaveLength(1);
     });
 
-    it('a seed shows the level it reaches, and a Pokémon at Lv. 100 is listed but says why on press', async () => {
+    it('the pane names the cursor Pokémon, its role and the deciding fact, and Give says who', async () => {
+        const ui = open({ bag: [{ itemId: 'protein', qty: 1, stickyQty: 0 }], storage: [], roster });
+        await ui.ready();
+        ui.pickItem('Protein');
+        ui.pointAt('partner');
+        expect(ui.component.memberDetail()).toEqual({
+            label: 'Bulbasaur and the Protein juice',
+            kind: 'In your party',
+            title: 'Bulbasaur',
+            sub: 'Lv. 12 · Attack +3 so far',
+            description: 'It raises Attack for good, just as it would in a dungeon.',
+        });
+        expect(text(ui.give())).toBe('Give Bulbasaur the juice');
+        expect(ui.give()!.getAttribute('aria-disabled')).toBeNull();
+        ui.pointAt('leader');
+        expect(ui.component.memberDetail()?.kind).toBe("Your team's leader");
+        ui.pointAt('boxed');
+        expect(ui.component.memberDetail()?.kind).toBeUndefined();
+    });
+
+    it('a press on a roster tile puts focus on the pane\'s Give', async () => {
+        const ui = open({ bag: [{ itemId: 'joy_seed', qty: 1, stickyQty: 0 }], storage: [], roster });
+        document.body.appendChild(ui.el);
+        try {
+            await ui.ready();
+            ui.pickItem('Joy Seed');
+            await ui.fixture.whenStable();
+            const tile = ui.memberTiles().find(candidate => candidate.dataset['memberId'] === 'boxed')!;
+            tile.click();
+            ui.fixture.detectChanges();
+            await ui.fixture.whenStable();
+            expect(document.activeElement).toBe(ui.give());
+            expect(text(ui.give())).toBe('Give Abra the juice');
+        } finally {
+            ui.el.remove();
+        }
+    });
+
+    it('a seed shows the level it reaches, and a Pokémon at Lv. 100 is a blocked tile whose Give says why', async () => {
         const ui = open({ bag: [{ itemId: 'golden_seed', qty: 2, stickyQty: 0 }], storage: [], roster });
         await ui.ready();
         ui.pickItem('Golden Seed');
-        const options = ui.component.memberOptions();
-        const leader = options.find(option => option.value === 'leader')!;
-        expect(leader.refused).toBe(true);
-        expect(leader.description).toBe('already at Lv. 100');
-        expect(options.find(option => option.value === 'boxed')!.description).toBe('Lv. 30 → 35');
+        const tiles = ui.memberTiles();
+        const leader = tiles.find(tile => tile.dataset['memberId'] === 'leader')!;
+        expect(leader.classList.contains('blocked')).toBe(true);
+        expect(text(leader.querySelector('.detail'))).toBe('already at Lv. 100');
+        expect(text(tiles.find(tile => tile.dataset['memberId'] === 'boxed')!.querySelector('.detail'))).toBe('Lv. 30 → 35');
 
-        ui.component.onMember({ index: 0, option: leader });
+        ui.pointAt('leader');
+        expect(ui.component.memberDetail()?.description).toBe(
+            'Charmander is already at Lv. 100, so the Golden Seed would do nothing.',
+        );
+        const give = ui.give()!;
+        expect(give.getAttribute('aria-disabled')).toBe('true');
+        give.click();
         ui.fixture.detectChanges();
         expect(ui.feed).not.toHaveBeenCalled();
         expect(ui.component.notice()).toBe(
@@ -236,7 +332,7 @@ describe('juice bar dialog — who drinks it', () => {
         expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
     });
 
-    it('a feed says what rose and every move learned, stays open and re-reads the pile', async () => {
+    it('a Give feeds, says what rose and every move learned, stays open and re-reads the pile', async () => {
         const ui = open(
             { bag: [], storage: [{ itemId: 'joy_seed', qty: 2, lockedQty: 0 }], roster },
             () => ({
@@ -252,7 +348,9 @@ describe('juice bar dialog — who drinks it', () => {
         );
         await ui.ready();
         ui.pickItem('Joy Seed');
-        await ui.component.feedTo('boxed');
+        ui.pointAt('boxed');
+        ui.give()!.click();
+        await vi.waitFor(() => expect(ui.component.notice()).not.toBe(''));
         ui.fixture.detectChanges();
         expect(ui.feed).toHaveBeenCalledWith('boxed', 'joy_seed', 'storage', {});
         expect(ui.component.notice()).toBe(
@@ -263,32 +361,39 @@ describe('juice bar dialog — who drinks it', () => {
         expect(ui.el.textContent).toContain('1 left in storage');
     });
 
-    it('a vitamin pile over one gets the stepper, and a press feeds that many in one go', async () => {
+    it('a vitamin pile over one gets the stepper, Give names the count, and a press feeds that many in one go', async () => {
         const ui = open(
             { bag: [{ itemId: 'calcium', qty: 5, stickyQty: 0 }], storage: [], roster },
             qty => ({ kind: 'boosted', name: 'Bulbasaur', itemId: 'calcium', stat: 'spAtk', eaten: qty, amount: qty }),
         );
         await ui.ready();
         ui.pickItem('Calcium');
+        ui.pointAt('partner');
         expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
         ui.component.qty.set(5);
+        ui.fixture.detectChanges();
+        expect(text(ui.give())).toBe('Give Bulbasaur 5 juices');
         await ui.component.feedTo('partner');
         ui.fixture.detectChanges();
         expect(ui.feed).toHaveBeenCalledWith('partner', 'calcium', 'bag', { qty: 5 });
         expect(ui.component.notice()).toBe(
             'Bulbasaur drank 5 Calcium juices. Sp. Atk rose by 5! That was the last Calcium in your bag.',
         );
-        // The pile is empty: no stepper, every row out of reach.
+        // The pile is empty: no stepper, every tile blocked, and Give says so.
         expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
-        expect(ui.component.memberOptions().every(option => option.disabled)).toBe(true);
+        expect(ui.memberTiles().every(tile => tile.classList.contains('blocked'))).toBe(true);
+        expect(ui.give()!.getAttribute('aria-disabled')).toBe('true');
+        ui.give()!.click();
+        expect(ui.feed).toHaveBeenCalledTimes(1);
+        expect(ui.component.notice()).toBe("There's no Calcium left there. Nothing was used.");
     });
 
     it('a single vitamin, or a Life Seed pile of one, gets no stepper', async () => {
         const ui = open({ bag: [{ itemId: 'life_seed', qty: 1, stickyQty: 0 }], storage: [{ itemId: 'life_seed', qty: 3, lockedQty: 0 }], roster });
         await ui.ready();
-        ui.pickItem('Life Seed ×1');
+        ui.pickItem('Life Seed');
         expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
-        expect(ui.component.memberOptions()[0].description).toBe('Max HP +0 so far');
+        expect(text(ui.memberTiles()[0].querySelector('.detail'))).toBe('Max HP +0');
         ui.component.choose({ itemId: 'life_seed', source: 'storage', count: 3 });
         ui.fixture.detectChanges();
         expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
