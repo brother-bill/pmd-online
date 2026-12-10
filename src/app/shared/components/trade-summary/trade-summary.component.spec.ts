@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AssetService } from '../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
+import { portraitOf, speciesPortrait } from '../../lib/portraits/species-portrait';
 import {
     PmdTradeSummaryComponent,
     TRADE_SUMMARY_ITEM_GLYPH,
@@ -32,7 +33,10 @@ function standInPortraits() {
         getManifest: vi.fn(async (dexId: string) => ({
             id: dexId,
             default_variant: '0000',
-            variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+            variants: {
+                '0000': { id: '0000', path: '0000', traits: ['Normal'] },
+                '0000/0001': { id: '0000/0001', path: '0000/0001', traits: ['Normal'] },
+            },
         })),
         preloadTraits: vi.fn(async () => undefined),
         buildImageUrl: vi.fn((dexId: string, v: { path: string }, trait: string) => `stand-in/${dexId}/${v.path}/${trait}.png`),
@@ -138,8 +142,8 @@ describe('PmdTradeSummaryComponent', () => {
     it('labels a Pokémon line with its level, and without one when it is not known', () => {
         const { el } = render({
             get: [
-                { kind: 'pokemon', species: 'Eevee', level: 12 },
-                { kind: 'pokemon', species: 'Pikachu', level: null },
+                { kind: 'pokemon', species: 'Eevee', level: 12, portrait: speciesPortrait('Eevee') },
+                { kind: 'pokemon', species: 'Pikachu', level: null, portrait: speciesPortrait('Pikachu') },
             ],
         });
         expect(lines(el, 'get')).toEqual(['Eevee, Lv. 12', 'Pikachu']);
@@ -148,7 +152,7 @@ describe('PmdTradeSummaryComponent', () => {
     });
 
     it("draws a Pokémon's portrait from the stand-in loader, by dex number", async () => {
-        const { fixture, el } = render({ give: [{ kind: 'pokemon', species: 'Eevee', level: 5 }] });
+        const { fixture, el } = render({ give: [{ kind: 'pokemon', species: 'Eevee', level: 5, portrait: speciesPortrait('Eevee') }] });
         await vi.waitFor(() => {
             fixture.detectChanges();
             expect(cell(el, 'give').querySelector('app-pokemon-icon img')).not.toBeNull();
@@ -156,6 +160,18 @@ describe('PmdTradeSummaryComponent', () => {
         expect(portraits.getManifest).toHaveBeenCalledWith('0133');
         const img = cell(el, 'give').querySelector('app-pokemon-icon img')!;
         expect(img.getAttribute('src')).toBe('stand-in/0133/0000/Normal.png');
+    });
+
+    it("draws a shiny Pokémon with its own shiny portrait, the ✨ beside it (owner 2026-12-10)", async () => {
+        const portrait = portraitOf({ species: 'Eevee', shiny: true });
+        const { fixture, el } = render({ give: [{ kind: 'pokemon', species: 'Eevee', level: 5, portrait }] });
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(cell(el, 'give').querySelector('app-pokemon-icon img')).not.toBeNull();
+        });
+        const img = cell(el, 'give').querySelector('app-pokemon-icon img')!;
+        expect(img.getAttribute('src')).toBe('stand-in/0133/0000/0001/Normal.png');
+        expect(cell(el, 'give').querySelector('app-pokemon-icon .shiny')).not.toBeNull();
     });
 
     it('labels Poké with the coin, the coin hidden from a reader', () => {
@@ -215,7 +231,7 @@ describe('PmdTradeSummaryComponent', () => {
     it('holds nothing that takes focus or a press', () => {
         const { el } = render({
             give: [{ kind: 'item', itemId: 'oran_berry', qty: 1 }, { kind: 'poke', amount: 10 }],
-            get: [{ kind: 'pokemon', species: 'Eevee', level: 3 }],
+            get: [{ kind: 'pokemon', species: 'Eevee', level: 3, portrait: speciesPortrait('Eevee') }],
             with: 'Swalot',
         });
         expect(el.querySelectorAll('button, a, input, select, textarea, [tabindex]')).toHaveLength(0);

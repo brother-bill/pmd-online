@@ -44,6 +44,7 @@ import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { portraitOf, speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, PostTab } from '../trade-post-store';
 import { itemName, listingLabel, matchItemId, resolveItemId, statusLabel } from '../trade-post-labels';
@@ -321,7 +322,8 @@ export class MarketCounterState {
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
                             <app-pokemon-icon
                                 class="art"
-                                [portraitUrl]="art.url(listing.pokemon.species) ?? undefined" />
+                                [portraitUrl]="art.url(portraitOf(listing.pokemon)) ?? undefined"
+                                [shiny]="listing.pokemon.shiny" />
                             }
                         </button>
                     </span>
@@ -369,7 +371,7 @@ export class MarketCounterState {
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selected(); as row) {
                 @if (row.kind === 'pokemon' && row.pokemon) {
-                <app-pokemon-icon class="art" [portraitUrl]="art.url(row.pokemon.species) ?? undefined" />
+                <app-pokemon-icon class="art" [portraitUrl]="art.url(portraitOf(row.pokemon)) ?? undefined" [shiny]="row.pokemon.shiny" />
                 } @else if (tileIcon(row); as id) {
                 <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
@@ -628,6 +630,8 @@ export class MarketCounterComponent {
 
     /** Portraits for the Pokémon tiles, one lookup per species. */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
+    /** For the template: a listed Pokémon's own face (its coat and arrived form). */
+    protected readonly portraitOf = portraitOf;
     /** Item ids whose every icon link failed: they draw the glyph instead. */
     private readonly brokenIcons = signal(new Set<string>());
 
@@ -722,7 +726,7 @@ export class MarketCounterComponent {
     );
 
     /** Pelipper's portrait for the empty state, or null until (unless) it loads. */
-    protected readonly pelipperArt = computed(() => this.art.url(PELIPPER));
+    protected readonly pelipperArt = computed(() => this.art.url(speciesPortrait(PELIPPER)));
 
     /**
      * An empty page on a short screen: the empty state is one row with no
@@ -748,7 +752,7 @@ export class MarketCounterComponent {
      * (run 46713486014).
      */
     protected readonly emptyArtBox = computed(
-        () => !this.compactEmpty() && (this.pelipperArt() !== null || !this.art.has(PELIPPER)),
+        () => !this.compactEmpty() && (this.pelipperArt() !== null || !this.art.has(speciesPortrait(PELIPPER))),
     );
 
     private readonly load: CounterLoader = async current => {
@@ -776,11 +780,11 @@ export class MarketCounterComponent {
         void this.store.attach(this.load);
         effect(() => {
             const species = this.listings().flatMap(listing =>
-                listing.kind === 'pokemon' && listing.pokemon ? [{ species: listing.pokemon.species }] : [],
+                listing.kind === 'pokemon' && listing.pokemon ? [portraitOf(listing.pokemon)] : [],
             );
             // Never rejects: a lookup that fails resolves to no portrait.
             if (species.length > 0) void this.art.load(species);
-            else void this.art.load([{ species: PELIPPER }]);
+            else void this.art.load([speciesPortrait(PELIPPER)]);
         });
 
         this.destroyRef.onDestroy(() => this.store.detach(this.load));
@@ -1038,6 +1042,7 @@ export class MarketCounterComponent {
                       kind: 'pokemon',
                       species: listing.pokemon.species,
                       level: listing.pokemon.mirror?.level ?? null,
+                      portrait: portraitOf(listing.pokemon),
                   }
                 : { kind: 'item', itemId: listing.itemId ?? '', qty: listing.qty };
         this.store.summary.set({

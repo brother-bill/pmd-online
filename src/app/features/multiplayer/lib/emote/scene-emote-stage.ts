@@ -5,6 +5,7 @@ import { loadEmotePortrait } from './emote-portrait';
 import { placeEmoteParticle } from './emote-particle-placement';
 import type { WorldEdges } from './emote-particle-placement';
 import type { PortraitSource } from './emote-portrait';
+import type { PortraitCoat } from '../../../../shared/lib/portraits/portrait-face';
 import type { ChatBubbleManager } from '../chat/chat-bubbles';
 
 /**
@@ -25,6 +26,11 @@ export interface SceneEmoteSpeaker {
     head: { x: number; y: number } | null;
     /** 4-digit sprite/dex id, for the portrait fetch. */
     spriteId: string | null;
+    /**
+     * The coat the speaker's sprite is drawn in (`PMDAnimationDriver.portraitCoat`),
+     * so a portrait reaction shows the speaker's own face: a shiny's shiny one.
+     */
+    coat?: PortraitCoat;
     /** Does the speaker's sprite MANIFEST list this animation? */
     hasAnimation(animName: string): boolean;
 }
@@ -68,9 +74,9 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
             bubbles.show(id, text, { iconKey: iconTextureKey, lifetimeMs: EMOTE_BUBBLE_MS }),
         loadPortrait: deps.portraits
             ? async (id, emotion) => {
-                  const spriteId = deps.speaker(id).spriteId;
+                  const { spriteId, coat } = deps.speaker(id);
                   if (!spriteId) return null;
-                  return loadEmotePortrait(scene, deps.portraits!, spriteId, emotion);
+                  return loadEmotePortrait(scene, deps.portraits!, spriteId, emotion, coat);
               }
             : undefined,
         playParticle: deps.particles

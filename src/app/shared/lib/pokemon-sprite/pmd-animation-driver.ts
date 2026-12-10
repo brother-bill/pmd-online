@@ -24,6 +24,8 @@ import {
 import type { SpriteFaultReason } from './sprite-fallback';
 import { dungeonActorDepth, isDungeonYSorted } from './dungeon-depth';
 import type { Direction8 } from '../../types/grid';
+import { portraitCoatOf } from '../portraits/portrait-face';
+import type { PortraitCoat } from '../portraits/portrait-face';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -119,6 +121,8 @@ export interface IDungeonAnimationDriver {
     frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
     /** The 4-digit sprite id, for the portrait reaction's fetch. */
     readonly spriteId?: string;
+    /** The coat the body is drawn in, as a portrait coat: the portrait reaction's face. */
+    readonly portraitCoat?: PortraitCoat;
     /**
      * Resolve the best animation name for a move based on animationType and move name.
      * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
@@ -238,6 +242,15 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     /** The 4-digit sprite id this driver animates — for the portrait fetch. */
     get spriteId(): string {
         return this.speciesId ?? this.manager?.getPokemonId() ?? SUBSTITUTE_SPRITE_ID;
+    }
+
+    /**
+     * The coat this body was asked to wear (`SpriteVariant`), as the portrait
+     * coat its face speaks with: a shiny body's emote bubble is its shiny
+     * face (`portraitCoatOf`; a mega forme has no say over a face).
+     */
+    get portraitCoat(): PortraitCoat {
+        return portraitCoatOf(this.manager?.getRequestedVariant());
     }
 
     initSprites(x: number, y: number) {
