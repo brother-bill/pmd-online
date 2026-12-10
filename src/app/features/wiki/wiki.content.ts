@@ -2211,6 +2211,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
+            'src/app/shared/lib/pokemon-data/move-rules/ally-heal.ts',
+            'src/app/shared/lib/pokemon-data/move-rules/recoil-drain.ts',
         ],
         topics: [
             { title: 'Withheld moves', paragraphs: [
@@ -2220,13 +2222,20 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Range', paragraphs: [
                 'Each move has a reach on the grid: the tile in front, the three tiles in front, two tiles ahead, a line, a piercing line, the eight tiles around you, the whole room, yourself, or the whole floor.',
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                `Pollen Puff stops at the first Pokémon in its line, friend or foe. A foe takes the hit; a teammate gets back ${percent(BALANCE.pollenPuffAllyHealShare)} of its max HP instead.`,
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
+                'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make a leader’s attack strike twice in their weather. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
             ] },
+            { title: 'Recoil, weather heals and Growth', bullets: [
+                'A recoil move (Take Down, Double-Edge, Brave Bird, Head Smash and the like) costs its user a share of the HP the target actually lost. Finishing a foe that had little HP left costs little, however hard the move would have hit.',
+                `Synthesis, Morning Sun and Moonlight heal ${percent(BALANCE.weatherHealShare.clear)} of max HP on a clear floor, ${percent(BALANCE.weatherHealShare.sunny)} in sun and ${percent(BALANCE.weatherHealShare.other)} in any other weather. Morning Sun and Moonlight heal every teammate on the floor.`,
+                'Growth raises Attack and Sp. Atk one stage each, and two stages each in sun.',
+            ], difference: 'Explorers of Sky heals a fixed number of HP by the weather and its Growth raises Sp. Atk alone. This game follows the later main-series games for these three heals and for Growth.' },
         ],
     },
     {
