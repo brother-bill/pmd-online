@@ -1505,7 +1505,7 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
         ['Kirlia', 'Heals the team.'],
         ['Mime Jr.', 'Fills your Belly.'],
         ['Shedinja', 'Takes you out of the dungeon.'],
-        ['Ursaring', 'Sells wares.'],
+        ['Ursaring', 'Sells a few wares, and each one only once.'],
         ['Swalot', 'Buys or swaps items.'],
     ],
 };

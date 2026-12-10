@@ -883,7 +883,8 @@
             "why": {
                 "broke": "No te lo puedes permitir.",
                 "unhurt": "Aquí no hay nadie herido.",
-                "full": "Ya estás lleno."
+                "full": "Ya estás lleno.",
+                "soldOut": "Agotado."
             }
         },
         "box": {
@@ -18064,6 +18065,7 @@
                 "no-such-ware": "Ursaring no tiene nada parecido.",
                 "bag-full": "Ursaring: «En esa bolsa tuya no cabe nada más.»",
                 "bought": "Compraste {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: «Ya vendí {{item}}. No me queda más.»",
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
