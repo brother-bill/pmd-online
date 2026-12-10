@@ -243,8 +243,9 @@ test('the touch pad table matches the controls touch-controls.component.ts draws
         assert.match(deckSource, new RegExp(`index: LibGamepadButton\\.${face}, key: '${face.toLowerCase()}', label: '${face}'`));
         assert.equal(controls.TOUCH_DECK[LibGamepadButton[face]], face);
     }
-    assert.match(deckSource, />\s*L\s*<\/button>/);
-    assert.match(deckSource, />\s*R\s*<\/button>/);
+    // The letter is the button's own text; on a floor a caption follows it (#6105).
+    assert.match(deckSource, />\s*L\s*(?:<\/button>|<!--|@if)/);
+    assert.match(deckSource, />\s*R\s*(?:<\/button>|<!--|@if)/);
     assert.equal(controls.TOUCH_DECK[LibGamepadButton.LT], 'L');
     assert.equal(controls.TOUCH_DECK[LibGamepadButton.RT], 'R');
     assert.match(deckSource, /LibGamepadButton\.DPAD_UP/, 'the stick sends the d-pad');
