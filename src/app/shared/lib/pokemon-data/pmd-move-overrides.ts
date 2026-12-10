@@ -55,7 +55,8 @@ export interface PMDMoveOverride {
     /**
      * This game's pins on the move mechanics profile's other fields (hit
      * count, recoil, drain, stages, self-KO, charge, recharge), the override
-     * layer of `getMoveMechanics` (doc 83 §4.7). No row sets one yet.
+     * layer of `getMoveMechanics` (doc 83 §4.7). Growth's +1 Attack and
+     * Sp. Atk is one.
      */
     mechanics?: MoveMechanicsOverride;
 }
@@ -528,7 +529,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit
     tailwhip: { particleKey: 'Stat_Blue_Ring' }, // Def down — blue, per doc 30 §3.1
     tickle: { particleKey: 'Stat_Red_Ring' }, // Atk down — red
-    growth: { particleKey: 'Stat_Red_Ring' }, // Atk/SpA up
+    // Atk/SpA up. +1 Attack AND +1 Sp. Atk, the main series' Growth since
+    // generation 5, over Explorers of Sky's lone +1 Sp. Atk (owner
+    // 2026-12-10, Discord 2026-12-09). In sun it is +2 each, which combat
+    // applies on top (move-support.ts, SUN_DOUBLED_BOOST_MOVES).
+    growth: { particleKey: 'Stat_Red_Ring', mechanics: { boosts: { atk: 1, spa: 1 } } },
     minimize: { particleKey: 'Stat_White_Ring' }, // evasion — white
     doubleteam: { particleKey: 'Stat_White_Ring' }, // evasion again
     morningsun: { particleKey: 'Moonlight_Sparkles.None' }, // the heal sparkle, one layer

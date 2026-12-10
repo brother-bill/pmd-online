@@ -199,7 +199,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     gravity:
         'Puts the floor under Gravity: Flying types become weak to Ground-type moves, and Levitate no longer keeps its holder safe from them.',
     growl: 'Lowers the Attack of every foe in the room by one stage.',
-    growth: "Raises the user's Special Attack by one stage.",
+    growth: "Raises the user's Attack and Special Attack by one stage each, two stages each in sunshine.",
     grudge: "If a foe's move makes the user faint, that move loses all its PP (Grudge).",
     guardswap: 'Trades its Defense and Special Defense changes with the Pokémon in front of it.',
     guillotine: 'If it connects, the target faints at once. Ghost-type foes are unaffected.',
@@ -310,8 +310,10 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     mirrorshot: "Hits the target. It may also lower the target's accuracy by one stage.",
     mist: 'Shrouds the user in Mist, so none of its stats can be lowered.',
     mistball: "Hits the target. It may also lower the target's Special Attack by one stage.",
-    moonlight: 'Heals the user and every teammate on the floor. How much depends on the weather.',
-    morningsun: 'Heals the user and every teammate on the floor. How much depends on the weather.',
+    moonlight:
+        'Heals the user and every teammate on the floor by half their max HP, three quarters in sunshine, a quarter in any other weather.',
+    morningsun:
+        'Heals the user and every teammate on the floor by half their max HP, three quarters in sunshine, a quarter in any other weather.',
     mudbomb: "Hits the target. It may also lower the target's accuracy by one stage.",
     muddywater:
         'Hits every other Pokémon in the room. It may also lower their accuracy by one stage.',
@@ -493,7 +495,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     swift: 'Hits the target. It cannot miss.',
     switcheroo: 'The user and the target trade held items. Both must be holding something.',
     swordsdance: "Raises the user's Attack by two stages.",
-    synthesis: 'Heals the user. How much it heals depends on the weather.',
+    synthesis: 'Heals the user by half its max HP, three quarters in sunshine, a quarter in any other weather.',
     tackle: 'Hits the target.',
     tailglow: "Raises the user's Special Attack by two stages.",
     tailwhip: "Lowers the target's Defense by one stage.",
