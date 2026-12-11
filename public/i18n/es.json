@@ -16101,7 +16101,14 @@
             },
             "cost-held": "({{item}} que lleva)",
             "have-held": "(lleva uno)",
-            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)"
+            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)",
+            "need-region-line": "→ {{into}} solo evoluciona en el Manantial Luminoso de {{region}}.",
+            "need-register-line": "→ {{into}}: el Registro del Gremio aún no puede anotar esta evolución para un Pokémon registrado.",
+            "regional": {
+                "alola": "La brisa del mar llega hasta este manantial. Aquí, un Pokémon cuya evolución tiene forma de Alola puede tomar esa forma.",
+                "hisui": "La niebla de la montaña cubre este manantial, como en una era antigua. Aquí, un Pokémon cuya evolución tiene forma de Hisui puede tomar esa forma.",
+                "galar": "Flores de manzano flotan en este manantial. Aquí, un Pokémon cuya evolución tiene forma de Galar puede tomar esa forma."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
