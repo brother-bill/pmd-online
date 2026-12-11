@@ -883,7 +883,8 @@
             "why": {
                 "broke": "No te lo puedes permitir.",
                 "unhurt": "Aquí no hay nadie herido.",
-                "full": "Ya estás lleno."
+                "full": "Ya estás lleno.",
+                "soldOut": "Agotado."
             }
         },
         "box": {
@@ -5999,9 +6000,9 @@
                     },
                     "quickItems": {
                         "label": "Objetos rápidos",
-                        "keyboard": "Mayús+1–8",
-                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
-                        "touch": "Mantén R → toca un objeto, o toca una ranura"
+                        "keyboard": "Mayús+1–8 · Re Pág / Av Pág en la barra para el resto de la bolsa",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta · LT / RT en la barra para el resto de la bolsa",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura · desliza la barra para el resto de la bolsa"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -6025,7 +6026,7 @@
                 },
                 "warnFriendlyFire": {
                     "label": "Avisar antes de movimientos que dañan a mi equipo",
-                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. No: nunca pregunta."
+                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. Marca «No volver a preguntar en 24 horas» en la pregunta para saltarla durante un día. No: nunca pregunta."
                 }
             },
             "version": {
@@ -6060,6 +6061,10 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
+                "backgroundLabel": "Silenciar cuando la pestaña está en segundo plano",
+                "backgroundHint": "Silencia el juego mientras estás en otra pestaña o su ventana está minimizada. Se aplica al momento y se recuerda.",
+                "backgroundOn": "Sí",
+                "backgroundOff": "No",
                 "title": "Audio",
                 "mute": {
                     "indicator": "Silenciado",
@@ -7728,6 +7733,7 @@
                 "floor": "Todo el piso",
                 "self": "El usuario"
             },
+            "rangeLine": "Alcance: {{range}}",
             "target": {
                 "enemy": "Enemigos",
                 "ally": "Un compañero",
@@ -9167,6 +9173,29 @@
                     "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
                     "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
                     "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Nv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "Qué hace el zumo de {{item}}",
+                    "count": "×{{count}} · {{effect}} cada uno",
+                    "where": {
+                        "bag": "En tu bolsa",
+                        "storage": "En el almacén",
+                        "storageLocked": "Bloqueado en el almacén"
+                    },
+                    "memberLabel": "{{name}} y el zumo de {{item}}",
+                    "statSub": "Nv. {{level}} · {{fact}}",
+                    "refused": "{{name}} ya está en Nv. {{max}}, así que el {{item}} no le haría nada.",
+                    "give": "Dar el zumo a {{name}}",
+                    "giveMany": "Dar {{count}} zumos a {{name}}",
+                    "role": {
+                        "leader": "Líder de tu equipo",
+                        "party": "En tu grupo"
+                    }
                 }
             }
         },
@@ -9175,7 +9204,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9189,7 +9218,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos serán idénticos a los suyos.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -9504,7 +9533,6 @@
             "team": "Equipo",
             "settings": "Ajustes",
             "rename": "Cambiar el nombre del equipo",
-            "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
             "online": "Informes y conexión",
@@ -9562,7 +9590,10 @@
             "lobby": {
                 "heading": "Mundos",
                 "here": "Estás aquí",
-                "switch": "Cambiar a {{world}}"
+                "switch": "Cambiar a {{world}}",
+                "recommended": "Recomendado",
+                "full": "Lleno",
+                "closed": "Cerrado"
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -17764,7 +17795,8 @@
                 },
                 "perishSong": {
                     "applied": "¡{{name}} oyó el Canto Mortal!",
-                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!"
+                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!",
+                    "faint-song": "¡{{name}} entonó el Canto Mortal al debilitarse!"
                 },
                 "torment": {
                     "applied": "¡{{name}} sufre Tormento!",
@@ -18071,6 +18103,7 @@
                 "no-such-ware": "Ursaring no tiene nada parecido.",
                 "bag-full": "Ursaring: «En esa bolsa tuya no cabe nada más.»",
                 "bought": "Compraste {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: «Ya vendí {{item}}. No me queda más.»",
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
@@ -18224,7 +18257,9 @@
                 "quick_remove": "Quitar de la ranura {{slot}}",
                 "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
-                "quick_choose": "Elegir para la ranura rápida {{slot}}"
+                "quick_choose": "Elegir para la ranura rápida {{slot}}",
+                "quick_mark": "Ranura {{slot}}",
+                "quick_mark_aria": "en la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18281,9 +18316,12 @@
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
                 "none_left": "No te queda: {{item}}.",
-                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
-                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
-                "row_range": "{{from}}–{{to}}"
+                "prev": "Objetos anteriores",
+                "next": "Objetos siguientes",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
+                "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
+                "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -18335,15 +18373,15 @@
                 "pp_aria": "{{current}} de {{max}} PP",
                 "range": {
                     "around-1": "Alrededor",
-                    "around-2": "Alrededor 2",
+                    "around-2": "A 2 casillas",
                     "floor": "Piso",
                     "front-1": "Delante",
                     "front-1-wide": "Delante amplio",
-                    "front-10": "Línea",
-                    "front-10-piercing": "Línea perforante",
-                    "front-2": "Delante 2",
+                    "front-10": "Línea 10 casillas",
+                    "front-10-piercing": "Atraviesa 10 casillas",
+                    "front-2": "2 casillas delante",
                     "front-area": "Abanico",
-                    "front-endlessly": "Rayo",
+                    "front-endlessly": "Línea hasta muro",
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
@@ -18394,7 +18432,8 @@
                 "body_one": "{{move}} alcanza a todo lo que esté en su radio: pillaría a un compañero. ¿Usarlo de todos modos?",
                 "body_many": "{{move}} alcanza a todo lo que esté en su radio: pillaría a {{count}} compañeros. ¿Usarlo de todos modos?",
                 "once": "Si eliges Usarlo, no se te volverá a preguntar en esta expedición. Puedes desactivar este aviso en Ajustes → Controles.",
-                "confirm": "Usarlo"
+                "confirm": "Usarlo",
+                "snooze": "No volver a preguntar en 24 horas"
             },
             "map": {
                 "label": "Mapa del piso: camina a un punto",
@@ -19277,6 +19316,8 @@
         "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "La historia espera",
+            "story_next": "Lo siguiente de la historia. {{reason}}",
+            "story_next_short": "Siguiente",
             "board": "{{count}} en el tablón",
             "cleared": "Completado",
             "locked": "Bloqueado",

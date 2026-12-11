@@ -599,3 +599,40 @@ describe('an empty quick slot opens the bag to choose its item (#6105)', () => {
         expect(covered.state()).toBe('closed');
     });
 });
+
+describe('the bag marks every item that is in a quick slot (owner playtest 2026-12-10)', () => {
+    it('with its slot number in words, in the row’s name too, on the bag and where a slot’s item is chosen', async () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 2);
+            store.addToInventory('iron_thorn', 3);
+            store.addToInventory('pecha_berry', 1);
+        });
+        await view.quick.assign(4, 'iron_thorn');
+        view.act(() => view.menu.openFromHud('items'));
+        await view.settle();
+        const mark = (row: HTMLElement) => row.querySelector('.quick-mark')?.textContent?.trim() ?? null;
+        const [oran, thorn, pecha] = view.bagRows();
+        expect(mark(thorn)).toBe('Slot 5');
+        // Words on a chip, never color alone; the name says it for a screen reader
+        expect(thorn.querySelector('.quick-mark')!.getAttribute('aria-hidden')).toBe('true');
+        expect(thorn.getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5');
+        expect(mark(oran)).toBeNull();
+        expect(oran.getAttribute('aria-label')).toBe('Oran Berry, 2');
+        expect(mark(pecha)).toBeNull();
+        // Bag again closes it
+        view.act(() => view.menu.openFromHud('items'));
+        expect(view.state()).toBe('closed');
+        // Choosing for an empty slot: the same list, the same mark
+        view.menu.chooseForQuickSlot(0);
+        await view.settle();
+        expect(view.title()).toContain('Choose for quick slot 1');
+        expect(mark(view.bagRows()[1])).toBe('Slot 5');
+        expect(view.bagRows()[1].getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5');
+        // Moving it to slot 1 moves the mark
+        view.bagRows()[1].click();
+        await view.settle();
+        view.act(() => view.menu.openFromHud('items'));
+        await view.settle();
+        expect(mark(view.bagRows()[1])).toBe('Slot 1');
+    });
+});

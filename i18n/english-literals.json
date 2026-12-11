@@ -214,8 +214,12 @@
             "count": 1,
             "reason": "internal 1: entity id"
         },
+        "src/app/features/dungeon/lib/turn-system/faint-song.ts": {
+            "count": 1,
+            "reason": "internal 1: move name passed to the move lookup"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 40,
+            "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
@@ -583,7 +587,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1342,
+            "count": 1347,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

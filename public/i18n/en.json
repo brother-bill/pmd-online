@@ -403,6 +403,8 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story_next": "Next for the story. {{reason}}",
+            "story_next_short": "Next",
             "story": "{{count}} side quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
@@ -2048,7 +2050,8 @@
             "why": {
                 "broke": "You cannot afford that.",
                 "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "full": "You are full.",
+                "soldOut": "Sold out."
             }
         },
         "box": {
@@ -7841,9 +7844,9 @@
                     },
                     "quickItems": {
                         "label": "Quick items",
-                        "keyboard": "Shift+1–8",
-                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad",
-                        "touch": "Hold R → tap an item, or tap a slot"
+                        "keyboard": "Shift+1–8 · Page Up / Page Down on the bar for the rest of the bag",
+                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad · LT / RT on the bar for the rest of the bag",
+                        "touch": "Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag"
                     }
                 },
                 "change": "Change controls…",
@@ -7865,7 +7868,7 @@
                 },
                 "warnFriendlyFire": {
                     "label": "Warn before moves that hit my team",
-                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Tick \"Don't ask again for 24 hours\" on the question to skip it for a day. Off: it never asks."
                 }
             },
             "version": {
@@ -7898,6 +7901,10 @@
                 "master": "Master",
                 "music": "Music",
                 "sfx": "Sound Effects",
+                "backgroundLabel": "Mute when the tab is in the background",
+                "backgroundHint": "Silences the game while you are in another tab or its window is minimized. Applies straight away and is remembered.",
+                "backgroundOn": "On",
+                "backgroundOff": "Off",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms",
@@ -9493,6 +9500,7 @@
                 "floor": "The whole floor",
                 "self": "The user"
             },
+            "rangeLine": "Range: {{range}}",
             "target": {
                 "enemy": "Foes",
                 "ally": "One teammate",
@@ -10932,6 +10940,29 @@
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
                     "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "What the {{item}} juice does",
+                    "count": "×{{count}} · {{effect}} each",
+                    "where": {
+                        "bag": "In your bag",
+                        "storage": "In storage",
+                        "storageLocked": "Locked in storage"
+                    },
+                    "memberLabel": "{{name}} and the {{item}} juice",
+                    "statSub": "Lv. {{level}} · {{fact}}",
+                    "refused": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing.",
+                    "give": "Give {{name}} the juice",
+                    "giveMany": "Give {{name}} {{count}} juices",
+                    "role": {
+                        "leader": "Your team's leader",
+                        "party": "In your party"
+                    }
                 }
             }
         },
@@ -10988,7 +11019,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will and meets the same Pokémon. The items on the floors, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11002,7 +11033,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors will match theirs exactly.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors and Pokémon will match theirs. The items and the shiny Pokémon are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
@@ -11275,7 +11306,6 @@
             "team": "Team",
             "settings": "Settings",
             "rename": "Rename team",
-            "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
             "online": "Reports & Connection",
@@ -11332,7 +11362,10 @@
             "lobby": {
                 "heading": "Worlds",
                 "here": "You're here",
-                "switch": "Switch to {{world}}"
+                "switch": "Switch to {{world}}",
+                "recommended": "Recommended",
+                "full": "Full",
+                "closed": "Closed"
             },
             "roster": {
                 "title": "Who's here",
@@ -18176,7 +18209,8 @@
                 },
                 "perishSong": {
                     "applied": "{{name}} heard the Perish Song!",
-                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!",
+                    "faint-song": "{{name}} sang Perish Song as it fainted!"
                 },
                 "torment": {
                     "applied": "{{name}} was tormented!",
@@ -18483,6 +18517,7 @@
                 "no-such-ware": "Ursaring has nothing like that.",
                 "bag-full": "Ursaring: “No room in that bag of yours.”",
                 "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: “The {{item}} is sold. That was all I had.”",
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
@@ -18636,7 +18671,9 @@
                 "quick_remove": "Remove from slot {{slot}}",
                 "quick_assigned": "{{item}} is in quick slot {{slot}}.",
                 "quick_removed": "{{item}} is out of quick slot {{slot}}.",
-                "quick_choose": "Choose for quick slot {{slot}}"
+                "quick_choose": "Choose for quick slot {{slot}}",
+                "quick_mark": "Slot {{slot}}",
+                "quick_mark_aria": "in quick slot {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18694,13 +18731,13 @@
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
-                    "front-2": "Front 2",
+                    "front-2": "2 tiles ahead",
                     "front-area": "Fan",
-                    "front-10": "Line",
-                    "front-10-piercing": "Piercing line",
-                    "front-endlessly": "Beam",
-                    "around-1": "Around",
-                    "around-2": "Around 2",
+                    "front-10": "Line 10 tiles",
+                    "front-10-piercing": "Pierce 10 tiles",
+                    "front-endlessly": "Line to wall",
+                    "around-1": "Around user",
+                    "around-2": "Within 2 tiles",
                     "room": "Room",
                     "floor": "Floor",
                     "self": "Self"
@@ -18736,9 +18773,12 @@
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Choose an item",
                 "none_left": "No {{item}} left.",
-                "row_show": "Show quick slots {{from}} to {{to}}",
-                "row_shown": "Quick slots {{from}} to {{to}}.",
-                "row_range": "{{from}}–{{to}}"
+                "prev": "Previous items",
+                "next": "Next items",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
+                "page_bag": "Rest of the bag, page {{page}} of {{total}}",
+                "page_hint": "{{label}} ({{key}} or {{pad}})"
             },
             "team": {
                 "aria": "Team",
@@ -18806,7 +18846,8 @@
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
                 "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
-                "confirm": "Use it"
+                "confirm": "Use it",
+                "snooze": "Don't ask again for 24 hours"
             },
             "map": {
                 "label": "Floor map: walk to a spot",

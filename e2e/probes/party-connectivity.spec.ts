@@ -180,7 +180,7 @@ test.describe('Play Together across engines (#1406)', () => {
     test('world: both join Zosma and see each other, before any party exists', async () => {
         for (const player of [a, b]) {
             const dialog = await openPlayTogether(player.page);
-            await dialog.locator('app-zosma-row button.join').click();
+            await dialog.locator('app-zosma-row li.recommended button.join').click();
             await expect.poll(async () => (await api(player.page).world()).state.state, { message: `${player.alias} never got into the world` }).toBe('in');
             await closeDialog(dialog);
         }
