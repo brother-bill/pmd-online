@@ -185,7 +185,7 @@ describe('game button text contrast', () => {
      * and the pond (owner 2026-11-20), and for every button in the HUD dock
      * (owner 2026-12-06: the Friends button had lost its contrast).
      */
-    const HUD_BTN = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(withoutComments(STYLES))?.[1] ?? '';
+    const HUD_BTN = /^\.pmd-hud-btn,[^{]*\bapp-hud-dock\b[^{]*\{([^}]*)\}/m.exec(withoutComments(STYLES))?.[1] ?? '';
     const stageFill = fillOf(HUD_BTN, 'bg');
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
@@ -247,6 +247,47 @@ describe('game button text contrast', () => {
             // The "Press J … to return to 2D" hint is gone (owner 2026-11-23).
             expect(file).not.toContain('<app-view-3d-hint');
             expect(file).not.toMatch(/class="walk-toggle"/);
+        }
+    });
+
+    it('backs the chat / dungeon log head controls with the solid HUD fills wherever the panel renders (owner 2026-12-10)', () => {
+        // Move, the fold arrow, Resize and Team/Town ride the panel's top
+        // edge, half over the game. On the lib's 10% wash their white icons
+        // measured 1.00:1 over a white floor once the panel left the dock.
+        const CHAT = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
+        // The shared rule reaches the panel docked (app-hud-dock), floating
+        // or composing on touch (its own host), and every panel's drag
+        // handle, so the next draggable panel inherits it with no class.
+        const selectors = /^(\.pmd-hud-btn,[^{]*)\{/m.exec(withoutComments(STYLES))?.[1].split(',').map(s => s.trim());
+        expect(selectors).toEqual(['.pmd-hud-btn', '.lib-game-drag-handle', 'app-hud-dock', 'app-chat-widget']);
+
+        // The head's controls: ngx-ui's buttons (two of them its drag handle),
+        // no fill of the widget's own, so the shared one is what is drawn.
+        const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
+        const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
+        expect(buttons).toHaveLength(4);
+        for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
+        expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
+        const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
+        expect(css).not.toMatch(/--lib-game-btn-bg/);
+        const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
+        );
+        expect(headRules.length).toBeGreaterThan(0);
+        for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
+
+        // Solid in every state: the white icon (and Team/Town's word) 4.5:1,
+        // the gold ring 3:1 (1.4.11), whatever the floor under it.
+        for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
+            const fill = fillOf(HUD_BTN, name);
+            expect(fill, `the shared rule sets a solid --lib-game-btn-${name}`).toBeDefined();
+            expect(contrast(TEXT, rgb(fill!)), `white on ${name}`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(rgb(GOLD!), rgb(fill!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        // Selected is the brand's gold wash over the resting fill, not a new colour.
+        for (const name of ['bg-selected', 'bg-selected-hover']) {
+            const composited = over(btnToken(name), rgb(stageFill!));
+            rgb(fillOf(HUD_BTN, name)!).forEach((channel, i) => expect(Math.abs(channel - composited[i]), name).toBeLessThanOrEqual(1));
         }
     });
 

@@ -464,7 +464,7 @@ class DockedButtonHost {}
 describe('HudDockComponent — every docked button is solid over the game (owner 2026-12-06)', () => {
     /** The shared rule in styles.scss: .pmd-hud-btn's resting fills, declared on the dock's host too. */
     const globalStyles = read('src/styles.scss').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    const fillRule = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(globalStyles)?.[1];
+    const fillRule = /^\.pmd-hud-btn,[^{]*\bapp-hud-dock\b[^{]*\{([^}]*)\}/m.exec(globalStyles)?.[1];
 
     /**
      * The value an element INHERITS for a custom property: the nearest
