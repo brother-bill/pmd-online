@@ -1,6 +1,6 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
-import { getPMDMove, hiddenPlaceOf, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -156,23 +156,23 @@ export class RangeResolver {
     ): GridPosition[] {
         switch (range) {
             case 'front-1':
-                return this.getFrontTiles(origin, direction, 1, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-1'], false, isWalkable, cutsCorners);
             case 'front-1-wide':
-                return this.getFrontWideTiles(origin, direction, 1, isWalkable, cutsCorners);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-1-wide'], isWalkable, cutsCorners);
             case 'front-2':
-                return this.getFrontTiles(origin, direction, 2, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-2'], false, isWalkable, cutsCorners);
             case 'front-area':
-                return this.getFrontWideTiles(origin, direction, 2, isWalkable, cutsCorners);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-area'], isWalkable, cutsCorners);
             case 'front-10':
-                return this.getFrontTiles(origin, direction, 10, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10'], false, isWalkable, cutsCorners);
             case 'front-10-piercing':
-                return this.getFrontTiles(origin, direction, 10, true, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10-piercing'], true, isWalkable, cutsCorners);
             case 'front-endlessly':
                 return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners);
             case 'around-1':
-                return this.getAroundTiles(origin, 1, isWalkable);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], isWalkable);
             case 'around-2':
-                return this.getAroundTiles(origin, 2, isWalkable);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-2'], isWalkable);
             case 'room':
                 return this.getRoomTiles(origin, isWalkable, getRoomIndex);
             case 'floor':
@@ -494,13 +494,13 @@ export class RangeResolver {
         const sealed = (pos: GridPosition) => !isOpen(pos) && !reach(pos);
         switch (range) {
             case 'around-1':
-                return this.getAroundTiles(origin, 1, sealed);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], sealed);
             case 'around-2':
-                return this.getAroundTiles(origin, 2, sealed);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-2'], sealed);
             case 'front-1-wide':
-                return this.getFrontWideTiles(origin, direction, 1, sealed, cutsCorners, reach);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-1-wide'], sealed, cutsCorners, reach);
             case 'front-area':
-                return this.getFrontWideTiles(origin, direction, 2, sealed, cutsCorners, reach);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-area'], sealed, cutsCorners, reach);
             case 'room':
                 return this.getRoomWallTiles(origin, sealed, areaTiles, getRoomIndex);
             default:

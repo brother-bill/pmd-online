@@ -172,6 +172,22 @@ export interface EnemyLiveState {
     shiny: boolean;
 }
 
+/** One enemy's latest out-of-radius attack on players (`FloorSimState.rangedThreats`). */
+export interface RangedThreat {
+    /** The players it aimed at from beyond the danger radius, sorted. */
+    peers: string[];
+    /** The round the attack was made in. */
+    round: number;
+}
+
+/**
+ * Rounds a ranged threat holds after the round of its shot: the shot is
+ * fired in the enemy phase that opens round R, and the enemy's next one
+ * opens R + 1, so a threat must still stand through R + 1 or a teammate's
+ * action could close that round before the enemy has fired again.
+ */
+export const RANGED_THREAT_ROUNDS = 1;
+
 /** Who an enemy is, before anything has told us (see `EnemyLiveState`). */
 const UNKNOWN_ENEMY = { species: '', level: 0, shiny: false } as const;
 
@@ -214,6 +230,20 @@ export interface FloorSimState {
      * snapshots reads as 0.
      */
     freeMoves?: number;
+    /**
+     * Enemies attacking players from beyond `DANGER_RANGE_TILES` (Discord
+     * #bugs 2026-12-10, epic #84): enemy id → the players its last such
+     * attack aimed at, and the round it was made in. Sonic Boom reaches 10
+     * tiles, twice the danger radius, so a sniped player was never in
+     * danger: their teammate's every action closed a round on its own, and
+     * the sniper fired once per player action instead of once per round.
+     * A player on this list is in danger (`peersInDanger`) for the round of
+     * the shot and the round after it, so the round waits for them; the
+     * entry lapses at the round boundary after that unless the enemy fires
+     * again. Written only by the ordered `enemyActed`, so every client holds
+     * the same list. Absent is none.
+     */
+    rangedThreats?: Record<string, RangedThreat>;
     /**
      * THE floor-item ledger (owner ruling 2026-09-21 — "I think snatching
      * should be the way it works"). Tile key "x,y" → the instance that
@@ -644,7 +674,61 @@ export function peersInDanger(state: FloorSimState): Set<string> {
         );
         if (near) inDanger.add(peer.peerId);
     }
+    // A player an enemy is shooting at from beyond the radius is in its
+    // fight too (`rangedThreats`): the round waits for them, so the enemy
+    // gets one turn per round rather than one per teammate's action.
+    const threats = state.rangedThreats ?? {};
+    const live = new Set(Object.keys(state.enemies ?? {}).filter(id => {
+        const e = state.enemies![id];
+        return e.pos.x >= 0 && e.hp !== 0;
+    }));
+    const active = new Set(activePeers(state).map(p => p.peerId));
+    for (const [enemyId, threat] of Object.entries(threats)) {
+        if (!live.has(enemyId)) continue;
+        if (state.round - threat.round > RANGED_THREAT_ROUNDS) continue;
+        for (const peerId of threat.peers) {
+            if (active.has(peerId)) inDanger.add(peerId);
+        }
+    }
     return inDanger;
+}
+
+/**
+ * `rangedThreats` after an enemy attack: the players `hits` aimed at who
+ * stand beyond `DANGER_RANGE_TILES` of its tile `at`, stamped with this
+ * round. A miss counts (it was still a shot), a hit on an enemy or an
+ * escort does not, and an attack that reached no far player leaves the
+ * enemy's earlier entry as it was.
+ */
+function noteRangedThreat(
+    state: FloorSimState,
+    enemyId: string,
+    at: GridPos,
+    hits: readonly ReplicatedHit[],
+): FloorSimState {
+    const far = new Set<string>();
+    for (const hit of hits) {
+        const peer = hit.targetPeerId === undefined ? undefined : state.peers[hit.targetPeerId];
+        if (peer && chebyshev(at, peer.pos) > DANGER_RANGE_TILES) far.add(peer.peerId);
+    }
+    if (far.size === 0) return state;
+    return {
+        ...state,
+        rangedThreats: {
+            ...(state.rangedThreats ?? {}),
+            [enemyId]: { peers: [...far].sort(), round: state.round },
+        },
+    };
+}
+
+/** `rangedThreats` without the entries that lapsed by `round`; undefined when none is left. */
+function liveRangedThreats(
+    threats: FloorSimState['rangedThreats'],
+    round: number,
+): FloorSimState['rangedThreats'] {
+    if (threats === undefined) return undefined;
+    const kept = Object.entries(threats).filter(([, t]) => round - t.round <= RANGED_THREAT_ROUNDS);
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
 /** Who has been in this enemy's fight (frozen once it is defeated). */
@@ -1371,7 +1455,11 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             for (const [id, p] of Object.entries(next.peers)) {
                 peers[id] = { ...p, spent: 0 };
             }
-            return { ...next, round: body.round, peers, freeMoves: 0 };
+            const advanced: FloorSimState = { ...next, round: body.round, peers, freeMoves: 0 };
+            const rangedThreats = liveRangedThreats(next.rangedThreats, body.round);
+            if (rangedThreats !== undefined) advanced.rangedThreats = rangedThreats;
+            else delete advanced.rangedThreats;
+            return advanced;
         }
 
         case 'itemClaimed': {
@@ -1653,7 +1741,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const participants = body.participants
                 ? [...body.participants]
                 : defeatRoster(next, body.enemyId, body.byPeerId);
-            return {
+            const defeated: FloorSimState = {
                 ...next,
                 defeatedEnemies: [...next.defeatedEnemies, body.enemyId],
                 enemies,
@@ -1668,6 +1756,13 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     [body.enemyId]: body.regularOnly === true ? 0 : MIXED_DAMAGE,
                 },
             };
+            // A fallen sniper threatens nobody: its entry goes with it.
+            if (defeated.rangedThreats?.[body.enemyId] !== undefined) {
+                const { [body.enemyId]: _gone, ...rest } = defeated.rangedThreats;
+                if (Object.keys(rest).length > 0) defeated.rangedThreats = rest;
+                else delete defeated.rangedThreats;
+            }
+            return defeated;
         }
         case 'missionCompleted': {
             if (!(state.missionIds ?? []).includes(body.missionId)) return next;
@@ -1692,9 +1787,13 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // just came near join its fight (EXP participation). Its swing
             // at another enemy (confusion, a spread move) is not a regular
             // attack of the team's: whatever it hurt pays in full.
+            const shot =
+                body.action === 'attack' && pos.x >= 0
+                    ? noteRangedThreat(next, body.enemyId, pos, body.hits ?? [])
+                    : next;
             return trackParticipation(
                 {
-                    ...trackRegularOnly(next, body.hits ?? [], false),
+                    ...trackRegularOnly(shot, body.hits ?? [], false),
                     enemies: {
                         ...(next.enemies ?? {}),
                         [body.enemyId]: {
@@ -2007,6 +2106,23 @@ export function floorStateHash(
     if (state.brokenWalls !== undefined && state.brokenWalls.length > 0) {
         mix(0x77616c6c ^ state.brokenWalls.length);
         for (const key of [...state.brokenWalls].sort()) mixText(key);
+    }
+    // Who an enemy is sniping has to agree: it decides whose action the
+    // round waits for. Mixed only when present (the `brokenWalls` rule), so
+    // a floor where nobody was shot from beyond the radius hashes the bytes
+    // it always did. A tag first, as above.
+    if (state.rangedThreats !== undefined) {
+        const ids = Object.keys(state.rangedThreats).sort();
+        if (ids.length > 0) {
+            mix(0x72616e67 ^ ids.length);
+            for (const id of ids) {
+                const threat = state.rangedThreats[id];
+                mixText(id);
+                mix(threat.round);
+                mix(threat.peers.length);
+                for (const peerId of threat.peers) mixText(peerId);
+            }
+        }
     }
     // The sky has to agree: rain on one screen and sun on the other is a
     // floor whose every Fire and Water hit lands differently. Mixed only once

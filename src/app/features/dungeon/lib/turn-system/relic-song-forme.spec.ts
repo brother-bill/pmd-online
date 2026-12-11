@@ -15,7 +15,7 @@ import { RemotePeerEntity } from './remote-peer-entity';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { FLOOR_SEED, partyStrikeWorld } from '../../../../../testing/party-strike.harness';
 import { pushLog } from '../../../../../testing/log-text';
-import type { DungeonEntity, EntityStats, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, DungeonEntitySnapshot, EntityStats, TurnEngineContext } from './entity-types';
 import type { Direction8 } from '../../../../shared/types/grid';
 
 /**
@@ -139,6 +139,26 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
         expect(store.syncEntities).toHaveBeenCalled();
     });
 
+    // Owner playtest 2026-12-10: the body switched and the HUD's face did
+    // not. The HUD draws from the store's snapshot, so the forme rides on it.
+    it('the HUD snapshot carries the forme, and drops it back in Aria', () => {
+        const leader = meloettaLeader();
+        const { context, store } = makeEngine(leader, [rattata()]);
+        const shown = () => {
+            const calls = store.syncEntities.mock.calls;
+            const snapshots = calls[calls.length - 1][0] as DungeonEntitySnapshot[];
+            return snapshots.find(snapshot => snapshot.id === 'player')!;
+        };
+
+        relicSong(leader, context);
+        expect(shown().speciesName).toBe('Meloetta');
+        expect(shown().formeSpecies).toBe('Meloetta-Pirouette');
+
+        relicSong(leader, context);
+        expect(leader.formeSpecies).toBeUndefined();
+        expect(shown()).not.toHaveProperty('formeSpecies');
+    });
+
     it('Pirouette → Aria on the next use, back to exactly the numbers it started with', () => {
         const leader = meloettaLeader();
         const { context, messages, changed } = makeEngine(leader, [rattata()]);
@@ -196,13 +216,16 @@ describe('Relic Song switches a party Meloetta between Aria and Pirouette', () =
     it('an ally Meloetta switches too', () => {
         const leader = body({ id: 'player', speciesName: 'Pikachu', isPlayer: true, position: { x: 0, y: 0 } });
         const ally = body({ id: 'ally', speciesName: 'Meloetta', isAlly: true, position: { x: 2, y: 2 } });
-        const { context, changed } = makeEngine(leader, [ally, rattata()]);
+        const { context, changed, store } = makeEngine(leader, [ally, rattata()]);
 
         relicSong(ally, context);
 
         expect(ally.formeSpecies).toBe('Meloetta-Pirouette');
         expect(ally.stats.types).toEqual(['Normal', 'Fighting']);
         expect(changed).toEqual(['ally:Meloetta-Pirouette']);
+        const calls = store.syncEntities.mock.calls;
+        const snapshots = calls[calls.length - 1][0] as DungeonEntitySnapshot[];
+        expect(snapshots.find(snapshot => snapshot.id === 'ally')?.formeSpecies).toBe('Meloetta-Pirouette');
     });
 
     it('a Pokémon that is not Meloetta sings Relic Song and stays as it is', () => {

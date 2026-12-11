@@ -16,6 +16,7 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import type { RunResume } from '../services/dungeon-run.service';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -134,6 +135,8 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
         leaderEntry: undefined,
         // Fields the scene declares without a value: unset, not inert
         pendingVitalsRestore: null,
+        // What `onPreload` peeks before the build consumes the resume
+        pitResumeParty: opts.resume?.pitParty ?? null,
         turnsOnFloorCarry: undefined,
         carriedBagCustody: undefined,
         dungeonState: {
@@ -163,7 +166,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
     const shutDown = () => method('onShutdown').call(scene);
     const homeBag = async () =>
         (await save.getBag()).map(({ itemId, qty, stickyQty }) => ({ itemId, qty, stickyQty }));
-    const parked = () => db.getRunState(DUNGEON.id);
+    const parked = () => db.getRunState(opts.pit ? PIT_ID : DUNGEON.id);
     const runBag = () => store.inventory().map(stack => ({ ...stack }));
 
     return { db, save, store, scene, reports, enter, shutDown, homeBag, parked, runBag };
@@ -303,22 +306,96 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         });
     });
 
-    it('(d) a Pit run shut down before arrival returns the carried bag', async () => {
+    // Discord 2026-12-10: two players on Pit floor 8 pressed an update's
+    // Reload now and came back with no bag and level-5 copies. The Pit held
+    // its carry in memory and never saved a floor, so the page was all that
+    // held either.
+    it('(d) a Pit run saves its carried bag at entry, under the Pit\'s id, so a reload loses nothing', async () => {
         const h = await harness({ pit: true });
         await h.save.addToBag('oran_berry', 4);
         await h.save.addToBag('reviver_seed', 1);
         await h.save.markBagSticky('reviver_seed', 1);
-        const before = await h.homeBag();
-        const saveRunState = vi.spyOn(h.db, 'saveRunState');
 
         await h.enter();
 
-        // The Pit never saves at a floor: the carry is held, not parked
-        expect(saveRunState).not.toHaveBeenCalled();
         expect(await h.homeBag()).toEqual([]);
+        const parked = await h.parked();
+        expect(parked).toMatchObject({ dungeonId: PIT_ID, mode: 'pit', status: 'active' });
+        expect(parked?.inventory).toEqual([
+            { itemKey: 'oran_berry', count: 4, sticky: false },
+            { itemKey: 'reviver_seed', count: 1, sticky: true },
+        ]);
+        // A run's first floor has no copies to keep yet: everyone comes
+        // back as a fresh level-5 copy, which is what they entered as
+        expect(parked?.pitParty).toBeUndefined();
 
+        // The saved run answers for the bag, so the scene going gives
+        // nothing back as well
+        const giveBack = vi.spyOn(h.save, 'returnLootToBag');
         h.shutDown();
-        await vi.waitFor(async () => expect(await h.homeBag()).toEqual(before));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(giveBack).not.toHaveBeenCalled();
+        expect(await h.homeBag()).toEqual([]);
         expect(h.reports).toEqual([]);
+    });
+
+    it('(d) a resumed Pit run\'s entry save keeps the copies the resume brought back, not fresh level-5 ones', async () => {
+        const pitParty = [
+            {
+                rosterId: 'hero',
+                species: 'Pikachu',
+                dexNo: 25,
+                level: 14,
+                xp: 2_300,
+                moves: ['thunder-shock', 'quick-attack', 'iron-tail'],
+                moveLinks: [true, true, false],
+                heldItem: null,
+            },
+        ];
+        const h = await harness({
+            pit: true,
+            resume: { floor: 8, belly: 40, inventory: [{ itemKey: 'heal_seed', count: 1 }], pitParty },
+        });
+        await h.save.addToBag('oran_berry', 2);
+
+        await h.enter();
+
+        const parked = await h.parked();
+        expect(parked).toMatchObject({ floorNumber: 8, mode: 'pit', pitParty });
+        expect(parked?.inventory).toEqual([
+            { itemKey: 'heal_seed', count: 1, sticky: false },
+            { itemKey: 'oran_berry', count: 2, sticky: false },
+        ]);
+    });
+
+    it('(d) a Pit floor\'s quicksave keeps the copies as they stand, levels earned in the run included', async () => {
+        const h = await harness({ pit: true });
+        await h.enter();
+        // The floor is built: a copy that has grown to level 15 on the way
+        Object.assign(h.scene, {
+            leaderEntry: { id: 'hero', species: 'Riolu', dexNo: 447, level: 5, xp: 0, moves: [] },
+            playerAdapter: {
+                id: 'player',
+                stats: { level: 15, xp: 2_900, hp: 40, maxHp: 48 },
+                moves: ['quick-attack', 'force-palm'],
+                heldItem: null,
+            },
+            turnEngine: undefined,
+            entityGrid: undefined,
+        });
+
+        await expect(method('quicksaveRun').call(h.scene)).resolves.toBe(true);
+
+        expect((await h.parked())?.pitParty).toEqual([
+            {
+                rosterId: 'hero',
+                species: 'Riolu',
+                dexNo: 447,
+                level: 15,
+                xp: 2_900,
+                moves: ['quick-attack', 'force-palm'],
+                heldItem: null,
+            },
+        ]);
     });
 });

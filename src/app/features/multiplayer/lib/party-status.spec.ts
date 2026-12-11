@@ -124,6 +124,33 @@ describe('buildPartyStatusRows', () => {
 
     beforeEach(() => links.clear());
 
+    // Owner playtest 2026-12-10: Relic Song switched the body and the status
+    // portraits kept the old forme. A row's face is the body's forme on a floor.
+    it('draws each face in the forme its body is in on a floor, and the base in town', () => {
+        const meloetta = { species: 'Meloetta', fm: 'Meloetta-Pirouette' };
+        const rows = buildPartyStatusRows({
+            self: presence('me', meloetta),
+            peers: [
+                presence('a', { ...meloetta, name: 'Amy' }),
+                presence('b', { ...meloetta, name: 'Bo', location: 'hub' }),
+                presence('c', { name: 'Cy', species: 'Meloetta', fm: '' }),
+                presence('d', { name: 'Di', fm: 'Meloetta-Pirouette' }),
+            ],
+            departed: [],
+            connectionFor,
+            now: T0,
+        });
+        expect(rows.map(row => [row.name, row.species, row.face])).toEqual([
+            ['ME', 'Meloetta', 'Meloetta-Pirouette'],
+            ['Amy', 'Meloetta', 'Meloetta-Pirouette'],
+            // Presence keeps the last fm after a run: in town it is the base.
+            ['Bo', 'Meloetta', 'Meloetta'],
+            ['Cy', 'Meloetta', 'Meloetta'],
+            // A forme that is not the species' own is ignored.
+            ['Di', 'Pikachu', 'Pikachu'],
+        ]);
+    });
+
     it('lists us first, then connected peers by name, then the recently departed', () => {
         links.set('b', { state: 'connected', rttMs: 40 });
         links.set('a', { state: 'measuring', rttMs: null });

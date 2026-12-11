@@ -372,15 +372,22 @@ describe('team & guild register — the party as the first cells of one box of i
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
                 {
                     provide: PortraitLoaderService,
-                    // Every species has its base portrait, as on the CDN.
+                    // Every species has its base portrait, as on the CDN, and
+                    // Meloetta (0648) its Pirouette Forme's as well (0001).
                     useValue: {
                         getManifest: async (id: string) => ({
                             id,
                             default_variant: '0000',
-                            variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+                            variants: {
+                                '0000': { id: '0000', path: '0000', traits: ['Normal'] },
+                                ...(id === '0648'
+                                    ? { '0001': { id: '0001', path: '0001', traits: ['Normal'] } }
+                                    : {}),
+                            },
                         }),
                         preloadTraits: async () => undefined,
-                        buildImageUrl: (id: string) => `https://cdn.test/portraits/${id}/0000/Normal.png`,
+                        buildImageUrl: (id: string, variant: { path: string }) =>
+                            `https://cdn.test/portraits/${id}/${variant.path}/Normal.png`,
                     },
                 },
             ],
@@ -1388,6 +1395,40 @@ describe('team & guild register — the party as the first cells of one box of i
         expect('forme' in muse()).toBe(false);
         expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
             'Meloetta is in Aria Forme now and enters dungeons that way.',
+        );
+    });
+
+    // Owner playtest 2026-12-10: after the switch the portrait stayed Aria.
+    it('draws the face in the forme it is kept in, on the grid and in the detail strip, at once', async () => {
+        const face = () => cell('mon-0012').querySelector('img')?.getAttribute('src');
+        const detailFace = () => pane().querySelector('.detail-portrait img')?.getAttribute('src');
+        await meloetta(['Round', 'Relic Song']);
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0000/Normal.png'));
+
+        await pressCell(cell('mon-0012'));
+        const toPirouette = menuItem('Switch to Pirouette Forme');
+        toPirouette.focus();
+        pressActivationKey(toPirouette, 'Enter');
+        await settle();
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0001/Normal.png'));
+        cell('mon-0012').focus();
+        await settle();
+        expect(detailFace()).toBe('https://cdn.test/portraits/0648/0001/Normal.png');
+
+        await pressCell(cell('mon-0012'));
+        const toAria = menuItem('Switch to Aria Forme');
+        toAria.focus();
+        pressActivationKey(toAria, 'Enter');
+        await settle();
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0000/Normal.png'));
+    });
+
+    it('draws Aria for a Meloetta that has forgotten Relic Song, whatever was stored', async () => {
+        await meloetta(['Round', 'Psychic'], 'Pirouette');
+        await vi.waitFor(() =>
+            expect(cell('mon-0012').querySelector('img')?.getAttribute('src')).toBe(
+                'https://cdn.test/portraits/0648/0000/Normal.png',
+            ),
         );
     });
 

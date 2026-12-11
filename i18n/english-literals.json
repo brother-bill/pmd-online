@@ -214,8 +214,12 @@
             "count": 1,
             "reason": "internal 1: entity id"
         },
+        "src/app/features/dungeon/lib/turn-system/faint-song.ts": {
+            "count": 1,
+            "reason": "internal 1: move name passed to the move lookup"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 40,
+            "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
@@ -531,15 +535,23 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 6,
+            "count": 7,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/region-names.ts": {
+            "count": 10,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/regional-springs.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 34,
+            "count": 26,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
@@ -571,11 +583,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 144,
+            "count": 145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1339,
+            "count": 1348,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

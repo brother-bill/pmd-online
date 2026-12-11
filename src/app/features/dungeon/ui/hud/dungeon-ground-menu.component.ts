@@ -316,6 +316,14 @@ function groundRow(
                                 @if (item.sticky) {
                                 <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
                                 }
+                                <!-- In a quick slot (owner playtest 2026-12-10):
+                                     the slot's number in words on a chip, never
+                                     color alone, and in the row's name too. The
+                                     same list is where an empty slot's item is
+                                     chosen, so the mark shows there as well. -->
+                                @if (quickSlotOf(item.itemKey); as slot) {
+                                <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
+                                }
                             </span>
                             <span class="item-count">x{{ item.count }}</span>
                         </button>
@@ -545,6 +553,18 @@ function groundRow(
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
             }
+
+            /* The quick slot an item is in: a framed chip in the slot
+               cell's gold, matching the corner number on the bar's cells */
+            .quick-mark {
+                margin-left: 6px;
+                padding: 0 4px;
+                border: 1px solid var(--pmd-gold);
+                border-radius: 4px;
+                color: var(--pmd-gold);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
         `,
     ],
 })
@@ -735,7 +755,7 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name);
+            return describeMove(slot.name, (key, params) => this.t(key, params));
         }
         if (state === 'link-moves') {
             return this.linkHint();
@@ -747,7 +767,7 @@ export class DungeonGroundMenuComponent {
             // What the move DOES, exactly as the Moves page describes it —
             // which is how a player decides the PP is worth spending here.
             const row = this.restoreRows()[idx];
-            return row ? describeMove(row.name) : '';
+            return row ? describeMove(row.name, (key, params) => this.t(key, params)) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
@@ -2825,10 +2845,21 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
-    /** Screen-reader label: the name, the count, and whether it's stuck. */
+    /**
+     * Screen-reader label: the name, the count, whether it's stuck, and the
+     * quick slot it is in ("Oran Berry, 3, in quick slot 2").
+     */
     protected itemAriaLabel(item: InventoryItem): string {
         const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
-        return item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const slot = this.quickSlotOf(item.itemKey);
+        return slot === null ? stuck : `${stuck}, ${this.t('dungeon.hud.menu.quick_mark_aria', { slot })}`;
+    }
+
+    /** Which quick slot (1-based) holds `itemKey`, or null (an item holds one slot at most). */
+    protected quickSlotOf(itemKey: string): number | null {
+        const at = this.quickSlots.slots().indexOf(itemKey);
+        return at === -1 ? null : at + 1;
     }
 
     /** One word for the sticky state, shown beside the 🔒 marker. */

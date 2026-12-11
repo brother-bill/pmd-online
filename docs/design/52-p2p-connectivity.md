@@ -593,7 +593,12 @@ guarantee the remaining attempts miss too.
      and the cold join adopts the host's snapshot afterwards. Looted tiles,
      the floor clock and shop hostility come back only if the party is still
      on the saved floor. A live `runStart` (not a rejoin) with the same seed
-     still shows the dialog, which is the open question below.
+     showed the dialog until 2026-12-10, and resumes the player's own copy
+     too since then: when the whole party reloads (an update's Reload now),
+     nobody is underground to rejoin and the run comes back through one
+     member's Resume, whose `runStart` names the same seed. The dialog
+     banked the other member's bag and sent them in as fresh level-5 Pit
+     copies (Discord, two players on Pit floor 8). `own-run-follow.spec.ts`.
 2. **A single `whereReq`, never repeated** (`party-rejoin.service.ts:215`).
    It is sent the instant the first link opens. If it, or the targeted
    `whereAt` answer, is lost or lands before the other end has activated the
@@ -632,8 +637,9 @@ guarantee the remaining attempts miss too.
 **Why it "worked once".** Three coin flips have to land. The player must
 not touch the board before the whereabouts answer. The new id must sort
 above the teammate's (about 50% per reload). And pairing must land inside
-the first 12 s window. A pit run has no quicksave, so it skips the first
-flip entirely.
+the first 12 s window. A pit run had no quicksave until 2026-12-10, so it
+skipped the first flip entirely; it saves at every floor now, its level-5
+copies with it (`pitParty`), and rejoins like any other run.
 
 ## §4 Diagnostics: making the next failure visible
 

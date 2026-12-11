@@ -322,6 +322,15 @@ export interface DungeonTurnState {
     walletMoney: number;
     /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
     unpaidItems: UnpaidItem[];
+    /**
+     * Item keys Ursaring has already sold off this floor's Secret Bazaar
+     * shelf (doc 30 §1.3.2). Each shelf row is one stack, sold once, the way
+     * a Kecleon ware on its tile is picked up once (Discord 2026-12-09: a
+     * row that never ran out sold Leppa Berries without end). Floor-scoped,
+     * and this client's own: a bazaar purchase is resolved on the buyer's
+     * client and nowhere else (`secret-bazaar.ts`).
+     */
+    bazaarWaresSold: string[];
     /** The shop brothers have turned on the party (theft, this floor). */
     shopHostile: boolean;
     /** The leader is standing on shop carpet — the ground menu's Sell entry. */
@@ -398,6 +407,7 @@ const initialState: DungeonTurnState = {
     runMoney: 0,
     walletMoney: 0,
     unpaidItems: [],
+    bazaarWaresSold: [],
     shopHostile: false,
     onShopCarpet: false,
     shopTheftValue: 0,
@@ -587,6 +597,7 @@ export const DungeonTurnStore = signalStore(
                 runMoney: 0,
                 walletMoney: 0,
                 unpaidItems: [],
+                bazaarWaresSold: [],
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
@@ -1075,6 +1086,14 @@ export const DungeonTurnStore = signalStore(
         clearUnpaid() {
             patchState(store, { unpaidItems: [] });
         },
+        /** Ursaring sold this shelf row: it is gone for the rest of the floor. */
+        markBazaarWareSold(itemKey: string) {
+            patchState(store, s =>
+                s.bazaarWaresSold.includes(itemKey)
+                    ? {}
+                    : { bazaarWaresSold: [...s.bazaarWaresSold, itemKey] },
+            );
+        },
         /**
          * The theft is committed: the ledger empties, its value is remembered
          * for the run-end rank penalty, and the brothers turn hostile. Idempotent
@@ -1232,6 +1251,8 @@ export const DungeonTurnStore = signalStore(
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,
                 unpaidItems: [],
+                // A new floor is a new bazaar, or none: a fresh shelf.
+                bazaarWaresSold: [],
                 shopHostile: false,
                 onShopCarpet: false,
                 // The new floor's clock starts at zero, so the old floor's
