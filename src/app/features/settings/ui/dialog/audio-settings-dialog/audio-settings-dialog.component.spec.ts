@@ -63,7 +63,7 @@ const faceLayoutStrings = en.story.settings.controls.faceLayout;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -93,6 +93,7 @@ function configureSettings(
             } },
             { provide: AudioSettingsService, useValue: {
                 master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
+                muteInBackground: signal(true), setMuteInBackground: vi.fn(),
             } },
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
@@ -868,6 +869,7 @@ describe('Settings rows: Up/Down walk, Left/Right adjust', () => {
         setMaster = vi.fn();
         TestBed.overrideProvider(AudioSettingsService, { useValue: {
             master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
+            muteInBackground: signal(true), setMuteInBackground: vi.fn(),
             setMaster, setMusic: vi.fn(), setSfx: vi.fn(),
         } });
         dialogs = TestBed.inject(DialogService);
@@ -913,6 +915,156 @@ describe('Settings rows: Up/Down walk, Left/Right adjust', () => {
         // Still a native slider: role, value and name are the browser's
         expect(master.getAttribute('role')).toBeNull();
         expect(master.labels?.[0].textContent?.trim()).toBe('Master');
+    });
+});
+
+/**
+ * Settings → Audio → "Mute when the tab is in the background" (owner
+ * 2026-12-10). The setting and its default are AudioSettingsService's
+ * (`audio-settings.service.spec.ts`); here the row: its words, its state, and
+ * that every input world reaches it in the rows' walk.
+ */
+describe('Settings Mute when the tab is in the background', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let muteInBackground: ReturnType<typeof signal<boolean>>;
+    let setMuteInBackground: ReturnType<typeof vi.fn>;
+    let box: HTMLInputElement;
+
+    const press = (target: Element, key: string): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    };
+    const pad = (button: number): void => {
+        const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(button));
+        expect(registration).toBeDefined();
+        events.next({ type: 'down', action: registration![0] });
+    };
+    const state = (): string | undefined => box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim();
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        // The shipped default: on.
+        muteInBackground = signal(true);
+        setMuteInBackground = vi.fn((on: boolean) => muteInBackground.set(on));
+        TestBed.overrideProvider(AudioSettingsService, { useValue: {
+            master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
+            muteInBackground, setMuteInBackground,
+            setMaster: vi.fn(), setMusic: vi.fn(), setSfx: vi.fn(),
+        } });
+        dialogs = TestBed.inject(DialogService);
+        onTab('audio');
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#mute-in-background-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox in a choice row, named and described in English, on by default', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.getAttribute('role')).toBeNull();
+        expect(nameFromLabel(box)).toBe('Mute when the tab is in the background');
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(
+            enText('story.settings.audio.backgroundHint'),
+        );
+        expect(box.checked).toBe(true);
+        expect(state()).toBe('On');
+        // It sits under the three volumes, before the Stadium's timing.
+        const rows = [...document.querySelectorAll<HTMLInputElement>('[role="tabpanel"] input')].map(input => input.id);
+        expect(rows).toEqual(['vol-master', 'vol-music', 'vol-sfx', 'mute-in-background-toggle', 'rhythm-timing']);
+    });
+
+    it('turns off and on by pointer, and the row follows the setting', () => {
+        box.click();
+        TestBed.tick();
+        expect(setMuteInBackground).toHaveBeenLastCalledWith(false);
+        expect(box.checked).toBe(false);
+        expect(state()).toBe('Off');
+        box.click();
+        TestBed.tick();
+        expect(setMuteInBackground).toHaveBeenLastCalledWith(true);
+        expect(state()).toBe('On');
+    });
+
+    it('is a stop in the rows walk on the keyboard and the pad, and A toggles it', () => {
+        const sfx = document.querySelector<HTMLInputElement>('#vol-sfx')!;
+        sfx.focus();
+        press(sfx, 'ArrowDown');
+        expect(document.activeElement).toBe(box);
+        press(box, 'ArrowDown');
+        expect(document.activeElement?.id).toBe('rhythm-timing');
+        pad(LibGamepadButton.DPAD_UP);
+        expect(document.activeElement).toBe(box);
+        pad(LibGamepadButton.A);
+        expect(setMuteInBackground).toHaveBeenLastCalledWith(false);
+        pad(LibGamepadButton.DPAD_UP);
+        expect(document.activeElement).toBe(sfx);
+    });
+});
+
+/**
+ * One height for every tab where the rail sits beside the rows (owner
+ * 2026-12-10: the dialog changed height, and the rail and footer moved, on
+ * every tab switch). jsdom has no layout, so this pins the contract the
+ * browser measures (the numbers are in the rule's comment): the frame is
+ * marked in the wide layout, and the mark's rule is the frame's own
+ * viewport cap, as a height, outside phone fill mode only.
+ */
+describe('Settings keeps one height across its tabs', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+
+    const frame = (): HTMLElement => document.querySelector<HTMLElement>('app-audio-settings-dialog app-pmd-dialog-frame')!;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('marks the frame in the wide layout on every tab, and keeps the panel the one scroller', async () => {
+        // jsdom measures no frame, so the dialog keeps its wide layout.
+        for (const tab of SETTINGS_TABS) {
+            await showTab(tab);
+            expect(frame().classList.contains('settings-wide'), tab).toBe(true);
+            expect(frame().classList.contains('scroll-child'), tab).toBe(true);
+            expect(document.querySelector('app-audio-settings-dialog [role="tabpanel"]')!.hasAttribute('data-pmd-scroll-region'), tab).toBe(true);
+        }
+    });
+
+    it("sizes that layout to the frame's own viewport cap, and leaves phone fill mode alone", () => {
+        const source = readFileSync('src/app/features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component.ts', 'utf8');
+        const frameSource = readFileSync('src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts', 'utf8');
+        const rule = /app-pmd-dialog-frame\.settings-wide:not\(\.pmd-frame-fill\)\s*\{\s*height:\s*([^;]+);\s*\}/.exec(source);
+        expect(rule).not.toBeNull();
+        // The same expression as the frame's max-height, so the two cannot disagree.
+        const cap = /:host \{[\s\S]*?max-height:\s*([^;]+);/.exec(frameSource)![1].trim();
+        expect(rule![1].trim()).toBe(cap);
+        expect(source).toMatch(/\[class\.settings-wide\]="layout\(\) === 'wide'"/);
     });
 });
 

@@ -6061,6 +6061,10 @@
                 "master": "マスター",
                 "music": "音楽",
                 "sfx": "効果音",
+                "backgroundLabel": "バックグラウンドのときはミュート",
+                "backgroundHint": "別のタブを見ているときやウィンドウを最小化しているあいだ、ゲームの音を消します。すぐに反映され、設定は保存されます。",
+                "backgroundOn": "オン",
+                "backgroundOff": "オフ",
                 "title": "サウンド",
                 "mute": {
                     "indicator": "ミュート中",

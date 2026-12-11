@@ -6061,6 +6061,10 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
+                "backgroundLabel": "Silenciar cuando la pestaña está en segundo plano",
+                "backgroundHint": "Silencia el juego mientras estás en otra pestaña o su ventana está minimizada. Se aplica al momento y se recuerda.",
+                "backgroundOn": "Sí",
+                "backgroundOff": "No",
                 "title": "Audio",
                 "mute": {
                     "indicator": "Silenciado",
