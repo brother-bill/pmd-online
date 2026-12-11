@@ -3337,11 +3337,20 @@ export const BALANCE = {
      */
     bellyDrumHpFraction: 0.5,
     /**
-     * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
-     * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
-     * `clear` is a floor with no weather.
+     * Moonlight, Morning Sun and Synthesis heal a SHARE of the target's max
+     * HP set by the floor's weather: half on a clear floor, three quarters
+     * in sun, a quarter in any other weather (rain, sandstorm, hail, snow,
+     * fog, cloudy). The later games' rule, in place of Explorers of Sky's
+     * fixed 50/80/10… HP, which left a high-level team healing 10 HP in
+     * the rain (Discord 2026-12-09, owner approved 2026-12-10).
      */
-    weatherHealHp: { clear: 50, sunny: 80, rain: 10, sandstorm: 20, hail: 10, fog: 10, cloudy: 30, snow: 1 },
+    weatherHealShare: { clear: 0.5, sunny: 0.75, other: 0.25 },
+    /**
+     * Pollen Puff on a teammate heals this share of the teammate's max HP
+     * instead of hurting it: the main series' half
+     * (`shared/lib/pokemon-data/move-rules/ally-heal.ts`).
+     */
+    pollenPuffAllyHealShare: 0.5,
     /** Swallow (EoS): HP back by how many stocks it spends, index = stocks. */
     swallowHealHp: [0, 20, 40, 80],
     /**

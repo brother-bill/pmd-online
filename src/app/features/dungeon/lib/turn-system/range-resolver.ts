@@ -1,6 +1,6 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
-import { getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -310,12 +310,17 @@ export class RangeResolver {
                 }
             }
         }
+        // A move that heals a teammate (Pollen Puff, `allyHeal`,
+        // move-rules/ally-heal.ts) stops at the first Pokémon on either
+        // side: a foe is hit, a teammate is healed.
+        const eitherSide = getMoveMechanics(moveName).allyHeal !== null;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (
                 entity &&
                 entity.id !== attacker.id &&
-                this.matchesTarget(attacker, entity, move.target, confused) &&
+                (this.matchesTarget(attacker, entity, move.target, confused) ||
+                    (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
                 reach(entity.position) &&
                 !hiddenFromMove(entity, moveName)
             ) {

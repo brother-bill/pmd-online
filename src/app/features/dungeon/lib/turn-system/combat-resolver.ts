@@ -147,6 +147,7 @@ import {
     MOVE_BOOSTS,
     MOVE_CALLERS,
     MOVE_HEALS,
+    weatherScaledBoosts,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
@@ -2411,6 +2412,16 @@ export class CombatResolver {
             };
         }
 
+        // Pollen Puff on a teammate (`allyHeal`, move-rules/ally-heal.ts): a
+        // heal, never a hit. After the guards (a Protect or a Bulletproof
+        // holds it off, as in the main series) and before the accuracy roll,
+        // so a teammate is never missed. Confusion does not turn it on a
+        // friend: a confused swing that lands on one heals it all the same.
+        const allyHeal = typeless ? null : getMoveMechanics(moveName).allyHeal;
+        if (allyHeal !== null && target.id !== attacker.id && isEnemy(target) === isEnemy(attacker)) {
+            return this.resolveGiftHeal(attacker, target, move, context, allyHeal);
+        }
+
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
         // §4.5): said before the accuracy roll, so the refusal draws nothing
         // and reads as what it is, not as a miss.
@@ -2501,7 +2512,7 @@ export class CombatResolver {
         // guard and the accuracy roll, as a damaging Present's would be, and
         // before the crit roll, because a gift of HP has nothing to crit.
         if (rule === 'present' && use.presentPower === 0) {
-            return this.resolvePresentHeal(attacker, target, move, context);
+            return this.resolveGiftHeal(attacker, target, move, context, PMD_VARIABLE_DAMAGE.presentHealFraction);
         }
 
         // What Hidden Power / Natural Gift are this use, and the floor's
@@ -2829,7 +2840,10 @@ export class CombatResolver {
             (context.tryMercyEndure?.() ?? false);
         if (mercyGuard) finalDamage = Math.max(0, target.stats.hp - mercyHp);
 
-        // Apply damage
+        // Apply damage. `hpLost` is the HP the hit actually took, which is
+        // what recoil is a share of (below): an overkill's extra damage was
+        // never dealt to anyone.
+        const hpLost = Math.min(finalDamage, Math.max(0, target.stats.hp));
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
         noteDamageTaken(target, move?.category, finalDamage);
@@ -2967,15 +2981,20 @@ export class CombatResolver {
         }
         // Rock Head: the holder pays no recoil at all — checked here rather
         // than zeroing the number, so nothing reports a 0-damage recoil hit.
+        // Recoil is the move's share of the HP the target actually lost
+        // (`hpLost`), never of the rolled number: a Brave Bird that rolled
+        // 1,800 into a 40 HP foe costs a third of 40, not 600 (Discord
+        // 2026-12-09, owner 2026-12-10). So no recoil is ever larger than
+        // the move's share of the target's HP before the hit.
         if (
             recoilShare &&
-            finalDamage > 0 &&
+            hpLost > 0 &&
             attacker.stats.hp > 0 &&
             !abilityIgnoresRecoil(attacker)
         ) {
             const recoil = Math.max(
                 1,
-                Math.floor((finalDamage * recoilShare[0]) / recoilShare[1]),
+                Math.floor((hpLost * recoilShare[0]) / recoilShare[1]),
             );
             context.recordFatalDamage?.(attacker, { source: DEFEAT_SOURCE.recoil, move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
@@ -3180,7 +3199,9 @@ export class CombatResolver {
             }
         } else if (mechanics.boosts) {
             attempted = true;
-            boostDeltas = this.applyStageSteps(context, target, mechanics.boosts, messages, attacker);
+            // Growth doubles in sun (SUN_DOUBLED_BOOST_MOVES).
+            const boosts = weatherScaledBoosts(moveName, mechanics.boosts, context.getWeather?.());
+            boostDeltas = this.applyStageSteps(context, target, boosts, messages, attacker);
         }
 
         // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
@@ -3677,8 +3698,10 @@ export class CombatResolver {
                 return Math.max(1, Math.floor(((target.stats.maxHp * num) / den) * iqHealMultiplier(target)));
             }
             case 'weather': {
-                const weather = (context.getWeather?.() ?? 'clear') as keyof typeof BALANCE.weatherHealHp;
-                return BALANCE.weatherHealHp[weather] ?? BALANCE.weatherHealHp.clear;
+                const shares = BALANCE.weatherHealShare;
+                const weather = context.getWeather?.() ?? null;
+                const share = !weather ? shares.clear : weather === 'sunny' ? shares.sunny : shares.other;
+                return Math.max(1, Math.floor(target.stats.maxHp * share * iqHealMultiplier(target)));
             }
             case 'stockpile': {
                 const stocks = target.stats.stockpile ?? 0;
@@ -4422,19 +4445,22 @@ export class CombatResolver {
     }
 
     /**
-     * Present's heal: `presentHealFraction` of the target's max HP, foe or
-     * friend alike — the gift does not ask whose side it lands on.
+     * A damaging move's heal in place of its hit: `share` of the target's max
+     * HP. Present's gift (`presentHealFraction`, foe or friend alike, the
+     * gift does not ask whose side it lands on) and Pollen Puff on a
+     * teammate (`pollenPuffAllyHealShare`). Heal Block refuses it.
      */
-    private static resolvePresentHeal(
+    private static resolveGiftHeal(
         attacker: DungeonEntity,
         target: DungeonEntity,
         move: PMDMove | null,
         context: TurnEngineContext,
+        share: number,
     ): CombatResult {
         const blocked = isHealBlocked(target);
         const heal = blocked ? 0 : Math.min(
             target.stats.maxHp - target.stats.hp,
-            Math.max(1, Math.floor(target.stats.maxHp * PMD_VARIABLE_DAMAGE.presentHealFraction)),
+            Math.max(1, Math.floor(target.stats.maxHp * share)),
         );
         const line = blocked
             ? logLine('dungeon.log.status.healBlock.blocked', { name: who(target) })
