@@ -1534,7 +1534,8 @@ export class DungeonScene extends BaseScene {
             if (this.leaderEntry && this.run.isPit()) {
                 // Pit runs play on a level-5 COPY (plain object, not the
                 // frozen RxDB doc) — real progression is never touched;
-                // persistLeader/quicksave are gated off in pit mode below
+                // persistLeader is gated off in pit mode, and the quicksave
+                // keeps the copies' own levels (`pitPartyToSave`)
                 const copy = await this.pitCopyOf(this.leaderEntry);
                 if (this.sceneVisit !== visit) return;
                 this.leaderEntry = copy;
@@ -4046,11 +4047,14 @@ export class DungeonScene extends BaseScene {
         if (superseded()) return;
 
         // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
-        // lifecycle. No pit quicksave: level-5 copies can't resume from
-        // roster state, so a refresh forfeits the run (by design). No dojo
-        // quicksave for the same reason and one more — a bout that could be
-        // parked would let a losing fighter walk out and come back fresh.
-        if (runActive && !this.run.isPit() && !this.run.isDojo() && !this.run.isTutorial?.()) {
+        // lifecycle. The Pit saves too, its level-5 copies as they stand
+        // (`pitParty`), so a reload or an update mid-run comes back to the
+        // same copies and the same bag rather than fresh level-5 ones and an
+        // empty one (Discord, 2026-12-10: two players lost both on Pit floor
+        // 8 to a "Reload now"). No dojo quicksave: a bout's copies are its
+        // ruleset's, and a bout that could be parked would let a losing
+        // fighter walk out and come back fresh.
+        if (runActive && !this.run.isDojo() && !this.run.isTutorial?.()) {
             void this.quicksaveRun().catch(
                 this.crashReports.reportRejection('dungeon/quicksave'),
             );
@@ -6442,7 +6446,7 @@ export class DungeonScene extends BaseScene {
         // them stuck".
         let inventory = collapseStacks(this.dungeonTurnStore.inventory());
         // The settlement answers for the run bag from here: home, the bank
-        // or a frozen run. A carry still held (the Pit) is not returned twice.
+        // or a frozen run. A carry still held is not returned twice.
         this.carriedBagCustody?.release();
         let runFrozen = false;
         // End-of-run credits, filled by the branches below and shown
@@ -11672,7 +11676,7 @@ export class DungeonScene extends BaseScene {
             trapUses: this.dungeonState.getTrapUses(),
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
-            ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
+            ...(isPit ? { mode: 'pit' as const, ...this.pitPartyToSave(entry !== undefined) } : {}),
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
@@ -11683,11 +11687,10 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The run's first floor carries the home bag in, and a run that saves
-     * at every floor is saved straight after, the save awaited, before any
-     * other await of the build (#6007: `CarriedBag`). A failed save sends
-     * the carry home and the run goes on without it; the Pit holds its
-     * carry until the run settles or the scene shuts down.
+     * The run's first floor carries the home bag in, and the run (the Pit
+     * too) is saved straight after, the save awaited, before any other
+     * await of the build (#6007: `CarriedBag`). A failed save sends the
+     * carry home and the run goes on without it.
      */
     private async carryBagIn(): Promise<CarryOutcome> {
         return this.carriedBag.carryIn(
@@ -11696,6 +11699,19 @@ export class DungeonScene extends BaseScene {
             carryCustodyFor(this.run),
             () => this.quicksaveRun(entrySaveVitals(this.pendingVitalsRestore, this.turnsOnFloorCarry)),
         );
+    }
+
+    /**
+     * The Pit copies a quicksave writes. The entry save (`carryBagIn`) runs
+     * before this floor's leader and allies are built, when the only copies
+     * there are the resume's: it writes those back as they came, and on a
+     * run's first floor none, so every member comes back as a fresh copy.
+     * A snapshot of no bodies there would have saved an empty party, and the
+     * next resume would have rebuilt everyone at level 5 again.
+     */
+    private pitPartyToSave(entrySave: boolean): { pitParty?: PmdPitPartyMember[] } {
+        if (!entrySave) return { pitParty: this.snapshotPitParty() };
+        return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }
 
     /**
@@ -14648,8 +14664,8 @@ export class DungeonScene extends BaseScene {
         this.darknessLayer = undefined;
         this.darknessBuiltFor = null;
         this.cleanupTurnSystem();
-        // A carry no saved run or settlement holds goes home (#6007): the
-        // Pit before its settlement, or an entry save that never landed
+        // A carry no saved run or settlement holds goes home (#6007): an
+        // entry save that never landed, or wrote nothing
         void this.carriedBagCustody?.returnUnsaved().catch(this.crashReports.reportRejection('dungeon/carry-return'));
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();
