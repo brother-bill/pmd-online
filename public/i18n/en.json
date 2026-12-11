@@ -2048,7 +2048,8 @@
             "why": {
                 "broke": "You cannot afford that.",
                 "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "full": "You are full.",
+                "soldOut": "Sold out."
             }
         },
         "box": {
@@ -18476,6 +18477,7 @@
                 "no-such-ware": "Ursaring has nothing like that.",
                 "bag-full": "Ursaring: “No room in that bag of yours.”",
                 "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: “The {{item}} is sold. That was all I had.”",
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
