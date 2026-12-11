@@ -238,13 +238,17 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     // ─── Particles for AoE (ranges from canon) ───
     // The explosions' bite is EoS's flat one (doc 83 §3.16, `move-rules/self-ko.ts`).
-    explosion: { particleKey: 'Explosion', damageRule: 'fixed' },
-    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed' },
+    // The blast is centered on its user, so it is drawn once there and not
+    // on each body it catches, which read as a move aimed at its target
+    // (playtest 2026-12-09).
+    explosion: { particleKey: 'Explosion', damageRule: 'fixed', vfxAnchor: 'user' },
+    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed', vfxAnchor: 'user' },
     // Self-Destruct's blast: doc 83 §4.5's rule for a non-EoS explosion.
     mistyexplosion: {
         damageRule: 'fixed',
+        vfxAnchor: 'user',
         pmdDescription:
-            'The user explodes as Self-Destruct does: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Damp or rain stops it.',
+            'The user explodes as Self-Destruct does, even with nobody near: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
     },
     surf: { particleKey: 'Water_Column_Ranger' },
     heatwave: { particleKey: 'Blast_Burn' },

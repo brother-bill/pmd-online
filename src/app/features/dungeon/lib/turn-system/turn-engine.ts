@@ -1,4 +1,5 @@
 import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
+import { rollFaintSong } from './faint-song';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
@@ -141,7 +142,9 @@ import {
     iqCollector,
     COLLECTOR_BOX_DROP_CHANCE,
     COLLECTOR_BOXES,
+    permanentTravelSpeed,
 } from './iq-skills';
+import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -189,7 +192,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver, hiddenFromMove } from './range-resolver';
+import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -2432,6 +2435,28 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * An explosion's blast (`explosion-blast.ts`, doc 83 §3.16): the ground
+     * items within `radius` of `center` are destroyed, as EoS's
+     * `TryExplosion` destroys them. Two are spared, by this game's rule: a
+     * Kecleon shop's priced stock (the keeper's, not the floor's) and a
+     * find-item mission's item, whose job would otherwise be lost for the
+     * run. Reported as consumed, never as a pick-up, so a party claims the
+     * tiles for everyone and no mission is credited.
+     */
+    destroyFloorItemsAround(center: GridPosition, radius: number): number {
+        const destroyed = this.dungeonState.getItemLocations().filter(item => {
+            if (chebyshev(item, center) > radius) return false;
+            const held = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+            return held?.shopPrice === undefined && held?.missionId === undefined;
+        });
+        for (const item of destroyed) this.dungeonState.pickUpItem(item.x, item.y);
+        if (destroyed.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: destroyed, cause: 'blast' });
+        }
+        return destroyed.length;
+    }
+
+    /**
      * Would `entity` break the wall at `pos` by stepping onto it? A
      * breakable wall, under a local party member (the leader or an ally,
      * never an enemy, a teammate's mirror or a decoy) whose traversal breaks
@@ -4493,6 +4518,7 @@ export class TurnEngine implements TurnEngineContext {
             isPlayer: true,
             isAlly: false,
             megaForme: this.playerAdapter.megaForme,
+            ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
@@ -4540,6 +4566,7 @@ export class TurnEngine implements TurnEngineContext {
                 isAlly: true,
                 isShiny: ally.isShiny === true,
                 megaForme: ally.megaForme,
+                ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
@@ -5922,6 +5949,17 @@ export class TurnEngine implements TurnEngineContext {
         this.floorEntryPickupDisabled = disabled;
     }
 
+    /**
+     * The chance a wild sings Perish Song as it faints (`faint-song.ts`):
+     * `BALANCE.pitFaintPerishSongChance` in the Pit of 104 Trials, set by
+     * the scene. 0 by default, which draws nothing.
+     */
+    private faintSongChance = 0;
+
+    setFaintSongChance(songChance: number): void {
+        this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /**
@@ -7131,7 +7169,7 @@ export class TurnEngine implements TurnEngineContext {
                 // The resolver's reach, so a leader inside a wall counts the
                 // teammate beside it in the rock.
                 pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
-                move.cutsCorners ?? false,
+                passesWallCorner(move),
                 pos => this.getRoomIndex(pos),
             );
             let inBlast = 0;
@@ -7747,7 +7785,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const stats = adapter.stats;
         stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        resetTravelSpeed(stats);
+        resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.practiceSwinger = undefined;
@@ -8498,12 +8536,7 @@ export class TurnEngine implements TurnEngineContext {
         if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
-                const tiles: { x: number; y: number }[] = [];
-                for (let y = 0; y < terrain.length; y++) {
-                    const row = terrain[y];
-                    for (let x = 0; x < row.length; x++) tiles.push({ x, y });
-                }
-                this.store.markExplored(tiles);
+                this.store.markExplored(wholeFloorTiles(terrain));
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
         } else if (sensor) {
@@ -8935,6 +8968,9 @@ export class TurnEngine implements TurnEngineContext {
         // Aftermath explodes on the fallen holder before it's removed.
         const blasted: DungeonEntity[] = [];
         this.applyAftermath(defeated, { felled: blasted });
+        // The Pit's faint song (`faint-song.ts`): 0 everywhere else, and
+        // then nothing is drawn.
+        rollFaintSong(defeated, this.faintSongChance, this);
 
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());

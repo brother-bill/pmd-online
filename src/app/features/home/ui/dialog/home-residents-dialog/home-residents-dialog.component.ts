@@ -29,7 +29,7 @@ import type {
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
-import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
+import { entryFormeSpecies, getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -172,7 +172,7 @@ type ResidentSide = 'here' | 'waiting';
                                     (pointerenter)="hoverCell($event, grid, slot.index)"
                                     (focus)="point(slot.index)"
                                     (click)="openPanel(slot.item, slot.index)">
-                                    @if (portraitUrls().get(slot.item.species); as url) {
+                                    @if (portraitUrls().get(face(slot.item)); as url) {
                                     <img class="art" [src]="url" alt="" />
                                     } @else {
                                     <span class="art placeholder" aria-hidden="true">?</span>
@@ -218,7 +218,7 @@ type ResidentSide = 'here' | 'waiting';
                         </button>
                         <div class="panel-head">
                             <span class="portrait large" aria-hidden="true">
-                                @if (portraitUrls().get(entry.species); as url) {
+                                @if (portraitUrls().get(face(entry)); as url) {
                                 <img class="art" [src]="url" alt="" />
                                 } @else { ? }
                             </span>
@@ -783,7 +783,7 @@ export class HomeResidentsDialogComponent {
         return {
             title: pokemonName(entry),
             subtitle: this.summary(entry),
-            iconUrl: this.portraitUrls().get(entry.species),
+            iconUrl: this.portraitUrls().get(this.face(entry)),
             actions: [action],
         };
     });
@@ -877,10 +877,11 @@ export class HomeResidentsDialogComponent {
      * One static portrait per unique species (the register's pattern):
      * best-effort, cached by the loader, missing art keeps the placeholder.
      * Both sides at once rather than per page — the roster is already in
-     * hand here, and the loader dedupes by species.
+     * hand here, and the loader dedupes by species. Each in the forme it
+     * is kept in (`face`).
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
-        const species = [...new Set(roster.map(m => m.species))].filter(
+        const species = [...new Set(roster.map(m => this.face(m)))].filter(
             s => !this.portraitUrls().has(s),
         );
         await Promise.all(
@@ -889,6 +890,14 @@ export class HomeResidentsDialogComponent {
                 if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
             }),
         );
+    }
+
+    /**
+     * The species a resident's face is drawn as: the forme it is kept in
+     * (`entryFormeSpecies`, a Meloetta kept in Pirouette), else its own.
+     */
+    protected face(entry: PmdRosterEntry): string {
+        return entryFormeSpecies(entry);
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
