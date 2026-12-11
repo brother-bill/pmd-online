@@ -2750,7 +2750,7 @@ export class TeamManagementDialogComponent {
         const moves = member.moves.map((name, i) => {
             const move = getPMDMove(name);
             const pp = member.pp?.[i] ?? move.maxPp;
-            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name) };
+            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name, (key, params) => this.t(key, params)) };
         });
 
         const held = member.heldItem

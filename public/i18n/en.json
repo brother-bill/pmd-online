@@ -9500,6 +9500,7 @@
                 "floor": "The whole floor",
                 "self": "The user"
             },
+            "rangeLine": "Range: {{range}}",
             "target": {
                 "enemy": "Foes",
                 "ally": "One teammate",
@@ -18722,13 +18723,13 @@
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
-                    "front-2": "Front 2",
+                    "front-2": "2 tiles ahead",
                     "front-area": "Fan",
-                    "front-10": "Line",
-                    "front-10-piercing": "Piercing line",
-                    "front-endlessly": "Beam",
-                    "around-1": "Around",
-                    "around-2": "Around 2",
+                    "front-10": "Line 10 tiles",
+                    "front-10-piercing": "Pierce 10 tiles",
+                    "front-endlessly": "Line to wall",
+                    "around-1": "Around user",
+                    "around-2": "Within 2 tiles",
                     "room": "Room",
                     "floor": "Floor",
                     "self": "Self"

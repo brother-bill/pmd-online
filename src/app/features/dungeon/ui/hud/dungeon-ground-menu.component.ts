@@ -755,7 +755,7 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name);
+            return describeMove(slot.name, (key, params) => this.t(key, params));
         }
         if (state === 'link-moves') {
             return this.linkHint();
@@ -767,7 +767,7 @@ export class DungeonGroundMenuComponent {
             // What the move DOES, exactly as the Moves page describes it —
             // which is how a player decides the PP is worth spending here.
             const row = this.restoreRows()[idx];
-            return row ? describeMove(row.name) : '';
+            return row ? describeMove(row.name, (key, params) => this.t(key, params)) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
