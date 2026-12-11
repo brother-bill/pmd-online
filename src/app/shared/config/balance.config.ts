@@ -8619,6 +8619,34 @@ export const SAVE_SYNC = {
      * for a Rest whose first one failed.
      */
     restRetryMs: [15_000, 60_000, 300_000],
+    /**
+     * The background checkpoint (`SyncService.markDirty`, doc 09 §2): writes
+     * coalesce into at most one PUT per this window, counted from the last
+     * PUT that landed. A change after a quiet window goes up at once. A
+     * checkpoint that got no answer (offline, a timeout, a 5xx) is tried once
+     * more per window until one lands, rather than dropped (Discord, owner
+     * 2026-12-09: "a cloud sync overrode progress that never got sent").
+     */
+    checkpointWindowMs: 5 * 60_000,
+    /**
+     * A change to what the player owns, at a shop counter or in storage
+     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * change rather than at the end of the window. A run's exit push starts a
+     * window, and the shop visit after a run is where the window used to
+     * hold the sale back for up to five minutes. A checkpoint whose save
+     * differs from the last one stored only in play time waits for the
+     * window as before.
+     */
+    progressCheckpointMs: 30_000,
+    /** …and never sooner than this after the last PUT that landed. */
+    progressCheckpointGapMs: 60_000,
+    /**
+     * The page going to the background (`visibilitychange` to hidden: a phone
+     * switching apps, a closed or minimized tab) sends progress the server
+     * does not have yet, at once, unless a PUT landed this recently. Never
+     * during floor play (`RUN_IN_PLAY`).
+     */
+    hideFlushGapMs: 15_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

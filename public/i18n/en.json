@@ -20114,6 +20114,7 @@
             "device": "This device",
             "use_cloud": "Use the cloud save",
             "keep_device": "Keep this device's save",
+            "unsent_device": "This device has progress that never reached the cloud save. Using the cloud save replaces it here.",
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
             "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",

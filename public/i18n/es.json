@@ -19821,6 +19821,7 @@
             "device": "Este dispositivo",
             "use_cloud": "Usar la partida en la nube",
             "keep_device": "Conservar la partida de este dispositivo",
+            "unsent_device": "Este dispositivo tiene progreso que nunca llegó a la partida en la nube. Si usas la partida en la nube, aquí se reemplaza.",
             "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
             "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
             "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla.",
