@@ -43,7 +43,7 @@ import { roomFrame, roomPeers } from './room-frame';
 import type { RoomFrameInput, RoomPeerFilter, WorldActor } from './room-frame';
 import { cameraShade } from './camera-shade';
 import { plotFrame } from './plot-frame';
-import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
+import { spriteVariantFor, type SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { buildColliders, followWithFixedZoom, obstacleShapes } from '../../../core/scenes/district-kit/district-plumbing';
 import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -384,6 +384,12 @@ interface ResidentSprite {
     label: string;
     /** The coat it was loaded in — the 3D view draws the same one. */
     shiny: boolean;
+    /**
+     * Its whole coat (`spriteVariantFor`): the shiny, and for one of the
+     * owner's own the forme it is kept in (a Meloetta kept in Pirouette).
+     * The 2D body was loaded in it and the 3D view draws the same.
+     */
+    coat: SpriteVariant;
     cell: { x: number; y: number };
     /** The way it last turned — the 3D view faces its billboard the same way. */
     dir: Direction8;
@@ -6604,13 +6610,16 @@ export class PlotScene extends DistrictScene {
     private async spawnResidents(room: RoomLayout): Promise<void> {
         if (this.lotView()) return;
         const visit = this.stagingGeneration;
-        let residents: { id: string; species: string; shiny: boolean; label?: string }[];
+        let residents: { id: string; species: string; shiny: boolean; coat: SpriteVariant; label?: string }[];
         const visited = this.visits.snapshot();
         if (visited) {
             // A visited house's people arrive as SPECIES, never as roster
             // ids (doc 22 §6.2) — a visitor cannot resolve someone else's
             // roster, and the picture does not need it to.
-            residents = visited.residents.map(residentFromSnap);
+            residents = visited.residents.map((snap, index) => {
+                const resident = residentFromSnap(snap, index);
+                return { ...resident, coat: spriteVariantFor({ species: resident.species, shiny: resident.shiny }) };
+            });
         } else {
             try {
                 const entries = await this.residentsService.residents();
@@ -6618,6 +6627,7 @@ export class PlotScene extends DistrictScene {
                     id: entry.id,
                     species: entry.species,
                     shiny: !!entry.shiny,
+                    coat: spriteVariantFor(entry),
                     label: pokemonName(entry),
                 }));
             } catch {
@@ -6641,7 +6651,7 @@ export class PlotScene extends DistrictScene {
                     spriteInfo.spriteId,
                     entry.species,
                     {
-                        shiny: entry.shiny,
+                        ...entry.coat,
                         // The room's mood decides what a resident does while
                         // it stands there (doc 31 §2.2), so it decides what
                         // gets loaded. A NAMED set either way — never FULL,
@@ -6668,6 +6678,7 @@ export class PlotScene extends DistrictScene {
                     name: entry.species,
                     label: entry.label ?? entry.species,
                     shiny: entry.shiny,
+                    coat: entry.coat,
                     cell,
                     dir: 'down',
                     sprite: sprites.sprite,
@@ -7281,7 +7292,7 @@ export class PlotScene extends DistrictScene {
             return {
                 id: resident.id,
                 species: resident.name,
-                variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
+                variant: resident.coat,
                 x: resident.sprite.x,
                 y: resident.sprite.y,
                 dir: resident.dir,

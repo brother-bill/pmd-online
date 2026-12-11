@@ -2,6 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../shared/types/status';
+import { currentFormeSpecies } from '../../../shared/lib/pokemon-data';
 
 /**
  * The co-op party status screen's model: who is in the party, how healthy
@@ -92,7 +93,24 @@ export interface PartyStatusPresence {
     st?: string;
     inCutscene?: number;
     vf?: number;
+    /** The forme a move put their leader in on a floor (`PeerPresence.fm`). */
+    fm?: string;
     lastSeen: number;
+}
+
+/**
+ * The forme a member's body is in by their presence: `fm` (Relic Song's
+ * 'Meloetta-Pirouette') while they are in a dungeon, else none. Presence
+ * keeps the last `fm` after a run, so off a floor it reads as their base
+ * forme, as their town ghost does (`peerSpriteVariant(peer, 'town')`). A
+ * missing `location` is a dungeon (`PresenceLocation`'s rule for older
+ * builds). The faces hand it to `currentFormeSpecies`.
+ */
+export function presenceBattleForme(presence: {
+    readonly fm?: string;
+    readonly location?: PresenceLocation;
+}): string | undefined {
+    return (presence.location ?? 'dungeon') === 'dungeon' && presence.fm ? presence.fm : undefined;
 }
 
 /** A peer the transport reported gone, kept briefly so the row can say so. */
@@ -113,6 +131,12 @@ export interface PartyStatusRow {
     isSelf: boolean;
     name: string;
     species: string;
+    /**
+     * The species the row's face is drawn as: the forme their body is in
+     * on a floor (`presenceBattleForme`, Relic Song's Pirouette), else
+     * `species`.
+     */
+    face: string;
     badge: string;
     rankTier: number;
     level: number | null;
@@ -188,6 +212,7 @@ function toRow(
         isSelf,
         name: presence.name,
         species: presence.species,
+        face: currentFormeSpecies(presence.species, presenceBattleForme(presence)),
         badge: presence.badge,
         rankTier: finite(presence.rankTier),
         level: level > 0 ? level : null,

@@ -214,13 +214,16 @@ $bar-height: 156px;
 }
 
 // The party panel's member rows (owner 2026-11-04): the leader's face is the
-// biggest, teammates' smaller and indented, so that every member's HP bar
-// starts at the same x: $member-face-lead == $member-indent + $member-face.
+// biggest, teammates' smaller and indented, so that every teammate's HP bar
+// and the leader's name start at the same x: $member-face-lead ==
+// $member-indent + $member-face. The leader's row has no HP bar (owner
+// playtest 2026-12-10: its HP is the top vitals').
 $member-gap: 10px;
 $member-face-lead: 60px;
 $member-face: 40px;
 $member-indent: $member-face-lead - $member-face;
-// Collapsed (sidenav-style): a column of faces, each over a thin bar.
+// Collapsed (sidenav-style): a column of faces, each teammate's over a thin
+// bar, the leader's alone.
 $member-face-compact-lead: 44px;
 $member-face-compact: 34px;
 // The panel's widths, expanded and collapsed, design px.

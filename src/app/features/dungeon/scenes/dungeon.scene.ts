@@ -449,6 +449,7 @@ import {
     battleFormeDisplayName,
 } from '../../../shared/lib/pokemon-data';
 import {
+    inBodyForme,
     megaFormeFor,
     spriteVariantFor,
     spriteVariantKey,
@@ -9398,7 +9399,7 @@ export class DungeonScene extends BaseScene {
         // town, its stats built in it below.
         const forme = carry ? carriedForme(entry, carry) : townEntryForme(entry);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            ...spriteVariantFor(forme ? { ...entry, species: forme } : entry),
+            ...spriteVariantFor(inBodyForme(entry, forme)),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
@@ -12033,7 +12034,7 @@ export class DungeonScene extends BaseScene {
         // A move's forme draws in that forme's art: Meloetta-Pirouette is
         // form 0001 (`speciesFormVariant`).
         const forme = this.resolveLeaderForme();
-        const coat = spriteVariantFor(forme ? { ...entry, species: forme } : entry, 'never');
+        const coat = spriteVariantFor(inBodyForme(entry, forme), 'never');
         return { ...coat, ...(mega ? { mega: mega.forme } : {}) };
     }
 
@@ -12095,7 +12096,7 @@ export class DungeonScene extends BaseScene {
         let manager: PokemonSpriteManager | undefined;
         try {
             manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
-                ...spriteVariantFor(forme ? { ...source, species: forme } : source),
+                ...spriteVariantFor(inBodyForme(source, forme)),
                 animations: animationsForMoves(ally.moves),
             });
         } catch {
