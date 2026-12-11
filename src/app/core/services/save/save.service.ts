@@ -1843,16 +1843,24 @@ export class SaveService {
      * is the caller's check (`townFormeChoices`); this only stores. False
      * when the member is not on the roster. The caller marks the save dirty
      * for sync, as every roster write does.
+     *
+     * The forme is how it LOOKS outside a dungeon too (`spriteVariantFor`
+     * reads it), so the change is announced on `RosterIdentityService`, as
+     * an evolution is: the town walker repaints while the Register is still
+     * open (owner playtest 2026-12-10).
      */
     async setForme(id: string, forme: string | null): Promise<boolean> {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return false;
+        const before = doc.toJSON() as PmdRosterEntry;
         // A modify, not a patch, for the reason `setNickname` gives.
-        await doc.incrementalModify(current => {
+        const written = await doc.incrementalModify(current => {
             const { forme: _former, ...rest } = current;
             return forme ? { ...rest, forme } : rest;
         });
+        const after = written.toJSON() as PmdRosterEntry;
+        if (before.forme !== after.forme) this.rosterIdentity.publish({ before, after });
         return true;
     }
 

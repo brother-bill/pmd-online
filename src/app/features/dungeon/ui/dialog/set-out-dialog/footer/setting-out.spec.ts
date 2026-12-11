@@ -42,6 +42,20 @@ describe('settingOutMembers', () => {
         );
     });
 
+    // The face is the forme it is about to enter in (owner playtest
+    // 2026-12-10); the words still name the species.
+    it('draws one of your own in the forme it is kept in, and only when it can enter in it', () => {
+        const muse = { id: 'm', species: 'Meloetta', level: 30, partySlot: 0, moves: ['Relic Song'], forme: 'Pirouette' };
+        const forgot = { id: 'f', species: 'Meloetta', level: 30, partySlot: 1, moves: ['Psychic'], forme: 'Pirouette' };
+        const [kept, aria] = settingOutMembers(input({ party: [muse, forgot] as never[] }));
+        expect(kept.species).toBe('Meloetta');
+        expect(kept.face).toBe('Meloetta-Pirouette');
+        expect(aria.face).toBeUndefined();
+        expect(settingOutMembers(input()).every(m => m.face === undefined)).toBe(true);
+        const [you] = settingOutMembers(input({ party: [muse] as never[], online: true }));
+        expect(you.face).toBe('Meloetta-Pirouette');
+    });
+
     it('names a capped level in words, both numbers', () => {
         const [leader] = settingOutMembers(input({ levelCap: 5 }));
         expect(leader.levelText).toBe(enInstant('dungeon_select.info.member_level_capped', { level: 9, cap: 5 }));

@@ -435,14 +435,15 @@ and LT / RT follow doc 86 §3-§4
 
 **2026-12-09 (#6105, owner-approved; D13, "Quick-slot pinning (v2)").**
 The slots are eight the player fills from the bag, and nothing fills them
-by itself. The pages are gone with the auto-fill (‹ ›, the "2/3" count,
-the wheel and the swipe): they existed to reach stacks past the eighth,
-and the Bag key (`dhud.bag`, I by default) does that now. Which item each
+by itself. The pages went with the auto-fill (‹ ›, the "2/3" count, the
+wheel and the swipe), on the reasoning that the Bag key (`dhud.bag`, I by
+default) reached the rest. **Superseded on 2026-12-10**: the pages are
+back, after the slots (below). Which item each
 slot holds is `QuickSlotsService`, one string in the profile's synced
 settings bag (`QUICK_SLOTS_SETTING`, no schema bump), read when the HUD
 mounts on a floor; each cell is that item read against the bag
 (`resolveQuickSlots`), so sorting the bag or using a stack never moves a
-slot. The strip is still one 4×2 roving toolbar (Up / Down move a row),
+slot. The strip is one 4×2 roving toolbar (Up / Down move a row),
 and every cell is a `libGameBtn`, pressed by click, tap, Enter, Space, A or
 its key, whatever it holds:
 
@@ -474,9 +475,43 @@ quick slot 3." / "Oran Berry is out of quick slot 4."). Any item may be
 assigned, throw-only ammunition and stuck stacks included (a stuck stack
 through the choose mode, since the bag refuses to open its actions).
 
-**On a phone** (2026-12-09, #6105): held upright the strip is one row of
-four with a flip to slots 5-8 (§7); on its side it still folds behind the
-Bag's count (§7 has the measurements).
+**2026-12-10 (owner playtest, a release blocker): the pages are back,
+with the quick slots first.** Without them the bar could reach eight items
+and no more. Page 1 is the eight quick slots, exactly as above (the same
+cells, the empty and spent states). Pages 2 and on are the rest of the
+usable bag, eight to a page, leaving out every item that is in a quick slot
+(`restOfBag`: no stuck or empty stacks, berries, seeds and orbs first, the
+bag's order inside each, as the strip ordered them before #6105). The pager
+is the one #6105 took out, restored: ‹ › at the strip's sides (disabled at
+the ends), a "2/3" count under the cells, the wheel, a sideways swipe,
+PageUp / PageDown and the pad's LT / RT while focus is in the strip, and an
+arrow off either end of a page, each turn said once ("Quick slots 1 to 8,
+page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
+
+- **Shift+n always presses quick slot n**, whichever page shows; the page
+  is only what is drawn, and it stays where it was. A later page's cells
+  have no key. They are pressed by click, tap, or focus and Enter / Space
+  / A, and do what a filled slot does: the stack's action list, or the
+  one-press use with "Quick slots use instantly" on. They are named
+  "Pecha Berry, 2", and the toolbar's name says which page shows.
+- **A quick slot wears its number** in its top-left corner, on the same
+  chip as the count, so page 1 reads as the slots and a later page as the
+  bag without relying on color.
+- **The bag marks a slotted item** with its slot ("Slot 3", a gold-framed
+  chip after the name, never color alone) and its row's name ends ", in
+  quick slot 3". The choose-for-slot mode is the same list, so the mark
+  shows where the player picks an item for a slot too. Players cannot tell
+  seeds apart by icon (owner).
+- **Focus:** a later page's stack pressed in HUD focus mode gets focus back
+  when the player backs out of its list (that position of the page on
+  show, or the nearest stack before it when the stack ran out). Shift+n
+  pressed in focus mode while slot n is not drawn hands focus back to the
+  cell that held it.
+
+**On a phone** (2026-12-10): held upright a page is one row of four, in
+the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
+a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
+side it still folds behind the Bag's count (§7 has the measurements).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -824,7 +859,7 @@ nothing they need.
 | Log [F] | `role="log"`, focusable, scrollable | See below |
 | Leader block [G] | `region` "{{name}}, you" | HP/belly meters keep `role="img"` + label; low HP and hunger thresholds go to the announcer |
 | Move cards [H] | `toolbar` "Moves", each a `libGameBtn` | Name reads "1, Tackle, Normal, Front, Physical 35, 35 of 35 PP"; sealed/no-PP states in the name |
-| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1"; "Oran Berry, none left, Shift+1" (`aria-disabled`); "Quick slot 3, empty, Shift+3. Choose an item" |
+| Item slots [I] | `toolbar` "Quick items", or the page on show once there are two: "Quick slots 1 to 8, page 1 of 3", "Rest of the bag, page 2 of 3" | "Oran Berry, 3, Shift+1"; "Oran Berry, none left, Shift+1" (`aria-disabled`); "Quick slot 3, empty, Shift+3. Choose an item"; a later page's stack "Pecha Berry, 2". Each page turn is said once through the announcer |
 | Bag/Menu [J] | buttons | |
 
 **The HUD announcer.** One visually-hidden `role="status"` (polite) owned by
@@ -961,24 +996,28 @@ short side ≤ 500px):
   the stick and the diamond above START is x 142-664 at 844×390 (522 px),
   against about 480 px for the bar with the row at its narrowest move
   cards. Where the landscape bar goes relative to the deck is a follow-up.
-- **Phone, portrait**: the bar is the quick items: **one row of four quick
-  slots (1-4), a flip button, then Bag and Menu** (moves by wheel); party
-  cards collapsed; log one line above the bar. (#6105, 2026-12-09.)
-  - The flip ("Show quick slots 5 to 8", showing "5-8" and a chevron) swaps
-    the row to slots 5-8 and back, and each turn is said once through the
-    HUD announcer ("Quick slots 5 to 8."). It sits in the strip's roving
-    toolbar after the slots, so the arrows and the pad reach it; Up / Down
-    stay put on the one row. A floor starts on 1-4.
-  - The row is only what is drawn: Shift+5 is slot 5 whichever row shows,
+- **Phone, portrait**: the bar is the quick items: **one row of four
+  cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
+  cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
+  flip became the pager on 2026-12-10.)
+  - **2026-12-10 (owner playtest):** the row pages through the same order
+    as the desktop's strip, four at a time: quick slots 1-4, then 5-8, then
+    the rest of the bag. ‹ and › (each a slot's size), a sideways swipe and
+    the arrow keys off the row's ends turn it, each turn said once through
+    the HUD announcer ("Quick slots 5 to 8, page 2 of 4", "Rest of the bag,
+    page 3 of 4"); Up / Down stay put on the one row. A floor starts on
+    1-4. This replaces 2026-12-09's flip ("Show quick slots 5 to 8"),
+    which could only swap the two rows of slots.
+  - The row is only what is drawn: Shift+5 is slot 5 whichever page shows,
     and an empty slot tapped chooses its item, as on the desktop.
-  - Every slot, the flip, Bag and Menu are at least 44 CSS px
+  - Every cell, ‹, ›, Bag and Menu are at least 44 CSS px
     (`UI_TOUCH_TARGET_PX`) both ways at every UI size:
     `max(54px, calc(44 * var(--ui-real-px)))`, design space's real px, never
-    `vw` / `vh`. Measured at 390×844: slots 44×44 CSS px from x 69 to 252,
-    the flip 255-299, Bag and Menu to 384, in a bar 325 px wide (x 62-387),
-    clear of the chat button and of every deck control (the deck is under
-    the canvas upright). `ui-scale-probe.spec.ts` holds it, taps the flip
-    both ways, and holds the landscape strip folded.
+    `vw` / `vh`. Measured at 390×844 on 2026-12-09 with the flip: slots
+    44×44 CSS px from x 69 to 252, the flip 255-299, Bag and Menu to 384,
+    in a bar 325 px wide (x 62-387); ‹ adds one more 44 px cell at the
+    row's left. `ui-scale-probe.spec.ts` holds the boxes, taps › to slots
+    5-8 and ‹ back, and holds the landscape strip folded.
   - The bar's cover (`hudBarCover`) and the camera framing measure the
     taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.

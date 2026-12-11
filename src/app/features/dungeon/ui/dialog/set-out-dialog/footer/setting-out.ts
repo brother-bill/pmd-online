@@ -1,5 +1,6 @@
 import type { PmdRosterEntry } from '../../../../../../core/services/database/database.service';
 import { validNickname } from '../../../../../../shared/lib/team/pokemon-nickname';
+import { entryFormeSpecies } from '../../../../../../shared/lib/pokemon-data';
 import type { PartyInviteOutcome } from '../../../../../multiplayer/services/party-invite.service';
 import type { PresenceLocation } from '../../../../../../shared/config/scene-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
@@ -26,8 +27,14 @@ export type SettingOutState =
 export interface SettingOutMember {
     /** Roster id, peer id, or `invite:<world id>`: the strip's track key. */
     readonly id: string;
-    /** The species whose portrait the card shows; null for an invite (no face yet). */
+    /** The species, as the card's words name it; null for an invite (no face yet). */
     readonly species: string | null;
+    /**
+     * The species its portrait is drawn as, when that is not `species`: one
+     * of your own kept in a forme (`entryFormeSpecies`: a Meloetta kept in
+     * Pirouette, the forme it is about to enter in). Absent: `species`.
+     */
+    readonly face?: string;
     readonly shiny: boolean;
     /** A player's name for a peer or an invitee; your own Pokémon's nickname, or ''. */
     readonly name: string;
@@ -127,6 +134,12 @@ function card(
     };
 }
 
+/** `SettingOutMember.face` for one of your own: set only when it is kept in another forme. */
+function faceOf(member: PmdRosterEntry): { face?: string } {
+    const face = entryFormeSpecies(member);
+    return face === member.species ? {} : { face };
+}
+
 export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
     const { t, levelCap } = input;
     const out: SettingOutMember[] = [];
@@ -141,6 +154,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     {
                         id: leader.id,
                         species: leader.species,
+                        ...faceOf(leader),
                         shiny: !!leader.shiny,
                         name: validNickname(leader.nickname) ?? '',
                         level: leader.level,
@@ -177,6 +191,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     {
                         id: member.id,
                         species: member.species,
+                        ...faceOf(member),
                         shiny: !!member.shiny,
                         name: validNickname(member.nickname) ?? '',
                         level: member.level,

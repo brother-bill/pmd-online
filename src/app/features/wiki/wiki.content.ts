@@ -2479,6 +2479,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
             'src/app/features/dungeon/lib/shiny-sighting.ts',
+            'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/core/services/save/save.service.ts',
@@ -2487,6 +2488,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
+                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code, rescue or resumed run meet the same Pokémon on the same floors, but not the same shinies.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
@@ -2519,6 +2521,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/core/services/save/rescue-offer-escrow.service.ts',
         ],
         topics: [
@@ -2546,6 +2549,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
                 'A code rescue pays the rescuer the same rank points and item as a board one, but carries no offered item and no thank-you. A code SOS does not expire: it waits until you give up on it, and then the collapse penalty applies.',
                 'If the same team is also on the board, whoever reaches you first brings you home.',
+                'The same screen shares an expedition: a code that starts a friend’s run in a dungeon on the floors yours will have, with the same Pokémon on them. The items on those floors, buried and boxed ones included, and which Pokémon are shiny are rolled fresh for every run, so a code never promises an item or a shiny.',
             ], diagram: RESCUE_CODE_STEPS, difference: 'Rescue codes are this game’s own format. Wonder Mail from the original games does not work.' },
         ],
     },

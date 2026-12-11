@@ -5999,9 +5999,9 @@
                     },
                     "quickItems": {
                         "label": "Objetos rápidos",
-                        "keyboard": "Mayús+1–8",
-                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
-                        "touch": "Mantén R → toca un objeto, o toca una ranura"
+                        "keyboard": "Mayús+1–8 · Re Pág / Av Pág en la barra para el resto de la bolsa",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta · LT / RT en la barra para el resto de la bolsa",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura · desliza la barra para el resto de la bolsa"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -9175,7 +9175,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9189,7 +9189,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos serán idénticos a los suyos.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -18217,7 +18217,9 @@
                 "quick_remove": "Quitar de la ranura {{slot}}",
                 "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
-                "quick_choose": "Elegir para la ranura rápida {{slot}}"
+                "quick_choose": "Elegir para la ranura rápida {{slot}}",
+                "quick_mark": "Ranura {{slot}}",
+                "quick_mark_aria": "en la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18274,9 +18276,12 @@
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
                 "none_left": "No te queda: {{item}}.",
-                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
-                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
-                "row_range": "{{from}}–{{to}}"
+                "prev": "Objetos anteriores",
+                "next": "Objetos siguientes",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
+                "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
+                "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
                 "aria": "{{name}}, tú"

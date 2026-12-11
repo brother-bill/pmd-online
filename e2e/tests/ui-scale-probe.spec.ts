@@ -138,10 +138,10 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   party choice (R72) and holds both options inside the box with nothing
  *   scrolling, before and after a pick adds the waiting line
  *   (`expectPartyChoiceFits`).
- *   On the floor it holds the quick slots (#6105, doc 69 §7): upright, one
- *   row of four and its flip, each a finger's 44 CSS px with Bag and Menu,
- *   tapped through both rows and back; on its side (where the log arrow's
- *   turns end), still folded behind the Bag's count.
+ *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
+ *   four between its page arrows, each a finger's 44 CSS px with Bag and
+ *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
+ *   arrow's turns end), still folded behind the Bag's count.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -1178,17 +1178,20 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
 }
 
 /**
- * A phone's quick slots (#6105, doc 69 §7). Held upright: ONE row of four
- * beside Bag and Menu, and the flip that swaps it to slots 5-8 and back.
- * Each slot, the flip, Bag and Menu have a box of at least
+ * A phone's quick slots (doc 69 §7; pages since the owner's 2026-12-10
+ * playtest). Held upright: ONE row of four beside Bag and Menu, with the
+ * page arrows at its sides: slots 1-4, then 5-8, then the rest of the bag.
+ * Each slot, both arrows, Bag and Menu have a box of at least
  * `UI_TOUCH_TARGET_PX` (44 CSS px) both ways, on the screen and under no
- * touch control; a tap on the flip shows the other row and says so once;
- * and the bar stays clear of the chat button (`expectHudClearOfChat`, the
- * slots and the flip among its pieces). Ends on slots 1-4, as a floor
- * starts.
+ * touch control; a tap on the next arrow shows slots 5-8 and says so once,
+ * the previous arrow brings 1-4 back; and the bar stays clear of the chat
+ * button (`expectHudClearOfChat`, the slots and the arrows among its
+ * pieces). Ends on slots 1-4, as a floor starts.
  */
 const QUICK_SLOT = 'app-dungeon-quick-items button[data-quick-slot]';
-const QUICK_FLIP = 'app-dungeon-quick-items button[data-quick-flip]';
+const QUICK_PAGER = 'app-dungeon-quick-items button.pager';
+const QUICK_NEXT = 'app-dungeon-quick-items button.pager.next';
+const QUICK_PREV = 'app-dungeon-quick-items button.pager.prev';
 const QUICK_SYSTEM = 'app-dungeon-quick-items .system button';
 
 interface ProbeRect {
@@ -1202,7 +1205,7 @@ interface ProbeRect {
 
 interface QuickSlotsLayout {
     slots: (ProbeRect & { slot: number })[];
-    flip: ProbeRect | null;
+    pager: ProbeRect[];
     system: ProbeRect[];
     bar: ProbeRect | null;
     controls: (ProbeRect & { name: string })[];
@@ -1210,19 +1213,18 @@ interface QuickSlotsLayout {
 }
 
 function readQuickSlots(page: Page): Promise<QuickSlotsLayout> {
-    return page.evaluate(({ QUICK_SLOT, QUICK_FLIP, QUICK_SYSTEM }: { QUICK_SLOT: string; QUICK_FLIP: string; QUICK_SYSTEM: string }) => {
+    return page.evaluate(({ QUICK_SLOT, QUICK_PAGER, QUICK_SYSTEM }: { QUICK_SLOT: string; QUICK_PAGER: string; QUICK_SYSTEM: string }) => {
         const rect = (el: Element) => {
             const r = el.getBoundingClientRect();
             return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
         };
         const drawn = <T extends { w: number; h: number }>(r: T) => r.w > 0 && r.h > 0;
-        const flip = document.querySelector(QUICK_FLIP);
         const bar = document.querySelector('app-dungeon-hud-overlay .bottom-bar');
         return {
             slots: Array.from(document.querySelectorAll<HTMLElement>(QUICK_SLOT))
                 .map(el => ({ slot: Number(el.dataset['quickSlot']), ...rect(el) }))
                 .filter(drawn),
-            flip: flip ? rect(flip) : null,
+            pager: Array.from(document.querySelectorAll(QUICK_PAGER)).map(rect).filter(drawn),
             system: Array.from(document.querySelectorAll(QUICK_SYSTEM)).map(rect),
             bar: bar ? rect(bar) : null,
             controls: Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)'))
@@ -1230,17 +1232,17 @@ function readQuickSlots(page: Page): Promise<QuickSlotsLayout> {
                 .filter(drawn),
             viewport: { width: window.innerWidth, height: window.innerHeight },
         };
-    }, { QUICK_SLOT, QUICK_FLIP, QUICK_SYSTEM });
+    }, { QUICK_SLOT, QUICK_PAGER, QUICK_SYSTEM });
 }
 
 function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string[] {
     const out: string[] = [];
     const slots = state.slots.map(s => s.slot);
     if (slots.join() !== row.join()) out.push(`slots drawn ${slots.join(',') || 'none'}, not ${row.join(',')}`);
-    if (!state.flip) out.push('no flip button');
+    if (state.pager.length !== 2) out.push(`${state.pager.length} page arrows drawn, not 2`);
     const targets = [
         ...state.slots.map(s => ({ ...s, name: `slot ${s.slot}` })),
-        ...(state.flip ? [{ ...state.flip, name: 'the flip' }] : []),
+        ...state.pager.map((r, i) => ({ ...r, name: i === 0 ? 'the previous arrow' : 'the next arrow' })),
         ...state.system.map((r, i) => ({ ...r, name: i === 0 ? 'Bag' : 'Menu' })),
     ];
     const over = (a: ProbeRect, b: ProbeRect) =>
@@ -1262,25 +1264,25 @@ function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string
 async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly string[]): Promise<void> {
     const rowIs = (row: readonly number[], message: string) =>
         expect.poll(async () => quickRowFaults(await readQuickSlots(page), row), { message, timeout: 15_000 }).toEqual([]);
-    const flip = page.locator(QUICK_FLIP);
+    const next = page.locator(QUICK_NEXT);
+    const prev = page.locator(QUICK_PREV);
     await rowIs([1, 2, 3, 4], `${where}: the quick slots 1-4`);
-    await expect(flip, `${where}: the flip's name`).toHaveAttribute('aria-label', /5\D+8/);
-    await expectHudClearOfChat(page, where, [...pieces, QUICK_SLOT, QUICK_FLIP]);
-    // The flip, by touch: slots 5-8, said once, then back to 1-4.
-    await flip.tap();
+    await expect(prev, `${where}: no page before the first`).toBeDisabled();
+    await expectHudClearOfChat(page, where, [...pieces, QUICK_SLOT, QUICK_PAGER]);
+    // The next arrow, by touch: slots 5-8, said once, then the previous one back to 1-4.
+    await next.tap();
     await rowIs([5, 6, 7, 8], `${where}: the quick slots 5-8`);
-    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the flip is said`).toHaveText(/5\D+8/);
-    await expect(flip, `${where}: the flip's name, turned`).toHaveAttribute('aria-label', /1\D+4/);
-    await expectHudClearOfChat(page, `${where}, slots 5-8`, [...pieces, QUICK_SLOT, QUICK_FLIP]);
-    await flip.tap();
+    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the turn is said`).toHaveText(/5\D+8/);
+    await expectHudClearOfChat(page, `${where}, slots 5-8`, [...pieces, QUICK_SLOT, QUICK_PAGER]);
+    await prev.tap();
     await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
 }
 
 /**
  * A phone on its side keeps its quick slots folded behind the Bag's count
  * (doc 69 §7): the deck's face diamond and START stand over the bar's row,
- * and with the row drawn the flip came out under B (2026-12-09). No slot and
- * no flip has a box, the Bag is drawn, and the bar still clears the chat
+ * and with the row drawn its flip came out under B (2026-12-09). No slot and
+ * no page arrow has a box, the Bag is drawn, and the bar still clears the chat
  * button. The bar and the deck are printed, the numbers the landscape row
  * waits on.
  */
@@ -1289,11 +1291,11 @@ async function expectLandscapeQuickSlotsFolded(page: Page, where: string): Promi
         .poll(
             async () => {
                 const state = await readQuickSlots(page);
-                return { slots: state.slots.length, flip: state.flip !== null, bag: state.system.length > 0 && state.system[0].w > 0 };
+                return { slots: state.slots.length, pager: state.pager.length, bag: state.system.length > 0 && state.system[0].w > 0 };
             },
             { message: `${where}: the quick slots fold behind the Bag`, timeout: 15_000 },
         )
-        .toEqual({ slots: 0, flip: false, bag: true });
+        .toEqual({ slots: 0, pager: 0, bag: true });
     await expectHudClearOfChat(page, where, DUNGEON_HUD_PIECES);
     const state = await readQuickSlots(page);
     const deck = state.controls.map(c => `${c.name.replace(/^\S+\./, '')} ${c.left.toFixed(0)}-${c.right.toFixed(0)}x${c.top.toFixed(0)}-${c.bottom.toFixed(0)}`);
@@ -1630,7 +1632,7 @@ test.describe('portrait phone, 390x844', () => {
             'move cards drawn on a portrait phone',
         ).toBe(0);
         await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
-        // The quick slots upright: one row of four and the flip (#6105)
+        // The quick slots upright: one row of four between the page arrows
         await expectPhoneQuickSlots(page, 'portrait phone', PORTRAIT_PHONE_HUD_PIECES);
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
