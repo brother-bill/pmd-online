@@ -17788,7 +17788,8 @@
                 },
                 "perishSong": {
                     "applied": "{{name}}は ほろびのうたを きいた！",
-                    "countdown": "{{name}}の ほろびの カウントが {{count}}に なった！"
+                    "countdown": "{{name}}の ほろびの カウントが {{count}}に なった！",
+                    "faint-song": "{{name}}は たおれながら ほろびのうたを うたった！"
                 },
                 "torment": {
                     "applied": "{{name}}は いちゃもんを つけられた！",

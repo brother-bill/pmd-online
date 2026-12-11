@@ -17788,7 +17788,8 @@
                 },
                 "perishSong": {
                     "applied": "¡{{name}} oyó el Canto Mortal!",
-                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!"
+                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!",
+                    "faint-song": "¡{{name}} entonó el Canto Mortal al debilitarse!"
                 },
                 "torment": {
                     "applied": "¡{{name}} sufre Tormento!",
