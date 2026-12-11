@@ -1614,7 +1614,20 @@ export class DungeonScene extends BaseScene {
         this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
-        await this.dungeonLoader.load(this, this.currentMapName);
+        await this.loadVisitTilesets();
+    }
+
+    /**
+     * The visit's tileset, with the last stand-in (`TILESET_STAND_IN`)
+     * beside it in the same loader pass: a floor whose own tileset will not
+     * load then finds one already in the cache, rather than a second request
+     * on the link that just failed the first (Sentry PMD-ONLINE-8D). The
+     * stand-in is never freed (`DungeonLoaderService.unload`), so after a
+     * session's first dungeon this asks the CDN for nothing more.
+     */
+    private loadVisitTilesets(): Promise<unknown> {
+        const names = new Set([this.currentMapName, TILESET_STAND_IN]);
+        return Promise.all([...names].map(name => this.dungeonLoader.load(this, name)));
     }
 
     /**
@@ -14672,10 +14685,16 @@ export class DungeonScene extends BaseScene {
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
-        // Every listener registered through onBus() — the old
-        // hand-maintained list drifted (ENTITY_DAMAGED leaked one
-        // Free textures for current map (optional)
-        if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
+        // Every listener registered through onBus() goes with BaseScene's
+        // shutdown (the old hand-maintained list drifted: ENTITY_DAMAGED
+        // leaked one).
+        //
+        // The tileset is NOT freed here. The next visit may wear it again
+        // (Tiny Woods, run, return, re-enter), and freeing it on the way out
+        // made that visit fetch it again, on a slow link into "Tileset not
+        // found" (Sentry PMD-ONLINE-8D), and removed it under sprites still
+        // drawing it (PMD-ONLINE-BJ). The next floor build frees whatever it
+        // does not wear (`unloadAllExcept`), once its own floor is up.
     }
 
     /**
