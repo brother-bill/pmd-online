@@ -85,6 +85,7 @@ import {
 } from './ally-move-scoring';
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
 import { activeAbilities, activeAbility } from './ability-engine';
+import { explosionFizzles } from './explosion-blast';
 
 /**
  * PMD-faithful enemy AI.
@@ -2459,6 +2460,8 @@ export class EnemyAI {
             // No friendly fire from the AI: a room-wide move that would also
             // wash over its own side is simply not an option this turn.
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+            // Nor is an explosion that Damp or rain would stop.
+            if (explosionFizzles(entity, moveName, context)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -2710,6 +2713,10 @@ export class EnemyAI {
             return worth.length > 0 ? { type: 'attack', direction, moveName } : null;
         }
         if (moveDamageRule(move.id) === 'ohko' && strikeMoveAccuracy(move, entity, target) === null) return null;
+        // An explosion that Damp or rain would stop is a wasted turn, and one
+        // that reaches nobody is never cast: `eosReaches` asks the blast's
+        // own square (doc 83 §3.16).
+        if (explosionFizzles(entity, moveName, context)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -2802,6 +2809,8 @@ export class EnemyAI {
             if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
+            // An explosion that Damp or rain would stop does nothing at all.
+            if (context && explosionFizzles(entity, moveName, context)) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3318,6 +3327,9 @@ export class EnemyAI {
             }
             if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
             if (moveDamageRule(move.id) === 'ohko') continue;
+            // A partner never picks a self-KO move (doc 83 §4.5), its
+            // finisher included.
+            if (isSelfKoMove(moveName)) continue;
             if (cornerBlocked && !move.cutsCorners) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;

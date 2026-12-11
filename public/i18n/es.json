@@ -17533,6 +17533,7 @@
                 "attacked-nothing": "¡{{name}} Nv.{{level}} atacó! Pero no pasó nada.",
                 "blew-up": "¡{{name}} explotó!",
                 "rain-stops-explosion": "¡La lluvia impidió que {{name}} explotara!",
+                "blast-destroyed-items": "¡La explosión destruyó los objetos del suelo!",
                 "fainted": "¡{{name}} se debilitó!",
                 "missed": "¡{{move}} de {{name}} falló contra {{target}}!",
                 "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",

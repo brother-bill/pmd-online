@@ -17947,6 +17947,7 @@
                 "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
                 "blew-up": "{{name}} exploded!",
                 "rain-stops-explosion": "The rain kept {{name}} from exploding!",
+                "blast-destroyed-items": "The blast destroyed the items on the ground!",
                 "fainted": "{{name}} fainted!",
                 "missed": "{{name}}'s {{move}} missed {{target}}!",
                 "missed-attack": "{{name}}'s attack missed {{target}}!",

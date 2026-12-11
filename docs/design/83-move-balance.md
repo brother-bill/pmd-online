@@ -839,10 +839,23 @@ it is §6(g).
     nobody is hurt, the user included. Before this, Damp only spared the
     user and the hits still landed.
   - The blast also breaks the breakable walls and destroys the ground
-    items in its square. This game does not do that yet: a wall broken by
-    a move needs the floor host's `breakWall` intent and the scene's retile
-    for every body in range, which is its own ticket. The two move
-    descriptions no longer promise it.
+    items in its square. **As built (2026-12-10, owner-approved Discord
+    sync, epic #84):** both now happen, through the paths a party floor
+    already shares: each wall through `breakWallAt` (Rock Smash's, the
+    `breakWall` intent), the items through the consumed-item claim
+    (`FLOOR_ITEMS_CONSUMED`, cause `blast`). Items go first, so an item
+    buried in a broken wall is dug out onto the new ground, as every
+    teammate's copy of the break has it. Two kinds of item are spared, by
+    this game's rule: a Kecleon shop's priced stock and a find-item
+    mission's item (`TurnEngine.destroyFloorItemsAround`).
+  - **AI and drawing (2026-12-10).** The blast is drawn once on its user
+    (`vfxAnchor: 'user'`), with nobody in range too, never on each body it
+    catches: a playtest read the old per-target bursts as a move aimed at
+    its target. No AI casts an explosion that Damp or rain would stop
+    (`explosionFizzles`, `explosion-blast.ts`), which had left a wild
+    Pokémon trying one into the rain turn after turn, and a wild one casts
+    it only when its target stands in the square. `explosion-blast.spec.ts`
+    pins all of it.
   - Memento sets its user's HP to 1 and warps it once the move is done,
     when it reached a target. Healing Wish and Lunar Dance leave the user
     at 1 HP after the move whatever it reached (the user is in its own

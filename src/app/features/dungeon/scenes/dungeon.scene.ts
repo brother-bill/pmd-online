@@ -5956,7 +5956,7 @@ export class DungeonScene extends BaseScene {
             this.objectManager?.removeObject(data.x, data.y);
         });
 
-        // Floor items an ally's Pickup took, or the Pokémon trap ate:
+        // Floor items an ally's Pickup took, the Pokémon trap ate or a blast destroyed:
         // re-render, and in a party claim the tiles so the stack vanishes
         // for everyone (doc 10 §2). Only a pickup sounds like one, here and
         // on every teammate's screen (`consumed` rides the claim).

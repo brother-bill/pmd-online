@@ -701,6 +701,7 @@
         "dungeon.log.combat.beat-up": ["c73d5697f5b987d1","c73d5697f5b987d1"],
         "dungeon.log.combat.belly-drum": ["54f03e88944bf1fa","54f03e88944bf1fa"],
         "dungeon.log.combat.bide-storing": ["177fe78924501ce7","177fe78924501ce7"],
+        "dungeon.log.combat.blast-destroyed-items": ["24bb09256d448856","24bb09256d448856"],
         "dungeon.log.combat.blew-up": ["32a45b8c544b7c11","32a45b8c544b7c11"],
         "dungeon.log.combat.blown-away": ["8f8085277ff1738f","8f8085277ff1738f"],
         "dungeon.log.combat.called-move": ["caf7e35eafd9154a","caf7e35eafd9154a"],

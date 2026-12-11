@@ -147,7 +147,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     eruption:
         'Hits the target. The more HP the user has left, the harder it hits. A frozen Pokémon it hits is thawed.',
     explosion:
-        'The user explodes. Every Pokémon within two tiles, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 80 HP, and a Fire type half that. Damp or rain stops it.',
+        'The user explodes, even with nobody near. Every Pokémon within two tiles of it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 80 HP, and a Fire type half that. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
     extrasensory: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
     extremespeed: 'Hits a target as far as two tiles away.',
     facade: 'Hits the target, for double damage if the user is burned, poisoned or badly poisoned.',
@@ -420,7 +420,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'Hits every foe next to the user. It may also lower their Special Attack by two stages.',
     seismictoss: "Hits the target for damage equal to the user's level.",
     selfdestruct:
-        'The user explodes. Every Pokémon next to it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 40 HP, and a Fire type half that. Damp or rain stops it.',
+        'The user explodes, even with nobody near. Every Pokémon next to it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 40 HP, and a Fire type half that. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
     shadowball:
         "Hits a target from range. It may also lower the target's Special Defense by one stage.",
     shadowclaw: 'Hits the target. Critical hits are more likely.',
