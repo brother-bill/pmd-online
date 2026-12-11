@@ -869,6 +869,19 @@ export const BALANCE = {
      */
     partyVoteHostGraceMs: 5_000,
     /**
+     * The host resends its verdict to each voter that has not acked it, this
+     * often (Discord #bugs 2026-12-06/07: one lost result left a guest alone
+     * on "waiting for the others"). Slower than the ballot retry: a guest
+     * whose own ballots get through is answered by those first.
+     */
+    partyVoteVerdictResendMs: 1_000,
+    /**
+     * …for at most this long after deciding (a build that never acks, or a
+     * voter that went quiet). The ballot of a peer still asking is answered
+     * by any peer holding the verdict, with no bound.
+     */
+    partyVoteVerdictResendForMs: 25_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
