@@ -1,9 +1,16 @@
 import type Phaser from 'phaser';
 import { inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPoi } from '../district/district-poi';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import {
+    LuminousSpringDialogComponent,
+    type LuminousSpringDialogData,
+} from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT2_LANDING_DEX_NOS, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
@@ -17,6 +24,8 @@ import {
     SALTLIGHT_LAMP_POINT,
     SALTLIGHT_MAP,
     SKYREACH_MAP,
+    REGION_SPRING_STATION,
+    regionSpringStation,
     regionZoneId,
     type RegionMapDef,
 } from './region-maps';
@@ -30,6 +39,9 @@ import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
 import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+
+/** The Spring's glow: the Luminous Spring's own pale cyan. */
+const SPRING_GLOW = 0x9fe8ff;
 
 /**
  * How a region tells one story scene on its map (`RegionScene.regionStory`):
@@ -65,6 +77,8 @@ export abstract class RegionScene extends DistrictScene {
     private arrivalStory: RegionStoryHandOff | null = null;
     /** Bumped at every telling and every shutdown: a telling records only while it is still the current one. */
     private storyVisit = 0;
+    /** The glow on this region's Spring, while the map is up. */
+    private springGlow?: Phaser.GameObjects.Ellipse;
 
     protected constructor(protected readonly region: RegionMapDef) {
         super(region.descriptor);
@@ -72,6 +86,46 @@ export abstract class RegionScene extends DistrictScene {
 
     protected override districtPois(): readonly DistrictPoi[] {
         return this.region.pois;
+    }
+
+    /** The region's Luminous Spring, where it has one (`RegionMapDef.spring`). */
+    protected override districtStations(): readonly DistrictStationDef[] {
+        const spring = regionSpringStation(this.region);
+        return spring ? [spring] : [];
+    }
+
+    /**
+     * The Spring's water: a soft pool of light on the ground under its
+     * keeper, so the place reads as a spring on a painting that has none.
+     * It breathes unless the player asked for reduced motion.
+     */
+    protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (station.key !== REGION_SPRING_STATION) return;
+        this.springGlow = this.add
+            .ellipse(point.x, point.y + 10, 44, 18, SPRING_GLOW, 0.4)
+            .setBlendMode('ADD')
+            .setDepth(DISTRICT_DEPTHS.exitMarker);
+        if (this.effectiveReducedMotion()) return;
+        this.tweens.add({
+            targets: this.springGlow,
+            alpha: 0.18,
+            duration: 1400,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+        });
+    }
+
+    /** The Spring's dialog, told which region it is in: that region's forms are on offer. */
+    protected override openStation(key: string): Promise<void> {
+        if (key !== REGION_SPRING_STATION || !this.region.spring) return Promise.resolve();
+        this.dialogBusy = true;
+        const data: LuminousSpringDialogData = { regionId: this.region.regionId };
+        const ref = this.dialogService.open(LuminousSpringDialogComponent, { data });
+        void firstValueFrom(ref.closed).then(() => {
+            this.dialogBusy = false;
+        });
+        return Promise.resolve();
     }
 
     protected override onInit(data?: object): void {
@@ -110,6 +164,11 @@ export abstract class RegionScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.storyVisit++;
+        if (this.springGlow) {
+            this.tweens.killTweensOf(this.springGlow);
+            this.springGlow.destroy();
+            this.springGlow = undefined;
+        }
         super.onShutdown();
     }
 

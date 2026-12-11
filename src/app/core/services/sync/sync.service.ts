@@ -397,6 +397,16 @@ export class SyncService {
     private hideFlush: Promise<unknown> | null = null;
     /** When `markDirty` was last called: a push built after it covers the timer it armed. */
     private lastDirtyAt = 0;
+    /**
+     * Save builds `put` has started, counted: each push's build number.
+     * Rest and leave asks whether a push BUILT after the Rest has landed
+     * (`landedBuild`), never whether one merely ANSWERED after it: a push in
+     * flight at the Rest (the boot reconcile's, a checkpoint's) carries the
+     * save from before it.
+     */
+    private buildsStarted = 0;
+    /** The highest build number a stored push carried; 0 before any landed. */
+    private landedBuild = 0;
     /** Rest and leave's next retry (`pushSuspendedRun`), while one is waiting. */
     private restRetry: ReturnType<typeof setTimeout> | null = null;
 
@@ -910,13 +920,20 @@ export class SyncService {
             clearTimeout(this.restRetry);
             this.restRetry = null;
         }
-        return this.pushUntilLanded(Date.now(), 0);
+        return this.pushUntilLanded(this.buildsStarted, 0);
     }
 
+    /**
+     * `since` is `buildsStarted` at the Rest: a landed push whose build
+     * number is above it read the save after the Rest, so it carried it.
+     * One answered after the Rest but built before it did not (a 503 on the
+     * Rest's own PUT, with the boot reconcile's push landing meanwhile, once
+     * read as landed and armed no retry: bump gate run 48668847144).
+     */
     private async pushUntilLanded(since: number, attempt: number): Promise<boolean> {
         // Its own retries, below, rather than the checkpoint's (`keepCheckpoint`).
         if ((await this.checkpoint()) === 'landed') return true;
-        if (this.lastPushAt >= since) return true;
+        if (this.landedBuild > since) return true;
         const waits = SAVE_SYNC.restRetryMs;
         if (attempt >= waits.length) {
             this.markDirty();
@@ -925,7 +942,7 @@ export class SyncService {
         this.restRetry = setTimeout(() => {
             this.restRetry = null;
             // Another push carried the save since the Rest.
-            if (this.lastPushAt >= since) return;
+            if (this.landedBuild > since) return;
             // Back in a dungeon: that run's exit push carries it.
             if (this.runInPlay.inPlay()) {
                 this.markDirty();
@@ -1051,6 +1068,7 @@ export class SyncService {
         if (!this.auth.isSignedIn() || this._authPaused()) return 'failed';
         try {
             const builtAt = Date.now();
+            const build = ++this.buildsStarted;
             let blob: PmdSaveBlob;
             try {
                 blob = await this.buildSaveBlob();
@@ -1113,6 +1131,7 @@ export class SyncService {
             const stored = res.ok || isSuccessStatus(res.status);
             if (stored) {
                 this.lastPushAt = Date.now();
+                this.landedBuild = Math.max(this.landedBuild, build);
                 this.coverCheckpoint(builtAt);
                 this.tooLargeAnnounced = false;
                 this.cloudSaveReached();

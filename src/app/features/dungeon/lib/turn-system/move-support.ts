@@ -272,6 +272,31 @@ export const SELF_ATTACK_BOOSTS: Readonly<Record<string, readonly Extract<StageK
     'Work Up': ['atk', 'spAtk'],
 };
 
+/**
+ * Status moves whose stages double on a sunny floor: Growth, +1 Attack and
+ * Sp. Atk, is +2 each in sun (the main series since generation 5, owner
+ * 2026-12-10 over Explorers of Sky's lone +1 Sp. Atk; the +1 each is its
+ * override row in pmd-move-overrides.ts).
+ */
+export const SUN_DOUBLED_BOOST_MOVES: ReadonlySet<string> = new Set(['Growth']);
+
+/**
+ * A status move's stages as cast on this floor: doubled in sun for a
+ * SUN_DOUBLED_BOOST_MOVES row, as they stand otherwise.
+ */
+export function weatherScaledBoosts<T extends Partial<Record<string, number | undefined>>>(
+    moveName: string,
+    boosts: T,
+    weather: string | null | undefined,
+): T {
+    if (weather !== 'sunny' || !SUN_DOUBLED_BOOST_MOVES.has(moveName)) return boosts;
+    const doubled: Partial<Record<string, number>> = {};
+    for (const [stat, steps] of Object.entries(boosts)) {
+        if (steps !== undefined) doubled[stat] = steps * 2;
+    }
+    return doubled as T;
+}
+
 /** The MOVE_BOOSTS rows that reach only a Pokémon with Plus or Minus. */
 export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
 
@@ -315,8 +340,10 @@ export const TEAM_CURE_MOVES: ReadonlySet<string> = new Set([
  * How a heal the dex keeps in an `onHit` is sized:
  *  - `fraction`: a share of the target's max HP, with a larger share in a
  *    sandstorm for Shore Up (mainline).
- *  - `weather`: Explorers of Sky's fixed HP by the floor's weather
- *    (`BALANCE.weatherHealHp`) — Moonlight, Morning Sun, Synthesis.
+ *  - `weather`: a share of the target's max HP by the floor's weather
+ *    (`BALANCE.weatherHealShare`: half clear, three quarters in sun, a
+ *    quarter in any other weather, the later games' rule over Explorers of
+ *    Sky's fixed HP, owner 2026-12-10) — Moonlight, Morning Sun, Synthesis.
  *  - `stockpile`: Swallow, by the stocks it spends (`BALANCE.swallowHealHp`);
  *    no stocks is a failure.
  */

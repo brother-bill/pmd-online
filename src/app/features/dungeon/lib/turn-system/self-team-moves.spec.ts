@@ -30,6 +30,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { WeatherType } from './dungeon-turn.store';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
+import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Dungeon moves 1/2: the withheld status moves whose target is the user or
@@ -489,13 +490,39 @@ describe('the team cures and heals', () => {
         expect(messages.some(line => line.includes('no status problems'))).toBe(true);
     });
 
-    it('Synthesis heals the EoS weather table’s fixed HP', () => {
-        for (const [weather, key] of [[null, 'clear'], ['sunny', 'sunny'], ['rain', 'rain']] as const) {
+    it('Synthesis heals a share of max HP by the weather: half clear, three quarters in sun, a quarter otherwise (owner 2026-12-10)', () => {
+        const rows: [WeatherType | null, number][] = [
+            [null, 0.5],
+            ['sunny', 0.75],
+            ['rain', 0.25],
+            ['sandstorm', 0.25],
+            ['hail', 0.25],
+            ['snow', 0.25],
+            ['fog', 0.25],
+            ['cloudy', 0.25],
+        ];
+        for (const [weather, share] of rows) {
             const { leader, context, weather: sky } = team();
             sky.value = weather;
+            leader.stats.maxHp = 200;
             leader.stats.hp = 1;
             cast(leader, 'Synthesis', context);
-            expect(leader.stats.hp, key).toBe(Math.min(leader.stats.maxHp, 1 + BALANCE.weatherHealHp[key]));
+            expect(leader.stats.hp, String(weather)).toBe(1 + Math.floor(200 * share));
+        }
+        expect(BALANCE.weatherHealShare).toEqual({ clear: 0.5, sunny: 0.75, other: 0.25 });
+    });
+
+    it('Morning Sun and Moonlight share the rule, for every teammate they reach', () => {
+        for (const move of ['Morning Sun', 'Moonlight']) {
+            const { leader, ally, context, weather: sky } = team();
+            sky.value = 'sunny';
+            leader.stats.maxHp = 200;
+            ally.stats.maxHp = 120;
+            leader.stats.hp = 1;
+            ally.stats.hp = 1;
+            cast(leader, move, context);
+            expect(leader.stats.hp, move).toBe(1 + Math.floor(200 * 0.75));
+            expect(ally.stats.hp, move).toBe(1 + Math.floor(120 * 0.75));
         }
     });
 
@@ -668,5 +695,93 @@ describe('the co-op wire (doc 55)', () => {
 
     it('a combat sheet carries the team Belly', () => {
         expect(parseCombatSheet({ belly: 42 })?.belly).toBe(42);
+    });
+});
+
+/**
+ * Move data against the Mystery Dungeon games (Discord 2026-12-09 and
+ * 2026-12-10, owner approved 2026-12-10). Recoil is pinned in
+ * recoil-drain-moves.spec.ts and the weather double-strike's PP in
+ * extra-swing.spec.ts.
+ */
+describe('move data vs PMD (Discord 2026-12-09)', () => {
+    it('Growth raises Attack and Sp. Atk one step each', () => {
+        const { leader, context } = team();
+        const [result] = cast(leader, 'Growth', context);
+        expect(leader.stats.statStages.atk).toBe(11);
+        expect(leader.stats.statStages.spAtk).toBe(11);
+        expect(result?.boostDeltas).toMatchObject({ atk: 1, spAtk: 1 });
+    });
+
+    it('Growth raises each two steps in sun', () => {
+        const { leader, context, weather } = team();
+        weather.value = 'sunny';
+        cast(leader, 'Growth', context);
+        expect(leader.stats.statStages.atk).toBe(12);
+        expect(leader.stats.statStages.spAtk).toBe(12);
+    });
+
+    it('Growth in rain is the plain one step each', () => {
+        const { leader, context, weather } = team();
+        weather.value = 'rain';
+        cast(leader, 'Growth', context);
+        expect(leader.stats.statStages.atk).toBe(11);
+        expect(leader.stats.statStages.spAtk).toBe(11);
+    });
+
+    it('Pollen Puff heals a teammate in its line by half its max HP and never hurts it', () => {
+        const { leader, ally, foe, context } = team();
+        leader.direction = 'down';
+        ally.stats.maxHp = 100;
+        ally.stats.hp = 10;
+        const results = cast(leader, 'Pollen Puff', context);
+        expect(ally.stats.hp).toBe(10 + 50);
+        expect(results).toHaveLength(1);
+        expect(results[0]).toMatchObject({ targetId: 'ally', damage: 0, healed: 50 });
+        expect(foe.stats.hp).toBe(foe.stats.maxHp);
+    });
+
+    it('Pollen Puff stops at a teammate standing between the user and a foe', () => {
+        const { leader, ally, foe, context } = team();
+        ally.position = { x: 3, y: 2 };
+        ally.stats.hp = 1;
+        cast(leader, 'Pollen Puff', context);
+        expect(ally.stats.hp).toBeGreaterThan(1);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp);
+    });
+
+    it('Pollen Puff damages a foe in its line', () => {
+        const { leader, foe, context } = team();
+        setGameplayRng(() => 0.5);
+        const [result] = cast(leader, 'Pollen Puff', context);
+        expect(result?.targetId).toBe('foe');
+        expect(result?.damage).toBeGreaterThan(0);
+        expect(foe.stats.hp).toBeLessThan(foe.stats.maxHp);
+    });
+
+    it('a wild Pokémon’s Pollen Puff heals the wild Pokémon it reaches', () => {
+        const { foe, context } = team();
+        const other = makeEntity({ id: 'wild', speciesName: 'Rattata', position: { x: 4, y: 2 } });
+        other.stats.hp = 1;
+        const ctx = { ...context, getEntityAt: (pos: { x: number; y: number }) =>
+            pos.x === 4 && pos.y === 2 ? other : context.getEntityAt(pos) };
+        cast(foe, 'Pollen Puff', ctx);
+        expect(other.stats.hp).toBeGreaterThan(1);
+    });
+
+    it('Growl keeps its Explorers of Sky range: every foe in the room', () => {
+        const growl = getPMDMove('Growl');
+        expect({ range: growl.range, target: growl.target }).toEqual({ range: 'room', target: 'enemy' });
+        const { leader, ally, foe, context } = team();
+        // Three tiles off on another axis: the board is one open room, read
+        // by the room flood within its tile cap.
+        const far = makeEntity({ id: 'far', speciesName: 'Rattata', position: { x: 2, y: 5 } });
+        const ctx = { ...context, getEntityAt: (pos: { x: number; y: number }) =>
+            pos.x === 2 && pos.y === 5 ? far : context.getEntityAt(pos) };
+        setGameplayRng(() => 0.5);
+        cast(leader, 'Growl', ctx);
+        expect(foe.stats.statStages.atk).toBe(9);
+        expect(far.stats.statStages.atk).toBe(9);
+        expect(ally.stats.statStages.atk).toBe(10);
     });
 });

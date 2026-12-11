@@ -115,6 +115,45 @@ describe('WikiPatchNotesComponent', () => {
         expect(articles[0].querySelector('.note-body li')!.textContent).toContain('reduced-motion');
     });
 
+    it("gives a numbered note's sections and items their ids after the sanitiser, and asks the wiki to scroll to a #pn- fragment once it exists", async () => {
+        const body = '## A. New\n\n- **A1.** **Huge Apple**: new.\n- **A2.** **Stamina Band**: new.';
+        const hashes: HashChangeEvent[] = [];
+        const listen = (event: Event) => hashes.push(event as HashChangeEvent);
+        window.addEventListener('hashchange', listen);
+        history.replaceState(history.state, '', '/wiki#pn-2026-09-04-37431dc-a2');
+        try {
+            const { fixture, host } = await render(vi.fn(async () => page([note({ body })])));
+            const item = host.querySelector<HTMLElement>('#pn-2026-09-04-37431dc-a2');
+            expect(item?.tagName).toBe('LI');
+            expect(item?.textContent).toContain('Stamina Band');
+            expect(item?.tabIndex).toBe(-1);
+            expect(item?.hasAttribute('data-lib-cursor')).toBe(true);
+            expect(host.querySelector('#pn-2026-09-04-37431dc-a')?.tagName).toBe('H4');
+            expect(hashes).toHaveLength(1);
+            // A later render does not scroll the reader back.
+            fixture.detectChanges();
+            await settle(fixture);
+            expect(hashes).toHaveLength(1);
+        } finally {
+            window.removeEventListener('hashchange', listen);
+            history.replaceState(history.state, '', '/');
+        }
+    });
+
+    it('asks for no scroll when the fragment names nothing in the list', async () => {
+        const hashes: Event[] = [];
+        const listen = (event: Event) => hashes.push(event);
+        window.addEventListener('hashchange', listen);
+        history.replaceState(history.state, '', '/wiki#pn-someone-else-a1');
+        try {
+            await render(vi.fn(async () => page([note({ body: '## A. New\n\n- **A1.** x' })])));
+            expect(hashes).toEqual([]);
+        } finally {
+            window.removeEventListener('hashchange', listen);
+            history.replaceState(history.state, '', '/');
+        }
+    });
+
     it('strips a <script> and an onerror from a hostile body before it reaches the page', async () => {
         const { host } = await render(
             vi.fn(async () =>
