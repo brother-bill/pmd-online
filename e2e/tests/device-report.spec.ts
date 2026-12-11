@@ -4,15 +4,21 @@ import { openApp } from '../helpers/boot';
 
 /**
  * The device report (`X-PMD-Device`, `DeviceReportService`) rides on the
- * boot cloud sync of a signed-in player: `GET /pmd/save`, and no other
- * request of the boot. The unit specs hold each key, the byte cap, the
- * guest and the 30-minute throttle; this is the seam only a browser has:
- * the real window, WebGL context and `navigator`, through the real
- * HttpClient chain, as api-time would receive it.
+ * first signed-in `/pmd` request of the boot, and on each one after it only
+ * until api-time has recorded it: a 5xx (or no answer) leaves it due, so the
+ * next `/pmd` request carries it again. Which request goes first is the
+ * boot's business: the cloud sync's `GET /pmd/save` and, since #2591, the
+ * Helper badge's `GET /pmd/players/me` both leave at session start. The unit
+ * specs hold each key, the byte cap, the guest, the retry and the 30-minute
+ * throttle; this is the seam only a browser has: the real window, WebGL
+ * context and `navigator`, through the real HttpClient chain, as api-time
+ * would receive it.
  *
  * Every API answer is a local `page.route` stub, as `cloud-save-paused` has
  * them: the last-known-user hint and `current-user` make the player signed
- * in, the cloud has no save yet, and every other `/api` answers 503.
+ * in, the cloud has no save yet, and every other `/api` answers 503, which
+ * api-time would not have recorded (so a `/pmd` request it answers carries
+ * the report on to the next one).
  *
  * COLD BOOT: an account session is read when the app boots (the last-user
  * hint, and `current-user` answered by the stub), and the shared `{ game }`
@@ -44,40 +50,40 @@ interface ApiCall {
     method: string;
     path: string;
     device: string | null;
+    status: number;
 }
 
-const json = (route: Route, status: number, body: unknown) =>
-    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+/** api-time got the report: `deviceReportRecorded` in `device-report.service.ts`. */
+const recorded = (status: number): boolean => status >= 200 && status < 500 && ![401, 403, 429].includes(status);
 
-async function record(calls: ApiCall[], request: Request): Promise<void> {
-    calls.push({ method: request.method(), path: new URL(request.url()).pathname, device: await request.headerValue('x-pmd-device') });
+/** Answers `route` with `status` and JSON `body`, and writes down what it was asked and what it answered. */
+async function answer(calls: ApiCall[], route: Route, status: number, body: unknown): Promise<void> {
+    const request: Request = route.request();
+    calls.push({ method: request.method(), path: new URL(request.url()).pathname, device: await request.headerValue('x-pmd-device'), status });
+    await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-test('a signed-in boot reports its device on GET /pmd/save, and on nothing else', async ({ page }) => {
+test('a signed-in boot reports its device on /pmd until api-time records it, and on nothing after', async ({ page }) => {
     await page.addInitScript(([key, id]) => {
         localStorage.setItem(key, JSON.stringify({ id }));
     }, [LAST_USER_HINT_KEY, ME.id] as const);
     const calls: ApiCall[] = [];
-    await page.route('**/api/**', async route => {
-        await record(calls, route.request());
-        return json(route, 503, {});
-    });
-    await page.route('**/api/auth/current-user', async route => {
-        await record(calls, route.request());
-        return json(route, 200, ME);
-    });
-    await page.route('**/api/pmd/save**', async route => {
+    await page.route('**/api/**', route => answer(calls, route, 503, {}));
+    await page.route('**/api/auth/current-user', route => answer(calls, route, 200, ME));
+    await page.route('**/api/pmd/save**', route => {
         const request = route.request();
-        await record(calls, request);
-        if (request.method() === 'GET') return json(route, 200, { blob: null, revision: 0 });
+        if (request.method() === 'GET') return answer(calls, route, 200, { blob: null, revision: 0 });
         const sent = request.postDataJSON() as { savedAt: string };
-        return json(route, 200, { savedAt: sent.savedAt });
+        return answer(calls, route, 200, { savedAt: sent.savedAt });
     });
 
-    const reconciled = page.waitForResponse(res => res.url().includes('/api/pmd/save') && res.request().method() === 'GET');
+    // The request whose answer recorded the report: the reconcile's GET at the latest.
+    const landed = page.waitForResponse(async res => recorded(res.status())
+        && new URL(res.url()).pathname.startsWith('/api/pmd/')
+        && (await res.request().headerValue('x-pmd-device')) !== null);
     await openApp(page);
-    const header = await (await reconciled).request().headerValue('x-pmd-device');
-    expect(header, 'GET /pmd/save carries X-PMD-Device').not.toBeNull();
+    const header = await (await landed).request().headerValue('x-pmd-device');
+    expect(header, 'a recorded /pmd answer carried X-PMD-Device').not.toBeNull();
     expect(new TextEncoder().encode(header ?? '').length).toBeLessThanOrEqual(1024);
 
     const report = Object.fromEntries(new URLSearchParams(header ?? ''));
@@ -117,8 +123,15 @@ test('a signed-in boot reports its device on GET /pmd/save, and on nothing else'
     expect(report['preset'], 'the view and graphics preset').toMatch(device.webgl2 ? /^(?:2d|3d-[a-z]+)$/ : /^2d$/);
     if (device.renderer) expect(report['gl']).toBe(device.renderer.slice(0, 200).trim());
 
-    // The boot's other API requests went without it: one report per session.
-    const carried = calls.filter(call => call.device !== null).map(call => `${call.method} ${call.path}`);
-    expect(carried).toEqual(['GET /api/pmd/save']);
+    // One report per session: only /pmd requests carried it, one at a time,
+    // each before the last answered unrecorded (the stub's 503), and the last
+    // one recorded. Nothing the boot sent after that carried it again; the
+    // header never repeats a value the server already holds.
+    const carried = calls.filter(call => call.device !== null);
+    const carriedNames = carried.map(call => `${call.method} ${call.path} ${call.status}`);
+    expect(carried.every(call => call.path.startsWith('/api/pmd/')), carriedNames.join(', ')).toBe(true);
+    expect(carried.at(-1) && recorded(carried.at(-1)!.status), carriedNames.join(', ')).toBe(true);
+    expect(carried.slice(0, -1).every(call => !recorded(call.status)), carriedNames.join(', ')).toBe(true);
     expect(calls.some(call => call.path === '/api/auth/current-user')).toBe(true);
+    expect(calls.some(call => call.method === 'GET' && call.path === '/api/pmd/save'), 'the boot reconciled').toBe(true);
 });
