@@ -168,7 +168,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * itself rather than a page of one row. The screen's title, its accessible
  * name and every row that opens it carry the same name, in en, es and ja.
  *
- * ## Friends, and the red count
+ * ## Friends, and the count badge
  *
  * Friends is a page of Your card (the player card other players see of you,
  * with its Edit look, #4561; on the Team page until 2026-12-06) and the
@@ -180,7 +180,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Sign in, rather than hiding (owner 2026-12-02: "some players might not
  * see it").
  *
- * Requests waiting on me are a red count (`app-count-badge`) on the row,
+ * Requests waiting on me are the game's count badge (`app-count-badge`,
+ * gold since 2026-12-10, capped at 99+) on the row,
  * and, while the menu is shut, on what opens it: the touch deck's START
  * (through `HubMenuService.friendRequests`) and a Friends button in the HUD
  * dock, the one thing a mouse or keyboard player sees before pressing
@@ -743,17 +744,16 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
-            /* The dock's Friends button: the dock's font, lengths in em, and
-               a finger's 44 real px on a touch screen (hud-dock-item). */
+            /* The dock's Friends button. Its box (corners, padding, edge) and
+               fills are the dock's, as every docked button's are (styles.scss,
+               app-hud-dock), so it matches the chat and Decorate beside it;
+               here only its row of label and count, and the 44 real px its
+               neighbors stand at (a finger's target on a touch screen). */
             .dock-friends {
                 display: inline-flex;
                 align-items: center;
                 gap: 0.4em;
-            }
-            @media (hover: none) and (pointer: coarse) {
-                .dock-friends {
-                    min-height: 44px;
-                }
+                min-height: 44px;
             }
 
             .friends-account {

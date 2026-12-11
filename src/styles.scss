@@ -142,14 +142,18 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
-    // Something waiting on the player (owner 2026-12-02: the red count on
-    // the menu's Friends row and on the control that opens the menu,
-    // `app-count-badge`). A fill, never text on the panel: its count is
-    // --pmd-alert-text on it (4.98:1), and the badge's white ring is what
-    // separates it from any panel or canvas behind it. Never color alone:
-    // the count is text, and its host's accessible name says it.
-    --pmd-alert: #d32f2f;
-    --pmd-alert-text: #ffffff;
+    // Something waiting on the player: the ONE count badge,
+    // `app-count-badge` (friend requests, unread chat). Gold since the redo
+    // (owner 2026-12-10: the red dot with its white ring read as a phone's
+    // notification, not the game's). A fill, never text on the panel: its
+    // count is --pmd-alert-text on it, and its frame, the HUD's near-black,
+    // separates it from a navy button, a gold selected row or light grass.
+    // Never color alone: the count is text, and its host's accessible name
+    // says it. ui-colours.config.spec.ts holds the numerals to 4.5:1 on the
+    // fill and the fill to 3:1 on the dock's button.
+    --pmd-alert: var(--pmd-gold);
+    --pmd-alert-text: #1a1d3a;
+    --pmd-alert-frame: #060a16;
     // A key term of the plot in the story box (#5072 R32, story-markup.ts's
     // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
     // story first names them. A pale aqua, apart from the item gold and the
@@ -726,6 +730,20 @@ app-hud-dock {
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
     --lib-game-btn-color: #fff;
+}
+
+// The dock's button GEOMETRY, for every docked button (owner 2026-12-10:
+// the Friends button's corners did not match the chat's). The generated
+// --lib-game-btn-radius and padding are real px, sized for a pane that
+// `zoom`s them; nothing zooms the dock, whose items size in em off its one
+// magnified font (hud-dock.component.ts), so a docked button left on them
+// drew a 4px corner on a 60px button at 1440p while its neighbors, each
+// restating this box in em, drew a rounded one. Tokens, so a docked control
+// with a box of its own (the chat's icon, the 2D/3D switch) still sets it.
+app-hud-dock {
+    --lib-game-btn-radius: 0.25em;
+    --lib-game-btn-padding: 0.3em 0.7em;
+    --lib-game-btn-border-width: max(1px, 0.03em);
 }
 
 .pmd-hud-btn {
