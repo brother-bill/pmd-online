@@ -1,10 +1,11 @@
 import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../lib/quick-slots/quick-slots';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-registry';
+import type { InventoryItem } from '../../lib/turn-system';
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import type { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 
-/** Slots in one row of the bar's grid (doc 69 §3 [I]: 2x4): ArrowUp / ArrowDown move by this many. */
+/** Cells in one row of the bar's grid (doc 69 §3 [I]: 2x4), and on an upright phone a page (one row). */
 export const QUICK_SLOT_COLUMNS = 4;
 
 /**
@@ -35,41 +36,156 @@ export function quickCells(resolved: readonly (ResolvedQuickSlot | null)[]): Qui
     });
 }
 
+/** A stack of the bag on one of the strip's later pages (not in any quick slot). */
+export interface BagCell {
+    /** Index into the bag (`store.inventory()`), which the ground menu acts on. */
+    readonly bagIndex: number;
+    readonly itemKey: string;
+    readonly count: number;
+}
+
+/** The categories the later pages take first, in this order; the rest follow. */
+const FIRST_CATEGORIES: readonly ItemCategoryId[] = ['berry', 'seed', 'orb'];
+
+function categoryRank(category: ItemCategoryId | undefined): number {
+    const at = category ? FIRST_CATEGORIES.indexOf(category) : -1;
+    return at === -1 ? FIRST_CATEGORIES.length : at;
+}
+
 /**
- * The strip's Up / Down (doc 86 §3): a row of the 4x2 grid, which the
- * roving toolbar does not answer (its arrows are Left / Right, Home and
- * End, wrapping round all eight). Returns the cell to land on, `'stay'` for
- * Up on the top row or Down on the bottom one (the key is still ours), or
- * null for any other key, which is the toolbar's.
+ * The rest of the usable bag, for the strip's pages after the quick slots
+ * (owner playtest 2026-12-10). Every stack the bag could use or throw, in
+ * the order the strip had before #6105 (berries, then seeds, then orbs,
+ * then everything else, the bag's order inside each), leaving out:
+ * - every stack of an item that is in a quick slot (`slotted`): page 1
+ *   already has it, and a second cell for it would be a second name for one
+ *   press;
+ * - a stuck stack (doc 30 §1.4: it can be neither used nor thrown, so its
+ *   cell would only ever refuse), an empty one, and an id the registry does
+ *   not know.
  */
-export function quickGridMove(
+export function restOfBag(inventory: readonly InventoryItem[], slotted: ReadonlySet<string>): BagCell[] {
+    const candidates: (BagCell & { rank: number })[] = [];
+    inventory.forEach((stack, bagIndex) => {
+        if (stack.sticky || stack.count <= 0 || slotted.has(stack.itemKey)) return;
+        const def = getItemDef(stack.itemKey);
+        if (!def) return;
+        candidates.push({ bagIndex, itemKey: stack.itemKey, count: stack.count, rank: categoryRank(def.category) });
+    });
+    return candidates
+        .sort((a, b) => a.rank - b.rank || a.bagIndex - b.bagIndex)
+        .map(({ bagIndex, itemKey, count }) => ({ bagIndex, itemKey, count }));
+}
+
+/** One position of a page: a quick slot, a stack of the rest of the bag, or nothing (after the last stack). */
+export type StripCell =
+    | { readonly kind: 'quick'; readonly cell: QuickCell }
+    | { readonly kind: 'bag'; readonly stack: BagCell }
+    | null;
+
+/** One page of the strip. */
+export interface StripPage {
+    /** `quick`: quick slots (the first page, or an upright phone's first two); `bag`: the rest of the bag. */
+    readonly kind: 'quick' | 'bag';
+    /** Exactly `perPage` positions; a bag page ends in nulls after its last stack. */
+    readonly cells: readonly StripCell[];
+}
+
+/**
+ * The strip's pages (owner playtest 2026-12-10, doc 69 §3 [I]): the quick
+ * slots first, as one page of eight (`perPage` 8, the desktop's 4x2) or as
+ * two of four (`perPage` 4, an upright phone's one row: slots 1-4, then
+ * 5-8), then the rest of the bag `perPage` to a page. Pages snap, so a
+ * position is always the same cell of its page.
+ */
+export function stripPages(quick: readonly QuickCell[], rest: readonly BagCell[], perPage: number): StripPage[] {
+    const pages: StripPage[] = [];
+    for (let at = 0; at < quick.length; at += perPage) {
+        pages.push({ kind: 'quick', cells: quick.slice(at, at + perPage).map(cell => ({ kind: 'quick', cell })) });
+    }
+    for (let at = 0; at < rest.length; at += perPage) {
+        pages.push({
+            kind: 'bag',
+            cells: Array.from({ length: perPage }, (_, i): StripCell => {
+                const stack = rest[at + i];
+                return stack ? { kind: 'bag', stack } : null;
+            }),
+        });
+    }
+    return pages;
+}
+
+/** `page` held to 0..count-1 (a bag that shrank pulls the strip back). */
+export function clampPage(page: number, count: number): number {
+    return Math.min(Math.max(0, Math.trunc(page)), Math.max(0, count - 1));
+}
+
+/**
+ * The positions of `page` that take focus, in order: every bag stack and
+ * every quick slot but a spent one (`aria-disabled`, which the roving
+ * toolbar steps over too).
+ */
+export function focusablePositions(page: StripPage | undefined): number[] {
+    const out: number[] = [];
+    page?.cells.forEach((cell, at) => {
+        if (cell && !(cell.kind === 'quick' && cell.cell.kind === 'spent')) out.push(at);
+    });
+    return out;
+}
+
+/** Where a key inside the strip goes: a page and a position on it (both 0-based). */
+export interface StripSpot {
+    readonly page: number;
+    readonly at: number;
+}
+
+/**
+ * The strip's keys that the roving toolbar does not already answer the
+ * strip's way (doc 86 §3): an arrow off either end of a page continues on
+ * the next or previous one, Home and End reach the first and last cell of
+ * the WHOLE strip, and Up / Down move a row of the grid (`columns` to a
+ * row; an upright phone's one row has none above or below). Off the very
+ * ends the arrows wrap round the strip, as the toolbar wraps round a page.
+ *
+ * `focusable` is `focusablePositions` of each page; `forward` / `backward`
+ * are the arrow keys after RTL. Returns null where the toolbar's own move is
+ * already right (inside a page, or one page in all), `'stay'` for a key
+ * that is ours but goes nowhere (Up on the top row, Down onto a spent cell),
+ * or the spot to land on.
+ */
+export function stripMove(
     key: string,
-    slot: number,
-    count = QUICK_SLOT_COUNT,
+    from: StripSpot,
+    focusable: readonly (readonly number[])[],
+    arrows: { forward: string; backward: string },
     columns = QUICK_SLOT_COLUMNS,
-): number | 'stay' | null {
+): StripSpot | 'stay' | null {
+    const here = focusable[from.page] ?? [];
+    const withCells = focusable.map((spots, page) => (spots.length > 0 ? page : -1)).filter(page => page >= 0);
+    const many = withCells.length > 1;
+    const first = (page: number): StripSpot => ({ page, at: focusable[page]![0]! });
+    const last = (page: number): StripSpot => ({ page, at: focusable[page]![focusable[page]!.length - 1]! });
+    const after = (page: number) => withCells.find(p => p > page) ?? withCells[0]!;
+    const before = (page: number) => [...withCells].reverse().find(p => p < page) ?? withCells[withCells.length - 1]!;
     switch (key) {
+        case arrows.forward:
+            if (!many || from.at !== here[here.length - 1]) return null;
+            return first(after(from.page));
+        case arrows.backward:
+            if (!many || from.at !== here[0]) return null;
+            return last(before(from.page));
+        case 'Home':
+            return many ? first(withCells[0]!) : null;
+        case 'End':
+            return many ? last(withCells[withCells.length - 1]!) : null;
         case 'ArrowUp':
-            return slot >= columns ? slot - columns : 'stay';
-        case 'ArrowDown':
-            return slot + columns < count ? slot + columns : 'stay';
+        case 'ArrowDown': {
+            const to = from.at + (key === 'ArrowUp' ? -columns : columns);
+            return here.includes(to) ? { page: from.page, at: to } : 'stay';
+        }
         default:
             return null;
     }
-}
-
-/** Which row of four a phone's bar shows (doc 69 §7): 0 is slots 1-4, 1 is slots 5-8. */
-export type PhoneQuickRow = 0 | 1;
-
-/** A phone's row of the strip: the four cells of `row`, in slot order. */
-export function phoneRowCells(cells: readonly QuickCell[], row: PhoneQuickRow, columns = QUICK_SLOT_COLUMNS): QuickCell[] {
-    const start = row * columns;
-    return cells.slice(start, start + columns);
-}
-
-/** The 1-based slots a phone's `row` holds, for its words: `{ from: 5, to: 8 }`. */
-export function phoneRowRange(row: PhoneQuickRow, columns = QUICK_SLOT_COLUMNS): { from: number; to: number } {
-    return { from: row * columns + 1, to: (row + 1) * columns };
 }
 
 type Translate = (key: string, params?: object) => string;
