@@ -9589,7 +9589,10 @@
             "lobby": {
                 "heading": "Mundos",
                 "here": "Estás aquí",
-                "switch": "Cambiar a {{world}}"
+                "switch": "Cambiar a {{world}}",
+                "recommended": "Recomendado",
+                "full": "Lleno",
+                "closed": "Cerrado"
             },
             "roster": {
                 "title": "Quién está aquí",

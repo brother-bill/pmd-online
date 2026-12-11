@@ -11361,7 +11361,10 @@
             "lobby": {
                 "heading": "Worlds",
                 "here": "You're here",
-                "switch": "Switch to {{world}}"
+                "switch": "Switch to {{world}}",
+                "recommended": "Recommended",
+                "full": "Full",
+                "closed": "Closed"
             },
             "roster": {
                 "title": "Who's here",

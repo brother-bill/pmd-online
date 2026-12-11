@@ -985,6 +985,13 @@ export const BALANCE = {
          * others did not). One public, uncached GET per open dialog.
          */
         lobbyRefreshMs: 15_000,
+        /**
+         * Worlds on one page of the Zosma row's list. Six is every default
+         * world (`WORLD_NAMES_DEFAULT`), so the list pages only on a relay
+         * configured with more. A number, not "auto": the row sits in a
+         * dialog that scrolls, so there is no bounded box to measure.
+         */
+        listPageSize: 6,
     },
     /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server
