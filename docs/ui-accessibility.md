@@ -60,3 +60,28 @@ scrolling in the dense dialogs.
   touch context that opens every station `openHubStation` knows and Settings,
   and fails on a control under 44px either way or visible text under 12px
   (`e2e/helpers/phone-floors.ts`). It is a cold boot; its header says why.
+
+## Text fields on a touch screen
+
+_Since 2026-12-10 (Discord #bugs, an iPhone 16 in Brave and Chrome)._
+
+iOS zooms the page onto a focused text field, textarea or select whose font
+is under 16px, and the game's canvas and overlays block the pinch that would
+zoom it back out: tapping the Report box or the Storage filter left only part
+of the game on screen until a new tab. So on any coarse pointer every such
+field's font is at least `UI_FIELD_FONT_MIN_PX` (16), declared once in
+`src/styles.scss` ("Text fields never zoom the page"), `!important` over a
+component's own size. It is 16 both as the computed size and as drawn under a
+pane's zoom, since WebKit's check could read either. The viewport meta keeps
+pinch-zoom allowed; for a field that zooms anyway, `provideFocusZoomReset`
+(`shared/providers/focus-zoom-reset.provider.ts`) puts the page back at scale
+1 when the field loses focus, and only for a zoom that field made.
+
+**What holds it:**
+
+- `src/app/shared/config/ui-scale.config.spec.ts`, "UI text fields": the rule,
+  its type list (`typed-text.ts`'s `NON_TEXT_INPUT_TYPES`) and the arithmetic
+  at every phone zoom and text size.
+- `e2e/tests/ui-scale-probe.spec.ts`, "small phone, 360x640, every station":
+  `helpers/phone-floors.ts` reports a field under 16px in every station,
+  every Settings tab and the issue report.

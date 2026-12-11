@@ -6686,6 +6686,14 @@ export const BALANCE = {
      */
     canvasTextMinCssPx: 14,
     /**
+     * How long the viewport meta carries `maximum-scale=1` when a text field
+     * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
+     * snaps the page back to scale 1 when the meta changes, and the meta is
+     * put back after this so a deliberate pinch still works. Long enough for
+     * WebKit to apply the change before it is undone.
+     */
+    focusZoomResetMs: 300,
+    /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
      * than running off the edge (`bubbleWrapWidth`).

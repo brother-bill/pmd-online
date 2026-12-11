@@ -2,9 +2,10 @@
  * `<input>` types that hold no typed text, so a letter pressed on one is a
  * COMMAND rather than a character. Everything NOT here (text, search, number,
  * date, and any unknown type — the DOM reports those as `'text'`) keeps the
- * letter.
+ * letter. styles.scss's touch-screen field font floor leaves out the same
+ * types (ui-scale.config.spec.ts holds the two lists equal).
  */
-const NON_TEXT_INPUT_TYPES = new Set([
+export const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
     'checkbox',
     'radio',
     'range',
