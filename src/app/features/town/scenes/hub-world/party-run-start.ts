@@ -77,7 +77,7 @@ export async function startPartyRun(
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
     if (resume) extras.floor = resume.floor;
-    // A rescue run or a resume rolls fresh contents on the seed's layout
+    // Every run rolls its own contents on the seed's layout
     // (`floor-contents.ts`); the starter's salt is the party's.
     const contentsSalt = deps.run.contentsSalt?.() ?? null;
     if (contentsSalt !== null) extras.contentsSalt = contentsSalt;
