@@ -2609,7 +2609,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'If the host leaves, another player takes over.',
             ] },
             { title: 'Co-op turns', paragraphs: [
-                `A round waits only for players within ${DANGER_RANGE_TILES} tiles of an enemy, or who have already acted. Everyone else walks freely.`,
+                `A round waits only for players within ${DANGER_RANGE_TILES} tiles of an enemy, players an enemy attacked from farther away this round or last, and players who have already acted. Everyone else walks freely. Enemies act once per round, however many players act in it.`,
                 `Each waited-on player has a ${BALANCE.coopTurnTimeoutMs / 1000}-second clock. When it runs out, the round goes on without them. The clock only runs with at least two players on the floor.`,
                 'Cutscene readers are exempt from the clock.',
             ] },

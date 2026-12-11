@@ -46,6 +46,7 @@ import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
 import type {
     EnemyLiveState,
+    RangedThreat,
     EscortLiveState,
     FloorItemInstance,
     MissionItemClaim,
@@ -1830,6 +1831,15 @@ function enemyState(value: unknown): EnemyLiveState | null {
     return { pos, dir, hp, species, level, shiny };
 }
 
+/** One `FloorSimState.rangedThreats` entry: a sorted, unique peer list and its round. */
+function rangedThreat(value: unknown): RangedThreat | null {
+    if (!isRecord(value)) return null;
+    const peers = list(value['peers'], MAX_PEERS_IN_SNAPSHOT, entry => id(entry));
+    const round = int(value['round'], 0, Number.MAX_SAFE_INTEGER);
+    if (!peers || peers.length === 0 || round === null) return null;
+    return { peers: [...new Set(peers)].sort(), round };
+}
+
 function escortState(value: unknown, key: string): EscortLiveState | null {
     if (!isRecord(value)) return null;
     const escortId = id(value['escortId']);
@@ -2112,6 +2122,10 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // The regular-only EXP ledger (2026-12-07): a migrated host carries on
     // from it, and a client that missed an `enemyDefeated` reads the frozen
     // verdict here. An HP, or 'mixed'.
+    // Who an enemy is sniping from beyond the danger radius (Discord #bugs
+    // 2026-12-10): a client that missed the `enemyActed` would let a round
+    // close without the player the sniper is fighting.
+    const rangedThreats = optional(raw['rangedThreats'], v => map(v, MAX_ENEMY_IDS, rangedThreat));
     const enemyRegularOnly = optional(raw['enemyRegularOnly'], v =>
         map(v, MAX_ENEMY_IDS, entry =>
             entry === 'mixed' ? ('mixed' as const) : int(entry, 0, Number.MAX_SAFE_INTEGER),
@@ -2144,6 +2158,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (
         bad(enemyParticipants) ||
         bad(enemyRegularOnly) ||
+        bad(rangedThreats) ||
         bad(traps) ||
         bad(trapReports) ||
         bad(shopHostile) ||
@@ -2182,6 +2197,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
     if (enemyRegularOnly !== undefined) state.enemyRegularOnly = enemyRegularOnly;
+    if (rangedThreats !== undefined && Object.keys(rangedThreats).length > 0) state.rangedThreats = rangedThreats;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
     if (shopHostile !== undefined) state.shopHostile = shopHostile;
