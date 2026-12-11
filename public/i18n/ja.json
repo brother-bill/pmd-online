@@ -5999,9 +5999,9 @@
                     },
                     "quickItems": {
                         "label": "クイックどうぐ",
-                        "keyboard": "Shift+1–8",
-                        "gamepad": "RT を長押し → Ⓨ Ⓑ Ⓐ Ⓧ / 十字キー",
-                        "touch": "R を長押し → どうぐをタップ、またはスロットをタップ"
+                        "keyboard": "Shift+1–8 ・ バーで Page Up / Page Down：バッグの のこり",
+                        "gamepad": "RT を長押し → Ⓨ Ⓑ Ⓐ Ⓧ / 十字キー ・ バーで LT / RT：バッグの のこり",
+                        "touch": "R を長押し → どうぐをタップ、またはスロットをタップ ・ バーをスワイプ：バッグの のこり"
                     }
                 },
                 "change": "そうさ設定を変える…",
@@ -9175,7 +9175,7 @@
             "copy_failed": "クリップボードを使えませんでした。コードは {{code}} です。",
             "mission": {
                 "share_title": "探検をシェアする",
-                "share_body": "ダンジョンを選んで、このコードを友だちに送ろう。このコードで冒険を始めた人は、きみと同じフロアを歩くことになる。",
+                "share_body": "ダンジョンを選んで、このコードを友だちに送ろう。このコードで冒険を始めた人は、きみと同じフロアを歩き、同じポケモンに出会う。フロアのどうぐと、どのポケモンが色違いかは、冒険のたびに決め直される。",
                 "dungeon_label": "ダンジョン",
                 "dungeon_value": "{{dungeon}}（{{total}}件中{{position}}件目）",
                 "prev": "まえへ",
@@ -9189,7 +9189,7 @@
                 "rerolled": "新しいシード：このコードは{{dungeon}}の別のフロアになる。",
                 "none_open": "まだ開いているダンジョンがない。最初のダンジョンをクリアすればシェアできる。",
                 "start": "このシードで出発",
-                "reading": "シェアされた探検：{{dungeon}}。このコードで冒険を始めれば、相手とまったく同じフロアになる。",
+                "reading": "シェアされた探検：{{dungeon}}。このコードで冒険を始めれば、フロアとポケモンは相手と同じになる。どうぐと色違いのポケモンは、きみの冒険だけのもの。",
                 "starting": "{{dungeon}}へ出発中…",
                 "refusal": {
                     "wrong_kind": "それは探検コードではない。",
@@ -18217,7 +18217,9 @@
                 "quick_remove": "スロット{{slot}}から はずす",
                 "quick_assigned": "{{item}}を クイックスロット{{slot}}に セットした。",
                 "quick_removed": "{{item}}を クイックスロット{{slot}}から はずした。",
-                "quick_choose": "クイックスロット{{slot}}に セットする"
+                "quick_choose": "クイックスロット{{slot}}に セットする",
+                "quick_mark": "スロット{{slot}}",
+                "quick_mark_aria": "クイックスロット{{slot}}に セット"
             },
             "buffer": {
                 "kind": {
@@ -18274,9 +18276,12 @@
                 "slot_key": "{{label}}、{{key}}",
                 "slot_choose": "{{label}}。どうぐを えらぶ",
                 "none_left": "{{item}}は もう ない！",
-                "row_show": "クイックスロット{{from}}〜{{to}}を ひょうじ",
-                "row_shown": "クイックスロット{{from}}〜{{to}}",
-                "row_range": "{{from}}〜{{to}}"
+                "prev": "まえの どうぐ",
+                "next": "つぎの どうぐ",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "クイックスロット{{from}}〜{{to}}、{{total}}ページちゅう {{page}}ページめ",
+                "page_bag": "バッグの のこり、{{total}}ページちゅう {{page}}ページめ",
+                "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
                 "aria": "{{name}}（きみ）"

@@ -4663,8 +4663,9 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`: nothing when
-     * the run replays its contents.
+     * for the starts that do not go through `startPartyRun`, so every member
+     * rolls the starter's items and shiny coats: nothing when the run
+     * replays its contents.
      */
     private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
         const salt = this.run.contentsSalt();
@@ -4906,7 +4907,8 @@ export class HubWorldScene extends DistrictScene {
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
         // The starter's contents salt: every member rolls the same items and
-        // shiny coats on the seed's floors. No field: the run replays them.
+        // shiny coats on the seed's floors. No field (a starter that predates
+        // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
@@ -4940,7 +4942,10 @@ export class HubWorldScene extends DistrictScene {
         }
         this.run.startPitRun();
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), { runId: this.run.runInstanceId() });
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
+                ...this.contentsSaltExtra(),
+            });
         }
         void this.changeScene();
     }
@@ -4978,6 +4983,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -5010,11 +5016,11 @@ export class HubWorldScene extends DistrictScene {
         // (doc 05 §4) so the rescuer walks the identical floors and meets the
         // same Pokémon, with fresh items and shiny coats every visit (owner
         // 2026-12-06): the same seed's items and shinies were farmed by
-        // fainting on purpose.
+        // fainting on purpose. Every run start rolls its own salt, the
+        // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
         const rescueSeed = rescue?.seed ?? null;
         this.run.startRun(def, rescueSeed ?? undefined);
-        if (rescueSeed !== null) this.run.rerollFloorContents();
         // Setting out on a board rescue we hold the live claim on: the server
         // moves its deadline from the start-by time to the claim's cap, and
         // the poster's board reads "on the way". Once per claim (a claim

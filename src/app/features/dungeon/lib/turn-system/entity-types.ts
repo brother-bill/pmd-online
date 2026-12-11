@@ -988,6 +988,12 @@ export interface DungeonEntitySnapshot {
     isShiny?: boolean;
     /** Mega forme suffix when mega-evolved (HUD badge). */
     megaForme?: string;
+    /**
+     * The forme a move switched the body into (`DungeonEntity.formeSpecies`,
+     * Relic Song's 'Meloetta-Pirouette'), absent for its base forme. The
+     * HUD's faces are drawn in it (`currentFormeSpecies`).
+     */
+    formeSpecies?: string;
     statuses?: EntityStatus[];
     heldItem?: string | null;
     /** The held item is stuck (doc 30 §1.4) — the menus mark it and refuse. */
