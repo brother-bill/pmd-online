@@ -2068,7 +2068,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
                 'Early enemies never use very strong moves.',
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
-                'A move that hits an area also hits your partner. The menu warns you first.',
+                'A move that hits an area also hits your partner. The game asks first, once per dungeon run. Tick “Don’t ask again for 24 hours” to skip the question for a day, or turn it off in Settings → Controls.',
                 'Allies suffer conditions just as you do, and can faint from them.',
             ] },
         ],

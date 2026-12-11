@@ -7868,7 +7868,7 @@
                 },
                 "warnFriendlyFire": {
                     "label": "Warn before moves that hit my team",
-                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Tick \"Don't ask again for 24 hours\" on the question to skip it for a day. Off: it never asks."
                 }
             },
             "version": {
@@ -18839,7 +18839,8 @@
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
                 "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
-                "confirm": "Use it"
+                "confirm": "Use it",
+                "snooze": "Don't ask again for 24 hours"
             },
             "map": {
                 "label": "Floor map: walk to a spot",

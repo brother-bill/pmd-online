@@ -922,7 +922,7 @@ on-screen key hint names the bound key and the pad button.
 **Touch.** Every toolbar button, move card, item slot, fold chevron and the
 Bag/Menu buttons are ≥ 44×44 CSS px (the deck's floor). A tap on a move card
 casts it with the same two-step friendly-fire confirm the wheel uses
-(`friendly-fire-confirm.ts`). The fold chevrons are the touch player's way to
+(`FriendlyFireGuardService`). The fold chevrons are the touch player's way to
 fold.
 
 **Gate.** Rail: Up/Down within the rail, Right/Enter moves to the list.
