@@ -883,7 +883,8 @@
             "why": {
                 "broke": "おかねが たりない。",
                 "unhurt": "ケガを している なかまは いない。",
-                "full": "おなかは いっぱいだ。"
+                "full": "おなかは いっぱいだ。",
+                "soldOut": "うりきれだ。"
             }
         },
         "box": {
@@ -5999,9 +6000,9 @@
                     },
                     "quickItems": {
                         "label": "クイックどうぐ",
-                        "keyboard": "Shift+1–8",
-                        "gamepad": "RT を長押し → Ⓨ Ⓑ Ⓐ Ⓧ / 十字キー",
-                        "touch": "R を長押し → どうぐをタップ、またはスロットをタップ"
+                        "keyboard": "Shift+1–8 ・ バーで Page Up / Page Down：バッグの のこり",
+                        "gamepad": "RT を長押し → Ⓨ Ⓑ Ⓐ Ⓧ / 十字キー ・ バーで LT / RT：バッグの のこり",
+                        "touch": "R を長押し → どうぐをタップ、またはスロットをタップ ・ バーをスワイプ：バッグの のこり"
                     }
                 },
                 "change": "そうさ設定を変える…",
@@ -6060,6 +6061,10 @@
                 "master": "マスター",
                 "music": "音楽",
                 "sfx": "効果音",
+                "backgroundLabel": "バックグラウンドのときはミュート",
+                "backgroundHint": "別のタブを見ているときやウィンドウを最小化しているあいだ、ゲームの音を消します。すぐに反映され、設定は保存されます。",
+                "backgroundOn": "オン",
+                "backgroundOff": "オフ",
                 "title": "サウンド",
                 "mute": {
                     "indicator": "ミュート中",
@@ -7728,6 +7733,7 @@
                 "floor": "フロア全体",
                 "self": "自分"
             },
+            "rangeLine": "範囲: {{range}}",
             "target": {
                 "enemy": "敵",
                 "ally": "味方1匹",
@@ -9167,6 +9173,29 @@
                     "missing": "そこには もう {{item}}が ない。なにも つかわなかった。",
                     "levelMax": "{{name}}は すでに Lv.{{max}}。{{item}}を のんでも なにも おきない。なにも つかわなかった。",
                     "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。"
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "{{item}}のジュースの こうか",
+                    "count": "×{{count}} ・ 1こで {{effect}}",
+                    "where": {
+                        "bag": "バッグ",
+                        "storage": "そうこ",
+                        "storageLocked": "そうこ（ロック）"
+                    },
+                    "memberLabel": "{{name}}と {{item}}のジュース",
+                    "statSub": "Lv.{{level}} ・ {{fact}}",
+                    "refused": "{{name}}は すでに Lv.{{max}}なので、{{item}}は こうかが ない。",
+                    "give": "{{name}}に ジュースを あげる",
+                    "giveMany": "{{name}}に ジュースを {{count}}こ あげる",
+                    "role": {
+                        "leader": "チームの リーダー",
+                        "party": "パーティ"
+                    }
                 }
             }
         },
@@ -9175,7 +9204,7 @@
             "copy_failed": "クリップボードを使えませんでした。コードは {{code}} です。",
             "mission": {
                 "share_title": "探検をシェアする",
-                "share_body": "ダンジョンを選んで、このコードを友だちに送ろう。このコードで冒険を始めた人は、きみと同じフロアを歩くことになる。",
+                "share_body": "ダンジョンを選んで、このコードを友だちに送ろう。このコードで冒険を始めた人は、きみと同じフロアを歩き、同じポケモンに出会う。フロアのどうぐと、どのポケモンが色違いかは、冒険のたびに決め直される。",
                 "dungeon_label": "ダンジョン",
                 "dungeon_value": "{{dungeon}}（{{total}}件中{{position}}件目）",
                 "prev": "まえへ",
@@ -9189,7 +9218,7 @@
                 "rerolled": "新しいシード：このコードは{{dungeon}}の別のフロアになる。",
                 "none_open": "まだ開いているダンジョンがない。最初のダンジョンをクリアすればシェアできる。",
                 "start": "このシードで出発",
-                "reading": "シェアされた探検：{{dungeon}}。このコードで冒険を始めれば、相手とまったく同じフロアになる。",
+                "reading": "シェアされた探検：{{dungeon}}。このコードで冒険を始めれば、フロアとポケモンは相手と同じになる。どうぐと色違いのポケモンは、きみの冒険だけのもの。",
                 "starting": "{{dungeon}}へ出発中…",
                 "refusal": {
                     "wrong_kind": "それは探検コードではない。",
@@ -9504,7 +9533,6 @@
             "team": "チーム",
             "settings": "せってい",
             "rename": "チームの なまえを かえる",
-            "team_log": "チームのきろく",
             "level": "Lv.{{level}}",
             "team_hint": "なかまを えらぶと ステータスが みられます。パーティの いれかえは ラッキーの ところで。",
             "online": "ほうこくと つうしん",
@@ -9562,7 +9590,10 @@
             "lobby": {
                 "heading": "ワールド いちらん",
                 "here": "いま ここ",
-                "switch": "{{world}}に いどう"
+                "switch": "{{world}}に いどう",
+                "recommended": "おすすめ",
+                "full": "まんいん",
+                "closed": "しまっています"
             },
             "roster": {
                 "title": "いま いる ひと",
@@ -18065,6 +18096,7 @@
                 "no-such-ware": "リングマの ところには そんな しなものは ない。",
                 "bag-full": "リングマ「その バッグには もう はいらないな」",
                 "bought": "{{item}}を かった。（{{amount}}ポケ）",
+                "sold-out": "リングマ「{{item}}は もう うりきれだ。あれで ぜんぶだ」",
                 "stuck": "バッグに しっかり くっついている。",
                 "sold": "マルノームは {{item}}を {{amount}}ポケで ひきとった。",
                 "no-swap": "マルノームは そっぽを むいた。",
@@ -18218,7 +18250,9 @@
                 "quick_remove": "スロット{{slot}}から はずす",
                 "quick_assigned": "{{item}}を クイックスロット{{slot}}に セットした。",
                 "quick_removed": "{{item}}を クイックスロット{{slot}}から はずした。",
-                "quick_choose": "クイックスロット{{slot}}に セットする"
+                "quick_choose": "クイックスロット{{slot}}に セットする",
+                "quick_mark": "スロット{{slot}}",
+                "quick_mark_aria": "クイックスロット{{slot}}に セット"
             },
             "buffer": {
                 "kind": {
@@ -18275,9 +18309,12 @@
                 "slot_key": "{{label}}、{{key}}",
                 "slot_choose": "{{label}}。どうぐを えらぶ",
                 "none_left": "{{item}}は もう ない！",
-                "row_show": "クイックスロット{{from}}〜{{to}}を ひょうじ",
-                "row_shown": "クイックスロット{{from}}〜{{to}}",
-                "row_range": "{{from}}〜{{to}}"
+                "prev": "まえの どうぐ",
+                "next": "つぎの どうぐ",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "クイックスロット{{from}}〜{{to}}、{{total}}ページちゅう {{page}}ページめ",
+                "page_bag": "バッグの のこり、{{total}}ページちゅう {{page}}ページめ",
+                "page_hint": "{{label}}（{{key}} または {{pad}}）"
             },
             "leader": {
                 "aria": "{{name}}（きみ）"
@@ -18329,15 +18366,15 @@
                 "pp_aria": "PP {{current}}／{{max}}",
                 "range": {
                     "around-1": "まわり",
-                    "around-2": "まわり2",
+                    "around-2": "2マス いない",
                     "floor": "フロア",
                     "front-1": "まえ",
                     "front-1-wide": "まえ ワイド",
-                    "front-10": "ちょくせん",
-                    "front-10-piercing": "かんつう ちょくせん",
-                    "front-2": "まえ2",
+                    "front-10": "ちょくせん10マス",
+                    "front-10-piercing": "かんつう10マス",
+                    "front-2": "まえ2マス",
                     "front-area": "おうぎがた",
-                    "front-endlessly": "ビーム",
+                    "front-endlessly": "かべまで ちょくせん",
                     "room": "へや",
                     "self": "じぶん"
                 },
@@ -19271,6 +19308,8 @@
         "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "物語が待っている",
+            "story_next": "物語の次の行き先。{{reason}}",
+            "story_next_short": "次",
             "board": "けいじばんに{{count}}件",
             "cleared": "クリア済み",
             "locked": "未開放",

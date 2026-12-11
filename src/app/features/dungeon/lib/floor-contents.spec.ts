@@ -22,8 +22,12 @@ import { BALANCE } from '../../../shared/config/balance.config';
  *   party agrees on them (the run start carries the starter's salt),
  * - the shiny coats come from a salted stream of their own.
  *
- * An unsalted floor (every run that is neither a rescue nor a resume) is
- * pinned unchanged by `floor-purity.spec.ts`.
+ * Since 2026-12-10 (epic #84) EVERY run start rolls its own salt, so two
+ * runs from one shared expedition code are two "visits" here too: same
+ * floors and Pokémon, their own items and coats
+ * (`dungeon-run.service.spec.ts` holds that every run is salted). An
+ * unsalted floor (an authored run: the tutorial, the dojo) is pinned
+ * unchanged by `floor-purity.spec.ts`.
  */
 
 const CASES = [

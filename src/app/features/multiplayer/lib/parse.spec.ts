@@ -1472,6 +1472,16 @@ describe('parsePartyVoteMessage', () => {
         const message = { kind: 'result', result: { voteId: 'boss-1', option: 'fight', tally: { fight: 8 }, reason: 'timeout' } };
         expect(parsePartyVoteMessage(message)).toEqual(message);
     });
+    it('keeps a verdict\'s optional source and reads an ack, dropping an unknown source but not the verdict', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        const result = { voteId: 'boss-1', option: 'fight', tally: { fight: 2 }, reason: 'all-in' };
+        for (const source of ['host', 'stand-in']) {
+            expect(parsePartyVoteMessage({ kind: 'result', result, source })).toEqual({ kind: 'result', result, source });
+        }
+        expect(parsePartyVoteMessage({ kind: 'result', result, source: 'boss' })).toEqual({ kind: 'result', result });
+        expect(parsePartyVoteMessage({ kind: 'ack', voteId: 'boss-1', extra: 1 })).toEqual({ kind: 'ack', voteId: 'boss-1' });
+        for (const voteId of ['', 'a'.repeat(129), 3]) expect(parsePartyVoteMessage({ kind: 'ack', voteId })).toBeNull();
+    });
     it('rejects malformed payloads and oversized tallies', async () => {
         const { parsePartyVoteMessage } = await import('./parse');
         for (const raw of [null, {}, { kind: 'ballot', voteId: '', option: null },

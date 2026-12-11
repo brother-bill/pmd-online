@@ -273,6 +273,7 @@ import type { MoveVfxHit } from '../lib/turn-system/combat-vfx';
 import {
     assignArenaSlots,
     assignSpawnTiles,
+    escortSpawnTile,
     nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
@@ -449,6 +450,7 @@ import {
     battleFormeDisplayName,
 } from '../../../shared/lib/pokemon-data';
 import {
+    inBodyForme,
     megaFormeFor,
     spriteVariantFor,
     spriteVariantKey,
@@ -1533,7 +1535,8 @@ export class DungeonScene extends BaseScene {
             if (this.leaderEntry && this.run.isPit()) {
                 // Pit runs play on a level-5 COPY (plain object, not the
                 // frozen RxDB doc) — real progression is never touched;
-                // persistLeader/quicksave are gated off in pit mode below
+                // persistLeader is gated off in pit mode, and the quicksave
+                // keeps the copies' own levels (`pitPartyToSave`)
                 const copy = await this.pitCopyOf(this.leaderEntry);
                 if (this.sceneVisit !== visit) return;
                 this.leaderEntry = copy;
@@ -1612,7 +1615,20 @@ export class DungeonScene extends BaseScene {
         this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
-        await this.dungeonLoader.load(this, this.currentMapName);
+        await this.loadVisitTilesets();
+    }
+
+    /**
+     * The visit's tileset, with the last stand-in (`TILESET_STAND_IN`)
+     * beside it in the same loader pass: a floor whose own tileset will not
+     * load then finds one already in the cache, rather than a second request
+     * on the link that just failed the first (Sentry PMD-ONLINE-8D). The
+     * stand-in is never freed (`DungeonLoaderService.unload`), so after a
+     * session's first dungeon this asks the CDN for nothing more.
+     */
+    private loadVisitTilesets(): Promise<unknown> {
+        const names = new Set([this.currentMapName, TILESET_STAND_IN]);
+        return Promise.all([...names].map(name => this.dungeonLoader.load(this, name)));
     }
 
     /**
@@ -3626,8 +3642,9 @@ export class DungeonScene extends BaseScene {
                   // stream off the floor's layout seed (`wild-moveset.ts`):
                   // the same on every client and every visit, salt or none.
                   movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
-                  // A rescue visit or a resume rolls fresh shiny coats on the
-                  // seed's roster (`floor-contents.ts`, owner 2026-12-06).
+                  // Every run but an authored one rolls its own shiny coats
+                  // on the seed's roster (`floor-contents.ts`, owner
+                  // 2026-12-06 and 2026-12-10).
                   ...(this.run.contentsSalt() !== null
                       ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
                       : {}),
@@ -4047,11 +4064,14 @@ export class DungeonScene extends BaseScene {
         if (superseded()) return;
 
         // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
-        // lifecycle. No pit quicksave: level-5 copies can't resume from
-        // roster state, so a refresh forfeits the run (by design). No dojo
-        // quicksave for the same reason and one more — a bout that could be
-        // parked would let a losing fighter walk out and come back fresh.
-        if (runActive && !this.run.isPit() && !this.run.isDojo() && !this.run.isTutorial?.()) {
+        // lifecycle. The Pit saves too, its level-5 copies as they stand
+        // (`pitParty`), so a reload or an update mid-run comes back to the
+        // same copies and the same bag rather than fresh level-5 ones and an
+        // empty one (Discord, 2026-12-10: two players lost both on Pit floor
+        // 8 to a "Reload now"). No dojo quicksave: a bout's copies are its
+        // ruleset's, and a bout that could be parked would let a losing
+        // fighter walk out and come back fresh.
+        if (runActive && !this.run.isDojo() && !this.run.isTutorial?.()) {
             void this.quicksaveRun().catch(
                 this.crashReports.reportRejection('dungeon/quicksave'),
             );
@@ -6443,7 +6463,7 @@ export class DungeonScene extends BaseScene {
         // them stuck".
         let inventory = collapseStacks(this.dungeonTurnStore.inventory());
         // The settlement answers for the run bag from here: home, the bank
-        // or a frozen run. A carry still held (the Pit) is not returned twice.
+        // or a frozen run. A carry still held is not returned twice.
         this.carriedBagCustody?.release();
         let runFrozen = false;
         // End-of-run credits, filled by the branches below and shown
@@ -7884,10 +7904,11 @@ export class DungeonScene extends BaseScene {
         }
 
         // Seeded runs are fully deterministic per floor (doc 10 §2):
-        // layout AND every gameplay roll replay from the same run seed. A
-        // rescue run or a resume rerolls only the floor's items and shiny
-        // coats, off its CONTENTS seed (`floor-contents.ts`, owner
-        // 2026-12-06); without a salt that is the floor seed itself.
+        // layout AND every gameplay roll replay from the same run seed,
+        // except the floor's items and shiny coats, which every run rolls
+        // off its CONTENTS seed, under a salt of its own
+        // (`floor-contents.ts`, owner 2026-12-06 and 2026-12-10); without a
+        // salt (an authored run) that is the floor seed itself.
         const seeded = this.run.isActive();
         const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
         const contentsSeed = seeded ? this.run.floorContentsSeed(floorNumber) : undefined;
@@ -7991,10 +8012,10 @@ export class DungeonScene extends BaseScene {
         // sprites go now, not after the item art below has loaded: drawn
         // over the new floor, they were items nothing could pick up or map.
         this.itemManager?.clear();
-        // A visit with fresh contents rolls new items onto the same tiles,
-        // on a stream of its own: the pass above has already spent the
-        // gameplay stream on the seed's items, so the wild Pokémon rolled
-        // on it next are the seed's (owner 2026-12-06).
+        // A salted visit (every run but an authored one) rolls its own
+        // items onto the same tiles, on a stream of its own: the pass above
+        // has already spent the gameplay stream on the seed's items, so the
+        // wild Pokémon rolled on it next are the seed's (owner 2026-12-06).
         if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
             this.dungeonState.rerollFloorItems(contentsSeed);
         }
@@ -8096,8 +8117,8 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The seed a detour's items, chamber box and Secret Bazaar shelves roll
-     * from: `detourSeed` unless this visit is a rescue run or a resume,
-     * whose items reroll (`floor-contents.ts`, owner 2026-12-06).
+     * from: the floor's contents seed, under this visit's salt
+     * (`floor-contents.ts`, owner 2026-12-06 and 2026-12-10).
      */
     private detourContentsSeed(): number {
         const floor = this.dungeonTurnStore.floorNumber();
@@ -8177,8 +8198,8 @@ export class DungeonScene extends BaseScene {
         this.dojoArena = undefined;
         this.clearBazaarStalls();
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
-        // What lies in the room rerolls on a rescue visit or a resume
-        // (`floor-contents.ts`); its shape and its tiles are the seed's.
+        // What lies in the room is this visit's own (`floor-contents.ts`);
+        // its shape and its tiles are the seed's.
         const contentsSeed = this.run.isActive() ? this.run.floorContentsSeed(floorNumber) : floorNumber;
         if (this.run.isTutorial?.()) {
             this.tutorialMemoryLayout = buildMemoryRoom(seed);
@@ -9399,7 +9420,7 @@ export class DungeonScene extends BaseScene {
         // town, its stats built in it below.
         const forme = carry ? carriedForme(entry, carry) : townEntryForme(entry);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            ...spriteVariantFor(forme ? { ...entry, species: forme } : entry),
+            ...spriteVariantFor(inBodyForme(entry, forme)),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
@@ -11672,7 +11693,7 @@ export class DungeonScene extends BaseScene {
             trapUses: this.dungeonState.getTrapUses(),
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
-            ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
+            ...(isPit ? { mode: 'pit' as const, ...this.pitPartyToSave(entry !== undefined) } : {}),
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
@@ -11683,11 +11704,10 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The run's first floor carries the home bag in, and a run that saves
-     * at every floor is saved straight after, the save awaited, before any
-     * other await of the build (#6007: `CarriedBag`). A failed save sends
-     * the carry home and the run goes on without it; the Pit holds its
-     * carry until the run settles or the scene shuts down.
+     * The run's first floor carries the home bag in, and the run (the Pit
+     * too) is saved straight after, the save awaited, before any other
+     * await of the build (#6007: `CarriedBag`). A failed save sends the
+     * carry home and the run goes on without it.
      */
     private async carryBagIn(): Promise<CarryOutcome> {
         return this.carriedBag.carryIn(
@@ -11696,6 +11716,19 @@ export class DungeonScene extends BaseScene {
             carryCustodyFor(this.run),
             () => this.quicksaveRun(entrySaveVitals(this.pendingVitalsRestore, this.turnsOnFloorCarry)),
         );
+    }
+
+    /**
+     * The Pit copies a quicksave writes. The entry save (`carryBagIn`) runs
+     * before this floor's leader and allies are built, when the only copies
+     * there are the resume's: it writes those back as they came, and on a
+     * run's first floor none, so every member comes back as a fresh copy.
+     * A snapshot of no bodies there would have saved an empty party, and the
+     * next resume would have rebuilt everyone at level 5 again.
+     */
+    private pitPartyToSave(entrySave: boolean): { pitParty?: PmdPitPartyMember[] } {
+        if (!entrySave) return { pitParty: this.snapshotPitParty() };
+        return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }
 
     /**
@@ -12034,7 +12067,7 @@ export class DungeonScene extends BaseScene {
         // A move's forme draws in that forme's art: Meloetta-Pirouette is
         // form 0001 (`speciesFormVariant`).
         const forme = this.resolveLeaderForme();
-        const coat = spriteVariantFor(forme ? { ...entry, species: forme } : entry, 'never');
+        const coat = spriteVariantFor(inBodyForme(entry, forme), 'never');
         return { ...coat, ...(mega ? { mega: mega.forme } : {}) };
     }
 
@@ -12096,7 +12129,7 @@ export class DungeonScene extends BaseScene {
         let manager: PokemonSpriteManager | undefined;
         try {
             manager = await this.pokemonLoader.loadPokemon(this, ally.pokemonId, ally.speciesName, {
-                ...spriteVariantFor(forme ? { ...source, species: forme } : source),
+                ...spriteVariantFor(inBodyForme(source, forme)),
                 animations: animationsForMoves(ally.moves),
             });
         } catch {
@@ -12943,7 +12976,7 @@ export class DungeonScene extends BaseScene {
             const pos = stood && !grid.getAt(stood)
                 ? { ...stood }
                 : multiplayer
-                  ? this.findFreeMissionTile(reserved)
+                  ? this.partyEscortTile(reserved)
                   : this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
             reserved.add(`${pos.x},${pos.y}`);
@@ -12998,6 +13031,26 @@ export class DungeonScene extends BaseScene {
                 });
             }
         }
+    }
+
+    /**
+     * A party escort's tile on this floor: beside the party's seeded spawn,
+     * off every party member's spawn tile (`escortSpawnTile`), the same tile
+     * on every client. A floor built without a seeded spawn (none today)
+     * falls back to the solo rule, beside our own leader.
+     */
+    private partyEscortTile(taken: ReadonlySet<string>): GridPosition | null {
+        const seed = this.mpSeededSpawn;
+        const grid = this.entityGrid;
+        if (!seed || !grid) {
+            return this.playerAdapter ? this.findAdjacentFreeTile(this.playerAdapter.position) : null;
+        }
+        return escortSpawnTile(
+            seed,
+            this.mpSpawnAssignments(seed.x, seed.y).values(),
+            this.ringWalkable(),
+            (x, y) => !taken.has(`${x},${y}`) && !grid.getAt({ x, y }),
+        );
     }
 
     /**
@@ -14648,18 +14701,24 @@ export class DungeonScene extends BaseScene {
         this.darknessLayer = undefined;
         this.darknessBuiltFor = null;
         this.cleanupTurnSystem();
-        // A carry no saved run or settlement holds goes home (#6007): the
-        // Pit before its settlement, or an entry save that never landed
+        // A carry no saved run or settlement holds goes home (#6007): an
+        // entry save that never landed, or wrote nothing
         void this.carriedBagCustody?.returnUnsaved().catch(this.crashReports.reportRejection('dungeon/carry-return'));
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
-        // Every listener registered through onBus() — the old
-        // hand-maintained list drifted (ENTITY_DAMAGED leaked one
-        // Free textures for current map (optional)
-        if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
+        // Every listener registered through onBus() goes with BaseScene's
+        // shutdown (the old hand-maintained list drifted: ENTITY_DAMAGED
+        // leaked one).
+        //
+        // The tileset is NOT freed here. The next visit may wear it again
+        // (Tiny Woods, run, return, re-enter), and freeing it on the way out
+        // made that visit fetch it again, on a slow link into "Tileset not
+        // found" (Sentry PMD-ONLINE-8D), and removed it under sprites still
+        // drawing it (PMD-ONLINE-BJ). The next floor build frees whatever it
+        // does not wear (`unloadAllExcept`), once its own floor is up.
     }
 
     /**

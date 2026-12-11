@@ -185,6 +185,8 @@ describe('checkbox keyboard operability', () => {
         const reduceMotion = signal(false);
         const alwaysDaytime = signal(false);
         const quickSlotsInstant = signal(false);
+        // Background mute ships ON (owner 2026-12-10).
+        const muteInBackground = signal(true);
         let setOptIn: ReturnType<typeof vi.fn>;
         let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
         let setAlwaysDaytime: ReturnType<typeof vi.fn<(on: boolean) => void>>;
@@ -194,6 +196,7 @@ describe('checkbox keyboard operability', () => {
             reduceMotion.set(false);
             alwaysDaytime.set(false);
             quickSlotsInstant.set(false);
+            muteInBackground.set(true);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
@@ -212,6 +215,8 @@ describe('checkbox keyboard operability', () => {
                             master: volume.asReadonly(),
                             music: volume.asReadonly(),
                             sfx: volume.asReadonly(),
+                            muteInBackground: muteInBackground.asReadonly(),
+                            setMuteInBackground: (on: boolean) => muteInBackground.set(on),
                             setMaster: () => undefined,
                             setMusic: () => undefined,
                             setSfx: () => undefined,
@@ -327,6 +332,18 @@ describe('checkbox keyboard operability', () => {
             quickSlotsInstant.set(true);
             tick();
             expect(quick.checked).toBe(true);
+        });
+
+        it('toggles Mute when the tab is in the background on SPACE, off from its default on', async () => {
+            settingsTab('audio');
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#mute-in-background-toggle');
+            expectCheckboxSemantics(box);
+            expect(box.checked).toBe(true);
+            expect(pressSpace(box)).toBe(true);
+            expect(muteInBackground()).toBe(false);
+            expect(box.checked).toBe(false);
         });
 
         it('leaves the volume sliders their own arrow keys', async () => {

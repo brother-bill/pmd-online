@@ -134,6 +134,13 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         expect(view.card(1).querySelector('.pp')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PP 12/35');
     });
 
+    it('prints a line move’s reach in tiles, and says it in the card’s name', () => {
+        const view = render([{ name: 'Flamethrower', currentPp: 12, maxPp: 12 }, { name: 'Sleep Powder', currentPp: 13, maxPp: 13 }]);
+        expect(view.card(1).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Fire · Line 10 tiles');
+        expect(view.card(1).getAttribute('aria-label')).toContain(', Fire, Line 10 tiles, ');
+        expect(view.card(2).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Grass · Around user');
+    });
+
     it('marks a sealed card and an empty-PP card refused in words, not only dimmed', () => {
         const view = render([{ ...TACKLE, sealed: true }, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
         for (const slot of [1, 2]) expect(view.card(slot).getAttribute('aria-disabled')).toBe('true');

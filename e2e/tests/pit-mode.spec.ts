@@ -6,13 +6,15 @@ import { openApp, openGateMap } from '../helpers/boot';
  * tiny-woods is cleared. Everyone descends as a LEVEL-5 COPY — the run
  * levels normally inside, but real roster progression must be completely
  * untouched afterward (the mode's core guarantee). Segments re-skin to
- * the next registry dungeon every 5 floors.
+ * the next registry dungeon every 5 floors. The run itself is saved at
+ * every floor like any other (Discord 2026-12-10: a reload on floor 8 took
+ * two players' bags and put their copies back to level 5).
  */
 
 
 
 test.describe('the pit (endless mode)', () => {
-    test('level-5 copies descend, segments cycle, real progression untouched', async ({ game }) => {
+    test('level-5 copies descend, segments cycle, a reload keeps the run, real progression untouched', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
 
@@ -137,11 +139,19 @@ test.describe('the pit (endless mode)', () => {
         expect(segment2.isPit).toBe(true);
         expect(segment2.dungeonId).toBe('frosty-forest');
 
-        // Abandon via reload: the pit has NO quicksave, so the run is gone —
-        // and the real roster must be byte-identical to what went in.
+        // The floor's quicksave is not awaited by the floor build: wait for
+        // it to name floor 6 before the reload. (toPass: an async
+        // waitForFunction predicate is a truthy Promise at once.)
+        await expect(async () => {
+            const s = await page.evaluate(() => (window as any).__pmdTestApi.getRunState('the-pit'));
+            expect(s?.floorNumber).toBe(6);
+        }).toPass({ timeout: 15_000 });
+
+        // Reload mid-run: the Pit run is still parked, its copies as they
+        // stood, and the real roster is byte-identical to what went in.
         //
-        // A real `goto` on the shared page, not `leaveDungeon`: "the run is
-        // gone" is a claim about what SURVIVED the browser, and the reset
+        // A real `goto` on the shared page, not `leaveDungeon`: "the run
+        // survived" is a claim about what SURVIVED the browser, and the reset
         // between tests puts the page back in the square either way (see
         // `helpers/fixtures.ts`).
         await openApp(page);
@@ -151,10 +161,13 @@ test.describe('the pit (endless mode)', () => {
                 leader: (await api.getRoster()).find(
                     (r: { partySlot: number }) => r.partySlot === 0,
                 ),
-                quicksave: await api.getRunState(),
+                quicksave: await api.getRunState('the-pit'),
             };
         });
-        expect(after.quicksave).toBeNull(); // no pit resume
+        expect(after.quicksave).toMatchObject({ dungeonId: 'the-pit', mode: 'pit', floorNumber: 6, status: 'active' });
+        // The copy, not the roster: what comes back on Resume
+        expect(after.quicksave.pitParty[0].level).toBeGreaterThanOrEqual(5);
+        expect(after.quicksave.pitParty[0].level).toBeLessThan(23);
         expect(after.leader.level).toBe(23);
         expect(after.leader.xp).toBe(23 ** 3);
         expect(after.leader.moves).toEqual([
