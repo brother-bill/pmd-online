@@ -23,6 +23,7 @@ import { provideAmbience } from './core/services/ambience/ambience.providers';
 import { provideAudioSettings } from './core/services/audio-settings/audio-settings.providers';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
+import { provideFocusZoomReset } from './shared/providers/focus-zoom-reset.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
@@ -136,6 +137,7 @@ export const appConfig: ApplicationConfig = {
         // <html lang> follows the active pack: the dialog heading's
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
+        provideFocusZoomReset(),
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),

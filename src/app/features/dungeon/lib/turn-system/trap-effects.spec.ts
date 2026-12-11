@@ -388,6 +388,17 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(victim.stats.travelSpeed).toBe(1);
     });
 
+    it('Wonder Tile leaves Time Tripper: it is the body, not a change to undo (Discord #bugs, 2026-12-10)', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        victim.stats.iq = 950;
+        victim.stats.iqGroup = 'I';
+        victim.stats.travelSpeed = 3;
+        handler.applyTrapEffect(TrapType.WonderTile, victim, context);
+        expect(victim.stats.travelSpeed).toBe(2);
+        expect(victim.stats.travelSpeedChanges).toBeUndefined();
+    });
+
     /**
      * The owner's rule (doc 07 §5): a Wonder Tile resets status conditions
      * too, except the ones EoS only lets an ITEM clear. Until 2026-09-20 it

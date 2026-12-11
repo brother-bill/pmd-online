@@ -116,7 +116,7 @@ describe('classifyRejoinFollow', () => {
             expect(classifyRejoinFollow([older], partyRun({ dungeonId: PIT_ID })).kind).toBe('other');
         });
 
-        it('is nothing without a parked pit run — the pit has no per-floor quicksave', () => {
+        it('is nothing without a parked pit run', () => {
             expect(classifyRejoinFollow([parked()], partyRun({ dungeonId: PIT_ID })).kind).toBe(
                 'none',
             );

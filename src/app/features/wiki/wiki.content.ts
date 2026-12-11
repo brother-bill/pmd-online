@@ -39,6 +39,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -324,7 +325,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
-    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions.',
+    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions. Time Tripper’s speed stays.',
 };
 
 const BAND_NAMES: Readonly<Record<TrapBand, string>> = { early: 'early', mid: 'middle', late: 'late' };
@@ -1505,7 +1506,7 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
         ['Kirlia', 'Heals the team.'],
         ['Mime Jr.', 'Fills your Belly.'],
         ['Shedinja', 'Takes you out of the dungeon.'],
-        ['Ursaring', 'Sells wares.'],
+        ['Ursaring', 'Sells a few wares, and each one only once.'],
         ['Swalot', 'Buys or swaps items.'],
     ],
 };
@@ -1980,7 +1981,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In a party, if anyone has not cleared the dungeon, everyone goes in capped. The gate shows the cap before you enter. The Pit, the raid and the dojo are never capped.',
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
-                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does.',
+                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
             ] },
@@ -2211,6 +2213,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
+            'src/app/shared/lib/pokemon-data/move-range-tiles.ts',
         ],
         topics: [
             { title: 'Withheld moves', paragraphs: [
@@ -2218,8 +2221,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The gap is all status moves: ${MOVE_SUPPORT.statusImplemented} of ${MOVE_SUPPORT.statusTotal} work. Every damaging move works.`,
             ], table: BLOCKED_MOVES },
             { title: 'Range', paragraphs: [
-                'Each move has a reach on the grid: the tile in front, the three tiles in front, two tiles ahead, a line, a piercing line, the eight tiles around you, the whole room, yourself, or the whole floor.',
+                `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
@@ -2533,6 +2537,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
+                'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
@@ -2575,7 +2580,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `A party code is ${SHARE_CODE_LENGTH} letters and digits. It never uses 0, O, 1 or I, and capitals, spaces and dashes do not matter when you type it.`,
-                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,
+                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel. In a dungeon you go back into the run as it was saved when you reached your floor: your bag, your team and, in the Pit, the levels you reached. If the whole party reloaded, one of you resumes it from Expeditions in progress, on the bulletin board, and everyone else follows back into their own saved run.`,
             ], more: { paragraphs: [
                 'Whoever opens the dungeon gate picks from their own list of dungeons, and the whole party goes in together, whatever each player has cleared. Each player brings only their leader.',
             ] }, figure: { kind: 'capture', media: 'play-together',

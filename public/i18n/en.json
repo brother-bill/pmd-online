@@ -403,6 +403,8 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story_next": "Next for the story. {{reason}}",
+            "story_next_short": "Next",
             "story": "{{count}} side quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
@@ -2048,7 +2050,8 @@
             "why": {
                 "broke": "You cannot afford that.",
                 "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "full": "You are full.",
+                "soldOut": "Sold out."
             }
         },
         "box": {
@@ -7898,6 +7901,10 @@
                 "master": "Master",
                 "music": "Music",
                 "sfx": "Sound Effects",
+                "backgroundLabel": "Mute when the tab is in the background",
+                "backgroundHint": "Silences the game while you are in another tab or its window is minimized. Applies straight away and is remembered.",
+                "backgroundOn": "On",
+                "backgroundOff": "Off",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms",
@@ -9493,6 +9500,7 @@
                 "floor": "The whole floor",
                 "self": "The user"
             },
+            "rangeLine": "Range: {{range}}",
             "target": {
                 "enemy": "Foes",
                 "ally": "One teammate",
@@ -10932,6 +10940,29 @@
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
                     "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "What the {{item}} juice does",
+                    "count": "×{{count}} · {{effect}} each",
+                    "where": {
+                        "bag": "In your bag",
+                        "storage": "In storage",
+                        "storageLocked": "Locked in storage"
+                    },
+                    "memberLabel": "{{name}} and the {{item}} juice",
+                    "statSub": "Lv. {{level}} · {{fact}}",
+                    "refused": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing.",
+                    "give": "Give {{name}} the juice",
+                    "giveMany": "Give {{name}} {{count}} juices",
+                    "role": {
+                        "leader": "Your team's leader",
+                        "party": "In your party"
+                    }
                 }
             }
         },
@@ -11275,7 +11306,6 @@
             "team": "Team",
             "settings": "Settings",
             "rename": "Rename team",
-            "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
             "online": "Reports & Connection",
@@ -11332,7 +11362,10 @@
             "lobby": {
                 "heading": "Worlds",
                 "here": "You're here",
-                "switch": "Switch to {{world}}"
+                "switch": "Switch to {{world}}",
+                "recommended": "Recommended",
+                "full": "Full",
+                "closed": "Closed"
             },
             "roster": {
                 "title": "Who's here",
@@ -18169,7 +18202,8 @@
                 },
                 "perishSong": {
                     "applied": "{{name}} heard the Perish Song!",
-                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!",
+                    "faint-song": "{{name}} sang Perish Song as it fainted!"
                 },
                 "torment": {
                     "applied": "{{name}} was tormented!",
@@ -18476,6 +18510,7 @@
                 "no-such-ware": "Ursaring has nothing like that.",
                 "bag-full": "Ursaring: “No room in that bag of yours.”",
                 "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: “The {{item}} is sold. That was all I had.”",
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
@@ -18689,13 +18724,13 @@
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
-                    "front-2": "Front 2",
+                    "front-2": "2 tiles ahead",
                     "front-area": "Fan",
-                    "front-10": "Line",
-                    "front-10-piercing": "Piercing line",
-                    "front-endlessly": "Beam",
-                    "around-1": "Around",
-                    "around-2": "Around 2",
+                    "front-10": "Line 10 tiles",
+                    "front-10-piercing": "Pierce 10 tiles",
+                    "front-endlessly": "Line to wall",
+                    "around-1": "Around user",
+                    "around-2": "Within 2 tiles",
                     "room": "Room",
                     "floor": "Floor",
                     "self": "Self"

@@ -4828,12 +4828,18 @@ export class HubWorldScene extends DistrictScene {
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
         // player choose: send its loot home and follow, or stay behind.
-        // Unless it is THIS run and we are rejoining it (doc 52 §3.3): the
-        // quicksave is our own place in the party's expedition, so it is
-        // resumed below — bag, belly and team — with nothing asked or banked.
+        // Unless it is THIS run (doc 52 §3.3): the quicksave is our own
+        // place in the party's expedition, so it is resumed below — bag,
+        // belly, team and the Pit's copies — with nothing asked or banked.
+        // That holds whether the party is already down there (a rejoin) or
+        // a teammate is setting off now from the same parked run: when the
+        // whole party reloaded (an update's Reload now, Discord 2026-12-10)
+        // nobody is underground to rejoin, and the run comes back through
+        // one member's Resume. Asking there banked the other member's bag
+        // and sent them in as fresh level-5 Pit copies.
         const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
-        const ownRun = inProgress && plan.kind === 'own' ? plan : null;
-        const parked = plan.kind === 'none' || ownRun ? null : plan.parked;
+        const ownRun = plan.kind === 'own' ? plan : null;
+        const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
             const follow = await this.dialogService.confirm({
