@@ -19303,6 +19303,8 @@
         "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "La historia espera",
+            "story_next": "Lo siguiente de la historia. {{reason}}",
+            "story_next_short": "Siguiente",
             "board": "{{count}} en el tablón",
             "cleared": "Completado",
             "locked": "Bloqueado",

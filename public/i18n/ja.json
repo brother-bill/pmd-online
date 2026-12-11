@@ -19303,6 +19303,8 @@
         "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "物語が待っている",
+            "story_next": "物語の次の行き先。{{reason}}",
+            "story_next_short": "次",
             "board": "けいじばんに{{count}}件",
             "cleared": "クリア済み",
             "locked": "未開放",

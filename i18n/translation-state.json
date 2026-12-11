@@ -2268,6 +2268,8 @@
         "set_out.row.story": ["acaeab218719690f","acaeab218719690f"],
         "set_out.row.story_floors": ["73358a81abb6de4e","73358a81abb6de4e"],
         "set_out.row.story_floors_hidden": ["3cf8d2b5bacb1c11","3cf8d2b5bacb1c11"],
+        "set_out.row.story_next": ["0bbac837d30421d6","0bbac837d30421d6"],
+        "set_out.row.story_next_short": ["1ff57a29d7c9d11b","1ff57a29d7c9d11b"],
         "set_out.row.taken": ["5b825dcb755ff4c3","5b825dcb755ff4c3"],
         "set_out.scope.clear_aria": ["82c0092cb7a202c7","82c0092cb7a202c7"],
         "set_out.story.act": ["386ef0cdf879adb5","386ef0cdf879adb5"],
