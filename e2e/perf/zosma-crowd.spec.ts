@@ -114,7 +114,7 @@ async function joinWorld(page: Page): Promise<void> {
     await hubMenuRow(page, 'Zosma').click();
     const roster = page.locator('app-world-roster-dialog');
     await expect(roster).toBeVisible();
-    await roster.getByRole('button', { name: /^join$/i }).click();
+    await roster.locator('app-zosma-row li.recommended button.join').click();
     await expect
         .poll(() => page.evaluate(() => (window as any).__pmdTestApi.worldState().state.state as string), {
             message: 'the client never got into the world',

@@ -3049,6 +3049,7 @@ export function parsePartyVoteMessage(raw: unknown): PartyVoteMessage | null {
         if (!text(raw['voteId']) || (raw['option'] !== null && !text(raw['option']))) return null;
         return { kind: 'ballot', voteId: raw['voteId'], option: raw['option'] };
     }
+    if (raw['kind'] === 'ack') return text(raw['voteId']) ? { kind: 'ack', voteId: raw['voteId'] } : null;
     if (raw['kind'] !== 'result' || !isRecord(raw['result'])) return null;
     const result = raw['result'];
     if (!text(result['voteId']) || !text(result['option']) || !isRecord(result['tally'])) return null;
@@ -3058,10 +3059,15 @@ export function parsePartyVoteMessage(raw: unknown): PartyVoteMessage | null {
         !Object.prototype.hasOwnProperty.call(result['tally'], result['option'])) return null;
     const reason = result['reason'];
     if (reason !== 'all-in' && reason !== 'left' && reason !== 'timeout') return null;
-    return { kind: 'result', result: {
+    const message: PartyVoteMessage = { kind: 'result', result: {
         voteId: result['voteId'], option: result['option'],
         tally: Object.fromEntries(entries) as Record<string, number>, reason,
     } };
+    // Optional and forward-compatible: an unknown source is dropped, never the
+    // verdict (a message without one reads as before, host-only).
+    const source = raw['source'];
+    if (source === 'host' || source === 'stand-in') message.source = source;
+    return message;
 }
 
 // ─── Dojo seat seal (doc 62 §10.2; the checks themselves are dojo-seal.ts's) ───

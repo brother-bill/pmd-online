@@ -141,7 +141,9 @@ import {
     iqCollector,
     COLLECTOR_BOX_DROP_CHANCE,
     COLLECTOR_BOXES,
+    permanentTravelSpeed,
 } from './iq-skills';
+import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -4499,6 +4501,7 @@ export class TurnEngine implements TurnEngineContext {
             isPlayer: true,
             isAlly: false,
             megaForme: this.playerAdapter.megaForme,
+            ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
@@ -4546,6 +4549,7 @@ export class TurnEngine implements TurnEngineContext {
                 isAlly: true,
                 isShiny: ally.isShiny === true,
                 megaForme: ally.megaForme,
+                ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
@@ -7753,7 +7757,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const stats = adapter.stats;
         stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        resetTravelSpeed(stats);
+        resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.practiceSwinger = undefined;
@@ -8504,12 +8508,7 @@ export class TurnEngine implements TurnEngineContext {
         if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
-                const tiles: { x: number; y: number }[] = [];
-                for (let y = 0; y < terrain.length; y++) {
-                    const row = terrain[y];
-                    for (let x = 0; x < row.length; x++) tiles.push({ x, y });
-                }
-                this.store.markExplored(tiles);
+                this.store.markExplored(wholeFloorTiles(terrain));
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
         } else if (sensor) {

@@ -324,7 +324,7 @@ const TRAP_EFFECTS: Record<TrapType, string> = {
     [TrapType.Grudge]: BALANCE.grudgeTrapRelativeToStepper
         ? 'Every Pokémon opposing the stepper bears a grudge: knocking one out empties the PP of the move that did it.'
         : 'Every enemy on the floor bears a grudge: knocking one out empties the PP of the move that did it. The regular attack has no PP, so it is safe.',
-    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions.',
+    [TrapType.WonderTile]: 'Not a trap. An always-visible tile that clears stat changes and some conditions. Time Tripper’s speed stays.',
 };
 
 const BAND_NAMES: Readonly<Record<TrapBand, string>> = { early: 'early', mid: 'middle', late: 'late' };
@@ -1505,7 +1505,7 @@ export const SECRET_BAZAAR_TABLE: WikiTable = {
         ['Kirlia', 'Heals the team.'],
         ['Mime Jr.', 'Fills your Belly.'],
         ['Shedinja', 'Takes you out of the dungeon.'],
-        ['Ursaring', 'Sells wares.'],
+        ['Ursaring', 'Sells a few wares, and each one only once.'],
         ['Swalot', 'Buys or swaps items.'],
     ],
 };
@@ -1980,7 +1980,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In a party, if anyone has not cleared the dungeon, everyone goes in capped. The gate shows the cap before you enter. The Pit, the raid and the dojo are never capped.',
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
-                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does.',
+                'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
                 'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
             ] },
@@ -2479,6 +2479,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
             'src/app/features/dungeon/lib/shiny-sighting.ts',
+            'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/core/services/save/save.service.ts',
@@ -2487,6 +2488,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Shiny odds', paragraphs: [
                 `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
+                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code, rescue or resumed run meet the same Pokémon on the same floors, but not the same shinies.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
@@ -2519,6 +2521,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/core/services/save/rescue-offer-escrow.service.ts',
         ],
         topics: [
@@ -2546,6 +2549,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
                 'A code rescue pays the rescuer the same rank points and item as a board one, but carries no offered item and no thank-you. A code SOS does not expire: it waits until you give up on it, and then the collapse penalty applies.',
                 'If the same team is also on the board, whoever reaches you first brings you home.',
+                'The same screen shares an expedition: a code that starts a friend’s run in a dungeon on the floors yours will have, with the same Pokémon on them. The items on those floors, buried and boxed ones included, and which Pokémon are shiny are rolled fresh for every run, so a code never promises an item or a shiny.',
             ], diagram: RESCUE_CODE_STEPS, difference: 'Rescue codes are this game’s own format. Wonder Mail from the original games does not work.' },
         ],
     },
@@ -2571,7 +2575,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Starting a party', paragraphs: [
                 `Talk to Chimecho in the square to open Play Together. Start a party and share its code, or type in a friend’s. A party holds up to ${BALANCE.partyMaxPlayers} players.`,
                 `A party code is ${SHARE_CODE_LENGTH} letters and digits. It never uses 0, O, 1 or I, and capitals, spaces and dashes do not matter when you type it.`,
-                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel.`,
+                `Reload the page and the game rejoins your party for ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes, with a way to cancel. In a dungeon you go back into the run as it was saved when you reached your floor: your bag, your team and, in the Pit, the levels you reached. If the whole party reloaded, one of you resumes it from Expeditions in progress, on the bulletin board, and everyone else follows back into their own saved run.`,
             ], more: { paragraphs: [
                 'Whoever opens the dungeon gate picks from their own list of dungeons, and the whole party goes in together, whatever each player has cleared. Each player brings only their leader.',
             ] }, figure: { kind: 'capture', media: 'play-together',

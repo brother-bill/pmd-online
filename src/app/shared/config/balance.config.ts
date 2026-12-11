@@ -45,6 +45,19 @@ export const BALANCE = {
     modelHeadTimeoutMs: 8_000,
     modelFileTimeoutMs: 30_000,
     /**
+     * The 3D room asks again for a piece that gave no model, after each of
+     * these waits in turn, its picture standing meanwhile; after the last,
+     * the picture stays until the next visit's library tries again. Only a
+     * file that failed on the way or ran out its bound is fetched again
+     * (`PmdModelLibrary` forgets those since #2440); a definite miss (a 404)
+     * or a placeholder slot is answered from memory, with no request. A
+     * dropped request (a network change, a phone's tab put away) is usually
+     * back within seconds. Discord
+     * 2026-12-06, "Chairs aren't loading in 3D": a chair whose one request
+     * failed stayed its picture for the whole visit.
+     */
+    home3dModelRetryMs: [3_000, 10_000, 30_000] as readonly number[],
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after
@@ -856,6 +869,19 @@ export const BALANCE = {
      */
     partyVoteHostGraceMs: 5_000,
     /**
+     * The host resends its verdict to each voter that has not acked it, this
+     * often (Discord #bugs 2026-12-06/07: one lost result left a guest alone
+     * on "waiting for the others"). Slower than the ballot retry: a guest
+     * whose own ballots get through is answered by those first.
+     */
+    partyVoteVerdictResendMs: 1_000,
+    /**
+     * …for at most this long after deciding (a build that never acks, or a
+     * voter that went quiet). The ballot of a peer still asking is answered
+     * by any peer holding the verdict, with no bound.
+     */
+    partyVoteVerdictResendForMs: 25_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
@@ -959,6 +985,13 @@ export const BALANCE = {
          * others did not). One public, uncached GET per open dialog.
          */
         lobbyRefreshMs: 15_000,
+        /**
+         * Worlds on one page of the Zosma row's list. Six is every default
+         * world (`WORLD_NAMES_DEFAULT`), so the list pages only on a relay
+         * configured with more. A number, not "auto": the row sits in a
+         * dialog that scrolls, so there is no bounded box to measure.
+         */
+        listPageSize: 6,
     },
     /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server
@@ -2248,6 +2281,16 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
+    /**
+     * The dungeon HUD's quick item strip (doc 86 §4): the quick slots, then
+     * the rest of the bag, a page at a time. A mouse wheel or a trackpad
+     * over it turns ONE page per gesture: a wheel event less than this long
+     * after the last one is the same gesture (a trackpad's inertia sends
+     * dozens), so it turns nothing and keeps the gesture open.
+     */
+    quickBarWheelGapMs: 180,
+    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
+    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -6675,6 +6718,14 @@ export const BALANCE = {
      * text-size preference multiplies both.
      */
     canvasTextMinCssPx: 14,
+    /**
+     * How long the viewport meta carries `maximum-scale=1` when a text field
+     * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
+     * snaps the page back to scale 1 when the meta changes, and the meta is
+     * put back after this so a deliberate pinch still works. Long enough for
+     * WebKit to apply the change before it is undone.
+     */
+    focusZoomResetMs: 300,
     /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
