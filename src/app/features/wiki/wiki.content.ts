@@ -2533,6 +2533,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
+                'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
