@@ -215,7 +215,7 @@
             "reason": "internal 1: entity id"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 40,
+            "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
@@ -575,7 +575,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1341,
+            "count": 1342,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
