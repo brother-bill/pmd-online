@@ -9168,6 +9168,29 @@
                     "missing": "そこには もう {{item}}が ない。なにも つかわなかった。",
                     "levelMax": "{{name}}は すでに Lv.{{max}}。{{item}}を のんでも なにも おきない。なにも つかわなかった。",
                     "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。"
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "{{item}}のジュースの こうか",
+                    "count": "×{{count}} ・ 1こで {{effect}}",
+                    "where": {
+                        "bag": "バッグ",
+                        "storage": "そうこ",
+                        "storageLocked": "そうこ（ロック）"
+                    },
+                    "memberLabel": "{{name}}と {{item}}のジュース",
+                    "statSub": "Lv.{{level}} ・ {{fact}}",
+                    "refused": "{{name}}は すでに Lv.{{max}}なので、{{item}}は こうかが ない。",
+                    "give": "{{name}}に ジュースを あげる",
+                    "giveMany": "{{name}}に ジュースを {{count}}こ あげる",
+                    "role": {
+                        "leader": "チームの リーダー",
+                        "party": "パーティ"
+                    }
                 }
             }
         },

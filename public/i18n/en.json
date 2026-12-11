@@ -10933,6 +10933,29 @@
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
                     "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "What the {{item}} juice does",
+                    "count": "×{{count}} · {{effect}} each",
+                    "where": {
+                        "bag": "In your bag",
+                        "storage": "In storage",
+                        "storageLocked": "Locked in storage"
+                    },
+                    "memberLabel": "{{name}} and the {{item}} juice",
+                    "statSub": "Lv. {{level}} · {{fact}}",
+                    "refused": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing.",
+                    "give": "Give {{name}} the juice",
+                    "giveMany": "Give {{name}} {{count}} juices",
+                    "role": {
+                        "leader": "Your team's leader",
+                        "party": "In your party"
+                    }
                 }
             }
         },

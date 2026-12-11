@@ -43,6 +43,24 @@ export const SOURCE_KEYS: Readonly<Record<StatItemSource, string>> = {
     storageLocked: 'story.restaurant.juice_bar.source.storageLocked',
 };
 
+/** A source as the item pane's heading line ("In your bag"), above the item's name. */
+export const SOURCE_WHERE_KEYS: Readonly<Record<StatItemSource, string>> = {
+    bag: 'story.restaurant.juice_bar.pane.where.bag',
+    storage: 'story.restaurant.juice_bar.pane.where.storage',
+    storageLocked: 'story.restaurant.juice_bar.pane.where.storageLocked',
+};
+
+/**
+ * The source as a glyph on a tile's corner (`PmdItemTileComponent`'s mark),
+ * so two piles of one item tell apart at a glance. The words are the
+ * tile's label and the pane's, never the glyph alone (WCAG 1.4.1).
+ */
+export const SOURCE_MARKS: Readonly<Record<StatItemSource, string>> = {
+    bag: '🎒',
+    storage: '📦',
+    storageLocked: '🔒',
+};
+
 /** A boosted stat's name: the dungeon log's own words for it. */
 export const STAT_KEYS: Readonly<Record<PermanentStat, string>> = {
     atk: 'dungeon.log.stat.name.atk',
@@ -89,6 +107,19 @@ export function pileEffect(itemId: string): LogLine | null {
     return logLine('story.restaurant.juice_bar.effect.level', { delta: effect.delta });
 }
 
+/**
+ * What one copy does, short enough for a tile's line under the name
+ * ("▲ Attack +1", "▲ Lv. +5"). The pane says it in a sentence (`pileEffect`).
+ */
+export function pileChip(itemId: string): LogLine | null {
+    const effect = juiceBarEffect(itemId);
+    if (!effect) return null;
+    if (effect.kind === 'permanent-stat') {
+        return logLine('story.restaurant.juice_bar.chip.stat', { stat: logLine(STAT_KEYS[effect.stat]), amount: effect.amount });
+    }
+    return logLine('story.restaurant.juice_bar.chip.level', { delta: effect.delta });
+}
+
 /** Can a press feed more than one copy of this item at once? Vitamins and the Life Seed can; a seed is one at a time. */
 export function feedsByTheHandful(itemId: string): boolean {
     return juiceBarEffect(itemId)?.kind === 'permanent-stat';
@@ -97,6 +128,8 @@ export function feedsByTheHandful(itemId: string): boolean {
 /** One row of the "who drinks it?" list. */
 export interface JuiceBarRow {
     id: string;
+    /** The roster entry itself, for the tile's face (portrait, coat, star, held item). */
+    entry: PmdRosterEntry;
     /** What the team calls it (`pokemonName`). */
     name: string;
     level: number;
@@ -104,6 +137,8 @@ export interface JuiceBarRow {
     inParty: boolean;
     /** The one fact that decides the pick: the stat's boost so far, or the level. */
     fact: LogLine;
+    /** The same fact, short enough for the tile's line under the name. */
+    chip: LogLine;
     /** A raising seed for a Pokémon already at `MAX_LEVEL`: still listed, and says why on press. */
     refused: boolean;
 }
@@ -123,6 +158,7 @@ export function juiceBarRows(itemId: string, roster: readonly PmdRosterEntry[]):
     return rosterPickerOrder(roster).map(entry => {
         const base = {
             id: entry.id,
+            entry,
             name: pokemonName(entry),
             level: entry.level,
             isLeader: entry.partySlot === 0,
@@ -130,26 +166,27 @@ export function juiceBarRows(itemId: string, roster: readonly PmdRosterEntry[]):
         };
         if (effect?.kind === 'permanent-stat') {
             const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            const stat = logLine(STAT_KEYS[effect.stat]);
             return {
                 ...base,
-                fact: logLine('story.restaurant.juice_bar.fact.stat', { stat: logLine(STAT_KEYS[effect.stat]), boost }),
+                fact: logLine('story.restaurant.juice_bar.fact.stat', { stat, boost }),
+                chip: logLine('story.restaurant.juice_bar.chip.boost', { stat, boost }),
                 refused: false,
             };
         }
         if (effect?.kind === 'level-change') {
             if (entry.level >= MAX_LEVEL) {
-                return { ...base, fact: logLine('story.restaurant.juice_bar.fact.levelMax', { max: MAX_LEVEL }), refused: true };
+                const fact = logLine('story.restaurant.juice_bar.fact.levelMax', { max: MAX_LEVEL });
+                return { ...base, fact, chip: fact, refused: true };
             }
-            return {
-                ...base,
-                fact: logLine('story.restaurant.juice_bar.fact.level', {
-                    level: entry.level,
-                    after: seedLevel(entry.level, effect.delta),
-                }),
-                refused: false,
-            };
+            const fact = logLine('story.restaurant.juice_bar.fact.level', {
+                level: entry.level,
+                after: seedLevel(entry.level, effect.delta),
+            });
+            return { ...base, fact, chip: fact, refused: false };
         }
-        return { ...base, fact: logLine('story.restaurant.juice_bar.fact.unusable'), refused: true };
+        const fact = logLine('story.restaurant.juice_bar.fact.unusable');
+        return { ...base, fact, chip: fact, refused: true };
     });
 }
 

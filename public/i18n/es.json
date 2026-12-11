@@ -9168,6 +9168,29 @@
                     "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
                     "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
                     "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Nv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}"
+                },
+                "pane": {
+                    "itemLabel": "Qué hace el zumo de {{item}}",
+                    "count": "×{{count}} · {{effect}} cada uno",
+                    "where": {
+                        "bag": "En tu bolsa",
+                        "storage": "En el almacén",
+                        "storageLocked": "Bloqueado en el almacén"
+                    },
+                    "memberLabel": "{{name}} y el zumo de {{item}}",
+                    "statSub": "Nv. {{level}} · {{fact}}",
+                    "refused": "{{name}} ya está en Nv. {{max}}, así que el {{item}} no le haría nada.",
+                    "give": "Dar el zumo a {{name}}",
+                    "giveMany": "Dar {{count}} zumos a {{name}}",
+                    "role": {
+                        "leader": "Líder de tu equipo",
+                        "party": "En tu grupo"
+                    }
                 }
             }
         },
