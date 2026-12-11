@@ -17,7 +17,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { traversalOf } from './terrain-traversal';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, passesWallCorner } from './range-resolver';
 import {
     iqEfficiencyExpert,
     iqExpGoGetter,
@@ -457,7 +457,7 @@ function teamSupportShare(
         const move = getPMDMove(moveName);
         reach = move.range === 'self' || move.target === 'self'
             ? [user]
-            : RangeResolver.findTargetsInRange(user, moveName, context);
+            : RangeResolver.findAiTargetsInRange(user, moveName, context);
     } catch {
         return 0;
     }
@@ -1233,7 +1233,7 @@ export class EnemyAI {
                     if (dx !== 0 && dy !== 0) {
                         let moveCutsCorners = false;
                         try {
-                            moveCutsCorners = getPMDMove(bestMove).cutsCorners;
+                            moveCutsCorners = passesWallCorner(getPMDMove(bestMove), 'ai');
                         } catch {
                             /* default false */
                         }
@@ -1369,7 +1369,7 @@ export class EnemyAI {
         if (context.canEntityUseMove?.(entity.id, HAZE_MOVE) === false) return null;
         let reach: DungeonEntity[];
         try {
-            reach = RangeResolver.findTargetsInRange(entity, HAZE_MOVE, context);
+            reach = RangeResolver.findAiTargetsInRange(entity, HAZE_MOVE, context);
         } catch {
             return null;
         }
@@ -1434,7 +1434,7 @@ export class EnemyAI {
         return entity.moves.some(moveName => {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
             try {
-                return getPMDMove(moveName).cutsCorners;
+                return passesWallCorner(getPMDMove(moveName), 'ai');
             } catch {
                 return false;
             }
@@ -2161,7 +2161,7 @@ export class EnemyAI {
         const entityIsHostile = isEnemy(entity);
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const hitsOwnSide = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+        const hitsOwnSide = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
             t => t.stats.hp > 0 && (
                 isNeutralToAi(t) ||
                 (move.target === 'all' && move.category !== 'Status' &&
@@ -2195,7 +2195,7 @@ export class EnemyAI {
         const gen = pmdGenerations.get(9);
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = origDir;
         let foes = 0;
         let allies = 0;
@@ -2465,7 +2465,7 @@ export class EnemyAI {
 
             const origDir = entity.direction;
             entity.direction = faceDir;
-            const targets = RangeResolver.findTargetsInRange(entity, moveName, context);
+            const targets = RangeResolver.findAiTargetsInRange(entity, moveName, context);
             entity.direction = origDir;
 
             if (targets.some(t => t.id === player.id)) {
@@ -2564,7 +2564,7 @@ export class EnemyAI {
 
             const origDir = entity.direction;
             entity.direction = faceDir;
-            const hits = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+            const hits = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
                 t => t.id === player.id,
             );
             entity.direction = origDir;
@@ -2622,7 +2622,7 @@ export class EnemyAI {
         // `all` on the floor is the floor itself (weather, terrain): no
         // bodies to score, and its own guards above already ran.
         return move.range === 'floor' && move.target !== 'all'
-            ? RangeResolver.findTargetsInRange(entity, moveName, context)
+            ? RangeResolver.findAiTargetsInRange(entity, moveName, context)
             : targets;
     }
 
@@ -2723,8 +2723,9 @@ export class EnemyAI {
 
     /**
      * Does `moveName`, thrown in `direction`, catch `target`? The range is
-     * RangeResolver's, and beside the target on a diagonal a move that does
-     * not cut corners is stopped by a wall corner, as the melee rung's
+     * RangeResolver's AI view (`findAiTargetsInRange`), and beside the
+     * target on a diagonal a move the AI does not count as cutting corners
+     * (`passesWallCorner`) is stopped by a wall corner, as the melee rung's
      * corner rule has it.
      */
     private static eosReaches(
@@ -2736,12 +2737,12 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (isAdjacent(entity.position, target.position) && !move.cutsCorners && !this.diagonalClear(entity, target, isWalkable)) {
+        if (isAdjacent(entity.position, target.position) && !passesWallCorner(move, 'ai') && !this.diagonalClear(entity, target, isWalkable)) {
             return false;
         }
         const facing = entity.direction;
         entity.direction = direction;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = facing;
         return caught.some(t => t.id === target.id);
     }
@@ -3049,7 +3050,7 @@ export class EnemyAI {
         if (move.range === 'floor' && move.target === 'all') return foes;
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = origDir;
         return caught.filter(t => t.stats.hp > 0 && areHostile(entity, t));
     }
@@ -3287,7 +3288,7 @@ export class EnemyAI {
         const original = entity.direction;
         entity.direction = direction;
         try {
-            return RangeResolver.findTargetsInRange(entity, moveName, context);
+            return RangeResolver.findAiTargetsInRange(entity, moveName, context);
         } catch {
             return [];
         } finally {
@@ -3330,7 +3331,7 @@ export class EnemyAI {
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.
             if (isSelfKoMove(moveName)) continue;
-            if (cornerBlocked && !move.cutsCorners) continue;
+            if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
             if (sureDamage(entity, foe, moveName, context) >= foe.stats.hp) {

@@ -2232,6 +2232,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
+                'At a wall corner, the regular attack and moves aimed at the tile in front cannot hit diagonally past it, unless the move cuts corners, as Ember does. Two-tile moves such as Quick Attack, lines and thrown items always can. Wild Pokémon and partners aim a two-tile move past a corner only when it cuts corners, as Vine Whip does.',
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',

@@ -192,7 +192,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver, hiddenFromMove } from './range-resolver';
+import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -7175,7 +7175,7 @@ export class TurnEngine implements TurnEngineContext {
                 // The resolver's reach, so a leader inside a wall counts the
                 // teammate beside it in the rock.
                 pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
-                move.cutsCorners ?? false,
+                passesWallCorner(move),
                 pos => this.getRoomIndex(pos),
             );
             let inBlast = 0;
