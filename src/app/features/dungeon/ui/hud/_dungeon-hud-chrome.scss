@@ -223,8 +223,9 @@ $member-face-lead: 60px;
 $member-face: 40px;
 $member-indent: $member-face-lead - $member-face;
 // Collapsed (sidenav-style): a column of faces, each teammate's over a thin
-// bar, the leader's alone.
-$member-face-compact-lead: 44px;
+// bar, the leader's alone. The leader's is the whole of its row, so it is
+// sized as a touch target: 44px drew 17px tall on a portrait phone.
+$member-face-compact-lead: 60px;
 $member-face-compact: 34px;
 // The panel's widths, expanded and collapsed, design px.
 $side-width: 340px;
