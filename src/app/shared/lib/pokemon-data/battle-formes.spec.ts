@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     battleFormeDisplayName,
+    currentFormeSpecies,
     entryFormeSpecies,
     speciesFormeToggle,
     storedFormeValue,
@@ -119,5 +120,26 @@ describe('battle formes (Relic Song switches Meloetta)', () => {
         expect(pirouette?.types).toEqual(['Normal', 'Fighting']);
         expect(getPMDSpecies('Meloetta')?.types).toEqual(['Normal', 'Psychic']);
         expect(formeFormVariant('Meloetta-Pirouette')).toBe('0001');
+    });
+
+    /**
+     * What a body is DRAWN as (owner playtest 2026-12-10: the HUD kept
+     * Meloetta's old face after Relic Song): its battle forme while that is
+     * one of its own, else its species.
+     */
+    describe('currentFormeSpecies', () => {
+        it('is the forme the body is in, in the table spelling', () => {
+            expect(currentFormeSpecies('Meloetta', 'Meloetta-Pirouette')).toBe('Meloetta-Pirouette');
+            expect(currentFormeSpecies('Meloetta', 'meloetta-pirouette')).toBe('Meloetta-Pirouette');
+        });
+
+        it('is the species for a base forme, no forme, or a forme that is not its own', () => {
+            expect(currentFormeSpecies('Meloetta')).toBe('Meloetta');
+            expect(currentFormeSpecies('Meloetta', '')).toBe('Meloetta');
+            expect(currentFormeSpecies('Meloetta', null)).toBe('Meloetta');
+            expect(currentFormeSpecies('Meloetta', 'Meloetta')).toBe('Meloetta');
+            expect(currentFormeSpecies('Pikachu', 'Meloetta-Pirouette')).toBe('Pikachu');
+            expect(currentFormeSpecies('Meloetta', 'Deoxys-Attack')).toBe('Meloetta');
+        });
     });
 });

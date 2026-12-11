@@ -96,11 +96,12 @@ export interface RunStartPayload {
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /**
-     * The starter's contents salt for a rescue run or a resume (owner
-     * 2026-12-06, `features/dungeon/lib/floor-contents.ts`): the floors keep
-     * the seed's layout and Pokémon, and every member rolls the same fresh
-     * items and shiny coats on them. Absent means the run replays them, as
-     * every run did before; a positive int32 otherwise
+     * The starter's contents salt, fresh for every run (owner 2026-12-06
+     * for rescues and resumes, 2026-12-10 for every run;
+     * `features/dungeon/lib/floor-contents.ts`): the floors keep the seed's
+     * layout and Pokémon, and every member rolls the same fresh items and
+     * shiny coats on them. Absent means the run replays them (an authored
+     * run, or a starter on an older build); a positive int32 otherwise
      * (`freshContentsSalt`).
      */
     contentsSalt?: number;

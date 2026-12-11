@@ -1,4 +1,5 @@
 import type { EntityStats, EntityStatus } from './entity-types';
+import { permanentTravelSpeed } from './iq-skills';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
 import { DEFAULT_PMD_STAT_STAGES, entryFormeSpecies, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
 
@@ -141,7 +142,8 @@ export function townEntryForme(member: {
  * switch: same floor) they are the live stats verbatim, stat stages, speed
  * changes, a charge and Counter's memory included. Without one (the stairs,
  * an evolution, a debug swap) the floor-scoped state resets, as it always
- * has: stages back to 0, speed back to normal, no charge in flight.
+ * has: stages back to 0, speed back to its permanent level
+ * (`permanentTravelSpeed`: normal, or Time Tripper's), no charge in flight.
  */
 export function statsAfterRebuild(carry: PartyCarry): EntityStats {
     if (carry.board) return structuredClone(carry.stats);
@@ -149,8 +151,9 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         ...carry.stats,
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
         // Speed effects (Agility, String Shot, All-Mach Orb) and
-        // mid-charge state are floor-scoped — never carry them up
-        travelSpeed: 1,
+        // mid-charge state are floor-scoped — never carry them up. Time
+        // Tripper is not: it is the body's own level on every floor.
+        travelSpeed: permanentTravelSpeed(carry.stats),
         travelSpeedChanges: undefined,
         travelSpeedBase: undefined,
         charging: undefined,

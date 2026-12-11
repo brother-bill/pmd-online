@@ -116,59 +116,106 @@ describe('DungeonRunService', () => {
     });
 });
 
-describe('floor contents salt (owner 2026-12-06: rescues reroll contents)', () => {
+describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for every run)', () => {
     let service: DungeonRunService;
     const def = () => getDungeonById('tiny-woods')!;
+    const floors = [1, 2, 3, 5];
 
     beforeEach(() => {
         TestBed.configureTestingModule({});
         service = TestBed.inject(DungeonRunService);
     });
 
-    it('a seeded run with no rescue rolls its contents on its floor seeds, unchanged', () => {
-        service.startRun(def(), 4242);
-        expect(service.contentsSalt()).toBeNull();
-        for (const floor of [1, 2, 5]) expect(service.floorContentsSeed(floor)).toBe(service.floorSeed(floor));
-        expect(service.describeForParty(1)?.contentsSalt).toBeUndefined();
-    });
-
-    it('a rescue visit keeps every floor seed and rerolls every contents seed, fresh per visit', () => {
-        service.startRun(def(), 4242);
-        const layout = [1, 2, 3].map(floor => service.floorSeed(floor));
-        service.rerollFloorContents();
-        const first = [1, 2, 3].map(floor => service.floorContentsSeed(floor));
-        expect([1, 2, 3].map(floor => service.floorSeed(floor))).toEqual(layout);
+    it('two runs on one shared seed keep every floor seed and roll their own contents seeds', () => {
+        // An expedition code pins the seed through the same path e2e does.
+        service.pinNextRunSeed(4242);
+        service.startRun(def());
+        const layout = floors.map(floor => service.floorSeed(floor));
+        const first = floors.map(floor => service.floorContentsSeed(floor));
+        expect(service.contentsSalt()).toBeGreaterThan(0);
         first.forEach((seed, i) => expect(seed).not.toBe(layout[i]));
 
-        // The next visit of the same rescue: same seed, other contents.
+        // The friend's run from the same code: same layout, other contents.
         service.startRun(def(), 4242);
+        expect(floors.map(floor => service.floorSeed(floor))).toEqual(layout);
+        expect(floors.map(floor => service.floorContentsSeed(floor))).not.toEqual(first);
+    });
+
+    it('nothing holding only the run seed can derive the contents: they follow the salt alone', () => {
+        const salts = [0x1234, 0x7654321];
+        let i = 0;
+        const random = vi.spyOn(Math, 'random').mockImplementation(() => salts[i++ % salts.length] / 0x7fffffff);
+        try {
+            service.startRun(def(), 4242);
+            const a = service.floorContentsSeed(1);
+            const aRun = service.contentsRunSeed();
+            service.startRun(def(), 4242);
+            expect(service.floorContentsSeed(1)).not.toBe(a);
+            expect(service.contentsRunSeed()).not.toBe(aRun);
+            expect(service.contentsRunSeed()).not.toBe(service.runSeed());
+        } finally {
+            random.mockRestore();
+        }
+    });
+
+    it('every mode a player can share a seed of is salted: expedition, Pit, raid, story run', () => {
+        service.startRun(def(), 7);
+        expect(service.contentsSalt()).not.toBeNull();
+        service.startPitRun(7);
+        expect(service.contentsSalt()).not.toBeNull();
+        expect(service.startStoryRun(RASCAL_CHASE_ID, 7)).toBe(true);
+        expect(service.contentsSalt()).not.toBeNull();
+    });
+
+    it('the authored modes replay whole: the tutorial and a dojo bout carry no salt', () => {
+        service.startTutorialRun(42);
         expect(service.contentsSalt()).toBeNull();
+        for (const floor of [1, 2]) expect(service.floorContentsSeed(floor)).toBe(service.floorSeed(floor));
+        expect(service.contentsRunSeed()).toBe(service.runSeed());
+        expect(service.startDojoBout('marowak-first', 42)).toBe(true);
+        expect(service.contentsSalt()).toBeNull();
+        expect(service.floorContentsSeed(1)).toBe(service.floorSeed(1));
+    });
+
+    it('a rescue visit or a resume that asks again gets fresh contents on the same layout', () => {
+        service.startRun(def(), 4242);
+        const layout = floors.map(floor => service.floorSeed(floor));
+        const before = floors.map(floor => service.floorContentsSeed(floor));
         service.rerollFloorContents();
-        expect([1, 2, 3].map(floor => service.floorSeed(floor))).toEqual(layout);
-        expect([1, 2, 3].map(floor => service.floorContentsSeed(floor))).not.toEqual(first);
+        expect(floors.map(floor => service.floorSeed(floor))).toEqual(layout);
+        expect(floors.map(floor => service.floorContentsSeed(floor))).not.toEqual(before);
     });
 
     it('a follower given the starter\'s salt rolls the same contents, and a rejoiner is told it', () => {
         service.startRun(def(), 4242);
-        service.rerollFloorContents();
         const salt = service.contentsSalt();
+        expect(salt).not.toBeNull();
         expect(service.describeForParty(3)?.contentsSalt).toBe(salt);
 
-        // A second client: its own injector, its own service.
+        // A second client: its own injector, its own service, its own salt
+        // until it takes the starter's.
         const follower = TestBed.runInInjectionContext(() => new DungeonRunService());
         follower.startRun(def(), 4242);
         follower.setContentsSalt(salt);
         for (const floor of [1, 3, 7]) expect(follower.floorContentsSeed(floor)).toBe(service.floorContentsSeed(floor));
+        expect(follower.contentsRunSeed()).toBe(service.contentsRunSeed());
     });
 
-    it('no run start or run end carries a salt over', () => {
+    it('a starter on an older build sends no salt, and its follower replays the seed as it does', () => {
+        const follower = TestBed.runInInjectionContext(() => new DungeonRunService());
+        follower.startRun(def(), 4242);
+        follower.setContentsSalt(null);
+        for (const floor of [1, 3]) expect(follower.floorContentsSeed(floor)).toBe(follower.floorSeed(floor));
+        expect(follower.describeForParty(1)?.contentsSalt).toBeUndefined();
+    });
+
+    it('no run carries its salt over to the next, and a run end clears it', () => {
         service.startRun(def(), 4242);
-        service.rerollFloorContents();
+        const first = service.contentsSalt();
         service.endRun();
         expect(service.contentsSalt()).toBeNull();
-        service.rerollFloorContents();
         service.startPitRun(7);
-        expect(service.contentsSalt()).toBeNull();
+        expect(service.contentsSalt()).not.toBe(first);
     });
 });
 
@@ -387,13 +434,14 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
             dungeonId: 'tiny-woods',
             runSeed: 4242,
             runId: service.runInstanceId(),
+            contentsSalt: service.contentsSalt(),
             floor: 3,
         });
     });
 
     it('omits floor 1, which is where a follower lands anyway', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId() });
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId(), contentsSalt: service.contentsSalt() });
     });
 
     it('names the pit and the raid by their own ids, not the skin they wear', () => {
@@ -403,6 +451,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
             dungeonId: 'the-pit',
             runSeed: 11,
             runId: service.runInstanceId(),
+            contentsSalt: service.contentsSalt(),
             floor: 12,
         });
     });
@@ -434,6 +483,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
             dungeonId: 'tiny-woods',
             runSeed: 4242,
             runId: service.runInstanceId(),
+            contentsSalt: service.contentsSalt(),
             floor: 3,
             hostFirstClear: true,
         });
@@ -442,7 +492,7 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
     it('a host who has cleared it says nothing, the same as an older host', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
         service.setHostFirstClear(false);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId() });
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId(), contentsSalt: service.contentsSalt() });
     });
 
     it('describes only the run it was set for: every run start clears it', () => {
