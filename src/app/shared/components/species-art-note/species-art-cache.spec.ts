@@ -1,4 +1,5 @@
 import type { PortraitManifest, PortraitVariant } from '../../lib/portraits/portrait-loader.service';
+import { portraitOf, speciesPortrait } from '../../lib/portraits/species-portrait';
 import type { SpeciesPortraitSource } from '../../lib/portraits/species-portrait';
 import { SpeciesArtCache } from './species-art-cache';
 
@@ -33,27 +34,27 @@ describe('SpeciesArtCache', () => {
         const { portraits } = source();
         const cache = new SpeciesArtCache(portraits);
         await cache.load([
-            { species: 'Unown' },
-            { species: 'Unown', arrivedAs: { name: 'Unown-B' } },
-            { species: 'Unown', arrivedAs: { name: 'Unown-!' } },
+            speciesPortrait('Unown'),
+            portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }),
+            portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-!' } }),
         ]);
-        expect(cache.url('Unown')).toBe('portraits/0201/0000/Normal.png');
-        expect(cache.url('Unown', false, { name: 'Unown-B' })).toBe('portraits/0201/0001/Normal.png');
-        expect(cache.url('Unown', false, { name: 'Unown-!' })).toBe('portraits/0201/0026/Normal.png');
+        expect(cache.url(speciesPortrait('Unown'))).toBe('portraits/0201/0000/Normal.png');
+        expect(cache.url(portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }))).toBe('portraits/0201/0001/Normal.png');
+        expect(cache.url(portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-!' } }))).toBe('portraits/0201/0026/Normal.png');
     });
 
     it('shares one lookup between forms that draw the same, and with the species when no form applies', async () => {
         const { portraits, asked } = source();
         const cache = new SpeciesArtCache(portraits);
         await cache.load([
-            { species: 'Unown', arrivedAs: { name: 'Unown-B' } },
-            { species: 'Unown', arrivedAs: { name: 'Unown-B' } },
-            { species: 'Unown', arrivedAs: null },
+            portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }),
+            portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }),
+            portraitOf({ species: 'Unown', arrivedAs: null }),
             // Another species' name draws the species: the plain Unown's lookup.
-            { species: 'Unown', arrivedAs: { name: 'Pikachu-Alola-Bias' } },
+            portraitOf({ species: 'Unown', arrivedAs: { name: 'Pikachu-Alola-Bias' } }),
         ]);
         expect(asked).toHaveLength(2);
-        expect(cache.has('Unown', false, { name: 'Pikachu-Alola-Bias' })).toBe(true);
-        expect(cache.url('Unown', false, { name: 'Pikachu-Alola-Bias' })).toBe('portraits/0201/0000/Normal.png');
+        expect(cache.has(portraitOf({ species: 'Unown', arrivedAs: { name: 'Pikachu-Alola-Bias' } }))).toBe(true);
+        expect(cache.url(portraitOf({ species: 'Unown', arrivedAs: { name: 'Pikachu-Alola-Bias' } }))).toBe('portraits/0201/0000/Normal.png');
     });
 });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
 
 /**
@@ -85,7 +85,7 @@ export class DungeonHudPortraitComponent {
             onCleanup(() => (live = false));
             this.url.set(null);
             if (!species) return;
-            loadSpeciesPortraitUrl(this.portraits, species, { shiny })
+            loadSpeciesPortraitUrl(this.portraits, portraitOf({ species, shiny }))
                 .then(url => {
                     if (live) this.url.set(url);
                 })

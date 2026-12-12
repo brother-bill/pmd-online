@@ -1,5 +1,5 @@
 import { statusNameKey } from '../../../../../shared/lib/status/status-name-key';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -18,7 +18,8 @@ import { locationLabelFor, locationRegionIcon } from '../../../lib/location-labe
 import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
 import { STATUS_META } from '../../../../dungeon/lib/turn-system/status-engine';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { portraitOf, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import {
     buildPartyStatusRows,
     type PartyStatusRow,
@@ -156,7 +157,7 @@ let nextDialogId = 0;
                         [class.gone]="row.connection?.state === 'disconnected'">
                         <!-- The species is in the words below; this is its picture -->
                         <span class="portrait" aria-hidden="true">
-                            @if (portraitUrls().get(row.face); as url) {
+                            @if (art.url(row.portrait); as url) {
                             <img class="art" [src]="url" alt="" />
                             } @else {
                             <span class="placeholder">?</span>
@@ -216,7 +217,7 @@ let nextDialogId = 0;
                     @for (gap of meshGaps(); track gap.peerId) {
                     <li class="member gone unlinked" [attr.aria-labelledby]="idBase + '-gap-' + $index">
                         <span class="portrait" aria-hidden="true">
-                            @if (portraitUrls().get(gap.species); as url) {
+                            @if (art.url(gap.portrait); as url) {
                             <img class="art" [src]="url" alt="" />
                             } @else {
                             <span class="placeholder">?</span>
@@ -536,16 +537,17 @@ export class PartyStatusDialogComponent {
     protected readonly floorSync = inject(FloorSyncService);
     private readonly dialogs = inject(DialogService);
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly eventLog = inject(MpEventLogService);
     private readonly summaries = inject(IssueSummaryService);
     private readonly document = inject(DOCUMENT);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
-    /** species → portrait URL; a missing one keeps the "?" placeholder. */
-    protected readonly portraitUrls = signal(new Map<string, string>());
-    /** Species already asked for, so the ping tick does not re-ask. */
-    private readonly portraitsRequested = new Set<string>();
+    /**
+     * Each row's portrait by species AND coat (a shiny leader shows its
+     * shiny face); a missing one keeps the "?" placeholder. The cache asks
+     * each subject once, so the ping tick does not re-ask.
+     */
+    protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** The members list, or the connection diagnostics behind it. */
     protected readonly view = signal<PartyStatusView>(this.data?.view ?? 'members');
     protected readonly reportText = signal('');
@@ -579,7 +581,8 @@ export class PartyStatusDialogComponent {
             connectionFor: peerId => this.session.connectionFor(peerId),
             now: Date.now(),
             floorHostId: this.floorSync.hostId(),
-        });
+            // Each row's own coat, in the forme its body is in now (`face`).
+        }).map(row => ({ ...row, portrait: portraitOf({ species: row.face, shiny: row.shiny }) }));
     });
 
     /**
@@ -611,6 +614,9 @@ export class PartyStatusDialogComponent {
                     peerId: gap.peerId,
                     name: gap.name || this.t('story.party.status.mesh.someone'),
                     species: gap.species,
+                    // The mesh report names the member's species only (`MeshGap`):
+                    // no coat travels with it, so this is the species' own face.
+                    portrait: speciesPortrait(gap.species),
                     line: this.t(key, { via }),
                 };
             });
@@ -625,18 +631,11 @@ export class PartyStatusDialogComponent {
     });
 
     constructor() {
-        // One portrait per species as members appear — a teammate who
-        // joins while the screen is open gets theirs too. A member's is in
-        // the forme their body is in (`PartyStatusRow.face`).
+        // One portrait per member as they appear: a teammate who joins
+        // while the screen is open gets theirs too.
         effect(() => {
-            const faces = [...this.rows().map(row => row.face), ...this.meshGaps().map(gap => gap.species)];
-            for (const species of faces) {
-                if (this.portraitsRequested.has(species)) continue;
-                this.portraitsRequested.add(species);
-                void loadSpeciesPortraitUrl(this.portraits, species).then(url => {
-                    if (url) this.portraitUrls.update(m => new Map(m).set(species, url));
-                });
-            }
+            const subjects = [...this.rows(), ...this.meshGaps()].map(row => row.portrait);
+            untracked(() => void this.art.load(subjects));
         });
     }
 

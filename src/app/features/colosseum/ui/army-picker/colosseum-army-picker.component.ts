@@ -13,6 +13,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
+import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
+import type { PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import { MovePreviewDirective } from '../../../../shared/components/move-details/move-preview.directive';
 import { TypeChipComponent } from '../../../../shared/components/type-chip/type-chip.component';
 import {
@@ -409,12 +411,12 @@ export class ColosseumArmyPickerComponent {
     constructor() {
         effect(() => {
             const cards = [...this.army(), ...this.view().offers, ...(this.view().opponent ?? [])];
-            void this.art.load(cards.map(card => ({ species: cardDexName(card.fighter), shiny: card.fighter.shiny === true })));
+            void this.art.load(cards.map(cardPortrait));
         });
     }
 
     protected portrait(card: ArmyPickerCard): string | null {
-        return this.art.url(cardDexName(card.fighter), card.fighter.shiny === true);
+        return this.art.url(cardPortrait(card));
     }
 
     protected types(card: ArmyPickerCard): readonly string[] {
@@ -446,4 +448,9 @@ export class ColosseumArmyPickerComponent {
         const picked = new Set(this.picked());
         this.chosen.emit(this.view().offers.filter(card => picked.has(card.id)));
     }
+}
+
+/** A fighter's own face: its dex species and its coat. */
+function cardPortrait(card: ArmyPickerCard): PortraitSubject {
+    return portraitOf({ species: cardDexName(card.fighter), shiny: card.fighter.shiny });
 }

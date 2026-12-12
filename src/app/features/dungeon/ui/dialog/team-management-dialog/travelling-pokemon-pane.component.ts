@@ -38,6 +38,8 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
+import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { speciesArtKey } from '../../../../../shared/lib/portraits/species-portrait';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
 import {
@@ -143,7 +145,7 @@ interface Candidate {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(row.entry.species, row.entry.shiny === true, row.entry.arrivedAs); as url) {
+                    @if (art.url(portraitOf(row.entry)); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -305,7 +307,7 @@ interface Candidate {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(row.mon.species, row.mon.shiny, arrivedAsOf(row)); as url) {
+                    @if (art.url(rowPortrait(row)); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -668,6 +670,8 @@ export class TravellingPokemonPaneComponent implements OnInit {
     protected readonly notice = signal('');
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
+    /** For the template: a roster entry's own face. */
+    protected readonly portraitOf = portraitOf;
 
     private readonly list = viewChild(PmdCursorListDirective);
 
@@ -725,7 +729,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     /** The cursor Pokémon's art status, for the line under the info. */
     protected readonly cursorArt = computed(() => {
         const row = this.cursorRow();
-        return row ? this.art.status(row.mon.species, row.mon.shiny, this.arrivedAsOf(row)) : null;
+        return row ? this.art.status(this.rowPortrait(row)) : null;
     });
 
     /** The cursor candidate's art status. */
@@ -733,7 +737,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         const rows = this.candidates();
         if (rows.length === 0) return null;
         const { entry } = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
-        return this.art.status(entry.species, entry.shiny === true, entry.arrivedAs);
+        return this.art.status(portraitOf(entry));
     });
 
     /** The cursor candidate in full, and why it cannot go if it cannot. */
@@ -765,7 +769,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         this.brobotState.set({ kind: 'loading' });
         const next = await this.brobotTransfers.list();
         this.brobotState.set(next);
-        if (next.kind === 'linked') void this.art.load(next.pokemon);
+        if (next.kind === 'linked') void this.art.load(next.pokemon.map(mon => portraitOf(mon)));
     }
 
     async refreshMinecraft(): Promise<void> {
@@ -837,6 +841,11 @@ export class TravellingPokemonPaneComponent implements OnInit {
             return this.t('minecraftTravel.row.nicknamed', { nickname: row.mon.nickname, species: row.mon.species });
         }
         return row.mon.species;
+    }
+
+    /** A row's own face: its species, its coat and (a Minecraft traveller's) arrived form. */
+    protected rowPortrait(row: TravellingRow): PortraitSubject {
+        return portraitOf({ species: row.mon.species, shiny: row.mon.shiny, arrivedAs: this.arrivedAsOf(row) });
     }
 
     /** The form a Minecraft traveller arrived as, where PMD shows it as its species; brobot's never differ. */
@@ -1026,7 +1035,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
             return;
         }
         const bringing = mon.state !== 'here';
-        const artStatus = bringing ? this.art.status(mon.species, mon.shiny) : null;
+        const artStatus = bringing ? this.art.status(this.rowPortrait(row)) : null;
         const confirmed = await this.dialogs.confirm({
             title: bringing
                 ? this.t('transfer.confirm.bringTitle', { species: mon.species })
@@ -1084,7 +1093,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         }
         const name = this.displayName(row);
         const bringing = mon.state === 'arrived';
-        const artStatus = this.art.status(mon.species, mon.shiny, mon.arrivedAs);
+        const artStatus = this.art.status(this.rowPortrait(row));
         const arrived = this.arrivedLine(row);
         const note = [artStatus ? this.t(speciesArtKey(artStatus)) : '', arrived].filter(Boolean).join(' · ');
         const confirmed = await this.dialogs.confirm(
@@ -1148,7 +1157,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         this.unregisteredCount.set(roster.length - registered.length);
         this.picking.set(true);
         void this.art.load(
-            registered.map(entry => ({ species: entry.species, shiny: entry.shiny === true, arrivedAs: entry.arrivedAs })),
+            registered.map(entry => portraitOf(entry)),
         );
     }
 
@@ -1179,7 +1188,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         const traveller = outcome.traveller;
         if (traveller) {
             this.replaceTraveller(row.entry.id, traveller);
-            void this.art.load([traveller]);
+            void this.art.load([portraitOf(traveller)]);
         } else {
             // It went, but the answer did not describe it: ask where it is.
             await this.refreshMinecraftKeepingNotice();
@@ -1223,6 +1232,6 @@ export class TravellingPokemonPaneComponent implements OnInit {
     }
 
     private loadMinecraftPortraits(state: MinecraftState): void {
-        if (state.kind === 'linked') void this.art.load(state.travellers);
+        if (state.kind === 'linked') void this.art.load(state.travellers.map(traveller => portraitOf(traveller)));
     }
 }
