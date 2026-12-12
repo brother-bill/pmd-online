@@ -23,8 +23,9 @@
  *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: each
  *    travels here from the Minecraft server, and may also spawn in a
  *    dungeon or be evolved into at its region's Spring
- *    (`regional-springs.ts`); the travel line says "only" when nothing
- *    else brings one;
+ *    (`regional-springs.ts`) or, from a form of its own region, at any
+ *    Spring (its `family`); the travel line says "only" when nothing else
+ *    brings one;
  *  - the Friend Area it lives in, its name and its price from
  *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
  */
@@ -240,11 +241,12 @@ function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
 
 /**
  * `sources` with a regional form's travel source told whether it is the only
- * way in: true only when the form spawns nowhere (`spawns`) and nothing
- * else names it.
+ * way in: true only when the form spawns nowhere (`spawns`), no Spring
+ * evolves into it (`evolvedInto`: Vulpix-Alola into Ninetales-Alola) and
+ * nothing else names it.
  */
-function withTravelOnly(sources: readonly OtherSource[], spawns: boolean): OtherSource[] {
-    const only = !spawns && sources.every(source => source.kind === 'travel');
+function withTravelOnly(sources: readonly OtherSource[], spawns: boolean, evolvedInto: boolean): OtherSource[] {
+    const only = !spawns && !evolvedInto && sources.every(source => source.kind === 'travel');
     return sources.map(source => (source.kind === 'travel' ? { kind: 'travel', only } : source));
 }
 
@@ -271,12 +273,13 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
     }
     const other = otherSources(sources);
     const species: SpeciesSpawns[] = speciesNames([...foundIn.keys(), ...other.keys()]).map(name => {
-        const ways = withTravelOnly(other.get(name) ?? [], foundIn.has(name));
+        const family = evolutionLine(name);
+        const evolvedInto = family?.steps.some(step => step.to === name) ?? false;
+        const ways = withTravelOnly(other.get(name) ?? [], foundIn.has(name), evolvedInto);
         const info = getPMDSpecies(name);
         const dexNo = info?.num ?? 0;
         const recruit = recruitInfo(name);
         const regional = regionalForm(name);
-        const family = evolutionLine(name);
         const es = sources.names.es[dexNo] ?? null;
         const ja = sources.names.ja[dexNo] ?? null;
         return {
