@@ -478,6 +478,26 @@ describe('CrashReportService (pmd-online)', () => {
             expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'save/roster', why: 'save closed' } }));
         });
 
+        it("the tab replacing its own database (a recreate) absorbs it, during the replace or started inside the hold", () => {
+            const { reports, closed, exception, breadcrumb, hold } = setUp();
+
+            closed.beginReplace();
+            reports.captureUnhandled(bareAbort());
+            closed.markReplaced();
+            closed.endReplace();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'unhandled', why: 'save being replaced' } }));
+
+            reports.reportRejection('save/profile')(bareAbort());
+            closed.beginReplace();
+            closed.markReplaced();
+            closed.endReplace();
+            hold();
+
+            expect(closed.state()).toBe('open');
+            expect(exception).not.toHaveBeenCalled();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'save/profile', why: 'save closed' } }));
+        });
+
         it('a page that goes hidden inside the hold absorbs it too (the tab torn down)', () => {
             const { reports, exception, breadcrumb, state, hold } = setUp();
 

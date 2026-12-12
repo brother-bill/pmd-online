@@ -260,6 +260,16 @@ describe('save database closed under the tab', () => {
         expect(closed.closeCount()).toBe(2);
     });
 
+    it('counts this tab replacing its own database as the old connection closing', () => {
+        TestBed.configureTestingModule({});
+        const closed = TestBed.inject(SaveDatabaseClosedService);
+        closed.beginReplace();
+        closed.markReplaced();
+        closed.endReplace();
+        expect(closed.state()).toBe('open');
+        expect(closed.closeCount()).toBe(1);
+    });
+
     it('counts a reopen that ends closed for good once', () => {
         TestBed.configureTestingModule({});
         const closed = TestBed.inject(SaveDatabaseClosedService);

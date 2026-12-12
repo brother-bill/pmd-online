@@ -606,9 +606,11 @@ export class CrashReportService extends SharedCrashReportService {
      *
      *  - on a hidden page (background, freeze, unload) it is a breadcrumb;
      *  - on a visible one it is held `BALANCE.crashReportSaveAbortHoldMs`.
-     *    If the save closed or started reopening in that time (its close
-     *    count moved), the open failed on a deletion, or the page went
-     *    hidden, it is a breadcrumb; the closed save reports itself.
+     *    If the save closed, started reopening or was replaced by this
+     *    tab in that time (its close count moved), the open failed on a
+     *    deletion, or the page went hidden, it is a breadcrumb; the closed
+     *    save reports itself. One met while the tab replaces its own
+     *    database is a breadcrumb at once.
      *    Otherwise it is sent, through `release`, as the error it is: a
      *    write lost on a visible page with the save open.
      */
@@ -616,6 +618,11 @@ export class CrashReportService extends SharedCrashReportService {
         if (this.isReleasedAbort(error)) return false;
         if (pageHidden()) {
             this.noteBareAbort(where, 'page hidden', error);
+            return true;
+        }
+        if (this.closedSave.replacing()) {
+            // The tab is closing its own database to open a fresh one.
+            this.noteBareAbort(where, 'save being replaced', error);
             return true;
         }
         if (typeof error !== 'object' || error === null) return false;

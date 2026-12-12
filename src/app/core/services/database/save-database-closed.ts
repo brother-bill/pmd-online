@@ -94,7 +94,7 @@ export class SaveDatabaseClosedService {
 
     /**
      * How many times the save has left `open` in this page: a close for
-     * good or a reopen starting. Never goes down, so a reader that saw one
+     * good, a reopen starting, or this tab replacing its own database. Never goes down, so a reader that saw one
      * value and later sees another knows the save closed in between, even
      * if a reopen has already put it back (`CrashReportService`'s held
      * transaction aborts).
@@ -173,6 +173,8 @@ export class SaveDatabaseClosedService {
      */
     beginReplace(): void {
         this.replacements += 1;
+        // The old connection closes: its aborted transactions are that close.
+        this.closures++;
     }
 
     /** The replace `beginReplace` started is over, opened or not. */
