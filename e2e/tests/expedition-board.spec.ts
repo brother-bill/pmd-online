@@ -30,6 +30,8 @@ async function restToHub(page: Page): Promise<void> {
     // The ground menu is a lib-game-menu listbox (#1261): its rows are
     // options, so a button lookup waits out the test's 90s.
     await page.getByRole('option', { name: /rest \(save & leave\)/i }).click();
+    // Since 99e85caf7 Rest asks first (this floor's gains stay behind).
+    await page.getByRole('button', { name: /^save & leave$/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
         undefined,
@@ -75,6 +77,9 @@ test.describe('expedition board (multi-run parking)', () => {
         const gate = page.locator('app-set-out-dialog');
         await gate.locator('.place-list button.place[data-kind="pit"]').click();
         await gate.locator('[data-set-out-enter]').click();
+        // Since 04d0d1cc1 the square asks first about the parked Tiny Woods
+        // run; setting out for the Pit keeps that one on the board.
+        await page.getByRole('button', { name: /^set out for pit of \d+ trials$/i }).click();
         await waitForDungeonLive(page);
         await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
         await page.waitForFunction(
