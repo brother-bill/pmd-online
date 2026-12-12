@@ -2505,7 +2505,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
-                `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each link in a dungeon costs a Link Box, so a three-move chain is two.`,
+                `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },

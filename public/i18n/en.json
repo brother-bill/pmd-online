@@ -9434,19 +9434,45 @@
             "link": {
                 "open": "Link moves ▸",
                 "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP, and every one of them is a little less accurate.",
+                "hint": "Pick a move, then the move to link it with. If they are apart, the second one moves to sit under the first. Linked moves fire on one turn, top to bottom, each paying its own PP, and every one is a little less accurate.",
                 "linked": "Linked",
-                "unlinked": "Not linked",
                 "too-long": "A chain can hold at most {{max}} moves.",
                 "cost": "Each new link spends one {{item}}. You have {{count}}. Breaking a link is free.",
                 "needs-box": "Needs a {{item}}",
                 "no-box": "There is no {{item}} in the bag to link with.",
                 "aria": {
-                    "chain": "Chain {{first}} into {{second}}",
-                    "needs-box": "Chain {{first}} into {{second}}, needs a {{item}}",
                     "break": "Break the chain between {{first}} and {{second}}",
                     "in-chain": "part of a linked chain",
-                    "sealed": "sealed"
+                    "sealed": "sealed",
+                    "pick": "Link {{move}} with another move",
+                    "pick-needs-box": "Link {{move}} with another move, needs a {{item}}",
+                    "full": "{{move}}, its chain is full at {{max}} moves"
+                },
+                "pick": "Link…",
+                "full": "Chain full",
+                "same-chain": "{{first}} and {{second}} are already in one chain.",
+                "done": "Linked {{first}} into {{second}}.",
+                "done-moved": "Moved {{second}} to slot {{slot}}, under {{first}}, and linked them.",
+                "info-break": "Choose to break the link between {{first}} and {{second}}. Breaking a link is free.",
+                "partner": {
+                    "title": "Link {{move}} with…",
+                    "picked": "Picked",
+                    "in-chain": "Same chain",
+                    "next": "Link",
+                    "to-slot": "To slot {{slot}}",
+                    "too-long": "Too long",
+                    "info-next": "{{first}} and {{second}} link: {{first}} fires, then {{second}}.",
+                    "info-move": "{{second}} moves to slot {{slot}}, right under {{first}}, and the two link. The moves between them shift one place.",
+                    "info-chain": "{{second}} is linked under {{head}}, so the whole chain from {{head}} moves to sit under {{first}} and links on.",
+                    "info-picked": "This is the move being linked. Choose it again to go back.",
+                    "aria": {
+                        "picked": "{{move}}, the move being linked. Choose it again to go back",
+                        "in-chain": "{{move}}, already in this chain",
+                        "too-long": "{{move}}, the chain would pass {{max}} moves",
+                        "next": "Link {{first}} with {{second}}",
+                        "move": "Link {{first}} with {{second}}, {{second}} moves to slot {{slot}}",
+                        "needs-box": "Link {{first}} with {{second}}, needs a {{item}}"
+                    }
                 }
             },
             "reorder": {
@@ -18398,7 +18424,8 @@
                 "link-no-box": "You need {{item}} to link moves together.",
                 "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
                 "disabled": "{{name}}'s {{move}} is disabled!",
-                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!"
+                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
+                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it."
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
