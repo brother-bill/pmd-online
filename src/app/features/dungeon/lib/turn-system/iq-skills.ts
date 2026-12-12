@@ -119,8 +119,8 @@ export function applyIqStatSkills(stats: EntityStats): void {
     }
     // Absolute Mover: break through walls. Not the Ghost's `walls` (phasing):
     // `breaksWalls` lets the leader's own step onto a BREAKABLE wall turn it
-    // into ground, at `BALANCE.wallBreakBellyCost` belly (the turn engine's
-    // `breakWallUnder`). Unbreakable, impassable and border walls stay solid.
+    // into ground, at `BALANCE.wallBreakBellyCost` belly, none since #6317
+    // (the turn engine's `breakWallUnder`). Unbreakable, impassable and border walls stay solid.
     if (activeStats(stats, 'Absolute Mover') && stats.traversal) {
         stats.traversal = { ...stats.traversal, breaksWalls: true };
     }
@@ -387,9 +387,9 @@ export function iqMoneyMultiplier(entity: DungeonEntity): number {
 
 // ── Resource / economy skills (leader-scoped) ──────────────────────────────
 
-/** Energy Saver [Leader] — the belly drain's scale: `BALANCE.energySaverBellyDrainScale` (x3/4), else 1. */
-export function iqBellyDrainScale(leader: DungeonEntity): number {
-    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainScale : 1;
+/** Energy Saver [Leader] — steps on the belly drain's table: `BALANCE.energySaverBellyDrainSteps` (one down), else 0. */
+export function iqBellyDrainSteps(leader: DungeonEntity): number {
+    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainSteps : 0;
 }
 
 /** Survivalist [Leader] — +10% max belly (re-applied at every floor build,

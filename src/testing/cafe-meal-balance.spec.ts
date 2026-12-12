@@ -5,7 +5,7 @@ import { RECIPES } from '../app/shared/config/cafe/recipes.config';
 import { CAFE_MEALS } from '../app/shared/config/cafe/cafe-meals.config';
 import {
     cafeMealBellyBonus,
-    cafeMealBellyDrainScale,
+    cafeMealBellyDrainSteps,
     cafeMealEffect,
     cafeMealFloorsLeft,
     cafeMealHolds,
@@ -26,17 +26,17 @@ import {
  * `BALANCE.cafeMeal` promises, pinned against the arithmetic that keeps it.
  *
  *  - **Caps**: the price is a sink a whole crew's wages never exceed; the
- *    wage stops at its daily cap; the belly bonus stops at its max; each
- *    buff stops at its IQ skill's number.
+ *    wage stops at its daily cap; the belly bonus stops at its max; bright
+ *    stops at Exp. Elite's number, and hearty is one slow-down step on the
+ *    belly drain's table, as Energy Saver is (#6317).
  *  - **Non-stacking**: one meal slot, the last meal eaten, spent by one run.
  *  - **Expiry**: an uneaten meal waits `validGameDays`; an eaten one's buff
  *    lasts `floors` floors and ends with the run.
  */
 
 const MEAL = BALANCE.cafeMeal;
-/** Energy Saver's belly drain scale and Exp. Elite's multiplier (`iq-skills.ts`), and the plain values. */
-const ENERGY_SAVER = BALANCE.energySaverBellyDrainScale;
-const PLAIN = 1;
+/** Energy Saver's belly drain steps and Exp. Elite's multiplier (`iq-skills.ts`). */
+const ENERGY_SAVER = BALANCE.energySaverBellyDrainSteps;
 const EXP_ELITE = 1.1;
 
 describe('café meal balance: caps (doc 75 §2.6, §4.4)', () => {
@@ -90,12 +90,11 @@ describe('café meal balance: caps (doc 75 §2.6, §4.4)', () => {
         expect(MEAL.maxBellyBonus.max).toBeLessThanOrEqual(BALANCE.home.restedMaxBellyBonus);
     });
 
-    it('hearty slows the belly to Energy Saver’s scale, and with Energy Saver adds nothing', () => {
-        expect(MEAL.buffs.hearty.bellyDrainScale).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyDrainScale(PLAIN, 'hearty')).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyDrainScale(ENERGY_SAVER, 'hearty')).toBe(ENERGY_SAVER);
-        expect(cafeMealBellyDrainScale(PLAIN, 'bright')).toBe(PLAIN);
-        expect(cafeMealBellyDrainScale(PLAIN, null)).toBe(PLAIN);
+    it('hearty is one slow-down step, Energy Saver’s size, and only hearty has one (#6317)', () => {
+        expect(MEAL.buffs.hearty.bellyDrainSteps).toBe(ENERGY_SAVER);
+        expect(cafeMealBellyDrainSteps('hearty')).toBe(ENERGY_SAVER);
+        expect(cafeMealBellyDrainSteps('bright')).toBe(0);
+        expect(cafeMealBellyDrainSteps(null)).toBe(0);
     });
 
     it('bright is a small EXP nudge under Exp. Elite, and with Exp. Elite adds nothing (the larger, never the product)', () => {

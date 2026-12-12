@@ -91,6 +91,7 @@ function makeStore(
         // stand-in returns 0 — the orb's "nothing was stuck" branch.
         cleanseStickyItems: () => 0,
         restoreBelly: () => undefined,
+        raiseMaxBelly: () => 0,
         setEndReason: () => undefined,
         terrainData: () => null,
         markExplored: () => undefined,

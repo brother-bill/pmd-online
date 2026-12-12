@@ -35,6 +35,7 @@ import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
@@ -728,8 +729,6 @@ export const EXPLORERS_SAME: Readonly<Record<string, ExplorersGroup>> = {
 
 /** Items checked against Explorers of Sky that work differently here, and how. */
 export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
-    apple_red: 'Unlike Explorers of Sky, eating it on a full Belly does not make the Belly bigger.',
-    big_apple: 'Unlike Explorers of Sky, eating it on a full Belly does not make the Belly bigger.',
     protein: 'Explorers of Sky gives +3.',
     iron: 'Explorers of Sky gives +3.',
     calcium: 'Explorers of Sky gives +3.',
@@ -842,6 +841,20 @@ export const ITEM_COUNTS = {
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
+
+/**
+ * How the leader's slow-downs and speed-ups move the Belly's drain, from the
+ * engine's own step table (`bellyDrainScale`, #6317): the rate with one, two
+ * and three slow-downs, and with Gluttony alone.
+ */
+export const BELLY_DRAIN_STEPS_LINE = `Energy Saver, a held Stamina Band and a hearty café meal on the leader each slow it by one step: ×${bellyDrainScale(-1)} for one, ×${bellyDrainScale(-2)} for two, ×${bellyDrainScale(-3)} for all three. A Gluttony leader speeds it one step (×${bellyDrainScale(1)} alone), so Gluttony and one slow-down cancel out.`;
+
+/** The Belly a leader's linked chain costs at each length this game allows (`BALANCE.maxLinkedMoves`). */
+export const LINKED_CHAIN_BELLY_WORDS = listAnd(
+    Array.from({ length: Math.max(0, BALANCE.maxLinkedMoves - 1) }, (_, i) => i + 2).map(
+        moves => `${linkedChainBellyCost(moves)} for ${moves} moves`,
+    ),
+);
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
 /** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
@@ -2093,7 +2106,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). You are warned when it drops below ${BALANCE.bellyWarningBelow.first} and again below ${BALANCE.bellyWarningBelow.second}: the Belly on the HUD gets a ! (then !!), and a held walk stops so you notice. At zero you lose ${BALANCE.starvationDamagePerTurn} HP every turn, and each step needs its own press. Eat to refill it.`,
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. ${BELLY_DRAIN_STEPS_LINE} Each turn the leader ends inside a wall costs ${BALANCE.inWallBellyPerTurn} more, and the leader's linked chain costs more: ${LINKED_CHAIN_BELLY_WORDS}. ${BALANCE.wallBreakBellyCost > 0 ? `Breaking a wall with Absolute Mover costs ${BALANCE.wallBreakBellyCost} more.` : 'Breaking a wall with Absolute Mover costs nothing extra.'} You are warned when it drops below ${BALANCE.bellyWarningBelow.first} and again below ${BALANCE.bellyWarningBelow.second}: the Belly on the HUD gets a ! (then !!), and a held walk stops so you notice. At zero you lose ${BALANCE.starvationDamagePerTurn} HP every turn, and each step needs its own press. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
@@ -2456,7 +2469,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
                 `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each link in a dungeon costs a Link Box, so a three-move chain is two.`,
             ], more: { paragraphs: [
-                `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. Breaking a link gives nothing back and costs nothing.`,
+                `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',

@@ -1271,8 +1271,9 @@ export class DungeonPlayer {
      * check a key press makes (`canMoveToWithDiagonalChecks`), so the click
      * walk's planner cannot disagree with it. `ignoreBodies` asks whether the
      * step is legal with nobody standing on the tile. A planned walk never
-     * digs: an Absolute Mover's wall costs belly, so breaking one is a step
-     * the player takes on purpose, and a tapped walk goes round the rock.
+     * digs: breaking an Absolute Mover's wall opens the floor for good (and
+     * digs out what is buried there), so it is a step the player takes on
+     * purpose, and a tapped walk goes round the rock.
      */
     public canWalkStep(sx: number, sy: number, dx: number, dy: number, ignoreBodies = false): boolean {
         return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies, false);
