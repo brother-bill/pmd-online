@@ -523,13 +523,13 @@ describe('TouchControlsComponent START badge', () => {
         const fixture = TestBed.createComponent(TouchControlsComponent);
         fixture.detectChanges();
         const start = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.pill.start')!;
-        expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
+        expect(start.querySelector('.lib-game-count')).toBeNull();
         expect(start.getAttribute('aria-label')).toBe('Start button: toggle menu');
 
         hubMenu.setFriendRequests(2);
         fixture.detectChanges();
-        expect(start.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
-        expect(start.querySelector('app-count-badge')?.getAttribute('aria-hidden')).toBe('true');
+        expect(start.querySelector('.lib-game-count')?.textContent?.trim()).toBe('2');
+        expect(start.querySelector('lib-game-count')?.getAttribute('aria-hidden')).toBe('true');
         expect(start.getAttribute('aria-label')).toBe('Start button: toggle menu. 2 friend requests waiting');
 
         hubMenu.setFriendRequests(1);
@@ -538,7 +538,7 @@ describe('TouchControlsComponent START badge', () => {
 
         hubMenu.setFriendRequests(0);
         fixture.detectChanges();
-        expect(start.querySelector('[data-testid="count-badge"]')).toBeNull();
+        expect(start.querySelector('.lib-game-count')).toBeNull();
         fixture.destroy();
     });
 });
