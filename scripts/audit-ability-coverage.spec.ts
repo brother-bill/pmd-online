@@ -1,7 +1,20 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { calcCollisions, classify, holders, probeDamage, run } from './audit-ability-coverage.ts';
+import {
+    AUDIT_TRACKING,
+    calcCollisions,
+    classify,
+    holders,
+    probeDamage,
+    renderAudit,
+    run,
+    type AbilityRow,
+    type AbilityState,
+    type CandidateKind,
+    type Holder,
+    type Tracking,
+} from './audit-ability-coverage.ts';
 
 const bodies = holders();
 const rows = classify(bodies);
@@ -39,4 +52,110 @@ test('lists a body whose second damage ability the calc never holds', () => {
     // Fixed by this pass: Thick Fat is applied outside the calc now.
     assert.ok(!lost.some(entry => entry.body.name === 'Azumarill'));
     assert.ok(lost.some(entry => entry.body.name === 'Porygon-Z' && entry.lost === 'Download'));
+});
+
+/** A body for the tracking fixtures. */
+function body(name: string, abilities: string[], inGame = true): Holder {
+    return { name, num: 1, abilities, inGame };
+}
+
+/** An ability row for the tracking fixtures, with only what the sections read. */
+function abilityRow(name: string, state: AbilityState, held: Holder[], extra: Partial<AbilityRow> = {}): AbilityRow {
+    return { name, gen: 9, state, holders: held, reliant: [], mainSeries: `${name} in the main series.`, ...extra };
+}
+
+const alpha = body('Alpha', ['Leaf Guard']);
+const beta = body('Beta', ['Healer', 'Klutz']);
+const gamma = body('Gamma', ['Weak Armor', 'Stamina'], false);
+const fixtureBodies = [alpha, beta, gamma];
+const probe = { side: 'defender', move: 'Tackle', hp: 1, ratio: 1.5 } as const;
+/** Three inert abilities, two damage halves on one body (a collision), and one that works. */
+const fixtureRows: AbilityRow[] = [
+    abilityRow('Leaf Guard', 'inert', [alpha], { reliant: [alpha] }),
+    abilityRow('Healer', 'inert', [beta]),
+    abilityRow('Klutz', 'inert', [beta]),
+    abilityRow('Weak Armor', 'calc-only', [gamma], { probe }),
+    abilityRow('Stamina', 'calc-only', [gamma], { probe }),
+    abilityRow('Blaze', 'works', [body('Delta', ['Blaze'])]),
+];
+
+const fixtureTracking: Record<string, Tracking> = {
+    inert: { ticket: '#7001' },
+    'calc-only': { ticket: '#7002' },
+    'calc-collision': { ticket: '#7003' },
+    Healer: { none: 'Explorers of Sky has no allies to cure in a switch' },
+    Stamina: { ticket: 'api-time#620' },
+};
+
+/** The section of `text` under `## heading`, up to the next H2. */
+function section(text: string, heading: string): string {
+    const start = text.indexOf(`## ${heading}\n`);
+    assert.notEqual(start, -1, `no ## ${heading}`);
+    const end = text.indexOf('\n## ', start + 1);
+    return text.slice(start, end === -1 ? undefined : end);
+}
+
+const bulletsOf = (text: string, heading: string) => section(text, heading).split('\n').filter(line => line.startsWith('- '));
+
+type DocFinding = { line: number; rule: string; message: string };
+async function docFollowups(text: string): Promise<DocFinding[]> {
+    const check = (await import(new URL('./doc-followups/check.mjs', import.meta.url).href)) as {
+        checkDoc: (path: string, text: string) => DocFinding[];
+    };
+    return check.checkDoc('docs/audit/ability-coverage.md', text);
+}
+
+test('renderAudit lists every candidate under Needs a decision, name first, in the report order', () => {
+    const needs = bulletsOf(renderAudit(fixtureRows, fixtureBodies, fixtureTracking), 'Needs a decision');
+    assert.deepEqual(
+        needs.map(line => /^- \*\*(.+?)\*\*/.exec(line)?.[1]),
+        ['Leaf Guard', 'Healer', 'Klutz', 'Weak Armor', 'Stamina', 'Gamma'],
+        'the inert abilities, the damage halves, then the collision; never an ability that works',
+    );
+    assert.match(needs[0], /does nothing; held by 1 species met in game \(1 in the dex, 1 of them with no other ability that works\)/);
+    assert.match(needs[3], /only its damage half works \(into it: Tackle ×1\.50\)/);
+    assert.match(needs[5], /holds only Weak Armor, so Stamina's damage half never happens \(not met in game\)/);
+});
+
+test('renderAudit tracks every candidate under Open items: own rows first, then one bullet per kind', async () => {
+    const text = renderAudit(fixtureRows, fixtureBodies, fixtureTracking);
+    assert.deepEqual(bulletsOf(text, 'Open items'), [
+        '- none (Explorers of Sky has no allies to cure in a switch) **Healer**: build it (it does nothing today).',
+        '- api-time#620 **Stamina**: give it a row and build the rest (only its damage half works today).',
+        '- #7001 Build the 2 abilities that do nothing, most common first: Leaf Guard, Klutz.',
+        '- #7002 Give the 1 ability with only their damage half a row of their own, and build the rest of each: Weak Armor.',
+        '- #7003 Apply the second damage ability the calculator never sees: Gamma (Stamina).',
+    ]);
+    assert.deepEqual(await docFollowups(text), [], 'lint:doc-followups passes on a fully tracked audit');
+});
+
+test('renderAudit renders a candidate with no tracking row as a bullet with no ticket, which lint:doc-followups fails', async () => {
+    const text = renderAudit(fixtureRows, fixtureBodies, { inert: { ticket: '#7001' } });
+    const open = bulletsOf(text, 'Open items');
+    assert.deepEqual(open.slice(1), [
+        '- **Weak Armor** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Stamina** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Gamma** (a second damage ability the calculator never sees) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-collision` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+    ]);
+    const lines = text.split('\n');
+    assert.deepEqual(
+        (await docFollowups(text)).map(f => `${f.rule} ${/\*\*(.+?)\*\*/.exec(lines[f.line - 1])?.[1]}`),
+        ['a Weak Armor', 'a Stamina', 'a Gamma'],
+        'each untracked bullet fails rule (a), and every candidate is still named (no rule c)',
+    );
+});
+
+test('renderAudit with no candidates says so in both sections', async () => {
+    const text = renderAudit([fixtureRows[5]], [body('Delta', ['Blaze'])], fixtureTracking);
+    assert.match(section(text, 'Needs a decision'), /\nNone today\.\n/);
+    assert.match(section(text, 'Open items'), /\n- none \(the audit finds no ability left to build\)\n/);
+    assert.deepEqual(await docFollowups(text), []);
+});
+
+test('every shipped tracking row opens with a ticket id or a reason, and covers every kind', () => {
+    for (const [key, entry] of Object.entries(AUDIT_TRACKING)) {
+        if ('ticket' in entry) assert.match(entry.ticket, /^(?:[A-Za-z][\w-]*)?#\d+$/, key);
+        else assert.ok(entry.none.trim().length > 0, key);
+    }
+    for (const kind of ['inert', 'calc-only', 'calc-collision'] satisfies CandidateKind[]) assert.ok(AUDIT_TRACKING[kind], kind);
 });
