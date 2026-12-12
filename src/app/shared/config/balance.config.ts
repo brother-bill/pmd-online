@@ -1503,11 +1503,15 @@ export const BALANCE = {
      * The bug report's diagnostics (#6342). `recentErrors` is how many of
      * the client's latest errors `CrashReportService.recentErrors()` keeps,
      * in memory only, and `recentErrorMessageChars` the most characters of
-     * each one's "name: message" it keeps. Not balance.
+     * each one's "name: message" it keeps. `sendTimeoutMs` is how long
+     * `BugReportService.send` waits for api-time's answer before it tells
+     * the player the report did not go (`offline`). Not balance: a give-up
+     * bound.
      */
     bugReport: {
         recentErrors: 5,
         recentErrorMessageChars: 300,
+        sendTimeoutMs: 15_000,
     },
 
     /**
