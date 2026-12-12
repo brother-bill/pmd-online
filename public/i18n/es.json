@@ -1045,6 +1045,19 @@
             "parked": {
                 "resume": {
                     "1": "Ya tienes una expedición esperando en {{dungeon}}. Vuelves a ella."
+                },
+                "unfinished": {
+                    "title": "Expedición sin terminar",
+                    "body": "Tu equipo sigue en el S{{floor}} de {{dungeon}}, con la bolsa que llevó (objetos: {{count}}). ¿Volver allí primero?",
+                    "note": "Si sales hacia {{target}}, esa expedición se queda en el tablón de expediciones con su bolsa.",
+                    "resume": "Reanudar {{dungeon}}",
+                    "proceed": "Salir hacia {{target}}"
+                },
+                "retired": {
+                    "unknown": "Tu expedición en {{dungeon}} no puede continuar en esta versión del juego.",
+                    "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
+                    "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
+                    "money": "Los {{money}} Poké que encontró están en tu cartera."
                 }
             }
         },
@@ -3053,7 +3066,9 @@
                 "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo",
                 "forme": "Cambiar a {{forme}}",
                 "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
-                "forme_refused": "Primero aprende {{move}}"
+                "forme_refused": "Primero aprende {{move}}",
+                "iq": "Habilidades de CI",
+                "iq_hint": "Activa o desactiva sus habilidades de CI"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3211,7 +3226,9 @@
                 "favorite_off": "{{name}} ya no es favorito.",
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
                 "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
-                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras."
+                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras.",
+                "iq_on": "{{skill}} de {{name}} vuelve a estar activada.",
+                "iq_off": "{{skill}} de {{name}} está desactivada. No hace nada en las mazmorras hasta que la vuelvas a activar."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3238,6 +3255,14 @@
             "forme": {
                 "aria": "Forma Lírica",
                 "pirouette": "Forma Danza"
+            },
+            "iq": {
+                "title": "Habilidades de CI de {{species}}",
+                "hint": "Una habilidad desactivada sigue aprendida, pero no hace nada en las mazmorras hasta que la vuelvas a activar.",
+                "list_label": "Habilidades de CI, cada una un interruptor",
+                "on": "Activada",
+                "off": "Desactivada",
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             }
         },
         "yard": {
@@ -7068,6 +7093,14 @@
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
                 }
+            },
+            "request-leave": {
+                "title": "¿Salir de la mazmorra?",
+                "body-done": "El encargo está completo y su recompensa está asegurada, tanto si sales ahora como si sigues explorando.",
+                "body-found": "¡Encontraste el objeto! Si sales ahora, el encargo queda completo. Si sigues explorando, solo cuenta si tu equipo sale de la mazmorra con él.",
+                "party-note": "Cada compañero elige por su cuenta: quien sale vuelve a casa con su expedición completa, y quien se queda sigue explorando.",
+                "leave": "Salir de la mazmorra",
+                "stay": "Seguir explorando"
             }
         },
         "district": {
@@ -7934,7 +7967,8 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
+                "off": "(desactivada)"
             }
         },
         "wiki": {
@@ -9991,12 +10025,14 @@
                 "cleared": "¡Mazmorra superada!",
                 "cleared-first": "¡Mazmorra superada! ✨",
                 "sos": "¡SOS enviado!",
-                "defeated": "Tu equipo fue derrotado…"
+                "defeated": "Tu equipo fue derrotado…",
+                "request-done": "¡Encargo completo!"
             },
             "subheading": {
                 "cleared": "{{dungeon}}: resultados de la expedición",
                 "sos": "{{dungeon}}: esperando el rescate de otro equipo",
-                "defeated": "{{dungeon}}: el equipo fue llevado de vuelta al pueblo"
+                "defeated": "{{dungeon}}: el equipo fue llevado de vuelta al pueblo",
+                "request-done": "{{dungeon}}: tu equipo salió con el trabajo hecho"
             },
             "money-earned": "💰 Ganaste {{amount}} Poké",
             "rp-earned": "⭐ Ganaste {{amount}} puntos de rescate",
@@ -17577,7 +17613,8 @@
                 "escort-offline-only": "En las expediciones en línea, los clientes de escolta esperan en el gremio.",
                 "escort-arrived": "{{name}}: «Aquí me quedo. ¡Gracias por escoltarme!»",
                 "escort-complete": "¡Escolta completada! Recoge tu recompensa en el tablón de anuncios.",
-                "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»"
+                "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»",
+                "leaving": "Tu equipo vuelve a casa con el encargo hecho."
             },
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
@@ -18080,7 +18117,8 @@
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
-                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -18140,7 +18178,8 @@
                 "peer-level-up": "¡{{name}} subió al nivel {{level}}!",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
-                "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!"
+                "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
+                "left-run": "{{name}} salió de la mazmorra con el encargo hecho."
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
@@ -18428,6 +18467,7 @@
                 "more": "Más",
                 "more_aria": "Más movimientos: abrir la rueda de movimientos",
                 "no_pp": "Sin PP",
+                "restore_aria": "pulsa para restaurar",
                 "power": "{{category}} · {{power}}",
                 "pp": "PP",
                 "pp_aria": "{{current}} de {{max}} PP",

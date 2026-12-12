@@ -41,8 +41,13 @@ export const MOVE_LOCK_REASON_KEYS: Readonly<Record<MoveLockReason, string>> = {
     healBlock: 'dungeon.hud.moves.locked_aria.healBlock',
 };
 
-/** What `castMoveSlot` did. */
-export type MoveCastOutcome = 'refused' | 'cast' | 'confirming';
+/**
+ * What `castMoveSlot` did. `'restore'` is a slot out of PP and nothing
+ * else (#6373, option A): nothing was submitted, and the caller offers the
+ * ground menu's "Restore ‹move›'s PP" page (`offerMoveRestore`) instead of
+ * refusing. A sealed, locked or empty slot is still `'refused'`.
+ */
+export type MoveCastOutcome = 'refused' | 'restore' | 'cast' | 'confirming';
 
 export interface MoveCastDeps {
     /** Whether, and how, to ask before a blast that catches the team. */
@@ -52,7 +57,7 @@ export interface MoveCastDeps {
 
 /**
  * Cast one move slot the one way a quick caster may: refuse a shut slot,
- * ask first when a teammate stands in a room-wide blast (canon, so it asks
+ * report a slot that is only out of PP as `'restore'` (never submitted), ask first when a teammate stands in a room-wide blast (canon, so it asks
  * rather than blocks, once a run and only with the setting on;
  * `FriendlyFireGuardService`), and otherwise submit the
  * attack through `DungeonActionService.submitAction`, which owns PP, the
@@ -60,7 +65,9 @@ export interface MoveCastDeps {
  * current facing.
  */
 export function castMoveSlot(slot: MoveSlotSnapshot | null | undefined, deps: MoveCastDeps): MoveCastOutcome {
-    if (!slot || moveCastRefusal(slot) !== null) return 'refused';
+    const refusal = moveCastRefusal(slot);
+    if (refusal === 'no-pp') return 'restore';
+    if (!slot || refusal !== null) return 'refused';
     const inBlast = slot.alliesInBlast ?? 0;
     if (deps.friendlyFire.shouldAsk(inBlast)) {
         void deps.friendlyFire.confirm(slot.name, inBlast).then(go => {

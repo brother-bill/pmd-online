@@ -1,4 +1,4 @@
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-database-closed';
+import { SAVE_CLOSED_BY_VERSIONCHANGE_REPORT, SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-database-closed';
 
 /**
  * The degradations that are what a network does, not bugs (owner,
@@ -25,10 +25,16 @@ import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-datab
  * start of its message (the whole message when it carries no variable part).
  * The strings are the call sites' own, repeated here because `core/` may not
  * import a feature; `expected-network-kinds.spec.ts` in the multiplayer
- * feature holds its rows to the messages the party code builds, and
- * `expected-network.spec.ts` the sprite rows to `spriteFallbackMessage`.
- * Adding a kind is adding a row; a kind that turns out to hide a bug comes
- * off the list.
+ * feature holds its rows to the messages the party code and the Zosma report
+ * build, `webgl-support.spec.ts` the render-failure row to
+ * `renderFailureReport`, and `expected-network.spec.ts` the sprite rows to
+ * `spriteFallbackMessage`. Adding a kind is adding a row; a kind that turns
+ * out to hide a bug comes off the list.
+ *
+ * Not every row is the network's (2026-12-12, the "handled warnings that are
+ * not faults" cut): a browser with no WebGL, and the save retired by a newer
+ * build, are states of the player's device or of a deploy. The list is the
+ * one budget for every expected degradation; the name stayed.
  */
 export const EXPECTED_NETWORK_KINDS = [
     // A join no teammate answered, or a teammate answered and no route
@@ -58,6 +64,29 @@ export const EXPECTED_NETWORK_KINDS = [
     { kind: 'sprite-fallback:manifest-missing', where: 'sprite-fallback', prefix: 'sprite fallback: manifest-missing ' },
     { kind: 'sprite-fallback:missing-variant', where: 'sprite-fallback', prefix: 'sprite fallback: missing-variant ' },
     { kind: 'sprite-fallback:no-playable-animation', where: 'sprite-fallback', prefix: 'sprite fallback: no-playable-animation ' },
+    // Zosma read "unavailable" because of the weather (`WorldAvailabilityService`,
+    // 54 events by 2026-12-12): the world socket gave up, the directory
+    // request failed outright or timed out, or the browser said it was
+    // offline, whatever the cause (`worldUnavailableBudgetMessage`). The
+    // relay restarting past its window, a ban, a directory 5xx and an answer
+    // that is not the contract are the server's and stay off the list. The
+    // report itself is still "Town world unavailable", grouped per cause;
+    // these messages are only what it asks the budget with.
+    { kind: 'world-unavailable:socket-lost', where: 'world/availability', prefix: 'Town world unavailable: socket-lost' },
+    { kind: 'world-unavailable:directory-network', where: 'world/availability', prefix: 'Town world unavailable: directory-network' },
+    { kind: 'world-unavailable:directory-timeout', where: 'world/availability', prefix: 'Town world unavailable: directory-timeout' },
+    { kind: 'world-unavailable:offline', where: 'world/availability', prefix: 'Town world unavailable: offline' },
+    // A browser that cannot give the game a WebGL context
+    // (`renderFailureReport`, 168 events by 2026-12-12): the player is
+    // already on the render-failure page, and the sampled event keeps its
+    // `reason` and `gpu_renderer` tags. A browser that BLOCKS texture uploads
+    // (a fingerprinting protection) has its own message and stays a warning.
+    { kind: 'render-failure:no-webgl', where: 'render-failure', prefix: 'Game could not start: WebGL is unavailable' },
+    // The save closed by a `versionchange`, a newer build retiring the old
+    // database: one tab outliving a deploy. Sent at `info`, so it is only
+    // ever counted here and left as a breadcrumb. A close the browser made,
+    // and a failed write, are still `SAVE_CLOSED_REPORT` warnings.
+    { kind: 'save-closed:versionchange', where: SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.where, prefix: SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.message },
 ] as const satisfies readonly { kind: string; where: string; prefix: string }[];
 
 export type ExpectedNetworkKind = (typeof EXPECTED_NETWORK_KINDS)[number]['kind'];
@@ -77,5 +106,7 @@ export function expectedNetworkKind(where: string, message: string): ExpectedNet
  * Degradations sent whatever their level: the save database closing under
  * the tab and reopening (#3123, PMD-ONLINE-G). The reopen is `info`, an
  * outcome, and how often it works is the one thing worth counting there.
+ * A report under one of these that IS a kind above (the close by a
+ * `versionchange`) is budgeted as that kind instead.
  */
 export const ALWAYS_SENT_WHERES: readonly string[] = [SAVE_CLOSED_REPORT.where, SAVE_REOPENED_REPORT.where];

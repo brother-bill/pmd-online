@@ -6,6 +6,7 @@ import {
     WORLD_UNAVAILABLE_WHERE,
     recheckDelayMs,
     recoversOnItsOwn,
+    worldUnavailableBudgetMessage,
     worldUnavailableCause,
     worldUnavailableTags,
     type WorldUnavailableCause,
@@ -30,7 +31,11 @@ import { WorldDirectoryService } from './world-directory.service';
  *    unavailable", tagged with the cause and the moment's facts
  *    (`worldUnavailableTags`: the loss's reason, the last close code, the
  *    tries made, the last directory try's milliseconds, `navigator.onLine`).
- *    No name and no id: the tags are closed words and numbers.
+ *    No name and no id: the tags are closed words and numbers. The weather
+ *    (`socket-lost`, `directory-network`, `directory-timeout`, or any cause
+ *    but the server's while the browser says it is offline) goes through the
+ *    crash reporter's budget first (`worldUnavailableBudgetMessage`,
+ *    2026-12-12): counted every time, sent on a sampled share of days.
  *
  * And while it lasts, if waiting can mend it (`recoversOnItsOwn`), it checks
  * again by itself after `recheckMinMs`, doubling to `recheckMaxMs`: it asks
@@ -111,7 +116,8 @@ export class WorldAvailabilityService {
     }
 
     private announce(cause: WorldUnavailableCause): void {
-        const tags = worldUnavailableTags(cause, this.facts(cause));
+        const facts = this.facts(cause);
+        const tags = worldUnavailableTags(cause, facts);
         this.crashReports.connectivityBreadcrumb({
             event: 'world-unavailable',
             attempt: Math.max(1, Number(tags['attempts']) || 1),
@@ -123,10 +129,14 @@ export class WorldAvailabilityService {
                 online: tags['online'],
             },
         });
-        if (this.reported.has(cause)) return;
+        // The weather (a lost socket, a directory that failed outright or
+        // timed out, an offline browser) is an expected-network kind: the
+        // budget counts every spell and sends a sampled few.
+        const admitted = this.crashReports.admitDegradation(WORLD_UNAVAILABLE_WHERE, worldUnavailableBudgetMessage(cause, facts.online));
+        if (!admitted || this.reported.has(cause)) return;
         this.reported.add(cause);
         this.crashReports.captureMessage(WORLD_UNAVAILABLE_MESSAGE, {
-            tags,
+            tags: { ...tags, ...admitted },
             fingerprint: [WORLD_UNAVAILABLE_WHERE, cause],
             level: 'warning',
         });

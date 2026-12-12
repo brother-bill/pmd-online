@@ -382,6 +382,11 @@ export class FloorSyncService {
     onFloorAdopted?: (state: FloorSimState, reason: FloorAdoption) => void;
     /** An objective reached the authoritative completion ledger. */
     onMissionCompleted?: (missionId: string, byPeerId: string) => void;
+    /**
+     * A teammate left the dungeon after a finished request (`leaveRun`),
+     * as the host ordered it; never ourselves.
+     */
+    onPeerLeftRun?: (peerId: string) => void;
     /** Host-ordered escort movement, vitals and defeat fan out to the scene. */
     onEscortMoved?: (escortId: string, to: GridPos, direction: string) => void;
     onEscortHpSet?: (escortId: string, hp: number) => void;
@@ -1965,6 +1970,7 @@ export class FloorSyncService {
         this.onFloorAdopted = undefined;
         this.onScenePhase = undefined;
         this.onMissionCompleted = undefined;
+        this.onPeerLeftRun = undefined;
         this.onEscortMoved = undefined;
         this.onEscortHpSet = undefined;
         this.onEscortDefeated = undefined;
@@ -2739,6 +2745,17 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'completeMission', missionId });
     }
 
+    /**
+     * We are leaving the dungeon after a finished request while the party
+     * plays on (owner 2026-12-10): the host takes us off the floor now. Sent
+     * once on the way out; if it is lost, the presence sweep still takes us
+     * off when our presence reports the town.
+     */
+    reportLeftRun(): void {
+        if (!this.state?.peers[this.session.selfId]) return;
+        this.submitIntent({ kind: 'leaveRun' });
+    }
+
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
     reportEnemyDamage(enemyId: string, damage: number): void {
         this.submitIntent({ kind: 'damageEnemy', enemyId, damage });
@@ -3237,6 +3254,14 @@ export class FloorSyncService {
             if (events.length > 0) this.broadcastAndApply(events);
             return;
         }
+        // A teammate left the dungeon after a finished request (owner
+        // 2026-12-10): off the floor now, not after the presence sweep's
+        // strikes, so the round they were part of is not held for them.
+        if (intent.kind === 'leaveRun') {
+            if (!this.state.peers[from]) return;
+            this.broadcastDepartures(this.host.peerDeparture(this.state, from, 'leftRun'));
+            return;
+        }
         // Make sure the peer exists in shared state before validating moves
         // (never off a swap offer: its `to` is the TEAMMATE's tile)
         if (intent.kind === 'move' && !intent.swapOffer && !this.state.peers[from]) {
@@ -3713,6 +3738,14 @@ export class FloorSyncService {
                 event.body.byPeerId,
                 this.defeatParticipants(event.body.enemyId),
             );
+        }
+        if (
+            event.body.kind === 'peerLeftFloor' &&
+            event.body.reason === 'leftRun' &&
+            event.body.peerId !== this.session.selfId &&
+            before.peers[event.body.peerId]
+        ) {
+            this.onPeerLeftRun?.(event.body.peerId);
         }
         if (event.body.kind === 'missionCompleted') {
             const wasDone = (before.completedMissions ?? []).includes(event.body.missionId);
@@ -4269,8 +4302,16 @@ export class FloorSyncService {
                 events.push(...this.host.peerDeparture(scratch, peerId));
             }
         }
-        if (events.length === 0) return;
-        // Departures can complete the round for everyone who already acted
+        this.broadcastDepartures(events);
+    }
+
+    /**
+     * FLOOR HOST: order departures (the presence sweep's, a `leaveRun`), and
+     * the round's advance when they complete it for everyone who already
+     * acted.
+     */
+    private broadcastDepartures(events: FloorEvent[]): void {
+        if (!this.host || !this.state || events.length === 0) return;
         let scratch = this.state;
         for (const event of events) scratch = applyEvent(scratch, event);
         if (roundShouldAdvance(this.state, scratch)) {

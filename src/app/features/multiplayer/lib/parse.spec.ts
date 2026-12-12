@@ -431,6 +431,22 @@ describe('parse gate — floor intents', () => {
     });
 
     /**
+     * Leave after a finished request (owner 2026-12-10): the intent carries
+     * nothing, and the host's `peerLeftFloor` names why only with the one
+     * reason it knows. An older host's bare departure still parses.
+     */
+    it('parses a leaveRun intent and the peerLeftFloor reason it produces', () => {
+        expect(parseFloorIntent({ kind: 'leaveRun' })).toEqual({ kind: 'leaveRun' });
+        const left = { seq: 4, floor: 2, body: { kind: 'peerLeftFloor', peerId: 'peer-b', reason: 'leftRun' } };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(left)))).toEqual(left);
+        const bare = { seq: 4, floor: 2, body: { kind: 'peerLeftFloor', peerId: 'peer-b' } };
+        expect(parseFloorEvent(bare)).toEqual(bare);
+        for (const reason of ['quit', '', 1, null, true]) {
+            expect(parseFloorEvent({ ...left, body: { ...left.body, reason } }), JSON.stringify(reason)).toBeNull();
+        }
+    });
+
+    /**
      * F2's wire half: `from` keeps travelling so older peers still parse the
      * envelope — what changed is that nothing downstream reads it.
      */

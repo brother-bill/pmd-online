@@ -10,7 +10,15 @@ import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-v
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import {
+    SAVE_CLOSED_BY_VERSIONCHANGE_REPORT,
+    SAVE_CLOSED_REPORT,
+    SAVE_REOPENED_REPORT,
+    SaveDatabaseClosedService,
+    isDatabaseClosedError,
+    type SaveClosedDetail,
+    type SaveClosedVia,
+} from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_QUOTA_REPORT, isQuotaExceededError } from '../database/save-storage-unavailable';
@@ -23,6 +31,9 @@ import {
     type TallyStorage,
 } from './foreign-reports';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, type ExpectedNetworkKind } from './expected-network';
+import { RecentErrorRing, type RecentClientError } from './recent-errors';
+
+export type { RecentClientError } from './recent-errors';
 
 /**
  * The `where` ngx-utils' `captureUnhandled` files under: what reached the
@@ -177,7 +188,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The save database closing under the tab (#3123): every write from then
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
- *    once, as a degradation (`reportSaveClosed`). A close the tab reopened
+ *    once, as a degradation (`reportSaveClosed`). Closed by a `versionchange`
+ *    (a newer build retired the database) it is `info`: counted, not sent. A close the tab reopened
  *    from is reported once a page, as information (`reportSaveReopened`).
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
  *    the attempt number and a few enum facts is recorded
@@ -224,8 +236,15 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    2026-12-03): an `info` one is a breadcrumb, never an event, and an
  *    expected-network kind (`expected-network.ts`) is one event per kind per
  *    session on a sampled share of devices' days, and counted in the daily
- *    summary either way. The save's own reports and real errors are not
- *    budgeted.
+ *    summary either way. The save's own reports (but the close by a
+ *    `versionchange`) and real errors are not budgeted.
+ *
+ *  - The last few errors are kept for the bug report's diagnostics
+ *    (`recentErrors`, #6342), in memory only: every one a call site
+ *    captured or the deduplicated paths took as the game's, whether or not
+ *    the SDK is on, and repeats the dedupe did not re-send. Not the drops
+ *    that are no fault (a foreign script, a cancelled cutscene, the
+ *    browser's media refusals).
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -266,6 +285,18 @@ export class CrashReportService extends SharedCrashReportService {
     });
     /** The expected-network kinds this session has already sent its one event for. */
     private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
+    /** The latest errors, for the bug report (`recentErrors`). Per instance, never module state. */
+    private readonly recent = new RecentErrorRing({
+        capacity: BALANCE.bugReport.recentErrors,
+        messageChars: BALANCE.bugReport.recentErrorMessageChars,
+    });
+    /**
+     * Inside ngx-utils' deduplicated path (`reportRejection`,
+     * `captureUnhandled`)? That path records in `interceptDeduplicated`,
+     * which every call reaches, so the `captureException` it may end in
+     * records nothing a second time.
+     */
+    private deduplicating = false;
 
     constructor() {
         super();
@@ -286,6 +317,34 @@ export class CrashReportService extends SharedCrashReportService {
             fingerprint: [WORKER_FAILURE_REPORT.where, WORKER_FAILURE_REPORT.message, failure.event],
             level: 'warning',
         });
+    }
+
+    /**
+     * The newest `BALANCE.bugReport.recentErrors` errors, oldest first, for
+     * the bug report's diagnostics (#6342): when, where and the error's name
+     * and message, cut short. A copy, never persisted.
+     */
+    recentErrors(): readonly RecentClientError[] {
+        return this.recent.list();
+    }
+
+    override reportRejection(where: string): (error: unknown) => void {
+        const report = super.reportRejection(where);
+        return error => this.whileDeduplicating(() => report(error));
+    }
+
+    override captureUnhandled(error: unknown): void {
+        this.whileDeduplicating(() => super.captureUnhandled(error));
+    }
+
+    private whileDeduplicating(capture: () => void): void {
+        const outer = this.deduplicating;
+        this.deduplicating = true;
+        try {
+            capture();
+        } finally {
+            this.deduplicating = outer;
+        }
     }
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
@@ -310,9 +369,17 @@ export class CrashReportService extends SharedCrashReportService {
      *
      * While the save is reopening after the browser closed it, a failed
      * write or read is what that close looks like from the inside, so it
-     * goes to devtools only and does not end the reopen.
+     * goes to devtools only and does not end the reopen. So does anything
+     * while the tab replaces its own database (`SaveDatabaseClosedService.replacing`).
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (this.closedSave.replacing()) {
+            // The tab is replacing its own save database (a recreate): the
+            // old one failing as it closes is that close, and marking the
+            // save closed here refused every write of the fresh one.
+            console.warn('[crash-report] (save database being replaced: its old connection failing, not a closed save)', via, detail);
+            return;
+        }
         if (via === 'write' && this.closedSave.state() === 'reopening') {
             // A write the close failed is the reopen's to settle.
             if (detail.change !== 'delete') {
@@ -326,7 +393,17 @@ export class CrashReportService extends SharedCrashReportService {
             detail = { ...detail, reopen: 'deleted' };
         }
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
+        const tags = this.saveClosedTags(via, detail);
+        if (via === 'versionchange') {
+            // Another connection upgraded or deleted the database: a newer
+            // build retiring this one, so a tab that outlived a deploy. The
+            // prompt is up all the same; the report is a count and a
+            // breadcrumb (`SAVE_CLOSED_BY_VERSIONCHANGE_REPORT`).
+            const report = SAVE_CLOSED_BY_VERSIONCHANGE_REPORT;
+            this.captureDegradation(report.where, report.message, tags, 'info');
+            return;
+        }
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, tags);
     }
 
     /**
@@ -360,7 +437,8 @@ export class CrashReportService extends SharedCrashReportService {
      * and the tags to add when it may: null means withheld, and it is left
      * as a breadcrumb on the next real report instead.
      *
-     *  - The save's own reports (`ALWAYS_SENT_WHERES`) always pass.
+     *  - The save's own reports (`ALWAYS_SENT_WHERES`) always pass, unless
+     *    the report is a kind (the close by a `versionchange`, at `info`).
      *  - `info` never does: an outcome, not a fault.
      *  - An expected-network kind is counted in today's tally, always, and
      *    passes only on a sampled day and only the first time this session,
@@ -371,8 +449,8 @@ export class CrashReportService extends SharedCrashReportService {
      * a summary first) asks here before it builds anything.
      */
     admitDegradation(where: string, message: string, level: 'warning' | 'info' = 'warning'): Record<string, string> | null {
-        if (ALWAYS_SENT_WHERES.includes(where)) return {};
         const kind = expectedNetworkKind(where, message);
+        if (!kind && ALWAYS_SENT_WHERES.includes(where)) return {};
         let sampled = false;
         if (kind) {
             const recorded = this.foreignTally.recordExpected(kind, Date.now());
@@ -421,6 +499,9 @@ export class CrashReportService extends SharedCrashReportService {
             console.info('[crash-report] media play() interrupted by a source change, not reported', { where }, error);
             return true;
         }
+        // Before the dedupe: a repeat the tracker does not re-send is still
+        // the latest error the player met.
+        this.recent.record(error, where);
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
         return this.absorbSaveFailure(error, where);
     }
@@ -434,6 +515,7 @@ export class CrashReportService extends SharedCrashReportService {
      * (`SaveDatabaseOpenError`) is reported by the open itself.
      */
     override captureException(error: unknown, context: CrashReportContext): void {
+        if (!this.deduplicating) this.recent.record(error, context.tags['where'] ?? 'direct');
         if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, context.tags['where'] ?? 'direct')) return;
         super.captureException(error, context);
     }

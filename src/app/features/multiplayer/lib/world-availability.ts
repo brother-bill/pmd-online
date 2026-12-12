@@ -99,6 +99,29 @@ export interface WorldUnavailableFacts {
 export const WORLD_UNAVAILABLE_WHERE = 'world/availability';
 export const WORLD_UNAVAILABLE_MESSAGE = 'Town world unavailable';
 
+/**
+ * The causes that are the server's, sent as before whatever the browser
+ * thought of its connection: the relay restarting past its window, a ban, a
+ * directory 5xx, and an answer that is not the contract.
+ */
+function isServerCause(cause: WorldUnavailableCause): boolean {
+    return cause === 'relay-restart' || cause === 'banned' || cause === 'directory-parse' || /^directory-http-5\d\d$/.test(cause);
+}
+
+/**
+ * What the report asks the crash reporter's budget with
+ * (`CrashReportService.admitDegradation`, `expected-network.ts`), never what
+ * it sends: `Town world unavailable: <cause>`, or `: offline` when the
+ * browser said it was offline and the cause is not the server's. The
+ * weather causes (`socket-lost`, `directory-network`, `directory-timeout`)
+ * and `offline` are expected-network kinds (2026-12-12); any other cause is
+ * not, and goes as before.
+ */
+export function worldUnavailableBudgetMessage(cause: WorldUnavailableCause, online: boolean | null): string {
+    const key = online === false && !isServerCause(cause) ? 'offline' : cause;
+    return `${WORLD_UNAVAILABLE_MESSAGE}: ${key}`;
+}
+
 const word = (value: string | null, allowed: RegExp): string => (value !== null && allowed.test(value) ? value : 'none');
 const whole = (value: number | null): string =>
     value !== null && Number.isFinite(value) && value >= 0 ? String(Math.round(value)) : 'none';

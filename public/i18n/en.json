@@ -2212,6 +2212,19 @@
             "parked": {
                 "resume": {
                     "1": "You already have an expedition waiting in {{dungeon}}. Returning to it."
+                },
+                "unfinished": {
+                    "title": "Unfinished expedition",
+                    "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
+                    "resume": "Resume {{dungeon}}",
+                    "proceed": "Set out for {{target}}"
+                },
+                "retired": {
+                    "unknown": "Your expedition in {{dungeon}} cannot continue in this version of the game.",
+                    "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
+                    "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
+                    "money": "The {{money}} Poké it found is in your wallet."
                 }
             }
         },
@@ -4802,7 +4815,9 @@
                 "town_look_end_hint": "Look like your leader in town again",
                 "forme": "Switch to {{forme}}",
                 "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
-                "forme_refused": "Learns {{move}} first"
+                "forme_refused": "Learns {{move}} first",
+                "iq": "IQ skills",
+                "iq_hint": "Switch its IQ skills on or off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4960,7 +4975,9 @@
                 "favorite_off": "{{name}} is no longer a favorite.",
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
                 "town_look_off": "In town you look like your leader again.",
-                "forme": "{{name}} is in {{forme}} now and enters dungeons that way."
+                "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
+                "iq_on": "{{name}}'s {{skill}} is on again.",
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4987,6 +5004,14 @@
             "forme": {
                 "aria": "Aria Forme",
                 "pirouette": "Pirouette Forme"
+            },
+            "iq": {
+                "title": "{{species}}'s IQ skills",
+                "hint": "A skill you switch off stays learned but does nothing in dungeons until you switch it back on.",
+                "list_label": "IQ skills, each a switch",
+                "on": "On",
+                "off": "Off",
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             }
         },
         "yard": {
@@ -8817,6 +8842,14 @@
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
                 }
+            },
+            "request-leave": {
+                "title": "Leave the dungeon?",
+                "body-done": "The request is complete, and its reward is safe whether you leave now or keep exploring.",
+                "body-found": "You found the item! Leave now and the request is complete. Keep exploring and it only counts if your team gets out of the dungeon with it.",
+                "party-note": "Each teammate chooses for themselves: whoever leaves goes home with their run complete, and whoever stays keeps exploring.",
+                "leave": "Leave the dungeon",
+                "stay": "Keep exploring"
             }
         },
         "district": {
@@ -9693,7 +9726,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "off": "(off)"
             }
         },
         "wiki": {
@@ -11774,12 +11808,14 @@
                 "cleared": "Dungeon cleared!",
                 "cleared-first": "Dungeon cleared! ✨",
                 "sos": "SOS sent!",
-                "defeated": "Your team was defeated…"
+                "defeated": "Your team was defeated…",
+                "request-done": "Request complete!"
             },
             "subheading": {
                 "cleared": "{{dungeon}}: expedition results",
                 "sos": "{{dungeon}}: waiting for another team's rescue",
-                "defeated": "{{dungeon}}: the team was carried back to town"
+                "defeated": "{{dungeon}}: the team was carried back to town",
+                "request-done": "{{dungeon}}: your team left with the job done"
             },
             "money-earned": "💰 Earned {{amount}} Poké",
             "rp-earned": "⭐ Earned {{amount}} Rescue Points",
@@ -17983,7 +18019,8 @@
                 "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
                 "escort-arrived": "{{name}}: \"This is my stop. Thank you for guarding me!\"",
                 "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
-                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
+                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\"",
+                "leaving": "Your team heads home with the request done."
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -18486,7 +18523,8 @@
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
-                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -18546,7 +18584,8 @@
                 "peer-level-up": "{{name}} grew to level {{level}}!",
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
-                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!"
+                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
+                "left-run": "{{name}} left the dungeon with the request done."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -18772,6 +18811,7 @@
                 "empty": "Empty",
                 "empty_aria": "{{slot}}, empty move slot",
                 "no_pp": "No PP",
+                "restore_aria": "press to restore",
                 "sealed": "Sealed",
                 "linked": "Linked",
                 "allies": "Allies in range",
