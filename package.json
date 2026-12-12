@@ -27,6 +27,7 @@
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
         "sim:opening": "vitest run --config vitest.opening-sim.config.ts --reporter=dot",
         "sim:partner": "vitest run --config vitest.partner-sim.config.ts --reporter=dot",
+        "sim:wild-moves": "vitest run --config vitest.wild-move-sim.config.ts --reporter=dot",
         "test:watch": "ng test --watch",
         "e2e:build": "NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" node scripts/e2e-build.mjs",
         "og:image": "node scripts/og-image/capture.mjs",

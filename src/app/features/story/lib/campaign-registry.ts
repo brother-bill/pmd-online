@@ -17,6 +17,9 @@ const registry = new Map<string, StoryCampaign>();
  * Add (or replace) a campaign. Returns the campaign so a module can do
  * `export const ACT1 = registerStoryCampaign(defineCampaign({...}))`.
  *
+ * Throws when another campaign already holds this one's (line, act): a
+ * story line has one campaign per act, or the picker cannot say which to play.
+ *
  * Throws on a duplicate beat id ACROSS campaigns: beat ids are the save's
  * primary key for "did this happen", so two campaigns claiming one would make
  * completion of either unanswerable. Better to fail at module load, where the
@@ -25,6 +28,12 @@ const registry = new Map<string, StoryCampaign>();
 export function registerStoryCampaign(campaign: StoryCampaign): StoryCampaign {
     for (const other of registry.values()) {
         if (other.id === campaign.id) continue;
+        if (campaign.line && other.line?.id === campaign.line.id && other.line.act === campaign.line.act) {
+            throw new Error(
+                `[StoryCampaign] act ${campaign.line.act} of story line '${campaign.line.id}' ` +
+                    `is claimed by both '${other.id}' and '${campaign.id}'`,
+            );
+        }
         for (const beat of campaign.beats) {
             if (other.beats.some(existing => existing.id === beat.id)) {
                 throw new Error(

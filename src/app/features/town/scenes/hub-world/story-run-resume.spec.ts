@@ -125,8 +125,15 @@ describe('the expedition board offers a parked story run first (R73)', () => {
     function boardHub(states: PmdRunState[], spentBeats: string[] = []) {
         const opened: PmdRunState[][] = [];
         const cleared: string[] = [];
+        const banked: { itemKey: string; qty: number }[] = [];
         let answer: unknown;
         const hub = {
+            retireParkedRun: HubWorldScene.prototype['retireParkedRun'],
+            bankLootToStorage: HubWorldScene.prototype['bankLootToStorage'],
+            save: {
+                bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
+                earnMoney: async () => undefined,
+            },
             hubVisitId: 1,
             auth: { accountVersion: 1 },
             scene: { isActive: () => true },
@@ -151,7 +158,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             answer = result;
             return (HubWorldScene.prototype['reviewFrozenRuns'] as (this: unknown) => Promise<void>).call(hub);
         };
-        return { hub, opened, cleared, review };
+        return { hub, opened, cleared, banked, review };
     }
 
     it('keeps the story run\'s row, first, above an older expedition', async () => {
@@ -171,11 +178,14 @@ describe('the expedition board offers a parked story run first (R73)', () => {
         expect(hub.launchFrozenRun).not.toHaveBeenCalled();
     });
 
-    it('drops a parked story run whose scene has already played, and still drops an unknown id', async () => {
+    it('retires a parked story run whose scene has already played, and an unknown id, banking each bag first', async () => {
         const chase = parked(RASCAL_CHASE_ID, 2);
-        const { opened, cleared, review } = boardHub([chase, parked('no-such-dungeon', 3)], [CHASE.beat]);
+        const gone = parked('no-such-dungeon', 3);
+        const { opened, cleared, banked, review } = boardHub([chase, gone], [CHASE.beat]);
         await review(undefined);
         expect(cleared).toEqual([RASCAL_CHASE_ID, 'no-such-dungeon']);
+        // The bag each park held goes to storage, never nowhere.
+        expect(banked).toEqual([{ itemKey: 'apple', qty: 2 }, { itemKey: 'apple', qty: 2 }]);
         expect(opened).toEqual([]);
     });
 
