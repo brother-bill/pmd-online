@@ -558,7 +558,7 @@ daily-board goldens were re-recorded. The Open item below follows it.
   stay on sale until the owner rules on them. Retiring one is
   `RETIRED_TM_LIST` plus a regenerated market table and daily-board golden,
   as Heat Wave's was.
-- **TMs left the board's rare band** (filed 2026-12-12 with the Sky prices
+- #6508 **TMs left the board's rare band** (filed 2026-12-12 with the Sky prices
   change; the ticket's number goes here once the board has it). At 6,000 to
   9,000 every disc is unique, so a TM is a 5★ notice's reward only (doc 05
   §2, `BOARD_REWARD_TUNING.itemBands`), where 3★ and 4★ notices used to pay
