@@ -166,6 +166,16 @@ describe('wiki: trade and friendship evolutions (Discord #chat, 2026-12-04 to 12
         for (const r of TRADE_FRIENDSHIP_EVOLUTIONS) expect(r.here, `${r.from}>${r.to}`).toMatch(/^(with|at) /);
     });
 
+    it('lists the regional forms’ own trade and friendship lines, which take the Ribbon (#6340)', () => {
+        // Owner 2026-12-10: a regional form evolves along its own region's line at any Spring.
+        expect(row(['Meowth-Alola', 'Persian-Alola'])).toEqual(expect.objectContaining({
+            mainSeries: 'High friendship', here: 'with a Luminous Ribbon',
+        }));
+        expect(row(['Graveler-Alola', 'Golem-Alola'])).toEqual(expect.objectContaining({
+            mainSeries: 'Trade', here: 'with a Luminous Ribbon',
+        }));
+    });
+
     it('no longer says every trade and friendship evolution takes a Luminous Ribbon', () => {
         const prose = WIKI_SECTIONS.flatMap(section => section.topics.flatMap(topic => [topic.difference ?? '', ...(topic.paragraphs ?? [])]));
         expect(prose.join(' ')).not.toMatch(/Trade and friendship evolutions(,| use) [^.]*Luminous Ribbon/);

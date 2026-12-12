@@ -52,7 +52,7 @@
         },
         "src/app/core/services/crash-report/expected-network.ts": {
             "count": 19,
-            "reason": "internal 19: Sentry degradation message prefixes matched to budget kinds; never rendered"
+            "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
             "count": 2,
@@ -68,11 +68,11 @@
         },
         "src/app/core/services/database/save-database-closed.ts": {
             "count": 6,
-            "reason": "internal 6: degradation report message (CrashReportService), never rendered"
+            "reason": "internal 5: degradation report message (CrashReportService), never rendered"
         },
         "src/app/core/services/database/save-database-deleted.ts": {
             "count": 4,
-            "reason": "internal 4: browser and Dexie error text matched to detect a deleted database or a bare transaction abort"
+            "reason": "internal 3: browser error text matched to detect a deleted database"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 2,
@@ -587,7 +587,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1379,
+            "count": 1380,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

@@ -18360,6 +18360,13 @@
                 "quick_mark": "Ranura {{slot}}",
                 "quick_mark_aria": "en la ranura rápida {{slot}}"
             },
+            "rest": {
+                "title": "¿Guardar y salir?",
+                "body": "Tu equipo vuelve a casa y la expedición espera en el tablón. Lo que recojas, compres o robes en este piso se queda aquí, y los Poké gastados no se devuelven. Baja las escaleras antes para conservarlo.",
+                "left": "Se queda aquí: {{items}}.",
+                "yes": "Guardar y salir",
+                "no": "Seguir explorando"
+            },
             "buffer": {
                 "kind": {
                     "move": "{{move}}",
@@ -19269,7 +19276,8 @@
                 "cap_none_label": "Nivel del equipo",
                 "cap_value": "Nv {{level}}"
             },
-            "tiles_label": "De un vistazo"
+            "tiles_label": "De un vistazo",
+            "back_to": "Volver a {{tab}}"
         },
         "regions": {
             "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
@@ -19361,7 +19369,6 @@
             "notices": "Con encargos"
         },
         "footer": {
-            "back": "Volver",
             "enter": "¡Entrar!",
             "enter_aria": "Entrar en {{place}}",
             "enter_none": "Elige primero un lugar",

@@ -452,7 +452,8 @@
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
-            "more_pad": "More below: scroll with the right stick"
+            "more_pad": "More below: scroll with the right stick",
+            "back_to": "Back to {{tab}}"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -478,7 +479,6 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "back": "Back",
             "pad_hint": "({{button}})"
         },
         "filter": {
@@ -18765,6 +18765,13 @@
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
                 "quick_mark_aria": "in quick slot {{slot}}"
+            },
+            "rest": {
+                "title": "Save & leave?",
+                "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "left": "Left behind: {{items}}.",
+                "yes": "Save & leave",
+                "no": "Keep exploring"
             },
             "buffer": {
                 "kind": {
