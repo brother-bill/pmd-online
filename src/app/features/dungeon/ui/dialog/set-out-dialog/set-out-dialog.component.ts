@@ -163,6 +163,8 @@ const PAD_VISIT = 'pmdSetOutVisit';
 /** The right stick pushed up or down: scroll the detail (Discord dec7). */
 const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
 const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
+/** Start on a pad presses Enter! (#6365). */
+const PAD_ENTER = 'pmdSetOutEnter';
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -174,7 +176,7 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
  *     under it, one banner line: the Lantern Festival while it is due, or else
  *     the nudge of a beat a real-time clock holds (`clockHeldNudge`)
  * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
- * [Q] footer: setting out, Invite, Play Together, Back, Enter
+ * [Q] footer: setting out, Invite, Play Together, Enter
  * ```
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
@@ -183,26 +185,35 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
  * run left for later (R74) closes it with a `SetOutStoryRun` instead, and
  * the square launches that as the story run it is.
  *
- * ## Selecting, choosing, entering
+ * ## One navigation model (owner 2026-12-12, #6365 item 1)
  *
- * Moving the list's cursor (or the map's) SELECTS: the detail follows it,
- * and the footer's Enter! enters the selected place. Activating a row (A,
- * Enter, a click) CHOOSES it: the row is marked, Back appears, and
- * B/Escape step back to it instead of closing. Activating the chosen row
- * again does nothing: Enter! is the only way in, so a double-click to read
- * a place never sets out (owner 2026-12-06). Neither moves focus (owner 2026-11-03:
- * "Moving focus … to the Enter button is not good accessibility"): Enter is
- * reached by Tab or the pad's walk like any control. The only focus moves
- * left are the ones where the focused element disappears (a phone's detail
- * page, a map node scoping the list). Under the recommended level, Enter
- * asks first, in a confirm whose focus opens on its safe answer.
+ * Side by side, the cursor IS the selection: moving the list's cursor (or
+ * the map's) moves the detail, and the footer's Enter!, which names the
+ * place, enters it. Activating a place row (A, Enter, a click) enters
+ * nothing and marks nothing: Enter! is the only way in, so a double-click
+ * to read a place never sets out (owner 2026-12-06). A fold still folds
+ * and a region to visit hands focus to its Visit. Nothing is ever
+ * "chosen", so there is no state for B/Escape to undo: they, the backdrop
+ * and the frame's X close the gate. Start on a pad presses Enter!.
+ *
+ * On a phone the detail is a page of its own. Choosing a row opens it, and
+ * the page has one way back, a bar pinned at its top ("‹ <tab>"); B,
+ * Escape and the backdrop do the same, and focus goes back to the row the
+ * page came from. The footer never carries a Back.
+ *
+ * Focus is never moved to Enter (owner 2026-11-03: "Moving focus … to the
+ * Enter button is not good accessibility"): it is reached by Tab or the
+ * pad's walk like any control. The only focus moves are the ones where the
+ * focused element disappears (a phone's detail page and back, a map node
+ * scoping the list). Under the recommended level, Enter asks first, in a
+ * confirm whose focus opens on its safe answer.
  *
  * ## Keyboard, pad, touch (doc 69 §6.2)
  *
  * Rail: Up/Down along it, Right on to the list. List: Up/Down, Home/End,
  * the triggers page it, Left back to the rail. LB/RB (Q/E) cycle the rail
- * from anywhere. X on a pad is Play Together. Every control is a
- * `libGameBtn` or a cursor row, so a finger reaches all of it.
+ * from anywhere. X on a pad is Play Together, Start is Enter!. Every
+ * control is a `libGameBtn` or a cursor row, so a finger reaches all of it.
  */
 @Component({
     selector: 'app-set-out-dialog',
@@ -233,10 +244,12 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
         <!-- On a phone's screen the frame fills it and scrolls as one column;
              fillBody="rest" keeps Enter, the gate's one action, on the first
              screen there: the list and the detail take what the title and
-             the footer leave (2026-12-01). -->
+             the footer leave (2026-12-01). The X is the gate's Close, shown
+             always except on a phone's detail page, where the back bar is
+             the way out and B and Escape go back with it. -->
         <app-pmd-dialog-frame
             [label]="t('set_out.dialog_label')"
-            [closable]="!armed()"
+            [closable]="page() === 'list'"
             scroll="none"
             size="full"
             fillBody="rest">
@@ -405,7 +418,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                 [attr.data-depth]="item.depth"
                                 [attr.data-kicker]="item.kicker?.key ?? null"
                                 [class.locked]="isLocked(row)"
-                                [class.chosen]="armed() === item.id"
                                 [attr.aria-disabled]="isInert(row) ? 'true' : null"
                                 [attr.aria-current]="slot.active ? 'true' : null"
                                 [attr.tabindex]="slot.active ? 0 : -1"
@@ -473,6 +485,23 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                     }
                 </div>
 
+                @if (page() === 'detail') {
+                <!-- A phone's detail page: its one way back, pinned over the
+                     detail in the rail's place, always in the same spot. -->
+                <div class="page-bar">
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="page-back"
+                        data-set-out-page-back
+                        [attr.aria-label]="t('set_out.detail.back_to', { tab: tabName() })"
+                        (click)="back()">
+                        <span class="page-back-glyph" aria-hidden="true">‹</span>{{ tabName() }}
+                    </button>
+                </div>
+                }
+
                 <app-pmd-scroll-shell class="detail-shell" thin>
                     <!-- Named by reference, not aria-label: appPmdDialogScroll
                          owns this host's role and aria-label (a region only
@@ -517,13 +546,12 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 [bagSummary]="bagSummary()"
                 [ruleLine]="ruleLine()"
                 [warning]="underLevelLabel()"
-                [armed]="!!armed()"
                 [enterLabel]="enterLabel()"
                 [showInvite]="session.inWorld()"
                 [padHint]="playTogetherPadHint()"
+                [enterPadHint]="enterPadHint()"
                 [compact]="short()"
                 (enter)="enter()"
-                (back)="back()"
                 (playTogether)="openPlayTogether()"
                 (invite)="openInvite()" />
         </app-pmd-dialog-frame>
@@ -726,8 +754,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 pointer-events: none;
             }
 
-            /* A phone: the rail as a strip over the list; choosing a place
-               pushes the detail as its own page (Back in the footer). */
+            /* A phone: the rail as a strip over the list; choosing a row
+               pushes the detail as its own page, its back bar where the
+               rail was. */
             :host([data-layout='narrow']) .gate,
             :host([data-layout='narrow'][data-view='map']) .gate {
                 grid-template-columns: minmax(0, 1fr);
@@ -739,13 +768,45 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 
             :host([data-layout='narrow']) .gate[data-page='detail'] {
                 grid-template-areas:
-                    'rail'
+                    'back'
                     'detail';
             }
 
             :host([data-layout='narrow']) .gate[data-page='list'] .detail-shell,
-            :host([data-layout='narrow']) .gate[data-page='detail'] .places {
+            :host([data-layout='narrow']) .gate[data-page='detail'] .places,
+            :host([data-layout='narrow']) .gate[data-page='detail'] .rail {
                 display: none;
+            }
+
+            .page-bar {
+                grid-area: back;
+                display: flex;
+                min-width: 0;
+            }
+
+            .page-back {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                max-width: 100%;
+                min-height: max(var(--ui-target-min), calc(28px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
+                overflow: hidden;
+                font-size: 0.75rem;
+                line-height: 1.2;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .page-back-glyph {
+                font-size: 1rem;
+                line-height: 1;
+            }
+
+            @media (pointer: coarse) {
+                .page-back {
+                    min-height: 44px;
+                }
             }
 
             :host([data-short]) .emblem {
@@ -828,11 +889,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 bottom: calc(-3px * var(--ui-chrome, 1));
                 left: calc(-1 * var(--ui-space-4));
                 border-left: 2px solid rgba(255, 213, 79, 0.45);
-            }
-
-            .place.chosen {
-                border-color: var(--pmd-gold-bright);
-                box-shadow: inset 3px 0 0 var(--pmd-gold-bright);
             }
 
             .place[data-kind='pit'],
@@ -1086,8 +1142,12 @@ export class SetOutDialogComponent {
     /** The detail overflows below what is shown (the "More below" cue). */
     protected readonly detailMore = signal(false);
 
-    /** The row the player CHOSE (activated), or null while only browsing. */
-    protected readonly armed = signal<string | null>(null);
+    /**
+     * A phone's detail page: the row it is open for, or null on the list.
+     * Only ever set in the narrow layout (`choose`), and cleared when the
+     * pane widens: side by side there is no page, and no state at all.
+     */
+    private readonly pageRow = signal<string | null>(null);
     private releaseClaim: (() => void) | null = null;
 
     private readonly list = viewChild(PmdCursorListDirective);
@@ -1269,8 +1329,11 @@ export class SetOutDialogComponent {
         return out;
     });
 
+    /** The open tab's name: the list's label and the phone's back bar. */
+    protected readonly tabName = computed(() => gateTabName(this.translate, this.tab()));
+
     protected readonly listLabel = computed(() =>
-        this.t('set_out.list_label', { tab: gateTabName(this.translate, this.tab()), total: this.items().length }),
+        this.t('set_out.list_label', { tab: this.tabName(), total: this.items().length }),
     );
 
     protected readonly emptyText = computed(() =>
@@ -1373,9 +1436,9 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * Does choosing this row do nothing? Only a shut place, and only side by
-     * side: on a phone choosing it opens its detail page (`choose`), so it is
-     * not announced as disabled there. Its line still says Locked.
+     * Is this a place that cannot be entered, announced as disabled? Only
+     * side by side: on a phone choosing it opens its detail page (`choose`),
+     * so it is not announced as disabled there. Its line still says Locked.
      */
     protected isInert(row: SetOutRow): boolean {
         if (this.layout() === 'narrow') return false;
@@ -1706,9 +1769,14 @@ export class SetOutDialogComponent {
         this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'X' })),
     );
 
+    /** "(Start)" on a pad, '' otherwise: Enter!'s pad cue (`bindEnterPad`). */
+    protected readonly enterPadHint = computed(() =>
+        this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'Start' })),
+    );
+
     /** Narrow layout only: which page is up. */
     protected readonly page = computed<'list' | 'detail'>(() =>
-        this.layout() === 'narrow' && this.armed() ? 'detail' : 'list',
+        this.layout() === 'narrow' && this.pageRow() ? 'detail' : 'list',
     );
 
     constructor() {
@@ -1732,18 +1800,20 @@ export class SetOutDialogComponent {
         const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
         inject(DestroyRef).onDestroy(() => clearInterval(tick));
 
-        // Escape and a backdrop tap step back to the list while a place is
-        // chosen; `disableClose` stops the CDK closing the gate on them first.
+        // On a phone's detail page Escape and a backdrop tap go back to the
+        // list; `disableClose` stops the CDK closing the gate on them first.
+        // Anywhere else they close the gate, the CDK's own way.
         this.dialogRef.keydownEvents.pipe(takeUntilDestroyed()).subscribe(event => {
-            if (event.key !== 'Escape' || !this.armed() || hasModifierKey(event)) return;
+            if (event.key !== 'Escape' || !this.pageRow() || hasModifierKey(event)) return;
             event.preventDefault();
             this.back();
         });
         this.dialogRef.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
-            if (this.armed()) this.back();
+            if (this.pageRow()) this.back();
         });
 
         this.bindPlayTogetherPad();
+        this.bindEnterPad();
         this.bindVisitPad();
         this.bindDetailScrollPad();
         this.observeSizes();
@@ -1764,7 +1834,7 @@ export class SetOutDialogComponent {
     // ─── commands ───
 
     protected selectTab(tab: GateTab): void {
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         this.tabPick.set(tab);
         this.view.set('list');
     }
@@ -1772,13 +1842,13 @@ export class SetOutDialogComponent {
     /** List or Map. Focus stays on the toggle that was pressed. */
     protected setView(view: SetOutView): void {
         if (this.view() === view) return;
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         this.view.set(view);
     }
 
     /** A chip over the list: clear the map's scope, flip "Has requests", or pick an event type. */
     protected pressChip(key: string): void {
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         if (key === 'scope') {
             this.scopeRegion.set(null);
         } else if (key === 'requests') {
@@ -1793,8 +1863,12 @@ export class SetOutDialogComponent {
 
     /**
      * One activation path for every row: a group folds; a region to visit
-     * hands focus to its actions; a place is chosen. The row's own index,
-     * not the list's cursor: a tap does not focus a button on every browser
+     * hands focus to its actions; a place does nothing side by side, where
+     * the detail already follows the cursor and only Enter! sets out (owner
+     * 2026-12-06, the Discord pass: players double-clicked a place to read
+     * it and walked into the dungeon unprepared; the same for A, Enter and
+     * Space, so no input enters from the list). The row's own index, not
+     * the list's cursor: a tap does not focus a button on every browser
      * (Safari), so the cursor can be elsewhere.
      */
     protected choose(item: SetOutItem, index: number): void {
@@ -1805,33 +1879,22 @@ export class SetOutDialogComponent {
             this.expandedOverride.update(state => ({ ...state, [row.groupId]: !row.expanded }));
             return;
         }
+        if (row.kind === 'act' && !this.isLocked(row)) {
+            this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
+            return;
+        }
         // On a phone the detail is a page of its own, reached only by
         // choosing its row, so there every row that is not a fold opens it:
         // a shut place, a shut act and a region to visit too, each to be
         // read (the lock reason, an event's panel). Only Enter stays off
-        // while there is nothing to enter. Side by side the detail already
-        // shows whatever the cursor is on, so a shut row does nothing there.
-        const narrow = this.layout() === 'narrow';
-        if (row.kind === 'act') {
-            if (!this.isLocked(row)) this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
-            else if (narrow && this.armed() !== item.id) this.arm(item.id);
+        // while there is nothing to enter.
+        if (this.layout() === 'narrow') {
+            this.openPage(item.id, row.kind === 'visit' && row.open ? 'action' : 'heading');
             return;
         }
-        if (row.kind === 'visit') {
-            if (narrow && this.armed() !== item.id) this.arm(item.id, row.open ? 'action' : 'heading');
-            else if (row.open) {
-                afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
-            }
-            return;
+        if (row.kind === 'visit' && row.open) {
+            afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
         }
-        if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
-        if (row.kind === 'story-run' && row.blocked && !narrow) return;
-        // A second press on the chosen row does nothing: only Enter! sets
-        // out (owner 2026-12-06, the Discord pass: players double-clicked a
-        // place to read it and walked into the dungeon unprepared). The
-        // same for A, Enter and Space, so no input enters from the list.
-        if (this.armed() === item.id) return;
-        this.arm(item.id);
     }
 
     /**
@@ -1841,7 +1904,7 @@ export class SetOutDialogComponent {
      * the map, so focus goes to the row the press asked for.
      */
     protected chooseNode(nodeId: string): void {
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         let want: string;
         if (nodeId === WORLD_MAP_PIT_NODE || nodeId === WORLD_MAP_RAID_NODE) {
             this.tabPick.set('events');
@@ -1872,13 +1935,14 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * Step one of two: the place is chosen; nothing is entered yet, and
-     * focus stays where it is (owner 2026-11-03). On a phone the list gives
-     * way to the detail page, so focus follows to its heading there (to a
-     * region's Visit, when the row is one to visit).
+     * A phone: the list gives way to the row's detail page, and focus,
+     * whose row is gone, follows to its heading (to a region's Visit, when
+     * the row is one to visit). The pad's B goes back while it is up (the
+     * claim), and so do Escape and the backdrop (`disableClose`).
      */
-    private arm(id: string, focus: 'heading' | 'action' = 'heading'): void {
-        this.armed.set(id);
+    private openPage(id: string, focus: 'heading' | 'action'): void {
+        if (this.pageRow() === id) return;
+        this.pageRow.set(id);
         this.storyNotice.set('');
         this.dialogRef.disableClose = true;
         this.releaseInput();
@@ -1887,11 +1951,10 @@ export class SetOutDialogComponent {
             cancel: () => this.back(),
             guardConfirm: true,
         });
-        if (this.layout() !== 'narrow') return;
         afterNextRender(
             {
                 write: () => {
-                    if (this.armed() !== id) return;
+                    if (this.pageRow() !== id) return;
                     const pane = this.detailPane();
                     if (focus !== 'action' || !pane?.focusAction()) pane?.focusHeading();
                 },
@@ -1900,14 +1963,16 @@ export class SetOutDialogComponent {
         );
     }
 
-    /** Back, B, Escape: un-choose. */
+    /** The back bar, B, Escape, the backdrop: from a phone's detail page to the row it came from. */
     protected back(): void {
-        if (this.armed()) this.disarm(this.layout() === 'narrow');
+        this.closePage(true);
     }
 
-    private disarm(refocus: boolean): void {
+    /** Close the phone's detail page, if one is up; `refocus` puts focus back on its row. */
+    private closePage(refocus: boolean): void {
+        if (!this.pageRow()) return;
         this.releaseInput();
-        this.armed.set(null);
+        this.pageRow.set(null);
         this.dialogRef.disableClose = false;
         if (!refocus) return;
         afterNextRender({ write: () => this.list()?.focusCursor() }, { injector: this.injector });
@@ -2087,6 +2152,25 @@ export class SetOutDialogComponent {
         });
     }
 
+    /**
+     * Start on a pad presses Enter!, while this gate is what the pad drives
+     * (#6365): the same path as a press on it, so it does nothing while
+     * nothing enterable is selected and asks first under the recommended level.
+     */
+    private bindEnterPad(): void {
+        const pad = inject(LibGamepadService);
+        pad.registerAction(PAD_ENTER, { gamepad: { buttons: [LibGamepadButton.START] } });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down' || event.action !== PAD_ENTER) return;
+            if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+            this.enter().catch(this.crashReports.reportRejection('SetOutDialog.enterPad'));
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_ENTER);
+        });
+    }
+
     /** Y on a pad is Visit for the selected region, while this gate is what the pad drives. */
     private bindVisitPad(): void {
         const pad = inject(LibGamepadService);
@@ -2145,7 +2229,11 @@ export class SetOutDialogComponent {
             const width = frame?.clientWidth ?? 0;
             if (width > 0) {
                 const next = setOutLayoutFor(width);
-                if (next !== this.layout()) this.layout.set(next);
+                if (next !== this.layout()) {
+                    // Side by side there is no page to be on.
+                    if (next === 'wide') this.closePage(false);
+                    this.layout.set(next);
+                }
             }
             const height = frame?.clientHeight ?? 0;
             if (height > 0) {
