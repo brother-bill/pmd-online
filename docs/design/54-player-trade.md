@@ -865,9 +865,8 @@ The build ships the default for each one. Each answer is a one-row change.
 Checked against the code on 2026-12-12. TR-1…TR-6 are built (the provenance
 note); this is what the design still leaves undone.
 
-- none (no ticket yet; asked for one 2026-12-12) **A party invite counts a
-  cutscene as busy** (§11.5). `PartyInviteService` still calls
-  `injectActivityBusy()` with no options, so an invite can open over a
-  cutscene and is never answered `busy` for one. The trade passes
-  `{ cutscene: true }`; the invite needs the same argument (doc 50 §7a.2's
-  busy list gains the cutscene).
+- #6465 **A party invite counts a cutscene as busy** (§11.5).
+  `PartyInviteService` still calls `injectActivityBusy()` with no options,
+  so an invite can open over a cutscene and is never answered `busy` for
+  one. The trade passes `{ cutscene: true }`; the invite needs the same
+  argument (doc 50 §7a.2's busy list gains the cutscene).

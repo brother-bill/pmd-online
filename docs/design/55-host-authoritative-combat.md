@@ -870,9 +870,9 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
 Checked against the code on 2026-12-12. All ten §6 tickets are built (the
 provenance note); this is what the design still leaves undone.
 
-- none (no ticket yet; asked for one 2026-12-12) **Delete the legacy
-  outcome-report path on co-op floors** (§4.11). It is still in the code: a
-  floor with no `combat` stamp (an older host) puts a peer back on `attack`
-  and its outcome reports (`FloorSyncService.stampHostCombat`, `protocol.ts`'s
-  `strike`), and the floor host still accepts them. A spar keeps its
-  owner-authoritative reports (doc 25), so only the co-op half goes.
+- #6466 **Delete the legacy outcome-report path on co-op floors** (§4.11).
+  It is still in the code: a floor with no `combat` stamp (an older host)
+  puts a peer back on `attack` and its outcome reports
+  (`FloorSyncService.stampHostCombat`, `protocol.ts`'s `strike`), and the
+  floor host still accepts them. A spar keeps its owner-authoritative
+  reports (doc 25), so only the co-op half goes.

@@ -1321,22 +1321,21 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   figure, names, rank, the server's records and Add friend, opened by a
   click, a tap, `[E]` or the pad (`features/town/ui/player-card/`), and
   Report since #5820. Invite and Mute & hide on it are the next bullet.
-- none (no ticket yet; asked for one 2026-12-12) **Invite and Mute & hide
-  on the player card** (§7a.2, phase 2). Both are on the world roster row
-  today; the card carries neither.
-- none (no ticket yet; asked for one 2026-12-12) **Room population badges
-  on the town map** (§15, phase 2). The relay reports seats per world
-  (`GET /worlds`, `GET /population`) and the square's online badge reads the
-  total; nothing counts players per room, and no map shows a count.
-- none (no ticket yet; asked for one 2026-12-12) **Joining a party's run
-  already in progress from the gate** (§7a.5, phase 2). The gate map shows
-  where each party member is, but offers no Join. A member who chose Stay
-  gets into the run only through the rejoin after a reload (§7a.6, the
-  `inProgress` follow in `HubWorldScene.followPartyRun`).
-- none (no ticket yet; asked for one 2026-12-12) **Moving to your party's
-  world when it has room** (§7a.2, phase 2). Party presence carries a
-  member's world peer id (`wid`), not which world they are in, and nothing
-  offers the move; a player switches worlds by hand from the Zosma row.
+- #6461 **Invite and Mute & hide on the player card** (§7a.2, phase 2). Both
+  are on the world roster row today; the card carries neither.
+- #6462 **Room population badges on the town map** (§15, phase 2). The relay
+  reports seats per world (`GET /worlds`, `GET /population`) and the
+  square's online badge reads the total; nothing counts players per room,
+  and no map shows a count.
+- #6463 **Joining a party's run already in progress from the gate** (§7a.5,
+  phase 2). The gate map shows where each party member is, but offers no
+  Join. A member who chose Stay gets into the run only through the rejoin
+  after a reload (§7a.6, the `inProgress` follow in
+  `HubWorldScene.followPartyRun`).
+- #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
+  Party presence carries a member's world peer id (`wid`), not which world
+  they are in, and nothing offers the move; a player switches worlds by hand
+  from the Zosma row.
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
 - none (not needed while one pod holds every world, §3.4) Scaling the relay

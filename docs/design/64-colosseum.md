@@ -2796,26 +2796,21 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 Checked against the code on 2026-12-12. The #3120 children are built
 (§10); this is what the design still leaves undone.
 
-- none (no ticket yet; asked for one 2026-12-12) **Giant's Belt does
-  nothing in the army run** (§9.4): bouts are N v N, so no side is ever
-  outnumbered two to one. Drop it from the army's offers, or make it "when
-  not outnumbered" (its text names the ratio, so either is a content
-  change).
-- none (no ticket yet; asked for one 2026-12-12) **Marowak's "How does
-  this work?" line at the arena** (§10, the manual's as-built note). The
-  HUD's How to play button opens the manual; Marowak never offers it.
-- none (no ticket yet; asked 2026-12-12 whether to file one) **The Daily
-  Card as a seeded daily army run** (§14 call 3, v1 phase 7).
-- none (no ticket yet; asked 2026-12-12 whether to file one) **Roster
-  mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
-- none (no ticket yet; asked 2026-12-12 whether to file one) **Renown**,
-  cosmetics only, never power (§14 call 5, v1 §1.5).
-- none (no ticket yet; asked 2026-12-12 whether to file one) **Watching a
-  party member's run** (§8 M2), the first multiplayer step: one party
-  action, `colRun`, with its `parse*` validator. Nothing of it is in the
-  code.
-- none (no ticket yet; asked 2026-12-12 whether to file one) **A co-op
-  army** (§8 M3), after spectating.
+- #6467 **Giant's Belt does nothing in the army run** (§9.4): bouts are N v
+  N, so no side is ever outnumbered two to one. Drop it from the army's
+  offers, or make it "when not outnumbered" (its text names the ratio, so
+  either is a content change).
+- #6468 **Marowak's "How does this work?" line at the arena** (§10, the
+  manual's as-built note). The HUD's How to play button opens the manual;
+  Marowak never offers it.
+- #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
+  7).
+- #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
+- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1 §1.5).
+- #6472 **Watching a party member's run** (§8 M2), the first multiplayer
+  step: one party action, `colRun`, with its `parse*` validator. Nothing of
+  it is in the code.
+- #6473 **A co-op army** (§8 M3), after spectating.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 
