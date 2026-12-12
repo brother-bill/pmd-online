@@ -53,7 +53,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     pinchTerrify: { 0.5: 'under half its maximum HP' },
     contactRecoil: { 0.5: 'half the damage' },
     statusBleed: { 0.5: 'half as much' },
-    bellyDrainScalar: { 2: 'twice as fast' },
+    bellyDrainSteps: { 1: 'twice as fast' },
 };
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
@@ -72,8 +72,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.fraction;
         case 'statusBleed':
             return mechanic.scalar;
-        case 'bellyDrainScalar':
-            return mechanic.scalar;
+        case 'bellyDrainSteps':
+            return mechanic.steps;
         default:
             return undefined;
     }
@@ -194,8 +194,8 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'moveFlagImmunity':
             out.push(/have no effect on it/);
             break;
-        case 'bellyDrainScalar':
-            out.push(/While it leads the team/);
+        case 'bellyDrainSteps':
+            out.push(/While it leads the team/, /cancel out/);
             break;
         default:
             break;

@@ -57,13 +57,12 @@ export function cafeMealEffect(meal: CafeMealRun | null): CafeMealEffect | null 
 }
 
 /**
- * The belly drain's scale with the meal: `hearty` scales the per-turn drain
- * (`BALANCE.bellyDrainPerTurnThousandths`) by its number, and with Energy
- * Saver (the same number) changes nothing. The smaller scale (the larger
- * slow-down) of the two, never their product.
+ * The meal's steps on the belly drain's table (`BALANCE.bellyDrainStepScales`):
+ * `hearty`'s `bellyDrainSteps` (one slow-down step, summed with Energy
+ * Saver's, the Stamina Band's and Gluttony's, #6317), else 0.
  */
-export function cafeMealBellyDrainScale(iqScale: number, buff: CafeMealBuff | null): number {
-    return buff === 'hearty' ? Math.min(iqScale, MEAL.buffs.hearty.bellyDrainScale) : iqScale;
+export function cafeMealBellyDrainSteps(buff: CafeMealBuff | null): number {
+    return buff === 'hearty' ? MEAL.buffs.hearty.bellyDrainSteps : 0;
 }
 
 /** The player's own EXP multiplier with the meal: `bright`'s or Exp. Elite's, whichever is larger, never their product. */

@@ -6713,6 +6713,16 @@
             "restore": {
                 "title": "どの わざを かいふくする？"
             },
+            "restore-pp": {
+                "title": "{{move}}の PPを かいふく",
+                "one": "x{{count}}、PP +{{amount}}",
+                "all": "x{{count}}、すべての わざ",
+                "stuck": "x{{count}}、くっついている",
+                "one_aria": "バッグに {{count}}こ、PPを {{amount}} かいふく",
+                "all_aria": "バッグに {{count}}こ、すべての わざの PPを かいふく",
+                "stuck_aria": "バッグに {{count}}こ、バッグに くっついている",
+                "none": "PPを かいふくする どうぐが バッグに ない。"
+            },
             "sort": {
                 "label": "整理",
                 "done": "バッグを整理しました。",
@@ -18248,7 +18258,8 @@
                 "sealed": "（封印）",
                 "hits_allies": "味方にも当たる",
                 "pp_aria": "PP {{current}}／{{max}}",
-                "locked": "（{{reason}}）"
+                "locked": "（{{reason}}）",
+                "restore_aria": "PPが ない、えらぶと かいふく"
             },
             "menu": {
                 "actions": "行動",

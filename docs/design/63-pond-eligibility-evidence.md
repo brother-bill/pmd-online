@@ -1,5 +1,7 @@
 # 63 — Pond catches: server-owned rod and Keeper evidence, or fail closed
 
+<!-- doc-followups-baseline: 2 -->
+
 _Status: **design verdict, docs only** (automated job 3492, 2026-10-16). This
 is the architecture half of ticket 8 in
 the wild-recruit handoff (`records/handoffs/wild-recruit-acquisition-protocol.md`).

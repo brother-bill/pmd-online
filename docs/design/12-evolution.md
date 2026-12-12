@@ -1,5 +1,7 @@
 # 12 — Evolution (DRAFT — M4 design deliverable, README open question 2)
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by the owner** (2026-07-04, `3f13967`). Automated jobs have since edited it in place as each part shipped._
 
 > ~~Status: proposal for review. Nothing here is implemented; implementation
