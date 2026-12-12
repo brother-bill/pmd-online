@@ -31,7 +31,7 @@ import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossAlwaysShiny, storyBossShiny } from '../lib/boss/boss-variant';
+import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -858,12 +858,19 @@ export class BossFloor {
             // salt) sees the same coat no matter when their boss floor
             // builds, while a shared expedition code cannot promise one
             // (`floor-contents.ts`, owner 2026-12-10).
+            // A legendary story boss rolls the legendary odds instead
+            // (`storyBossShinyChance`, owner 2026-12-12).
             // `bossAlwaysShiny` is also what the Set Out gate states.
             const bossShiny =
                 // The weekly raid legendary IS the shiny — never a roll.
                 bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
                 (this.host.run.isActive() &&
-                    storyBossShiny(this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i));
+                    storyBossShiny(
+                        this.host.run.contentsRunSeed(),
+                        this.host.dungeonTurnStore.floorNumber(),
+                        i,
+                        storyBossShinyChance(speciesAt(i)),
+                    ));
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
