@@ -44,7 +44,8 @@ import { APP_ROOT, readOpenItems, targets } from './check.mjs';
 export const GRACE_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const COMMAND = 'pnpm run doc-followups:sweep -- --tickets <board.json> --now <ISO date> [--json]';
+export const COMMAND =
+    'pnpm run doc-followups:sweep -- --tickets <board.json> --now <ISO date> [--json]';
 
 /** A board id as written in a doc: `#1234`, and nothing before the `#`. */
 const BOARD_ID = /^#(\d+)$/;
@@ -86,22 +87,29 @@ export function parseTimestamp(value) {
 export function readBoard(payload) {
     const list = Array.isArray(payload)
         ? payload
-        : payload && typeof payload === 'object' && Array.isArray(/** @type {{ tickets?: unknown }} */ (payload).tickets)
-          ? /** @type {{ tickets: unknown[] }} */ (payload).tickets
-          : null;
-    if (!list) throw new Error('the board file holds no ticket list: expected { "tickets": [...] } or an array');
+        : payload &&
+          typeof payload === 'object' &&
+          Array.isArray(/** @type {{ tickets?: unknown }} */ (payload).tickets)
+        ? /** @type {{ tickets: unknown[] }} */ (payload).tickets
+        : null;
+    if (!list)
+        throw new Error(
+            'the board file holds no ticket list: expected { "tickets": [...] } or an array',
+        );
     /** @type {Map<number, BoardTicket>} */
     const board = new Map();
     list.forEach((ticket, index) => {
         const id = Number(ticket?.id);
-        if (!Number.isInteger(id) || id <= 0) throw new Error(`ticket ${index} on the board has no numeric id`);
-        if (typeof ticket.status !== 'string') throw new Error(`ticket #${id} on the board has no status`);
+        if (!Number.isInteger(id) || id <= 0)
+            throw new Error(`ticket ${index} on the board has no numeric id`);
+        if (typeof ticket.status !== 'string')
+            throw new Error(`ticket #${id} on the board has no status`);
         board.set(id, { id, status: ticket.status, updatedAt: parseTimestamp(ticket.updated_at) });
     });
     return board;
 }
 
-const iso = (ms) => (ms === null ? null : new Date(ms).toISOString());
+const iso = ms => (ms === null ? null : new Date(ms).toISOString());
 
 /**
  * The violations in one doc's Open items.
@@ -124,14 +132,21 @@ export function sweepItems(items, board, now) {
             }
             const ticket = board.get(Number(number));
             if (!ticket) {
-                violations.push({ line: item.line, kind: 'unknown', id, message: `${id} is not on the board: fix the id, or file the work and name it` });
+                violations.push({
+                    line: item.line,
+                    kind: 'unknown',
+                    id,
+                    message: `${id} is not on the board: fix the id, or file the work and name it`,
+                });
                 continue;
             }
             if (ticket.status === 'done' && item.status === 'open') {
                 const age = ticket.updatedAt === null ? null : now - ticket.updatedAt;
                 if (age === null || age > GRACE_DAYS * DAY_MS) {
                     const since =
-                        age === null ? 'with no updated_at on the board' : `since ${iso(ticket.updatedAt)} (${Math.floor(age / DAY_MS)} days)`;
+                        age === null
+                            ? 'with no updated_at on the board'
+                            : `since ${iso(ticket.updatedAt)} (${Math.floor(age / DAY_MS)} days)`;
                     violations.push({
                         line: item.line,
                         kind: 'done',
@@ -195,7 +210,8 @@ export function parseArgs(argv) {
         if (arg === '--json') json = true;
         else if (arg === '--tickets' || arg === '--now') {
             const value = argv[++i];
-            if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
+            if (value === undefined || value.startsWith('--'))
+                throw new Error(`${arg} needs a value`);
             if (arg === '--tickets') tickets = value;
             else {
                 now = parseTimestamp(value);
@@ -220,15 +236,21 @@ export function parseArgs(argv) {
 export function formatReport(docs, { read, skipped, now }) {
     const count = docs.reduce((sum, doc) => sum + doc.violations.length, 0);
     const foreign = skipped ? `; ${skipped} other-repository id(s) skipped` : '';
-    if (count === 0) return `doc-followups sweep: ${read} doc(s) clean against the board at ${iso(now)}${foreign}.`;
+    if (count === 0)
+        return `doc-followups sweep: ${read} doc(s) clean against the board at ${iso(
+            now,
+        )}${foreign}.`;
     const lines = [];
     for (const doc of docs) {
         lines.push(`${doc.path} (${doc.violations.length})`);
-        for (const v of doc.violations) lines.push(`  ${doc.path}:${v.line}  (${v.kind}) ${v.message}`);
+        for (const v of doc.violations)
+            lines.push(`  ${doc.path}:${v.line}  (${v.kind}) ${v.message}`);
         lines.push('');
     }
     lines.push(
-        `doc-followups sweep: ${count} violation(s) in ${docs.length} of ${read} doc(s), against the board at ${iso(now)}${foreign}.`,
+        `doc-followups sweep: ${count} violation(s) in ${
+            docs.length
+        } of ${read} doc(s), against the board at ${iso(now)}${foreign}.`,
         `A done ticket's bullet is marked done or removed within ${GRACE_DAYS} days; an abandoned one's says superseded by the ticket that holds the work.`,
     );
     return lines.join('\n');
@@ -241,7 +263,10 @@ export function formatReport(docs, { read, skipped, now }) {
  * @param {{ root?: string, cwd?: string, log?: (s: string) => void, error?: (s: string) => void }} [options]
  * @returns {0 | 1 | 2}
  */
-export function main(argv, { root = APP_ROOT, cwd = process.cwd(), log = console.log, error = console.error } = {}) {
+export function main(
+    argv,
+    { root = APP_ROOT, cwd = process.cwd(), log = console.log, error = console.error } = {},
+) {
     let args;
     let board;
     try {
@@ -271,7 +296,20 @@ export function main(argv, { root = APP_ROOT, cwd = process.cwd(), log = console
     }
     const count = docs.reduce((sum, doc) => sum + doc.violations.length, 0);
     if (args.json) {
-        log(JSON.stringify({ now: iso(args.now), graceDays: GRACE_DAYS, docsRead: read, skipped, violations: count, docs }, null, 2));
+        log(
+            JSON.stringify(
+                {
+                    now: iso(args.now),
+                    graceDays: GRACE_DAYS,
+                    docsRead: read,
+                    skipped,
+                    violations: count,
+                    docs,
+                },
+                null,
+                2,
+            ),
+        );
     } else if (count > 0) {
         error(formatReport(docs, { read, skipped, now: args.now }));
     } else {

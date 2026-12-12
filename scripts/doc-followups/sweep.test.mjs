@@ -10,11 +10,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { openItemsOf } from './check.mjs';
-import { formatReport, GRACE_DAYS, main, parseArgs, parseTimestamp, readBoard, sweepItems } from './sweep.mjs';
+import {
+    formatReport,
+    GRACE_DAYS,
+    main,
+    parseArgs,
+    parseTimestamp,
+    readBoard,
+    sweepItems,
+} from './sweep.mjs';
 
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
-const at = (ms) => new Date(ms).toISOString();
+const at = ms => new Date(ms).toISOString();
 const doc = (...bullets) => ['# T', '', '## Open items', '', ...bullets, ''].join('\n');
 
 const BOARD = readBoard({
@@ -28,7 +36,8 @@ const BOARD = readBoard({
     ],
 });
 const sweep = (text, board = BOARD, now = NOW) => sweepItems(openItemsOf(text), board, now);
-const kinds = (text, board, now) => sweep(text, board, now).violations.map((v) => `${v.line}:${v.kind}:${v.id}`);
+const kinds = (text, board, now) =>
+    sweep(text, board, now).violations.map(v => `${v.line}:${v.kind}:${v.id}`);
 
 test('a clean doc passes: live, recently done, marked done, superseded to a live ticket, none, other repositories', () => {
     const text = doc(
@@ -46,7 +55,11 @@ test('a clean doc passes: live, recently done, marked done, superseded to a live
 });
 
 test('(unknown) an id that is not on the board, whatever its bullet says', () => {
-    const text = doc('- #999 the sea sound', '- #998 done: the old chest', '- #10, #997 two halves');
+    const text = doc(
+        '- #999 the sea sound',
+        '- #998 done: the old chest',
+        '- #10, #997 two halves',
+    );
     assert.deepEqual(kinds(text), ['5:unknown:#999', '6:unknown:#998', '7:unknown:#997']);
     assert.match(sweep(text).violations[0].message, /#999 is not on the board/);
 });
@@ -56,11 +69,14 @@ test('(done) an id done for more than seven days while its bullet is still open'
     const [violation] = sweep(text).violations;
     assert.deepEqual(kinds(text), ['5:done:#20']);
     assert.equal(violation.updatedAt, at(NOW - 30 * DAY));
-    assert.match(violation.message, /#20 is done since .* \(30 days\) .*write `#20 done` or remove the bullet/);
+    assert.match(
+        violation.message,
+        /#20 is done since .* \(30 days\) .*write `#20 done` or remove the bullet/,
+    );
 });
 
 test('(done) the grace boundary: exactly seven days passes, a millisecond more fails', () => {
-    const board = (age) => readBoard([{ id: 5, status: 'done', updated_at: at(NOW - age) }]);
+    const board = age => readBoard([{ id: 5, status: 'done', updated_at: at(NOW - age) }]);
     const text = doc('- #5 the gate');
     assert.equal(GRACE_DAYS, 7);
     assert.deepEqual(kinds(text, board(7 * DAY)), []);
@@ -83,7 +99,11 @@ test('(abandoned) an abandoned id whose bullet does not say superseded by', () =
 });
 
 test('(dead-target) a superseded by target that is abandoned or not on the board', () => {
-    const text = doc('- #20 superseded by #31: the raid', '- #30 superseded by #996', '- #30 superseded by #21');
+    const text = doc(
+        '- #20 superseded by #31: the raid',
+        '- #30 superseded by #996',
+        '- #30 superseded by #21',
+    );
     const { violations } = sweep(text);
     assert.deepEqual(kinds(text), ['5:dead-target:#20', '6:dead-target:#30']);
     assert.equal(violations[0].target, '#31');
@@ -93,9 +113,14 @@ test('(dead-target) a superseded by target that is abandoned or not on the board
 });
 
 test('readBoard: the list payload or a bare array, string ids, and a bad payload refused', () => {
-    assert.deepEqual([...readBoard({ tickets: [{ id: '7', status: 'todo', updated_at: '2026-12-01 10:00:00' }] }).values()], [
-        { id: 7, status: 'todo', updatedAt: Date.parse('2026-12-01T10:00:00Z') },
-    ]);
+    assert.deepEqual(
+        [
+            ...readBoard({
+                tickets: [{ id: '7', status: 'todo', updated_at: '2026-12-01 10:00:00' }],
+            }).values(),
+        ],
+        [{ id: 7, status: 'todo', updatedAt: Date.parse('2026-12-01T10:00:00Z') }],
+    );
     assert.equal(readBoard([{ id: 8, status: 'done' }]).get(8)?.updatedAt, null);
     assert.throws(() => readBoard({ jobs: [] }), /no ticket list/);
     assert.throws(() => readBoard([{ status: 'todo' }]), /ticket 0 on the board has no numeric id/);
@@ -111,24 +136,36 @@ test('parseTimestamp: ISO with a zone, a SQL timestamp read as UTC, junk as null
 });
 
 test('parseArgs: both inputs are required, --now must be a date, unknown options refused', () => {
-    assert.deepEqual(parseArgs(['--', '--tickets', 'b.json', '--now', '2026-12-12', '--json', 'docs/design']), {
-        tickets: 'b.json',
-        now: Date.parse('2026-12-12'),
-        json: true,
-        paths: ['docs/design'],
-    });
+    assert.deepEqual(
+        parseArgs(['--', '--tickets', 'b.json', '--now', '2026-12-12', '--json', 'docs/design']),
+        {
+            tickets: 'b.json',
+            now: Date.parse('2026-12-12'),
+            json: true,
+            paths: ['docs/design'],
+        },
+    );
     assert.throws(() => parseArgs(['--now', '2026-12-12']), /--tickets <board.json> is required/);
     assert.throws(() => parseArgs(['--tickets', 'b.json']), /--now <ISO date> is required/);
     assert.throws(() => parseArgs(['--tickets', 'b.json', '--now', 'later']), /not a date/);
     assert.throws(() => parseArgs(['--tickets', '--now', '2026-12-12']), /--tickets needs a value/);
-    assert.throws(() => parseArgs(['--tickets', 'b.json', '--now', '2026-12-12', '--fix']), /unknown option --fix/);
+    assert.throws(
+        () => parseArgs(['--tickets', 'b.json', '--now', '2026-12-12', '--fix']),
+        /unknown option --fix/,
+    );
 });
 
 test('formatReport: grouped per doc, summary last; a clean run is one line', () => {
     const report = formatReport(
         [
-            { path: 'docs/design/a.md', violations: [{ line: 5, kind: 'unknown', id: '#9', message: 'm1' }] },
-            { path: 'docs/audit/b.md', violations: [{ line: 7, kind: 'done', id: '#2', message: 'm2' }] },
+            {
+                path: 'docs/design/a.md',
+                violations: [{ line: 5, kind: 'unknown', id: '#9', message: 'm1' }],
+            },
+            {
+                path: 'docs/audit/b.md',
+                violations: [{ line: 7, kind: 'done', id: '#2', message: 'm2' }],
+            },
         ],
         { read: 3, skipped: 1, now: NOW },
     );
@@ -140,17 +177,27 @@ test('formatReport: grouped per doc, summary last; a clean run is one line', () 
         '  docs/audit/b.md:7  (done) m2',
         '',
     ]);
-    assert.match(report, /2 violation\(s\) in 2 of 3 doc\(s\), against the board at 2026-12-12T12:00:00\.000Z; 1 other-repository id\(s\) skipped\./);
-    assert.equal(formatReport([], { read: 3, skipped: 0, now: NOW }), 'doc-followups sweep: 3 doc(s) clean against the board at 2026-12-12T12:00:00.000Z.');
+    assert.match(
+        report,
+        /2 violation\(s\) in 2 of 3 doc\(s\), against the board at 2026-12-12T12:00:00\.000Z; 1 other-repository id\(s\) skipped\./,
+    );
+    assert.equal(
+        formatReport([], { read: 3, skipped: 0, now: NOW }),
+        'doc-followups sweep: 3 doc(s) clean against the board at 2026-12-12T12:00:00.000Z.',
+    );
 });
 
 test('main: reads the scanned docs and the saved board, exit 1 with a report or JSON, 0 when clean, 2 on bad input', () => {
     const root = mkdtempSync(join(tmpdir(), 'doc-followups-sweep-'));
     try {
-        for (const dir of ['docs/audit', 'docs/design/sub', 'docs/faq']) mkdirSync(join(root, dir), { recursive: true });
+        for (const dir of ['docs/audit', 'docs/design/sub', 'docs/faq'])
+            mkdirSync(join(root, dir), { recursive: true });
         writeFileSync(join(root, 'docs/faq/a.md'), doc('- #999 not read'));
         writeFileSync(join(root, 'docs/audit/ok.md'), doc('- #10 live'));
-        writeFileSync(join(root, 'docs/design/sub/bad.md'), doc('- #20 the board, still open', '- #999 gone'));
+        writeFileSync(
+            join(root, 'docs/design/sub/bad.md'),
+            doc('- #20 the board, still open', '- #999 gone'),
+        );
         writeFileSync(
             join(root, 'board.json'),
             JSON.stringify({
@@ -162,12 +209,15 @@ test('main: reads the scanned docs and the saved board, exit 1 with a report or 
         );
         let out = [];
         let err = [];
-        const io = { root, cwd: root, log: (s) => out.push(s), error: (s) => err.push(s) };
+        const io = { root, cwd: root, log: s => out.push(s), error: s => err.push(s) };
         const args = ['--tickets', 'board.json', '--now', at(NOW)];
 
         assert.equal(main(args, io), 1);
         const report = err.join('\n');
-        assert.match(report, /^docs\/design\/sub\/bad\.md \(2\)\n {2}docs\/design\/sub\/bad\.md:5 {2}\(done\) #20 is done/);
+        assert.match(
+            report,
+            /^docs\/design\/sub\/bad\.md \(2\)\n {2}docs\/design\/sub\/bad\.md:5 {2}\(done\) #20 is done/,
+        );
         assert.match(report, /bad\.md:6 {2}\(unknown\) #999/);
         assert.match(report, /2 violation\(s\) in 1 of 2 doc\(s\)/);
         assert.doesNotMatch(report, /faq/);
@@ -180,7 +230,7 @@ test('main: reads the scanned docs and the saved board, exit 1 with a report or 
         assert.equal(json.graceDays, 7);
         assert.equal(json.now, at(NOW));
         assert.deepEqual(
-            json.docs.map((d) => [d.path, d.violations.map((v) => `${v.line}:${v.kind}`)]),
+            json.docs.map(d => [d.path, d.violations.map(v => `${v.line}:${v.kind}`)]),
             [['docs/design/sub/bad.md', ['5:done', '6:unknown']]],
         );
 
