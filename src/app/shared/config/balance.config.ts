@@ -1497,6 +1497,17 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * The bug report's diagnostics (#6342). `recentErrors` is how many of
+     * the client's latest errors `CrashReportService.recentErrors()` keeps,
+     * in memory only, and `recentErrorMessageChars` the most characters of
+     * each one's "name: message" it keeps. Not balance.
+     */
+    bugReport: {
+        recentErrors: 5,
+        recentErrorMessageChars: 300,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
