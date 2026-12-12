@@ -68,6 +68,7 @@ import type { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon
 import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
+import { runFloorLootKey } from '../lib/run-loot-key';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
@@ -745,11 +746,16 @@ export class BossFloor {
         if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
         // The arena is the floor after the last regular one (advanceFloor is
         // below), so a pile here is worth that depth; the Pit counts none.
+        // Its loot pool is keyed as that floor too.
+        const arenaFloor = this.host.dungeonTurnStore.floorNumber() + 1;
         this.host.dungeonState.setMoneyLevel(
             this.host.run.isActive() ? this.host.run.dl() : 1,
-            this.host.run.isPit() ? 1 : this.host.dungeonTurnStore.floorNumber() + 1,
+            this.host.run.isPit() ? 1 : arenaFloor,
         );
-        this.host.dungeonState.processGenerationResult(this.host.bossArena.tiles);
+        this.host.dungeonState.processGenerationResult(
+            this.host.bossArena.tiles,
+            runFloorLootKey(this.host.run, arenaFloor),
+        );
         this.host.itemManager?.clear();
         this.host.objectManager?.clear();
 
