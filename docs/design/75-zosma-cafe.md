@@ -195,9 +195,9 @@ loop, a 10 ms step timer and the tab's visibility.
   (`turn-engine.ts:1269`). It drops 0.1 a turn, Explorers of Sky's rate
   (`BALANCE.bellyDrainPerTurnThousandths`, carried in thousandths so the
   store's belly stays whole; pmdsky-debug's `BELLY_LOST_PER_TURN`), and
-  Energy Saver scales that by 3/4 (`iqBellyDrainScale`,
-  `BALANCE.energySaverBellyDrainScale`). It was 1 every 3 turns, or 4 with
-  Energy Saver, until #5509. Food items are
+  Energy Saver moves that one step down Explorers of Sky's drain table, to
+  3/4 (`iqBellyDrainSteps`, `BALANCE.bellyDrainStepScales`, #6317). It was
+  1 every 3 turns, or 4 with Energy Saver, until #5509. Food items are
   `heal-belly` effects in `item-registry.ts` (Apple 50, Big Apple 100, Dream
   Juice 50, Grimy Food 30). `balance.config.ts` has no belly or food section
   beyond the shop's belly price and Well rested.
@@ -696,13 +696,13 @@ in-dungeon refill would mean carrying food the player already has.
     or regen buff. Those are the floor host's and are pinned by
     `combat-replay.golden.spec.ts`, and a peer's buff would have to be on the
     wire for the host to apply it.
-  - The two buffs (`BALANCE.cafeMeal.buffs`), each capped by taking the
-    larger of the buff and its IQ skill, never their product:
-    - **`hearty`**: the belly drain is scaled by 3/4, Energy Saver's scale
-      (`cafeMealBellyDrainScale`). With Energy Saver it is still 3/4, not
-      their product: the larger slow-down, never both. (Until #5509 both
-      were the interval 4 against a plain 3; a scale can never drain faster
-      than having neither, an interval can once the base is slower.)
+  - The two buffs (`BALANCE.cafeMeal.buffs`):
+    - **`hearty`**: one slow-down step on the belly drain's table, the
+      same size as Energy Saver's (`cafeMealBellyDrainSteps`): 3/4 alone,
+      1/2 with Energy Saver. Until #6317 (owner, 2026-12-12) the larger
+      slow-down of the meal and the skill won and they never added up;
+      Explorers of Sky's index model, which the belly now follows, sums
+      every slow-down as a step (`docs/audit/belly-costs.md`).
     - **`bright`**: own EXP ×1.05, at the player's own award
       (`turn-engine.ts:7080`, `member.isPlayer` only, since teammates award
       their own). With Exp. Elite it is ×1.1.
@@ -734,7 +734,7 @@ cafeMeal: {
     validGameDays: 2,
     maxBellyBonus: { byTier: [10, 10, 15, 15], max: 15 },
     buffs: {
-        hearty: { bellyDrainScale: 0.75 },
+        hearty: { bellyDrainSteps: -1 },
         bright: { xpMult: 1.05 },
     },
 },

@@ -29,10 +29,9 @@
  * node scripts read it as data.
  */
 
-/** A main-series region a regional form is named for (`Linoone-Galar`, `Tauros-Paldea-Combat`). */
-export type FormRegion = 'Alola' | 'Galar' | 'Hisui' | 'Paldea';
+import { regionalFormOfSpecies, type FormRegion, type RegionalFormFields } from '../../../../shared/lib/pokemon-data/regional-form';
 
-const FORM_REGIONS: readonly FormRegion[] = ['Alola', 'Galar', 'Hisui', 'Paldea'];
+export type { FormRegion } from '../../../../shared/lib/pokemon-data/regional-form';
 
 /** One region's Luminous Spring and the forms it evolves into. */
 export interface RegionalSpring {
@@ -51,28 +50,17 @@ export const REGIONAL_SPRINGS: readonly RegionalSpring[] = [
     { form: 'Galar', regionId: 'the-hollow-crown', hintKey: 'story.spring.regional.galar' },
 ];
 
-/** The dex fields a regional form is read from. */
-interface FormeFields {
-    readonly forme?: string;
-    readonly battleOnly?: unknown;
-    readonly num: number;
-}
-
 /**
- * The main-series region `species` is a regional form of, or null: a dex
- * forme named for a region (`Galar`, `Paldea-Combat`), never a battle state
- * (Darmanitan-Galar-Zen) or a Totem (Raticate-Alola-Totem). The wiki's
- * `regionalForm` reads the same rule.
+ * The main-series region `species` is a regional form of, or null: the
+ * shared rule (`regional-form.ts`), which leaves out battle states, Totems
+ * and the Alola cap Pikachu. The wiki reads the same rule.
  */
-export function formRegionOf(species: FormeFields): FormRegion | null {
-    if (!species.forme || species.battleOnly || species.num <= 0) return null;
-    const [region, ...rest] = species.forme.split('-');
-    if (!FORM_REGIONS.includes(region as FormRegion) || rest.includes('Totem')) return null;
-    return region as FormRegion;
+export function formRegionOf(species: RegionalFormFields): FormRegion | null {
+    return regionalFormOfSpecies(species)?.region ?? null;
 }
 
 /** The Spring that evolves a Pokémon into `species`, or null when it is not a regional form any Spring offers. */
-export function regionalSpringFor(species: FormeFields): RegionalSpring | null {
+export function regionalSpringFor(species: RegionalFormFields): RegionalSpring | null {
     const form = formRegionOf(species);
     return form ? (REGIONAL_SPRINGS.find(spring => spring.form === form) ?? null) : null;
 }

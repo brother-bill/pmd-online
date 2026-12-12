@@ -686,8 +686,8 @@ export const DungeonTurnStore = signalStore(
             }));
         },
         /**
-         * An apple eaten with the belly full (owner 2026-12-06): the max
-         * grows by `amount`, never past `BALANCE.maxBellyCeiling`, and the
+         * An apple eaten with the belly full (owner 2026-12-06), or a Huge or
+         * Golden Apple eaten at all (#6317): the max grows by `amount`, never past `BALANCE.maxBellyCeiling`, and the
          * belly fills to the new max. Returns the raise actually granted
          * (0 at the ceiling). Remembered in `maxBellyRaise` so the next
          * floor's `setMaxBelly` (through `floorMaxBelly`) keeps it.

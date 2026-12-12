@@ -21,7 +21,7 @@ import {
     iqCritBonus,
     iqHitAndRunner,
     iqAccuracyMultiplier,
-    iqBellyDrainScale,
+    iqBellyDrainSteps,
     iqSurvivalist,
     iqFastFriendBonus,
     iqNatureGifter,
@@ -247,9 +247,9 @@ describe('iq-skills — wired effects', () => {
 
     it('non-combat predicates gate on the right group + IQ (guards skill-name typos)', () => {
         // Energy Saver (EJ, 250) → the belly drain scaled by its knob, else 1.
-        expect(iqBellyDrainScale(ent(250, 'E'))).toBe(BALANCE.energySaverBellyDrainScale);
-        expect(iqBellyDrainScale(ent(249, 'E'))).toBe(1);
-        expect(iqBellyDrainScale(ent(999, 'A'))).toBe(1); // A not in EJ
+        expect(iqBellyDrainSteps(ent(250, 'E'))).toBe(BALANCE.energySaverBellyDrainSteps);
+        expect(iqBellyDrainSteps(ent(249, 'E'))).toBe(0);
+        expect(iqBellyDrainSteps(ent(999, 'A'))).toBe(0); // A not in EJ
         // Survivalist (ACEI, 140).
         expect(iqSurvivalist(ent(140, 'A'))).toBe(true);
         expect(iqSurvivalist(ent(999, 'B'))).toBe(false); // B not in ACEI
