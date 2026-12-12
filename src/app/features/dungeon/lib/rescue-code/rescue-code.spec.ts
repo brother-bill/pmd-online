@@ -199,6 +199,19 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.message).toContain(String(GENERATOR_VERSION + 1));
     });
 
+    it('refuses a v15 code on v16 by name: the floor-loot switch moved every floor', () => {
+        // v16 (docs/audit/loot-pool-sources.md §8): a code minted before the
+        // theme × band pools promised items those floors no longer hold.
+        expect(GENERATOR_VERSION).toBe(16);
+        const v15 = encodeRescueCode({ ...SAMPLE, generator: 15 });
+        const result = decodeRescueCode(v15);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b15\b/);
+    });
+
     it('accepts the stale code when asked to read that generation', () => {
         const stale = encodeRescueCode({ ...SAMPLE, generator: 9 });
         expect(decodeRescueCode(stale, 9).ok).toBe(true);

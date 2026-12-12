@@ -8,8 +8,10 @@ import type { EosSignatureLootRow } from '../../config/eos-signature-loot.genera
 import { FLOOR_LOOT_POOL, ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
 import { PIT_SEGMENT_FLOORS, pitDungeonLevel, pitSegmentDef } from '../../config/pit-config';
 import {
+    FOOD_TOP_UP_ITEM_ID,
     NEUTRAL_LOOT_KEY,
     TREASURE_SUBPOOL,
+    bellyPerItemTile as shippedBellyPerItemTile,
     buildFloorLootPool,
     floorLootKey,
     floorLootPool,
@@ -21,10 +23,10 @@ import {
 import type { FloorLootKey, LootBand, LootTheme } from './floor-loot-pool';
 
 /**
- * The theme × band floor-loot pools (docs/audit/loot-pool-sources.md §8,
- * step 1). Nothing draws from them yet; these hold the config's shape and
- * the owner's two gates (Golden Seed from DL 41, Joy Seed from DL 15) and
- * the food floor, before the switch moves a single seeded floor.
+ * The theme × band floor-loot pools (docs/audit/loot-pool-sources.md §8),
+ * which every floor item draws from since generator v16. These hold the
+ * config's shape, the owner's two gates (Golden Seed from DL 41, Joy Seed
+ * from DL 15), the treasure sub-pool and the food floor.
  */
 
 const THEMES: readonly LootTheme[] = ['neutral', 'orchard', 'highland', 'cavern', 'shore', 'heat', 'mystic'];
@@ -62,8 +64,10 @@ function bellyOf(itemId: string): number {
 
 /**
  * Expected belly per floor item tile: a Poké pile and a treasure draw feed
- * nobody, the rest is the pool's mean. §4's basis, on which today's one
- * pool is 6.0.
+ * nobody, the rest is the pool's mean. §4's basis, on which the one pool
+ * before v16 was 6.0. Counted here from this file's own table, so the
+ * shipped `bellyPerItemTile` (which the food top-up runs on) is checked
+ * against it below rather than trusted.
  */
 function bellyPerItemTile(pool: readonly string[]): number {
     const mean = pool.reduce((sum, id) => sum + bellyOf(id), 0) / pool.length;
@@ -77,8 +81,7 @@ function bellyPerItemTile(pool: readonly string[]): number {
  * one range and an orb on the next, and one ordinary row to watch the
  * boost. Not the worst case on purpose: five NON-food signatures at x3 on
  * one Cavern range would sink it to 3.84 a tile, so step 2's real table is
- * checked by the food-floor tests below too, with the namesakes it takes
- * under the floor named (`KNOWN_SHORT_OF_FOOD_FLOOR`).
+ * checked by the food-floor tests below too.
  */
 const SURROUNDED_SEA = defAt(10); // DL 12, water
 const FOGGY_FOREST = defAt(23); // DL 24, forest
@@ -207,18 +210,26 @@ describe('the signature boost', () => {
 describe('treasure', () => {
     const treasureIds = [SEALED_KEY_ITEM_ID, ...DEPOSIT_BOXES.filter(box => box.onFloors).map(box => box.id)];
 
-    it('is the Key and the floor boxes, at their relative weights in today’s pool', () => {
+    it('is the Key and the floor boxes, each at its base weight', () => {
         expect([...new Set(TREASURE_SUBPOOL)].sort()).toEqual([...treasureIds].sort());
-        const subpoolTotal = TREASURE_SUBPOOL.length;
-        const todayTotal = FLOOR_LOOT_POOL.filter(id => treasureIds.includes(id)).length;
+        const weight = (id: string) => Math.max(1, ITEM_REGISTRY[id].lootWeight ?? ITEM_REGISTRY[id].shopWeight);
+        const totalWeight = treasureIds.reduce((sum, id) => sum + weight(id), 0);
         for (const id of treasureIds) {
-            expect(count(TREASURE_SUBPOOL, id) / subpoolTotal, id).toBe(count(FLOOR_LOOT_POOL, id) / todayTotal);
+            expect(count(TREASURE_SUBPOOL, id), id).toBe(weight(id) * BALANCE.floorLoot.poolResolution);
+            expect(count(TREASURE_SUBPOOL, id) / TREASURE_SUBPOOL.length, id).toBe(weight(id) / totalWeight);
         }
     });
 
-    it("holds treasureShare at today's combined share of those rows", () => {
-        const todayTreasure = FLOOR_LOOT_POOL.filter(id => treasureIds.includes(id)).length;
-        expect(BALANCE.floorLoot.treasureShare).toBe(todayTreasure / FLOOR_LOOT_POOL.length);
+    it("holds treasureShare at the treasure rows' share of the one pool before v16 (10 of 491)", () => {
+        // The pre-v16 pool: every floorLoot row at its base weight x 2, the
+        // treasure rows included. Recounted so a new treasure row or a
+        // reweighted one shows up here rather than quietly moving the odds.
+        const rows = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot);
+        const entries = (id: string) => 2 * Math.max(1, ITEM_REGISTRY[id].lootWeight ?? ITEM_REGISTRY[id].shopWeight);
+        const treasure = treasureIds.reduce((sum, id) => sum + entries(id), 0);
+        const total = rows.reduce((sum, item) => sum + Math.round(entries(item.id)), 0);
+        expect([treasure, total]).toEqual([10, 491]);
+        expect(BALANCE.floorLoot.treasureShare).toBe(treasure / total);
     });
 
     it('is in no pool', () => {
@@ -236,18 +247,18 @@ describe('treasure', () => {
 });
 
 /**
- * The namesakes whose real signature rows (#6021) take a range below
- * `minBellyPerItemTile`, reported in the pull request that filled the table
- * rather than retuned (§8, "The food floor"): five non-food signatures at
+ * The namesakes whose real signature rows (#6021) took a range below
+ * `minBellyPerItemTile` before the food top-up: five non-food signatures at
  * x3 on a Highland, Cavern or Mystic pool. Measured 2026-12-12 (base pool →
- * with signatures): Aegis Cave Rock 4.95 → 4.24, Aegis Cave Steel 4.93 →
- * 4.23, Quicksand Cave 4.93 → 4.50 (a hair under), Crystal Crossing 4.73 →
- * 4.43, The Nightmare 5.26 → 4.39, Northern Desert 4.91 → 4.48, Crystal Cave
- * 4.71 → 4.27, Mt. Travail 4.88 → 3.88, Mt. Horn 4.88 → 3.92. Nothing draws
- * from these pools until the floor-loot switch, which settles them (with
- * #6022's food target) before a floor moves.
+ * with signatures, then the Apples the top-up adds): Aegis Cave Rock 4.95 →
+ * 4.24 (+9), Aegis Cave Steel 4.93 → 4.23 (+10), Quicksand Cave 4.93 → 4.50,
+ * a hair under (+1), Crystal Crossing 4.73 → 4.43 (+3), The Nightmare 5.26 →
+ * 4.39 (+5), Northern Desert 4.91 → 4.48 (+1), Crystal Cave 4.71 → 4.27
+ * (+9), Mt. Travail 4.88 → 3.88 (+23), Mt. Horn 4.88 → 3.92 (+22 on its
+ * second range, +17 on its first). The floor-loot switch (v16) settled them
+ * with `foodTopUp` rather than an exception list.
  */
-const KNOWN_SHORT_OF_FOOD_FLOOR: readonly string[] = [
+const TOPPED_UP: readonly string[] = [
     'aegis-cave-rock',
     'aegis-cave-steel',
     'quicksand-cave',
@@ -258,6 +269,16 @@ const KNOWN_SHORT_OF_FOOD_FLOOR: readonly string[] = [
     'mt-travail',
     'mt-horn',
 ];
+
+/** The Apple entries `key`'s rows give it, before any top-up: base x theme x band x signature x resolution. */
+function applesBeforeTopUp(key: FloorLootKey, table: readonly EosSignatureLootRow[] = EOS_SIGNATURE_LOOT): number {
+    const config = BALANCE.floorLoot;
+    const multiplier =
+        (key.theme === 'neutral' ? 1 : (config.themeMultipliers[key.theme][FOOD_TOP_UP_ITEM_ID] ?? 1)) *
+        (config.bandMultipliers[key.band][FOOD_TOP_UP_ITEM_ID] ?? 1) *
+        (signatureItemsFor(key, table).includes(FOOD_TOP_UP_ITEM_ID) ? config.signatureBoost : 1);
+    return Math.max(1, Math.round(ITEM_REGISTRY[FOOD_TOP_UP_ITEM_ID].shopWeight * multiplier * config.poolResolution));
+}
 
 /** Belly per item tile on every floor of every range of `table`, with that table's signatures. */
 function signatureBellies(
@@ -290,15 +311,68 @@ describe('the food floor', () => {
         }
     });
 
-    it('is met on every EOS_SIGNATURE_LOOT range but the namesakes known to fall short', () => {
-        const short = new Set<string>();
-        for (const { def, at, belly } of signatureBellies(EOS_SIGNATURE_LOOT)) {
-            if (belly >= BALANCE.floorLoot.minBellyPerItemTile) continue;
-            short.add(def.id);
-            expect(KNOWN_SHORT_OF_FOOD_FLOOR, `${at}: ${belly.toFixed(2)} a tile`).toContain(def.id);
+    it('is met on every EOS_SIGNATURE_LOOT range', () => {
+        for (const { at, belly } of signatureBellies(EOS_SIGNATURE_LOOT)) {
+            expect(belly, at).toBeGreaterThanOrEqual(BALANCE.floorLoot.minBellyPerItemTile);
         }
-        // A namesake that clears the floor again comes off the list.
-        expect([...short].sort()).toEqual([...KNOWN_SHORT_OF_FOOD_FLOOR].sort());
+    });
+
+    it('is counted the same way by the shipped bellyPerItemTile', () => {
+        for (const theme of THEMES) {
+            for (const band of BANDS) {
+                const pool = floorLootPool({ theme, band, dungeonId: null, floor: 1 });
+                expect(shippedBellyPerItemTile(pool), `${theme} ${band}`).toBeCloseTo(bellyPerItemTile(pool), 12);
+            }
+        }
+    });
+
+    it('tops up exactly the short namesake ranges, with the fewest Apples, and nothing else', () => {
+        const toppedUp = new Set<string>();
+        const floor = BALANCE.floorLoot.minBellyPerItemTile;
+        for (const row of EOS_SIGNATURE_LOOT) {
+            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId)!;
+            for (let f = row.fromFloor; f <= row.toFloor; f++) {
+                const key = keyFor(def, f);
+                const pool = buildFloorLootPool(key, EOS_SIGNATURE_LOOT);
+                const extra = count(pool, FOOD_TOP_UP_ITEM_ID) - applesBeforeTopUp(key);
+                expect(extra, `${def.id} ${f}F`).toBeGreaterThanOrEqual(0);
+                if (extra === 0) {
+                    expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
+                    continue;
+                }
+                toppedUp.add(def.id);
+                const oneFewer = [...pool];
+                oneFewer.splice(oneFewer.indexOf(FOOD_TOP_UP_ITEM_ID), 1);
+                expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
+                expect(bellyPerItemTile(oneFewer), `${def.id} ${f}F: one Apple fewer`).toBeLessThan(floor);
+            }
+        }
+        expect([...toppedUp].sort()).toEqual([...TOPPED_UP].sort());
+    });
+
+    it('leaves every theme × band pool and every fixture range as its rows make it', () => {
+        for (const theme of THEMES) {
+            for (const band of BANDS) {
+                const key: FloorLootKey = { theme, band, dungeonId: null, floor: 1 };
+                expect(count(floorLootPool(key), FOOD_TOP_UP_ITEM_ID), `${theme} ${band}`).toBe(applesBeforeTopUp(key));
+            }
+        }
+        for (const row of FIXTURE) {
+            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId)!;
+            const key = keyFor(def, row.fromFloor);
+            expect(count(buildFloorLootPool(key, FIXTURE), FOOD_TOP_UP_ITEM_ID), def.id).toBe(
+                applesBeforeTopUp(key, FIXTURE),
+            );
+        }
+    });
+});
+
+describe('the neutral beginner pool', () => {
+    it('is FLOOR_LOOT_POOL, the pool readers that want "the" pool read', () => {
+        expect(FLOOR_LOOT_POOL).toEqual(floorLootPool(NEUTRAL_LOOT_KEY));
+        expect(FLOOR_LOOT_POOL).not.toContain('golden_seed');
+        expect(FLOOR_LOOT_POOL).not.toContain('joy_seed');
+        for (const id of TREASURE_SUBPOOL) expect(FLOOR_LOOT_POOL).not.toContain(id);
     });
 });
 

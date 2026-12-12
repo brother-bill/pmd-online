@@ -372,6 +372,19 @@ it was, the same day). Its plan, from §2 and §5:
 
 ## §8 Phase 2 plan (#6021)
 
+**Version note (2026-12-12).** This plan was written when the generator
+was at v14, so it says v15 for the bump. v15 went to the wild-moveset
+change the same day (docs/audit/wild-move-variance.md), and the floor-loot
+switch is **v16**. The plan below says v16 where it names the version; the
+§7 bullets keep the plan as the owner approved it.
+
+**Status (2026-12-12).** Steps 1 to 4 are done: floors draw money, then the
+treasure share, then `floorLootPool(key)`, at generator v16. #6022 left the
+floor pool's food rows as they were and set no food target, so
+`minBellyPerItemTile` stays 4.5. The nine namesake ranges whose signature
+rows took them under it get the fewest extra Apple entries that clear it
+(`buildFloorLootPool`), rather than an exception list.
+
 Written 2026-12-09, after the operator attached the EoS facts to ticket
 #6021 (in its body): (1) a per-dungeon summary of every EoS floor-item
 list, and (2) the full floor, Monster House and buried lists, with odds and

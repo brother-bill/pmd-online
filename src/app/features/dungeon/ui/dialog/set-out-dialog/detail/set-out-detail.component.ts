@@ -80,32 +80,6 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
         </section>
         }
 
-        @if (d.actions; as actions) {
-        <div class="actions">
-            @if (actions.visit; as visit) {
-            <button
-                type="button"
-                libGameBtn
-                class="visit"
-                data-set-out-visit
-                [attr.aria-label]="visit.aria"
-                (click)="visitRegion.emit(actions.regionId)">
-                {{ visit.label }}{{ visitPadHint() }}
-            </button>
-            }
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="browse"
-                data-set-out-browse
-                [attr.aria-label]="actions.browse.aria"
-                (click)="browseRegion.emit(actions.regionId)">
-                {{ actions.browse.label }}
-            </button>
-        </div>
-        }
-
         @if (eventPanel(); as ev) {
         <!-- The selected event, explained (owner playtest 2026-11-21): its
              state and countdowns first, then what it is and why. The times
@@ -422,18 +396,6 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                 border-color: var(--pmd-gold-bright);
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-4);
-                margin-bottom: calc(10px * var(--ui-chrome, 1));
-            }
-
-            .actions button {
-                min-height: max(var(--ui-target-min), calc(44px * var(--ui-chrome, 1)));
-                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
-            }
-
             /* The event panel: one bordered block, its countdowns as a
                two-column list (label, then time and local clock). */
             .event {
@@ -641,11 +603,6 @@ export class SetOutDetailComponent {
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);
-    /** Visit [region] (R2) and Enter a dungeon, from a region's actions. */
-    readonly visitRegion = output<string>();
-    readonly browseRegion = output<string>();
-    /** " (Y)" on a pad, '' otherwise: the Visit button's pad prompt. */
-    readonly visitPadHint = input('');
     /** A request row was pressed: the dialog opens the board on its tab. */
     readonly openRequest = output<PlaceRequest>();
     /** What the pane says with nothing selected (an empty tab's sentence). */
@@ -684,13 +641,6 @@ export class SetOutDetailComponent {
         // The glyph's own margin is the gap, so a space in the sentence does not double it.
         return { before: before.trimEnd(), after: after.trimStart(), glyph: true, spoken: this.t('set_out.detail.group_hint', { key }) };
     });
-
-    /** Focus the region's first action (Visit, else Enter a dungeon). */
-    focusAction(): boolean {
-        const button = this.host.nativeElement.querySelector<HTMLElement>('.actions button');
-        button?.focus();
-        return !!button;
-    }
 
     /** Park focus on the banner heading (the narrow layout's detail page). */
     focusHeading(): void {

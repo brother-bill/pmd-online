@@ -64,9 +64,9 @@ export interface DepositBoxDef {
      */
     onFloors: boolean;
     /**
-     * Weight inside `FLOOR_LOOT_POOL`, for the boxes that are in it at all
-     * (`onFloors`). 1 each: the pool is a flat bag, so one weight is the
-     * rarest a floor drop can be.
+     * Weight inside `TREASURE_SUBPOOL` (`floor-loot-pool.ts`), for the boxes
+     * a floor can hold at all (`onFloors`). 1 each, the Key's weight: the
+     * floor odds of each are `treasureShare` over the sub-pool's weights.
      */
     lootWeight: 1;
 }

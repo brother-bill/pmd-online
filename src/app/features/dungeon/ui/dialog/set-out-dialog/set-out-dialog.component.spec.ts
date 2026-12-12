@@ -33,8 +33,10 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
+import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
+import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -89,6 +91,8 @@ describe('SetOutDialogComponent', () => {
         wid?: string;
     }[] = [];
     let inWorld = false;
+    /** The regions this save has reached; the Hometown Wilds alone unless a test says so. */
+    let arrivedRegions = new Set<string>();
     let missions: { id?: string; status: string; missionJson: unknown }[] = [];
     let storyBeats: Record<string, boolean> = {};
     let heldNudge: string | null = null;
@@ -113,6 +117,7 @@ describe('SetOutDialogComponent', () => {
         cleared = true;
         peers = [];
         inWorld = false;
+        arrivedRegions = new Set(['the-hometown-wilds']);
         missions = [];
         storyBeats = {};
         heldNudge = null;
@@ -123,6 +128,7 @@ describe('SetOutDialogComponent', () => {
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
+        localStorage.removeItem('pmd:gate-region');
         outcomes.set(new Map());
         spawnTables.set(DUNGEON_SPAWN_TABLES);
         loadSpawnTables = async () => DUNGEON_SPAWN_TABLES;
@@ -151,7 +157,7 @@ describe('SetOutDialogComponent', () => {
                     provide: ProgressService,
                     useValue: {
                         isUnlocked: (id: string) => id === TINY_WOODS.id,
-                        isRegionArrived: (id: string) => id === 'the-hometown-wilds',
+                        isRegionArrived: (id: string) => arrivedRegions.has(id),
                         isCleared: () => cleared,
                     },
                 },
@@ -284,6 +290,12 @@ describe('SetOutDialogComponent', () => {
     const groupButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button.group')];
     const allRows = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
     const chip = (key: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-chip="${key}"]`);
+    /** Free Exploration's region strip (owner 2026-12-12, #6365 item 3). */
+    const regionStrip = () => pane().querySelector<HTMLElement>('[data-set-out-regions]');
+    const regionButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('[data-set-out-region]')];
+    const regionButton = (id: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-region="${id}"]`)!;
+    const pickedRegion = () => pane().querySelector('[data-set-out-region][aria-pressed="true"]')?.getAttribute('data-set-out-region') ?? null;
+    const visitButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-visit]');
     const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
     const enterButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
     /** A phone's detail page's back bar (none side by side, none on the list). */
@@ -338,19 +350,6 @@ describe('SetOutDialogComponent', () => {
             await open();
             expect(tabs().map(t => t.textContent)).not.toContain(enText('set_out.tab.events.name'));
             expect(tabs()).toHaveLength(2);
-        });
-
-        it('Free Exploration: regions are fold headers, their places nested under them', async () => {
-            await openFree();
-            const home = groupButtons()[0];
-            expect(home.getAttribute('data-kind')).toBe('region');
-            expect(home.getAttribute('aria-expanded')).toBe('true');
-            expect(row(/tiny woods/i).getAttribute('data-depth')).toBe('1');
-            // Folding the region takes its places out of the list.
-            home.click();
-            await settle();
-            expect(rowButtons().some(b => /tiny woods/i.test(b.textContent ?? ''))).toBe(false);
-            expect(groupButtons()[0].getAttribute('aria-expanded')).toBe('false');
         });
 
         it('says the header count as taken / the board cap, in words for a screen reader', async () => {
@@ -621,6 +620,239 @@ describe('SetOutDialogComponent', () => {
         });
     });
 
+    describe('Free Exploration: one region at a time, picked on a strip (#6365 item 3)', () => {
+        const SEALED = REGIONS.find(region => region.id === 'the-sealed-coast')!;
+        const regionName = (id: string) => enText(`${REGIONS.find(region => region.id === id)!.keyBase}.name`);
+        /** The dialog walk skips what has no layout, and jsdom lays out nothing: the walk tests turn it on. */
+        let restoreLayout: (() => void) | null = null;
+        afterEach(() => {
+            restoreLayout?.();
+            restoreLayout = null;
+        });
+
+        it('a toolbar of every region over the list, the picked one pressed; its places alone below it, no region header', async () => {
+            await openFree();
+            const strip = regionStrip()!;
+            expect(strip.getAttribute('role')).toBe('toolbar');
+            expect(strip.getAttribute('aria-label')).toBe(enText('set_out.regions.label'));
+            expect(regionButtons().map(b => b.getAttribute('data-set-out-region'))).toEqual(REGIONS.map(region => region.id));
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+            expect(regionButtons().filter(b => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+            // One Tab stop for the whole strip.
+            expect(regionButtons().filter(b => b.tabIndex === 0)).toHaveLength(1);
+            // Icon and name on every button; a shut one adds a lock, and says so in its name.
+            const home = regionButton('the-hometown-wilds');
+            expect(home.querySelector('app-region-icon')).not.toBeNull();
+            expect(home.querySelector('.region-btn-lock')).toBeNull();
+            expect(home.getAttribute('aria-label')).toBe(regionName('the-hometown-wilds'));
+            const sealed = regionButton(SEALED.id);
+            expect(sealed.querySelector('.region-btn-lock')).not.toBeNull();
+            expect(sealed.textContent).toContain(regionName(SEALED.id));
+            expect(sealed.getAttribute('aria-label')).toBe(`${regionName(SEALED.id)}, ${enText('set_out.row.locked')}`);
+            // The list: the region's places, no region fold over them.
+            expect(groupButtons().some(b => b.getAttribute('data-kind') === 'region')).toBe(false);
+            expect(row(/tiny woods/i).getAttribute('data-depth')).toBe('0');
+            expect(pane().querySelector('[data-set-out-region-line]')!.textContent).toContain(
+                enInstant('dungeon_select.tier_range', { min: REGIONS[0].tierRange[0], max: REGIONS[0].tierRange[1] }),
+            );
+            // Only Free Exploration has it.
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(regionStrip()).toBeNull();
+        });
+
+        it('a shut region stays pickable: its list says why it is shut, the detail keeps its rumor and lock reason', async () => {
+            await openFree();
+            const sealed = regionButton(SEALED.id);
+            sealed.focus();
+            sealed.click();
+            await settle();
+            expect(pickedRegion()).toBe(SEALED.id);
+            expect(document.activeElement).toBe(regionButton(SEALED.id));
+            expect(pane().querySelector('.place-list')).toBeNull();
+            const why = pane().querySelector('.places .empty')!.textContent!.trim();
+            expect(why.startsWith(enInstant('set_out.detail.locked_line', { reason: '' }).trim())).toBe(true);
+            expect(detailTitle()).toBe(regionName(SEALED.id));
+            const lines = pane().querySelector('app-set-out-detail')!.textContent!;
+            expect(lines).toContain(enText(`${SEALED.keyBase}.rumour`));
+            expect(lines).toContain(why);
+            expect(pane().querySelector('[data-set-out-region-line]')!.textContent).toContain(enText(`${SEALED.keyBase}.rumour`));
+            // Shut: no Visit, though the region has a map.
+            expect(SEALED.mapSceneKey).toBeTruthy();
+            expect(visitButton()).toBeNull();
+        });
+
+        it('an open region shows its requests on its button, in words for a screen reader', async () => {
+            storyBeats = { 'spine.act1.tutorial': true };
+            missions = [{ id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } }];
+            await openFree();
+            const home = regionButton('the-hometown-wilds');
+            expect(home.querySelector('.badge.story')!.textContent).toMatch(/^!\d+$/);
+            expect(home.querySelector('.badge.board')!.textContent).toBe('▤1');
+            const name = home.getAttribute('aria-label')!;
+            expect(name.startsWith(regionName('the-hometown-wilds'))).toBe(true);
+            expect(name).toContain(enInstant('set_out.row.taken', { count: 1 }));
+            // A shut region has none to show.
+            expect(regionButton(SEALED.id).querySelector('.badge')).toBeNull();
+        });
+
+        it('"Has requests" filters within the picked region', async () => {
+            missions = [{ id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } }];
+            await openFree();
+            chip('requests')!.click();
+            await settle();
+            expect(rowButtons().map(b => b.querySelector('.name')!.textContent!.trim())).toEqual([TINY_WOODS.displayName]);
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+        });
+
+        it('remembered on this device: the gate reopens on the last pick', async () => {
+            arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+            const first = await openFree();
+            // Nothing remembered yet: the most recently reached region.
+            expect(pickedRegion()).toBe(SEALED.id);
+            regionButton('the-hometown-wilds').click();
+            await settle();
+            expect(localStorage.getItem('pmd:gate-region')).toBe('the-hometown-wilds');
+            first.ref.close();
+            await settle();
+            await openFree();
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+        });
+
+        it('a remembered region that is shut, or unknown, falls back to the most recently reached', async () => {
+            localStorage.setItem('pmd:gate-region', SEALED.id);
+            const first = await openFree();
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+            first.ref.close();
+            await settle();
+            localStorage.setItem('pmd:gate-region', 'the-renamed-region');
+            await openFree();
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+        });
+
+        it('Visit <region> sits at the strip\'s end for an open region with a map; a press closes with SetOutVisit', async () => {
+            arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+            const { closed } = await openFree();
+            expect(pickedRegion()).toBe(SEALED.id);
+            const visit = visitButton()!;
+            expect(regionStrip()!.contains(visit)).toBe(true);
+            const items = [...regionStrip()!.querySelectorAll('[librovingtoolbaritem]')];
+            expect(items[items.length - 1]).toBe(visit);
+            const name = regionName(SEALED.id);
+            expect(visit.textContent).toContain(enInstant('set_out.regions.visit', { region: name }));
+            expect(visit.getAttribute('aria-label')).toBe(enInstant('set_out.regions.visit_aria', { region: name }));
+            // The Hometown Wilds has no map: no Visit there.
+            regionButton('the-hometown-wilds').click();
+            await settle();
+            expect(visitButton()).toBeNull();
+            regionButton(SEALED.id).click();
+            await settle();
+            visitButton()!.click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: SEALED.id, sceneKey: SEALED.mapSceneKey });
+        });
+
+        it('pad Y is Visit for the picked region, and its button says (Y); nothing to visit, Y does nothing', async () => {
+            TestBed.inject(InputDeviceService).use('gamepad');
+            arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+            localStorage.setItem('pmd:gate-region', 'the-hometown-wilds');
+            const { closed } = await openFree();
+            pad('pmdSetOutVisit', 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            // Elsewhere than Free Exploration there is no strip, so no Visit.
+            tab('set_out.tab.story.name').click();
+            await settle();
+            pad('pmdSetOutVisit', 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            tab('set_out.tab.free.name').click();
+            await settle();
+            regionButton(SEALED.id).click();
+            await settle();
+            expect(visitButton()!.textContent).toContain(enInstant('set_out.footer.pad_hint', { button: 'Y' }));
+            pad('pmdSetOutVisit', 'down');
+            await settle();
+            expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: SEALED.id, sceneKey: SEALED.mapSceneKey });
+        });
+
+        it('keyboard: Left/Right walk the strip, a press picks without moving focus, Down reaches the list', async () => {
+            restoreLayout = makeElementsVisible();
+            await openFree();
+            const home = regionButton('the-hometown-wilds');
+            home.focus();
+            key('ArrowRight', home);
+            await settle();
+            expect(document.activeElement).toBe(regionButton(SEALED.id));
+            // Walking is not picking.
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+            key('ArrowLeft', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(home);
+            // Down leaves the strip for the row under it: the filter, then the list.
+            key('ArrowDown', home);
+            await settle();
+            expect(document.activeElement).toBe(chip('requests'));
+            key('ArrowDown', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            // …and back up to the strip.
+            key('ArrowLeft', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(chip('requests'));
+            key('ArrowUp', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(home);
+        });
+
+        it('pad: the d-pad walks strip, list and back; A picks a region; LB/RB still cycle the rail', async () => {
+            TestBed.inject(InputDeviceService).use('gamepad');
+            restoreLayout = makeElementsVisible();
+            await openFree();
+            regionButton('the-hometown-wilds').focus();
+            await settle();
+            pad('pmdDialogRight', 'down');
+            pad('pmdDialogRight', 'up');
+            await settle();
+            expect(document.activeElement).toBe(regionButton(SEALED.id));
+            now += GRACE + 10;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(pickedRegion()).toBe(SEALED.id);
+            expect(document.activeElement).toBe(regionButton(SEALED.id));
+            expect(pane().querySelector('.place-list')).toBeNull();
+            pad('pmdDialogLeft', 'down');
+            pad('pmdDialogLeft', 'up');
+            await settle();
+            now += GRACE * 2 + 20;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+            for (const _ of [0, 1]) {
+                pad('pmdDialogDown', 'down');
+                pad('pmdDialogDown', 'up');
+                await settle();
+            }
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            pad('pmdDialogLeft', 'down');
+            pad('pmdDialogLeft', 'up');
+            await settle();
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
+            await settle();
+            expect(document.activeElement).toBe(regionButton('the-hometown-wilds'));
+            pad('pmdTabStripNext', 'down');
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+            pad('pmdTabStripPrev', 'down');
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+        });
+    });
+
     describe('the clock-held nudge (doc 70 §15.3)', () => {
         const live = () => pane().querySelector<HTMLElement>('[data-set-out-nudge-live]')!;
 
@@ -688,7 +920,7 @@ describe('SetOutDialogComponent', () => {
     });
 
     describe('one surface: List and Map', () => {
-        it('the Map view draws the map in place; choosing a region scopes the list to it', async () => {
+        it('the Map view draws the map in place; choosing a region picks it on the strip', async () => {
             await openFree();
             const mapButton = pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!;
             expect(mapButton.getAttribute('aria-pressed')).toBe('false');
@@ -712,15 +944,26 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(pane().querySelector('app-gate-map')).toBeNull();
             expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
-            expect(groupButtons().filter(b => b.getAttribute('data-kind') === 'region')).toHaveLength(1);
-            expect(chip('scope')).not.toBeNull();
-            // The node is gone, so focus lands on the list.
-            expect(document.activeElement?.closest('.place-list')).not.toBeNull();
-            const scoped = pane().querySelector('.place-list')!.getAttribute('aria-label');
-            chip('scope')!.click();
-            await settle();
+            expect(pickedRegion()).toBe('the-hometown-wilds');
+            // No scope chip to dismiss: the strip IS the pick.
             expect(chip('scope')).toBeNull();
-            expect(pane().querySelector('.place-list')!.getAttribute('aria-label')).not.toBe(scoped);
+            // The node is gone, so focus lands on the list's first open place.
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(localStorage.getItem('pmd:gate-region')).toBe('the-hometown-wilds');
+        });
+
+        it('a shut region\'s node picks it too, and focus lands on its strip button (its list is empty)', async () => {
+            await openFree();
+            pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!.click();
+            await settle();
+            const node = pane().querySelector<HTMLButtonElement>('app-gate-map button.node[data-node="the-sealed-coast"]')!;
+            node.focus();
+            node.click();
+            await settle();
+            expect(pane().querySelector('app-gate-map')).toBeNull();
+            expect(pickedRegion()).toBe('the-sealed-coast');
+            expect(pane().querySelector('.place-list')).toBeNull();
+            expect(document.activeElement).toBe(regionButton('the-sealed-coast'));
         });
 
         it('arrows walk the map to the nearest node that way; the detail follows; nothing is chosen', async () => {
@@ -754,12 +997,14 @@ describe('SetOutDialogComponent', () => {
     describe('keyboard: selecting is not choosing', () => {
         it('the cursor moves the detail; nothing is chosen until the row is activated', async () => {
             const { closed } = await openFree();
-            const region = groupButtons()[0];
-            region.focus();
+            const tiny = row(/tiny woods/i);
+            tiny.focus();
             await settle();
-            expect(pane().querySelector('.banner[data-kind="group"]')).not.toBeNull();
-
-            key('ArrowDown', region);
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            key('ArrowDown', tiny);
+            await settle();
+            expect(detailTitle()).not.toBe(TINY_WOODS.displayName);
+            key('ArrowUp', document.activeElement!);
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
             expect(pane().querySelector('.banner app-region-icon')).not.toBeNull();
@@ -790,9 +1035,8 @@ describe('SetOutDialogComponent', () => {
 
         it('the cursor is the selection: Enter on a row marks nothing, Enter! enters the place the cursor is on', async () => {
             const { closed } = await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             const tiny = row(/tiny woods/i);
             expect(document.activeElement).toBe(tiny);
@@ -851,9 +1095,8 @@ describe('SetOutDialogComponent', () => {
         it('the floors stay unknown until the first clear', async () => {
             cleared = false;
             await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             expect(pane().querySelector('.tiles')!.textContent).toContain(
                 enText('dungeon_select.info.value.floors_hidden'),
@@ -943,12 +1186,7 @@ describe('SetOutDialogComponent', () => {
             nextIsTinyWoods();
             await openFree();
             expect(markers()).toHaveLength(1);
-            const region = groupButtons()[0];
-            region.focus();
-            await settle();
-            expect(markerOn(region)).toBeNull();
-
-            key('ArrowDown', region);
+            row(/tiny woods/i).focus();
             await settle();
             const focused = document.activeElement as HTMLElement;
             expect(focused).toBe(row(/tiny woods/i));
@@ -965,40 +1203,37 @@ describe('SetOutDialogComponent', () => {
             expect(focused.textContent).toContain(heard);
 
             // The cursor moves on; the marker stays where the story is.
-            key('ArrowUp', focused);
+            key('ArrowDown', focused);
             await settle();
-            expect(document.activeElement).toBe(groupButtons()[0]);
+            expect(document.activeElement).not.toBe(row(/tiny woods/i));
             expect(markers()).toHaveLength(1);
             expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
         });
 
-        it('controller: the d-pad lands on the marked row; folding its region hands the marker to the header', async () => {
+        it('controller: the d-pad lands on the marked row; picking another region hands the marker to its region button', async () => {
             nextIsTinyWoods();
             await openFree();
-            groupButtons()[0].focus();
+            row(/tiny woods/i).focus();
             await settle();
             pad('pmdDialogDown', 'down');
             pad('pmdDialogDown', 'up');
             await settle();
-            expect(document.activeElement).toBe(row(/tiny woods/i));
-            expect(markerOn(document.activeElement)).not.toBeNull();
-
+            expect(document.activeElement).not.toBe(row(/tiny woods/i));
             pad('pmdDialogUp', 'down');
             pad('pmdDialogUp', 'up');
             await settle();
-            const region = groupButtons()[0];
-            expect(document.activeElement).toBe(region);
-            now += GRACE + 10;
-            pad(CONFIRM, 'down');
-            pad(CONFIRM, 'up');
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(markerOn(document.activeElement)).not.toBeNull();
+
+            // Another region picked: Tiny Woods is off the list, so the
+            // Hometown Wilds' strip button carries the one marker, in words.
+            regionButton('the-sealed-coast').click();
             await settle();
-            const folded = groupButtons()[0];
-            expect(folded.getAttribute('aria-expanded')).toBe('false');
             expect(rowButtons().some(b => /tiny woods/i.test(b.textContent ?? ''))).toBe(false);
-            // Still one marker, now on the closed fold that opens onto Tiny Woods.
             expect(markers()).toHaveLength(1);
-            expect(markerOn(folded)).not.toBeNull();
-            expect(folded.textContent).toContain(
+            const home = regionButton('the-hometown-wilds');
+            expect(markerOn(home)).not.toBeNull();
+            expect(home.getAttribute('aria-label')).toContain(
                 spoken('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName }),
             );
         });
@@ -1197,6 +1432,9 @@ describe('SetOutDialogComponent', () => {
 
         it('Enter with nothing enterable selected says so and does nothing', async () => {
             const { closed } = await openFree();
+            // A shut region lists nothing to enter.
+            regionButton('the-sealed-coast').click();
+            await settle();
             expect(enterButton().getAttribute('aria-disabled')).toBe('true');
             expect(enterButton().getAttribute('aria-label')).toBe(enText('set_out.footer.enter_none'));
             enterButton().click();
@@ -1229,31 +1467,29 @@ describe('SetOutDialogComponent', () => {
         it('a d-pad walk: A on one row, the cursor on to another, Start enters the cursor’s place; Enter! says (Start)', async () => {
             TestBed.inject(InputDeviceService).use('gamepad');
             const { closed } = await openFree();
-            groupButtons()[0].focus();
+            row(/tiny woods/i).focus();
             await settle();
-            pad('pmdDialogDown', 'down');
-            pad('pmdDialogDown', 'up');
-            await settle();
-            expect(document.activeElement).toBe(row(/tiny woods/i));
             pad(CONFIRM, 'down');
             pad(CONFIRM, 'up');
             await settle();
             expect(chosen()).toHaveLength(0);
             expect(enterButton().textContent).toContain(enInstant('set_out.footer.pad_hint', { button: 'Start' }));
 
-            // Up to the region header: nothing enterable, so Start does nothing.
-            pad('pmdDialogUp', 'down');
-            pad('pmdDialogUp', 'up');
+            // Down to a shut place: nothing enterable, so Start does nothing.
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
             await settle();
-            expect(document.activeElement).toBe(groupButtons()[0]);
+            expect(document.activeElement).not.toBe(row(/tiny woods/i));
+            expect(document.activeElement?.classList).toContain('locked');
             pad('pmdSetOutEnter', 'down');
             await settle();
             expect(closed).not.toHaveBeenCalled();
 
-            // Back down: Start presses Enter! for the place under the cursor.
-            pad('pmdDialogDown', 'down');
-            pad('pmdDialogDown', 'up');
+            // Back up: Start presses Enter! for the place under the cursor.
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
             await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
             pad('pmdSetOutEnter', 'down');
             await settle();
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
@@ -1495,9 +1731,8 @@ describe('SetOutDialogComponent', () => {
         it('a request row opens the board; whatever happens there, the gate re-reads the save when it closes', async () => {
             missions = [{ id: 'm1', status: 'accepted', missionJson: REQUEST }];
             await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
 
@@ -1548,9 +1783,8 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(row(/tiny woods/i).querySelector('.badge.story')).not.toBeNull();
 
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
             const sections = [...pane().querySelectorAll('app-set-out-detail h4.section')].map(h => h.textContent ?? '');
@@ -1568,9 +1802,8 @@ describe('SetOutDialogComponent', () => {
 
         it('a place shows its local wildlife under a heading', async () => {
             await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             const wildlife = pane().querySelector('app-set-out-wildlife')!;
             expect(wildlife.textContent).toContain(enText('set_out.wildlife.heading'));
@@ -1580,9 +1813,8 @@ describe('SetOutDialogComponent', () => {
         it('while the spawn tables load the section says so, then fills in place', async () => {
             spawnTables.set(null);
             await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             const wildlife = () => pane().querySelector('app-set-out-wildlife')!;
             expect(wildlife().textContent).toContain(enText('set_out.wildlife.heading'));
@@ -1599,9 +1831,8 @@ describe('SetOutDialogComponent', () => {
             const failure = new Error('chunk failed');
             loadSpawnTables = () => Promise.reject(failure);
             await openFree();
-            const region = groupButtons()[0];
-            region.focus();
-            key('ArrowDown', region);
+            // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
+            row(/tiny woods/i).focus();
             await settle();
             expect(reported).toHaveBeenCalledWith('set-out/spawn-tables', failure);
             expect(detailTitle()).toBe(TINY_WOODS.displayName);

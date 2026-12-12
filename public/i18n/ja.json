@@ -19232,10 +19232,6 @@
     },
     "set_out": {
         "tab": {
-            "regions": {
-                "name": "地方",
-                "detail": "訪れられる場所 {{count}}か所"
-            },
             "events": {
                 "detail": "開催なし",
                 "detail_on": "{{count}}件 開催中",
@@ -19251,7 +19247,6 @@
             }
         },
         "empty": {
-            "regions": "訪れられるマップのある地方は、まだない。",
             "events": "いまは何も開催されていません。イベント、週替わりレイド、104の試練の穴は ここに表示されます。",
             "filtered": "ここには依頼のある場所がありません。「依頼あり」をオフにすると、すべて表示されます。",
             "free": "開いている場所はまだありません。",
@@ -19301,15 +19296,9 @@
             "back_to": "{{tab}}にもどる"
         },
         "regions": {
-            "blurb_open": "道を歩いてまわるか、この地方の場所へ出発しよう。",
-            "band_map": "マップ開放中",
-            "band_no_map": "マップはまだない",
-            "visit_line": "{{region}}を、そこにいるみんなと歩きまわろう。",
-            "no_map_line": "この地方には、まだ歩けるマップがない。ここの場所はリストから選べる。",
             "visit": "{{region}}へ行く",
             "visit_aria": "{{region}}へ行く：マップへ移動",
-            "browse": "ダンジョンに入る",
-            "browse_aria": "{{region}}のダンジョンに入る：場所を表示"
+            "label": "地方"
         },
         "wildlife": {
             "loading": "ここに住むポケモンを確認中…",
@@ -19455,9 +19444,6 @@
             "story_floors": "ストーリー：{{total}}フロア中 {{story}}フロア",
             "story_floors_hidden": "ストーリー：{{story}}フロア",
             "taken": "{{count}}件 受けている"
-        },
-        "scope": {
-            "clear_aria": "{{region}}だけを表示中。押すと、すべての地方を表示します。"
         },
         "story": {
             "act": "第{{n}}章 ・ {{name}}",

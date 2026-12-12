@@ -8,7 +8,8 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * The one browser smoke of a dungeon run (doc 11 §4): the REAL flow — main
  * menu → hub → the gate's world map → the Hometown Wilds → Tiny Woods →
  * three turns on floor 1 — driven through the DOM menu, the gate's Map
- * view (doc 69, 2026-11-03), its list scoped to the chosen region, the
+ * view (doc 69, 2026-11-03), the region it picks on Free Exploration's
+ * strip (#6365 item 3) and that region's list, the
  * party panel and the Phaser scenes, asserted through window.__pmdTestApi
  * instead of pixels.
  *
@@ -142,7 +143,7 @@ test.describe('dungeon run through the real scenes', () => {
         await page.keyboard.press('ArrowLeft');
         await expect(home).toBeFocused();
 
-        // Enter scopes the gate's list to the region; its places are rows.
+        // Enter picks the region on Free Exploration's strip; its places are rows.
         // Matched on the row's NAME: a locked row reads "???" there, and its
         // line names what opens it ("Locked: Clear Tiny Woods"), so a match
         // on the whole row's text also finds the places Tiny Woods unlocks.

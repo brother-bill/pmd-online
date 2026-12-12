@@ -891,17 +891,19 @@ the button's name says "Grasslands, 3 requests, shown".
   an empty list.
 - **Visit <region>** (pad **Y**, `pmdSetOutVisit`): a button beside the
   strip for an **open region that has a map** (`mapSceneKey`). It is absent,
-  not disabled, for a region without one, and none has a map today. This is
-  the Regions tab's old job.
+  not disabled, for a region without one. Six regions have a map (built
+  2026-12-12: the button is the strip's last item, outside its scroller).
+  This is the Regions tab's old job.
 - **A Map node sets the same pick.** Activating a region node on the Map
   view switches to the List view on Free Exploration with that region
   picked, focus on its first open place. The removable "{{region}} ✕" scope
   chip (§4.0 item 1) goes, because the strip already says which region is
   shown.
-- **Proposed:** the first pick is the region of the Next marker's place
-  when it has one in Free Exploration, otherwise the region of the place
-  last entered, otherwise the first open region. The pick is remembered per
-  device beside the filter (`gate-prefs.ts`).
+- **Decided (built 2026-12-12):** the first pick is the region last picked
+  on this device (`pmd:gate-region` in `gate-prefs.ts`, beside the filter),
+  otherwise the most recently reached region. A remembered region that is
+  unknown or shut falls back the same way. When the Next marker's place is
+  in another region, that region's strip button carries the marker.
 - On a phone the strip scrolls sideways in one line (`lib-game-scroll-strip`,
   as the header does), so a region's name is never cut.
 
@@ -1492,7 +1494,7 @@ where.
 | # | Ticket | Touches | Depends |
 |---|---|---|---|
 | R1 | **Built 2026-11-03** (dialog half; HUD cards adopt it in H5). Presence `dungeonId?`/`placeKey?` (party room only, not in `WORLD_PRESENCE_KEYS`: no `libs/pmd-shared/pmd-contracts` change) + `parse.ts` slug validator (sender checks it too, since a refused field drops the whole heartbeat) + `locationLabelFor` (`features/multiplayer/lib/location-label.ts`) used by the party status dialog. The dungeon scene sends `dungeonId`; nothing sends `placeKey` until region maps exist (D7) | `features/multiplayer/services/party-session.service.ts`, `features/multiplayer/lib/parse.ts`, `features/multiplayer/lib/party-status.ts`, `party-status-dialog.component.ts` | — |
-| R2 | **Built 2026-11-03** (dormant: no region has a map yet). `RegionDef.mapSceneKey?`; the Regions tab exists only once a region sets one. Each region row's detail offers **Visit [region]** (primary, pad Y) only for an open region with a map, absent otherwise, and **Enter a dungeon**, which jumps to the region in Free Exploration; a shut region shows its reason. Visit closes the gate with `{ kind: 'visit', regionId, sceneKey }` and the square transitions to that scene (curtain titled by the region, R4). `DistrictDescriptor.placeKey?` is sent as presence `placeKey`, so a region map built on `DistrictScene` places its party members. Deviations: activating a region row moves focus to its actions rather than arming it; world map nodes keep their own region panel, Visit lives on the gate | `set-out-dialog/**`, `regions.config.ts`, `world-map.service.ts`, `hub-world.scene.ts`, `district-descriptor.ts`, `district.scene.ts` (one line) | G1, F5, D7 |
+| R2 | **Since 2026-12-12 (#6365 item 3) the Regions tab is gone: Visit is a button at the end of Free Exploration's region strip, pad Y, and Enter a dungeon is the strip's pick itself.** **Built 2026-11-03** (dormant: no region has a map yet). `RegionDef.mapSceneKey?`; the Regions tab exists only once a region sets one. Each region row's detail offers **Visit [region]** (primary, pad Y) only for an open region with a map, absent otherwise, and **Enter a dungeon**, which jumps to the region in Free Exploration; a shut region shows its reason. Visit closes the gate with `{ kind: 'visit', regionId, sceneKey }` and the square transitions to that scene (curtain titled by the region, R4). `DistrictDescriptor.placeKey?` is sent as presence `placeKey`, so a region map built on `DistrictScene` places its party members. Deviations: activating a region row moves focus to its actions rather than arming it; world map nodes keep their own region panel, Visit lives on the gate | `set-out-dialog/**`, `regions.config.ts`, `world-map.service.ts`, `hub-world.scene.ts`, `district-descriptor.ts`, `district.scene.ts` (one line) | G1, F5, D7 |
 | R3 | **Built 2026-11-03.** Pure `storyLayer()` (spec'd) + `app-story-route-layer` in the stage's own transform, between the painting and the node buttons: each drawn act's road node to node (Act 1 from the square; an unwritten act draws nothing), an act banner with required met/needed over its first region, a beacon on each region where a scene waits (bright in the current act, still under reduced motion), and a flag per party member (their dungeon's region, the Pit or raid node, a region map's region, else the square). The art is `aria-hidden`; its facts are a polite live summary line and a sentence added to each node's accessible name. The map gains an `aria-pressed` **Story** toggle; the gate's Story tab opens the map with it on (`WorldMapService.layer`). Data (`StoryRouteStateService`, the party) is fetched only when the layer is first shown | `world-map-overlay.component.ts`, `overlays/world-map/story-layer.ts` + `story-route-layer.component.ts` (new), `features/story/services/story-route-state.service.ts` (new), `world-map.service.ts` | G5, R1, F5 |
 | R4 | **Built 2026-11-03.** World map nodes draw the animated `app-region-icon` (48, doubled to the old 96 emblem; a shut node grays it with the old filter); the PNG emblems are no longer fetched or waited on (`WorldMapArtService`), and `emblemKey` is typed `RegionIconId`. Party status: a 16px icon beside each member's location (`locationRegionIcon`: dungeon region, Pit, raid, region map; none in town). Loading curtain: `LoadingTitle.regionId?` draws a 48px icon over the card, set for a dungeon floor (`dungeonCardRegion`, by the floor card's dungeon name, so `dungeon.scene.ts` is untouched) and for a region map. All decorative beside words. Deviation: subregion drill-down is later, as briefed | `world-map-overlay.component.ts`, `world-map-art.service.ts`, `world-map.config.ts`, `party-status-dialog.component.ts`, `scene-loading-curtain.component.ts`, `scene-loading.service.ts`, `loading-titles.ts`, `dungeon-floor-entry.service.ts`, `location-label.ts` | F5 |
 
