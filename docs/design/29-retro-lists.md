@@ -348,7 +348,7 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    written), one page per tap,
    glyph in an `aria-hidden` span. `disabled` + `visibility: hidden` at the
    ends, so the row does not reflow between pages.
-3. **Drag-to-page was designed and never built** (R2, under Open items). A
+3. **Drag-to-page was designed and never built** (R2, #6475). A
    vertical pointer drag past a threshold turns one page, `touch-action:
    pan-x`, synthetic click suppressed past the threshold. It waited on a
    browser test because *the threshold is the design*.
@@ -1909,8 +1909,7 @@ fractional-pixel clip, and the container that must not be sized by the
 list. It did NOT touch `cursor-list/` only in the end: a consumer has to
 bound the list's container, which is a line of the consumer's CSS.
 
-**R2 — drag-to-page touch gestures. Not built, and not filed** (Open
-items). Vertical pointer drag ≥24px = one page, `touch-action: pan-x`,
+**R2 — drag-to-page touch gestures. Not built** (#6475). Vertical pointer drag ≥24px = one page, `touch-action: pan-x`,
 synthetic click suppressed past the threshold. It waited on a browser test
 because the threshold *is* the design.
 
@@ -1953,7 +1952,7 @@ and the four adopters (§6–§6g) are built, and `story-text-dialog` no longer
 listens for arrows on the document (R6). This is what the doc still leaves
 undone.
 
-- #TICKET-ICON **Three Pokémon faces adopt `PokemonIconComponent`** (§6f).
+- #6474 **Three Pokémon faces adopt `PokemonIconComponent`** (§6f).
   `home-residents-dialog`, `travelling-pokemon-pane` and
   `partner-select-dialog` still draw their own portrait `<img>` and level;
   only the register uses the shared icon.
@@ -1962,6 +1961,6 @@ undone.
   **Port `scripts/probe-register-keys.cjs` to the register's box.** The
   probe's own header says every assertion has a unit-spec home; deleting it
   is the tidy end, porting it buys nothing.
-- none (a proposal never taken up: a touch player pages with the rail's
-  ▲/▼ arrows, and no playtest has asked for a swipe since 2026-09-12)
-  **R2, drag-to-page** (§3.4).
+- #6475 **R2, drag-to-page on touch** (§3.4). Not built: a touch player
+  pages with the rail's ▲/▼ arrows today. An idea ticket; the threshold is
+  the design, so it needs a browser test.

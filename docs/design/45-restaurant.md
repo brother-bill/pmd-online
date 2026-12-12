@@ -1133,8 +1133,8 @@ The restaurant does not report to the unlock ledger, and neither do the
 other minigames: nothing here gates story or dungeon progression, every
 unlock is local and cosmetic-or-convenience (dishes, layouts, appliances),
 and doc 21 §6's offline rule is satisfied with no server question anywhere.
-The one server-shaped wish, a weekly leaderboard, is left out (§1.5, and
-Open items).
+The one server-shaped wish, a weekly leaderboard, is left out (§1.5,
+#6476).
 
 ---
 
@@ -2795,16 +2795,15 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 Checked against the code on 2026-12-12. The tickets are built (commit
 subjects run through R24, the status note), 2D only (§18), and OP's art is
 the café atlas (§19). These are what the doc proposed and the build did not
-take up.
+take up: two idea tickets, and two ideas dropped.
 
-- none (left out of v1 by design, §1.5 and §9: it needs a server surface,
-  and nobody has asked for one since) **A weekly café leaderboard.**
+- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9): it needs
+  a server surface. An idea ticket.
 - none (D4's option (c), never chosen: the build took (a), appliances per
   run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
   that starts one appliance installed on day 1.
 - none (§9's later proposal, never written: a café is a live party room
   with no server copy) **Visiting someone's café while they are offline.**
-- none (stand-ins by the owner's call, 2026-09-27: the owner revisits the
-  audio when they choose, and a swap is one row of `KITCHEN_SFX`) **OP's
-  kitchen sounds.** The ten kitchen sounds are existing one-shots from the
-  PMDO rip under `sound/battle/`, not new SFX.
+- #6477 **OP's kitchen sounds.** The ten kitchen sounds are stand-ins by
+  the owner's call (2026-09-27): existing one-shots from the PMDO rip under
+  `sound/battle/`, not new SFX. A swap is one row of `KITCHEN_SFX`.
