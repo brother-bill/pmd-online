@@ -610,6 +610,18 @@
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
+        "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
+            "count": 1219,
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
+            "count": 42,
+            "reason": "internal 42: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
+            "count": 14,
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+        },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"

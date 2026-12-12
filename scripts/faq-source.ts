@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export type FaqFile =
     | 'dungeon-pokemon.txt'
+    | 'eos-exclusive-items.wiki.json'
     | 'evolution.txt'
     | 'iq skill.txt'
     | 'learnset-guide.txt'
