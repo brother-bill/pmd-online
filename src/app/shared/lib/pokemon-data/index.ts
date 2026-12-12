@@ -33,7 +33,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export type { MoveDetails } from './pmd-move-adapter';
+export type { MoveDetails, MoveTextTranslate } from './pmd-move-adapter';
 export {
     getPMDMove,
     describeMove,
@@ -47,11 +47,16 @@ export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
 // A move's own critical-hit ratio (high or sure), the crit roll's base
 export type { MoveCritRule } from './pmd-move-crit';
 export { moveBaseCritRate, moveCritRule } from './pmd-move-crit';
+export type { MeasuredMoveRange } from './move-range-tiles';
+export { MOVE_RANGE_SHORT_KEYS, MOVE_RANGE_TILES, moveRangeShortKey } from './move-range-tiles';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
+// Explorers of Sky's per-move AI weight, the wild move draw's (`EnemyAI.eosMoveDraw`)
+export { eosMoveAiWeight, PMD_MOVE_AI_WEIGHT } from './pmd-move-ai-weight';
 
 // Species adapter
 export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
@@ -73,6 +78,7 @@ export type { BattleForme, BattleFormeToggle } from './battle-formes';
 export {
     battleFormeDisplayName,
     battleFormeSpecies,
+    currentFormeSpecies,
     entryFormeSpecies,
     formeAfterMove,
     isBattleFormeOf,
@@ -103,7 +109,7 @@ export {
 
 // IQ groups + skills
 export type { IqSkill } from './pmd-iq';
-export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
+export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill, normalizeIqSkillsOff } from './pmd-iq';
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
@@ -199,3 +205,7 @@ export {
     weatherSkipsCharge,
     type HiddenPlace,
 } from './move-rules/deferred';
+
+// Regional forms (Alolan Raichu): which region a forme is named for, or null
+export type { FormRegion, RegionalFormFields, RegionalFormOf } from './regional-form';
+export { FORM_REGIONS, regionalFormOf, regionalFormOfSpecies } from './regional-form';

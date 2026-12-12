@@ -129,6 +129,12 @@ export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined
  * ends it and its bag. Never a bag dropped without saying so (Discord report
  * 2026-12-09: Rest and leave, the prompt, and an hour of Sky Tower gone).
  *
+ * A device save with progress made since this device last synced
+ * (`SaveConflict.unsentOnDevice`) says so first, and its Last played is no
+ * earlier than that sync (Discord, owner 2026-12-09: a cloud copy older than
+ * progress that never got sent replaced it). Nothing on screen otherwise
+ * told the player that the device column held play the cloud lacked.
+ *
  * A device whose clock is off gets the clock notice under the table
  * (`DeviceClockNoticeComponent`, owner 2026-12-06): the one screen where
  * that clock still shows, as the device column's Last played.
@@ -154,6 +160,9 @@ export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined
                     {{ 'save_recovery.conflict.body' | translate }}
                 </p>
                 <ul class="outcomes">
+                    @if (unsentOnDevice) {
+                        <li>{{ 'save_recovery.conflict.unsent_device' | translate }}</li>
+                    }
                     <li>{{ (deviceKept ? 'save_recovery.conflict.kept_device' : 'save_recovery.conflict.not_kept_device') | translate }}</li>
                     <li>{{ 'save_recovery.conflict.kept_cloud' | translate }}</li>
                 </ul>
@@ -363,6 +372,8 @@ export class SaveConflictDialogComponent {
     protected readonly local = computed(() => summarise(this.data.local, this.data.localPlayedAt, this.t));
     /** Whether "Use the cloud save" leaves this device's save put aside (`SaveConflict.deviceKept`). */
     protected readonly deviceKept = this.data.deviceKept;
+    /** The device save holds progress the cloud never received (`SaveConflict.unsentOnDevice`). */
+    protected readonly unsentOnDevice = this.data.unsentOnDevice === true;
     /** The cloud save has progress and the device a new game: only the cloud save is offered. */
     protected readonly freshOverProgress = this.data.freshOverProgress === true;
     /** One line per parked run on the device, in the pack loaded when the question opened. */

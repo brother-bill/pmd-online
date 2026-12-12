@@ -1276,9 +1276,10 @@ export class PartySessionService {
     onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
     onVotePeerLeave?: (peerId: string) => void;
     onVoteSessionLeave?: () => void;
-    private sendVoteAction?: (message: PartyVoteMessage) => void;
+    private sendVoteAction?: (message: PartyVoteMessage, target?: string) => void;
 
-    sendVote(message: PartyVoteMessage): void { this.sendVoteAction?.(message); }
+    /** Broadcast, or to one peer (a replayed verdict, an ack). */
+    sendVote(message: PartyVoteMessage, target?: string): void { this.sendVoteAction?.(message, target); }
 
     /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
@@ -1809,8 +1810,8 @@ export class PartySessionService {
 
         // Reusable party votes: every ballot is broadcast for host handover.
         const vote = makeAction<PartyVoteMessage>(VOTE_ACTIONS.message);
-        this.sendVoteAction = message => {
-            if (isCurrentRoom()) void vote.send(message);
+        this.sendVoteAction = (message, target) => {
+            if (isCurrentRoom()) void (target === undefined ? vote.send(message) : vote.send(message, { target }));
         };
         vote.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;

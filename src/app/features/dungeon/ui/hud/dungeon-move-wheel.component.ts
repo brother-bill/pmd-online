@@ -16,6 +16,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
+import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
@@ -53,6 +54,11 @@ const PAD = {
  * the wheel is open it owns input (store.moveWheelOpen) — the ground menu
  * and Phaser gameplay both stand down, so the face buttons don't
  * double-fire as attack / menu-toggle.
+ *
+ * A spoke out of PP (and only that: sealed and locked still refuse) casts
+ * nothing: it hides the wheel and asks for the move's restore page through
+ * `MoveRestoreRequestService`, which the HUD overlay opens in the ground menu
+ * once the wheel lets input go, on release (#6373 part 2, option A).
  *
  * Casting HIDES the wheel immediately (2026-07-22): a fresh trigger press
  * reopens it for the next turn — the old stay-open-but-inert latch looked
@@ -164,6 +170,7 @@ export class DungeonMoveWheelComponent {
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
+    private readonly restoreRequests = inject(MoveRestoreRequestService);
     private readonly sceneService = inject(SceneService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
@@ -219,13 +226,15 @@ export class DungeonMoveWheelComponent {
      * The spoke's accessible name. It REPLACES the button's content, so it
      * has to say everything the card shows: the move name and its sealed or
      * status mark first, exactly as drawn (WCAG 2.5.3, label in name), then
-     * why a status shuts it, the PP left and the friendly-fire warning. Naming the move alone left a screen
-     * reader unable to tell a sealed or empty slot from a ready one.
+     * why a status shuts it, the PP left, "press to restore" on a slot out
+     * of PP (#6373) and the friendly-fire warning. Naming the move alone
+     * left a screen reader unable to tell a sealed or empty slot from a ready one.
      */
     protected spokeAriaLabel(slot: MoveSlotSnapshot): string {
         const parts = [`${slot.name}${this.slotMark(slot)}`];
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         parts.push(this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }));
+        if (moveCastRefusal(slot) === 'no-pp') parts.push(this.t('dungeon.hud.moves.restore_aria'));
         if (slot.hitsAllies) parts.push(this.t('dungeon.hud.move.hits_allies'));
         return parts.join(', ');
     }
@@ -430,8 +439,14 @@ export class DungeonMoveWheelComponent {
         const slot = this.moveSlots()[DIR_TO_SLOT[dir]];
         if (!slot) return;
         // The guard the move cards share (move-cast.ts): a Seal Trap shuts
-        // the slot as surely as an empty PP bar does
-        if (moveCastRefusal(slot) !== null) {
+        // the slot, and so does a status; a slot out of PP offers its
+        // restore page instead (#6373)
+        const refusal = moveCastRefusal(slot);
+        if (refusal === 'no-pp') {
+            this.offerRestore(slot.name);
+            return;
+        }
+        if (refusal !== null) {
             this.playSound('menuCancel');
             return;
         }
@@ -450,6 +465,20 @@ export class DungeonMoveWheelComponent {
         // trigger's still down must not leak into the ground menu or fire
         // a gameplay attack. close() clears capture on Q-up / trigger-up.
         // Opened from the HUD there is no hold to release: close outright.
+        if (this.latched()) this.close();
+        else this.open.set(false);
+    }
+
+    /**
+     * A spoke out of PP (#6373 part 2): one pick per hold, as a cast is, and
+     * the wheel hides at once. The request waits in `MoveRestoreRequestService`
+     * until the store's wheel flag drops (the trigger or Q released, or at
+     * once when latched), and the overlay then opens the restore page, which
+     * makes its own sound. Capture stays on until release, as after a cast.
+     */
+    private offerRestore(moveName: string): void {
+        this.casted.set(true);
+        this.restoreRequests.request(moveName);
         if (this.latched()) this.close();
         else this.open.set(false);
     }

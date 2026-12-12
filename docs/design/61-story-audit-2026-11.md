@@ -1,5 +1,7 @@
 # 61 — Story audit, November 2026: the story as shipped, the placeholder map, continuity, direction
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by an automated job as a writeup**, 2026-11-01, from the
 owner's brief the same day: "I want to do a writeup/audit on the entire
 acts/story lines of the game. I want to do another pass on everything we

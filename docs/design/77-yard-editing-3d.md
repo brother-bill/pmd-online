@@ -1,5 +1,7 @@
 # 77 — Yard editing in 3D: over the 3D camp, or on the flat yard
 
+<!-- doc-followups-baseline: 1 -->
+
 **Status 2026-11-20: Option A taken up and BUILT (owner, 2026-11-20).** The
 docked editor edits the Yard over the 3D camp, and the flat 3D yard is no
 longer an editor surface, so there is no second yard editor to keep in

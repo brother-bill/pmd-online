@@ -81,11 +81,19 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
     let putStatuses: number[];
     /** What `RUN_IN_PLAY` answers. */
     let playing: boolean;
+    /** While set, every PUT's answer waits for it (the PUT is stored and counted at once). */
+    let putAnswerHeld: Promise<void> | null;
 
     const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
     const puts = () => calls.filter(call => call.method === 'PUT');
 
-    function serve({ method, url, body }: SaveApiRequest): PmdApiAnswer {
+    function serve(request: SaveApiRequest): PmdApiAnswer | Promise<PmdApiAnswer> {
+        const answer = answerSave(request);
+        const held = request.method === 'PUT' ? putAnswerHeld : null;
+        return held ? held.then(() => answer) : answer;
+    }
+
+    function answerSave({ method, url, body }: SaveApiRequest): PmdApiAnswer {
         if (!url.includes('/pmd/save')) return json(200, {});
         const as = server.user?.id ?? null;
         calls.push({ method, as, body: method === 'PUT' ? (body as PmdSaveBlob) : null });
@@ -126,6 +134,7 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
         calls = [];
         putStatuses = [];
         playing = false;
+        putAnswerHeld = null;
         db = new FakeDatabaseService();
         db.extras['pmdTownRecords'] = new FakeCollection('id');
         // The real park, as `DungeonScene.quicksaveRun` writes it.
@@ -371,6 +380,32 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
             expect(clouds.get(A.id)?.profile.money).toBe(77);
             for (const wait of SAVE_SYNC.restRetryMs) await vi.advanceTimersByTimeAsync(wait);
             expect(puts(), 'nothing more once one landed').toHaveLength(3);
+        });
+
+        it('a push built before the Rest that lands after it is not the Rest\'s upload (bump gate run 48668847144)', async () => {
+            // The boot reconcile's PUT is still waiting for its answer when
+            // the player rests. It carries the save from BEFORE the Rest, so
+            // its 200 must not stand in for the Rest's own upload, which 503s.
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            let answerReconcile!: () => void;
+            putAnswerHeld = new Promise(resolve => (answerReconcile = resolve));
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await vi.waitFor(() => expect(puts()).toHaveLength(1));
+            putAnswerHeld = null;
+            await restOnSkyTower();
+            await save().updateProfile({ money: 77 });
+
+            putStatuses = [503];
+            const rest = sync.pushSuspendedRun();
+            answerReconcile();
+            expect(await rest, 'the Rest\'s own upload failed').toBe(false);
+            expect(puts()).toHaveLength(2);
+            expect(clouds.get(A.id)?.profile.money, 'the reconcile\'s save is from before the Rest').not.toBe(77);
+            await vi.advanceTimersByTimeAsync(SAVE_SYNC.restRetryMs[0]);
+            expect(puts(), 'the retry went').toHaveLength(3);
+            expect(clouds.get(A.id)?.profile.money).toBe(77);
         });
 
         it('a landed Rest upload sends nothing more', async () => {

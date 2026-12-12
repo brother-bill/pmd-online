@@ -1,5 +1,7 @@
 # Loot pool sources: where per-dungeon item tables could come from (phase 1 audit)
 
+<!-- doc-followups-baseline: 9 -->
+
 Status: **report only, no loot code changed.** Written 2026-12-09 for the
 player request "dungeon-specific loot pools (themes, level groups)" (sorbon
 and bloodpoison1999, Discord pull 2026-12-08). The owner approved the request

@@ -431,6 +431,22 @@ describe('parse gate — floor intents', () => {
     });
 
     /**
+     * Leave after a finished request (owner 2026-12-10): the intent carries
+     * nothing, and the host's `peerLeftFloor` names why only with the one
+     * reason it knows. An older host's bare departure still parses.
+     */
+    it('parses a leaveRun intent and the peerLeftFloor reason it produces', () => {
+        expect(parseFloorIntent({ kind: 'leaveRun' })).toEqual({ kind: 'leaveRun' });
+        const left = { seq: 4, floor: 2, body: { kind: 'peerLeftFloor', peerId: 'peer-b', reason: 'leftRun' } };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(left)))).toEqual(left);
+        const bare = { seq: 4, floor: 2, body: { kind: 'peerLeftFloor', peerId: 'peer-b' } };
+        expect(parseFloorEvent(bare)).toEqual(bare);
+        for (const reason of ['quit', '', 1, null, true]) {
+            expect(parseFloorEvent({ ...left, body: { ...left.body, reason } }), JSON.stringify(reason)).toBeNull();
+        }
+    });
+
+    /**
      * F2's wire half: `from` keeps travelling so older peers still parse the
      * envelope — what changed is that nothing downstream reads it.
      */
@@ -1471,6 +1487,16 @@ describe('parsePartyVoteMessage', () => {
         }
         const message = { kind: 'result', result: { voteId: 'boss-1', option: 'fight', tally: { fight: 8 }, reason: 'timeout' } };
         expect(parsePartyVoteMessage(message)).toEqual(message);
+    });
+    it('keeps a verdict\'s optional source and reads an ack, dropping an unknown source but not the verdict', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        const result = { voteId: 'boss-1', option: 'fight', tally: { fight: 2 }, reason: 'all-in' };
+        for (const source of ['host', 'stand-in']) {
+            expect(parsePartyVoteMessage({ kind: 'result', result, source })).toEqual({ kind: 'result', result, source });
+        }
+        expect(parsePartyVoteMessage({ kind: 'result', result, source: 'boss' })).toEqual({ kind: 'result', result });
+        expect(parsePartyVoteMessage({ kind: 'ack', voteId: 'boss-1', extra: 1 })).toEqual({ kind: 'ack', voteId: 'boss-1' });
+        for (const voteId of ['', 'a'.repeat(129), 3]) expect(parsePartyVoteMessage({ kind: 'ack', voteId })).toBeNull();
     });
     it('rejects malformed payloads and oversized tallies', async () => {
         const { parsePartyVoteMessage } = await import('./parse');

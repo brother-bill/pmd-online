@@ -422,6 +422,12 @@ export class RescueService {
                 ? { kind: 'success', job: answer.data, reward: rescueRewardWon(answer.data) }
                 : { kind: 'unavailable' };
         }
+        // No such job (404): nobody holds a live claim on it, which is what
+        // `claim-expired` says, and the lapsed-claim check that follows it
+        // finds it off the board and lets the job go. As `unavailable` it was
+        // asked again forever: a completed rescue whose Turn in could never
+        // succeed, with no way to give it up (Discord 2026-12-10).
+        if (answer.refusal === 'refused' && answer.status === 404) return { kind: 'refused', code: 'claim-expired' };
         // A refusal's code is the server's no; a 2xx it could not read is not one.
         const code = answer.refusal === 'malformed' ? null : refusalCode(answer.body, RESCUE_COMPLETION_REFUSALS);
         return code ? { kind: 'refused', code } : { kind: 'unavailable' };

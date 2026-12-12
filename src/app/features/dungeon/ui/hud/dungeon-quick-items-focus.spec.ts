@@ -140,7 +140,8 @@ describe('the quick strip in HUD focus mode', () => {
     });
 
     it('the d-pad walks the cells, Down a row, and Escape hands focus back to the game', async () => {
-        const view = await setup([BERRY]);
+        // Every stack slotted: one page, so Left wraps round the eight
+        const view = await setup([BERRY, 'iron_thorn']);
         await view.settle();
         await view.toItems();
         expect(document.activeElement).toBe(view.slot(1));
@@ -245,5 +246,64 @@ describe('focus goes back to the slot after Back, for every kind of cell (WCAG 2
         expect(view.menu()).toBeNull();
         expect(view.store.hudFocusActive()).toBe(true);
         expect(document.activeElement).toBe(view.slot(2));
+    });
+});
+
+describe('the strip’s later pages: the rest of the bag (owner playtest 2026-12-10)', () => {
+    /** The bag's cell for `itemKey` on the page on show. */
+    const stackCell = (view: Awaited<ReturnType<typeof setup>>, bagIndex: number) =>
+        view.host.querySelector<HTMLElement>(`[data-hud-group="items"] [data-bag-index="${bagIndex}"]`);
+
+    it('PageDown shows the bag without the slotted berry; Enter on a stack opens ITS actions, Escape hands focus back to it', async () => {
+        const view = await setup([BERRY]);
+        await view.settle();
+        await view.toItems();
+        expect(document.activeElement).toBe(view.slot(1));
+        await view.key('PageDown');
+        expect(view.slot(1)).toBeNull();
+        expect(stackCell(view, 0)).toBeNull();
+        const thorn = stackCell(view, 1)!;
+        expect(document.activeElement).toBe(thorn);
+        expect(thorn.getAttribute('aria-label')).toBe(`${name('iron_thorn')}, 5`);
+        expect(pressActivationKey(thorn, 'Enter')).toBe(true);
+        await view.settle();
+        expect(view.title()).toBe(name('iron_thorn'));
+        await view.key('Escape');
+        expect(view.menu()).toBeNull();
+        expect(view.store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(stackCell(view, 1));
+    });
+
+    it('the same stack pressed with A by pad: B closes its list and focus is back on it', async () => {
+        const view = await setup([BERRY]);
+        await view.settle();
+        await view.toItems();
+        // Left off slot 1 wraps round to the strip's last cell, the bag's stack
+        view.overlay.onFocusPad(HUD_FOCUS_PAD.LEFT);
+        await view.settle();
+        expect(document.activeElement).toBe(stackCell(view, 1));
+        await view.press(HUD_FOCUS_PAD.CONFIRM, 'dungeonGroundMenuConfirm');
+        expect(view.title()).toBe(name('iron_thorn'));
+        // The A that pressed the stack did not also press its Use
+        expect(view.submitAction).not.toHaveBeenCalled();
+        await view.press(HUD_FOCUS_PAD.BACK, 'dungeonGroundMenuBack');
+        expect(view.menu()).toBeNull();
+        expect(document.activeElement).toBe(stackCell(view, 1));
+    });
+
+    it('Shift + 1 still presses quick slot 1 while the bag shows, and Back hands focus to the cell that held it', async () => {
+        const view = await setup([BERRY]);
+        await view.settle();
+        await view.toItems();
+        await view.key('PageDown');
+        const held = stackCell(view, 1)!;
+        expect(document.activeElement).toBe(held);
+        await view.shift(1);
+        expect(view.title()).toBe(name(BERRY));
+        await view.key('Escape');
+        expect(view.menu()).toBeNull();
+        // Slot 1 is not drawn on this page, so the cell that held focus gets it
+        expect(view.slot(1)).toBeNull();
+        expect(document.activeElement).toBe(held);
     });
 });

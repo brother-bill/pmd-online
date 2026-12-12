@@ -2189,6 +2189,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                         : null,
                     head: this.interactableAnchor(key),
                     spriteId: driver?.spriteId ?? null,
+                    coat: driver?.portraitCoat,
                     hasAnimation: name => driver?.hasAnimationInManifest(name) ?? false,
                 };
             },

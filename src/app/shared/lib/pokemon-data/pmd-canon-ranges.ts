@@ -80,7 +80,12 @@ const FRONT_ANY_CORNERS = [
 /** Random adjacent tile (Thrash) — approximated as front, cuts corners. */
 const RANDOM_ADJACENT = ['Thrash'];
 
-/** "Enemy up to 2 tiles away" — dash moves. Canonically does NOT cut corners. */
+/**
+ * "Enemy up to 2 tiles away": dash moves. The row says no corners, which is
+ * EoS's `RANGE_FRONT_2`: used, it passes a wall corner all the same (EoS
+ * reads its tiles with no corner test), and only the AI keeps the corner
+ * rule when aiming it (`passesWallCorner` in `range-resolver.ts`).
+ */
 const FRONT_2 = [
     'Quick Attack', 'Extreme Speed', 'Mach Punch', 'Fake Out', 'Volt Tackle',
     'Aqua Jet', 'Bullet Punch', 'Ice Shard', 'Shadow Sneak', 'Sucker Punch',

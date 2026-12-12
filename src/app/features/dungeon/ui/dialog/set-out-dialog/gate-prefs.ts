@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { isPromptSnoozed, readPromptSnoozedUntil, snoozePrompt } from '../../../lib/prompt-snooze';
 
 /**
  * The gate's per-device preferences, remembered on this device like the UI
@@ -31,9 +32,9 @@ const MONEY_WARN_SNOOZE_KEY = 'pmd:gate-money-warn-snoozed-until';
 
 /**
  * Whether Set Out should warn about the wallet carried in: above the
- * threshold, and not snoozed on this device. `snoozedUntil` is an epoch ms,
- * 0 for never; a snooze stamped in the future past its own length (a clock
- * set back) counts as expired rather than hiding the warning for good.
+ * threshold, and not snoozed on this device (`isPromptSnoozed`, which also
+ * expires a stamp from a clock set back). `snoozedUntil` is an epoch ms, 0
+ * for never.
  */
 export function shouldWarnCarriedMoney(
     wallet: number,
@@ -43,16 +44,11 @@ export function shouldWarnCarriedMoney(
     snoozeMs = BALANCE.dungeonMoneyWarnSnoozeMs,
 ): boolean {
     if (!(wallet > threshold)) return false;
-    return !(now < snoozedUntil && snoozedUntil - now <= snoozeMs);
+    return !isPromptSnoozed(now, snoozedUntil, snoozeMs);
 }
 
 export function readMoneyWarnSnoozedUntil(storage: Pick<Storage, 'getItem'> | null = safeStorage()): number {
-    try {
-        const until = Number(storage?.getItem(MONEY_WARN_SNOOZE_KEY) ?? 0);
-        return Number.isFinite(until) && until > 0 ? until : 0;
-    } catch {
-        return 0;
-    }
+    return readPromptSnoozedUntil(MONEY_WARN_SNOOZE_KEY, storage);
 }
 
 /** "Don't show again for 24 hours": stamped from `now`. */
@@ -61,11 +57,7 @@ export function snoozeMoneyWarn(
     storage: Pick<Storage, 'setItem'> | null = safeStorage(),
     snoozeMs = BALANCE.dungeonMoneyWarnSnoozeMs,
 ): void {
-    try {
-        storage?.setItem(MONEY_WARN_SNOOZE_KEY, String(now + snoozeMs));
-    } catch {
-        /* not remembered; the warning shows again next time */
-    }
+    snoozePrompt(MONEY_WARN_SNOOZE_KEY, now, snoozeMs, storage);
 }
 
 function safeStorage(): Storage | null {

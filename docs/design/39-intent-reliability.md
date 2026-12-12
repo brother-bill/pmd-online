@@ -1,5 +1,7 @@
 # 39 — Intent reliability (peer → host: seq, ack, resend)
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: written as an automated job's proposal in PR #240 (2026-09-21), with the
 owner's §6 decisions folded in by PR #242. The dungeon-floor channel was
 implemented on 2026-09-25, the dojo lobby and the table channel on

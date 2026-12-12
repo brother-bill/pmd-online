@@ -1,5 +1,7 @@
 # 29 — Retro lists: cursor-driven windows, chevrons, and no scrollbars
 
+<!-- doc-followups-baseline: 8 -->
+
 _Provenance: **written by an automated job as a proposal**, not by the owner — PR #52, 2026-09-12, opened by the job runner for automated job #518 / ticket #150. Written from the owner's complaint of the same day, and its §6 prototype SHIPPED with the doc, so this one is a proposal that became code — verify against `libs/ngx-ui` before treating any section as unbuilt_
 
 _Status: first pass, 2026-09-12, from the owner's complaint of the same

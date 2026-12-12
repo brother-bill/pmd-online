@@ -1,5 +1,7 @@
 # 61 — Zone ambience proof: Waterfall Lake and Rub-a-Dub River
 
+<!-- doc-followups-baseline: 1 -->
+
 Companion to [61 — Zone ambience implementation contract](61-zone-ambience.md).
 This page records the two shipped water sidecars, the maps they are proved on,
 the focused checks that hold them, and what the four day/night captures must

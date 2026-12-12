@@ -125,8 +125,10 @@ describe('the expedition board offers a parked story run first (R73)', () => {
     function boardHub(states: PmdRunState[], spentBeats: string[] = []) {
         const opened: PmdRunState[][] = [];
         const cleared: string[] = [];
+        const returned: { itemId: string; qty: number; stickyQty: number }[] = [];
+        const said: string[][] = [];
         let answer: unknown;
-        const hub = {
+        const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             hubVisitId: 1,
             auth: { accountVersion: 1 },
             scene: { isActive: () => true },
@@ -136,6 +138,13 @@ describe('the expedition board offers a parked story run first (R73)', () => {
                 listRunStates: async () => states.filter(state => !cleared.includes(state.dungeonId)),
                 clearRunState: async (id: string) => { cleared.push(id); },
             },
+            save: {
+                returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
+                earnMoney: async () => 0,
+            },
+            sayStory: async (lines: string[]) => { said.push(lines); },
+            storyText: (key: string) => key,
+            runDisplayName: (id: string) => id,
             rescue: { listMine: async () => [] },
             storyState: { hasBeat: async (beat: string) => spentBeats.includes(beat) },
             dialogService: {
@@ -146,12 +155,12 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             },
             launchStoryRun: vi.fn(async () => undefined),
             launchFrozenRun: vi.fn(async () => undefined),
-        };
+        }) as Record<string, ReturnType<typeof vi.fn>>;
         const review = (result?: unknown) => {
             answer = result;
             return (HubWorldScene.prototype['reviewFrozenRuns'] as (this: unknown) => Promise<void>).call(hub);
         };
-        return { hub, opened, cleared, review };
+        return { hub, opened, cleared, returned, said, review };
     }
 
     it('keeps the story run\'s row, first, above an older expedition', async () => {
@@ -167,16 +176,26 @@ describe('the expedition board offers a parked story run first (R73)', () => {
         const chase = parked(RASCAL_CHASE_ID, 2);
         const { hub, review } = boardHub([chase]);
         await review({ action: 'resume', state: chase });
-        expect(hub.launchStoryRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, chase);
-        expect(hub.launchFrozenRun).not.toHaveBeenCalled();
+        expect(hub['launchStoryRun']).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, chase);
+        expect(hub['launchFrozenRun']).not.toHaveBeenCalled();
     });
 
-    it('drops a parked story run whose scene has already played, and still drops an unknown id', async () => {
-        const chase = parked(RASCAL_CHASE_ID, 2);
-        const { opened, cleared, review } = boardHub([chase, parked('no-such-dungeon', 3)], [CHASE.beat]);
+    it('retires a parked story run whose scene has already played, and an unknown id, each bag back home and said', async () => {
+        const chase = { ...parked(RASCAL_CHASE_ID, 2), inventory: [{ itemKey: 'oran_berry', count: 3 }] };
+        const gone = { ...parked('no-such-dungeon', 3), inventory: [{ itemKey: 'reviver_seed', count: 1, sticky: true }] };
+        const { opened, cleared, returned, said, review } = boardHub([chase, gone], [CHASE.beat]);
         await review(undefined);
         expect(cleared).toEqual([RASCAL_CHASE_ID, 'no-such-dungeon']);
         expect(opened).toEqual([]);
+        // Discord report 2026-12-09: these rows were cleared with the bag in them
+        expect(returned).toEqual([
+            { itemId: 'oran_berry', qty: 3, stickyQty: 0 },
+            { itemId: 'reviver_seed', qty: 1, stickyQty: 0 },
+        ]);
+        expect(said).toEqual([[
+            'story.hub.parked.retired.spent', 'story.hub.parked.retired.items',
+            'story.hub.parked.retired.unknown', 'story.hub.parked.retired.items',
+        ]]);
     });
 
     it('names it by its own name, never its raw id', () => {
@@ -206,6 +225,7 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
             chat: { inputCaptured: () => false },
             gallery: { open: () => false },
             progress: { whenLoaded: async () => undefined },
+            db: { listRunStates: async () => [] },
             session: { isActive: () => options.company, hasCompany: () => options.company },
             launchStoryRun: vi.fn(async () => undefined),
             launchRun: vi.fn(async () => undefined),

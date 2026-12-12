@@ -54,8 +54,9 @@ export const AppEvents = {
      *  shared ledger counts it to the same answer. */
     TRAP_SPENT: 'trap-spent',
     /** Floor items were destroyed by something that is NOT a pick-up (the
-     *  Pokémon trap turning them into enemies) — re-render, and in a party
-     *  claim the tiles so they vanish for everyone. */
+     *  Pokémon trap turning them into enemies, an explosion's blast) —
+     *  re-render, and in a party claim the tiles so they vanish for
+     *  everyone. */
     FLOOR_ITEMS_CONSUMED: 'floor-items-consumed',
     FLOOR_ADVANCED: 'floor-advanced',
     /** A floor is staged and fading in — the HUD's title card (doc 30 §1.7). */
@@ -78,6 +79,8 @@ export const AppEvents = {
     TOGGLE_MOVE_LINK: 'toggle-move-link',
     /** Ground menu → Moves → Reorder: step a leader move up or down (owner 2026-12-04). */
     MOVE_MOVE_SLOT: 'move-move-slot',
+    /** Ground menu → Moves → Link: link any two moves, the second brought under the first (owner 2026-12-10). */
+    LINK_MOVES: 'link-moves',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
     /** A chat line landed (doc 23) — scenes float a bubble over the speaker. */
     CHAT_BUBBLE: 'chat-bubble',
@@ -295,8 +298,9 @@ export interface EventMap {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
         /** `pickup`: an ally's Pickup ability took them (a pickup, with its
          *  sound). `reinforcement`: a Pokémon trap turned them into
-         *  Pokémon, and nobody picked anything up. */
-        cause: 'pickup' | 'reinforcement';
+         *  Pokémon, and nobody picked anything up. `blast`: an explosion
+         *  destroyed them. */
+        cause: 'pickup' | 'reinforcement' | 'blast';
     };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     /** Arrival on a floor: the name and depth the card announces. */
@@ -331,6 +335,13 @@ export interface EventMap {
      * end. Free, and no turn.
      */
     [AppEvents.MOVE_MOVE_SLOT]: { index: number; step: -1 | 1; memberId?: string };
+    /**
+     * Link move slot `first` of `memberId` (absent: the leader) with slot
+     * `second`, wherever they are (`TurnEngine.linkMoves`): the second
+     * move's chain moves to sit under the first's, then the two link. The
+     * engine re-validates and spends the Link Box. No turn.
+     */
+    [AppEvents.LINK_MOVES]: { first: number; second: number; memberId?: string };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
      *  Text is display-ready (filtered/translated); '' = glyph-only line.
      *

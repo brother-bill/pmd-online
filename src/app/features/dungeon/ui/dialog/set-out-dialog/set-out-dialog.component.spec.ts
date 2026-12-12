@@ -19,6 +19,7 @@ import { StoryQuestService } from '../../../../story/services/story-quest.servic
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../../../shared/config/pit-config';
@@ -32,7 +33,8 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
-import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
+import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
+import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -42,16 +44,20 @@ import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/
  * CDK dialog: the pad path is the dialog bridge's, and a stub of it would
  * test the stub.
  *
- * What each describe proves, by input:
- * - **pointer/touch**: a click selects AND chooses, focus stays put; a
- *   second click (a double-click) on the row enters nothing, only Enter!
- *   does, and under-levelled it asks first.
- * - **keyboard**: arrows move the cursor and the detail follows without
- *   choosing; Escape steps back from a chosen place, then closes.
- * - **pad**: A chooses, and no later A on the chosen row enters; B steps back;
- *   X is Play Together; the shoulders cycle the rail.
+ * What each describe proves, by input (one navigation model, #6365):
+ * - **pointer/touch**: side by side a click selects, focus stays put, and
+ *   no click on a row (a double-click included) enters or marks anything:
+ *   only Enter! does, and under-levelled it asks first. On a phone a tap
+ *   opens the detail page, and a tap on its back bar comes back.
+ * - **keyboard**: arrows move the cursor and the detail follows; Escape
+ *   closes the gate at once, the X is there, and Enter! enters the cursor's
+ *   place, never a row pressed before it.
+ * - **pad**: A on a row enters nothing, B closes the gate, Start is Enter!;
+ *   on a phone B steps back from the detail page to the same row. X is
+ *   Play Together; the shoulders cycle the rail.
  * - **screen reader**: the rail is a tablist, the list and the detail are
- *   named, every footer card has its words, Enter names its place.
+ *   named, every footer card has its words, Enter names its place, and the
+ *   back bar says where it goes.
  */
 
 const transStub = {
@@ -91,6 +97,8 @@ describe('SetOutDialogComponent', () => {
     let jirachiWeek: JirachiWeekState | null = null;
     /** Story runs the director says are due (R74); none unless a test says so. */
     let waitingRuns: WaitingStoryRun[] = [];
+    /** The Team Log's Story page as the director reads it; empty (no marker) unless a test says so. */
+    let journalRows: StoryJournalRow[] = [];
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -111,6 +119,7 @@ describe('SetOutDialogComponent', () => {
         unplayed = new Set();
         jirachiWeek = null;
         waitingRuns = [];
+        journalRows = [];
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -132,6 +141,8 @@ describe('SetOutDialogComponent', () => {
                         registerAction: () => undefined,
                         unregisterAction: () => undefined,
                         buttonEvents: () => buttons.asObservable(),
+                        // On a pad device the gate draws pad glyphs (the rail's shoulders) in the pad's family.
+                        deviceFamily: () => 'xbox',
                     },
                 },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
@@ -186,6 +197,7 @@ describe('SetOutDialogComponent', () => {
                         clockHeldNudge: async () => heldNudge,
                         jirachiWeek: async () => jirachiWeek,
                         waitingStoryRuns: async () => waitingRuns,
+                        journal: async () => journalRows,
                     },
                 },
                 {
@@ -274,7 +286,13 @@ describe('SetOutDialogComponent', () => {
     const chip = (key: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-chip="${key}"]`);
     const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
     const enterButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
-    const backButton = () => pane().querySelector<HTMLButtonElement>('app-set-out-footer .back');
+    /** A phone's detail page's back bar (none side by side, none on the list). */
+    const pageBack = () => pane().querySelector<HTMLButtonElement>('[data-set-out-page-back]');
+    /** The footer never carries a Back (#6365). */
+    const footerButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('app-set-out-footer button')];
+    const closeX = () => pane().querySelector<HTMLButtonElement>('[data-pmd-frame-close]');
+    const page = () => pane().querySelector('.gate')!.getAttribute('data-page');
+    const chosen = () => pane().querySelectorAll('.place-list .chosen');
 
     function row(pattern: RegExp): HTMLButtonElement {
         const found = rowButtons().find(b => pattern.test(b.textContent ?? ''));
@@ -491,7 +509,6 @@ describe('SetOutDialogComponent', () => {
             ref.componentInstance!['layout'].set('narrow');
             tab('set_out.tab.events.name').click();
             await settle();
-            const page = () => pane().querySelector('.gate')!.getAttribute('data-page');
             // Choosing it does something here, so it is not announced as disabled.
             expect(rowButtons()[0].getAttribute('aria-disabled')).toBeNull();
             rowButtons()[0].click();
@@ -499,8 +516,8 @@ describe('SetOutDialogComponent', () => {
             expect(page()).toBe('detail');
             expect(pane().querySelector('[data-set-out-event="jirachi-week"]')).not.toBeNull();
             expect(enterButton().getAttribute('aria-disabled')).toBe('true');
-            // Back steps out to the list again.
-            backButton()!.click();
+            // The back bar steps out to the list again.
+            pageBack()!.click();
             await settle();
             expect(page()).toBe('list');
 
@@ -546,7 +563,9 @@ describe('SetOutDialogComponent', () => {
             expect(shut.getAttribute('aria-disabled')).toBe('true');
             shut.click();
             await settle();
-            expect(backButton()).toBeNull();
+            expect(page()).toBe('list');
+            expect(pageBack()).toBeNull();
+            expect(chosen()).toHaveLength(0);
         });
 
         it('on a phone, any shut row opens its detail page with the lock reason: a place, and a shut act', async () => {
@@ -557,7 +576,6 @@ describe('SetOutDialogComponent', () => {
             const { ref } = await openFree();
             ref.componentInstance!['layout'].set('narrow');
             await settle();
-            const page = () => pane().querySelector('.gate')!.getAttribute('data-page');
             const shut = rowButtons().find(b => b.getAttribute('data-kind') === 'dungeon' && b.classList.contains('locked'))!;
             expect(shut.getAttribute('aria-disabled')).toBeNull();
             shut.click();
@@ -566,7 +584,7 @@ describe('SetOutDialogComponent', () => {
             expect(detailTitle()).toBe('???');
             expect(pane().querySelector('app-set-out-detail')!.textContent).toContain(enText('set_out.detail.kicker.locked'));
             expect(enterButton().getAttribute('aria-disabled')).toBe('true');
-            backButton()!.click();
+            pageBack()!.click();
             await settle();
             expect(page()).toBe('list');
 
@@ -745,7 +763,7 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
             expect(pane().querySelector('.banner app-region-icon')).not.toBeNull();
-            expect(backButton()).toBeNull();
+            expect(pageBack()).toBeNull();
             expect(closed).not.toHaveBeenCalled();
             const tiles = pane().querySelector('.tiles')!;
             expect(tiles.getAttribute('aria-label')).toBe(enText('set_out.detail.tiles_label'));
@@ -770,25 +788,64 @@ describe('SetOutDialogComponent', () => {
             expect(document.activeElement).toBe(allRows()[0]);
         });
 
-        it('Escape steps back from a chosen place, focus never having moved, and only then closes', async () => {
+        it('the cursor is the selection: Enter on a row marks nothing, Enter! enters the place the cursor is on', async () => {
             const { closed } = await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            const tiny = row(/tiny woods/i);
+            expect(document.activeElement).toBe(tiny);
+            // Enter on the row (a button's Enter is a click): nothing is
+            // entered, nothing is marked, focus stays (owner 2026-11-03).
+            tiny.click();
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(chosen()).toHaveLength(0);
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(closeX()).not.toBeNull();
+            expect(footerButtons().some(b => b.textContent?.trim() === 'Back')).toBe(false);
+
+            // The cursor moves on: the detail, and Enter!, go with it.
+            key('ArrowDown', document.activeElement!);
+            await settle();
+            const next = document.activeElement as HTMLButtonElement;
+            expect(next).not.toBe(row(/tiny woods/i));
+            expect(chosen()).toHaveLength(0);
+            expect(enterButton().getAttribute('aria-label')).not.toBe(
+                enInstant('set_out.footer.enter_aria', { place: TINY_WOODS.displayName }),
+            );
+            // Back on Tiny Woods, Enter! names it on its face and enters it.
+            key('ArrowUp', next);
+            await settle();
+            expect(enterButton().querySelector('[data-set-out-enter-place]')!.textContent!.trim()).toBe(
+                TINY_WOODS.displayName,
+            );
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('Escape closes the gate at once, after a row was pressed too; the X is always there', async () => {
+            const { closed } = await openFree();
+            expect(closeX()).not.toBeNull();
             const tiny = row(/tiny woods/i);
             tiny.focus();
             tiny.click();
             await settle();
-            expect(backButton()).not.toBeNull();
-            // No focus hijack (owner 2026-11-03): the row keeps it.
-            expect(document.activeElement).toBe(row(/tiny woods/i));
-            expect(row(/tiny woods/i).classList).toContain('chosen');
-
+            expect(closeX()).not.toBeNull();
             key('Escape');
             await settle();
-            expect(closed).not.toHaveBeenCalled();
-            expect(backButton()).toBeNull();
+            expect(closed).toHaveBeenCalledWith(undefined);
+        });
 
-            key('Escape');
+        it('the X closes the gate after a row was pressed', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
             await settle();
-            expect(closed).toHaveBeenCalled();
+            closeX()!.click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(undefined);
         });
 
         it('the floors stay unknown until the first clear', async () => {
@@ -862,6 +919,141 @@ describe('SetOutDialogComponent', () => {
         });
     });
 
+    describe('the gold "next for the story" marker (owner 2026-12-09)', () => {
+        const markers = () => [...pane().querySelectorAll<HTMLElement>('[data-set-out-story-next]')];
+        const markerOn = (el: Element | null) => el?.querySelector<HTMLElement>('[data-set-out-story-next]') ?? null;
+        const spoken = (reasonKey: string, params?: Record<string, string>) =>
+            enInstant('set_out.row.story_next', { reason: enInstant(reasonKey, params) });
+
+        /** Act 1 under way, its next scene on Tiny Woods' deepest floor, as the Team Log says. */
+        function nextIsTinyWoods(): void {
+            journalRows = [
+                {
+                    id: 'act1',
+                    nameKey: CAMPAIGN_ROUTE[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 7,
+                    next: { key: 'story.square.log.story.next.boss', dungeonId: TINY_WOODS.id },
+                },
+            ];
+        }
+
+        it('keyboard: one marker, on the place the story needs, its reason in words when the cursor lands there', async () => {
+            nextIsTinyWoods();
+            await openFree();
+            expect(markers()).toHaveLength(1);
+            const region = groupButtons()[0];
+            region.focus();
+            await settle();
+            expect(markerOn(region)).toBeNull();
+
+            key('ArrowDown', region);
+            await settle();
+            const focused = document.activeElement as HTMLElement;
+            expect(focused).toBe(row(/tiny woods/i));
+            const badge = markerOn(focused)!;
+            expect(badge).not.toBeNull();
+            expect(badge.classList).toContain('next');
+            // Seen: a flag and a word, never the gold alone (1.4.1).
+            const seen = badge.querySelector('[aria-hidden="true"]')!.textContent!;
+            expect(seen).toContain('⚑');
+            expect(seen).toContain(enText('set_out.row.story_next_short'));
+            // Heard: the Team Log's own line, inside the focused row's name.
+            const heard = spoken('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName });
+            expect(badge.querySelector('.sr-only')!.textContent!.trim()).toBe(heard);
+            expect(focused.textContent).toContain(heard);
+
+            // The cursor moves on; the marker stays where the story is.
+            key('ArrowUp', focused);
+            await settle();
+            expect(document.activeElement).toBe(groupButtons()[0]);
+            expect(markers()).toHaveLength(1);
+            expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
+        });
+
+        it('controller: the d-pad lands on the marked row; folding its region hands the marker to the header', async () => {
+            nextIsTinyWoods();
+            await openFree();
+            groupButtons()[0].focus();
+            await settle();
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(markerOn(document.activeElement)).not.toBeNull();
+
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
+            await settle();
+            const region = groupButtons()[0];
+            expect(document.activeElement).toBe(region);
+            now += GRACE + 10;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            const folded = groupButtons()[0];
+            expect(folded.getAttribute('aria-expanded')).toBe('false');
+            expect(rowButtons().some(b => /tiny woods/i.test(b.textContent ?? ''))).toBe(false);
+            // Still one marker, now on the closed fold that opens onto Tiny Woods.
+            expect(markers()).toHaveLength(1);
+            expect(markerOn(folded)).not.toBeNull();
+            expect(folded.textContent).toContain(
+                spoken('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName }),
+            );
+        });
+
+        it('the Story tab marks the same place, under its act', async () => {
+            nextIsTinyWoods();
+            // Act 1 not yet done, so its fold is the open one.
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat]);
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(markers()).toHaveLength(1);
+            expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
+        });
+
+        it('a story run left for later carries it when the act waits on that run (R74)', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+            waitingRuns = [{ runId: RASCAL_CHASE_ID, campaignId: CAMPAIGN_ROUTE[1].campaignId }];
+            journalRows = [
+                {
+                    id: CAMPAIGN_ROUTE[1].campaignId,
+                    nameKey: CAMPAIGN_ROUTE[1].nameKey,
+                    status: 'in-progress',
+                    done: 3,
+                    total: 9,
+                    next: { key: 'story.square.log.story.next.square' },
+                },
+            ];
+            await open();
+            const run = pane().querySelector<HTMLButtonElement>('.place-list button.place[data-kind="story-run"]')!;
+            expect(markers()).toHaveLength(1);
+            expect(markerOn(run)!.querySelector('.sr-only')!.textContent!.trim()).toBe(
+                spoken(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
+            );
+        });
+
+        it('nothing the story needs is in the gate: no marker anywhere', async () => {
+            journalRows = [
+                {
+                    id: 'act1',
+                    nameKey: CAMPAIGN_ROUTE[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 7,
+                    next: { key: 'story.square.log.story.next.square' },
+                },
+            ];
+            await openFree();
+            expect(markers()).toHaveLength(0);
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(markers()).toHaveLength(0);
+        });
+    });
+
     describe('pointer and touch: two presses', () => {
         it('a click chooses; Enter, named for the place, is the second press', async () => {
             const { closed } = await openFree();
@@ -876,16 +1068,16 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
         });
 
-        it('a double-click on a place chooses it and enters nothing: Enter! is the only way in', async () => {
+        it('a double-click on a place enters nothing and marks nothing: Enter! is the only way in', async () => {
             const { closed } = await openFree();
             row(/tiny woods/i).click();
             row(/tiny woods/i).click();
             row(/tiny woods/i).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
             await settle();
-            // Still chosen, still in the gate, the detail still up to read.
+            // Still in the gate, the detail still up to read, no stripe.
             expect(closed).not.toHaveBeenCalled();
-            expect(row(/tiny woods/i).classList).toContain('chosen');
-            expect(backButton()).not.toBeNull();
+            expect(chosen()).toHaveLength(0);
+            expect(pageBack()).toBeNull();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
             enterButton().click();
             await settle();
@@ -901,8 +1093,8 @@ describe('SetOutDialogComponent', () => {
             const warning = pane().querySelector('.under-level')!;
             expect(warning.textContent).toContain(enText('dungeon_select.info.under_level').split('{{')[0].trim());
             expect(enterButton().getAttribute('aria-describedby')).toBe(warning.id);
-            // Focus is not moved to Back any more: the question is asked on Enter.
-            expect(document.activeElement).not.toBe(backButton());
+            // Focus is never moved: the question is asked on Enter.
+            expect(document.activeElement).not.toBe(enterButton());
 
             const confirm = vi.spyOn(service, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
             enterButton().click();
@@ -1013,39 +1205,90 @@ describe('SetOutDialogComponent', () => {
     });
 
     describe('pad', () => {
-        it('A chooses, focus stays on the row; neither the A that chose nor a fresh A on it enters', async () => {
+        it('A on a row enters and marks nothing, focus stays on it; Enter!, reached by the walk, sets out', async () => {
             const { closed } = await openFree();
             row(/tiny woods/i).focus();
-            row(/tiny woods/i).click();
+            await settle();
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
             await settle();
             expect(document.activeElement).toBe(row(/tiny woods/i));
-            pad(CONFIRM, 'down');
-            await settle();
-            expect(closed).not.toHaveBeenCalled();
-
             now += GRACE + 10;
-            pad(CONFIRM, 'up');
             pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
             await settle();
             expect(closed).not.toHaveBeenCalled();
-            expect(row(/tiny woods/i).classList).toContain('chosen');
+            expect(chosen()).toHaveLength(0);
 
-            // Enter!, reached by the pad's walk, is what sets out.
             enterButton().focus();
-            pad(CONFIRM, 'up');
             pad(CONFIRM, 'down');
             await settle();
             expect(closed).toHaveBeenCalledWith(TINY_WOODS);
         });
 
-        it('B steps back to the list rather than closing the gate', async () => {
+        it('a d-pad walk: A on one row, the cursor on to another, Start enters the cursor’s place; Enter! says (Start)', async () => {
+            TestBed.inject(InputDeviceService).use('gamepad');
             const { closed } = await openFree();
+            groupButtons()[0].focus();
+            await settle();
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(chosen()).toHaveLength(0);
+            expect(enterButton().textContent).toContain(enInstant('set_out.footer.pad_hint', { button: 'Start' }));
+
+            // Up to the region header: nothing enterable, so Start does nothing.
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
+            await settle();
+            expect(document.activeElement).toBe(groupButtons()[0]);
+            pad('pmdSetOutEnter', 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+
+            // Back down: Start presses Enter! for the place under the cursor.
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
+            await settle();
+            pad('pmdSetOutEnter', 'down');
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('Start does nothing while a prompt over the gate drives the pad', async () => {
+            partyLevel = 1;
+            const { closed } = await openFree();
+            row(/tiny woods/i).focus();
+            await settle();
+            let answer!: (go: boolean) => void;
+            const confirm = vi.spyOn(service, 'confirm').mockImplementation(
+                () => new Promise<boolean>(resolve => (answer = resolve)),
+            );
+            pad('pmdSetOutEnter', 'down');
+            await settle();
+            expect(confirm).toHaveBeenCalledTimes(1);
+            const drives = vi.spyOn(service, 'drivesInput').mockReturnValue(false);
+            pad('pmdSetOutEnter', 'down');
+            await settle();
+            expect(confirm).toHaveBeenCalledTimes(1);
+            drives.mockRestore();
+            answer(false);
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('B closes the gate at once, after an A on a row too', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).focus();
             row(/tiny woods/i).click();
             await settle();
             pad(CANCEL, 'down');
             await settle();
-            expect(closed).not.toHaveBeenCalled();
-            expect(backButton()).toBeNull();
+            expect(closed).toHaveBeenCalledWith(undefined);
         });
 
         it('X is Play Together, and the shoulders cycle the rail', async () => {
@@ -1085,6 +1328,123 @@ describe('SetOutDialogComponent', () => {
             expect(top).toBe(Math.round(400 * BALANCE.dialogScrollLineFraction));
             await settle();
             expect(detailTitle()).toBe(title);
+        });
+    });
+
+    describe('a phone: the detail is a page with a back bar (#6365)', () => {
+        async function openPhone(): Promise<Opened> {
+            const opened = await openFree();
+            opened.ref.componentInstance!['layout'].set('narrow');
+            await settle();
+            return opened;
+        }
+
+        it('choose, read, then B: back on the list with focus on the same row; the gate stays open', async () => {
+            const { closed } = await openPhone();
+            expect(page()).toBe('list');
+            expect(pageBack()).toBeNull();
+            const tiny = row(/tiny woods/i);
+            tiny.focus();
+            tiny.click();
+            await settle();
+            expect(page()).toBe('detail');
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            expect(document.activeElement?.hasAttribute('data-set-out-detail-heading')).toBe(true);
+
+            // The bar: "‹ Free Exploration" on its face, where it goes in its name.
+            const bar = pageBack()!;
+            const tabName = enText('set_out.tab.free.name');
+            expect(bar.hasAttribute('libGameBtn') || bar.classList.contains('lib-game-btn')).toBe(true);
+            expect(bar.textContent!.replace(/\s+/g, ' ').trim()).toBe(`‹${tabName}`);
+            expect(bar.getAttribute('aria-label')).toBe(enInstant('set_out.detail.back_to', { tab: tabName }));
+            // Pinned over the detail, before it in the DOM; the rail gives it its place.
+            expect(bar.compareDocumentPosition(pane().querySelector('.detail-shell')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            // No Back in the footer, ever; Enter! still names the place.
+            expect(footerButtons().some(b => b.textContent?.trim() === 'Back')).toBe(false);
+            expect(enterButton().getAttribute('aria-label')).toBe(
+                enInstant('set_out.footer.enter_aria', { place: TINY_WOODS.displayName }),
+            );
+            // On the page the bar is the way out: the gate's X waits for the list.
+            expect(closeX()).toBeNull();
+
+            pad(CANCEL, 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(page()).toBe('list');
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(closeX()).not.toBeNull();
+
+            // On the list, B closes the gate.
+            pad(CANCEL, 'down');
+            await settle();
+            expect(closed).toHaveBeenCalledWith(undefined);
+        });
+
+        it('Escape goes back from the page to its row, then closes the gate', async () => {
+            const { closed } = await openPhone();
+            row(/tiny woods/i).focus();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(page()).toBe('detail');
+            key('Escape');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(page()).toBe('list');
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            key('Escape');
+            await settle();
+            expect(closed).toHaveBeenCalledWith(undefined);
+        });
+
+        it('touch: a tap opens the page, a tap on the back bar comes back to the row, and Enter! still enters', async () => {
+            const { closed } = await openPhone();
+            // A tap does not focus a button on every browser (Safari): no focus first.
+            row(/tiny woods/i).click();
+            await settle();
+            expect(page()).toBe('detail');
+            pageBack()!.click();
+            await settle();
+            expect(page()).toBe('list');
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(closed).not.toHaveBeenCalled();
+
+            row(/tiny woods/i).click();
+            await settle();
+            pageBack()!.click();
+            await settle();
+            expect(page()).toBe('list');
+            row(/tiny woods/i).click();
+            await settle();
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('a backdrop tap on the page goes back rather than closing', async () => {
+            const { closed } = await openPhone();
+            row(/tiny woods/i).click();
+            await settle();
+            const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-backdrop');
+            expect(backdrop).not.toBeNull();
+            backdrop!.click();
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(page()).toBe('list');
+        });
+
+        it('widening the pane leaves the page: side by side there is none, and Escape closes again', async () => {
+            const { ref, closed } = await openPhone();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(page()).toBe('detail');
+            ref.componentInstance!['closePage'](false);
+            ref.componentInstance!['layout'].set('wide');
+            await settle();
+            expect(page()).toBe('list');
+            expect(pageBack()).toBeNull();
+            key('Escape', row(/tiny woods/i));
+            await settle();
+            expect(closed).toHaveBeenCalledWith(undefined);
         });
     });
 

@@ -1,5 +1,7 @@
 # 70: Act 3, "Not Chosen. Called.": the playout
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: written 2026-11-03 in an operator session (story designer
 brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine and
 its Act 2 playout) and the source docs 13, 14, 15, 20, 60 and 61. Design only:

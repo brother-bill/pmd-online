@@ -30,6 +30,12 @@
  * a table row or a quote reads as a paragraph, an image as its alt text, a
  * rule as nothing.
  *
+ * A numbered note (api-time's patch-note-items.ts: `## A. New`, then
+ * `- **A1.** …`) gets an anchor target on each lettered section and each
+ * numbered top-level item, when the caller passes `anchorPrefix`, so a link
+ * to `/wiki#pn-<tag>-a3` opens at item A3. The labels are the note's own
+ * text; nothing here numbers anything.
+ *
  * Deliberately a subset of CommonMark, not an implementation of it — the
  * release notes this renders are `## Added` / `## Changed` / `## Fixed` and
  * bullet lists (see `docs/patch-notes/`), and a line this reads differently
@@ -47,6 +53,44 @@ export interface PatchNoteMarkdownOptions {
     readonly topHeadingLevel: number;
     /** Visually hidden after every link: "(opens in a new tab)", translated. */
     readonly newTabLabel: string;
+    /**
+     * The note's anchor prefix (`pn-<slug>`, {@link patchNoteAnchorPrefix}).
+     * With it, a numbered note's lettered sections (`## A. New`) and numbered
+     * items (`- **A3.** …`) are marked as anchor targets: see
+     * {@link PATCH_NOTE_ANCHOR_CLASS}.
+     */
+    readonly anchorPrefix?: string;
+}
+
+/**
+ * The class every anchor target carries, beside `pn-anchor-<id>` naming the
+ * id it should have (`pn-anchor-pn-2026-12-08-3261e8f-a3`). A class, not an
+ * `id`: Angular's sanitizer drops `id` (DOM clobbering), and keeps `class`,
+ * so the component sets each id on the rendered element itself
+ * (`placeAnchors` in wiki-patch-notes.component.ts) rather than bypassing
+ * the sanitizer.
+ */
+export const PATCH_NOTE_ANCHOR_CLASS = 'pn-anchor';
+
+/**
+ * A note's anchor prefix from its tag: `pn-2026-12-08-3261e8f`. With an
+ * item's or a section's label lowercased after it (`-a3`, `-a`) it is that
+ * item's id. Must match api-time's `patchNoteAnchor` (patch-note-items.ts),
+ * which writes the links.
+ */
+export function patchNoteAnchorPrefix(tag: string): string {
+    return `pn-${tag.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/** A section heading's letter, as api-time numbers a note: `A. New`. */
+const SECTION_LABEL = /^([A-Z])\.[ \t]/;
+/** A top-level item's label, as api-time numbers a note: `**A3.** …`. */
+const ITEM_LABEL = /^\*\*([A-Z][1-9]\d{0,2})\.\*\*/;
+
+/** The class attribute marking an anchor target with id `<prefix>-<label>`, or nothing. */
+function anchorClass(options: PatchNoteMarkdownOptions, label: string | undefined): string {
+    if (!options.anchorPrefix || !label) return '';
+    return ` class="${PATCH_NOTE_ANCHOR_CLASS} ${PATCH_NOTE_ANCHOR_CLASS}-${options.anchorPrefix}-${label.toLowerCase()}"`;
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -64,11 +108,12 @@ const HTML_TAG = /<\/?[a-zA-Z][^>]*>/g;
 
 export function renderPatchNoteMarkdown(source: string, options: PatchNoteMarkdownOptions): string {
     const lines = source.replace(/\r\n?/g, '\n').split('\n');
-    const shift = shallowestHeading(lines) - 1;
-    return renderBlocks(lines, {
-        ...options,
-        topHeadingLevel: options.topHeadingLevel - shift,
-    }).join('');
+    const shallowest = shallowestHeading(lines);
+    return renderBlocks(
+        lines,
+        { ...options, topHeadingLevel: options.topHeadingLevel - (shallowest - 1) },
+        shallowest,
+    ).join('');
 }
 
 /** The fewest `#`s any heading outside a code fence is written with (1 if none). */
@@ -90,7 +135,7 @@ function shallowestHeading(lines: readonly string[]): number {
 
 // ─── blocks ───
 
-function renderBlocks(lines: readonly string[], options: PatchNoteMarkdownOptions): string[] {
+function renderBlocks(lines: readonly string[], options: PatchNoteMarkdownOptions, sectionDepth: number): string[] {
     const out: string[] = [];
     let paragraph: string[] = [];
 
@@ -127,8 +172,10 @@ function renderBlocks(lines: readonly string[], options: PatchNoteMarkdownOption
             flushParagraph();
             // `topHeadingLevel` arrives already shifted by the shallowest depth.
             const level = Math.min(6, options.topHeadingLevel - 1 + heading[1].length);
-            const html = inline(heading[2] ?? '', options);
-            if (html.trim()) out.push(`<h${level}>${html}</h${level}>`);
+            const text = heading[2] ?? '';
+            const html = inline(text, options);
+            const letter = heading[1].length === sectionDepth ? SECTION_LABEL.exec(text)?.[1] : undefined;
+            if (html.trim()) out.push(`<h${level}${anchorClass(options, letter)}>${html}</h${level}>`);
             continue;
         }
 
@@ -191,10 +238,10 @@ function renderList(lines: readonly string[], options: PatchNoteMarkdownOptions)
         (stack.length ? stack[stack.length - 1].children : roots).push(item);
         stack.push(item);
     }
-    return renderItems(roots, options);
+    return renderItems(roots, options, true);
 }
 
-function renderItems(items: readonly ListItem[], options: PatchNoteMarkdownOptions): string {
+function renderItems(items: readonly ListItem[], options: PatchNoteMarkdownOptions, top = false): string {
     let html = '';
     // Consecutive items of one kind share a list; a switch of marker starts a new one.
     for (let i = 0; i < items.length; ) {
@@ -203,7 +250,9 @@ function renderItems(items: readonly ListItem[], options: PatchNoteMarkdownOptio
         for (; i < items.length && (items[i].ordered ? 'ol' : 'ul') === tag; i++) {
             const item = items[i];
             const children = item.children.length ? renderItems(item.children, options) : '';
-            html += `<li>${inline(item.text.join(' ').trim(), options)}${children}</li>`;
+            const text = item.text.join(' ').trim();
+            const label = top ? ITEM_LABEL.exec(text)?.[1] : undefined;
+            html += `<li${anchorClass(options, label)}>${inline(text, options)}${children}</li>`;
         }
         html += `</${tag}>`;
     }

@@ -631,7 +631,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         const ui = await openIn('worldParty');
         const atRest = channelBtn(ui);
         expect(atRest?.tagName).toBe('BUTTON');
-        expect(atRest?.getAttribute('tabindex'), 'resting: read-only, no tab stop').toBe('-1');
+        expect(atRest?.hasAttribute('tabindex'), 'resting: a tab stop too (owner 2026-12-09)').toBe(false);
 
         ui.pill()?.click();
         ui.detect();
@@ -1782,9 +1782,9 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             expect(panel.classList.contains('resting')).toBe(true);
             expect(panel.textContent).toContain('meet at the well');
             // Read-only, exactly like the dungeon's resting log: the footer
-            // field is the way in, and nothing is a tab stop.
+            // field is the way in, and Tab reaches it (owner 2026-12-09).
             expect(ui.input()!.readOnly).toBe(true);
-            expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
+            expect(ui.input()!.hasAttribute('tabindex')).toBe(false);
             for (const row of ui.rows()) expect(row.disabled).toBe(true);
 
             // ...and off a floor it fades to its footer, the way back in.
@@ -1797,26 +1797,29 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         }
     });
 
-    it('rests over the dungeon with history, a read-only footer, and nothing to tab to', async () => {
+    it('rests over the dungeon with history, a read-only footer, and the log as one tab stop', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;
 
         expect(panel.classList.contains('resting')).toBe(true);
-        // The footer is the chat input (owner 2026-11-03), but at rest it is
-        // read-only and out of the tab order: Tab still never lands in the
-        // log, and a click or the chat key opens the composer from it.
+        // The footer is the chat input (owner 2026-11-03): read-only at
+        // rest, and a tab stop (owner 2026-12-09), whose focus, like a
+        // click or the chat key, opens the composer from it.
         expect(ui.input()!.readOnly).toBe(true);
-        expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
+        expect(ui.input()!.hasAttribute('tabindex')).toBe(false);
 
         // The history IS there — that is the point of the resting view.
         expect(panel.textContent).toContain('Pikachu used Thunder Shock!');
         expect(panel.textContent).toContain('on my way');
 
-        // Nothing in it is focusable: the log is out of the tab order and
-        // every row is disabled, so there is no focus ring to show.
-        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('-1');
+        // The log is ONE tab stop (a scrollable region the arrows scroll),
+        // and every row is disabled and out of the tab order.
+        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('0');
         expect(ui.rows()).not.toHaveLength(0);
-        for (const row of ui.rows()) expect(row.disabled).toBe(true);
+        for (const row of ui.rows()) {
+            expect(row.disabled).toBe(true);
+            expect(row.getAttribute('tabindex')).toBe('-1');
+        }
         // ...and a disabled row must not keep offering an action it cannot
         // perform (4.1.2) — the resting name is the line, nothing more.
         //
@@ -2564,11 +2567,11 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         const panel = ui.panel()!;
         expect(panel.classList.contains('resting')).toBe(true);
         expect(panel.closest('app-hud-dock')).not.toBeNull();
-        // The footer is there at rest, read-only and out of the tab order.
+        // The footer is there at rest, read-only and a tab stop.
         const input = ui.input()!;
         expect(input).not.toBeNull();
         expect(input.readOnly).toBe(true);
-        expect(input.getAttribute('tabindex')).toBe('-1');
+        expect(input.hasAttribute('tabindex')).toBe(false);
         expect(panel.querySelector('.log-head .log-fold')).not.toBeNull();
         expect(panel.querySelector('.close-btn')).toBeNull();
         // The keyboard and send controls are small icons named in words.
@@ -2674,7 +2677,7 @@ describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)
         expect(icon()).not.toBeNull();
         expect(ui.root.querySelector('.chat-panel')).toBeNull();
         expect(icon()!.getAttribute('aria-label')).toBe('story.chat.openNoParty');
-        expect(icon()!.getAttribute('tabindex')).toBe('-1');
+        expect(icon()!.hasAttribute('tabindex')).toBe(false);
         icon()!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
@@ -3632,5 +3635,139 @@ describe('ChatWidgetComponent — the log never keeps the keys after a click awa
         pointerDown(ui.canvas);
         ui.detect();
         expect(document.activeElement).toBe(ui.canvas);
+    });
+});
+
+describe('ChatWidgetComponent — the HUD tab order (owner 2026-12-09: "I can\'t tab through the HUD")', () => {
+    /** A hub with three peer lines in the transcript. */
+    async function threeLines() {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        for (const [seq, t] of ['one', 'two', 'three'].entries()) {
+            ui.session.onChat?.({ k: 't', p: '', t, ts: 1000 + seq, seq }, 'peer-a');
+        }
+        ui.detect();
+        return ui;
+    }
+
+    const log = (ui: Awaited<ReturnType<typeof setup>>) => ui.root.querySelector<HTMLElement>('[role="log"]')!;
+
+    it('resting: every control in the panel is a tab stop, and the log is one', async () => {
+        const ui = await threeLines();
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        const tabbable = Array.from(panel.querySelectorAll<HTMLElement>('button, input, [tabindex]')).filter(
+            el => el.getAttribute('tabindex') !== '-1' && !(el as HTMLButtonElement).disabled,
+        );
+        const names = tabbable.map(el => el.classList[0] === 'lib-game-btn' ? el.className : el.className.split(' ')[0]);
+        expect(names.some(n => n.includes('log-fold'))).toBe(true);
+        expect(tabbable).toContain(log(ui));
+        expect(names.some(n => n.includes('quick-btn'))).toBe(true);
+        expect(tabbable).toContain(ui.input());
+        expect(names.some(n => n.includes('keyboard-toggle'))).toBe(true);
+        expect(names.some(n => n.includes('send-btn'))).toBe(true);
+        // The rows are never stops of their own.
+        for (const row of ui.rows()) expect(row.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('composing: the rows stay out of the Tab order, and the arrows walk them from the log', async () => {
+        const ui = await threeLines();
+        ui.chat.panelOpen.set(true);
+        ui.detect();
+        const rows = ui.rows();
+        expect(rows).toHaveLength(3);
+        for (const row of rows) {
+            expect(row.disabled).toBe(false);
+            expect(row.getAttribute('tabindex')).toBe('-1');
+        }
+        expect(log(ui).getAttribute('tabindex')).toBe('0');
+
+        log(ui).focus();
+        ui.press('ArrowUp');
+        expect(document.activeElement, 'the first arrow lands on the newest row, the one in view').toBe(rows[2]);
+        ui.press('ArrowUp');
+        expect(document.activeElement).toBe(rows[1]);
+        ui.press('ArrowDown');
+        expect(document.activeElement).toBe(rows[2]);
+        ui.press('Home');
+        expect(document.activeElement).toBe(rows[0]);
+        ui.press('End');
+        expect(document.activeElement).toBe(rows[2]);
+    });
+
+    it('resting: the arrows on the log are the browser\'s scroll, not a row walk', async () => {
+        const ui = await threeLines();
+        log(ui).focus();
+        const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+        log(ui).dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(log(ui));
+    });
+
+    it('Tab out of the composer rests it, the draft kept; the window losing focus does not', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(ui.chat.panelOpen()).toBe(true);
+        ui.input()!.value = 'half a line';
+        ui.input()!.dispatchEvent(new Event('input'));
+
+        // The window losing focus: no relatedTarget, and the field is still
+        // the page's focused element.
+        expect(document.activeElement).toBe(ui.input());
+        ui.input()!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // Tab on to a control after the panel.
+        const after = document.createElement('button');
+        ui.root.append(after);
+        ui.input()!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: after }));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.input()!.value).toBe('half a line');
+        expect(ui.chat.inputCaptured()).toBe(true); // the grace window only
+    });
+
+    it('Tab past the page\'s last control (focus going nowhere) rests the composer too', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+        ui.input()!.blur();
+        expect(ui.chat.panelOpen(), 'read once the dispatch is over').toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('focus coming into the panel wakes the faded log and holds the fade off until it leaves', async () => {
+        vi.useFakeTimers();
+        try {
+            const ui = await threeLines();
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList).toContain('idle');
+
+            const fold = ui.panel()!.querySelector<HTMLElement>('.log-fold')!;
+            fold.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            ui.detect();
+            expect(ui.panel()!.classList).not.toContain('idle');
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(ui.panel()!.classList, 'held while focus is inside').not.toContain('idle');
+
+            fold.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: ui.canvas }));
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList).toContain('idle');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

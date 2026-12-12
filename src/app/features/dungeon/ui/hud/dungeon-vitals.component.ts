@@ -23,8 +23,9 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
  * the party panel's Exploring / In combat line. They used to live only in the
  * leader's row of the party panel, and a player who keeps that panel
  * collapsed never saw the belly at all (the compact column draws only a thin
- * HP bar). The party panel keeps the leader's face, name, level and HP bar
- * beside the teammates'; the belly lives here only, and the EXP bar is gone
+ * HP bar). The party panel keeps the leader's face, name and level beside
+ * the teammates'; the leader's HP and belly live here only (owner playtest
+ * 2026-12-10 took the panel's second HP bar out), and the EXP bar is gone
  * (the battle log says what EXP each fight gave).
  *
  * The same meters as the panel (`app-dungeon-hud-meter`): the numbers beside

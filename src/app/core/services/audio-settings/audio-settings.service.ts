@@ -9,9 +9,17 @@ const STORAGE_KEY = 'pmd:audio-settings';
  * while the menu theme bypassed the mixer at a whisper; with every track on
  * the mixer, 100% master is uncomfortably loud. Stored v1 settings get
  * master re-baselined once (music/sfx choices are kept).
+ *
+ * v3 (2026-12-10): "Mute when the tab is in the background" defaults ON
+ * (owner, Discord #feedback). Until v3 there was no row to change it, so a
+ * v2 record's `muteInBackground: false` is the old default every write put
+ * there, never a player's choice: a record from before v3 has the field
+ * re-baselined to on once (everything else is kept). From v3 on, the row in
+ * Settings → Audio writes it, and a stored false is kept.
  */
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 const DEFAULT_MASTER = 0.3;
+const DEFAULT_MUTE_IN_BACKGROUND = true;
 
 interface StoredSettings {
     v?: number;
@@ -20,7 +28,7 @@ interface StoredSettings {
     sfx: number;
     /** The quick mute (Ctrl/Cmd+M). Absent in a save from before it: off. */
     muted?: boolean;
-    /** "Mute when the tab is in the background". Absent: off (owner 2026-12-06). */
+    /** "Mute when the tab is in the background". Absent, or a record from before v3: on (owner 2026-12-10). */
     muteInBackground?: boolean;
 }
 
@@ -39,10 +47,10 @@ interface StoredSettings {
  *   default, `MuteShortcutComponent`). It persists, like the sliders, it
  *   reaches every open tab of the game (`start()`, owner 2026-12-09), and
  *   the HUD dock shows a speaker button for as long as it is on.
- * - `muteInBackground`, off by default: while it is on, the game is silent
- *   whenever the page is hidden (another tab, a minimized window). The page
- *   state comes from `visibilitychange`, armed in `start()`
- *   (`provideAudioSettings()`).
+ * - `muteInBackground`, ON by default (owner 2026-12-10; the row is
+ *   Settings → Audio): while it is on, the game is silent whenever the page
+ *   is hidden (another tab, a minimized window). The page state comes from
+ *   `visibilitychange`, armed in `start()` (`provideAudioSettings()`).
  *
  * Either one makes `silenced` true, and `musicGain` and `sfxGain` read 0
  * while it is. Every sound in the game already goes through one of those
@@ -57,7 +65,7 @@ export class AudioSettingsService {
     private readonly _sfx = signal(1);
 
     private readonly _muted = signal(false);
-    private readonly _muteInBackground = signal(false);
+    private readonly _muteInBackground = signal(DEFAULT_MUTE_IN_BACKGROUND);
     private readonly _pageHidden = signal(false);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
@@ -85,7 +93,8 @@ export class AudioSettingsService {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw && !this.apply(raw)) {
-                // v1 → v2: re-baseline master to the new 30% default
+                // An older record: write it back as today's, once (v1 → v2
+                // master re-baselined to 30%, v2 → v3 background mute on).
                 this.persist();
             }
         } catch {
@@ -95,20 +104,23 @@ export class AudioSettingsService {
 
     /**
      * Take a stored record (this tab's at boot, another tab's after) into the
-     * signals. Returns false for a record from before v2, whose master is
-     * left at the default rather than read. Throws on a record that is not
-     * JSON; a field of the wrong type is skipped.
+     * signals. Returns false for a record from before the current version,
+     * whose re-baselined fields are left as they are rather than read: master
+     * before v2, the background mute before v3. Throws on a record that is
+     * not JSON; a field of the wrong type is skipped.
      */
     private apply(raw: string): boolean {
         const stored = JSON.parse(raw) as Partial<StoredSettings> | null;
         if (!stored || typeof stored !== 'object') return true;
+        const version = typeof stored.v === 'number' ? stored.v : 1;
         if (typeof stored.music === 'number') this._music.set(clamp01(stored.music));
         if (typeof stored.sfx === 'number') this._sfx.set(clamp01(stored.sfx));
         if (typeof stored.muted === 'boolean') this._muted.set(stored.muted);
-        if (typeof stored.muteInBackground === 'boolean') this._muteInBackground.set(stored.muteInBackground);
-        if ((stored.v ?? 1) < SETTINGS_VERSION) return false;
-        if (typeof stored.master === 'number') this._master.set(clamp01(stored.master));
-        return true;
+        if (version >= 3 && typeof stored.muteInBackground === 'boolean') {
+            this._muteInBackground.set(stored.muteInBackground);
+        }
+        if (version >= 2 && typeof stored.master === 'number') this._master.set(clamp01(stored.master));
+        return version >= SETTINGS_VERSION;
     }
 
     /**

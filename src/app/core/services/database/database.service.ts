@@ -253,6 +253,19 @@ export interface PmdRosterEntry {
      */
     forme?: string;
     /**
+     * The IQ skills the player switched off for it (schema v15, owner
+     * 2026-12-10; Discord asked for Gap Prober and Item Catcher above all):
+     * still learned and still listed, no effect in a dungeon (or at the
+     * Kecleon counter, for Haggler) until switched back on. Absent = every
+     * skill on, never an empty list (`SaveService.setIqSkillOn` deletes the
+     * key when the last one comes back on). Read through
+     * `normalizeIqSkillsOff`, never raw.
+     *
+     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
+     * push strips it and a restore on another device has every skill on.
+     */
+    iqSkillsOff?: string[];
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out
@@ -1513,17 +1526,27 @@ export class DatabaseService {
 
     private async recreateSave(): Promise<boolean> {
         this._recreated.set(true);
-        await this.database?.close().catch(() => undefined);
-        this.database = null;
-        this.openCollections = null;
+        // From the close until the fresh open has answered, the old
+        // database's failures are this close, never the save closing.
+        this.closedSave.beginReplace();
         try {
-            await webLock(openLockName(this.DB_NAME), () =>
-                removeRxDatabase(this.DB_NAME, this.storage),
-            );
-        } catch (error) {
-            this.logger.error('Failed to remove the local save database:', error);
+            await this.database?.close().catch(() => undefined);
+            this.database = null;
+            this.openCollections = null;
+            // A fresh connection: the guard opens again for it, whatever
+            // closed the old one (or the open fails on SaveNotWrittenError).
+            this.closedSave.markReplaced();
+            try {
+                await webLock(openLockName(this.DB_NAME), () =>
+                    removeRxDatabase(this.DB_NAME, this.storage),
+                );
+            } catch (error) {
+                this.logger.error('Failed to remove the local save database:', error);
+            }
+            return await this.initDatabase();
+        } finally {
+            this.closedSave.endReplace();
         }
-        return this.initDatabase();
     }
 
     /**

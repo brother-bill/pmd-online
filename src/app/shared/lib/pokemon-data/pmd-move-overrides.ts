@@ -55,7 +55,8 @@ export interface PMDMoveOverride {
     /**
      * This game's pins on the move mechanics profile's other fields (hit
      * count, recoil, drain, stages, self-KO, charge, recharge), the override
-     * layer of `getMoveMechanics` (doc 83 §4.7). No row sets one yet.
+     * layer of `getMoveMechanics` (doc 83 §4.7). Growth's +1 Attack and
+     * Sp. Atk is one.
      */
     mechanics?: MoveMechanicsOverride;
 }
@@ -237,13 +238,17 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     // ─── Particles for AoE (ranges from canon) ───
     // The explosions' bite is EoS's flat one (doc 83 §3.16, `move-rules/self-ko.ts`).
-    explosion: { particleKey: 'Explosion', damageRule: 'fixed' },
-    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed' },
+    // The blast is centered on its user, so it is drawn once there and not
+    // on each body it catches, which read as a move aimed at its target
+    // (playtest 2026-12-09).
+    explosion: { particleKey: 'Explosion', damageRule: 'fixed', vfxAnchor: 'user' },
+    selfdestruct: { particleKey: 'Explosion', damageRule: 'fixed', vfxAnchor: 'user' },
     // Self-Destruct's blast: doc 83 §4.5's rule for a non-EoS explosion.
     mistyexplosion: {
         damageRule: 'fixed',
+        vfxAnchor: 'user',
         pmdDescription:
-            'The user explodes as Self-Destruct does: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Damp or rain stops it.',
+            'The user explodes as Self-Destruct does, even with nobody near: every Pokémon next to it, the user too, is caught. A teammate loses half its HP, any other Pokémon a set 40 HP. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
     },
     surf: { particleKey: 'Water_Column_Ranger' },
     heatwave: { particleKey: 'Blast_Burn' },
@@ -441,6 +446,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
             'Seals the last move the target used. That one move cannot be chosen again until the seal wears off; everything else, and the regular attack, still work.',
     },
 
+    // Pollen Puff (no PMD game; the main series since generation 7): the
+    // line stops at the first Pokémon on either side, a foe is hit and a
+    // teammate healed (Discord 2026-12-09, owner 2026-12-10;
+    // `move-rules/ally-heal.ts`).
+    pollenpuff: {
+        pmdDescription:
+            'Hits the first Pokémon in a line from range. A teammate it reaches is healed by half its max HP instead of hurt.',
+    },
+
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).
@@ -528,7 +542,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit
     tailwhip: { particleKey: 'Stat_Blue_Ring' }, // Def down — blue, per doc 30 §3.1
     tickle: { particleKey: 'Stat_Red_Ring' }, // Atk down — red
-    growth: { particleKey: 'Stat_Red_Ring' }, // Atk/SpA up
+    // Atk/SpA up. +1 Attack AND +1 Sp. Atk, the main series' Growth since
+    // generation 5, over Explorers of Sky's lone +1 Sp. Atk (owner
+    // 2026-12-10, Discord 2026-12-09). In sun it is +2 each, which combat
+    // applies on top (move-support.ts, SUN_DOUBLED_BOOST_MOVES).
+    growth: { particleKey: 'Stat_Red_Ring', mechanics: { boosts: { atk: 1, spa: 1 } } },
     minimize: { particleKey: 'Stat_White_Ring' }, // evasion — white
     doubleteam: { particleKey: 'Stat_White_Ring' }, // evasion again
     morningsun: { particleKey: 'Moonlight_Sparkles.None' }, // the heal sparkle, one layer

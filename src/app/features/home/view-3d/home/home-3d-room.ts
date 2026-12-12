@@ -108,6 +108,15 @@ export interface Home3dYardArt {
  */
 export interface Home3dModelSource {
     load(modelId: string): Promise<THREE.Object3D | null>;
+    /**
+     * After `load` gave no model: may another ask land? The room then asks
+     * again after each of `BALANCE.home3dModelRetryMs`. The view's
+     * `PmdModelLibrary` says yes: it fetches again only a file that failed
+     * on the way or ran out its bound, and answers a placeholder slot or a
+     * file the CDN answered as missing from memory, with no request. Absent,
+     * never.
+     */
+    retryable?(modelId: string): boolean;
 }
 
 /**
@@ -144,6 +153,10 @@ interface ModelVisual {
     copies: THREE.Material[] | null;
     /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
     ask: number;
+    /** The asks made again after one gave no model and the source said it may (`Home3dModelSource.retryable`). */
+    retries: number;
+    /** The next of those asks, waiting its turn; null when none is. */
+    retry: ReturnType<typeof setTimeout> | null;
     /**
      * The slot's first ask has not answered yet, and it was asked after the
      * room's first stand (a piece put down, moved or turned): its piece's
@@ -174,6 +187,12 @@ export function home3dGardenGround(room: Pick<RoomLayout, 'w' | 'h'>): Camp3dGar
 function freeCopies(visual: { copies: THREE.Material[] | null }): void {
     for (const material of visual.copies ?? []) material.dispose();
     visual.copies = null;
+}
+
+/** A slot's waiting re-ask (`ModelVisual.retry`) called off: the slot went, or an ask is being made now. */
+function cancelRetry(visual: { retry: ReturnType<typeof setTimeout> | null }): void {
+    if (visual.retry !== null) clearTimeout(visual.retry);
+    visual.retry = null;
 }
 
 /** Take the yard house's model down: its geometry is the library's, its material copies the room's. */
@@ -907,12 +926,13 @@ export class Home3dRoom {
             if (wanted.has(key)) continue;
             visual.holder?.removeFromParent();
             freeCopies(visual);
+            cancelRetry(visual);
             this.models.delete(key);
             this.showModel(visual.spot.instanceId);
         }
         for (const [key, spot] of wanted) {
             if (this.models.has(key)) continue;
-            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0, held };
+            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0, retries: 0, retry: null, held };
             this.models.set(key, visual);
             if (held) this.showModel(spot.instanceId);
             void this.askModel(key, visual, source);
@@ -967,10 +987,13 @@ export class Home3dRoom {
      * draws only where the preset has one, `Home3dScene.setGraphics`).
      */
     private askModel(key: string, visual: ModelVisual, source: Home3dModelSource): Promise<void> {
+        cancelRetry(visual);
         const ask = ++visual.ask;
         const { spot } = visual;
         const answered = () => {
-            if (this.disposed || this.models.get(key) !== visual || !visual.held) return;
+            if (this.disposed || this.models.get(key) !== visual) return;
+            this.retryModel(key, visual, source);
+            if (!visual.held) return;
             visual.held = false;
             this.showModel(spot.instanceId);
         };
@@ -1000,6 +1023,27 @@ export class Home3dRoom {
             },
             answered,
         );
+    }
+
+    /**
+     * A slot whose latest ask gave no model, asked again after its next wait
+     * in `BALANCE.home3dModelRetryMs` while the source says another ask may
+     * land (`Home3dModelSource.retryable`), its picture standing meanwhile
+     * (Discord 2026-12-06: a chair whose one request failed stayed its
+     * picture until the page reloaded). Not while a model already stands
+     * (a tier swap that missed keeps the one it has), once the waits are
+     * spent, or for a slot that is gone.
+     */
+    private retryModel(key: string, visual: ModelVisual, source: Home3dModelSource): void {
+        const waits = BALANCE.home3dModelRetryMs;
+        if (visual.model || visual.retry !== null || visual.retries >= waits.length) return;
+        if (!source.retryable?.(visual.spot.modelId)) return;
+        visual.retry = setTimeout(() => {
+            visual.retry = null;
+            if (this.disposed || this.models.get(key) !== visual || visual.model) return;
+            visual.retries++;
+            void this.askModel(key, visual, source);
+        }, waits[visual.retries]);
     }
 
     /**
@@ -1308,6 +1352,7 @@ export class Home3dRoom {
         for (const visual of this.models.values()) {
             visual.holder?.removeFromParent();
             freeCopies(visual);
+            cancelRetry(visual);
         }
         this.models.clear();
         // The house model's geometry is the library's; its placeholder, held or standing, is the room's.

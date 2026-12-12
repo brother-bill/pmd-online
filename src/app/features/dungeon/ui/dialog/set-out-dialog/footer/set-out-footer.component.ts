@@ -5,13 +5,13 @@ import {
     inject,
     input,
     output,
-    signal,
+    untracked,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import type { SettingOutMember } from './setting-out';
 
 /**
@@ -27,12 +27,14 @@ import type { SettingOutMember } from './setting-out';
  * - **Invite** (only while you are in a Zosma world room): the world roster,
  *   filtered to players you can invite.
  * - **Play Together**: the party dialog, the same surface as Chimecho.
- * - **Back** (only while a place is chosen) and **Enter**, the primary.
- *   Nothing here takes focus by itself (owner 2026-11-03): Tab, the pad's
- *   walk or a pointer reaches Enter.
+ * - **Enter**, the primary, naming the selected place. Nothing here takes
+ *   focus by itself (owner 2026-11-03): Tab, the pad's walk or a pointer
+ *   reaches Enter. There is no Back (#6365): a phone's detail page has its
+ *   own back bar, and side by side there is nothing to go back from.
  *
  * The buttons are `libGameBtn`s in DOM order, so Tab, the pad's walk and a
- * pointer all reach them; X is Play Together on a pad (the dialog binds it).
+ * pointer all reach them; X is Play Together and Start is Enter on a pad
+ * (the dialog binds both).
  */
 @Component({
     selector: 'app-set-out-footer',
@@ -59,11 +61,11 @@ import type { SettingOutMember } from './setting-out';
                     [attr.data-state]="member.state">
                     <span class="sr-only">{{ member.ariaLabel }}</span>
                     <span class="face">
-                        @if (member.species && member.level !== null) {
+                        @if (member.portrait && member.level !== null) {
                         <!-- No level badge: the level is under the name, and the
                              badge covered most of a 28px face (owner 2026-11-10). -->
                         <app-pokemon-icon
-                            [portraitUrl]="portraits().get(member.species)"
+                            [portraitUrl]="art.url(member.portrait) ?? undefined"
                             [shiny]="member.shiny" />
                         } @else {
                         <span class="invite-face" aria-hidden="true">✉</span>
@@ -107,17 +109,6 @@ import type { SettingOutMember } from './setting-out';
                 <span class="hint" aria-hidden="true">{{ padHint() }}</span>
                 }
             </button>
-            @if (armed()) {
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="action back"
-                [attr.aria-describedby]="warning() ? warningId : null"
-                (click)="back.emit()">
-                {{ t('set_out.footer.back') }}
-            </button>
-            }
             <button
                 type="button"
                 libGameBtn
@@ -133,6 +124,12 @@ import type { SettingOutMember } from './setting-out';
                     <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
                 </svg>
                 <span>{{ t('set_out.footer.enter') }}</span>
+                @if (enterLabel()) {
+                <span class="enter-place" data-set-out-enter-place>{{ enterLabel() }}</span>
+                }
+                @if (enterPadHint()) {
+                <span class="hint" aria-hidden="true">{{ enterPadHint() }}</span>
+                }
             </button>
         </div>
     `,
@@ -259,7 +256,19 @@ import type { SettingOutMember } from './setting-out';
                 justify-content: center;
                 gap: var(--ui-space-3);
                 min-width: 104px;
+                max-width: 100%;
                 font-size: 14px;
+            }
+
+            /* The place's name, cut short before it can push the row wider
+               than a phone (the accessible name says it whole). */
+            .enter-place {
+                min-width: 0;
+                max-width: 14em;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.75rem;
             }
 
             .enter-icon {
@@ -344,45 +353,39 @@ import type { SettingOutMember } from './setting-out';
 })
 export class SetOutFooterComponent {
     private readonly trans = inject(TranslationService);
-    private readonly portraitLoader = inject(PortraitLoaderService);
 
     readonly members = input<readonly SettingOutMember[]>([]);
     readonly bagSummary = input('');
     /** The one rule worth reading before leaving (the first of the place's rules). */
     readonly ruleLine = input('');
-    /** The under-level warning, or '' (both Back and Enter are described by it). */
+    /** The under-level warning, or '' (Enter is described by it). */
     readonly warning = input('');
-    /** A place is chosen: Back shows, and Escape/B step back to the list. */
-    readonly armed = input(false);
-    /** The chosen place's name, or '' when nothing enterable is selected. */
+    /** The selected place's name, or '' when nothing enterable is selected. */
     readonly enterLabel = input('');
     readonly showInvite = input(false);
     /** "(X)" on a pad, '' otherwise: the Play Together button's pad cue. */
     readonly padHint = input('');
+    /** "(Start)" on a pad, '' otherwise: Enter's pad cue. */
+    readonly enterPadHint = input('');
     /** A short pane: one line of faces, no heading line, tighter buttons. */
     readonly compact = input(false);
 
     readonly enter = output<void>();
-    readonly back = output<void>();
     readonly playTogether = output<void>();
     readonly invite = output<void>();
 
     protected readonly warningId = 'set-out-under-level';
-    protected readonly portraits = signal<ReadonlyMap<string, string>>(new Map());
-
+    /**
+     * Each card's own face: species, coat and arrived form (`member.portrait`),
+     * so a shiny Groudon shows the shiny Groudon portrait (owner 2026-12-10).
+     */
+    protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     constructor() {
-        // One portrait per species, best-effort and cached by the loader;
-        // a miss keeps the icon's "?" placeholder.
+        // Best-effort and cached by the loader; a miss keeps the icon's "?".
         effect(() => {
-            const wanted = this.members()
-                .map(member => member.species)
-                .filter((species): species is string => !!species && !this.portraits().has(species));
-            for (const species of new Set(wanted)) {
-                void loadSpeciesPortraitUrl(this.portraitLoader, species).then(url => {
-                    if (url) this.portraits.update(map => new Map(map).set(species, url));
-                });
-            }
+            const subjects = this.members().flatMap(member => (member.portrait ? [member.portrait] : []));
+            if (subjects.length > 0) untracked(() => void this.art.load(subjects));
         });
     }
 

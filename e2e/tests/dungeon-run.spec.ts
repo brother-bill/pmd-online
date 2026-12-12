@@ -154,8 +154,9 @@ test.describe('dungeon run through the real scenes', () => {
         await expect(tinyWoods).toBeVisible();
         await tinyWoods.click();
 
-        // Choosing the row shows its detail (doc 08 §1 + player feedback
-        // 2026-09-24) and enters nothing: Enter! is the second, explicit press.
+        // Pressing the row selects it, its detail showing (doc 08 §1 +
+        // player feedback 2026-09-24), and enters nothing: Enter!, named for
+        // the place (#6365), is the second, explicit press.
         await gate.locator('[data-set-out-enter]').click();
 
         // The dungeon scene builds floor 1 off the CDN tileset and the turn

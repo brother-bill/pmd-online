@@ -1,5 +1,7 @@
 # 71: Act 4, "The Silent Chasm": the playout
 
+<!-- doc-followups-baseline: 9 -->
+
 _Provenance: written 2026-11-03 in an operator session (story designer
 brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine),
 [doc 70](70-act-3-playout.md) (Act 3's playout, written the same day) and the

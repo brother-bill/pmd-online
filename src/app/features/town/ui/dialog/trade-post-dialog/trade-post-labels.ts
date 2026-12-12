@@ -1,5 +1,6 @@
 import type { Listing, ParcelSide, Withdrawal } from '@singularity/pmd-contracts';
 import type { TradeSummaryLine } from '../../../../../shared/components/trade-summary/trade-summary.component';
+import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
 
 /**
@@ -22,7 +23,15 @@ export interface PostLabelContext {
  */
 export type VaultPick =
     | { key: string; kind: 'item'; itemId: string; qty: number }
-    | { key: string; kind: 'pokemon'; pokemonId: string; species: string; level: number | null };
+    | {
+          key: string;
+          kind: 'pokemon';
+          pokemonId: string;
+          species: string;
+          level: number | null;
+          /** The register row's own face (`portraitOf`): its coat and arrived form. */
+          portrait: PortraitSubject;
+      };
 
 /** `LISTING_STATUSES`, each with the line the Post says out loud. */
 const STATUS_KEYS: Record<string, string> = {

@@ -1,5 +1,7 @@
 # 14 — Story Production: Systems, Pipelines, Feasibility
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): partly stale.** Current: the dialog i18n pipeline (§3),

@@ -142,14 +142,18 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
-    // Something waiting on the player (owner 2026-12-02: the red count on
-    // the menu's Friends row and on the control that opens the menu,
-    // `app-count-badge`). A fill, never text on the panel: its count is
-    // --pmd-alert-text on it (4.98:1), and the badge's white ring is what
-    // separates it from any panel or canvas behind it. Never color alone:
-    // the count is text, and its host's accessible name says it.
-    --pmd-alert: #d32f2f;
-    --pmd-alert-text: #ffffff;
+    // Something waiting on the player: the ONE count badge,
+    // `app-count-badge` (friend requests, unread chat). Gold since the redo
+    // (owner 2026-12-10: the red dot with its white ring read as a phone's
+    // notification, not the game's). A fill, never text on the panel: its
+    // count is --pmd-alert-text on it, and its frame, the HUD's near-black,
+    // separates it from a navy button, a gold selected row or light grass.
+    // Never color alone: the count is text, and its host's accessible name
+    // says it. ui-colours.config.spec.ts holds the numerals to 4.5:1 on the
+    // fill and the fill to 3:1 on the dock's button.
+    --pmd-alert: var(--pmd-gold);
+    --pmd-alert-text: #1a1d3a;
+    --pmd-alert-frame: #060a16;
     // A key term of the plot in the story box (#5072 R32, story-markup.ts's
     // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
     // story first names them. A pale aqua, apart from the item gold and the
@@ -300,6 +304,18 @@
     // browser's pale highlight (white on it is ~9:1).
     --pmd-option-checked-bg: #2c3f73;
     --pmd-option-disabled-fg: #9aa3b5;
+
+    // A disabled or refused row of ngx-ui's lib-game-menu (the bag's "Use
+    // it on…" picker, the move relearner, the juice bar until 2026-12-10,
+    // every menu built on it). The lib declares this token only under
+    // `look-retro` / `look-material`, which this page never gets, so its
+    // fallback drew the row in BLACK at 38% on the navy panels (owner,
+    // 2026-12-10: "disabled options turn black"). The native options' grey
+    // instead: dimmed against white, ~7:1 on the navy, so it reads, and the
+    // row says WHY it is out of reach in words (its description, or the
+    // reason a press on a refused row answers with). Declared once, here: a
+    // menu that sets its own (the dungeon ground menu) still wins.
+    --lib-game-menu-item-disabled-color: var(--pmd-option-disabled-fg);
 
     // The one game-button text colour. It used to be `color: inherit`, and
     // this page never gets ngx-ui's `look-retro` root class, so wherever no
@@ -718,14 +734,47 @@ lib-game-popover {
 // themselves in em off the dock's font (hud-dock.component.ts), so the
 // geometry below stays .pmd-hud-btn's. A docked control that wants another
 // solid fill sets its own tokens (the 2D/3D switch, view-3d-toggle).
+//
+// The chat / dungeon log panel wears them wherever it renders (owner
+// 2026-12-10): docked it is inside app-hud-dock, but moved or resized
+// (floating), or composing on a touch screen, it renders in its own host,
+// and its head controls (Move, the fold arrow, Resize, Team/Town) ride the
+// panel's top edge, half over the game. On the lib's wash their white icons
+// measured 1.00:1 over a white floor. Every panel's move or resize handle
+// (ngx-ui's libGameDragHandle, .lib-game-drag-handle) is one of those edge
+// controls by nature, so it carries the fills itself: the next draggable
+// panel is solid without a class of its own.
+//
+// Selected is solid too: the brand's gold wash (30% and 42%) composited
+// over the resting fill, so a grabbed handle (aria-pressed) or a toggled
+// dock button keeps its look and its contrast over a bright floor, where
+// the bare wash measured 1.13:1.
 .pmd-hud-btn,
-app-hud-dock {
+.lib-game-drag-handle,
+app-hud-dock,
+app-chat-widget {
     --lib-game-btn-bg: #142a5c;
     --lib-game-btn-bg-hover: #23418a;
     --lib-game-btn-bg-active: #2c4f9e;
+    --lib-game-btn-bg-selected: #585c4f;
+    --lib-game-btn-bg-selected-hover: #74704a;
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
     --lib-game-btn-color: #fff;
+}
+
+// The dock's button GEOMETRY, for every docked button (owner 2026-12-10:
+// the Friends button's corners did not match the chat's). The generated
+// --lib-game-btn-radius and padding are real px, sized for a pane that
+// `zoom`s them; nothing zooms the dock, whose items size in em off its one
+// magnified font (hud-dock.component.ts), so a docked button left on them
+// drew a 4px corner on a 60px button at 1440p while its neighbors, each
+// restating this box in em, drew a rounded one. Tokens, so a docked control
+// with a box of its own (the chat's icon, the 2D/3D switch) still sets it.
+app-hud-dock {
+    --lib-game-btn-radius: 0.25em;
+    --lib-game-btn-padding: 0.3em 0.7em;
+    --lib-game-btn-border-width: max(1px, 0.03em);
 }
 
 .pmd-hud-btn {
@@ -1181,6 +1230,46 @@ textarea {
     :where(.pmd-dialog-pane, app-full-view) select,
     :where(.pmd-dialog-pane, app-full-view) textarea {
         min-height: max(calc(1.4em + 10px), var(--ui-target-min));
+    }
+}
+
+// Text fields never zoom the page on a touch screen (Discord #bugs,
+// 2026-12-10, iPhone 16 in Brave and Chrome: tapping the Report box or a
+// Filter field zoomed the page in, and the canvas and its overlays block the
+// pinch that would zoom it back out, so only a new tab got the game back).
+// iOS zooms onto any focused input, textarea or select whose font size is
+// under 16px, and every iOS browser is WebKit, so a field's font size is
+// floored at 16 here (`UI_FIELD_FONT_MIN_PX`). `any-pointer`, not `pointer`, so an iPad with a
+// trackpad attached is still covered.
+//
+// The floor is 16 in BOTH the units WebKit might check: plain 16 authored px,
+// and 16 real px (`--ui-real-px`, the context's own 1px). In a dialog pane
+// the second is 16 / magnification, which is what the pane's `zoom` draws at
+// 16 on screen, and the plain 16 still covers a phone whose magnification is
+// over 1, whichever of the zoomed and unzoomed sizes WebKit reads. In design
+// space the transform is ignored by WebKit's check, and 16 real px is over 16
+// authored there anyway. `1em` keeps a field that inherits a bigger size.
+// `!important` because a component's own field font (12px in the Report box)
+// must not win: this is the one rule that keeps the viewport at scale 1.
+// Types that hold no typed text are left out (a checkbox is a 1.1em glyph):
+// typed-text.ts's NON_TEXT_INPUT_TYPES, which ui-scale.config.spec.ts holds
+// this list to.
+// What resets a zoom that happens anyway: `provideFocusZoomReset`.
+@media (any-pointer: coarse) {
+    input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='image']
+        ),
+    textarea,
+    select {
+        font-size: max(1em, 16px, calc(16 * var(--ui-real-px, 1px))) !important;
     }
 }
 

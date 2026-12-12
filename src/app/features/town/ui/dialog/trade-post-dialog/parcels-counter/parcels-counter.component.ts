@@ -48,6 +48,7 @@ import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, TradePostSummary, VaultPick } from '../trade-post-store';
@@ -349,7 +350,7 @@ export class ParcelsCounterState {
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (pick.kind === 'pokemon') {
-                            <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.species) ?? undefined" />
+                            <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                             }
                         </button>
                     </span>
@@ -366,7 +367,7 @@ export class ParcelsCounterState {
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedPick(); as pick) {
                 @if (pick.kind === 'pokemon') {
-                <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.species) ?? undefined" />
+                <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                 } @else if (pickIcon(pick); as id) {
                 <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
@@ -1061,10 +1062,13 @@ export class ParcelsCounterComponent {
         effect(() => this.store.summary.set(this.sendSummary()));
         effect(() => {
             const species = [
-                ...this.vaultPicks().flatMap(pick => (pick.kind === 'pokemon' ? [{ species: pick.species }] : [])),
+                ...this.vaultPicks().flatMap(pick => (pick.kind === 'pokemon' ? [pick.portrait] : [])),
                 ...(this.friends() ?? []).flatMap(friend => {
+                    // A friend card names its leader's species only (no coat
+                    // travels with it), and an avatar is a species the
+                    // player picked: either way the species' own face.
                     const species = friend.leaderSpecies ?? friend.aliasAvatar;
-                    return species ? [{ species }] : [];
+                    return species ? [speciesPortrait(species)] : [];
                 }),
             ];
             // Never rejects: a lookup that fails resolves to no portrait.
@@ -1166,7 +1170,7 @@ export class ParcelsCounterComponent {
     private summaryLine(pick: VaultPick, qty: number): TradeSummaryLine {
         return pick.kind === 'item'
             ? { kind: 'item', itemId: pick.itemId, qty }
-            : { kind: 'pokemon', species: pick.species, level: pick.level };
+            : { kind: 'pokemon', species: pick.species, level: pick.level, portrait: pick.portrait };
     }
 
     /** The step header's "with": the chosen team, or in step 2 the one under the cursor. */
@@ -1190,7 +1194,7 @@ export class ParcelsCounterComponent {
 
     protected leaderPortrait(friend: Friend): string | undefined {
         const species = friend.leaderSpecies ?? friend.aliasAvatar;
-        return species ? (this.art.url(species) ?? undefined) : undefined;
+        return species ? (this.art.url(speciesPortrait(species)) ?? undefined) : undefined;
     }
 
     /** A date, localized; a dash for one the Post sent unreadable. */

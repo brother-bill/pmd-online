@@ -133,6 +133,14 @@ export interface SimOptions {
     pairChance?: number;
     /** Every strike and faint, for a probe. */
     trace?: (line: string) => void;
+    /**
+     * Every attack turn taken, either side, for a tally (`pnpm sim:wild-moves`):
+     * the move's name, `null` for the typeless regular attack, `'Struggle'`
+     * for a body with no PP left. A charged move's release counts as a turn of
+     * its own. `floor` is the floor it was fought on (floors + 1 is the boss
+     * floor). Absent changes nothing.
+     */
+    onAttack?: (attacker: DungeonEntity, move: string | null, floor: number) => void;
 }
 
 export interface SimRun {
@@ -206,8 +214,13 @@ export function isRangedKit(moves: readonly string[]): boolean {
 }
 
 /** The floor's pool, as `DungeonRunService.buildEnemyPool` filters it. */
-function floorPool(def: DungeonDef, floor: number) {
+export function floorPool(def: DungeonDef, floor: number) {
     return (DUNGEON_SPAWN_TABLES[def.id] ?? []).filter(e => !e.floors || (floor >= e.floors[0] && floor <= e.floors[1]));
+}
+
+/** One pool entry's level on a floor whose level is `floorLevel`: its own EoS level, clamped, or the floor's. */
+export function spawnLevelFor(def: DungeonDef, entry: { level?: number }, floor: number, floorLevel: number): number {
+    return entry.level === undefined ? floorLevel : clampSpawnLevel(entry.level, dungeonLevel(def.index), floor, def.floors);
 }
 
 export class OpeningRunSim {
@@ -220,6 +233,7 @@ export class OpeningRunSim {
     private bodies: Body[] = [];
     private claimed: Set<string> | null = null;
     private turn = 0;
+    private floor = 0;
     private spawned = 0;
     private readonly teams: Team[] = [];
     private readonly useItems: boolean;
@@ -251,6 +265,7 @@ export class OpeningRunSim {
         await this.buildTeams();
         const floors = this.def.floors;
         for (let floor = 1; floor <= floors + 1; floor++) {
+            this.floor = floor;
             const boss = floor > floors;
             this.rollLoot();
             // Stat stages last the floor.
@@ -336,7 +351,7 @@ export class OpeningRunSim {
             const total = pool.reduce((s, e) => s + Math.max(1, e.weight), 0);
             let roll = this.rand() * total;
             const entry = pool.find(e => (roll -= Math.max(1, e.weight)) < 0) ?? pool[pool.length - 1]!;
-            const at = entry.level === undefined ? level : clampSpawnLevel(entry.level, this.dl, floor, this.def.floors);
+            const at = spawnLevelFor(this.def, entry, floor, level);
             enemies.push(
                 await makeBody(
                     `enemy-${floor}-${this.spawned++}`,
@@ -519,13 +534,18 @@ export class OpeningRunSim {
         const regular = !action.moveName;
         const moveName = regular ? undefined : action.moveName;
         if (regular && body.side === 'wild' && !action.chargedRelease && !this.pp.hasAnyUsableMove(entity.id)) {
+            this.options.onAttack?.(entity, 'Struggle', this.floor);
             return this.struggle(body);
         }
         if (!action.chargedRelease && moveName) {
-            if (!this.pp.hasAnyUsableMove(entity.id)) return this.struggle(body);
+            if (!this.pp.hasAnyUsableMove(entity.id)) {
+                this.options.onAttack?.(entity, 'Struggle', this.floor);
+                return this.struggle(body);
+            }
             if (!this.pp.canUseMove(entity.id, moveName)) return;
             this.pp.deductPP(entity.id, moveName);
         }
+        this.options.onAttack?.(entity, moveName ?? null, this.floor);
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
         const results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
         this.options.trace?.(`t${this.turn} ${entity.speciesName}(${entity.stats.level}) ${moveName ?? 'regular attack'} ${action.direction} [${results.map(r => r.hit ? 'hit' : 'miss').join(',')}]: ` +

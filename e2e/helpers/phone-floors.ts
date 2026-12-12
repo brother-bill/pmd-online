@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { UI_TEXT_FLOOR_PX, UI_TOUCH_TARGET_PX } from '@pmd-app/shared/config/ui-scale.config';
+import { UI_FIELD_FONT_MIN_PX, UI_TEXT_FLOOR_PX, UI_TOUCH_TARGET_PX } from '@pmd-app/shared/config/ui-scale.config';
 
 /**
  * The phone floors in a real layout (hub audit 2026-11-06, styles.scss
@@ -26,17 +26,20 @@ import { UI_TEXT_FLOOR_PX, UI_TOUCH_TARGET_PX } from '@pmd-app/shared/config/ui-
  *   rendered, `aria-hidden` cues included (a player reads the Q/E beside a
  *   tab strip). Its size is the computed font size times the element's
  *   effective zoom (`currentCSSZoom`), i.e. what the screen shows.
+ * - **A field** is a text input, textarea or select. Its font is at least
+ *   `UI_FIELD_FONT_MIN_PX` both computed and drawn, or iOS zooms the page in
+ *   when it is tapped (styles.scss, "Text fields never zoom the page").
  */
 
 /** One floor broken: what, and how big it came out. */
 export interface PhoneFloorFault {
-    readonly kind: 'target' | 'text';
+    readonly kind: 'target' | 'text' | 'field';
     readonly what: string;
     readonly size: string;
 }
 
 /** In-page: the faults in the topmost dialog pane. Serialized, so self-contained. */
-const PANE_FAULTS = ({ minTarget, minText }: { minTarget: number; minText: number }): PhoneFloorFault[] | null => {
+const PANE_FAULTS = ({ minTarget, minText, minField }: { minTarget: number; minText: number; minField: number }): PhoneFloorFault[] | null => {
     const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
     if (!pane) return null;
     const rendered = (el: Element) => {
@@ -82,6 +85,17 @@ const PANE_FAULTS = ({ minTarget, minText }: { minTarget: number; minText: numbe
             faults.push({ kind: 'target', what: describe(el), size: `${box.width.toFixed(1)}x${box.height.toFixed(1)}` });
         }
     }
+    const fields = pane.querySelectorAll<HTMLElement>(
+        'input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select',
+    );
+    for (const el of fields) {
+        if (!rendered(el)) continue;
+        const computed = Number.parseFloat(getComputedStyle(el).fontSize);
+        const drawn = computed * ((el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1);
+        if (Math.min(computed, drawn) < minField - 0.05) {
+            faults.push({ kind: 'field', what: describe(el), size: `${computed.toFixed(2)}px computed, ${drawn.toFixed(2)}px drawn` });
+        }
+    }
     const seen = new Set<Element>();
     const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -105,7 +119,7 @@ export async function phoneFloorFaults(page: Page): Promise<PhoneFloorFault[] | 
         const container = [...document.querySelectorAll('cdk-dialog-container')].pop();
         await Promise.all((container?.getAnimations() ?? []).map(a => a.finished.catch(() => undefined)));
     });
-    return page.evaluate(PANE_FAULTS, { minTarget: UI_TOUCH_TARGET_PX, minText: UI_TEXT_FLOOR_PX });
+    return page.evaluate(PANE_FAULTS, { minTarget: UI_TOUCH_TARGET_PX, minText: UI_TEXT_FLOOR_PX, minField: UI_FIELD_FONT_MIN_PX });
 }
 
 /** `phoneFloorFaults` as one line each, `<where>: <kind> <what> <size>`, for an `expect(...).toEqual([])`. */

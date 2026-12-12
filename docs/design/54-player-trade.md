@@ -1,5 +1,7 @@
 # 54 — Player trade: handing items to a partied player, exactly once
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: written 2026-10-04 by the planning run of ticket #1467,
 from the owner's decision of 2026-10-04 recorded in
 [doc 53 §13](53-crafting.md) ("materials should not be tradeable on the

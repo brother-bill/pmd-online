@@ -1,5 +1,7 @@
 # 31 — Decoration objects: flowers that breed, rooms that move, and where the art comes from
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by the owner** (PR #91, 2026-09-14, from the owner's ask of the same day). Automated jobs have since edited it in place as each part shipped._
 
 _2026-09-14. Extends [doc 22](22-home-building.md) (home building, ~90 %

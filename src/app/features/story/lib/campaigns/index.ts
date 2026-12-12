@@ -12,6 +12,7 @@
  * would fail somebody else's file.
  */
 import { registerStoryCampaign } from '../campaign-registry';
+import { MAIN_STORY_LINE, registerStoryLine } from '../story-lines';
 import { ACT1_CAMPAIGN } from './act1.campaign';
 import { ACT2_CAMPAIGN } from './act2.campaign';
 import { ACT2_EPILOGUE_CAMPAIGN } from './act2-epilogue.campaign';
@@ -32,7 +33,12 @@ export const BUILT_IN_STORY_CAMPAIGNS = [
     ACT4_EPILOGUE_CAMPAIGN,
 ] as const;
 
+/** The story lines the built-in act campaigns belong to (`story-lines.ts`). */
+export const BUILT_IN_STORY_LINES = [MAIN_STORY_LINE] as const;
+
+/** Registers the built-in campaigns and the story lines they are acts of. */
 export function installBuiltInStoryCampaigns(): void {
+    for (const line of BUILT_IN_STORY_LINES) registerStoryLine(line);
     for (const campaign of BUILT_IN_STORY_CAMPAIGNS) registerStoryCampaign(campaign);
 }
 
