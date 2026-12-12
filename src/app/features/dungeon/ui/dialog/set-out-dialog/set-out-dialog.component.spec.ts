@@ -301,6 +301,16 @@ describe('SetOutDialogComponent', () => {
     const pickedRegion = () => pane().querySelector('[data-set-out-region][aria-pressed="true"]')?.getAttribute('data-set-out-region') ?? null;
     const visitButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-visit]');
     const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
+    /** One of the detail's sections that open (#6365 item 2): Requests, Local wildlife, Rules. */
+    const detailSection = (name: string) => pane().querySelector<HTMLElement>(`app-set-out-detail [data-set-out-section="${name}"]`);
+    /** Opens a detail section by its header, as a press would, and lets it render. */
+    async function openSection(name: string): Promise<HTMLElement> {
+        const section = detailSection(name)!;
+        const header = section.querySelector<HTMLButtonElement>('button.lib-expansion-panel__header')!;
+        if (header.getAttribute('aria-expanded') !== 'true') header.click();
+        await settle();
+        return detailSection(name)!;
+    }
     const enterButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
     /** A phone's detail page's back bar (none side by side, none on the list). */
     const pageBack = () => pane().querySelector<HTMLButtonElement>('[data-set-out-page-back]');
@@ -1014,9 +1024,8 @@ describe('SetOutDialogComponent', () => {
             expect(pane().querySelector('.banner app-region-icon')).not.toBeNull();
             expect(pageBack()).toBeNull();
             expect(closed).not.toHaveBeenCalled();
-            const tiles = pane().querySelector('.tiles')!;
-            expect(tiles.getAttribute('aria-label')).toBe(enText('set_out.detail.tiles_label'));
-            expect(tiles.textContent).toContain(
+            const glance = pane().querySelector('[data-set-out-glance]')!;
+            expect(glance.textContent).toContain(
                 enInstant('dungeon_select.info.value.recommended', { level: dungeonLevel(TINY_WOODS.index) }),
             );
             const detail = pane().querySelector('.detail-shell .detail')!;
@@ -1102,7 +1111,7 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
-            expect(pane().querySelector('.tiles')!.textContent).toContain(
+            expect(pane().querySelector('[data-set-out-glance]')!.textContent).toContain(
                 enText('dungeon_select.info.value.floors_hidden'),
             );
         });
@@ -1961,9 +1970,11 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
 
-            const list = pane().querySelector('.place-requests')!;
-            const heading = document.getElementById(list.getAttribute('aria-labelledby')!)!;
-            expect(heading.textContent).toContain(enText('set_out.requests.heading'));
+            const section = await openSection('requests');
+            expect(section.querySelector('button.lib-expansion-panel__header')!.textContent).toContain(
+                enText('set_out.detail.section.requests'),
+            );
+            const list = section.querySelector('.place-requests')!;
             const request = list.querySelector<HTMLButtonElement>('button.request')!;
             expect(request.getAttribute('data-state')).toBe('taken');
 
@@ -2012,12 +2023,14 @@ describe('SetOutDialogComponent', () => {
             row(/tiny woods/i).focus();
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
-            const sections = [...pane().querySelectorAll('app-set-out-detail h4.section')].map(h => h.textContent ?? '');
-            const storyAt = sections.findIndex(text => text.includes(enText('dungeon_select.info.story_quests_heading')));
-            const requestsAt = sections.findIndex(text => text.includes(enText('set_out.requests.heading')));
-            expect(storyAt).toBeGreaterThanOrEqual(0);
-            expect(storyAt).toBeLessThan(requestsAt);
-            expect(pane().textContent).not.toContain(enText('set_out.requests.none'));
+            // Story quests stay open, above the Requests section.
+            const storyHeading = [...pane().querySelectorAll('app-set-out-detail h4.section')].find(h =>
+                h.textContent!.includes(enText('dungeon_select.info.story_quests_heading')),
+            )!;
+            expect(storyHeading).toBeDefined();
+            const requests = await openSection('requests');
+            expect(storyHeading.compareDocumentPosition(requests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(requests.textContent).not.toContain(enText('set_out.requests.none'));
 
             pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!.click();
             await settle();
@@ -2030,8 +2043,13 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
-            const wildlife = pane().querySelector('app-set-out-wildlife')!;
-            expect(wildlife.textContent).toContain(enText('set_out.wildlife.heading'));
+            // A section that opens, named by its header; closed, it loads nothing.
+            expect(pane().querySelector('app-set-out-wildlife')).toBeNull();
+            const section = await openSection('wildlife');
+            expect(section.querySelector('button.lib-expansion-panel__header')!.textContent).toContain(
+                enText('set_out.wildlife.heading'),
+            );
+            const wildlife = section.querySelector('app-set-out-wildlife')!;
             expect(wildlife.querySelectorAll('.tier').length).toBeGreaterThan(0);
         });
 
@@ -2041,8 +2059,9 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
+            await openSection('wildlife');
             const wildlife = () => pane().querySelector('app-set-out-wildlife')!;
-            expect(wildlife().textContent).toContain(enText('set_out.wildlife.heading'));
+            expect(detailSection('wildlife')!.textContent).toContain(enText('set_out.wildlife.heading'));
             expect(wildlife().textContent).toContain(enText('set_out.wildlife.loading'));
             expect(wildlife().querySelectorAll('.tier')).toHaveLength(0);
             spawnTables.set(DUNGEON_SPAWN_TABLES);
@@ -2051,7 +2070,7 @@ describe('SetOutDialogComponent', () => {
             expect(wildlife().querySelectorAll('.tier').length).toBeGreaterThan(0);
         });
 
-        it('a failed load is reported and the section left out, never stuck on loading', async () => {
+        it('a failed load is reported and the list left out, never stuck on loading', async () => {
             spawnTables.set(null);
             const failure = new Error('chunk failed');
             loadSpawnTables = () => Promise.reject(failure);
@@ -2061,8 +2080,11 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(reported).toHaveBeenCalledWith('set-out/spawn-tables', failure);
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            // The section keeps its facts (enemies, the boss) and drops the list.
+            const section = await openSection('wildlife');
+            expect(section.querySelector('app-set-out-wildlife')).toBeNull();
+            expect(section.querySelector('[data-fact="boss"]')).not.toBeNull();
             expect(pane().textContent).not.toContain(enText('set_out.wildlife.loading'));
-            expect(pane().textContent).not.toContain(enText('set_out.wildlife.heading'));
         });
     });
 

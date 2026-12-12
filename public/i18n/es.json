@@ -19292,7 +19292,6 @@
                 "side_trip": "Un desvío: el Acto {{n}} puede terminar sin él",
                 "story": "La historia avanza cuando lo completas"
             },
-            "flags_label": "Qué esperar",
             "group_hint": "Pulsa {{key}} para mostrar u ocultar los lugares de este grupo.",
             "group_hint_touch": "Toca el grupo para mostrar u ocultar sus lugares.",
             "label": "Sobre este lugar",
@@ -19312,8 +19311,17 @@
                 "cap_none_label": "Nivel del equipo",
                 "cap_value": "Nv {{level}}"
             },
-            "tiles_label": "De un vistazo",
-            "back_to": "Volver a {{tab}}"
+            "back_to": "Volver a {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Encargos",
+                "requests_count_none": "ninguno para este lugar",
+                "requests_count_one": "1 encargo",
+                "requests_count_many": "{{count}} encargos"
+            }
         },
         "regions": {
             "visit": "Visitar {{region}}",

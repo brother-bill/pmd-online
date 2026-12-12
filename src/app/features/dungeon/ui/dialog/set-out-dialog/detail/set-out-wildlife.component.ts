@@ -29,7 +29,9 @@ const FACE_BATCH = 4;
  * aborts the previous load between batches, and the cache keeps whatever
  * already landed, so going back to a place shows its faces at once.
  *
- * Screen readers: the section is a heading and one list per tier, each
+ * Screen readers: the section is a heading (or, inside the detail pane's
+ * Local wildlife disclosure, that disclosure's header: `headed` false) and
+ * one list per tier, each
  * named by its tier ("Common: 6"), and every tile carries its species' name
  * (or, hidden, "Rare: found after your first clear") in text.
  */
@@ -44,7 +46,9 @@ const FACE_BATCH = 4;
     },
     template: `
         @if (wildlife(); as w) {
+            @if (headed()) {
             <h4 class="section">{{ w.heading }}</h4>
+            }
             @for (tier of w.tiers; track tier.tier) {
                 <div class="tier" [attr.data-tier]="tier.tier">
                     <span class="tier-label" [id]="tierId(tier.tier)">{{ tier.label }}</span>
@@ -123,6 +127,8 @@ const FACE_BATCH = 4;
 })
 export class SetOutWildlifeComponent {
     readonly wildlife = input<GateWildlife | null>(null);
+    /** Draw the section's own heading; false where a disclosure header already names it. */
+    readonly headed = input(true);
 
     /** Overridable for a spec; the real one reads the CDN manifest. */
     protected readonly cache = new SpeciesArtCache(inject<SpeciesPortraitSource>(PortraitLoaderService));
