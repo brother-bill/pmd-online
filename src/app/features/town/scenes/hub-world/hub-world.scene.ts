@@ -330,7 +330,7 @@ import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
@@ -371,6 +371,14 @@ const MISSION_BOARD_KEY = 'Mission_Board.None';
 const MISSION_BOARD_FEET = 54 / 72;
 /** Frame size on screen — a visible board of ~36×28 world px. */
 const MISSION_BOARD_PX = 40;
+
+/** What `claimedRescueSeed` read before a run (see there). */
+interface ClaimedRescueSeed {
+    seed: number;
+    startJobId: number | null;
+    rewardGone: boolean;
+    job: RescueJob | null;
+}
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
@@ -5125,6 +5133,10 @@ export class HubWorldScene extends DistrictScene {
         // fainting on purpose. Every run start rolls its own salt, the
         // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
+        // A shared SOS whose reward item another rescuer took while this
+        // claim was carried: say so before the run, not at the turn-in. The
+        // job read above is the one answer used; nothing new is asked.
+        if (rescue?.rewardGone && rescue.job && !(await this.continueWithoutRescueReward(rescue.job))) return;
         const rescueSeed = rescue?.seed ?? null;
         this.run.startRun(def, rescueSeed ?? undefined);
         // Setting out on a board rescue we hold the live claim on: the server
@@ -5192,11 +5204,43 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * The reward item of a carried rescue is gone (another rescuer finished
+     * the shared SOS first): Continue or Leave, one line. Leave starts
+     * nothing and keeps the claim. Continue rewrites the accepted mission to
+     * the job as it stands now (rescue points only), so the Accepted tab
+     * drops the item and the next entry does not ask again. A box closed
+     * without an answer (a scene teardown) is Leave: no run nobody chose.
+     */
+    private async continueWithoutRescueReward(job: RescueJob): Promise<boolean> {
+        const result = await this.sayStory([
+            {
+                text: this.storyText('story.hub.rescue.reward-gone.line'),
+                choice: {
+                    id: 'rescue-reward-gone',
+                    options: [
+                        { key: 'continue', label: this.storyText('story.hub.rescue.reward-gone.continue') },
+                        { key: 'leave', label: this.storyText('story.hub.rescue.reward-gone.leave') },
+                    ],
+                },
+            },
+        ]);
+        if (result['rescue-reward-gone'] !== 'continue') return false;
+        await this.save.refreshAcceptedMission(rescueJobToMission(job));
+        return true;
+    }
+
+    /**
      * Seed of my claimed rescue job in this dungeon, if I carry its mission,
      * and the job to signal set-out for (`startJobId`): only a board job
      * whose live claim is mine and has not started yet.
+     *
+     * `rewardGone` says the carried mission still promises a reward item
+     * the job just read has already paid out (`rewardClaimed`, a shared SOS
+     * another rescuer finished), and `job` is that read, for the mission's
+     * rewrite. A code rescue has no server, so it never has a job and its
+     * reward is never gone.
      */
-    private async claimedRescueSeed(dungeonId: string): Promise<{ seed: number; startJobId: number | null } | null> {
+    private async claimedRescueSeed(dungeonId: string): Promise<ClaimedRescueSeed | null> {
         const missions = await this.save.getMissions();
         // A CODE rescue (doc 16 tier 3) carries its own seed in the mission
         // id, so this resolves with no network at all — which is the whole
@@ -5206,14 +5250,18 @@ export class HubWorldScene extends DistrictScene {
             const code = rescueCodeFrom(mission.id);
             if (!code) continue;
             const reading = this.rescueCodes.read(code);
-            if (reading.ok && reading.dungeon.id === dungeonId) return { seed: reading.seed, startJobId: null };
+            if (reading.ok && reading.dungeon.id === dungeonId) {
+                return { seed: reading.seed, startJobId: null, rewardGone: false, job: null };
+            }
         }
-        const carried = new Set(missions
-            .filter(m =>
-                m.status === 'accepted' &&
-                (m.missionJson as unknown as Mission).dungeonId === dungeonId)
-            .map(m => rescueJobIdFrom(m.id))
-            .filter((id): id is number => id !== null));
+        const carriedMissions = new Map<number, Mission>();
+        for (const m of missions) {
+            const mission = m.missionJson as unknown as Mission;
+            if (m.status !== 'accepted' || mission.dungeonId !== dungeonId) continue;
+            const id = rescueJobIdFrom(m.id);
+            if (id !== null) carriedMissions.set(id, mission);
+        }
+        const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
         const mine = await this.rescue.listMine();
         // A claim past its 6 hours drops out of `mine` (api-time clears the
@@ -5226,7 +5274,8 @@ export class HubWorldScene extends DistrictScene {
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        return { seed: seed | 0, startJobId };
+        const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
+        return { seed: seed | 0, startJobId, rewardGone, job };
     }
 
     /**

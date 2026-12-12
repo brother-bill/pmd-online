@@ -2223,6 +2223,13 @@
                     "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
                     "money": "The {{money}} Poké it found is in your wallet."
                 }
+            },
+            "rescue": {
+                "reward-gone": {
+                    "line": "Another rescuer already finished this rescue; you will earn rescue points only. Continue or leave?",
+                    "continue": "Continue",
+                    "leave": "Leave"
+                }
             }
         },
         "act1": {
