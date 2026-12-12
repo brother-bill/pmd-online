@@ -449,25 +449,25 @@ like every other item, so they cannot be dropped in silence.
 
 **The plan EX-8 designs and builds:**
 
-- **An egg is an item that hatches after one game day.** The game's day is
+- #6449 **An egg is an item that hatches after one game day.** The game's day is
   the real day, so an egg hatches once a full real day has passed since it
   arrived, timed by the server clock (`ServerClock`), never the device
   clock, so changing the device's date cannot hatch it. EX-8 settles the
   exact boundary: 24 hours, or the first daily roll at least that far off.
-- **Where an egg waits.** At home or in storage, never in the bag, so a
+- #6449 **Where an egg waits.** At home or in storage, never in the bag, so a
   faint cannot lose it.
-- **Where eggs come from.** EoS gives them as job rewards. EX-8 proposes the
+- #6449 **Where eggs come from.** EoS gives them as job rewards. EX-8 proposes the
   sources: a 5★+ notice's "???" reward, as the Dusts (§5), is the first
   candidate.
-- **What hatches.** One of the 15 baby Pokémon EoS hatches. It joins the
+- #6449 **What hatches.** One of the 15 baby Pokémon EoS hatches. It joins the
   roster at the starting level, knowing one egg move. Egg moves exist
   already, at the Guild Grounds' move relearner (`eggMovesFor`,
   `BALANCE.eggMovesEnabled`), so the hatch only picks one.
-- **The egg item.** In EoS a baby sometimes hatches holding its egg item,
+- #6449 **The egg item.** In EoS a baby sometimes hatches holding its egg item,
   and the item helps only that exact Pokémon, not its species (§2.4). So the
   item records the roster entry it belongs to, and the bag hook (EX-1)
   checks the entry, not the species.
-- **What it touches.** A new save collection or a schema bump for the egg
+- #6449 **What it touches.** A new save collection or a schema bump for the egg
   and its hatch time (`database.schema.ts`), the hatch dialog and its i18n
   keys, and the sources' rewards. The design goes to the owner before
   content lands, like this one.
@@ -477,17 +477,17 @@ like every other item, so they cannot be dropped in silence.
 Nothing here blocks EX-1 to EX-3. Each is settled before its own item is
 built.
 
-- **Evolve Charm** (Eevee line, 2★). The wiki says it raises Exp. Points and
+- none (settled in the item's own build ticket, EX-6 to EX-8) **Evolve Charm** (Eevee line, 2★). The wiki says it raises Exp. Points and
   gives no number. Serebii says Def +3 and Sp. Def +3, which is what every
   other 2★ species item does. The table keeps the wiki's `xpScale` until the
   owner pastes Bulbapedia's row. If none comes, EX-6 takes Serebii's, since
   it fits the pattern.
-- **Marine Cache** (Phione). The wiki gives it as an any-five swap, and Q5
+- none (settled in the item's own build ticket, EX-6 to EX-8) **Marine Cache** (Phione). The wiki gives it as an any-five swap, and Q5
   keeps that. Serebii lists it as "held by hatched Phione", which would make
   it an egg item. EX-8 revisits it once eggs exist. Serebii also lists the
   Tidal Cape (Manaphy) as "location currently unknown".
-- **Kindle Scarf** (Charmeleon line). No ROM id in the source. It is keyed
+- none (settled in the item's own build ticket, EX-6 to EX-8) **Kindle Scarf** (Charmeleon line). No ROM id in the source. It is keyed
   by name, as every row is. Serebii confirms the item, its recipe and its
   stars.
-- **Names.** Serebii calls Value Ruff "Playful Ruff". The table keeps the
+- none (settled in the item's own build ticket, EX-6 to EX-8) **Names.** Serebii calls Value Ruff "Playful Ruff". The table keeps the
   wiki's names, which come with ROM ids.

@@ -284,18 +284,18 @@ describe('ChatWidgetComponent — the handles (#6128 items 1 and 2)', () => {
         expect(ui.resize()!.classList).toContain('lib-game-drag-handle--resize');
     });
 
-    it('keeps them out of the tab order at rest, and in it composing or in HUD focus mode', async () => {
+    it('makes them tab stops in every state: resting, composing and HUD focus mode (owner 2026-12-09)', async () => {
         const ui = await setup();
-        expect(ui.move()!.getAttribute('tabindex')).toBe('-1');
-        expect(ui.resize()!.getAttribute('tabindex')).toBe('-1');
+        expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
+        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
         ui.store.setHudFocusActive(true);
         await ui.detect();
         expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
-        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
         ui.store.setHudFocusActive(false);
         ui.open();
         await ui.detect();
         expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
+        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
     });
 
     it('makes the whole panel the HUD log group, landing on the log', async () => {
