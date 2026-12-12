@@ -21,10 +21,11 @@ import type { EntityAction } from './entity-types';
  * - Extra Striker and Quick Striker give a second REGULAR attack ("two
  *   regular attacks in one turn"). They never repeat a move, so a Quick
  *   Striker's Double Kick is two hits for 1 PP, not four.
- * - Chlorophyll / Swift Swim stand for EoS's doubled speed in their weather:
- *   two actions, each paid. A move's repeat costs its PP again (Double Kick
- *   in the rain: four hits for 2 PP), and a move the first cast emptied is
- *   not repeated at all.
+ * - Chlorophyll / Swift Swim repeat the attack in their weather, and the
+ *   repeat is part of the same use: one PP for both (Discord 2026-12-09,
+ *   owner 2026-12-10: Double Kick in the rain is four hits for 1 PP). A cast
+ *   that spent the move's last point still repeats; a cast turned away for
+ *   no PP does not.
  *
  * Driven through the engine's own attack path (`executeLinkedChain`, then
  * `executeExtraSwing`, as the attack branch calls them) on an empty floor,
@@ -87,9 +88,8 @@ function harness(setup: Setup = {}) {
     const internals = engine as never as {
         ppTracker: PPTracker;
         running: boolean;
-        executeLinkedChain(action: EntityAction): Promise<void>;
-        executeExtraSwing(action: EntityAction): Promise<void>;
-        payWeatherRepeatPp(action: EntityAction): void;
+        executeLinkedChain(action: EntityAction): Promise<boolean>;
+        executeExtraSwing(action: EntityAction, cast?: boolean): Promise<void>;
     };
     internals.ppTracker.initEntity(adapter.id, MOVES);
     internals.running = true;
@@ -106,10 +106,9 @@ function harness(setup: Setup = {}) {
         },
         /** One attack turn, as the engine's attack branch runs it. */
         async attack(action: EntityAction): Promise<void> {
-            await internals.executeLinkedChain(action);
-            await internals.executeExtraSwing(action);
+            const cast = await internals.executeLinkedChain(action);
+            await internals.executeExtraSwing(action, cast);
         },
-        payWeatherRepeatPp: (action: EntityAction) => internals.payWeatherRepeatPp(action),
         logged: (key: string) => store.addMessage.mock.calls.some(call => call[0] === key),
     };
 }
@@ -141,25 +140,43 @@ describe('Extra / Quick Striker: a second regular attack, never a second cast (#
     });
 });
 
-describe('Chlorophyll / Swift Swim: a second cast, paid (#5821)', () => {
-    it('repeats a move in its weather and charges the repeat its PP', async () => {
+describe('Chlorophyll / Swift Swim: the repeat is the same use, one PP (Discord 2026-12-09)', () => {
+    it('repeats a move in its weather for the one PP the cast spent', async () => {
         const h = harness({ ability: 'Swift Swim', weather: 'rain' });
         const before = h.ppOf('Double Kick');
         await h.attack(DOUBLE_KICK);
         expect(h.adapter.swings).toEqual(['Double Kick', 'Double Kick']);
-        expect(h.ppOf('Double Kick')).toBe(before - 2);
+        expect(h.ppOf('Double Kick')).toBe(before - 1);
         expect(h.logged('dungeon.log.ability.strike-again')).toBe(true);
     });
 
-    it('does not repeat a move the first cast emptied, and says nothing about PP', async () => {
+    it('Chlorophyll in the sun spends one PP for both strikes too', async () => {
+        const h = harness({ ability: 'Chlorophyll', weather: 'sunny' });
+        h.setPp('Double Kick', 5);
+        await h.attack(DOUBLE_KICK);
+        expect(h.adapter.swings).toEqual(['Double Kick', 'Double Kick']);
+        expect(h.ppOf('Double Kick')).toBe(4);
+    });
+
+    it('still repeats a cast that spent the last PP, without a no-PP line or Struggle', async () => {
         const h = harness({ ability: 'Chlorophyll', weather: 'sunny' });
         h.setPp('Double Kick', 1);
+        h.setPp('Thunder Shock', 0);
         await h.attack(DOUBLE_KICK);
-        expect(h.adapter.swings).toEqual(['Double Kick']);
+        expect(h.adapter.swings).toEqual(['Double Kick', 'Double Kick']);
         expect(h.ppOf('Double Kick')).toBe(0);
-        expect(h.logged('dungeon.log.ability.strike-again')).toBe(false);
+        expect(h.logged('dungeon.log.ability.strike-again')).toBe(true);
         expect(h.logged('dungeon.log.move.no-pp')).toBe(false);
         expect(h.logged('dungeon.log.move.struggle')).toBe(false);
+    });
+
+    it('does not repeat a cast turned away for no PP', async () => {
+        const h = harness({ ability: 'Swift Swim', weather: 'rain' });
+        h.setPp('Double Kick', 0);
+        await h.attack(DOUBLE_KICK);
+        expect(h.logged('dungeon.log.move.no-pp')).toBe(true);
+        expect(h.logged('dungeon.log.ability.strike-again')).toBe(false);
+        expect(h.ppOf('Double Kick')).toBe(0);
     });
 
     it('still repeats the regular attack, which costs nothing', async () => {
@@ -178,31 +195,5 @@ describe('Chlorophyll / Swift Swim: a second cast, paid (#5821)', () => {
         const h = harness({ ability: 'Swift Swim', weather: 'rain', iqSkills: ['Quick Striker'] });
         await h.attack(REGULAR);
         expect(h.adapter.swings).toEqual(['', '']);
-    });
-});
-
-describe('payWeatherRepeatPp: the repeat paid at decision time on a host-combat floor (#5821)', () => {
-    it('pays one more PP when the cast left some and the weather holds', () => {
-        const h = harness({ ability: 'Swift Swim', weather: 'rain' });
-        h.setPp('Double Kick', 5);
-        h.payWeatherRepeatPp(DOUBLE_KICK);
-        expect(h.ppOf('Double Kick')).toBe(4);
-    });
-
-    it('pays nothing for an empty move, out of the weather, or for the regular attack', () => {
-        const empty = harness({ ability: 'Swift Swim', weather: 'rain' });
-        empty.setPp('Double Kick', 0);
-        empty.payWeatherRepeatPp(DOUBLE_KICK);
-        expect(empty.ppOf('Double Kick')).toBe(0);
-
-        const dry = harness({ ability: 'Swift Swim', weather: null });
-        dry.setPp('Double Kick', 5);
-        dry.payWeatherRepeatPp(DOUBLE_KICK);
-        expect(dry.ppOf('Double Kick')).toBe(5);
-
-        const regular = harness({ ability: 'Swift Swim', weather: 'rain' });
-        const before = regular.ppOf('Thunder Shock');
-        regular.payWeatherRepeatPp(REGULAR);
-        expect(regular.ppOf('Thunder Shock')).toBe(before);
     });
 });

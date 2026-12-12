@@ -17,7 +17,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { traversalOf } from './terrain-traversal';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, passesWallCorner } from './range-resolver';
 import {
     iqEfficiencyExpert,
     iqExpGoGetter,
@@ -85,6 +85,7 @@ import {
 } from './ally-move-scoring';
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
 import { activeAbilities, activeAbility } from './ability-engine';
+import { explosionFizzles } from './explosion-blast';
 
 /**
  * PMD-faithful enemy AI.
@@ -456,7 +457,7 @@ function teamSupportShare(
         const move = getPMDMove(moveName);
         reach = move.range === 'self' || move.target === 'self'
             ? [user]
-            : RangeResolver.findTargetsInRange(user, moveName, context);
+            : RangeResolver.findAiTargetsInRange(user, moveName, context);
     } catch {
         return 0;
     }
@@ -1232,7 +1233,7 @@ export class EnemyAI {
                     if (dx !== 0 && dy !== 0) {
                         let moveCutsCorners = false;
                         try {
-                            moveCutsCorners = getPMDMove(bestMove).cutsCorners;
+                            moveCutsCorners = passesWallCorner(getPMDMove(bestMove), 'ai');
                         } catch {
                             /* default false */
                         }
@@ -1368,7 +1369,7 @@ export class EnemyAI {
         if (context.canEntityUseMove?.(entity.id, HAZE_MOVE) === false) return null;
         let reach: DungeonEntity[];
         try {
-            reach = RangeResolver.findTargetsInRange(entity, HAZE_MOVE, context);
+            reach = RangeResolver.findAiTargetsInRange(entity, HAZE_MOVE, context);
         } catch {
             return null;
         }
@@ -1433,7 +1434,7 @@ export class EnemyAI {
         return entity.moves.some(moveName => {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
             try {
-                return getPMDMove(moveName).cutsCorners;
+                return passesWallCorner(getPMDMove(moveName), 'ai');
             } catch {
                 return false;
             }
@@ -2160,7 +2161,7 @@ export class EnemyAI {
         const entityIsHostile = isEnemy(entity);
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const hitsOwnSide = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+        const hitsOwnSide = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
             t => t.stats.hp > 0 && (
                 isNeutralToAi(t) ||
                 (move.target === 'all' && move.category !== 'Status' &&
@@ -2194,7 +2195,7 @@ export class EnemyAI {
         const gen = pmdGenerations.get(9);
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = origDir;
         let foes = 0;
         let allies = 0;
@@ -2459,10 +2460,12 @@ export class EnemyAI {
             // No friendly fire from the AI: a room-wide move that would also
             // wash over its own side is simply not an option this turn.
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+            // Nor is an explosion that Damp or rain would stop.
+            if (explosionFizzles(entity, moveName, context)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
-            const targets = RangeResolver.findTargetsInRange(entity, moveName, context);
+            const targets = RangeResolver.findAiTargetsInRange(entity, moveName, context);
             entity.direction = origDir;
 
             if (targets.some(t => t.id === player.id)) {
@@ -2561,7 +2564,7 @@ export class EnemyAI {
 
             const origDir = entity.direction;
             entity.direction = faceDir;
-            const hits = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+            const hits = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
                 t => t.id === player.id,
             );
             entity.direction = origDir;
@@ -2619,7 +2622,7 @@ export class EnemyAI {
         // `all` on the floor is the floor itself (weather, terrain): no
         // bodies to score, and its own guards above already ran.
         return move.range === 'floor' && move.target !== 'all'
-            ? RangeResolver.findTargetsInRange(entity, moveName, context)
+            ? RangeResolver.findAiTargetsInRange(entity, moveName, context)
             : targets;
     }
 
@@ -2710,14 +2713,19 @@ export class EnemyAI {
             return worth.length > 0 ? { type: 'attack', direction, moveName } : null;
         }
         if (moveDamageRule(move.id) === 'ohko' && strikeMoveAccuracy(move, entity, target) === null) return null;
+        // An explosion that Damp or rain would stop is a wasted turn, and one
+        // that reaches nobody is never cast: `eosReaches` asks the blast's
+        // own square (doc 83 §3.16).
+        if (explosionFizzles(entity, moveName, context)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
 
     /**
      * Does `moveName`, thrown in `direction`, catch `target`? The range is
-     * RangeResolver's, and beside the target on a diagonal a move that does
-     * not cut corners is stopped by a wall corner, as the melee rung's
+     * RangeResolver's AI view (`findAiTargetsInRange`), and beside the
+     * target on a diagonal a move the AI does not count as cutting corners
+     * (`passesWallCorner`) is stopped by a wall corner, as the melee rung's
      * corner rule has it.
      */
     private static eosReaches(
@@ -2729,12 +2737,12 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (isAdjacent(entity.position, target.position) && !move.cutsCorners && !this.diagonalClear(entity, target, isWalkable)) {
+        if (isAdjacent(entity.position, target.position) && !passesWallCorner(move, 'ai') && !this.diagonalClear(entity, target, isWalkable)) {
             return false;
         }
         const facing = entity.direction;
         entity.direction = direction;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = facing;
         return caught.some(t => t.id === target.id);
     }
@@ -2802,6 +2810,8 @@ export class EnemyAI {
             if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
+            // An explosion that Damp or rain would stop does nothing at all.
+            if (context && explosionFizzles(entity, moveName, context)) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3040,7 +3050,7 @@ export class EnemyAI {
         if (move.range === 'floor' && move.target === 'all') return foes;
         const origDir = entity.direction;
         entity.direction = faceDir;
-        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        const caught = RangeResolver.findAiTargetsInRange(entity, moveName, context);
         entity.direction = origDir;
         return caught.filter(t => t.stats.hp > 0 && areHostile(entity, t));
     }
@@ -3278,7 +3288,7 @@ export class EnemyAI {
         const original = entity.direction;
         entity.direction = direction;
         try {
-            return RangeResolver.findTargetsInRange(entity, moveName, context);
+            return RangeResolver.findAiTargetsInRange(entity, moveName, context);
         } catch {
             return [];
         } finally {
@@ -3318,7 +3328,10 @@ export class EnemyAI {
             }
             if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
             if (moveDamageRule(move.id) === 'ohko') continue;
-            if (cornerBlocked && !move.cutsCorners) continue;
+            // A partner never picks a self-KO move (doc 83 §4.5), its
+            // finisher included.
+            if (isSelfKoMove(moveName)) continue;
+            if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
             if (sureDamage(entity, foe, moveName, context) >= foe.stats.hp) {

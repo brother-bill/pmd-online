@@ -115,6 +115,7 @@ export {
     repointPartyCarry,
     statsAfterRebuild,
     switchDungeonLeader,
+    townEntryForme,
 } from './leader-switch';
 export type {
     BoardCarry,

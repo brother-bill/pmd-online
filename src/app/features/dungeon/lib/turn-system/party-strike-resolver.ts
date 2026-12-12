@@ -328,11 +328,10 @@ function castChain(
  * #5821), in the same order and with the same single gated draw.
  *
  * Extra/Quick Striker repeat the regular attack only, as in Explorers of
- * Sky. Chlorophyll / Swift Swim repeat a move as a second, paid cast: its
- * owner paid that PP at decision time after the sheet left
- * (`payWeatherRepeatPp`), so the sheet's PP is what the first cast left, and
- * the move is repeated only when that is more than nothing. A sheet with no
- * PP for the move (an older build's) gets no repeat, never a free one.
+ * Sky. Chlorophyll / Swift Swim repeat the cast as part of the same use, so
+ * the owner pays one PP for both strikes (Discord 2026-12-09, owner
+ * 2026-12-10) and the host repeats whatever the sheet's PP says: the owner
+ * already turned away a cast it had no PP for before the strike was sent.
  */
 function extraSwing(
     mirror: RemotePeerEntity,
@@ -351,7 +350,6 @@ function extraSwing(
         }
     }
     if (!abilityDoubleStrikes(mirror, context.getWeather?.())) return;
-    if (moveName && !((mirror.movePp[moveName]?.current ?? 0) > 0)) return;
     context.addMessage('dungeon.log.ability.strike-again', {
         name: who(mirror),
         ability: abilityNamed(mirror, 'weatherDoubleStrike'),

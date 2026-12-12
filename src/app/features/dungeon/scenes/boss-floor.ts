@@ -31,7 +31,7 @@ import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossAlwaysShiny } from '../lib/boss/boss-variant';
+import { bossAlwaysShiny, storyBossShiny } from '../lib/boss/boss-variant';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -69,7 +69,6 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
-import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf } from './cutscene-assets';
@@ -853,17 +852,18 @@ export class BossFloor {
             if (carry && !carried && !changing) continue;
 
             // Pit trials guard SHINY legendaries (guaranteed prize); story
-            // bosses roll BALANCE.shinyBossChance from the run seed — a pure
-            // hash, not the shared rng stream, so every party member sees
-            // the same coat no matter when their boss floor builds.
+            // bosses roll BALANCE.shinyBossChance from the run seed under
+            // this visit's contents salt — a pure hash, not the shared rng
+            // stream, so every party member (who all hold the starter's
+            // salt) sees the same coat no matter when their boss floor
+            // builds, while a shared expedition code cannot promise one
+            // (`floor-contents.ts`, owner 2026-12-10).
             // `bossAlwaysShiny` is also what the Set Out gate states.
             const bossShiny =
                 // The weekly raid legendary IS the shiny — never a roll.
                 bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
                 (this.host.run.isActive() &&
-                    (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
-                        0x1000000 <
-                        BALANCE.shinyBossChance);
+                    storyBossShiny(this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i));
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;

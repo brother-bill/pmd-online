@@ -95,6 +95,17 @@ export function sameSaveIgnoringPlaytime(a: PmdSaveBlob, b: PmdSaveBlob): boolea
 }
 
 /**
+ * `saveContentHash` with play time taken out (`withoutPlaytime`): the save's
+ * progress, which is what an early checkpoint is spent on
+ * (`SyncService.progressUnsent`). Play time is written every minute of play
+ * (`BALANCE.playtime.flushIntervalMs`), so with it in, every save would read
+ * as changed.
+ */
+export function progressHash(blob: PmdSaveBlob): string | null {
+    return saveContentHash(withoutPlaytime(blob));
+}
+
+/**
  * A short digest of `saveContentJson`, for the local "what did we last sync"
  * stamp (`last-synced.ts`).
  *

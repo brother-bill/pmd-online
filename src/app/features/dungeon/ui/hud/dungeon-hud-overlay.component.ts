@@ -251,6 +251,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-quick-items
                         class="bar-cell"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
+                        (useStack)="onStripStack($event.cell, $event.bagIndex)"
                         (choose)="onChooseQuickSlot($event.slot)"
                         (openBag)="leaveFocusAfterAction(); groundMenu()?.openFromHud('items')"
                         (openMenu)="leaveFocusAfterAction(); groundMenu()?.openFromHud('main')" />
@@ -1040,6 +1041,21 @@ export class DungeonHudOverlayComponent {
     }
 
     /**
+     * A stack on one of the strip's later pages, the rest of the bag (owner
+     * playtest 2026-12-10), was pressed by click, tap, or Enter / Space / A
+     * on it: the same as a filled quick slot. Backing out hands focus back to
+     * that cell of the page on show (or the nearest one there, if the stack
+     * ran out) when it held it in HUD focus mode.
+     */
+    protected onStripStack(cell: number, bagIndex: number): void {
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturnTo('items', () => this.quickItems()?.cellNear(cell) ?? null)
+            : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.activateQuickSlot(bagIndex, { returnFocus });
+    }
+
+    /**
      * An EMPTY quick slot was pressed (#6105), the same ways: the ground
      * menu opens the bag to choose that slot's item. Choosing one, or
      * backing out, hands focus back to the slot when it held it, as above.
@@ -1063,9 +1079,16 @@ export class DungeonHudOverlayComponent {
             .subscribe(slot => this.quickItems()?.press(slot));
     }
 
-    /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
+    /**
+     * Focus back on quick slot `slot` (0-based), in focus mode, as it was.
+     * Its key presses it whichever page of the strip is on show, so when
+     * that page does not draw the slot, focus goes back to the strip cell
+     * that held it.
+     */
     private slotReturn(slot: number): () => void {
-        return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
+        const active = this.host.ownerDocument.activeElement;
+        const held = active instanceof HTMLElement && active.closest('[data-hud-group="items"]') ? active : null;
+        return this.focusReturnTo('items', () => this.quickItems()?.quickSlotButton(slot) ?? (held?.isConnected ? held : null));
     }
 
     /**
@@ -1088,11 +1111,17 @@ export class DungeonHudOverlayComponent {
      * still shown. Looked up when it runs: the row may have been redrawn.
      */
     private focusReturn(group: HudFocusGroup, match: (button: HTMLElement) => boolean): () => void {
+        return this.focusReturnTo(group, () =>
+            Array.from(this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`)).find(match) ?? null,
+        );
+    }
+
+    /** `focusReturn` with the button picked by `pick` when it runs. */
+    private focusReturnTo(group: HudFocusGroup, pick: () => HTMLElement | null): () => void {
         const before = this.returnFocus;
         return () => {
             if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
-            const buttons = this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`);
-            const target = Array.from(buttons).find(match);
+            const target = pick();
             if (!target || target.closest('.folded')) return;
             this.returnFocus = before;
             this.store.setHudFocusActive(true);

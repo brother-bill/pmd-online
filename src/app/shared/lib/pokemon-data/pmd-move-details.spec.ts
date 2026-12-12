@@ -1,10 +1,14 @@
 import { describeMove, getPMDMove, moveDetails, pmdGenerations } from './index';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
+import { moveRangeShortKey } from './move-range-tiles';
+import { logText } from '../../../../testing/log-text';
 
 /**
  * `describeMove` as it stood before `moveDetails` existed, copied verbatim:
- * the reference its rebuilt line is held byte-identical to.
+ * the reference its rebuilt line is held byte-identical to, but for the
+ * range, which printed the raw slug ("range: front-10") until the card's
+ * own words replaced it (`rangeNow`).
  */
 function describeMoveBefore(moveName: string, genNum = 9): string {
     const m = getPMDMove(moveName, genNum);
@@ -59,20 +63,43 @@ describe('moveDetails', () => {
     });
 });
 
+/** The old line's range part as it reads now: the card's word, through en.json. */
+function rangeNow(moveName: string): [before: string, now: string] {
+    const range = getPMDMove(moveName).range;
+    return [
+        ` · range: ${range}`,
+        ` · ${logText('story.moveDetails.rangeLine', { range: logText(moveRangeShortKey(range)) })}`,
+    ];
+}
+
 describe('describeMove, rebuilt on moveDetails', () => {
-    it('is byte-identical for every gen 9 move and the unknown-move fallback', () => {
+    it('is byte-identical for every gen 9 move and the unknown-move fallback, but for the range words', () => {
         const names = [...[...pmdGenerations.get(9).moves].map(m => m.name), 'Cut', 'Not A Move'];
         expect(names.length).toBeGreaterThan(600);
-        expect(names.filter(name => describeMove(name) !== describeMoveBefore(name))).toEqual([]);
+        const differs = names.filter(name => {
+            const [before, now] = rangeNow(name);
+            return describeMove(name, logText) !== describeMoveBefore(name).replace(before, now);
+        });
+        expect(differs).toEqual([]);
     });
 
-    it('still reads as one English line', () => {
-        expect(describeMove('Sleep Powder')).toBe(
-            'Grass · Status · range: around-1 — Puts every foe next to the user to sleep.',
+    it('reads as one line, its range in the move card’s words with the tile count', () => {
+        expect(describeMove('Sleep Powder', logText)).toBe(
+            'Grass · Status · Range: Around user — Puts every foe next to the user to sleep.',
         );
-        expect(describeMove('Flamethrower')).toMatch(
-            /^Fire · Special · 90 power · 100% accuracy · range: front-10 — Hits a target from range/,
+        expect(describeMove('Flamethrower', logText)).toMatch(
+            /^Fire · Special · 90 power · 100% accuracy · Range: Line 10 tiles — Hits a target from range/,
         );
-        expect(describeMove('Not A Move')).toBe('Normal · Physical · 40 power · 100% accuracy · range: front-1');
+        expect(describeMove('Not A Move', logText)).toBe('Normal · Physical · 40 power · 100% accuracy · Range: Front');
+    });
+
+    it('never prints a range slug, in any language the caller translates to', () => {
+        const keys: string[] = [];
+        const t = (key: string, params?: Record<string, string>) => {
+            keys.push(key);
+            return params?.['range'] ? `<${params['range']}>` : `[${key}]`;
+        };
+        expect(describeMove('Surf', t)).toContain(' · <[dungeon.hud.moves.range.room]> — ');
+        expect(keys).toEqual(['dungeon.hud.moves.range.room', 'story.moveDetails.rangeLine']);
     });
 });

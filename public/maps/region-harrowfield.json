@@ -499,6 +499,18 @@
           "point": true,
           "rotation": 0,
           "visible": true
+        },
+        {
+          "id": 46,
+          "name": "spring",
+          "type": "",
+          "x": 330,
+          "y": 320,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
         }
       ]
     },
@@ -521,6 +533,6 @@
       ]
     }
   ],
-  "nextobjectid": 46,
+  "nextobjectid": 47,
   "nextlayerid": 5
 }

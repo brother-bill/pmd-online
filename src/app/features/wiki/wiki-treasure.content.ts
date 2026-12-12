@@ -468,7 +468,7 @@ export const EVOLUTION_SECTION: WikiSection = {
     id: EVOLUTION_SECTION_ID, title: 'Evolution & evolution items',
     summary: 'How a Pokémon evolves at the Luminous Spring, what each evolution needs, and where to find evolution items and the Luminous Ribbon.',
     inShort: [
-        'Pokémon evolve only at the Luminous Spring in town. Bring what the evolution needs in your bag.',
+        'Pokémon evolve only at a Luminous Spring: the one in town, or for a regional form the one in its own region. Bring what the evolution needs in your bag.',
         SYLVEON && VAPOREON
             ? `Moves never matter for Eevee: ${takes(VAPOREON.condition)} gives Vaporeon, and ${takes(SYLVEON.condition)} gives Sylveon.`
             : 'Moves never matter for Eevee: each of its evolutions takes an item, an IQ or a Luminous Ribbon.',
@@ -476,6 +476,8 @@ export const EVOLUTION_SECTION: WikiSection = {
     sources: [
         'src/app/features/dungeon/lib/progression/evolution.ts',
         'src/app/features/dungeon/lib/progression/pmd-evolution.generated.ts',
+        'src/app/features/dungeon/lib/progression/regional-evolution.ts',
+        'src/app/features/town/scenes/region/region-maps.ts',
         'src/app/features/town/ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component.ts',
         'src/app/shared/config/evolution-band.config.ts',
         'src/app/shared/config/shops/evolution-stall.config.ts',
@@ -488,6 +490,7 @@ export const EVOLUTION_SECTION: WikiSection = {
             'Every Pokémon’s own evolution is in the Pokédex under Where Pokémon live: on its row, and on its card when you search for it.',
             'An item the evolution needs must be in your bag, not in Kangaskhan’s storage. The Spring uses it up.',
             'Evolving keeps your moves, experience and party slot, and a shiny stays shiny.',
+            'Three regions keep a Luminous Spring of their own, where a Pokémon can take a regional form instead of the usual one: Alolan forms at Saltlight, Hisuian forms at Skyreach Steps and Galarian forms at Harrowfield. Each takes what the usual form takes, and you choose which form there. See Regional forms under Where Pokémon live.',
         ], table: EVOLUTION_KIND_TABLE,
         more: { paragraphs: [
             `Only ${MOVE_EVOLUTIONS.length} evolutions need a move: ${listAnd(MOVE_EVOLUTIONS.map(evo => `${evo.from} (${evo.move}${evo.level ? `, from level ${evo.level}` : ''})`))}. No other evolution looks at moves.`,
