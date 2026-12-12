@@ -27,6 +27,9 @@ import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { placementFor } from '../../../../shared/config/regions/regions.config';
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../campaign';
+import { storyCampaigns } from '../campaign-registry';
+import type { StoryLine } from '../story-lines';
+import { MAIN_STORY_LINE_ID, playableStoryLines } from '../story-lines';
 import { ACT1_CAMPAIGN } from './act1.campaign';
 import { ACT2_CAMPAIGN } from './act2.campaign';
 import { ACT3_CAMPAIGN } from './act3.campaign';
@@ -41,6 +44,8 @@ export interface CampaignRouteStop {
 }
 
 export interface CampaignRouteAct {
+    /** The story line the act belongs to (`StoryCampaign.line`). */
+    readonly lineId: string;
     readonly act: number;
     readonly campaignId: string;
     /** `story.campaign.<id>.name` ("The Toll"). */
@@ -135,6 +140,8 @@ export function routeForCampaign(
 ): CampaignRouteAct {
     const required = new Set(requiredGroups.flat());
     return {
+        // Every act routed in the game is tagged; an untagged fixture reads as the main line's.
+        lineId: campaign.line?.id ?? MAIN_STORY_LINE_ID,
         act,
         campaignId: campaign.id,
         nameKey: campaign.nameKey,
@@ -155,7 +162,7 @@ function act1Route(): CampaignRouteAct {
 }
 
 /** An act with movements: their dungeons in order; required from the gate when declared. */
-function movementRoute(act: number, campaign: StoryCampaign): CampaignRouteAct {
+export function movementRoute(act: number, campaign: StoryCampaign): CampaignRouteAct {
     const dungeonIds: string[] = [];
     for (const movement of campaign.movements ?? []) {
         for (const id of [...movement.requiredDungeons, ...movement.optionalDungeons]) {
@@ -176,6 +183,32 @@ export const CAMPAIGN_ROUTE: readonly CampaignRouteAct[] = [
     movementRoute(2, ACT2_CAMPAIGN),
     movementRoute(3, ACT3_CAMPAIGN),
 ];
+
+/** A story line and its acts' routes, in act order. */
+export interface StoryLineRoute {
+    readonly line: StoryLine;
+    readonly acts: readonly CampaignRouteAct[];
+}
+
+/**
+ * Every playable story line (`playableStoryLines`) with its acts' routes:
+ * the contract the Set Out Story picker (#6365) reads.
+ *
+ * The main line's acts ARE `CAMPAIGN_ROUTE` (the same objects, so Act 1's
+ * hand-built route stays). Any other line's acts are `movementRoute` over
+ * every campaign registered on it, released or not (an unreleased act is
+ * `released: false`, which `routeActStates` reads as 'soon'), in act order.
+ */
+export function storyLineRoutes(opts: { preview: boolean }): readonly StoryLineRoute[] {
+    return playableStoryLines(opts).map(line => {
+        if (line.id === MAIN_STORY_LINE_ID) return { line, acts: CAMPAIGN_ROUTE };
+        const acts = storyCampaigns()
+            .flatMap(campaign => (campaign.line?.id === line.id ? [{ act: campaign.line.act, campaign }] : []))
+            .sort((a, b) => a.act - b.act)
+            .map(({ act, campaign }) => movementRoute(act, campaign));
+        return { line, acts };
+    });
+}
 
 /** The act whose route holds this dungeon (the first, should two ever share one), or undefined. */
 export function routeActOf(dungeonId: string): CampaignRouteAct | undefined {

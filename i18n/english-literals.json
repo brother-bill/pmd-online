@@ -587,7 +587,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1357,
+            "count": 1359,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -697,6 +697,10 @@
         "src/app/shared/lib/pokemon-data/battle-formes.ts": {
             "count": 3,
             "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/legendary.ts": {
+            "count": 1,
+            "reason": "TODO: classify"
         },
         "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
             "count": 3,

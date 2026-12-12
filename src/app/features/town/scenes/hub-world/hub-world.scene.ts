@@ -4414,7 +4414,12 @@ export class HubWorldScene extends DistrictScene {
                 // the whole bag the run was carrying (dec7, 2026-12-06).
                 const special = state.dungeonId === PIT_ID || state.dungeonId === RAID_ID;
                 if (spent || (!story && !special && !getDungeonById(state.dungeonId))) {
-                    await this.db.clearRunState(state.dungeonId);
+                    // Retired, never just cleared: the park holds the bag the
+                    // run carried in, and a bare clear threw it away
+                    // (Discord 2026-12-10, a reload mid-run that came home
+                    // to no Resume and a lighter bag).
+                    await this.retireParkedRun(state);
+                    if (!alive()) return;
                     continue;
                 }
                 if (state.status === 'awaiting-rescue') {
