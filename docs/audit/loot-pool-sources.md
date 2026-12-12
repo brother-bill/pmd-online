@@ -569,6 +569,23 @@ Decided in this plan (not owner calls): the separate treasure draw, the
 signature rule's top five and ratio of 2, the 4.5 provisional food floor,
 and leaving Monster House, buried and GUARANTEED EoS data out.
 
+## Open items
+
+Checked against the code on 2026-12-12. Steps 1 and 2 of §8 are on `main`:
+`BALANCE.floorLoot` and `floor-loot-pool.ts` (`2b6a504c4`), the pool key
+threaded through `processGenerationResult` and `rerollFloorItems`
+(`f675cae94`), and the signature table (`654f85e87`). Nothing draws from
+the new pools yet.
+
+- #6265 **Floors draw from the theme × band pools** (§8 steps 3 and 4).
+  `rollFloorItem` still reads the one `FLOOR_LOOT_POOL`. The switch draws
+  a Poké pile, then the treasure share, then `floorLootPool(key)`; moves
+  the sims, `treasure-rates.ts` and the wiki reader onto it; bumps
+  `GENERATOR_VERSION` to 16 with the floor-purity literals re-pinned; and
+  refuses a v15 rescue code by name.
+- #6263 done: **EoS signature items** (§8 step 2), filled by hand from
+  #6021's ROM summary into `eos-signature-loot.generated.ts`.
+
 ## Sources
 
 - [SkyTemple skytemple-files: mappa_bin protocol](https://github.com/SkyTemple/skytemple-files/blob/master/skytemple_files/dungeon_data/mappa_bin/protocol.py)
