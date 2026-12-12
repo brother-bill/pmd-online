@@ -70,3 +70,41 @@ export interface BoardJobLike {
 export function expiredBoardJobs<D extends BoardJobLike>(docs: readonly D[], today: string): D[] {
     return docs.filter(doc => doc.status !== 'claimed' && !isBoardClaimOpen(doc.boardDate, today));
 }
+
+/**
+ * How many game days a CLAIMED daily board job stays in the ledger. Its
+ * window closed a day after the posting, and a board id carries its date, so
+ * a claimed job can never be taken or paid again once the window is past:
+ * keeping it only fills the save. The ledger is capped at
+ * `SAVE_LIMITS.missionsMax` (256) docs, and a player who turned in a dozen
+ * jobs a day reached it, after which every cloud push was refused as "too
+ * large" and the save stayed on one device (2026-12-10). A week keeps the
+ * recent history the board and the log read.
+ */
+export const CLAIMED_BOARD_JOB_KEEP_DAYS = 7;
+
+/** The day key `days` before `dayKey`, or null for a malformed key. */
+function dayKeyBefore(dayKey: string, days: number): string | null {
+    let key: string | null = dayKey;
+    for (let step = 0; step < days && key !== null; step++) key = previousDayKey(key);
+    return key;
+}
+
+/**
+ * The claimed daily board jobs older than `keepDays` game days by `today`:
+ * history nothing reads any more (`CLAIMED_BOARD_JOB_KEEP_DAYS`). A claimed
+ * job that is not a board job (`boardDate` empty: a side quest or a rescue)
+ * is never one of them, since its id is not dated and the claim is what stops
+ * it being taken again. A clock we cannot read removes nothing.
+ */
+export function staleClaimedBoardJobs<D extends BoardJobLike>(
+    docs: readonly D[],
+    today: string,
+    keepDays: number = CLAIMED_BOARD_JOB_KEEP_DAYS,
+): D[] {
+    const oldest = dayKeyBefore(today, keepDays);
+    if (oldest === null) return [];
+    return docs.filter(
+        doc => doc.status === 'claimed' && doc.boardDate !== '' && doc.boardDate < oldest,
+    );
+}
