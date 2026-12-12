@@ -12794,8 +12794,9 @@ export class DungeonScene extends BaseScene {
         if (pendingNote) this.dungeonTurnStore.addMessage(pendingNote);
         const at = this.player?.currentGridPosition;
         if (at) emitColumn('rescue-arrival', { at });
-        // Asked only once the board took the rescue: a claim another team
-        // won, or a job withdrawn, is no finished request to go home on.
+        // Asked only once the rescue is recorded (confirmed, or kept while
+        // the confirmer asks on): a claim another team won, or a withdrawn
+        // job, is no finished request to go home on.
         if (offerLeave) this.requestLeave.queue('done');
     }
 
