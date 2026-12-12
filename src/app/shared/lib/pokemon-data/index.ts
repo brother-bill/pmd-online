@@ -54,6 +54,7 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
 // Species adapter
 export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
@@ -202,3 +203,7 @@ export {
     weatherSkipsCharge,
     type HiddenPlace,
 } from './move-rules/deferred';
+
+// Regional forms (Alolan Raichu): which region a forme is named for, or null
+export type { FormRegion, RegionalFormFields, RegionalFormOf } from './regional-form';
+export { FORM_REGIONS, regionalFormOf, regionalFormOfSpecies } from './regional-form';

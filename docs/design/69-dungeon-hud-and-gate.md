@@ -12,6 +12,13 @@ are in §13. File:line references were read on 2026-11-03 at pmd-online
 **Status 2026-11-03: §13 answered; Phase 0 (F1-F6) and R1 built the same
 day** (marked in §11, deviations noted there).
 
+**2026-12-12: the gate's approved concept** (owner, #6365) is written into
+§4 [K]–[Q] and §6.2's gate keys: no armed state, Enter! on the cursor's
+place, a phone's pinned back bar, the rail down to Story, Free Exploration
+and Events, a region strip, a story line heading or picker, two badges a
+row and a detail that opens by section. Not built yet. This doc owns that
+design; the build tickets do not edit it.
+
 ---
 
 ## §0 The brief
@@ -589,6 +596,13 @@ through `DialogService`**, chromed by `PmdDialogFrameComponent`, so it is in
 
 Built the same day (`set-out-dialog/**`, `overlays/world-map/gate-map.component.ts`):
 
+> **Superseded in part on 2026-12-12** (owner, #6365). The approved concept in
+> [K]–[Q] below replaces item 1's removable region scope chip (a Map node now
+> picks the region in Free Exploration's strip), item 2's dormant Regions
+> tab (gone; Visit moved to the region strip) and item 6's choosing step
+> (there is no chosen row and no Back). The sketch above, with Featured,
+> Base camps, Raids and Regions in the rail, is the 2026-11-03 first draft.
+
 1. **One surface.** A **List / Map** toggle in the header (two `aria-pressed`
    buttons, `data-set-out-view`); pressing one never moves focus. The Map
    view (`app-gate-map`) draws the painting, the region nodes with their
@@ -654,99 +668,309 @@ Built the same day (`set-out-dialog/**`, `overlays/world-map/gate-map.component.
    quests come first, above "Requests for this place". A quest once taken is
    a mission doc and counts as taken, never twice.
 
+### The approved concept (owner, 2026-12-12, #6365)
+
+[K] to [Q] below are the gate as the owner approved it on 2026-12-12
+(#6365). They replace what these subsections said before, and where §4.0
+disagrees with them, they win. Owner-approved points are marked **Owner**.
+Points this doc adds to fill a gap are marked **Proposed**. **This doc owns
+the gate's design.** The tickets that build it do not edit §4 or §6.2. A build
+that has to deviate says so in its pull request, and a doc ticket brings this
+section up to date.
+
+What changes, in one list:
+
+1. **No armed state on wide.** There is no "chosen" step, no gold edge on a
+   chosen row and no footer Back. The footer's **Enter!** enters the place
+   under the cursor and says its name. On a pad, Start is Enter!.
+2. **B and Escape close the gate**, and the frame's X is always shown. Until
+   now the X hid while a place was chosen.
+3. **On a phone**, the detail page gets a **back bar pinned at the top**
+   ("‹ Free Exploration"). B and Escape do the same as the bar and put focus
+   back on the row the page was opened from. There is no Back in the footer.
+4. **Rail: Story, Free Exploration, Events.** The dormant Regions tab is
+   gone. Its one job, Visit a region, moves into Free Exploration's region
+   strip.
+5. **Free Exploration shows one region at a time**, picked from a strip of
+   region buttons. A Map node picks the region the same way.
+6. **Story** names the story and "Act N of M", and offers a picker strip when
+   two or more story lines run at once.
+7. **Less at once.** A row shows at most two badges. The requests-taken count
+   moves from the header into the detail's Requests section. The detail
+   shows the title, Why go and one at-a-glance line, and the rest is in
+   sections that open.
+
+#### Wide (three columns), before and after
+
+Before (as built up to 2026-12-12, Free Exploration with Tiny Woods chosen):
+
+```
+┌ ⊓ Set Out Exploring   [☰ List][◈ Map]   ▤ 2/8      (X hidden while chosen) ┐
+│ (one banner line: the festival, or a beat a clock holds; only when due)    │
+├ rail ─────────────┬ list ──────────────────────────┬ detail ───────────────┤
+│▤ Story            │ [Has requests]  [Grasslands ✕] │ [banner] Tiny Woods   │
+│  Act 2 · The Toll │ ▾ GRASSLANDS                   │ Why go: …             │
+│◎ Free Exploration │ ┃ ▣ Tiny Woods  Next !1 2 on…★ │ [Floors][Wild][Cap]   │
+│  All open places  │   ▣ Thunderwave Cave  2 taken  │ Story quests …        │
+│✦ Events           │ ▸ COAST                        │ Requests for this …   │
+│  2 on now         │ ▸ PEAKS                        │ Local wildlife …      │
+│                   │                                │ Rules …  More below ▾ │
+├ Setting out ▣ Turtwig Lv6 ▣ Bulbasaur Lv6 · rule line ─────────────────────┤
+│                    [Invite] [Play Together (X)] [Back] [Enter!]            │
+└────────────────────────────────────────────────────────────────────────────┘
+  ┃ = the chosen row's gold edge. A press chose a row; B/Escape un-chose it.
+  The footer is one row in the pane; it is wrapped here to fit the sketch.
+```
+
+After:
+
+```
+┌ ⊓ Set Out Exploring   [☰ List][◈ Map]                                  [X] ┐
+│ (one banner line: the festival, or a beat a clock holds; only when due)    │
+├ rail ─────────────┬ list ──────────────────────────┬ detail ───────────────┤
+│▤ Story            │ [Grasslands 3][Coast 1][⊘Peaks]│ Tiny Woods            │
+│  Act 2 · The Toll │ [Visit Grasslands (Y)]         │ Why go: …             │
+│◎ Free Exploration │ [Has requests]                 │ 3 floors · Lv 3–5 ·   │
+│✦ Events           │ ▣ Tiny Woods         Next  !1  │   Lv 8 cap            │
+│  2 on now         │ ▣ Thunderwave Cave      2   ★  │ ▸ Requests · 2        │
+│                   │ ▣ Mt. Steel   Locked: clear …  │ ▸ Local wildlife      │
+│                   │                                │ ▸ Rules               │
+├ Setting out ▣ Turtwig Lv6 ▣ Bulbasaur Lv6 · rule line ─────────────────────┤
+│         [Invite] [Play Together (X)] [Enter Tiny Woods! (Start)]           │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+The Story tab, after, with one story line:
+
+```
+│▤ Story            │ THE MAIN STORY · Act 2 of 3    │
+│  Act 2 · The Toll │ [Has requests]                 │
+│◎ Free Exploration │ ▾ Act 2 · The Toll             │
+│✦ Events           │   ▣ Tiny Woods       Next  !1  │
+│  2 on now         │   ▣ Thunderwave Cave Story  2  │
+│                   │ ▸ Act 1 · Them Again           │
+```
+
+And with two story lines running at once:
+
+```
+│▤ Story            │ [The main story][Frozen Coast] │
+│  Act 2 · The Toll │ THE MAIN STORY · Act 2 of 3    │
+│◎ Free Exploration │ [Has requests]                 │
+│✦ Events           │ ▾ Act 2 · The Toll             │
+│  2 on now         │   ▣ Tiny Woods       Next  !1  │
+│                   │ ▸ Act 1 · Them Again           │
+```
+
+#### Phone (pages), before and after
+
+Before (list page, then the detail page after a press chose Tiny Woods):
+
+```
+┌ Set Out Exploring   ▤ 2/8  [X]┐   ┌ Set Out Exploring   ▤ 2/8      ┐
+│[Story][Free Exploration][Ev…] │   │ (X hidden while chosen)        │
+│[Has requests]                 │   │ [banner] Tiny Woods            │
+│▾ GRASSLANDS                   │   │ Why go: …                      │
+│  ▣ Tiny Woods  Next !1 2 on… ★│   │ [Floors][Wild][Cap]            │
+│  ▣ Thunderwave Cave  2 taken  │   │ Story quests … Requests …      │
+│▸ COAST                        │   │ Local wildlife … Rules …       │
+├───────────────────────────────┤   ├────────────────────────────────┤
+│▣▣ Setting out        [Enter!] │   │▣▣          [Back] [Enter!]     │
+└───────────────────────────────┘   └────────────────────────────────┘
+```
+
+After:
+
+```
+┌ Set Out Exploring          [X]┐   ┌ Set Out Exploring          [X] ┐
+│[Story][Free Exploration][Ev…] │   │ ‹ Free Exploration             │ ← back bar, pinned
+│[Grasslands 3][Coast 1][⊘Pea…›]│   │ Tiny Woods                     │
+│[Visit Grasslands (Y)]         │   │ Why go: …                      │
+│[Has requests]                 │   │ 3 floors · Lv 3–5 · Lv 8 cap   │
+│ ▣ Tiny Woods       Next  !1   │   │ ▸ Requests · 2                 │
+│ ▣ Thunderwave Cave    2   ★   │   │ ▸ Local wildlife               │
+│                               │   │ ▸ Rules                        │
+├───────────────────────────────┤   ├────────────────────────────────┤
+│▣▣ Setting out [Enter Tiny W…!]│   │▣▣        [Enter Tiny Woods!]   │
+└───────────────────────────────┘   └────────────────────────────────┘
+```
+
 ### [K] Header
 
-Compass icon, title "Set Out Exploring" (`pmdDialogHeader`, the shared
-`h2.title`), subtitle "Choose a place. Prepare your team. Off you go."
-(reference copy, i18n-keyed). The frame's X is the one Close (#3392's rule).
+The signpost emblem (§4.0 item 5), the title "Set Out Exploring"
+(`pmdDialogHeader`, the shared `h2.title`) and the **List | Map** toggle
+(§4.0 item 1). Under them is the one banner line (the festival, or a beat a
+real-time clock holds), shown only when one is due. **Owner:** the frame's X
+is the one Close and is **always shown**. Until now `[closable]` hid it while
+a place was chosen, and with no chosen state there is nothing to hide it for.
+The requests-taken count is no longer here ([M]).
 
 ### [L] Difficulty: removed
 
 The game has no difficulty levels (owner, 2026-11-03, §13 Q1).
 
-### [M] Requests taken
+### [M] Requests taken: moved into the detail's Requests section
 
-`taken / BOARD.maxAcceptedMissions` with a board icon; `role="status"` is not
-needed (it only changes when you take one, which already announces). Count
-source: missions with `status === 'accepted'`
-(`dungeon-select-dialog.component.ts:1925-1934`).
+**Owner:** the count leaves the header. It is the head of the detail's
+Requests section ([P]): "Requests · 2", and inside it "Taken 2 of 8"
+(`taken / BOARD.maxAcceptedMissions`, missions with
+`status === 'accepted'`, the same count as before). It reads the same on
+every place, because the limit is the team's, not the place's. A screen
+reader hears it in words ("Requests taken: 2 of 8") as part of the section,
+not as a live region: it changes only when you take one, and taking one
+already announces.
 
 ### [N] Category rail (Owner: "A left side section with …")
 
-A vertical tab list (Angular Aria tabs pattern,
-`guidelines/frontend/a11y/angular-aria/tabs.md`; the local `pmd-tab-strip`
-in its vertical form until ngx-ui owns one). Each tab is an icon + name +
-one-line state, as in the reference:
+A vertical tab list on wide and a horizontal strip on a phone (`pmd-tab-strip`
+in its two orientations, until ngx-ui owns one). **Owner:** three tabs, in
+this order. The Regions tab is gone (`GateTab` loses `'regions'`), and a tab
+with nothing in it is still hidden. A tab's **second line appears only where
+it carries status**:
 
 | Tab | Second line | Contents of [O] |
 |---|---|---|
-| **Featured** | "Pick up here" | Continue the story (the next dungeon holding an unplayed beat of the pinned campaign), live events, places with requests you took, the weekly raid if unclaimed. At most 6 rows |
-| **Story** | "Act 2 · The Toll" (from the pinned campaign) | The pinned campaign's acts as groups; each act lists its dungeons, **bold = required** (doc 68 §1), with the story beacon (doc 68 §3.6) on any with an unplayed scene. Locked acts show "Locked" + the hint; unshipped ones "Coming soon" |
-| **Free Exploration** | "All open places" | Today's list: every unlocked dungeon grouped by region (and lateral route), the existing `DungeonRow` data |
-| **Base Camps** | "{{n}} owned" | Owned camps (doc 65), each with its habitat art and resident count; Enter = visit the camp (§13 Q3) |
-| **Events** | "Open" / "Nothing on" | Time-boxed entries from a new `GATE_EVENTS` registry (§10.5); the first real one is doc 68 §2.6's Jirachi countdown |
-| **Raids** | "Weekly: {{boss}}" | The weekly raid (`RaidScheduleService.current`, `raid-schedule.service.ts:54`) and the Pit of 104 Trials (`pit-config.ts:18-26`) as "Trials" |
-| **Regions** | "{{n}} to visit" | Every region with its animated icon (§8.2) and two actions: **Visit [region]** and **Enter a dungeon** (doc 68 §5). Before a region has a map, Visit is absent, not disabled |
+| **Story** | The current act, "Act 2 · The Toll"; "The story so far" once the approved story is done | The story line's heading or picker, then its acts as folds (below) |
+| **Free Exploration** | none | The region strip, then the picked region's places (below) |
+| **Events** | "{{count}} on now" | Everything time-boxed or special, with the type chips (All / Events / Raids / Trials), as built |
 
-Under the rail: the reference's **Filter** box, one checkbox, "Places with
-notices" (requests on the board for that dungeon), applies to Story and Free
-Exploration. Remembered per device.
-
-Owner: "they might not all be map nodes anymore". So the rail is the
-primary navigation and the map becomes one view (§9), not the door.
+The default tab is unchanged: Story when a story scene waits in an open
+place of the current act (`storyWaiting`), otherwise Free Exploration.
+LB/RB (Q/E) cycle the tabs from anywhere (§6.2).
 
 ### [O] Place list
 
-`appPmdCursorList` rows (`shared/components/cursor-list/pmd-cursor-list.directive.ts`),
-with section headers as in the reference (Featured, Requests on the board,
-Coming soon). A row:
+`appPmdCursorList` rows: a 32×24 thumbnail, a 12px name and a 10px line
+(§4.0 item 3), on one 36px stride. **The row is not a step any more**
+(**Owner**): moving the cursor onto a row selects it, the detail follows,
+and Enter! enters it. There is no chosen row, no gold edge and no second
+press that does anything else. Pressing a row on wide (A, Enter, a click)
+selects it, exactly like moving onto it, so a double-click to read a place
+can never set out (the owner's 2026-12-06 rule, kept). On a phone, pressing
+a row opens its detail page ([P]).
 
-- **thumbnail** 64×48: the dungeon's tileset thumbnail (§10.4); before those
-  exist, the boss portrait once cleared, else the region icon;
-- kicker line in a category color **plus** its word ("CONTINUE THE STORY",
-  "EVENT", "ONGOING"): the word carries the meaning;
-- name (bold), then `Ch. / Act · floors · Lv min–max`;
-- right chips: `N notices`, ★ cleared, story beacon, lock + reason. A locked
-  place says why in words (today's `lockLabel`).
+**Badges: at most two per row** (**Owner**), picked in this order:
+
+1. **Next**: the gold "Next for the story" marker (#6270, `story-next.ts`),
+   kept as built. It sits on the ONE entry the story needs next, and its
+   words ("Next for the story. …") stay in the row's accessible name.
+2. **Story**: a story scene waits here (the beacon), or there are open story
+   quests (the gold `!N`). **Proposed:** one badge for both, `!N` when there
+   are quests and "Story" when only a scene waits.
+3. **Requests**: the board's notices for this place plus the ones taken,
+   one number (`2`). **Proposed:** taken and on-the-board are told apart
+   inside the Requests section, not on the row.
+4. **Cleared**: ★.
+
+The first two that apply are shown. The ones left over are not lost: the
+row's accessible name still says every one, in words, and the detail
+carries each in full. **Proposed:** a lock and its reason, and the Story
+tab's Required / Side trip, are words on the row's second line, not badges,
+so they never compete for the two places. A locked row still says why in
+words (`lockLabel`).
+
+**"Has requests"** (**Owner**: kept): the pressed-state filter chip over the
+list on Story and Free Exploration. On Free Exploration it filters the
+picked region's places.
+
+#### Free Exploration: the region strip (Owner)
+
+Over the list sits a strip of **region buttons**, one per region in
+`REGIONS` order, and **one region is shown at a time**: the list holds the
+picked region's places (and its lateral routes, as folds). Each button names
+its region and carries that region's **requests count** (story quests plus
+board notices for its open places, the number the Map node's pins already
+add up). It is a pressed-state group (`aria-pressed` on `libGameBtn`), so
+the button's name says "Grasslands, 3 requests, shown".
+
+- **A shut region is pickable.** Its button carries a lock glyph and
+  "shut" in its name. Picking it shows **its lock reason** where the places
+  would be (a `role="status"` line, the same words as the Map node's), not
+  an empty list.
+- **Visit <region>** (pad **Y**, `pmdSetOutVisit`): a button beside the
+  strip for an **open region that has a map** (`mapSceneKey`). It is absent,
+  not disabled, for a region without one, and none has a map today. This is
+  the Regions tab's old job.
+- **A Map node sets the same pick.** Activating a region node on the Map
+  view switches to the List view on Free Exploration with that region
+  picked, focus on its first open place. The removable "{{region}} ✕" scope
+  chip (§4.0 item 1) goes, because the strip already says which region is
+  shown.
+- **Proposed:** the first pick is the region of the Next marker's place
+  when it has one in Free Exploration, otherwise the region of the place
+  last entered, otherwise the first open region. The pick is remembered per
+  device beside the filter (`gate-prefs.ts`).
+- On a phone the strip scrolls sideways in one line (`lib-game-scroll-strip`,
+  as the header does), so a region's name is never cut.
+
+#### Story: the story line, then its acts (Owner)
+
+The tab is **driven by story lines** (doc 35). A story line is one story a
+player follows, and doc 35's campaign registry is where they come from: the
+main story (Acts 1 to 3 in `CAMPAIGN_ROUTE` today) is one, and each
+post-game or downloadable campaign that doc 35 §7 adds is another.
+
+- **One active story line:** its name and "Act N of M" stand as a heading
+  over the list ("The main story · Act 2 of 3"). M counts the approved acts
+  `CAMPAIGN_ROUTE` holds, so an act still being written never shows up as
+  a count the player cannot finish.
+- **Two or more:** a **picker strip** of story lines (the same pressed-state
+  group as the region strip) above the heading. The heading follows the
+  pick. **Proposed:** the first pick is the story line the Next marker is
+  in, otherwise the first by doc 35 §6.2's `order`.
+- **The acts fold beneath** the heading, as built (`data-depth` 0/1/2): the
+  current act open, the others folded, required places marked in words.
+- **The gold Next marker (#6270) is kept** as built, on its one entry.
 
 ### [P] Detail pane
 
-For the selected row (selection, not activation, updates it):
+For the place under the cursor. **Owner:** less at once. **Three things stay
+open:**
 
-1. **Banner**: the thumbnail scaled up behind the title, the kicker chips
-   ("STORY", "CURRENT CHAPTER") and the subtitle `Chapter / Act` line.
-2. **Fact tiles**: floors (`Depth`), enemy level range (`Wild`), team level
-   cap (only when `firstClearCapPreview` applies,
-   `dungeon-entry-info.ts:57,96`; otherwise the tile reads "No level cap").
-   Boss tile after the first clear (today's rule).
-3. **Local wildlife** (§4.1).
-4. **Flag chips**, each icon + text: "Recruiting possible" (false in the Pit,
-   "Boss only" in a raid, `raid-config.ts:134`); "A Monster House may be
-   hiding here" (all regular dungeons today, the 20% global,
-   `dungeon-generator.ts:161`; per-dungeon data is §12); "The story moves on
-   when you clear it" (a beat homed here, not yet played).
-5. **Requests for this place**: the board notices and accepted missions
-   whose `dungeonId` is this one, one row each with a state on the right
-   ("Taken", "On the board"). Activating a row on the board opens the board
-   dialog scoped to it (a second door that the board would not refuse, doc 59
-   §2 rule 4).
-6. **Story quests** and **rules** as today's pane has them, below.
+1. **The title**: the place's name (with the kicker words a row's Story or
+   Event status gives it).
+2. **Why go**: the place's lead line (`set_out.detail.lead.why`, Act 1's
+   "why you go and what changed since").
+3. **One at-a-glance line**: the fact tiles folded into one line of words,
+   "3 floors · Lv 3–5 · Lv 8 cap", with the floor count hidden until the
+   first clear (`floor-reveal.ts`, §4.0 item 7) and the story's descent when
+   one applies ("Story: 4 of 9 floors").
+
+**Everything else is a section that opens** (a disclosure button with
+`aria-expanded`, the game ring on it, Enter / Space / A to toggle):
+
+- **Requests**: the head says how many ("Requests · 2"). Inside are the
+  taken count ([M]: "Taken 2 of 8"), then story quests (first, as today),
+  then the board notices and taken missions for this place, each with its
+  state ("Taken", "On the board"). A board row still opens the board scoped
+  to it. Take every story quest stays here.
+- **Local wildlife**: §4.1 unchanged. **Proposed:** the faces load when the
+  section is first opened, not when the place is selected, so moving the
+  cursor down a list fetches nothing.
+- **Rules**: the place's rules and flags (Recruiting, Monster House, "The
+  story moves on when you clear it", the party cap note).
+
+**Proposed:** every section starts closed and stays as the player left it
+while the gate is open. The detail is still one scroller with the
+"More below ▾" fade.
 
 ### [Q] Footer: Setting out
 
-- **Party cards**: portrait + name + level for each member who will go (local
-  party, then online entrants, as today's pane computes), read-only (doc 59
-  §3.1). A member who cannot go says why on the card.
-- The rules line ("Fainting sends the team back … with an empty bag; the
-  team and recruits stay.") from today's rules text.
-- **Play Together** (secondary): opens the existing party dialog
-  (`party-dialog.component.ts`), the same surface as Chimecho (§13 Q3,
-  approved). The party strip lists everyone who will embark, multiplayer
-  members included, and has an **Invite** button for players in your
-  Zosma world room (§13 Q3).
-- **Enter** (primary, the reference's gold "Leave"; we keep "Enter" as the
-  verb, Proposed: "Leave" reads as "cancel"). Keeps the two-step
-  `guardConfirm` and the under-level focus-on-Cancel rule (`:1584`).
+- **Party cards**, the rule line, **Invite** and **Play Together** (pad X)
+  as built (§11 G8).
+- **Enter!** (**Owner**) enters **the place under the cursor and names it**:
+  "Enter Tiny Woods!" (the visible label, not only `enter_aria`). With
+  nothing under the cursor it reads "Pick a place first" and is
+  `aria-disabled`. **On a pad, Start is Enter!**, and its hint names it
+  ("(Start)"), as Play Together's names X. It keeps `guardConfirm`, and under
+  the recommended level it still asks first in
+  `DialogService.confirm({ defaultTo: 'cancel' })`.
+- **No Back button** (**Owner**). On wide there is nothing to step back
+  from. On a phone the way back is the detail page's pinned back bar ([P],
+  §6.2).
+- On a phone the footer stays on the first screen (`fillBody="rest"`), and
+  a long place name in Enter! is cut with an ellipsis, while its accessible
+  name keeps the whole name.
 
 ### 4.1 Local wildlife: the reveal rule
 
@@ -925,15 +1149,43 @@ casts it with the same two-step friendly-fire confirm the wheel uses
 (`FriendlyFireGuardService`). The fold chevrons are the touch player's way to
 fold.
 
-**Gate.** Rail: Up/Down within the rail, Right/Enter moves to the list.
-List: the cursor list's paging (doc 59 §3.5: LB/RB or PgUp/PgDn page the
-active list); Left returns to the rail. **LB/RB with focus anywhere cycle
-the rail's tabs** (Proposed; matches the paging rule's "acts on the active
-list"). Tab order: header → difficulty → rail → filter → list → detail
-(a focusable scroll region, `data-lib-focus-target`) → footer buttons.
-Detail pane's request rows are buttons. Pad: A select / enter, B back/close,
-X Play Together, Y open the selected region's Visit. All prompts name the
-key and the button.
+**Gate** (the owner-approved concept of 2026-12-12, #6365; §4 [K]–[Q]).
+There is no armed state. The cursor is the selection, and nothing a player
+presses on a row sets out.
+
+| Where | Keyboard | Pad | Touch / mouse |
+|---|---|---|---|
+| Rail | Up/Down along it, Right to the list | d-pad / stick | tap a tab |
+| Any tab, from anywhere | Q / E cycle the tabs | LB / RB | tap a tab |
+| Story picker, region strip | Left/Right along the strip, Enter / Space picks | d-pad, A | tap |
+| List | Up/Down, Home/End, PgUp/PgDn page it, Left to the rail | d-pad / stick, LT / RT page it | tap |
+| Row (wide) | Enter / Space selects (the same as moving onto it) | A | click selects |
+| Row (phone) | Enter / Space opens its detail page | A | tap opens it |
+| Detail | the right stick scrolls it; section heads toggle with Enter / Space | right stick, A | scroll, tap a head |
+| Enter! | Tab to it, Enter / Space | **Start** (from anywhere) | tap |
+| Play Together | Tab to it | X | tap |
+| Visit <region> | Tab to it | Y | tap |
+| Back from a phone's detail page | Escape | B | the pinned "‹ <tab name>" bar |
+| Close the gate | Escape (outside a phone's detail page) | B | the frame's X, always shown |
+
+- **Enter! enters the place under the cursor** and says its name. Under the
+  recommended level it asks first (`DialogService.confirm`, focus on its
+  safe answer). Enter / A on a row never enters (owner, 2026-12-06).
+- **Back on a phone** (the bar, B or Escape) returns to the list page with
+  focus on **the row the detail was opened from**, the row's own index
+  kept, so the list is where the player left it. That is one of the two
+  focus moves left (the focused page goes away). The other is a Map node
+  that picks a region.
+- **B and Escape close the gate everywhere else**, with no "un-choose" step
+  first. `disableClose` is needed only while a phone's detail page is
+  showing.
+- **Tab order:** header (List | Map) → rail → story picker or region strip,
+  then Visit → "Has requests" → list → detail (a focusable scroll region,
+  `data-lib-focus-target`; its section heads and request rows are buttons) →
+  footer (Invite, Play Together, Enter!). On a phone's detail page the back
+  bar comes first.
+- Every prompt names the key and the pad button ("Enter Tiny Woods!
+  (Start)", "Visit Grasslands (Y)", "Play Together (X)").
 
 ### 6.3 Contrast and motion
 

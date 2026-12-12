@@ -18,7 +18,8 @@ import {
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     XRAY_ITEMS, ZOOM_ITEMS, oneIn,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
-    REGIONAL_EVOLVING, REGIONAL_FORM_TABLE, REGIONAL_STUCK, REGISTER_SECTION_ID, SEAL_TABLE,
+    REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
+    REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
     COLLAPSE_COST_TEXT, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
@@ -47,6 +48,9 @@ import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.ge
 import { wildRecruitChance } from '../dungeon/lib/progression/recruitment';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { regionalForm, regionalFormNames } from './lib/regional-forms';
+import { listAnd } from './lib/wiki-words';
+import { liveSpawnIndex } from './spawn-finder/spawn-finder-data';
+import { DUNGEON_SPAWN_TABLES } from '../dungeon/config/dungeon-spawn-tables.generated';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
@@ -917,6 +921,7 @@ describe('Shiny Pokémon (owner 2026-12-02)', () => {
         expect(odds).toEqual([
             oneIn(BALANCE.shinySpawnChance),
             oneIn(BALANCE.shinyBossChance),
+            oneIn(BALANCE.legendaryShinyChance),
             'Always',
             'Always',
             oneIn(BALANCE.fishShinyChance),
@@ -1033,16 +1038,64 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
     it('lists every regional form, and says only its own region’s Spring evolves into one', () => {
         expect(REGIONAL_FORM_TABLE.rows).toHaveLength(regionalFormNames().length);
         expect(regionalForm('Linoone-Galar')?.label).toBe('Galarian Linoone');
-        expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[3]).toBe(
+        const evolutionColumn = REGIONAL_FORM_TABLE.headings.indexOf('Evolution here');
+        expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[evolutionColumn]).toBe(
             'From Zigzagoon-Galar at level 20 at the Luminous Spring in The Hollow Crown. Into Obstagoon at level 35');
         expect(REGIONAL_EVOLVING).toContain('Linoone-Galar into Obstagoon at level 35');
         // Discord 2026-12-10 (epic #84): every regional form has a Spring, so none is stuck.
         expect(REGIONAL_STUCK).toEqual([]);
         // The town's Spring still makes a Cubone the usual Marowak.
         expect(evolutionTargets('Cubone').map(t => t.toSpecies)).toEqual(['Marowak']);
+        // The town's Spring reaches a regional form only from a form of the same region.
         for (const species of pmdGenerations.get(9).species) {
-            for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();
+            for (const target of evolutionTargets(species.name)) {
+                const into = regionalForm(target.toSpecies);
+                if (into) expect(regionalForm(species.name)?.region, `${species.name} → ${target.toSpecies}`).toBe(into.region);
+            }
         }
+    });
+
+    describe('where each regional form lives (owner: the wiki stays up to date with the spawn tables)', () => {
+        const index = liveSpawnIndex(DUNGEON_SPAWN_TABLES);
+        const rows = regionalFormNames().map(name => index.speciesByName.get(name)!);
+        const homeColumn = REGIONAL_FORM_TABLE.headings.indexOf('Where it lives');
+
+        it('copies every form’s dungeons from the live index, in quest order', () => {
+            // A spawn row naming a regional form fails here until REGIONAL_FORM_DUNGEONS lists it.
+            const live = Object.fromEntries(rows.filter(row => row.foundIn.length > 0)
+                .map(row => [row.name, row.foundIn.map(place => place.dungeonId)]));
+            expect(REGIONAL_FORM_DUNGEONS).toEqual(live);
+        });
+
+        it('names the dungeons in the table, else says the form travels here from Minecraft', () => {
+            expect(homeColumn).toBeGreaterThan(0);
+            REGIONAL_FORM_TABLE.rows.forEach((tableRow, i) => {
+                const row = rows[i];
+                expect(tableRow[1], row.name).toContain(row.name);
+                expect(tableRow[homeColumn], row.name).toBe(row.foundIn.length > 0
+                    ? listAnd(row.foundIn.map(place => index.dungeonById.get(place.dungeonId)!.name))
+                    : 'Travels here from Minecraft');
+            });
+        });
+
+        it('counts the forms in a dungeon and the forms only Minecraft brings, as the index does', () => {
+            expect(REGIONAL_WILD_COUNT).toBe(rows.filter(row => row.foundIn.length > 0).length);
+            expect(REGIONAL_TRAVEL_ONLY).toEqual(rows
+                .filter(row => row.other.some(source => source.kind === 'travel' && source.only))
+                .map(row => row.name));
+            const text = prose('where-pokemon-live');
+            expect(text).toContain(REGIONAL_HOMES_LINE);
+            expect(REGIONAL_HOMES_LINE).toContain(REGIONAL_WILD_COUNT === 0
+                ? 'No dungeon has a regional form yet.'
+                : `${REGIONAL_WILD_COUNT === 1 ? 'One regional form lives' : `${REGIONAL_WILD_COUNT} regional forms live`} in a dungeon`);
+            if (REGIONAL_TRAVEL_ONLY.length > 0) {
+                expect(REGIONAL_HOMES_LINE).toContain(`${REGIONAL_TRAVEL_ONLY.length} of them come only that way`);
+            }
+            // The old claim is gone: a regional form may live in a dungeon now.
+            expect(text).not.toContain('No dungeon, boss, raid, fishing spot or partner choice has one');
+            expect(text).toContain(`${REGIONAL_EVOLVING.length} regional forms evolve further at the Luminous Spring`);
+            expect(text.includes('into its regional evolution yet')).toBe(REGIONAL_STUCK.length > 0);
+        });
     });
 
     it('gives the Guild Register its own section, linked from the contents', () => {

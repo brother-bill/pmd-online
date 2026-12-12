@@ -1,21 +1,22 @@
 /**
  * Regional forms (Linoone-Galar, Vulpix-Alola) for the wiki (Discord #chat,
  * 2026-12-06: "Galarian Linoone" found nothing in the finder, and three
- * players asked where one lives).
+ * players asked where one lives): their names in each language, and the
+ * main-series evolutions no Spring here offers.
  *
- * A regional form is a dex forme named for Alola, Galar, Hisui or Paldea
- * (`Galar`, `Paldea-Combat`), never a battle state (Darmanitan-Galar-Zen)
- * or a Totem (Raticate-Alola-Totem). No spawn table, boss, raid, Pit trial,
- * fishing pool or partner list names one, so there are two ways in: the
- * Luminous Spring in the form's own region (`regional-evolution.ts`, since
- * 2026-12-10) and the Minecraft server, from which each travels as itself.
- * `spawn-index.spec.ts` holds that to `catalogueToCobblemon` (an `exact`
- * match for every one) and to every source list, and holds the town's
- * Spring (`evolutionTargets`) to never offering one, so this file needs
- * neither table. `regionalForm` reads the same rule as the game's
- * `formRegionOf`.
+ * Which Pokémon is a regional form is the shared rule
+ * (`shared/lib/pokemon-data/regional-form.ts`, the same one the dungeon's
+ * regional Springs read): a forme named for Alola, Galar, Hisui or Paldea,
+ * never a battle state, a Totem or the Alola cap Pikachu.
+ *
+ * Where one lives is the spawn index's (`spawn-index.ts`), never a list
+ * here. Every regional form travels here from the Minecraft server as
+ * itself (`catalogueToCobblemon` is `exact` for each), so each keeps a
+ * `travel` source; one may also spawn in a dungeon or be evolved into at
+ * its own region's Luminous Spring (`regional-springs.ts`).
+ * `spawn-index.spec.ts` holds those rules to the live tables.
  */
-import { pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { pmdGenerations, regionalFormOf } from '../../../shared/lib/pokemon-data';
 import type { EvolutionLine } from './evolution-line';
 import type { FormRegion, RegionalForm } from './spawn-types';
 
@@ -35,18 +36,16 @@ export const REGION_JA: Readonly<Record<FormRegion, string>> = {
     Paldea: 'パルデア',
 };
 
-const isFormRegion = (text: string): text is FormRegion => Object.hasOwn(REGION_ADJECTIVES, text);
-
 const dex = () => pmdGenerations.get(9);
 
-/** The regional form `name` is, or null for any other Pokémon. */
+/** The regional form `name` is, with its English label, or null for any other Pokémon. */
 export function regionalForm(name: string): RegionalForm | null {
-    const species = dex().species.get(name);
-    if (!species?.forme || species.battleOnly || species.num <= 0) return null;
-    const [region, ...rest] = species.forme.split('-');
-    if (!isFormRegion(region) || rest.includes('Totem')) return null;
+    const form = regionalFormOf(name);
+    if (!form) return null;
+    // A form with more than one breed names it after the region: Tauros-Paldea-Combat.
+    const rest = dex().species.get(name)?.forme?.split('-').slice(1) ?? [];
     const breed = rest.length > 0 ? ` (${rest.join(' ')} Breed)` : '';
-    return { region, base: species.baseSpecies, label: `${REGION_ADJECTIVES[region]} ${species.baseSpecies}${breed}` };
+    return { ...form, label: `${REGION_ADJECTIVES[form.region]} ${form.base}${breed}` };
 }
 
 /** Every regional form, in dex order, by the dex's name (`Linoone-Galar`). */
