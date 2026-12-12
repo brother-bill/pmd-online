@@ -11,8 +11,8 @@ import { SignInDialogComponent } from '../../../../../shared/components/dialog/s
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
-import type { SpeciesPortraitOptions } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, portraitOf, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
 import type { LocalTeamCard } from '../../../services/local-team-card';
 
@@ -256,13 +256,14 @@ export class AccountSettingsSectionComponent {
     private guestRead = 0;
 
     /** The face the card shows: the pseudonym's signed in, the leader's signed out. */
-    private readonly face = computed<{ species: string; look: SpeciesPortraitOptions } | null>(() => {
+    private readonly face = computed<PortraitSubject | null>(() => {
         if (this.auth.isSignedIn()) {
             const me = this.aliases.alias();
-            return me ? { species: me.avatar, look: {} } : null;
+            // The pseudonym's avatar is a species the player picked, not a Pokémon they have.
+            return me ? speciesPortrait(me.avatar) : null;
         }
         const card = this.guestCard();
-        return card?.leaderSpecies ? { species: card.leaderSpecies, look: card.leaderLook } : null;
+        return card?.leaderSpecies ? portraitOf({ species: card.leaderSpecies, ...card.leaderLook }) : null;
     }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
     /** The face's portrait; null while loading, and when the art is missing. */
     protected readonly portraitUrl = signal<string | null>(null);
@@ -294,7 +295,7 @@ export class AccountSettingsSectionComponent {
             this.portraitUrl.set(null);
             if (!face) return;
             // Best-effort: no portrait, and the name still reads.
-            void loadSpeciesPortraitUrl(this.portraits, face.species, face.look)
+            void loadSpeciesPortraitUrl(this.portraits, face)
                 .catch(() => null)
                 .then(url => {
                     if (load === this.portraitLoad) this.portraitUrl.set(url);

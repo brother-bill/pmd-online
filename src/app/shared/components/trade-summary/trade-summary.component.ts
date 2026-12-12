@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { getItemDef } from '../../config/item-registry';
 import { hasItemIcon } from '../../lib/items/item-icon';
 import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
+import type { PortraitSubject } from '../../lib/portraits/species-portrait';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { PokemonIconComponent } from '../pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../species-art-note/species-art-cache';
@@ -12,8 +13,17 @@ import { SpeciesArtCache } from '../species-art-note/species-art-cache';
 export type TradeSummaryLine =
     /** A pile from the bag: its icon and "Oran Berry ×3". */
     | { readonly kind: 'item'; readonly itemId: string; readonly qty: number }
-    /** A Pokémon: its portrait and "Eevee, Lv. 12" (or just the species when the level is not known). */
-    | { readonly kind: 'pokemon'; readonly species: string; readonly level: number | null }
+    /**
+     * A Pokémon: its portrait and "Eevee, Lv. 12" (or just the species when
+     * the level is not known). `portrait` is that Pokémon's own face
+     * (`portraitOf`), so a shiny on the table shows its shiny portrait.
+     */
+    | {
+          readonly kind: 'pokemon';
+          readonly species: string;
+          readonly level: number | null;
+          readonly portrait: PortraitSubject;
+      }
     /** Money, with the shop header's coin: "💰 500 Poké". */
     | { readonly kind: 'poke'; readonly amount: number }
     /** A line the caller has already written, such as "3 more items". */
@@ -152,7 +162,7 @@ let nextId = 0;
                 }
                 @case ('pokemon') {
                 <span class="art" aria-hidden="true">
-                    <app-pokemon-icon [portraitUrl]="art.url(line.species) ?? undefined" />
+                    <app-pokemon-icon [portraitUrl]="art.url(line.portrait) ?? undefined" [shiny]="line.portrait.shiny" />
                 </span>
                 <span class="label">
                     @if (line.level !== null) {
@@ -364,11 +374,11 @@ export class PmdTradeSummaryComponent {
 
     constructor() {
         effect(() => {
-            const species = [...this.give(), ...this.get()].flatMap(line =>
-                line.kind === 'pokemon' ? [{ species: line.species }] : [],
+            const subjects = [...this.give(), ...this.get()].flatMap(line =>
+                line.kind === 'pokemon' ? [line.portrait] : [],
             );
             // Never rejects: a lookup that fails resolves to no portrait.
-            if (species.length > 0) void this.art.load(species);
+            if (subjects.length > 0) void this.art.load(subjects);
         });
     }
 
