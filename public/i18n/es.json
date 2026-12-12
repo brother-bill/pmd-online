@@ -6273,7 +6273,7 @@
                 "phone": "teléfono",
                 "tablet": "tableta"
             },
-            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nunca tu contraseña, el chat, tu partida guardada ni nada sobre otros jugadores."
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
         },
         "cast": {
             "shop": {

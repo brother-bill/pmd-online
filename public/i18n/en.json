@@ -8019,7 +8019,7 @@
                 "phone": "phone",
                 "tablet": "tablet"
             },
-            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Never your password, chat, save or anything about other players."
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
         },
         "cast": {
             "shop": {
