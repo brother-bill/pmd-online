@@ -2553,6 +2553,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
+                'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
         ],
     },

@@ -4,13 +4,16 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { eosMoveAiWeight, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { isMoveImplemented } from './move-support';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * A wild Pokémon picks its move the way Explorers of Sky's `ChooseAiMove`
  * does (owner 2026-12-09, phase 2 of docs/audit/wild-move-variance.md):
- * one weighted draw over its usable moves (a flat `enemyMoveAiWeight` each)
+ * one weighted draw over its usable moves (each at its EoS `ai_weight`,
+ * `eosMoveAiWeight`, and `enemyMoveAiWeight` for a move EoS does not have)
  * and the regular attack (`enemyRegularAttackWeights[n]`), and only then a
  * check that the drawn move reaches. A move that cannot is the regular
  * attack beside the target and no attack at all further off.
@@ -81,6 +84,12 @@ function tally(decide: () => EntityAction, turns: number, seed = 7): Map<string,
 
 const FOUR_HITS = ['Tackle', 'Scratch', 'Pound', 'Quick Attack'];
 
+/** The weight the draw gives `name`: its EoS row, or the fallback. */
+function drawWeight(name: string): number {
+    const id = pmdGenerations.get(9).moves.get(name)?.id ?? '';
+    return eosMoveAiWeight(id) ?? BALANCE.enemyMoveAiWeight;
+}
+
 describe('a wild Pokémon draws its move as Explorers of Sky does', () => {
     afterEach(() => resetGameplayRng());
 
@@ -105,12 +114,46 @@ describe('a wild Pokémon draws its move as Explorers of Sky does', () => {
         const ctx = field([wild, leader]);
         const turns = 4000;
         const counts = tally(() => EnemyAI.decide(wild, ctx), turns);
-        // 20 a move and 50 for the regular attack: 15% each, 38%.
-        const total = 4 * BALANCE.enemyMoveAiWeight + BALANCE.enemyRegularAttackWeights[4]!;
+        // EoS weighs each of these 25 and the regular attack 50: 17% a move, 33%.
+        const total = FOUR_HITS.reduce((sum, move) => sum + drawWeight(move), 0) + BALANCE.enemyRegularAttackWeights[4]!;
         expect((counts.get('regular') ?? 0) / turns).toBeCloseTo(BALANCE.enemyRegularAttackWeights[4]! / total, 1);
         for (const move of FOUR_HITS) {
-            expect((counts.get(move) ?? 0) / turns).toBeCloseTo(BALANCE.enemyMoveAiWeight / total, 1);
+            expect((counts.get(move) ?? 0) / turns).toBeCloseTo(drawWeight(move) / total, 1);
         }
+    });
+
+    it('draws each move by its own EoS weight: two moves share turns in their ratio against the regular attack', () => {
+        // Slash weighs 30 and Meteor Mash 10 in EoS's move data; with two
+        // moves the regular attack weighs 30. So 3 : 1 : 3 of the turns.
+        expect(eosMoveAiWeight('slash')).toBe(30);
+        expect(eosMoveAiWeight('meteormash')).toBe(10);
+        const wild = body('enemy-0', { x: 5, y: 5 }, ['Slash', 'Meteor Mash']);
+        const leader = body('player', { x: 6, y: 5 }, ['Tackle'], { isPlayer: true });
+        const ctx = field([wild, leader]);
+        const turns = 6000;
+        const counts = tally(() => EnemyAI.decide(wild, ctx), turns);
+        const slash = counts.get('Slash') ?? 0;
+        const mash = counts.get('Meteor Mash') ?? 0;
+        const regular = counts.get('regular') ?? 0;
+        expect(slash + mash + regular).toBe(turns);
+        const total = 30 + 10 + BALANCE.enemyRegularAttackWeights[2]!;
+        expect(slash / turns).toBeCloseTo(30 / total, 1);
+        expect(mash / turns).toBeCloseTo(10 / total, 1);
+        expect(regular / turns).toBeCloseTo(BALANCE.enemyRegularAttackWeights[2]! / total, 1);
+        expect(slash / mash).toBeGreaterThan(2.5);
+        expect(slash / mash).toBeLessThan(3.5);
+    });
+
+    it('gives a move EoS does not have the fallback weight', () => {
+        // Moonblast is Generation VI: no EoS row, so it weighs enemyMoveAiWeight.
+        expect(eosMoveAiWeight('moonblast')).toBeUndefined();
+        const wild = body('enemy-0', { x: 5, y: 5 }, ['Moonblast']);
+        const leader = body('player', { x: 6, y: 5 }, ['Tackle'], { isPlayer: true });
+        const ctx = field([wild, leader]);
+        const turns = 4000;
+        const counts = tally(() => EnemyAI.decide(wild, ctx), turns);
+        const total = BALANCE.enemyMoveAiWeight + BALANCE.enemyRegularAttackWeights[1]!;
+        expect((counts.get('Moonblast') ?? 0) / turns).toBeCloseTo(BALANCE.enemyMoveAiWeight / total, 1);
     });
 
     it('at range, fires its room move only on the turns the draw lands on it, and otherwise walks on', () => {
@@ -124,8 +167,11 @@ describe('a wild Pokémon draws its move as Explorers of Sky does', () => {
             return EnemyAI.decide(wild, ctx);
         }, turns);
         const fired = (counts.get('Silver Wind') ?? 0) / turns;
-        expect(fired).toBeGreaterThan(0.1);
-        expect(fired).toBeLessThan(0.2);
+        // Its own EoS weight (30) against the three melee moves' and the
+        // regular attack's: about 19% of the turns.
+        const moves = ['Silver Wind', 'Tackle', 'Scratch', 'Pound'];
+        const total = moves.reduce((sum, move) => sum + drawWeight(move), 0) + BALANCE.enemyRegularAttackWeights[4]!;
+        expect(Math.abs(fired - drawWeight('Silver Wind') / total)).toBeLessThan(0.04);
         // No melee move and no regular attack can land from three tiles off.
         expect(counts.get('Tackle') ?? 0).toBe(0);
         expect(counts.get('regular') ?? 0).toBe(0);
@@ -149,8 +195,8 @@ describe('a wild Pokémon draws its move as Explorers of Sky does', () => {
 
     it('casts a drawn screen across the room only against the category it answers', () => {
         // The tuned picker's situation rows decide whether a drawn status
-        // move is worth its turn, as EoS's AI conditions do; its weight stays
-        // the flat one.
+        // move is worth its turn, as EoS's AI conditions do; its weight is
+        // its EoS row's, like any other move's.
         const wild = body('enemy-0', { x: 5, y: 5 }, ['Reflect', 'Tackle']);
         setGameplayRng(() => 0); // the draw lands on Reflect
         const puncher = body('player', { x: 8, y: 5 }, ['Karate Chop'], { isPlayer: true });
@@ -184,5 +230,32 @@ describe('a wild Pokémon draws its move as Explorers of Sky does', () => {
         const ctx = field([fighter, foe], { neutralSides: true });
         const counts = tally(() => EnemyAI.decide(fighter, ctx), 200);
         expect(counts.get('regular') ?? 0).toBe(0);
+    });
+});
+
+describe('the EoS AI weight table covers the moves this game implements', () => {
+    /** Every move `isMoveImplemented` passes, by @pkmn id, over the generations `getPMDMove` walks. */
+    function implementedMoves(): Map<string, { name: string; num: number }> {
+        const out = new Map<string, { name: string; num: number }>();
+        for (const g of [9, 8, 7, 6, 5, 4, 3] as const) {
+            for (const move of pmdGenerations.get(g).moves) {
+                if (out.has(move.id) || !isMoveImplemented(move.name, g)) continue;
+                out.set(move.id, { name: move.name, num: move.num });
+            }
+        }
+        return out;
+    }
+
+    it('has a weight for every implemented move of Generations I-IV, the moves EoS has', () => {
+        const gaps = [...implementedMoves()]
+            .filter(([id, move]) => move.num <= 467 && eosMoveAiWeight(id) === undefined)
+            .map(([, move]) => move.name);
+        expect(gaps).toEqual([]);
+    });
+
+    it('leaves exactly the later moves on the fallback weight', () => {
+        const fallback = [...implementedMoves()].filter(([id]) => eosMoveAiWeight(id) === undefined);
+        expect(fallback.length).toBeGreaterThan(0);
+        expect(fallback.filter(([, move]) => move.num <= 467)).toEqual([]);
     });
 });

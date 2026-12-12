@@ -1,5 +1,5 @@
 import { SPRITE_FALLBACK_WHERE, spriteFallbackMessage, type SpriteFaultReason } from '../../../shared/lib/pokemon-sprite/sprite-fallback';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-database-closed';
+import { SAVE_CLOSED_BY_VERSIONCHANGE_REPORT, SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT } from '../database/save-database-closed';
 import { ALWAYS_SENT_WHERES, EXPECTED_NETWORK_KINDS, EXPECTED_NETWORK_KIND_IDS, expectedNetworkKind } from './expected-network';
 
 describe('expected-network kinds (owner 2026-12-03)', () => {
@@ -21,6 +21,13 @@ describe('expected-network kinds (owner 2026-12-03)', () => {
     it('lists nothing else: an unlisted degradation is not a kind', () => {
         expect(expectedNetworkKind('district/painting-missing', 'Map painting did not load (x.png)')).toBeNull();
         expect(expectedNetworkKind(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message)).toBeNull();
+    });
+
+    it('counts the save closed by a versionchange (a newer build retired it), and no other close', () => {
+        expect(expectedNetworkKind(SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.where, SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.message))
+            .toBe('save-closed:versionchange');
+        expect(expectedNetworkKind(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message)).toBeNull();
+        expect(expectedNetworkKind(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message)).toBeNull();
     });
 
     it('always sends the save closing and reopening under the tab', () => {

@@ -1667,7 +1667,8 @@ export class KecleonShopDialogComponent {
                 name: getPMDSpecies(leader.species)?.name ?? leader.species,
             });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
-            if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
+            // Switched off at the team desk, it haggles no more than in a dungeon.
+            if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups, leader.iqSkillsOff)) {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
                 // A closed stall's line stays the one the notice says.
                 if (this.counter() !== 'closed') {

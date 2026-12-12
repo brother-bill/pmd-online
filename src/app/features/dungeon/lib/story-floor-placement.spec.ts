@@ -14,6 +14,7 @@ import { dungeonLevel, getDungeonById } from '../../../shared/config/dungeon-reg
 import { reservedSpawnTiles } from '../../multiplayer/lib/mp-spawn';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
 import { STORY_FLOOR_OBJECTS } from '../../story/config/story-floor-encounters.config';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /** A 10x1 strip: rooms 0 (x<3), 1 (x 3-5), 2 (x 6-9); anything else a corridor. */
 const strip = (pos: GridPosition) => (pos.y !== 0 || pos.x < 0 || pos.x > 9 ? 0xff : pos.x < 3 ? 0 : pos.x < 6 ? 1 : 2);
@@ -140,6 +141,7 @@ function buildFloor(dungeonId: string, floor: number, runSeed: number): BuiltFlo
     const state = new DungeonStateManager();
     state.processGenerationResult(
         step.dungeon_data.list_tiles,
+        NEUTRAL_LOOT_KEY,
         hiddenStairs && info.hidden_stairs_spawn_x >= 0 ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y } : undefined,
     );
     return { tiles: step.dungeon_data.list_tiles, info, state };

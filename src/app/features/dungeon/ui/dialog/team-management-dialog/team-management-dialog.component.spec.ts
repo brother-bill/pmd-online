@@ -31,7 +31,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
@@ -306,6 +306,18 @@ describe('team & guild register — the party as the first cells of one box of i
             setFavorite: vi.fn((id: string, favorite: boolean) => {
                 if (favorite) entry(id).favorite = true;
                 else delete entry(id).favorite;
+                return Promise.resolve(true);
+            }),
+            // Writes through, as the real one does: a list, or no key at all.
+            // A NEW object, as a real read is: the panel's member is a
+            // computed over the box's rows, and a row mutated in place is
+            // one it cannot see change.
+            setIqSkillOn: vi.fn((id: string, skill: string, on: boolean) => {
+                const index = entries.findIndex(e => e.id === id);
+                const { iqSkillsOff: former, ...rest } = entries[index];
+                const kept = (former ?? []).filter(name => name !== skill);
+                const off = on ? kept : [...kept, skill];
+                entries[index] = off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
                 return Promise.resolve(true);
             }),
             // Writes through, as the real one does: the suffix, or no key at all.
@@ -926,6 +938,93 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
 
+    // ─── IQ skills on and off (owner 2026-12-10) ───
+
+    function iqToggles(): HTMLButtonElement[] {
+        return [...pane().querySelectorAll<HTMLButtonElement>('.panel .iq-toggle')];
+    }
+
+    function iqToggle(skill: string): HTMLButtonElement {
+        const found = iqToggles().find(b => b.firstChild!.textContent!.trim() === skill);
+        expect(found, `no toggle for ${skill}`).toBeDefined();
+        return found!;
+    }
+
+    it('lists every learned IQ skill as a toggle, all on, each described by its effect', async () => {
+        // Eevee at 100 IQ, group C by its dex number here.
+        await chooseFromMenu(cell('mon-0004'), 'IQ skills');
+        expect(dialog.panel()).toBe('iq');
+        expect(pane().querySelector('.box-grid')).toBeNull();
+        expect(pane().querySelector('.panel-title')!.textContent).toContain("Eevee's IQ skills");
+        const learned = unlockedIqSkills(100, 'C');
+        expect(iqToggles().map(b => b.firstChild!.textContent!.trim())).toEqual(learned.map(s => s.name));
+        for (const button of iqToggles()) {
+            expect(button.getAttribute('aria-pressed')).toBe('true');
+            expect(button.querySelector('.iq-state')!.textContent!.trim()).toBe('On');
+            const effect = document.getElementById(button.getAttribute('aria-describedby')!)!;
+            expect(effect.textContent!.trim().length).toBeGreaterThan(0);
+        }
+        expect(iqToggle('Brick Tough').getAttribute('aria-describedby')).toBe(
+            pane().querySelectorAll('.panel .iq-effect')[learned.findIndex(s => s.name === 'Brick Tough')].id,
+        );
+    });
+
+    it('switches a skill off and back on, saved on the Pokémon and said in words, focus kept', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'IQ skills');
+        const button = iqToggle('Item Catcher');
+        button.focus();
+        button.click();
+        await settle();
+        expect(save['setIqSkillOn']).toHaveBeenLastCalledWith('mon-0004', 'Item Catcher', false);
+        expect(team.find(e => e.id === 'mon-0004')!.iqSkillsOff).toEqual(['Item Catcher']);
+        // The same button, re-read in place: off, in words too.
+        expect(iqToggle('Item Catcher')).toBe(button);
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-pressed')).toBe('false');
+        expect(button.querySelector('.iq-state')!.textContent!.trim()).toBe('Off');
+        // The name never changes under a screen reader; the state is aria-pressed.
+        expect(button.querySelector('.iq-state')!.getAttribute('aria-hidden')).toBe('true');
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            "Eevee's Item Catcher is off. It does nothing in dungeons until you switch it back on.",
+        );
+        expect(iqToggles().filter(b => b.getAttribute('aria-pressed') === 'false')).toEqual([button]);
+
+        button.click();
+        await settle();
+        expect(save['setIqSkillOn']).toHaveBeenLastCalledWith('mon-0004', 'Item Catcher', true);
+        expect('iqSkillsOff' in team.find(e => e.id === 'mon-0004')!).toBe(false);
+        expect(button.getAttribute('aria-pressed')).toBe('true');
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            "Eevee's Item Catcher is on again.",
+        );
+    });
+
+    it('marks a switched-off skill on the Info panel, and drops its number from the modifiers', async () => {
+        team.find(e => e.id === 'mon-0004')!.iqSkillsOff = ['Brick Tough'];
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const sheet = pane().querySelector<HTMLElement>('.panel app-status-sheet')!;
+        const brick = [...sheet.querySelectorAll('li.skill')].find(
+            li => li.querySelector('.row-name')!.textContent!.trim() === 'Brick Tough',
+        )!;
+        expect(brick.querySelector('.skill-off')!.textContent!.trim()).toBe('(off)');
+        const modifiers = [...sheet.querySelectorAll('.row-name')].filter(el => !el.closest('li.skill'));
+        expect(modifiers.map(el => el.textContent!.trim())).not.toContain('Brick Tough');
+    });
+
+    it('says how to learn IQ skills on a Pokémon that has none, and Back returns to its cell', async () => {
+        await chooseFromMenu(cell('mon-0012'), 'IQ skills');
+        expect(iqToggles()).toEqual([]);
+        expect(pane().querySelector('.panel .empty-hint')!.textContent!.trim()).toBe(
+            enText('story.register.iq.none'),
+        );
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
+        expect(dialog.panel()).toBe('list');
+        await new Promise(resolve => setTimeout(resolve));
+        tick();
+        expect(document.activeElement).toBe(cell('mon-0012'));
+    });
+
     // ─── Reorder on the Info panel (owner, 2026-12-04) ───
 
     function reorderNames(): string[] {
@@ -1097,7 +1196,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the seven actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the eight actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -1108,6 +1207,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Make leader',
             'Join the party',
             'Give a held item',
+            'IQ skills',
             'Favorite',
             'Town look',
             'Set free',
@@ -1283,7 +1383,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('offers no forme switch on a species with one forme, and names no forme on its Info panel', async () => {
         await pressCell(cell('mon-0012'));
-        expect(menuLabels()).toHaveLength(7);
+        expect(menuLabels()).toHaveLength(8);
         expect(menuLabels().some(label => label.startsWith('Switch to'))).toBe(false);
         press(document.activeElement!, 'Escape');
         await settle();
@@ -1294,10 +1394,10 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('shows Meloetta the switch before it knows Relic Song, refused, with the reason in the hint', async () => {
         await pressCell(await meloetta(['Round', 'Psychic']));
-        // Eighth, before Set free (which stays last).
-        expect(menuLabels()).toHaveLength(8);
-        expect(menuLabels()[6]).toBe('Switch to Pirouette Forme');
-        expect(menuLabels()[7]).toBe('Set free');
+        // Ninth, before Set free (which stays last).
+        expect(menuLabels()).toHaveLength(9);
+        expect(menuLabels()[7]).toBe('Switch to Pirouette Forme');
+        expect(menuLabels()[8]).toBe('Set free');
         const item = menuItem('Switch to Pirouette Forme');
         expect(item.getAttribute('aria-disabled')).toBe('true');
         expect(item.querySelector('.item-hint')!.textContent).toContain('Learns Relic Song first');
@@ -1477,7 +1577,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(7);
+        expect(menuLabels().length).toBe(8);
         // Lead and Rest, and Set free: the hero anchors the story. The star
         // is the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
@@ -1487,9 +1587,10 @@ describe('team & guild register — the party as the first cells of one box of i
             null,
             null,
             null,
+            null,
             'true',
         ]);
-        expect(menuItems()[6].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[7].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
@@ -1515,7 +1616,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null]);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null, null]);
         expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
         menuItems()[2].click();
         await settle();
