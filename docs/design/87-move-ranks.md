@@ -1,15 +1,18 @@
 # 87. Move ranks: subtle, shared move growth (Rescue Team DX style)
 
-**Design, docs only. The numbers wait on the owner** (fleet job 9100,
-2026-12-10, epic #84). The request came from phearow on Discord
+**Design, approved by the owner 2026-12-12; phase 2 filed** (fleet jobs
+9100 and 9121, 2026-12-10 to 12, epic #84). The request came from phearow on Discord
 (`#feedback`, thread 1580047908860989592). The owner's reply the same day:
 "Move ranks would be nice if we can get it right and balanced (some moves if
 at 100% accuracy might be too strong, should be subtle buffs, not sure how
 Rescue Team DX does it)."
 
 This is phase 1: research how Rescue Team DX does it, then propose a subtle
-version. Nothing is built until the owner approves the numbers in §3. At
-approval, phase 2 (§8) is filed as tickets. Choices this run made on its own
+version. **Owner decision (2026-12-12):** "Approved: the §3 table (+10%
+power, accuracy +4 only for 70–95 moves and never above 95, +2 PP at rank
+5)." The owner added one requirement: the move list must show each move's
+rank progress as an exp bar, or a UI just as visible, not only a number
+(§7). Phase 2 (§8) is filed as tickets with that in its brief. Choices this run made on its own
 are marked **Behavior (decided)**. They are all reversible, and §9 lists the
 alternatives.
 
@@ -81,7 +84,7 @@ Read at pmd-online `52c20b09`. Line numbers drift.
 - **Nothing raises a move's own numbers today.** No Ginseng, no PP Up.
   `PMDMove.ginseng` exists but is always 0. The Power Drink is a stat stage.
 
-## 3. The proposal: the numbers for the owner
+## 3. The numbers (approved by the owner 2026-12-12)
 
 A move has a **rank from 1 to 5**. Rank 1 is today's move, unchanged. The
 team earns **rank points** for each move by using it, and the rank follows
@@ -268,16 +271,28 @@ with itself.
 
 ## 7. What the player sees
 
-**Behavior (decided)**, built on doc 85's `app-move-row` and its detail
-box:
+**Owner requirement (2026-12-12): every move list shows each move's rank
+progress as an exp bar**, or a UI just as visible, in the ROW itself, not
+only a number and not only in a detail box. The rest is **Behavior
+(decided)**:
 
-- The row shows the rank as a short chip, `R3`, and its accessible name
-  says "Rank 3 of 5". An excluded move shows "Doesn't rank" in the detail
-  box and no chip.
+- Each rankable move's row carries a short rank chip, `R3`, and beside it a
+  thin exp bar filled to the share of the way from this rank's threshold to
+  the next (32 points is 17 of the 35 between rank 2 at 15 and rank 3 at
+  50, so the bar is 49% full). At rank 5 the bar is
+  full and says "Max". The bar has a visible track and fill (3:1 against
+  the row, WCAG 1.4.11), and its numbers are in the row's accessible name:
+  "Rank 3 of 5, 32 of 50 points". It is a `role="meter"` only where the row
+  is not itself the focusable control, so a screen reader hears it once.
+- The lists that carry it: the dungeon ground menu's Moves and teammate
+  Moves pages, the hub Tab menu's Moves page, and the Team box's move
+  list. It is one shared component, so doc 85's `app-move-row` (BM-1)
+  hosts the same one when it lands, rather than a second copy.
+- An excluded move shows no chip and no bar, and its detail says "Doesn't
+  rank" in words.
 - The detail box lists each number with its bonus, for example
-  "Power 97 (+7)", "Accuracy 84 (+4)" and "PP 9 (+2)", and has a progress
-  bar to the next rank with its numbers in text ("32 / 50"). The bar is
-  never the only carrier.
+  "Power 97 (+7)", "Accuracy 84 (+4)" and "PP 9 (+2)", and repeats the
+  points in text ("32 / 50"). The bar is never the only carrier.
 - The word is "Rank", the owner's word. The team's exploration rank (doc
   04's Bronze, Silver…) is always a name, never a number, so the two don't
   read alike.
@@ -307,13 +322,16 @@ In order; each lists what it touches and what proves it.
 5. **MR-5 Multiplayer.** `CombatSheet.moveRanks`, its `parseCombatSheet`
    clamp and specs, the host reading it, the owner earning from the
    outcome. Depends on 3.
-6. **MR-6 UI.** The rank chip and detail-box lines on `app-move-row` (doc
-   85), i18n in en/es/ja, the wiki paragraph. Depends on 2 and on doc 85's
-   row having shipped.
+6. **MR-6 UI.** The owner's exp bar (§7): one shared rank chip and bar
+   component on every move list named in §7, the detail lines, i18n in
+   en/es/ja, the wiki paragraph. Depends on 2 and 4 (it reads the
+   profile's points). It does not wait for doc 85: BM-1's row hosts the
+   same component when it lands.
 
-No e2e test: every rule here is the engine's, with a unit spec on the same
-seed. The one browser-only piece, the chip, sits on a row doc 85's own
-specs already cover.
+No new e2e test: every rule here is the engine's, with a unit spec on the
+same seed, and the bar is a unit spec over its fill and accessible name.
+`ui-scale-probe`'s portrait phone gains one layout fact (the bar fits a
+44px row) rather than a new file.
 
 ## 9. Alternatives the owner can pick instead
 
