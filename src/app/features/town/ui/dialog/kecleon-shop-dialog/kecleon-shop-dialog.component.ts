@@ -2650,7 +2650,11 @@ export class KecleonShopDialogComponent {
     }
 
     private async refresh(): Promise<void> {
-        this.sync.markDirty(); // hub checkpoint (doc 09 §2)
+        // Hub checkpoint (doc 09 §2), soon rather than at the end of the
+        // window: a sale after a run is progress (`SyncService.markDirty`).
+        // Opening the counter calls this too, and a visit that bought nothing
+        // sends nothing.
+        this.sync.markDirty({ soon: true });
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         const bag = await this.save.getBag();

@@ -609,11 +609,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                own: both come from the dock root, which is what puts the
                label in the game font (owner playtest 2026-10-27). 44px is
                the 2.5.8 floor on the RENDERED size, so it does not scale.
-               The dock spaces its items, so there is no row box here. */
+               The dock spaces its items, so there is no row box here, and
+               the button's box (corners, padding, edge) is the dock's, for
+               every docked button (styles.scss, app-hud-dock). */
             .dock-button {
-                padding: 0.3em 0.7em;
-                border-radius: 0.25em;
-                border-width: max(1px, 0.03em);
                 min-height: 44px;
             }
 

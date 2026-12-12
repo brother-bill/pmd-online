@@ -163,7 +163,7 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'secret-bazaar', who: 'The Secret Bazaar', where: 'Behind some hidden stairs',
-        what: `${keeper('wares')} sells wares and ${keeper('trade')} buys or swaps items. ${keeper('heal')} heals the team, ${keeper('belly')} fills your Belly and ${keeper('escape')} takes you out, each for a fee.`,
+        what: `${keeper('wares')} sells a few wares, each only once, and ${keeper('trade')} buys or swaps items. ${keeper('heal')} heals the team, ${keeper('belly')} fills your Belly and ${keeper('escape')} takes you out, each for a fee.`,
         pays: 'carried',
     },
     {

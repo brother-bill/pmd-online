@@ -1,4 +1,5 @@
 import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
+import { rollFaintSong } from './faint-song';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainScale,
@@ -141,7 +142,9 @@ import {
     iqCollector,
     COLLECTOR_BOX_DROP_CHANCE,
     COLLECTOR_BOXES,
+    permanentTravelSpeed,
 } from './iq-skills';
+import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -189,7 +192,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
-import { RangeResolver, hiddenFromMove } from './range-resolver';
+import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -1856,9 +1859,9 @@ export class TurnEngine implements TurnEngineContext {
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 this.attackMirror = { action: playerAction, sent: false };
-                await this.tracked('player-strike', this.executeLinkedChain(playerAction));
+                const cast = await this.tracked('player-strike', this.executeLinkedChain(playerAction));
 
-                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction));
+                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction, cast));
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -2429,6 +2432,28 @@ export class TurnEngine implements TurnEngineContext {
         else this.dungeonState.digOutBuriedItem(at.x, at.y);
         this.onWallBroken({ x: at.x, y: at.y }, breaker);
         return true;
+    }
+
+    /**
+     * An explosion's blast (`explosion-blast.ts`, doc 83 §3.16): the ground
+     * items within `radius` of `center` are destroyed, as EoS's
+     * `TryExplosion` destroys them. Two are spared, by this game's rule: a
+     * Kecleon shop's priced stock (the keeper's, not the floor's) and a
+     * find-item mission's item, whose job would otherwise be lost for the
+     * run. Reported as consumed, never as a pick-up, so a party claims the
+     * tiles for everyone and no mission is credited.
+     */
+    destroyFloorItemsAround(center: GridPosition, radius: number): number {
+        const destroyed = this.dungeonState.getItemLocations().filter(item => {
+            if (chebyshev(item, center) > radius) return false;
+            const held = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+            return held?.shopPrice === undefined && held?.missionId === undefined;
+        });
+        for (const item of destroyed) this.dungeonState.pickUpItem(item.x, item.y);
+        if (destroyed.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: destroyed, cause: 'blast' });
+        }
+        return destroyed.length;
     }
 
     /**
@@ -3519,12 +3544,14 @@ export class TurnEngine implements TurnEngineContext {
      * deliberately does NOT stop when a move misses or a target faints: EoS
      * fires the whole link and so do we, which is what makes the accuracy
      * tax a real cost rather than a formality.
+     *
+     * Resolves to whether the head of the chain was cast (see
+     * `executeAttackStrike`), which is what a weather double-strike repeats.
      */
-    private async executeLinkedChain(playerAction: EntityAction): Promise<void> {
+    private async executeLinkedChain(playerAction: EntityAction): Promise<boolean> {
         const chain = this.linkedChainFor(playerAction);
         if (chain.length <= 1) {
-            await this.executeAttackStrike(playerAction, true);
-            return;
+            return this.executeAttackStrike(playerAction, true);
         }
 
         const scale = linkAccuracyScale(chain.length);
@@ -3532,17 +3559,20 @@ export class TurnEngine implements TurnEngineContext {
             name: who(this.playerAdapter),
             chain: chain.join(' → '),
         });
+        let headCast = false;
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || this.playerAdapter.stats.hp <= 0) break;
             // The first cast rides the animation the prompt already started;
             // each later one re-arms its own, so a three-link plays three
             // swings instead of one swing and two silent resolutions.
             if (step > 0) this.playerAdapter.beginChainedAttack(chain[step]);
-            await this.executeAttackStrike(
+            const cast = await this.executeAttackStrike(
                 { ...playerAction, moveName: chain[step], accuracyScale: scale },
                 true,
             );
+            if (step === 0) headCast = cast;
         }
+        return headCast;
     }
 
     /**
@@ -3620,9 +3650,6 @@ export class TurnEngine implements TurnEngineContext {
             deferred,
             ...(struggle ? { struggle } : {}),
         });
-        // Paid after the sheet left, so its PP is what the cast left: the
-        // host repeats the move only when that was more than nothing.
-        if (ticket) this.payWeatherRepeatPp(action);
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -3665,39 +3692,27 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * The PP of a weather double-strike's second cast on a host-combat floor
-     * (#5821), spent here at decision time like the cast's own. The floor
-     * host repeats a move under Chlorophyll / Swift Swim only when the sheet
-     * it was sent still had PP for it (`party-strike-resolver.ts`,
-     * `extraSwing`), which is exactly when this pays.
-     */
-    private payWeatherRepeatPp(action: EntityAction): void {
-        const adapter = this.playerAdapter;
-        const moveName = action.moveName;
-        if (!moveName || !strikesOnCast(moveName)) return;
-        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
-        if (!this.ppTracker.canUseMove(adapter.id, moveName)) return;
-        if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
-            this.ppTracker.deductPP(adapter.id, moveName);
-        }
-    }
-
-    /**
      * Resolve one player attack strike (animation → hit-frame → damage/effects).
      * Factored out of the player-attack branch so `executeExtraSwing` can
      * replay it for a bonus hit. `deductPp` is false on Extra/Quick Striker's
-     * repeat of the regular attack (which costs nothing anyway). `repeat`
-     * marks a weather double-strike's second cast, which pays its PP even
-     * when the first was a charged release: only the charge turn paid for the
-     * first. The caller mirrors the intent to peers only once (the extra
-     * hit's enemy damage reconciles through the ENTITY_DAMAGED →
-     * reportEnemyDamage path).
+     * repeat of the regular attack (which costs nothing anyway) and on a
+     * weather double-strike's repeat. `repeat` marks that repeat: it is the
+     * same use of the move as the cast before it (Discord 2026-12-09, owner
+     * 2026-12-10: Mystery Dungeon spends a move's PP once per use), so it
+     * neither pays nor asks for PP, and the cast that just spent the last
+     * point still strikes twice. The caller mirrors the intent to peers only
+     * once (the extra hit's enemy damage reconciles through the
+     * ENTITY_DAMAGED → reportEnemyDamage path).
+     *
+     * Resolves to whether the strike went off: the regular attack or a cast
+     * move, not a cast a seal, a lock, Struggle or empty PP turned away.
      */
     private async executeAttackStrike(
         playerAction: EntityAction,
         deductPp: boolean,
         repeat = false,
-    ): Promise<void> {
+    ): Promise<boolean> {
+        let cast = false;
         // Start attack animation (don't await — resolve combat at hitFrame)
         const animDone = this.playerAdapter.executeAction(playerAction, this);
         let animationHandled = false;
@@ -3724,6 +3739,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.reportPeerFriendlyFire(this.playerAdapter, results, undefined);
             });
             animationHandled = true;
+            cast = true;
         } else {
             const moveName = playerAction.moveName!;
             // Taunt and Terrified both refuse the cast by CATEGORY, and both
@@ -3743,7 +3759,7 @@ export class TurnEngine implements TurnEngineContext {
                     name: who(this.playerAdapter),
                     move: moveName,
                 });
-            } else if (this.mustStruggle(this.playerAdapter, playerAction)) {
+            } else if (!repeat && this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', {
                     name: who(this.playerAdapter),
                 });
@@ -3755,6 +3771,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.markMixedDamage(struggleResults);
                 await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, this.playerAdapter));
             } else if (
+                !repeat &&
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
             ) {
@@ -3762,11 +3779,10 @@ export class TurnEngine implements TurnEngineContext {
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
                 // drawn when the skill is active (owner-local). A charged
-                // release paid its PP on the charge turn; a weather
-                // double-strike's repeat of it is a second cast and pays.
+                // release paid its PP on the charge turn.
                 if (
                     deductPp &&
-                    (repeat || !playerAction.chargedRelease) &&
+                    !playerAction.chargedRelease &&
                     (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
@@ -3776,6 +3792,7 @@ export class TurnEngine implements TurnEngineContext {
                     this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
                 });
                 animationHandled = true;
+                cast = true;
             }
 
             this.checkWeatherMove(moveName);
@@ -3791,6 +3808,7 @@ export class TurnEngine implements TurnEngineContext {
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
+        return cast;
     }
 
     /**
@@ -3802,18 +3820,20 @@ export class TurnEngine implements TurnEngineContext {
      * (chance 0 → no RNG drawn), so a holder-less party keeps the seeded
      * stream stable.
      *
-     * Chlorophyll / Swift Swim stand for EoS's doubled speed in their
-     * weather, which is two actions, each paid for. So their repeat of a move
-     * costs that move's PP like a second cast (PP Saver included), and a move
-     * with no PP left is not repeated at all: Double Hit lands four hits in
-     * the sun for 2 PP, not 1. Their repeat of the regular attack is free, as
-     * the regular attack always is. They are checked only when the IQ roll
-     * did not fire, so the two never stack into three swings in one turn.
+     * Chlorophyll / Swift Swim repeat the holder's attack in their weather,
+     * and the repeat is part of the same use: Mystery Dungeon spends a move's
+     * PP once per use (Discord 2026-12-09, owner 2026-12-10), so Double Hit
+     * lands four hits in the sun for 1 PP, and a cast that spent the move's
+     * last point still repeats. `cast` is whether the first strike went off:
+     * a cast turned away (no PP, a seal, a lock, Struggle) is not repeated.
+     * Their repeat of the regular attack is free, as the regular attack
+     * always is. They are checked only when the IQ roll did not fire, so the
+     * two never stack into three swings in one turn.
      *
      * The repeat mirrors no second intent: its enemy damage reconciles
      * through the normal ENTITY_DAMAGED report.
      */
-    private async executeExtraSwing(playerAction: EntityAction): Promise<void> {
+    private async executeExtraSwing(playerAction: EntityAction, cast = true): Promise<void> {
         const adapter = this.playerAdapter;
         if (adapter.stats.hp <= 0 || !this.isDamagingAttack(playerAction)) return;
         const moveName = playerAction.moveName;
@@ -3825,13 +3845,12 @@ export class TurnEngine implements TurnEngineContext {
                 return;
             }
         }
-        if (!abilityDoubleStrikes(adapter, this.getWeather())) return;
-        if (moveName && !this.ppTracker.canUseMove(adapter.id, moveName)) return;
+        if (!cast || !abilityDoubleStrikes(adapter, this.getWeather())) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(adapter),
             ability: abilityNamed(adapter, 'weatherDoubleStrike'),
         });
-        await this.executeAttackStrike(playerAction, true, true);
+        await this.executeAttackStrike(playerAction, false, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -4499,6 +4518,7 @@ export class TurnEngine implements TurnEngineContext {
             isPlayer: true,
             isAlly: false,
             megaForme: this.playerAdapter.megaForme,
+            ...(this.playerAdapter.formeSpecies ? { formeSpecies: this.playerAdapter.formeSpecies } : {}),
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
@@ -4546,6 +4566,7 @@ export class TurnEngine implements TurnEngineContext {
                 isAlly: true,
                 isShiny: ally.isShiny === true,
                 megaForme: ally.megaForme,
+                ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
@@ -5928,6 +5949,17 @@ export class TurnEngine implements TurnEngineContext {
         this.floorEntryPickupDisabled = disabled;
     }
 
+    /**
+     * The chance a wild sings Perish Song as it faints (`faint-song.ts`):
+     * `BALANCE.pitFaintPerishSongChance` in the Pit of 104 Trials, set by
+     * the scene. 0 by default, which draws nothing.
+     */
+    private faintSongChance = 0;
+
+    setFaintSongChance(songChance: number): void {
+        this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /**
@@ -7137,7 +7169,7 @@ export class TurnEngine implements TurnEngineContext {
                 // The resolver's reach, so a leader inside a wall counts the
                 // teammate beside it in the rock.
                 pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
-                move.cutsCorners ?? false,
+                passesWallCorner(move),
                 pos => this.getRoomIndex(pos),
             );
             let inBlast = 0;
@@ -7753,7 +7785,7 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         const stats = adapter.stats;
         stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        resetTravelSpeed(stats);
+        resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.practiceSwinger = undefined;
@@ -8504,12 +8536,7 @@ export class TurnEngine implements TurnEngineContext {
         if (surveyor) {
             const terrain = this.store.terrainData();
             if (terrain) {
-                const tiles: { x: number; y: number }[] = [];
-                for (let y = 0; y < terrain.length; y++) {
-                    const row = terrain[y];
-                    for (let x = 0; x < row.length; x++) tiles.push({ x, y });
-                }
-                this.store.markExplored(tiles);
+                this.store.markExplored(wholeFloorTiles(terrain));
                 this.addMessage('dungeon.log.iq.map-surveyor');
             }
         } else if (sensor) {
@@ -8941,6 +8968,9 @@ export class TurnEngine implements TurnEngineContext {
         // Aftermath explodes on the fallen holder before it's removed.
         const blasted: DungeonEntity[] = [];
         this.applyAftermath(defeated, { felled: blasted });
+        // The Pit's faint song (`faint-song.ts`): 0 everywhere else, and
+        // then nothing is drawn.
+        rollFaintSong(defeated, this.faintSongChance, this);
 
         if (defeated.playFaint) {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());

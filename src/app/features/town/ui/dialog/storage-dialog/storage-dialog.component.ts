@@ -1800,7 +1800,8 @@ export class StorageDialogComponent {
      */
     private async moved(): Promise<void> {
         await this.deliverOwed();
-        this.sync.markDirty();
+        // Soon, not at the end of the window (`SyncService.markDirty`).
+        this.sync.markDirty({ soon: true });
     }
 
     /**

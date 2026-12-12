@@ -1,6 +1,7 @@
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { describeMove, getPMDMove, pmdGenerations } from './pmd-move-adapter';
+import { logText } from '../../../../testing/log-text';
 
 describe('pmd-move-data (generated EoS import)', () => {
     it('every generated id is a REAL @pkmn move (guards silent lookup misses)', () => {
@@ -46,8 +47,8 @@ describe('pmd-move-data (generated EoS import)', () => {
     });
 
     it("describeMove prefers this game's own line over the mainline shortDesc", () => {
-        expect(describeMove('Tackle')).toMatch(/ — Hits the target\.$/);
-        expect(describeMove('Explosion')).toMatch(/The user explodes\. Every Pokémon within two tiles, the user too/);
+        expect(describeMove('Tackle', logText)).toMatch(/ — Hits the target\.$/);
+        expect(describeMove('Explosion', logText)).toMatch(/The user explodes, even with nobody near\. Every Pokémon within two tiles of it, the user too/);
     });
 });
 

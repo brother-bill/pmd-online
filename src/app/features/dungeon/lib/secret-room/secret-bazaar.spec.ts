@@ -25,6 +25,8 @@ import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { logTexts } from '../../../../../testing/log-text';
+import { TestBed } from '@angular/core/testing';
+import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
 
 /**
  * The Secret Bazaar (doc 30 §1.3.2) — the destination G2 left open.
@@ -191,6 +193,7 @@ describe('the five counters — what is on offer', () => {
                 return { ...slot };
             }),
             restoreBelly: vi.fn(),
+            bazaarWaresSold: () => [] as string[],
             ...over,
         };
     }
@@ -254,6 +257,21 @@ describe('the five counters — what is on offer', () => {
         expect(sheet.offers.map(o => o.price)).toEqual(wares.map(w => w.buyPrice));
     });
 
+    it('greys a ware Ursaring already sold, and says so before money', () => {
+        const wares = bazaarWares(SEED, DL);
+        const sold = wares[0];
+        // Broke as well as sold out: the row says sold out, because money
+        // would not bring it back.
+        const store = makeStore({ runMoney: () => 0, bazaarWaresSold: () => [sold.itemKey] });
+        const sheet = bazaarSheet('wares', 'Ursaring', store as never, hurtParty(), SEED, DL);
+        const row = sheet.offers.find(o => o.id === `buy:${sold.itemKey}`);
+        expect(row?.disabled).toBe(true);
+        expect(row?.whyKey).toBe('story.bazaar.why.soldOut');
+        for (const other of sheet.offers.filter(o => o !== row)) {
+            expect(other.whyKey, other.id).toBe('story.bazaar.why.broke');
+        }
+    });
+
     it('offers Swalot two rows per bag stack and skips the stuck ones', () => {
         const store = makeStore({
             inventory: () => [
@@ -299,6 +317,7 @@ describe('applyBazaarOffer — buying it', () => {
         let wallet = walletMoney;
         /** What reached the save: every wallet debit, in order. */
         const walletDebits: number[] = [];
+        const sold: string[] = [];
         const store = {
             runMoney: () => purse,
             walletMoney: () => wallet,
@@ -325,6 +344,12 @@ describe('applyBazaarOffer — buying it', () => {
                 return { itemKey: slot.itemKey, count };
             }),
             restoreBelly: vi.fn(),
+            /** The real store's per-floor ledger of rows Ursaring has sold. */
+            sold,
+            bazaarWaresSold: () => sold,
+            markBazaarWareSold: (itemKey: string) => {
+                if (!sold.includes(itemKey)) sold.push(itemKey);
+            },
         };
         const party: BazaarParty = {
             members: [
@@ -388,6 +413,52 @@ describe('applyBazaarOffer — buying it', () => {
         ).toBe(true);
         expect(store.addToInventory).toHaveBeenCalledWith(ware.itemKey, ware.count);
         expect(purse()).toBe(5000 - ware.buyPrice);
+    });
+
+    /**
+     * Discord 2026-12-09: a Leppa Berry row never ran out, so one shelf sold
+     * as many as the party could pay for. Every row is one stack, like a
+     * Kecleon ware on its tile, and is gone once bought.
+     */
+    it('sells every ware on the shelf once, and then it is sold out', () => {
+        const { store, party, purse } = harness(1_000_000);
+        const wares = bazaarWares(SEED, DL);
+        expect(wares.length).toBeGreaterThan(1);
+        let spent = 0;
+        for (const ware of wares) {
+            const id = `buy:${ware.itemKey}`;
+            expect(applyBazaarOffer('wares', id, store as never, party, SEED, DL).ok, id).toBe(true);
+            spent += ware.buyPrice;
+
+            const again = applyBazaarOffer('wares', id, store as never, party, SEED, DL);
+            expect(again.ok, `${id} a second time`).toBe(false);
+            expect(logTexts(again.messages)).toEqual([
+                `Ursaring: “The ${ware.name} is sold. That was all I had.”`,
+            ]);
+            expect(purse(), 'a sold-out row costs nothing').toBe(1_000_000 - spent);
+        }
+        expect(store.addToInventory).toHaveBeenCalledTimes(wares.length);
+        expect(store.sold).toEqual(wares.map(w => w.itemKey));
+
+        const sheet = bazaarSheet('wares', 'Ursaring', store as never, party, SEED, DL);
+        for (const offer of sheet.offers) {
+            expect(offer.disabled, offer.id).toBe(true);
+            expect(offer.whyKey, offer.id).toBe('story.bazaar.why.soldOut');
+        }
+    });
+
+    it('a ware the bag refused is still on the shelf', () => {
+        const { store, party } = harness();
+        const ware = bazaarWares(SEED, DL)[0];
+        store.addToInventory = vi.fn(() => false);
+        expect(
+            applyBazaarOffer('wares', `buy:${ware.itemKey}`, store as never, party, SEED, DL).ok,
+        ).toBe(false);
+        expect(store.sold).toEqual([]);
+        store.addToInventory = vi.fn(() => true);
+        expect(
+            applyBazaarOffer('wares', `buy:${ware.itemKey}`, store as never, party, SEED, DL).ok,
+        ).toBe(true);
     });
 
     it('refuses an offer id it never minted', () => {
@@ -473,5 +544,21 @@ describe('a bazaar keeper is solid (doc 30 §1.3.2)', () => {
             species: 'Kirlia',
         });
         expect(state.getTileStateAt(4, 3)?.hasBazaarStall).toBeUndefined();
+    });
+});
+
+describe('DungeonTurnStore.bazaarWaresSold — the shelf ledger', () => {
+    it('records a row once and starts every floor empty', () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({});
+        const store = TestBed.inject(DungeonTurnStore);
+        expect(store.bazaarWaresSold()).toEqual([]);
+        store.markBazaarWareSold('leppa_berry');
+        store.markBazaarWareSold('leppa_berry');
+        store.markBazaarWareSold('oran_berry');
+        expect(store.bazaarWaresSold()).toEqual(['leppa_berry', 'oran_berry']);
+        // The next floor is a new bazaar, or none: a fresh shelf.
+        store.resetForNewFloor();
+        expect(store.bazaarWaresSold()).toEqual([]);
     });
 });

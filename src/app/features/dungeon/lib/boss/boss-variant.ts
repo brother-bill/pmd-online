@@ -1,4 +1,6 @@
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 
 /**
  * Which variant a boss spawns as: its forme and its coat, stated once so the
@@ -13,8 +15,10 @@ import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generati
  *   `bossForme` reads exactly that entry.
  * - **Coat.** A Pit trial and the weekly raid always guard a shiny
  *   (`bossAlwaysShiny`, which `BossFloor` calls). A story boss rolls
- *   `BALANCE.shinyBossChance` from the run seed when the floor builds, so
- *   nothing before the run can name its coat.
+ *   `BALANCE.shinyBossChance` (`storyBossShiny`) from the run seed under
+ *   the run's contents salt when the floor builds, so nothing before the
+ *   run can name its coat, an expedition code included
+ *   (`floor-contents.ts`, owner 2026-12-10).
  */
 
 /** The run modes whose boss is shiny without a roll. */
@@ -26,6 +30,29 @@ export interface BossCoatContext {
 /** A Pit trial's legendary is its guaranteed prize, and the raid's IS the shiny. */
 export function bossAlwaysShiny(ctx: BossCoatContext): boolean {
     return ctx.isPit || ctx.isRaid;
+}
+
+/**
+ * A story boss's coat: a pure hash of the run's CONTENTS seed
+ * (`DungeonRunService.contentsRunSeed`, the run seed under its salt), the
+ * floor and the boss's spawn slot, never a gameplay draw, so every party
+ * member holding the starter's salt sees the same coat whenever their boss
+ * floor builds. Unchanged from the run-seed roll on a run with no salt.
+ *
+ * A party member still on a build from before 2026-12-10 rolls the coat off
+ * the bare run seed, so for that one boss its screen can show a different
+ * coat from a newer starter's. Only the look and the recruit offer differ,
+ * never the fight, and a reload onto the new build ends it. Rolling off the
+ * bare seed again would put the coat back in the shared code, which is what
+ * this function exists to stop.
+ */
+export function storyBossShiny(
+    contentsRunSeed: number,
+    floor: number,
+    spawnIndex: number,
+    odds: number = BALANCE.shinyBossChance,
+): boolean {
+    return (floorSeedFrom(contentsRunSeed, floor ^ ((spawnIndex + 1) << 16)) >>> 8) / 0x1000000 < odds;
 }
 
 /**

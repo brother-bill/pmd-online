@@ -30,7 +30,9 @@ describe('canon PMD move ranges', () => {
         expect(ember.cutsCorners).toBe(true);
         // Flamethrower is a 10-tile line
         expect(getPMDMove('Flamethrower').range).toBe('front-10');
-        // Dashes reach 2 tiles and canonically do NOT cut corners
+        // Dashes reach 2 tiles; their row does not cut corners (EoS's
+        // RANGE_FRONT_2), so the AI keeps the corner rule. Used, they pass
+        // one anyway (range-resolver-corners.spec.ts).
         const quick = getPMDMove('Quick Attack');
         expect(quick.range).toBe('front-2');
         expect(quick.cutsCorners).toBe(false);

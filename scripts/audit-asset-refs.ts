@@ -93,8 +93,8 @@ async function head(url: string): Promise<number> {
             const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20_000) });
             status = response.status;
             if (response.ok) return status;
-            // A 404 is an answer; only a 5xx or a throw is worth a retry.
-            if (status < 500) return status;
+            // A 404 is an answer. A 409 or 429 is not: the CDN gives them at random under a sweep.
+            if (status < 500 && status !== 409 && status !== 429) return status;
         } catch {
             status = 0;
         }
