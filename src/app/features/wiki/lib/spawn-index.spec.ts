@@ -278,7 +278,10 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
         let only = 0;
         let also = 0;
         for (const row of index.species) {
-            const alone = row.regional !== null && row.foundIn.length === 0 && row.other.every(source => source.kind === 'travel');
+            // A form of its own region's line (Ninetales-Alola) is evolved into at any Spring (#6340).
+            const evolvedInto = row.family?.steps.some(step => step.to === row.name) ?? false;
+            const alone = row.regional !== null && row.foundIn.length === 0 && !evolvedInto
+                && row.other.every(source => source.kind === 'travel');
             expect(onlyText(row), row.name).toBe(alone);
             expect(onlyShort(row), row.name).toBe(alone);
             if (row.regional && !alone) {
@@ -288,7 +291,7 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
             }
             if (alone) only++;
         }
-        // Today both kinds exist: forms evolved into at a regional Spring, and forms only Minecraft brings.
+        // Today both kinds exist: forms evolved into at a Spring, and forms only Minecraft brings.
         expect(only).toBeGreaterThan(0);
         expect(also).toBeGreaterThan(0);
     });
@@ -303,7 +306,9 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
             }
         }
         // A table naming one, built here, so the rule is exercised before any real row does.
-        const form = names.find(name => getPMDSpriteInfo(name).hasSprite && index.speciesByName.get(name)!.other.length === 1)!;
+        // One that lives in no dungeon yet: wave 1 (#6340) gave the Alolan forms tables of their own.
+        const form = names.find(name => getPMDSpriteInfo(name).hasSprite
+            && index.speciesByName.get(name)!.foundIn.length === 0 && index.speciesByName.get(name)!.other.length === 1)!;
         const tables = { ...DUNGEON_SPAWN_TABLES, 'tiny-woods': [...DUNGEON_SPAWN_TABLES['tiny-woods'], { species: form, weight: 10 }] };
         const built = buildSpawnIndex({ tables, names: { es: SPECIES_NAMES_ES, ja: SPECIES_NAMES_JA }, fishing: FISHING_POOLS });
         const row = built.speciesByName.get(form)!;
@@ -330,13 +335,19 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
             'Into Marowak at level 28',
             'Into Marowak-Alola at level 28 at the Luminous Spring in The Sealed Coast',
         ]);
-        expect(evolutionShort(index.speciesByName.get('Zigzagoon-Galar')!)).toEqual([
-            'Into Linoone-Galar at level 20 at the Luminous Spring in The Hollow Crown',
-        ]);
+        // Owner 2026-12-10 (#6340): a regional form's own line is a usual edge, open at every Spring.
+        expect(evolutionShort(index.speciesByName.get('Zigzagoon-Galar')!)).toEqual(['Into Linoone-Galar at level 20']);
         expect(evolutionShort(index.speciesByName.get('Linoone-Galar')!)).toEqual([
-            'From Zigzagoon-Galar at level 20 at the Luminous Spring in The Hollow Crown',
+            'From Zigzagoon-Galar at level 20',
             'Into Obstagoon at level 35',
         ]);
+        expect(index.speciesByName.get('Vulpix-Alola')!.evolvesElsewhere).toEqual([]);
+        expect(index.speciesByName.get('Cubone')!.family?.steps.filter(step => step.from === 'Cubone').map(step => step.to))
+            .toEqual(['Marowak', 'Marowak-Alola']);
+        // Evolved into at any Spring, so Minecraft is not its only way in; nor is its pre-evolution's,
+        // which lives in Mt. Faraway since wave 1 (#6340).
+        expect(index.speciesByName.get('Ninetales-Alola')!.other).toEqual([{ kind: 'travel', only: false }]);
+        expect(index.speciesByName.get('Vulpix-Alola')!.other).toEqual([{ kind: 'travel', only: false }]);
     });
 
     it('is found the way players say it, and the way each language names it', () => {

@@ -17238,7 +17238,11 @@
                 "review-expedition": "Review expedition in {{name}}",
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
-                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only"
+                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
+                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -17260,7 +17264,10 @@
             "rescue-job": {
                 "title": "🆘 {{team}} ({{species}})",
                 "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP",
-                "reward-claimed": "Reward claimed: rescue points only"
+                "reward-claimed": "Reward claimed: rescue points only",
+                "on-the-way-one": "1 rescuer already on the way",
+                "on-the-way-many": "{{count}} rescuers already on the way",
+                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18751,6 +18758,13 @@
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
                 "quick_mark_aria": "in quick slot {{slot}}"
+            },
+            "rest": {
+                "title": "Save & leave?",
+                "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "left": "Left behind: {{items}}.",
+                "yes": "Save & leave",
+                "no": "Keep exploring"
             },
             "buffer": {
                 "kind": {

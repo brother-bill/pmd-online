@@ -41,7 +41,8 @@
  * a new untracked follow-up. The counts only shrink, like
  * `eslint-rules/lib-allowlist.mjs`; the backfill tickets of #6319 remove them.
  *
- * `readOpenItems(file)` is the parser the rest of #6319's sweep reuses.
+ * `readOpenItems(file)` is the parser the rest of #6319's sweep reuses
+ * (`sweep.mjs` holds the bullets against the fleet board).
  * Node builtins only, like the other scripts here.
  */
 
@@ -52,7 +53,7 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { DOC_FOLLOWUPS_ALLOWLIST } from './allowlist.mjs';
 
-const APP_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+export const APP_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** The folders read, relative to the app root. */
 export const SCANNED_DIRS = ['docs/audit', 'docs/design'];
@@ -452,8 +453,11 @@ function* walk(dir) {
     }
 }
 
-/** The docs to read: every scanned folder, or those of `paths` (relative to `cwd`) inside one. */
-function* targets(root, paths, cwd) {
+/**
+ * The docs to read: every scanned folder, or those of `paths` (relative to
+ * `cwd`) inside one. The sweep (`sweep.mjs`) reads the same set.
+ */
+export function* targets(root, paths, cwd) {
     if (paths.length === 0) {
         for (const dir of SCANNED_DIRS) yield* walk(join(root, dir));
         return;
