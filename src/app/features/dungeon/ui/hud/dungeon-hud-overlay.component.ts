@@ -42,6 +42,7 @@ import {
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
+    focusFromKeyboard,
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
@@ -153,6 +154,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
     host: {
         '(document:keydown)': 'onKeydown($event)',
         '(document:focusin)': 'onFocusIn($event)',
+        '(document:focusout)': 'onFocusOut($event)',
+        '(document:pointerdown)': 'onPointerDown($event)',
         '[class.side-compact]': 'sideCompact()',
         '[class.phone]': 'layout.phone()',
     },
@@ -1192,15 +1195,82 @@ export class DungeonHudOverlayComponent {
         this.leaveFocusMode(true);
     }
 
-    /** Focus leaving every HUD group (a click on the game, a dialog) ends the mode. */
+    /**
+     * Focus leaving every HUD group (a click on the game, a dialog) ends the
+     * mode. Keyboard focus ARRIVING in a group with the mode off starts it
+     * (owner 2026-12-09: "I can't tab through the HUD UI"): a Tab or
+     * Shift+Tab from the game onto a move card, a quick slot or the map is
+     * the F6 press without the F6, so the walker lets go of the arrows,
+     * which the roving toolbar there answers instead. Leaving is the same
+     * as ever: Escape, a click on the game, or Tab out of every group.
+     */
     protected onFocusIn(event: FocusEvent): void {
-        if (!this.store.hudFocusActive()) return;
         const target = event.target;
+        if (!this.store.hudFocusActive()) {
+            if (target instanceof HTMLElement) this.enterOnKeyboardFocus(target);
+            return;
+        }
         if (target instanceof HTMLElement && this.inAnyGroup(target)) {
             this.focusGroup = this.groupOf(target) ?? this.focusGroup;
             return;
         }
         this.leaveFocusMode(false);
+    }
+
+    /**
+     * The mode, from a Tab rather than F6: only for keyboard focus (a
+     * pointer press on a HUD button takes none, and the walker keeps its
+     * keys), only where F6 itself would enter, and never for the log: the
+     * chat panel holds the game's keys itself while it has focus
+     * (`ChatService.inputCaptured`), and a click on its field is keyboard
+     * focus too, by the browser's rule for a text field.
+     */
+    private enterOnKeyboardFocus(target: HTMLElement): void {
+        const group = this.groupOf(target);
+        if (group === null || group === 'log' || !this.focusIsKeyboard(target)) return;
+        if (!this.store.dungeonActive() || this.store.cutsceneActive()) return;
+        if (this.dialogs.hasOpenDialogs() || this.store.groundMenuOpen() || this.store.moveWheelOpen()) return;
+        this.returnFocus = null;
+        this.store.setHudFocusActive(true);
+        this.focusGroup = group;
+    }
+
+    /** Whether `el` took focus from the keyboard. A seam for specs (jsdom has no focus modality). */
+    protected focusIsKeyboard(el: HTMLElement): boolean {
+        return focusFromKeyboard(el);
+    }
+
+    /**
+     * Focus going nowhere in the mode: Tab past the page's last control, or
+     * the focused control removed under it. Once the dispatch is over, a
+     * page that still has the window's focus with nothing focused hands the
+     * game its keys back. The window losing focus (another app, the
+     * browser's own toolbar) is not that: the control is still focused
+     * when the player comes back.
+     */
+    protected onFocusOut(event: FocusEvent): void {
+        if (!this.store.hudFocusActive() || event.relatedTarget !== null) return;
+        setTimeout(() => {
+            if (!this.store.hudFocusActive() || !this.document.hasFocus()) return;
+            const active = this.document.activeElement;
+            if (active === null || active === this.document.body) this.leaveFocusMode(false);
+        });
+    }
+
+    /**
+     * A press on the game in the mode ends it. Phaser cancels the canvas's
+     * mousedown, so the browser moves focus nowhere and `onFocusIn` never
+     * hears it: without this, a player who Tabbed onto a move card and
+     * clicked the floor could not walk until Escape. A press on the HUD
+     * itself (a group) or in an overlay pane is not on the game.
+     */
+    protected onPointerDown(event: PointerEvent): void {
+        if (!this.store.hudFocusActive()) return;
+        const target = event.composedPath()[0] ?? event.target;
+        const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+        if (!element) return;
+        if (element.closest('[data-hud-group], .cdk-overlay-container')) return;
+        this.leaveFocusMode(true);
     }
 
     private focusTarget(group: HudFocusGroup): HTMLElement | null {

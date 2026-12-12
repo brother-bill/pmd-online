@@ -12,6 +12,7 @@ import { DungeonHudOverlayComponent } from './dungeon-hud-overlay.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import {
     HUD_FOCUS_GROUPS,
+    focusFromKeyboard,
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
@@ -131,6 +132,15 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(panelLevelUpIndex(line, [{ name: 'Bulbasaur', level: 5 }, { name: 'Bulbasaur', level: 6 }])).toBe(1);
         const other = logLine('dungeon.log.combat.took-damage', { name: entityRef('self', 'Bulbasaur'), level: 6 });
         expect(panelLevelUpIndex(other, [{ name: 'Bulbasaur', level: 6 }])).toBe(-1);
+    });
+});
+
+describe('focusFromKeyboard', () => {
+    it('is false for an element that does not hold focus, and never throws', () => {
+        const el = document.createElement('button');
+        document.body.append(el);
+        expect(focusFromKeyboard(el)).toBe(false);
+        el.remove();
     });
 });
 
