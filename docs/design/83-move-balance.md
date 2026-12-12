@@ -1,5 +1,7 @@
 # 83. Move balance: one path per move category, and rules for the moves EoS never had
 
+<!-- doc-followups-baseline: 2 -->
+
 **Design, docs only** (automated job 7883, 2026-12-03, parent #5461). Nothing
 in this document is an owner decision. The planning run's choices are marked
 **Behavior (decided)**. Choices only the owner can make are in §6, each with

@@ -65,7 +65,8 @@ import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
-import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
+import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
+import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -246,7 +247,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-move-cards
                         class="bar-cell"
                         data-hud-group="moves"
-                        (click)="leaveFocusAfterAction()" />
+                        (restore)="onMoveRestore($event)"
+                        (click)="onMovesClick($event)" />
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
@@ -723,6 +725,7 @@ export class DungeonHudOverlayComponent {
     constructor() {
         this.registerFocusPad();
         this.answerQuickSlotPresses();
+        this.answerWheelRestores();
         this.watchForAnnouncements();
         this.forwardLogLines();
         // A floor going down (or a scene taking over) ends the mode.
@@ -1064,6 +1067,57 @@ export class DungeonHudOverlayComponent {
         const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
         this.leaveFocusAfterAction();
         this.groundMenu()?.chooseForQuickSlot(slot, { returnFocus });
+    }
+
+    /**
+     * A move card out of PP was pressed (#6373 part 2, option A): a click, a
+     * tap, Enter / Space / A on it, or its slot key. The ground menu opens
+     * "Restore ‹move›'s PP" with nothing under it. From HUD focus mode the
+     * card held focus, so Back hands it back to that card with the mode on
+     * again, as a quick slot does; and when no page opens (no PP item in the
+     * bag, which the menu says), the mode stays on that card at once. Pressed
+     * with the pointer or its key from the floor, nothing is handed back.
+     */
+    protected onMoveRestore({ index, moveName }: MoveRestorePress): void {
+        const slot = String(index + 1);
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturn('moves', button => button.dataset['slot'] === slot)
+            : undefined;
+        this.leaveFocusAfterAction();
+        const opened = this.groundMenu()?.offerMoveRestore(moveName, { returnFocus }) ?? false;
+        if (!opened) returnFocus?.();
+    }
+
+    /**
+     * A click in the move cards (a pointer, or Enter / Space / A on a
+     * focused card) is a cast, which ends the mode. A dry card's click
+     * (`data-restore`) was answered by `onMoveRestore`, which already left
+     * the mode or kept it on that card, so it is left alone here.
+     */
+    protected onMovesClick(event: MouseEvent): void {
+        const target = event.target;
+        if (target instanceof Element && target.closest('[data-restore]')) return;
+        this.leaveFocusAfterAction();
+    }
+
+    /**
+     * A move out of PP picked on the move wheel (#6373 part 2), a canvas
+     * sibling that cannot reach the ground menu: it leaves the move in
+     * `MoveRestoreRequestService` and holds input until its trigger or Q is
+     * released. The page opens once the wheel's flag drops; a wheel closed
+     * with no request opens nothing, and a request outlived by its floor is
+     * dropped. The wheel never held focus, so nothing is handed back.
+     */
+    private answerWheelRestores(): void {
+        const requests = inject(MoveRestoreRequestService);
+        effect(() => {
+            if (requests.requested() === null || this.store.moveWheelOpen()) return;
+            untracked(() => {
+                const moveName = requests.take();
+                if (moveName === null || !this.store.dungeonActive()) return;
+                this.groundMenu()?.offerMoveRestore(moveName);
+            });
+        });
     }
 
     /**

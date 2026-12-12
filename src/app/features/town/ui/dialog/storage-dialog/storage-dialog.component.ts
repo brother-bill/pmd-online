@@ -6,6 +6,7 @@ import {
     Injector,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
     viewChild,
@@ -49,7 +50,6 @@ import {
     HOME_CHEST_POOLS,
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
-    matchesStorageKind,
     perPool,
     storagePoolsForKind,
     type StorageKind,
@@ -61,7 +61,10 @@ import {
     type StorageUsage,
 } from '../../../../../shared/lib/items/storage-pools';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { filterStorageList, isSearching, storageEmptyReason } from '../../../lib/storage/storage-search';
 import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
@@ -250,6 +253,17 @@ function cellKey(cell: StorageCell): string {
  * home limit's and the materials shelf's counters only, and a bag side that lists and deposits only what
  * is kept at home (`HOME_CHEST_POOLS`). Whatever else the bag holds gets one
  * line saying it goes to Kangaskhan.
+ *
+ * ## The search (owner, 2026-12-09)
+ *
+ * A search field beside the kind filter (ngx-ui's `lib-game-search`)
+ * narrows both tabs by item name as the player types, accent- and
+ * case-insensitive, WITHIN the chosen kind (`storage-search.ts` is the
+ * model). Its clear button and Escape empty it, and Escape on an empty
+ * field closes the dialog as before. The empty cell says nothing matches,
+ * naming the kind when one is chosen. On a pad, A on the field brings up
+ * Team Talk's on-screen keys under an input claim, so B puts the keys away
+ * rather than closing the dialog (the team name's pattern).
  */
 /**
  * The rows of tiles the shelf keeps on a short screen however little height
@@ -274,7 +288,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
     // rather than the moves' wrapper, which is no control of its own; the
     // handler checks where the key was pressed.
     host: { '(keydown)': 'onMovesKeydown($event)' },
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective,
+        LibGameSearchComponent,
+        ChatKeyboardComponent,
         NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
@@ -306,9 +322,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  a reader's only, ticket 5245, before the fill mode). -->
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
 
-            <!-- Tabs stay in chrome; the full-width filter lives in the
-                 body so the chrome height cap cannot clip it. On a short
-                 screen the filter is beside the tabs instead, in their row. -->
+            <!-- Tabs stay in chrome; the full-width filter and search live
+                 in the body so the chrome height cap cannot clip them. On a
+                 short screen they are beside the tabs instead, in their row. -->
             <div class="head-row" pmdDialogHeader>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -317,14 +333,23 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
-            @if (short() && filterShown()) {
-            <ng-container [ngTemplateOutlet]="filter" />
+            @if (short()) {
+            <ng-container [ngTemplateOutlet]="finders" />
             }
             </div>
 
-            <!-- Native select supports keyboard, pad and touch; home subsets
-                 filter the same home-pool rows, never Kangaskhan's rows. -->
-            <ng-template #filter>
+            <!-- The kind filter and the name search, which work together:
+                 the search narrows within the chosen kind (owner,
+                 2026-12-09). Native select supports keyboard, pad and
+                 touch; home subsets filter the same home-pool rows, never
+                 Kangaskhan's rows. The search is ngx-ui's game field:
+                 Escape clears what is typed (and only closes the dialog
+                 once the field is empty), its clear button puts focus back
+                 in the field, and a pad's A on it opens the on-screen keys
+                 below (onSearchClick). -->
+            <ng-template #finders>
+            <div class="finders">
+            @if (filterShown()) {
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
@@ -336,10 +361,39 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     }
                 </select>
             </label>
-            </ng-template>
-            @if (!short() && filterShown()) {
-            <ng-container [ngTemplateOutlet]="filter" />
             }
+            <lib-game-search
+                class="search"
+                [value]="query()"
+                (valueChange)="setQuery($event)"
+                [label]="t('story.storage.search.label')"
+                [placeholder]="t('story.storage.search.placeholder')"
+                [clearLabel]="t('story.storage.search.clear')"
+                [readonly]="keysOpen()"
+                (fieldClick)="onSearchClick()" />
+            </div>
+            </ng-template>
+            @if (!short()) {
+            <ng-container [ngTemplateOutlet]="finders" />
+            }
+            <!-- The pad's keys for the search, under an input claim so B
+                 closes the keys rather than the dialog: the team name's
+                 and the café sign's pattern. They type into the same query,
+                 so the shelf narrows as the player picks letters. -->
+            @if (keysOpen()) {
+            <div #keys class="search-keys">
+                <app-chat-keyboard
+                    [text]="query()"
+                    (textChange)="setQuery($event)"
+                    [padNav]="false"
+                    [sendLabel]="t('story.storage.search.done')"
+                    (send)="closeKeys()" />
+            </div>
+            }
+            <!-- How many piles the search left, said once the player has
+                 typed (WCAG 4.1.3): the shelf changes under the field, and
+                 a screen reader would not otherwise hear it. -->
+            <p class="sr-only" role="status">{{ searchStatus() }}</p>
 
             <!-- One panel at a time, and REBUILT per side: the loop plus the
                  test is what destroys the old block and creates a new one,
@@ -668,11 +722,22 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 min-height: 0;
             }
 
+            /* The filter and the search, one row that wraps the search
+               under the filter when the dialog is narrow. */
+            .finders {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                flex: 0 0 auto;
+                gap: var(--ui-space-2) var(--ui-space-5);
+                margin-bottom: var(--ui-space-3);
+                min-width: 0;
+            }
+
             .filter {
                 display: flex;
                 align-items: center;
-                flex: 0 0 auto;
-                margin-bottom: var(--ui-space-3);
+                flex: 1 1 14em;
                 min-width: 0;
                 gap: var(--ui-space-3);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -691,6 +756,25 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 font: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
+            }
+
+            /* ngx-ui's game search field (lib-game-search), at the filter's
+               size. Its fill and edge are the team name field's: white at
+               0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11). */
+            .search {
+                flex: 1 1 14em;
+                min-width: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                --lib-game-search-bg: rgba(0, 0, 0, 0.35);
+                --lib-game-search-border-color: rgba(255, 255, 255, 0.5);
+            }
+
+            /* The pad's keys under the search (onSearchClick). */
+            .search-keys {
+                flex: 0 0 auto;
+                margin-bottom: var(--ui-space-3);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .pane[inert] {
@@ -913,13 +997,23 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 margin-bottom: 0;
             }
 
-            app-pmd-dialog-frame.short .head-row .filter {
+            app-pmd-dialog-frame.short .head-row .finders {
                 flex: 0 1 auto;
+                flex-wrap: nowrap;
                 margin-bottom: 0;
+            }
+
+            app-pmd-dialog-frame.short .head-row .filter,
+            app-pmd-dialog-frame.short .head-row .search {
+                flex: 0 1 auto;
             }
 
             app-pmd-dialog-frame.short .filter-input {
                 width: auto;
+                min-width: 8em;
+            }
+
+            app-pmd-dialog-frame.short .search {
                 min-width: 8em;
             }
 
@@ -974,6 +1068,7 @@ export class StorageDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly loans = inject(PlotLoansService);
+    private readonly inputDevice = inject(InputDeviceService);
     /**
      * The picker's big step. The triggers step by it too: the pane's moves
      * are a page owner (`appPmdPager`), and while focus is in them they are
@@ -1076,13 +1171,65 @@ export class StorageDialogComponent {
         const value = (event.target as HTMLSelectElement).value as StorageKind;
         if (!this.kinds.includes(value)) return;
         this.kind.set(value);
-        // The cursor indexes the FILTERED list, so a narrower list must not
-        // leave it pointing at something that is no longer there.
+        this.restartList();
+    }
+
+    /**
+     * What the search field holds (owner, 2026-12-09). One query for both
+     * tabs, as the kind filter is one: a player who looked for berries in
+     * the bag finds them in storage too.
+     */
+    protected readonly query = signal('');
+    /** The pad's on-screen keys are up under the search. */
+    protected readonly keysOpen = signal(false);
+    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
+    private readonly search = viewChild(LibGameSearchComponent);
+    private releaseKeysClaim: (() => void) | null = null;
+
+    /** Typed, cleared, Escape, or the pad's keys: the list narrows as it changes. */
+    protected setQuery(value: string): void {
+        if (value === this.query()) return;
+        this.query.set(value);
+        this.restartList();
+    }
+
+    /**
+     * The cursor indexes the FILTERED list, so a narrower list must not
+     * leave it pointing at something that is no longer there: the kind
+     * filter and the search both start it again at the first pile.
+     */
+    private restartList(): void {
         this.cursor.set(0);
         this.grid()?.pointTo(0);
         this.pick.set(null);
         this.notice.set('');
     }
+
+    /**
+     * A on the field (the pad's click) brings up the on-screen keys; a
+     * mouse, a finger or a keyboard types as usual.
+     */
+    protected onSearchClick(): void {
+        if (this.inputDevice.device() === 'gamepad') this.keysOpen.set(true);
+    }
+
+    /** The keys' Done, or B on them: put them away and focus back in the field. */
+    protected closeKeys(): void {
+        if (!this.keysOpen()) return;
+        this.keysOpen.set(false);
+        this.dropKeysClaim();
+        queueMicrotask(() => this.search()?.focus());
+    }
+
+    private dropKeysClaim(): void {
+        this.releaseKeysClaim?.();
+        this.releaseKeysClaim = null;
+    }
+
+    /** The search's result count for a screen reader; nothing while not searching. */
+    protected readonly searchStatus = computed(() =>
+        isSearching(this.query()) ? this.t('story.storage.search.count', { count: this.cells().length }) : '',
+    );
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<StorageSide>[] = [
@@ -1227,14 +1374,15 @@ export class StorageDialogComponent {
         })),
     ]);
 
-    /** What the active tab's grid renders, after the kind filter. */
+    /** What the active tab's grid renders, after the kind filter and the search. */
     protected readonly cells = computed<StorageCell[]>(() => {
         const all =
             this.side() === 'bag'
                 ? this.bag().map(row => ({ ...row, locked: false }))
                 : this.vaultCells();
-        const kind = this.kind();
-        return all.filter(cell => this.accepts(cell.itemId) && matchesStorageKind(cell.itemId, kind));
+        return filterStorageList(all, { kind: this.kind(), query: this.query() }, itemId =>
+            this.accepts(itemId),
+        );
     });
 
     /** The bag's slots in use against its cap, the `capacity.bag` numbers. */
@@ -1332,13 +1480,36 @@ export class StorageDialogComponent {
 
     constructor() {
         void this.refresh();
+        // B closes the on-screen keys, not the dialog; the pad's walk stays on them.
+        effect(() => {
+            const keys = this.keys()?.nativeElement;
+            if (keys && !this.releaseKeysClaim) {
+                this.releaseKeysClaim = this.dialog.claimInput({ element: keys, cancel: () => this.closeKeys() });
+            } else if (!keys && this.releaseKeysClaim) {
+                this.dropKeysClaim();
+            }
+        });
+        this.destroyRef.onDestroy(() => this.dropKeysClaim());
     }
 
+    /**
+     * The empty cell's words: that nothing matches the search (within the
+     * kind, when one is chosen), that the kind has nothing, or that the side
+     * is empty.
+     */
     protected emptyMessage(): string {
-        if (this.kind() !== 'all' && this.kind() !== 'base') {
-            return this.t('story.storage.filter.empty', { kind: this.kindLabel(this.kind()) });
+        const filter = { kind: this.kind(), query: this.query() };
+        const query = this.query().trim();
+        switch (storageEmptyReason(filter)) {
+            case 'search':
+                return this.t('story.storage.search.empty', { query });
+            case 'search-kind':
+                return this.t('story.storage.search.emptyKind', { query, kind: this.kindLabel(this.kind()) });
+            case 'kind':
+                return this.t('story.storage.filter.empty', { kind: this.kindLabel(this.kind()) });
+            case 'side':
+                return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
         }
-        return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
     }
 
     /**

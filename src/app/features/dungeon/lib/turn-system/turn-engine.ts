@@ -1,8 +1,8 @@
-import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
+import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-belly';
 import { rollFaintSong } from './faint-song';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
-    cafeMealBellyDrainScale,
+    cafeMealBellyDrainSteps,
     cafeMealXpMultiplier,
     type CafeMealEffect,
 } from '../../../../shared/lib/cafe-meal/cafe-meal';
@@ -89,7 +89,7 @@ import {
     getMoveMechanics,
 } from '../../../../shared/lib/pokemon-data';
 import {
-    abilityBellyDrainScalar,
+    abilityBellyDrainSteps,
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
     abilityRegenIntervalScalar,
@@ -105,6 +105,7 @@ import {
     applyLevelUps,
     applyLevelUpsWithSummary,
     chainForMove,
+    joinMoves,
     levelForXp,
     linkAccuracyScale,
     linkBoxRequiredAt,
@@ -130,7 +131,7 @@ import {
     PP_SAVER_CHANCE,
     iqExtraStrikeChance,
     tickPracticeSwinger,
-    iqBellyDrainScale,
+    iqBellyDrainSteps,
     iqFastFriendBonus,
     iqMultitalentBonus,
     iqTeamMapSurveyor,
@@ -168,7 +169,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps } from '../../../../shared/config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -452,6 +453,14 @@ export class TurnEngine implements TurnEngineContext {
      * snapshot). Always under 1000 after a personal tick.
      */
     private bellyDrainThousandths = 0;
+    /**
+     * Moves of the leader's linked chain cast since the last personal tick
+     * (`executeLinkedChain`, or a chain sent to the floor host), which that
+     * tick charges as `BALANCE.linkedChainBelly` and clears. Explorers of
+     * Sky's per-monster link counter, read and reset by the leader's
+     * end-of-turn drain (#6317, `docs/audit/belly-costs.md` row 8).
+     */
+    private linkedChainCast = 0;
 
     /** Animation-stall tally — see TurnPacingReport / awaitAnimation. */
     private animationAwaits = 0;
@@ -2682,20 +2691,23 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async processPersonalWorldPhase(): Promise<boolean> {
         // Belly drain: Explorers of Sky's 0.1 a turn
-        // (`BALANCE.bellyDrainPerTurnThousandths`), scaled by the leader's
-        // Energy Saver, a hearty café meal or a held Stamina Band: the
-        // largest slow-down, never a product, doc 75 §4.3. Carried in
+        // (`BALANCE.bellyDrainPerTurnThousandths`), times its step table
+        // (`bellyDrainStepScales`, #6317): Energy Saver, a held Stamina Band
+        // and a hearty café meal are a step down each, Gluttony a step up,
+        // all the leader's since the belly is the team's. Carried in
         // thousandths so the store's belly stays whole. Dojo bouts have no
         // belly clock: a hunger timer in a bagless room is a loss condition
         // with no counterplay, not a resource.
+        const linkedChainCast = this.linkedChainCast;
+        this.linkedChainCast = 0;
         if (!this.bellyDisabled) {
-            // Gluttony (EoS) is a cost on top of whichever slow-down won,
-            // the leader's like Energy Saver: the belly is the team's.
-            const scale =
-                leaderBellyDrainScale(
-                    cafeMealBellyDrainScale(iqBellyDrainScale(this.playerAdapter), this.cafeMeal?.buff ?? null),
-                    this.playerAdapter.heldItem,
-                ) * abilityBellyDrainScalar(this.playerAdapter);
+            const leader = this.playerAdapter;
+            const scale = bellyDrainScale(
+                iqBellyDrainSteps(leader) +
+                    heldBellyDrainSteps(leader.heldItem) +
+                    cafeMealBellyDrainSteps(this.cafeMeal?.buff ?? null) +
+                    abilityBellyDrainSteps(leader),
+            );
             this.bellyDrainThousandths += Math.round(BALANCE.bellyDrainPerTurnThousandths * scale);
             const points = Math.floor(this.bellyDrainThousandths / 1000);
             if (points > 0) {
@@ -2709,6 +2721,10 @@ export class TurnEngine implements TurnEngineContext {
             if (this.standsInWall(this.playerAdapter)) {
                 this.store.depleteBelly(BALANCE.inWallBellyPerTurn);
             }
+            // A linked chain the leader cast since the last tick: whole
+            // points after the scale, so no slow-down touches them (EoS).
+            const linkedCost = linkedChainBellyCost(linkedChainCast);
+            if (linkedCost > 0) this.store.depleteBelly(linkedCost);
         }
 
         const belly = this.store.belly();
@@ -3459,7 +3475,7 @@ export class TurnEngine implements TurnEngineContext {
         const after = toggleMoveLink(holder.moves, before, index);
         const linking = after[index] === true && before[index] !== true;
         if (linking && linkBoxRequiredAt('dungeon')) {
-            const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+            const item = linkBoxName();
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
                 this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
                 this.moveLinksById.set(entityId, before);
@@ -3508,6 +3524,63 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Link ANY two of a member's moves (Discord feedback 2026-12-04, owner
+     * 2026-12-10): `first` fires first, `second` right after it.
+     *
+     * `joinMoves` decides the new order: when the two are not neighbors,
+     * the second move's chain moves, as one block, to sit directly under the
+     * first move's chain, and the gap between them is linked. That is one
+     * link more than before and no link broken, so it costs what
+     * `toggleMoveLink` costs for one gap: a Link Box in a dungeon, spent
+     * here and only after the join is known to be legal (a refused join
+     * spends nothing and moves nothing).
+     *
+     * The moveset, its PP and its links change together, then the HUD hears
+     * it in one sync, like `moveMoveSlot`; the log says where the second
+     * move went when it had to move. Free of turns.
+     *
+     * Returns where the first and second move now sit, or null for a refusal
+     * (`joinRefusal`, no Link Box, or a body that holds no links).
+     */
+    linkMoves(
+        first: number,
+        second: number,
+        entityId: string = this.playerAdapter.id,
+    ): { firstAt: number; secondAt: number } | null {
+        const holder = this.linkHolder(entityId);
+        if (!holder) return null;
+        const joined = joinMoves(holder.moves, this.getMoveLinks(entityId), undefined, first, second);
+        if (!joined) return null;
+        const firstName = holder.moves[first];
+        const secondName = holder.moves[second];
+        if (linkBoxRequiredAt('dungeon')) {
+            if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
+                this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
+                return null;
+            }
+        }
+        holder.moves = joined.moves;
+        this.ppTracker.reorder(holder.id, joined.order);
+        this.moveLinksById.set(entityId, joined.links);
+        if (joined.reordered) {
+            this.addMessage('dungeon.log.move.link-moved', {
+                first: firstName,
+                second: secondName,
+                slot: joined.to + 1,
+            });
+        }
+        if (linkBoxRequiredAt('dungeon')) {
+            this.addMessage('dungeon.log.move.link-box-spent', {
+                item: linkBoxName(),
+                first: joined.moves[joined.gap],
+                second: joined.moves[joined.gap + 1],
+            });
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        return { firstAt: joined.firstAt, secondAt: joined.to };
+    }
+
+    /**
      * The chain a cast fires, as move names — the picked move alone unless
      * linking is on AND the slot it came from chains forward. The leader's
      * by default; a partner's turn asks for its own
@@ -3545,6 +3618,11 @@ export class TurnEngine implements TurnEngineContext {
      * fires the whole link and so do we, which is what makes the accuracy
      * tax a real cost rather than a formality.
      *
+     * What it adds is belly: the moves that went off are counted
+     * (`linkedChainCast`) and the next personal tick charges +1, +2 or +4
+     * for 2, 3 or 4 of them (`BALANCE.linkedChainBelly`, Explorers of Sky,
+     * #6317). Only the leader's chain: a partner's costs nothing.
+     *
      * Resolves to whether the head of the chain was cast (see
      * `executeAttackStrike`), which is what a weather double-strike repeats.
      */
@@ -3560,6 +3638,7 @@ export class TurnEngine implements TurnEngineContext {
             chain: chain.join(' → '),
         });
         let headCast = false;
+        let castCount = 0;
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || this.playerAdapter.stats.hp <= 0) break;
             // The first cast rides the animation the prompt already started;
@@ -3571,7 +3650,12 @@ export class TurnEngine implements TurnEngineContext {
                 true,
             );
             if (step === 0) headCast = cast;
+            if (cast) castCount++;
         }
+        // The chain's belly (`BALANCE.linkedChainBelly`) is charged by the
+        // next personal tick, by the moves that went off: a chain cut short
+        // costs less, as in Explorers of Sky.
+        this.linkedChainCast = castCount;
         return headCast;
     }
 
@@ -3624,7 +3708,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 refused = false;
-                if (!playerAction.chargedRelease) this.spendChainPp(playerAction);
+                if (!playerAction.chargedRelease) {
+                    this.spendChainPp(playerAction);
+                    // The host resolves the chain; its belly is ours, paid
+                    // for every link we spend PP on (`linkedChainBelly`).
+                    this.linkedChainCast = this.linkedChainFor(playerAction).length;
+                }
             }
             if (refused) {
                 await this.awaitAnimation(animDone, 'player-attack');
@@ -9360,4 +9449,9 @@ export class TurnEngine implements TurnEngineContext {
 function sameSpeciesName(a: string, b: string): boolean {
     const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
     return id(a) === id(b);
+}
+
+/** The item a link spends, by its registry name, for the log. */
+function linkBoxName(): string {
+    return getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
 }

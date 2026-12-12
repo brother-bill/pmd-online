@@ -193,6 +193,12 @@ export interface StatusReport {
 export interface StatusIqSkillRow {
     name: string;
     effect: string;
+    /**
+     * False when the player switched it off for this Pokémon (owner
+     * 2026-12-10): still learned and still listed, but it does nothing in a
+     * dungeon until it is switched back on.
+     */
+    on: boolean;
 }
 
 /** The stat fields a report reads. `EntityStats` satisfies it as-is. */
@@ -207,6 +213,8 @@ export interface StatusSubjectStats {
     level: number;
     iq?: number;
     iqGroup?: string;
+    /** Switched-off IQ skills (`EntityStats.iqSkillsOff`); absent = all on. */
+    iqSkillsOff?: readonly string[];
     ability?: string;
     secondAbility?: string;
     types?: readonly string[];
@@ -585,7 +593,7 @@ const IQ_STAT_SKILLS: readonly { skill: string; key: string; params?: Record<str
 ];
 
 function iqRows(subject: StatusSubject): StatusModifierRow[] {
-    const { iq, iqGroup } = subject.stats;
+    const { iq, iqGroup, iqSkillsOff } = subject.stats;
     if (iq == null || iq <= 0) return [];
     const rows: StatusModifierRow[] = [
         {
@@ -599,7 +607,8 @@ function iqRows(subject: StatusSubject): StatusModifierRow[] {
     ];
     if (!iqGroup) return rows;
     for (const entry of IQ_STAT_SKILLS) {
-        if (!hasIqSkill(iq, iqGroup, entry.skill)) continue;
+        // A switched-off stat skill moves no number, so it is no modifier.
+        if (!hasIqSkill(iq, iqGroup, entry.skill, iqSkillsOff)) continue;
         rows.push({
             source: 'iq',
             id: `iq.${entry.skill}`,
@@ -620,6 +629,7 @@ function iqSkillRows(stats: StatusSubjectStats): StatusIqSkillRow[] | null {
     return unlockedIqSkills(stats.iq ?? 0, stats.iqGroup).map(skill => ({
         name: skill.name,
         effect: skill.effect,
+        on: !stats.iqSkillsOff?.includes(skill.name),
     }));
 }
 
@@ -686,6 +696,8 @@ export interface RosterStatusEntry {
     dexNo: number;
     level: number;
     iq?: number;
+    /** IQ skills switched off for it (schema v15); absent = all on. */
+    iqSkillsOff?: readonly string[];
     heldItem?: string | null;
     heldItemSticky?: boolean;
     statBoosts?: Partial<Record<VitaminStat, number>>;

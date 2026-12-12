@@ -1107,22 +1107,29 @@ export class ItemUseHandler {
             }
 
             case 'heal-belly': {
+                // A Huge or Golden Apple (`raisesAlways`) raises the run's max
+                // belly whatever the belly was, BEFORE the refill, so the
+                // eater ends full at the new max: Explorers of Sky's 999
+                // restore (#6317, `docs/audit/belly-costs.md` row 13).
+                const raisedFirst =
+                    effect.maxBellyRaise && effect.raisesAlways ? this.store.raiseMaxBelly(effect.maxBellyRaise) : 0;
                 const gained = this.store.restoreBelly(effect.amount);
                 context.addMessage('dungeon.log.item.heal-belly', {
                     name: who(target),
                     item: name,
                     amount: effect.amount,
                 });
-                // An apple eaten with the belly already full raises the run's
-                // max belly (Explorers of Sky, owner 2026-12-06). Full is read
-                // off the refill itself: a positive amount that gained nothing
-                // met a belly at its cap. Nothing past the ceiling, and the
-                // log says only a raise that happened.
-                if (effect.maxBellyRaise && effect.amount > 0 && gained === 0) {
-                    const raised = this.store.raiseMaxBelly(effect.maxBellyRaise);
-                    if (raised > 0) {
-                        context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
-                    }
+                // Any other apple eaten with the belly already full raises
+                // the run's max belly (Explorers of Sky, owner 2026-12-06).
+                // Full is read off the refill itself: a positive amount that
+                // gained nothing met a belly at its cap. Nothing past the
+                // ceiling, and the log says only a raise that happened.
+                const raised =
+                    effect.maxBellyRaise && !effect.raisesAlways && effect.amount > 0 && gained === 0
+                        ? this.store.raiseMaxBelly(effect.maxBellyRaise)
+                        : raisedFirst;
+                if (raised > 0) {
+                    context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
                 }
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired

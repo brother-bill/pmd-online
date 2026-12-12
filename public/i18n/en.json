@@ -1792,6 +1792,11 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "line": {
+            "main": {
+                "name": "Main Story"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Learned: {{name}}"
@@ -2207,6 +2212,19 @@
             "parked": {
                 "resume": {
                     "1": "You already have an expedition waiting in {{dungeon}}. Returning to it."
+                },
+                "unfinished": {
+                    "title": "Unfinished expedition",
+                    "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
+                    "resume": "Resume {{dungeon}}",
+                    "proceed": "Set out for {{target}}"
+                },
+                "retired": {
+                    "unknown": "Your expedition in {{dungeon}} cannot continue in this version of the game.",
+                    "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
+                    "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
+                    "money": "The {{money}} Poké it found is in your wallet."
                 }
             }
         },
@@ -4784,8 +4802,6 @@
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
-                "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
                 "free_refused_leader": "Make another Pokémon leader first",
@@ -4799,7 +4815,9 @@
                 "town_look_end_hint": "Look like your leader in town again",
                 "forme": "Switch to {{forme}}",
                 "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
-                "forme_refused": "Learns {{move}} first"
+                "forme_refused": "Learns {{move}} first",
+                "iq": "IQ skills",
+                "iq_hint": "Switch its IQ skills on or off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4947,7 +4965,6 @@
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
                 "holding": "{{name}} is now holding the {{item}}.",
-                "no-gummis": "No Gummis in the bag to feed.",
                 "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
@@ -4958,7 +4975,9 @@
                 "favorite_off": "{{name}} is no longer a favorite.",
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
                 "town_look_off": "In town you look like your leader again.",
-                "forme": "{{name}} is in {{forme}} now and enters dungeons that way."
+                "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
+                "iq_on": "{{name}}'s {{skill}} is on again.",
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4974,14 +4993,6 @@
                 "yes": "Set free",
                 "no": "Keep"
             },
-            "feed": {
-                "title": "Feed {{species}} a Gummi",
-                "iq": "IQ now: {{iq}}",
-                "pick_label": "Which Gummi",
-                "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
-                "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
-                "go": "Feed {{count}}"
-            },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "town_look": {
                 "note": "Town look: {{name}} (town only; dungeons use your leader)"
@@ -4993,6 +5004,14 @@
             "forme": {
                 "aria": "Aria Forme",
                 "pirouette": "Pirouette Forme"
+            },
+            "iq": {
+                "title": "{{species}}'s IQ skills",
+                "hint": "A skill you switch off stays learned but does nothing in dungeons until you switch it back on.",
+                "list_label": "IQ skills, each a switch",
+                "on": "On",
+                "off": "Off",
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             }
         },
         "yard": {
@@ -8423,6 +8442,15 @@
             },
             "kangaskhan": {
                 "title": "Kangaskhan Storage"
+            },
+            "search": {
+                "label": "Search",
+                "placeholder": "Item name",
+                "clear": "Clear search",
+                "empty": "Nothing here matches “{{query}}”.",
+                "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
+                "count": "Matches: {{count}}",
+                "done": "Done"
             }
         },
         "bag": {
@@ -8455,6 +8483,16 @@
             },
             "restore": {
                 "title": "Restore which move?"
+            },
+            "restore-pp": {
+                "title": "Restore {{move}}’s PP",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, every move",
+                "stuck": "x{{count}}, stuck",
+                "one_aria": "{{count}} in the bag, restores {{amount}} PP",
+                "all_aria": "{{count}} in the bag, restores the PP of every move",
+                "stuck_aria": "{{count}} in the bag, stuck to the bag",
+                "none": "No item in your bag restores PP."
             },
             "sort": {
                 "label": "Sort",
@@ -8804,6 +8842,14 @@
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
                 }
+            },
+            "request-leave": {
+                "title": "Leave the dungeon?",
+                "body-done": "The request is complete, and its reward is safe whether you leave now or keep exploring.",
+                "body-found": "You found the item! Leave now and the request is complete. Keep exploring and it only counts if your team gets out of the dungeon with it.",
+                "party-note": "Each teammate chooses for themselves: whoever leaves goes home with their run complete, and whoever stays keeps exploring.",
+                "leave": "Leave the dungeon",
+                "stay": "Keep exploring"
             }
         },
         "district": {
@@ -9421,19 +9467,45 @@
             "link": {
                 "open": "Link moves ▸",
                 "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP, and every one of them is a little less accurate.",
+                "hint": "Pick a move, then the move to link it with. If they are apart, the second one moves to sit under the first. Linked moves fire on one turn, top to bottom, each paying its own PP, and every one is a little less accurate.",
                 "linked": "Linked",
-                "unlinked": "Not linked",
                 "too-long": "A chain can hold at most {{max}} moves.",
                 "cost": "Each new link spends one {{item}}. You have {{count}}. Breaking a link is free.",
                 "needs-box": "Needs a {{item}}",
                 "no-box": "There is no {{item}} in the bag to link with.",
                 "aria": {
-                    "chain": "Chain {{first}} into {{second}}",
-                    "needs-box": "Chain {{first}} into {{second}}, needs a {{item}}",
                     "break": "Break the chain between {{first}} and {{second}}",
                     "in-chain": "part of a linked chain",
-                    "sealed": "sealed"
+                    "sealed": "sealed",
+                    "pick": "Link {{move}} with another move",
+                    "pick-needs-box": "Link {{move}} with another move, needs a {{item}}",
+                    "full": "{{move}}, its chain is full at {{max}} moves"
+                },
+                "pick": "Link…",
+                "full": "Chain full",
+                "same-chain": "{{first}} and {{second}} are already in one chain.",
+                "done": "Linked {{first}} into {{second}}.",
+                "done-moved": "Moved {{second}} to slot {{slot}}, under {{first}}, and linked them.",
+                "info-break": "Choose to break the link between {{first}} and {{second}}. Breaking a link is free.",
+                "partner": {
+                    "title": "Link {{move}} with…",
+                    "picked": "Picked",
+                    "in-chain": "Same chain",
+                    "next": "Link",
+                    "to-slot": "To slot {{slot}}",
+                    "too-long": "Too long",
+                    "info-next": "{{first}} and {{second}} link: {{first}} fires, then {{second}}.",
+                    "info-move": "{{second}} moves to slot {{slot}}, right under {{first}}, and the two link. The moves between them shift one place.",
+                    "info-chain": "{{second}} is linked under {{head}}, so the whole chain from {{head}} moves to sit under {{first}} and links on.",
+                    "info-picked": "This is the move being linked. Choose it again to go back.",
+                    "aria": {
+                        "picked": "{{move}}, the move being linked. Choose it again to go back",
+                        "in-chain": "{{move}}, already in this chain",
+                        "too-long": "{{move}}, the chain would pass {{max}} moves",
+                        "next": "Link {{first}} with {{second}}",
+                        "move": "Link {{first}} with {{second}}, {{second}} moves to slot {{slot}}",
+                        "needs-box": "Link {{first}} with {{second}}, needs a {{item}}"
+                    }
                 }
             },
             "reorder": {
@@ -9654,7 +9726,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "off": "(off)"
             }
         },
         "wiki": {
@@ -10896,11 +10969,12 @@
                 },
                 "items": "Items Spinda can blend",
                 "hint": {
-                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "items": "Spinda blends Gummis, vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
                     "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
-                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it.",
+                    "iq": "It raises IQ for good, just as it would in a dungeon. Each Pokémon’s tile says how much one gives it."
                 },
-                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "empty": "Nothing to blend. Gummis, vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -10910,7 +10984,9 @@
                 },
                 "effect": {
                     "stat": "raises {{stat}} by {{amount}}",
-                    "level": "raises the level by {{delta}}"
+                    "level": "raises the level by {{delta}}",
+                    "iq": "raises IQ (most for a Pokémon of its type)",
+                    "iqFlat": "raises IQ by {{amount}}"
                 },
                 "left": "{{count}} left {{source}}",
                 "noRoster": "No Pokémon on your team yet.",
@@ -10921,7 +10997,8 @@
                     "stat": "{{stat}} +{{boost}} so far",
                     "level": "Lv. {{level}} → {{after}}",
                     "levelMax": "already at Lv. {{max}}",
-                    "unusable": "can't drink this"
+                    "unusable": "can't drink this",
+                    "iq": "IQ {{iq}} → {{after}} (+{{gain}} each)"
                 },
                 "other": "Other items",
                 "done": {
@@ -10931,7 +11008,8 @@
                     "level": "Its level rose from {{before}} to {{after}}!",
                     "learned": "{{name}} learned {{move}}!",
                     "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
-                    "kept": "{{name}} didn't learn {{move}}."
+                    "kept": "{{name}} didn't learn {{move}}.",
+                    "iq": "IQ +{{gain}} (now {{iq}})!"
                 },
                 "lastOne": "That was the last {{item}} {{source}}.",
                 "refused": {
@@ -10939,12 +11017,16 @@
                     "noMember": "That Pokémon isn't on your team anymore.",
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
-                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again.",
+                    "noIq": "The {{item}} does nothing for {{name}}. Nothing was used."
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Lv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}"
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ IQ",
+                    "iqFlat": "▲ IQ +{{amount}}",
+                    "iq": "IQ {{iq}} ▲{{gain}}"
                 },
                 "pane": {
                     "itemLabel": "What the {{item}} juice does",
@@ -10962,7 +11044,8 @@
                     "role": {
                         "leader": "Your team's leader",
                         "party": "In your party"
-                    }
+                    },
+                    "refusedIq": "The {{item}} does nothing for {{name}}."
                 }
             }
         },
@@ -11725,12 +11808,14 @@
                 "cleared": "Dungeon cleared!",
                 "cleared-first": "Dungeon cleared! ✨",
                 "sos": "SOS sent!",
-                "defeated": "Your team was defeated…"
+                "defeated": "Your team was defeated…",
+                "request-done": "Request complete!"
             },
             "subheading": {
                 "cleared": "{{dungeon}}: expedition results",
                 "sos": "{{dungeon}}: waiting for another team's rescue",
-                "defeated": "{{dungeon}}: the team was carried back to town"
+                "defeated": "{{dungeon}}: the team was carried back to town",
+                "request-done": "{{dungeon}}: your team left with the job done"
             },
             "money-earned": "💰 Earned {{amount}} Poké",
             "rp-earned": "⭐ Earned {{amount}} Rescue Points",
@@ -17934,7 +18019,8 @@
                 "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
                 "escort-arrived": "{{name}}: \"This is my stop. Thank you for guarding me!\"",
                 "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
-                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
+                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\"",
+                "leaving": "Your team heads home with the request done."
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -18375,7 +18461,8 @@
                 "link-no-box": "You need {{item}} to link moves together.",
                 "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
                 "disabled": "{{name}}'s {{move}} is disabled!",
-                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!"
+                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
+                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it."
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -18436,7 +18523,8 @@
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
-                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -18496,7 +18584,8 @@
                 "peer-level-up": "{{name}} grew to level {{level}}!",
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
-                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!"
+                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
+                "left-run": "{{name}} left the dungeon with the request done."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -18550,7 +18639,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "The rescue could not be confirmed. Try again.",
+                "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
@@ -18648,7 +18737,8 @@
                 "sealed": "(sealed)",
                 "hits_allies": "Hits allies",
                 "pp_aria": "{{current}} of {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "no PP, choose to restore"
             },
             "menu": {
                 "actions": "Actions",
@@ -18721,6 +18811,7 @@
                 "empty": "Empty",
                 "empty_aria": "{{slot}}, empty move slot",
                 "no_pp": "No PP",
+                "restore_aria": "press to restore",
                 "sealed": "Sealed",
                 "linked": "Linked",
                 "allies": "Allies in range",

@@ -9,14 +9,14 @@ vi.mock('phaser', async () =>
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { describeItem, getItemDef, heldBellyDrainScale, FLOOR_LOOT_POOL } from '../../../../shared/config/item-registry';
+import { describeItem, getItemDef, heldBellyDrainSteps, FLOOR_LOOT_POOL } from '../../../../shared/config/item-registry';
 import { BURIED_LOOT_TABLE } from '../../../../shared/config/buried-loot.config';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { ItemUseHandler } from './item-use-handler';
-import { floorMaxBelly, leaderBellyDrainScale } from './max-belly';
+import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-belly';
 import { PPTracker } from './pp-tracker';
 import { StatusEngine } from './status-engine';
 
@@ -24,9 +24,10 @@ import { StatusEngine } from './status-engine';
  * Bigger stomachs (owner 2026-12-06, the dec7 review): Explorers of Sky's
  * max-belly rules. An apple eaten with the belly FULL raises the run's max
  * belly (Apple +5, Big Apple +10, Huge Apple +10, Golden Apple +50), up to
- * `BALANCE.maxBellyCeiling`, and the held Stamina Band halves the leader's
- * belly drain. Nothing here is permanent: the run store starts every run at
- * its base again.
+ * `BALANCE.maxBellyCeiling`; the Huge and Golden Apples raise it however
+ * full the belly was (#6317, EoS's 999 restore). The held Stamina Band is
+ * one slow-down step on the leader's belly drain. Nothing here is permanent:
+ * the run store starts every run at its base again.
  *
  * The engine's half (the raise kept on later floors, the drain) is in
  * `rested-belly.spec.ts` and `world-phase-scope.spec.ts`.
@@ -94,6 +95,13 @@ describe('the items', () => {
         expect(def.effect).toMatchObject({ kind: 'heal-belly', maxBellyRaise: raise });
     });
 
+    it('only the Huge and Golden Apples raise however full the belly was (EoS: a 999 restore)', () => {
+        const always = ['apple_red', 'big_apple', 'huge_apple', 'golden_apple'].filter(
+            id => (getItemDef(id)!.effect as { raisesAlways?: boolean }).raisesAlways === true,
+        );
+        expect(always).toEqual(['huge_apple', 'golden_apple']);
+    });
+
     it('the Huge and Golden Apples fill any belly there is, and no other food raises', () => {
         expect(getItemDef('huge_apple')!.effect).toMatchObject({ amount: BALANCE.maxBellyCeiling });
         expect(getItemDef('golden_apple')!.effect).toMatchObject({ amount: BALANCE.maxBellyCeiling });
@@ -115,16 +123,19 @@ describe('the items', () => {
     it('the Stamina Band is a held item whose only effect is the drain', () => {
         const def = getItemDef('stamina_band')!;
         expect(def.category).toBe('held');
-        expect(def.held).toEqual({ bellyDrainScale: BALANCE.staminaBandBellyDrainScale });
-        expect(heldBellyDrainScale('stamina_band')).toBe(0.5);
-        expect(heldBellyDrainScale('power_band')).toBe(1);
-        expect(heldBellyDrainScale(null)).toBe(1);
-        expect(heldBellyDrainScale('no_such_item')).toBe(1);
+        expect(def.held).toEqual({ bellyDrainSteps: BALANCE.staminaBandBellyDrainSteps });
+        expect(heldBellyDrainSteps('stamina_band')).toBe(-1);
+        expect(heldBellyDrainSteps('power_band')).toBe(0);
+        expect(heldBellyDrainSteps(null)).toBe(0);
+        expect(heldBellyDrainSteps('no_such_item')).toBe(0);
     });
 
     it('says so in the Info text', () => {
         expect(describeItem('apple_red')).toBe(
             'Restores 50 belly. Eaten with a full belly, it raises max belly by 5 for the rest of the expedition (up to 200).',
+        );
+        expect(describeItem('huge_apple')).toBe(
+            'Restores 200 belly. It also raises max belly by 10 for the rest of the expedition (up to 200).',
         );
         expect(describeItem('stamina_band')).toBe('Give it to a team member to carry. Held: the leader holding it gets hungry more slowly.');
     });
@@ -143,13 +154,55 @@ describe('floorMaxBelly', () => {
     });
 });
 
-describe('leaderBellyDrainScale', () => {
-    it('is the smallest of the IQ/meal scale and the held item, never the product', () => {
-        expect(leaderBellyDrainScale(1, null)).toBe(1);
-        expect(leaderBellyDrainScale(0.75, null)).toBe(0.75);
-        expect(leaderBellyDrainScale(1, 'stamina_band')).toBe(0.5);
-        expect(leaderBellyDrainScale(0.75, 'stamina_band')).toBe(0.5);
-        expect(leaderBellyDrainScale(0.75, 'power_band')).toBe(0.75);
+/**
+ * Explorers of Sky's drain index (#6317, `docs/audit/belly-costs.md`):
+ * pret/pmd-sky's `ov10_022C4FC4`, read at 10 plus the summed steps, and the
+ * link extra `ov10_022C4A5C`. Every row here is a number from the audit.
+ */
+describe('bellyDrainScale: the step table', () => {
+    it('is EoS\'s table, whole, with no modifier at x1', () => {
+        expect(BALANCE.bellyDrainStepScales).toEqual([
+            0, 0, 0, 0, 0, 0, 0.1, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 32, 64, 128, 128, 128,
+        ]);
+        expect(bellyDrainScale(0)).toBe(1);
+    });
+
+    it('one slow-down is x0.75, two x0.5, three x0.25: steps, never a product', () => {
+        expect(bellyDrainScale(-1)).toBe(0.75);
+        expect(bellyDrainScale(-2)).toBe(0.5);
+        expect(bellyDrainScale(-3)).toBe(0.25);
+    });
+
+    it('Gluttony is one step up, and cancels one slow-down', () => {
+        expect(bellyDrainScale(BALANCE.abilities.gluttonyBellyDrainSteps)).toBe(2);
+        expect(bellyDrainScale(BALANCE.abilities.gluttonyBellyDrainSteps + BALANCE.energySaverBellyDrainSteps)).toBe(1);
+        expect(bellyDrainScale(BALANCE.abilities.gluttonyBellyDrainSteps - 2)).toBe(0.75);
+    });
+
+    it('clamps to the table at both ends, and reads a bad step as none', () => {
+        expect(bellyDrainScale(-10)).toBe(0);
+        expect(bellyDrainScale(-99)).toBe(0);
+        expect(bellyDrainScale(99)).toBe(128);
+        expect(bellyDrainScale(Number.NaN)).toBe(1);
+    });
+
+    it('every slow-down is one step down and Gluttony one up', () => {
+        expect(BALANCE.energySaverBellyDrainSteps).toBe(-1);
+        expect(BALANCE.staminaBandBellyDrainSteps).toBe(-1);
+        expect(BALANCE.cafeMeal.buffs.hearty.bellyDrainSteps).toBe(-1);
+        expect(BALANCE.abilities.gluttonyBellyDrainSteps).toBe(1);
+    });
+});
+
+describe('linkedChainBellyCost', () => {
+    it('is +1, +2, +4 for a chain of 2, 3, 4 cast moves, and nothing for one', () => {
+        expect([0, 1, 2, 3, 4].map(linkedChainBellyCost)).toEqual([0, 0, 1, 2, 4]);
+    });
+
+    it('caps a longer count at the last row and reads a bad count as none', () => {
+        expect(linkedChainBellyCost(6)).toBe(4);
+        expect(linkedChainBellyCost(-1)).toBe(0);
+        expect(linkedChainBellyCost(Number.NaN)).toBe(0);
     });
 });
 
@@ -225,6 +278,34 @@ describe('eating from the bag', () => {
         const meal = eat(store, 'golden_apple');
         await meal.used;
         expect(store.maxBelly()).toBe(BALANCE.maxBellyCeiling);
+        expect(meal.raiseLines()).toEqual([]);
+    });
+
+    it('a Huge Apple on a hungry belly still raises max belly, and leaves it full at the new max', async () => {
+        const store = freshStore();
+        store.depleteBelly(60);
+        const meal = eat(store, 'huge_apple');
+        expect(await meal.used).toBe(true);
+        expect(store.maxBelly()).toBe(110);
+        expect(store.belly()).toBe(110);
+        expect(store.maxBellyRaise()).toBe(10);
+        expect(meal.raiseLines().map(line => line.params)).toEqual([{ amount: 10 }]);
+    });
+
+    it('a Golden Apple on an empty belly raises by 50', async () => {
+        const store = freshStore();
+        store.depleteBelly(100);
+        await eat(store, 'golden_apple').used;
+        expect(store.maxBelly()).toBe(150);
+        expect(store.belly()).toBe(150);
+    });
+
+    it('a Big Apple on a belly that is not full still only fills it', async () => {
+        const store = freshStore();
+        store.depleteBelly(5);
+        const meal = eat(store, 'big_apple');
+        await meal.used;
+        expect(store.maxBelly()).toBe(100);
         expect(meal.raiseLines()).toEqual([]);
     });
 

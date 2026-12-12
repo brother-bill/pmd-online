@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { isLegendarySpecies } from '../../../../shared/lib/pokemon-data/legendary';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 
@@ -18,7 +19,9 @@ import { floorSeedFrom } from '../../../../shared/lib/util/rng';
  *   `BALANCE.shinyBossChance` (`storyBossShiny`) from the run seed under
  *   the run's contents salt when the floor builds, so nothing before the
  *   run can name its coat, an expedition code included
- *   (`floor-contents.ts`, owner 2026-12-10).
+ *   (`floor-contents.ts`, owner 2026-12-10). A legendary or a mythical
+ *   story boss rolls `BALANCE.legendaryShinyChance` instead
+ *   (`storyBossShinyChance`, owner 2026-12-12).
  */
 
 /** The run modes whose boss is shiny without a roll. */
@@ -53,6 +56,16 @@ export function storyBossShiny(
     odds: number = BALANCE.shinyBossChance,
 ): boolean {
     return (floorSeedFrom(contentsRunSeed, floor ^ ((spawnIndex + 1) << 16)) >>> 8) / 0x1000000 < odds;
+}
+
+/**
+ * A story boss's shiny odds, the `odds` its `storyBossShiny` roll takes:
+ * `BALANCE.shinyBossChance`, or for a legendary or a mythical the same
+ * `BALANCE.legendaryShinyChance` it rolls in the wild (owner, 2026-12-12).
+ * The Pit trial and the weekly raid never roll (`bossAlwaysShiny`).
+ */
+export function storyBossShinyChance(species: string): number {
+    return isLegendarySpecies(species) ? BALANCE.legendaryShinyChance : BALANCE.shinyBossChance;
 }
 
 /**

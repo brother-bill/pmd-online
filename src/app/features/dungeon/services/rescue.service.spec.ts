@@ -223,6 +223,14 @@ describe('rescue transport boundary', () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 400, body: { error: 'claim-expired', message: 'something else' } }))
             .toEqual({ kind: 'unavailable' });
     });
+    // A job the server no longer has is final, never "try again" (Discord
+    // 2026-12-10): no live claim on it, so the lapsed-claim path lets it go.
+    it('reads a completion of a job that no longer exists as a lapsed claim, and a server fault as unavailable', async () => {
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 404, body: { message: 'not found' } }))
+            .toEqual({ kind: 'refused', code: 'claim-expired' });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 503, body: null }))
+            .toEqual({ kind: 'unavailable' });
+    });
     it('reads which reward a completion won from rewardWon, absent meaning won (an older server)', async () => {
         // An older server sends no rewardWon: its one completion is the winner.
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued', rewardItemId: 'joy_seed' }) }))

@@ -625,6 +625,11 @@
                 }
             }
         },
+        "line": {
+            "main": {
+                "name": "メインストーリー"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 覚えたレシピ：{{name}}"
@@ -1040,6 +1045,19 @@
             "parked": {
                 "resume": {
                     "1": "{{dungeon}}で待っている探検が すでにある。そこへ もどろう。"
+                },
+                "unfinished": {
+                    "title": "とちゅうの 探検",
+                    "body": "チームは まだ {{dungeon}}の B{{floor}}Fに いる。もちこんだ バッグも そこに ある（どうぐ：{{count}}こ）。先に そちらへ もどる？",
+                    "note": "このまま {{target}}へ 出発しても、その探検は バッグごと 探検ボードに のこる。",
+                    "resume": "{{dungeon}}を さいかい",
+                    "proceed": "{{target}}へ 出発"
+                },
+                "retired": {
+                    "unknown": "{{dungeon}}の 探検は、この バージョンの ゲームでは つづけられない。",
+                    "spent": "{{dungeon}}の 探検は おわった。その ものがたりは もう 語られている。",
+                    "items": "もっていた どうぐ（{{count}}こ）は バッグに もどった。入りきらない ぶんは そうこへ おくった。",
+                    "money": "見つけた {{money}}ポケは さいふに 入った。"
                 }
             }
         },
@@ -3035,8 +3053,6 @@
                 "take": "{{item}} をあずかる",
                 "take_hint": "バッグにもどす",
                 "take_refused": "くっついている。キレイだまでしか はがせない",
-                "feed": "グミをあげる",
-                "feed_hint": "IQがあがる",
                 "free": "にがす",
                 "free_hint": "チームには もう もどってきません",
                 "free_refused_leader": "さきに ほかの ポケモンを リーダーにしよう",
@@ -3050,7 +3066,9 @@
                 "town_look_end_hint": "町で また リーダーの すがたに なる",
                 "forme": "{{forme}}に かえる",
                 "forme_hint": "ダンジョンには この フォルムで 行く。たたかいでは {{move}}で かわる",
-                "forme_refused": "さきに {{move}}を おぼえる"
+                "forme_refused": "さきに {{move}}を おぼえる",
+                "iq": "IQスキル",
+                "iq_hint": "IQスキルを オン・オフする"
             },
             "origin": {
                 "quiz": "しんだんで えらんだ ポケモン",
@@ -3198,7 +3216,6 @@
                 "item-gone": "その どうぐは もう バッグに ない。",
                 "swap-no-room": "もっている {{item}}を しまう あきが バッグに ない。 さきに あきを つくろう。",
                 "holding": "{{name}}は {{item}}を もった。",
-                "no-gummis": "あげられる グミが バッグに ない。",
                 "fed": "{{name}}は {{item}}を たべた！ IQが {{amount}} あがった。",
                 "feed-failed": "{{item}}を あげられなかった。",
                 "take-no-room": "{{item}}を しまう あきが バッグに ない。 さきに あきを つくろう。",
@@ -3209,7 +3226,9 @@
                 "favorite_off": "{{name}}を お気に入りから はずした。",
                 "town_look_on": "町では {{name}}の すがたに なった。かわるのは 見た目だけ。ダンジョンには リーダーが 行く。",
                 "town_look_off": "町で また リーダーの すがたに なった。",
-                "forme": "{{name}}は {{forme}}に なった。ダンジョンにも この すがたで 行く。"
+                "forme": "{{name}}は {{forme}}に なった。ダンジョンにも この すがたで 行く。",
+                "iq_on": "{{name}}の {{skill}}を オンに もどした。",
+                "iq_off": "{{name}}の {{skill}}を オフにした。オンに もどすまで ダンジョンで はたらきません。"
             },
             "release": {
                 "title_one": "{{species}}を にがしますか？",
@@ -3236,6 +3255,14 @@
             "forme": {
                 "aria": "ボイスフォルム",
                 "pirouette": "ステップフォルム"
+            },
+            "iq": {
+                "title": "{{species}}の IQスキル",
+                "hint": "オフにした スキルは おぼえたままですが、オンに もどすまで ダンジョンで はたらきません。",
+                "list_label": "IQスキル(それぞれ スイッチ)",
+                "on": "オン",
+                "off": "オフ",
+                "none": "IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。"
             }
         },
         "yard": {
@@ -6666,6 +6693,15 @@
             },
             "kangaskhan": {
                 "title": "ガルーラの そうこ"
+            },
+            "search": {
+                "label": "さがす",
+                "placeholder": "どうぐの なまえ",
+                "clear": "けんさくを けす",
+                "empty": "「{{query}}」に あう ものは ありません。",
+                "emptyKind": "{{kind}}：「{{query}}」に あう ものは ありません。",
+                "count": "みつかった かず：{{count}}",
+                "done": "けってい"
             }
         },
         "bag": {
@@ -6698,6 +6734,16 @@
             },
             "restore": {
                 "title": "どの わざを かいふくする？"
+            },
+            "restore-pp": {
+                "title": "{{move}}の PPを かいふく",
+                "one": "x{{count}}、PP +{{amount}}",
+                "all": "x{{count}}、すべての わざ",
+                "stuck": "x{{count}}、くっついている",
+                "one_aria": "バッグに {{count}}こ、PPを {{amount}} かいふく",
+                "all_aria": "バッグに {{count}}こ、すべての わざの PPを かいふく",
+                "stuck_aria": "バッグに {{count}}こ、バッグに くっついている",
+                "none": "PPを かいふくする どうぐが バッグに ない。"
             },
             "sort": {
                 "label": "整理",
@@ -7047,6 +7093,14 @@
                     "body": "{{species}}は きみたちの つよさに こころを うごかされ、なかまに なりたいと いっている。 ギルドに むかえる？",
                     "added": "{{species}}が なかまリストに くわわった！"
                 }
+            },
+            "request-leave": {
+                "title": "ダンジョンから でる？",
+                "body-done": "いらいは かんりょうした！ いま でても たんけんを つづけても ほうしゅうは ちゃんと もらえる。",
+                "body-found": "どうぐを みつけた！ いま でれば いらいは かんりょう。たんけんを つづけるなら チームが どうぐを もって ダンジョンを でたときだけ かんりょうになる。",
+                "party-note": "なかまは それぞれ じぶんで きめる。でた なかまは たんけん かんりょうで かえり、のこった なかまは たんけんを つづける。",
+                "leave": "ダンジョンを でる",
+                "stay": "たんけんを つづける"
             }
         },
         "district": {
@@ -7654,19 +7708,45 @@
             "link": {
                 "open": "わざを れんけつ ▸",
                 "title": "わざの れんけつ",
-                "hint": "れんけつした わざは 1ターンで まとめて でる。PPは それぞれ へるし、どの わざも すこし あたりにくくなる。",
+                "hint": "わざを えらんで、つぎに れんけつする あいての わざを えらぶ。はなれていれば 2つめの わざが 1つめの すぐ したへ うごく。れんけつした わざは 1ターンで うえから じゅんに でる。PPは それぞれ へるし、どの わざも すこし あたりにくくなる。",
                 "linked": "れんけつ中",
-                "unlinked": "れんけつなし",
                 "too-long": "れんけつできる わざは {{max}}つまで。",
                 "cost": "あたらしく れんけつする たびに {{item}}を 1こ つかう（いま {{count}}こ）。れんけつを はずすのは ただ。",
                 "needs-box": "{{item}}が ひつよう",
                 "no-box": "れんけつに つかう {{item}}が バッグに ない。",
                 "aria": {
-                    "chain": "{{first}}と {{second}}を れんけつする",
-                    "needs-box": "{{first}}と {{second}}を れんけつする（{{item}}が ひつよう）",
                     "break": "{{first}}と {{second}}の れんけつを はずす",
                     "in-chain": "れんけつの いちぶ",
-                    "sealed": "ふうじられている"
+                    "sealed": "ふうじられている",
+                    "pick": "{{move}}を ほかの わざと れんけつする",
+                    "pick-needs-box": "{{move}}を ほかの わざと れんけつする（{{item}}が ひつよう）",
+                    "full": "{{move}}、れんけつは {{max}}つで いっぱい"
+                },
+                "pick": "れんけつ…",
+                "full": "いっぱい",
+                "same-chain": "{{first}}と {{second}}は もう おなじ れんけつに いる。",
+                "done": "{{first}}と {{second}}を れんけつした。",
+                "done-moved": "{{second}}を {{slot}}ばんめ、{{first}}の したに うごかして れんけつした。",
+                "info-break": "えらぶと {{first}}と {{second}}の れんけつを はずす。はずすのは ただ。",
+                "partner": {
+                    "title": "{{move}}と れんけつする わざ",
+                    "picked": "えらんだ わざ",
+                    "in-chain": "おなじ れんけつ",
+                    "next": "れんけつ",
+                    "to-slot": "{{slot}}ばんめへ",
+                    "too-long": "ながすぎる",
+                    "info-next": "{{first}}と {{second}}を れんけつする。{{first}}の あとに {{second}}が でる。",
+                    "info-move": "{{second}}が {{slot}}ばんめ、{{first}}の すぐ したへ うごいて れんけつする。あいだの わざは 1つずつ ずれる。",
+                    "info-chain": "{{second}}は {{head}}の あとに れんけつしているので、{{head}}からの れんけつ ぜんぶが {{first}}の したに うごいて つながる。",
+                    "info-picked": "れんけつする わざ。もう いちど えらぶと もどる。",
+                    "aria": {
+                        "picked": "{{move}}、れんけつする わざ。もう いちど えらぶと もどる",
+                        "in-chain": "{{move}}、もう この れんけつに いる",
+                        "too-long": "{{move}}、れんけつが {{max}}つを こえてしまう",
+                        "next": "{{first}}と {{second}}を れんけつする",
+                        "move": "{{first}}と {{second}}を れんけつする、{{second}}は {{slot}}ばんめへ うごく",
+                        "needs-box": "{{first}}と {{second}}を れんけつする（{{item}}が ひつよう）"
+                    }
                 }
             },
             "reorder": {
@@ -7887,7 +7967,8 @@
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
-                "none": "IQスキルは まだありません。ラッキーの カウンターで グミを あげると IQが あがります。"
+                "none": "IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。",
+                "off": "(オフ)"
             }
         },
         "wiki": {
@@ -9129,11 +9210,12 @@
                 },
                 "items": "パッチールが ジュースに できる どうぐ",
                 "hint": {
-                    "items": "パッチールが ビタミンや、レベルや HPを あげる タネを ジュースに してくれる。バッグか そうこから えらぼう。",
+                    "items": "パッチールが グミや ビタミン、レベルや HPを あげる タネを ジュースに してくれる。バッグか そうこから えらぼう。",
                     "stat": "ダンジョンと おなじく、{{stat}}が ずっと あがる。",
-                    "level": "ダンジョンと おなじく、レベルが あがる。Lv.{{max}}の ポケモンは のめない。"
+                    "level": "ダンジョンと おなじく、レベルが あがる。Lv.{{max}}の ポケモンは のめない。",
+                    "iq": "ダンジョンと おなじく、IQが ずっと あがる。どれだけ あがるかは ポケモンごとの タイルに ある。"
                 },
-                "empty": "ジュースに できる ものが ない。ビタミンや、レベルや HPを あげる タネは ダンジョンや おみせで みつかる。",
+                "empty": "ジュースに できる ものが ない。グミや ビタミン、レベルや HPを あげる タネは ダンジョンや おみせで みつかる。",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -9143,7 +9225,9 @@
                 },
                 "effect": {
                     "stat": "{{stat}}が {{amount}} あがる",
-                    "level": "レベルが {{delta}} あがる"
+                    "level": "レベルが {{delta}} あがる",
+                    "iq": "IQが あがる（おなじ タイプの ポケモンほど おおく）",
+                    "iqFlat": "IQが {{amount}} あがる"
                 },
                 "left": "{{source}}に のこり {{count}}こ",
                 "noRoster": "まだ チームに ポケモンが いない。",
@@ -9154,7 +9238,8 @@
                     "stat": "{{stat}} いままで +{{boost}}",
                     "level": "Lv.{{level}} → {{after}}",
                     "levelMax": "すでに Lv.{{max}}",
-                    "unusable": "のめない"
+                    "unusable": "のめない",
+                    "iq": "IQ {{iq}} → {{after}}（1こ +{{gain}}）"
                 },
                 "other": "ほかの どうぐ",
                 "done": {
@@ -9164,7 +9249,8 @@
                     "level": "レベルが {{before}}から {{after}}に あがった！",
                     "learned": "{{name}}は {{move}}を おぼえた！",
                     "replaced": "{{name}}は {{forgot}}を わすれて {{move}}を おぼえた！",
-                    "kept": "{{name}}は {{move}}を おぼえなかった。"
+                    "kept": "{{name}}は {{move}}を おぼえなかった。",
+                    "iq": "IQが {{gain}} あがった！（いま {{iq}}）"
                 },
                 "lastOne": "{{source}}の {{item}}は これで さいごだった。",
                 "refused": {
@@ -9172,12 +9258,16 @@
                     "noMember": "その ポケモンは もう チームに いない。",
                     "missing": "そこには もう {{item}}が ない。なにも つかわなかった。",
                     "levelMax": "{{name}}は すでに Lv.{{max}}。{{item}}を のんでも なにも おきない。なにも つかわなかった。",
-                    "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。"
+                    "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。",
+                    "noIq": "{{item}}は {{name}}には こうかが ない。なにも つかわなかった。"
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Lv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}"
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ IQ",
+                    "iqFlat": "▲ IQ +{{amount}}",
+                    "iq": "IQ {{iq}} ▲{{gain}}"
                 },
                 "pane": {
                     "itemLabel": "{{item}}のジュースの こうか",
@@ -9195,7 +9285,8 @@
                     "role": {
                         "leader": "チームの リーダー",
                         "party": "パーティ"
-                    }
+                    },
+                    "refusedIq": "{{item}}は {{name}}には こうかが ない。"
                 }
             }
         },
@@ -9934,12 +10025,14 @@
                 "cleared": "ダンジョンクリア!",
                 "cleared-first": "ダンジョンクリア!✨",
                 "sos": "SOSを送りました!",
-                "defeated": "チームはたおれてしまった…"
+                "defeated": "チームはたおれてしまった…",
+                "request-done": "いらい かんりょう！"
             },
             "subheading": {
                 "cleared": "{{dungeon}}:探検の結果",
                 "sos": "{{dungeon}}:ほかのチームの救助を待っています",
-                "defeated": "{{dungeon}}:チームは町へ運ばれました"
+                "defeated": "{{dungeon}}:チームは町へ運ばれました",
+                "request-done": "{{dungeon}}:いらいを はたして ダンジョンを でた"
             },
             "money-earned": "💰 {{amount}}ポケ獲得",
             "rp-earned": "⭐ 救助ポイント{{amount}}獲得",
@@ -17520,7 +17613,8 @@
                 "escort-offline-only": "オンラインの たんけんでは ごえいの いらいぬしは ギルドで まっている。",
                 "escort-arrived": "{{name}}「ここで おりるね。まもってくれて ありがとう！」",
                 "escort-complete": "ごえい かんりょう！ けいじばんで ほうしゅうを うけとろう。",
-                "escort-start": "{{name}}「ちか{{floor}}かいまで つれていって！」"
+                "escort-start": "{{name}}「ちか{{floor}}かいまで つれていって！」",
+                "leaving": "いらいを はたして チームは かえっていく。"
             },
             "combat": {
                 "multihit": "{{count}}かい あたった！",
@@ -17961,7 +18055,8 @@
                 "link-no-box": "わざを れんけつするには {{item}}が ひつようだ。",
                 "disabled": "{{name}}の {{move}}は ふうじられている！",
                 "heal-blocked": "{{name}}は かいふくふうじを うけている！ {{move}}が つかえない！",
-                "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！"
+                "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！",
+                "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。"
             },
             "bag": {
                 "full-stepped-over": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}の うえを とおりすぎた。",
@@ -18022,7 +18117,8 @@
                 "evolution-shop-here": "この フロアには カクレオンの しんかの みせが ある！",
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
                 "mega-ready": "{{name}}は メガシンカ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「メガシンカ」を えらぼう。",
-                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。"
+                "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。",
+                "parked-returned": "ここに とちゅうの 探検が あった。その どうぐ（{{count}}こ）は バッグに もどった。"
             },
             "stairs": {
                 "hidden-revealed": "みたことの ない かいだんが ある…",
@@ -18082,7 +18178,8 @@
                 "peer-level-up": "{{name}}は レベル{{level}}に 上がった！",
                 "peer-down": "{{name}}が ちか{{floor}}かいで たおれた！ げんきのタネで ふっかつできます。",
                 "revive-refunded": "{{item}}は ひつようなかった。{{name}}は ふっかつを まっていない。バッグに もどした。",
-                "revive-refund-full": "{{item}}は ひつようなかったが バッグが いっぱいで もどせない！"
+                "revive-refund-full": "{{item}}は ひつようなかったが バッグが いっぱいで もどせない！",
+                "left-run": "{{name}}は いらいを はたして ダンジョンを でた。"
             },
             "exp": {
                 "gained": "{{name}}は {{amount}}の けいけんちを えた！",
@@ -18136,7 +18233,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "救助を確認できませんでした。もう一度お試しください。",
+                "unavailable": "ギルドに連絡できず、まだ確認できていません。ギルドから応答があり次第、確認と報告は自動で行われます。",
                 "rescue-withdrawn": "このSOSは取り消されました。救助報酬は受け取れません。",
                 "claim-expired": "救助の受付期限が切れました。救助報酬は受け取れません。",
                 "too-soon": "救助は受付から1分後に確認されます。確認と報告は自動で行われます。",
@@ -18234,7 +18331,8 @@
                 "sealed": "（封印）",
                 "hits_allies": "味方にも当たる",
                 "pp_aria": "PP {{current}}／{{max}}",
-                "locked": "（{{reason}}）"
+                "locked": "（{{reason}}）",
+                "restore_aria": "PPが ない、えらぶと かいふく"
             },
             "menu": {
                 "actions": "行動",
@@ -18369,6 +18467,7 @@
                 "more": "ほかの わざ",
                 "more_aria": "ほかの わざ：わざホイールを ひらく",
                 "no_pp": "PPなし",
+                "restore_aria": "おすと PPを かいふく",
                 "power": "{{category}} ・ {{power}}",
                 "pp": "PP",
                 "pp_aria": "PP {{current}}／{{max}}",

@@ -39,6 +39,7 @@ import {
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import {
     SOURCE_KEYS,
     SOURCE_MARKS,
@@ -46,6 +47,8 @@ import {
     STAT_KEYS,
     feedLines,
     feedsByTheHandful,
+    gummiFeedLines,
+    isGummi,
     juiceBarPiles,
     juiceBarRows,
     pileChip,
@@ -91,8 +94,18 @@ interface PileTile {
  *    Life Seed pile holds more than one; Escape or B there comes back to the
  *    tile. "Other items" in the footer goes back to step one.
  *
+ * ## Gummis (owner 2026-12-12, #6337)
+ *
+ * Gummi feeding moved here from Chansey's register: a Gummi pile is one
+ * more tile on the item shelf ("▲ IQ", or the fixed amount for a Wonder
+ * Gummi or Nectar), and its roster tiles say the IQ now and what one gives
+ * that Pokémon. The stepper feeds a handful, stopping at the IQ cap, and
+ * the rules, the copies spent and the one-line summary are
+ * `GummiFeedService`'s, the register's own, so nothing about a Gummi
+ * changed but where it is fed.
+ *
  * After a feed the footer's live line says what rose, by how much, and every
- * move the seed's levels taught; the dialog stays open and reads the save
+ * move the seed's levels taught (or the IQ skills a Gummi unlocked); the dialog stays open and reads the save
  * again. A Pokémon with four moves meets the dungeon's keep-4 prompt
  * (`MOVE_REPLACE_DIALOG`) over this one, opened by the service.
  *
@@ -398,6 +411,7 @@ export class JuiceBarDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly feeder = inject(StatItemFeedService);
+    private readonly gummis = inject(GummiFeedService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -452,7 +466,7 @@ export class JuiceBarDialogComponent {
             : this.t('story.restaurant.juice_bar.title.items');
     });
 
-    /** Vitamins and the Life Seed go by the handful; a seed is one at a time. */
+    /** Gummis, vitamins and the Life Seed go by the handful; a raising seed is one at a time. */
     protected readonly handful = computed(() => {
         const pile = this.pile();
         return pile !== null && feedsByTheHandful(pile.itemId);
@@ -462,6 +476,7 @@ export class JuiceBarDialogComponent {
 
     /** What an item does, in a sentence: the item pane's description and step two's hint. */
     private effectHint(itemId: string): string {
+        if (isGummi(itemId)) return this.t('story.restaurant.juice_bar.hint.iq');
         const effect = juiceBarEffect(itemId);
         if (effect?.kind === 'permanent-stat') {
             return this.t('story.restaurant.juice_bar.hint.stat', { stat: this.t(STAT_KEYS[effect.stat]) });
@@ -533,7 +548,10 @@ export class JuiceBarDialogComponent {
 
     protected readonly rows = computed<JuiceBarRow[]>(() => {
         const pile = this.pile();
-        return pile ? juiceBarRows(pile.itemId, this.roster()) : [];
+        if (!pile) return [];
+        // A Gummi row says where the stepper's count takes the IQ.
+        const gainFor = (entry: PmdRosterEntry, itemId: string) => this.gummis.gainFor(entry, itemId);
+        return juiceBarRows(pile.itemId, this.roster(), gainFor, this.feedQty());
     });
 
     /** The Pokémon under the roster cursor, for the pane. */
@@ -542,7 +560,7 @@ export class JuiceBarDialogComponent {
         return rows[Math.min(this.memberCursor(), rows.length - 1)] ?? null;
     });
 
-    /** The stepper shows for a vitamin or Life Seed pile of two or more, and a Pokémon that can drink it. */
+    /** The stepper shows for a Gummi, vitamin or Life Seed pile of two or more, and a Pokémon that can drink it. */
     protected readonly stepperShown = computed(() => {
         const row = this.memberRow();
         return this.handful() && (this.pile()?.count ?? 0) > 1 && row !== null && !row.refused;
@@ -554,14 +572,19 @@ export class JuiceBarDialogComponent {
         if (!row || !pile) return null;
         const item = itemName(pile.itemId);
         const fact = this.line(row.fact);
-        const statFeed = juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
+        const gummi = isGummi(pile.itemId);
+        const withLevel = gummi || juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
         return {
             label: this.t('story.restaurant.juice_bar.pane.memberLabel', { name: row.name, item }),
             kind: this.roleWords(row),
             title: row.name,
-            sub: statFeed ? this.t('story.restaurant.juice_bar.pane.statSub', { level: row.level, fact }) : fact,
+            sub: withLevel ? this.t('story.restaurant.juice_bar.pane.statSub', { level: row.level, fact }) : fact,
             description: row.refused
-                ? this.t('story.restaurant.juice_bar.pane.refused', { name: row.name, item, max: MAX_LEVEL })
+                ? this.t(gummi ? 'story.restaurant.juice_bar.pane.refusedIq' : 'story.restaurant.juice_bar.pane.refused', {
+                      name: row.name,
+                      item,
+                      max: MAX_LEVEL,
+                  })
                 : this.memberHint(),
         };
     });
@@ -670,13 +693,14 @@ export class JuiceBarDialogComponent {
         afterNextRender(() => this.itemGrid()?.restoreCursor(cursor), { injector: this.injector });
     }
 
-    /** The pane's Give: feed, or say why not (Lv. 100 for a seed, or none left), spending nothing. */
+    /** The pane's Give: feed, or say why not (Lv. 100 for a seed, no IQ from a Gummi, or none left), spending nothing. */
     protected give(row: JuiceBarRow): void {
         const pile = this.pile();
         if (!pile) return;
         const item = itemName(pile.itemId);
         if (row.refused) {
-            this.notice.set(this.t('story.restaurant.juice_bar.refused.levelMax', { name: row.name, item, max: MAX_LEVEL }));
+            const key = isGummi(pile.itemId) ? 'story.restaurant.juice_bar.refused.noIq' : 'story.restaurant.juice_bar.refused.levelMax';
+            this.notice.set(this.t(key, { name: row.name, item, max: MAX_LEVEL }));
             return;
         }
         if (pile.count === 0) {
@@ -687,7 +711,7 @@ export class JuiceBarDialogComponent {
     }
 
     /** Feed the chosen pile to this member, say what happened, and read everything again. */
-    async feedTo(memberId: string): Promise<StatItemFeedOutcome | undefined> {
+    async feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | undefined> {
         const pile = this.pile();
         if (this.busy || !pile) return undefined;
         this.busy = true;
@@ -695,18 +719,27 @@ export class JuiceBarDialogComponent {
             // Named before the feed: a refusal for a member gone meanwhile still says who.
             const who = rowName(this.rows(), memberId);
             const qty = this.feedQty();
-            const outcome = await this.feeder.feed(
-                memberId,
-                pile.itemId,
-                pile.source,
-                feedsByTheHandful(pile.itemId) ? { qty } : {},
-            );
+            const item = itemName(pile.itemId);
+            let outcome: StatItemFeedOutcome | GummiFeedOutcome;
+            let lines: LogLine[];
+            if (isGummi(pile.itemId)) {
+                const fed = await this.gummis.feed(memberId, pile.itemId, pile.source, qty);
+                outcome = fed;
+                lines = gummiFeedLines(fed, item, who);
+            } else {
+                const fed = await this.feeder.feed(
+                    memberId,
+                    pile.itemId,
+                    pile.source,
+                    feedsByTheHandful(pile.itemId) ? { qty } : {},
+                );
+                outcome = fed;
+                lines = feedLines(fed, item, who);
+            }
             await this.reload();
             const left = this.pile()?.count ?? 0;
             // A smaller pile holds the stepper to what is left.
             if (this.qty() > left) this.qty.set(Math.max(1, left));
-            const item = itemName(pile.itemId);
-            const lines = feedLines(outcome, item, who);
             if (outcome.kind !== 'refused' && left === 0) {
                 lines.push(logLine('story.restaurant.juice_bar.lastOne', { item, source: logLine(SOURCE_KEYS[pile.source]) }));
             }

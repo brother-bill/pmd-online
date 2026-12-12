@@ -1,5 +1,7 @@
 # PMD-Online — Game Design & Implementation Plan
 
+<!-- doc-followups-baseline: 4 -->
+
 _Last updated: 2026-11-03 (a story truth pass after the owner answered doc 61: the boss-roster decision, rows 02, 03, 05, 13, 14, 15, 19, 20, 21, 35, 60 and the four doc-61 files, a row for doc 63, which had none, a row for doc 68's four-act spine, rows for docs 70 and 71, the Act 3 and Act 4 playouts, and the M-A to M-D, M-G, M-I and M-J milestone lines); 2026-11-02 (a row for doc 67, the base camp in 3D); 2026-10-16 (rows for docs 61 and 62, and a note on the three docs that share the number 61); 2026-10-13 (a truth pass: row 46 states its status, rows 56 and 59 no longer flag their own bodies — the bodies were fixed — M-E, M-G, M-H and M-J carry checked markers, the struck "current state" block's suite counts are today's, and the playtest round's "pmd-online has no CI" says where its CI actually runs; `records/archive/handoffs/2026-10-12-docs-code-corrections.md` has the evidence); 2026-10-12 (a correction pass against the code and git log: row 18 no longer claims the #243 raid gate ships — it was reverted on 2026-09-22; rows 50–58 say what landed, with PR numbers, instead of PLAN; row 52 records phase A's acceptance; row 30's status count is doc 30's 37; row 59 records what shipped the day it was written); 2026-10-07 (doc 48 retired, doc 45 2D only, a row for doc 58); 2026-10-05 (a row for doc 55, host-authoritative combat); 2026-10-04 (rows for doc 53, crafting, and doc 54, player trade); before that 2026-09-28 (status corrections with evidence for docs 39, 44, 45 and 47, and a row for doc 48; the last full passthrough was 2026-09-21 — `records/audit/2026-09-21-docs-passthrough.md`). This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **Read a document's `_Provenance:_` line before building from it.**
@@ -89,6 +91,40 @@ merges, and add one for each new pilot branch.
 | Server | Reuse `apps/api-time` (NestJS + MikroORM + Postgres) with a new `pmd` module; shared `user` table, Google-OAuth JWT |
 | **Offline** | The game is **fully playable offline, including saving progress**. RxDB is the authority; sync is a backup. No progression gate may depend on a server answer. Same force as the client-authoritative rule — see [doc 21 §6](21-progression-web.md) |
 | **Unlocking** | A **story-gated web**, not a linear chain. `DungeonDef.index` stays as a stable Dex-order ordinal but is no longer the unlock order, the difficulty curve, or the floor curve — see [doc 21](21-progression-web.md) |
+
+## Where a doc keeps the work it leaves undone
+
+A doc under `docs/design/` or `docs/audit/` that leaves work undone says so
+in ONE place, a section headed `## Open items`, and every bullet there names
+the ticket that holds the work (#6319). A sentence in the middle of §4 saying
+the rest is `deferred` or a `follow-up` is how work got lost before: nobody
+reads a closed design doc looking for it.
+
+- Each `## Open items` bullet starts with a ticket id, `#1234` (another
+  repository's is `api-time#620`), or with `none (<reason>)` when the work
+  needs no ticket, the reason saying why.
+- After its id a bullet may say `done`, or `superseded by #5678`:
+  `- #1234 done: the gate reads the ledger.`
+- Anywhere else in the doc, a block (a paragraph, a list item, a table row
+  or a heading) holding one of the marker words `phase 2`, `deferred`,
+  `follow-up`, `TODO`, `not yet checked` or `open question` names its ticket
+  in the same block. Code spans and fences are not read, so a marker word
+  quoted as a name goes in backticks.
+- A word that is a NAME rather than undone work (the move category
+  `mechanic:deferred`) goes in `scripts/doc-followups/allowlist.mjs`, with a
+  reason.
+- A generated audit (one with a `<!-- GENERATED` comment) emits a
+  `## Needs a decision` section, one bullet per candidate with its name
+  first, and a `## Open items` section with a bullet naming every candidate.
+  The generator writes both; the region is never edited by hand.
+
+`pnpm run lint:doc-followups` checks it, inside `pnpm run lint`
+(`scripts/doc-followups/check.mjs`; `readOpenItems(file)` there is the parser
+for anything that reads the bullets). The docs that broke the rule before the
+check carry `<!-- doc-followups-baseline: N -->` under their title: N is how
+many such blocks they still have, the check fails above it, and below it asks
+for the lower number. The counts only shrink; the backfill tickets of #6319
+take them to zero.
 
 ## Document index
 

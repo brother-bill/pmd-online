@@ -204,6 +204,13 @@ import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-e
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
+import {
+    parkedItemCount,
+    returnParkedGoods,
+    unfinishedRunBefore,
+    unresumableReason,
+    type UnresumableReason,
+} from '../../../dungeon/lib/run-resume/parked-run-guard';
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
@@ -4049,6 +4056,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private async launchStoryRunFromGate(id: string): Promise<void> {
         if (this.session.isActive() && this.session.hasCompany()) return;
+        if (await this.offerUnfinishedRunFirst(id)) return;
         await this.launchStoryRun(id);
     }
 
@@ -4402,19 +4410,19 @@ export class HubWorldScene extends DistrictScene {
             const rows: ExpeditionRow[] = [];
             const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
             if (!alive()) return;
+            const retired: string[] = [];
             for (const state of states) {
                 // A parked story run (R73) is kept while its scene is still
-                // to play; one whose beat is already recorded is spent.
-                const story = storyRun(state.dungeonId);
-                const spent = story ? await this.storyState.hasBeat(story.beat) : false;
+                // to play; one whose beat is already recorded is spent. A
+                // dungeon this build no longer has cannot be rebuilt either.
+                // Neither is cleared in silence any more: the row holds the
+                // whole bag the run carried in (Discord 2026-12-09 and
+                // 2026-12-10, `parked-run-guard.ts`).
+                const reason = await this.parkedRunUnresumable(state);
                 if (!alive()) return;
-                // The pit and the raid park under ids no registry dungeon
-                // has. The raid was missing here, so a Rest (or a reload) in
-                // it came home to a board that deleted the park, and with it
-                // the whole bag the run was carrying (dec7, 2026-12-06).
-                const special = state.dungeonId === PIT_ID || state.dungeonId === RAID_ID;
-                if (spent || (!story && !special && !getDungeonById(state.dungeonId))) {
-                    await this.db.clearRunState(state.dungeonId);
+                if (reason) {
+                    retired.push(...(await this.returnUnresumableRun(state, reason)));
+                    if (!alive()) return;
                     continue;
                 }
                 if (state.status === 'awaiting-rescue') {
@@ -4430,6 +4438,10 @@ export class HubWorldScene extends DistrictScene {
                 } else {
                     rows.push({ state });
                 }
+            }
+            if (retired.length > 0) {
+                await this.sayStory(retired);
+                if (!alive()) return;
             }
             if (rows.length === 0) return;
             // The story run the player was in is what they came back for:
@@ -4464,22 +4476,7 @@ export class HubWorldScene extends DistrictScene {
                     }
                     if (!alive()) return;
                 }
-                if (result.state.dungeonId === PIT_ID) {
-                    this.launchFrozenPit(result.state);
-                } else if (result.state.dungeonId === RAID_ID) {
-                    // The week gate decides, as from the gate: a park from
-                    // a past week is banked and retired, never resumed.
-                    void this.launchFrozenRaid(result.state);
-                } else if (storyRun(result.state.dungeonId)) {
-                    // The story run's own path, never the gate's: its def,
-                    // its pool and its boss scene come from its id.
-                    void this.launchStoryRun(result.state.dungeonId, result.state);
-                } else {
-                    const def = getDungeonById(result.state.dungeonId);
-                    // Rescued by another team: the team comes back rested
-                    // (`RunResume.rescued`). SOS runs are only ever these.
-                    if (def) void this.launchFrozenRun(def, result.state, answered?.rescueStatus === 'rescued');
-                }
+                this.resumeParkedRun(result.state, answered?.rescueStatus === 'rescued');
                 return;
             }
             if (result.state.status === 'awaiting-rescue') {
@@ -4493,6 +4490,105 @@ export class HubWorldScene extends DistrictScene {
             // its locked money is finally credited
             await this.retireParkedRun(result.state);
         }
+    }
+
+    /**
+     * Back into a parked run, by the path its kind takes: the Pit's copies,
+     * the raid's week gate (a park from a past week is banked and retired,
+     * never resumed), a story run's own def and boss scene, or an
+     * expedition's dungeon. `rescued`: another team answered its SOS, so the
+     * team comes back rested (`RunResume.rescued`).
+     */
+    private resumeParkedRun(state: PmdRunState, rescued = false): void {
+        if (state.dungeonId === PIT_ID) {
+            this.launchFrozenPit(state);
+        } else if (state.dungeonId === RAID_ID) {
+            void this.launchFrozenRaid(state);
+        } else if (storyRun(state.dungeonId)) {
+            void this.launchStoryRun(state.dungeonId, state);
+        } else {
+            const def = getDungeonById(state.dungeonId);
+            if (def) void this.launchFrozenRun(def, state, rescued);
+        }
+    }
+
+    /** Why a parked run cannot come back (`unresumableReason`), or null when it can. */
+    private async parkedRunUnresumable(state: PmdRunState): Promise<UnresumableReason | null> {
+        const story = storyRun(state.dungeonId);
+        return unresumableReason({
+            story: !!story,
+            storySpent: story ? await this.storyState.hasBeat(story.beat) : false,
+            // The pit and the raid park under ids no registry dungeon has.
+            // The raid was missing here once, so a Rest (or a reload) in it
+            // came home to a board that deleted the park, and with it the
+            // whole bag the run was carrying (dec7, 2026-12-06).
+            special: state.dungeonId === PIT_ID || state.dungeonId === RAID_ID,
+            knownDungeon: !!getDungeonById(state.dungeonId),
+        });
+    }
+
+    /**
+     * A parked run that cannot be resumed ends here, and what it carried
+     * comes home first (`returnParkedGoods`: the bag to the home bag with
+     * overspill to storage, the Poké to the wallet, then the row cleared).
+     * Until 2026-12-09 this cleared the row and said nothing. Returns what
+     * to tell the player (nothing when the run carried nothing).
+     */
+    private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
+        const { items, money } = await returnParkedGoods(state, reason, {
+            returnLootToBag: (rows, runKey) => this.save.returnLootToBag(rows, runKey),
+            earnMoney: amount => this.save.earnMoney(amount),
+            clearRunState: id => this.db.clearRunState(id),
+        });
+        if (items === 0 && money === 0) return [];
+        const dungeon = this.runDisplayName(state.dungeonId);
+        return [
+            this.storyText(reason === 'story-spent' ? 'story.hub.parked.retired.spent' : 'story.hub.parked.retired.unknown', { dungeon }),
+            ...(items > 0 ? [this.storyText('story.hub.parked.retired.items', { count: String(items) })] : []),
+            ...(money > 0 ? [this.storyText('story.hub.parked.retired.money', { money: String(money) })] : []),
+        ];
+    }
+
+    /**
+     * Before a new entry into `targetId`: an unfinished run parked anywhere
+     * else is offered first (`unfinishedRunBefore`). Its bag is in that run,
+     * so setting out without a word sent the player down with whatever the
+     * home bag still held, which reads as a bag lost.
+     *
+     * Three answers: Resume (the parked run, by its own path), Set out (the
+     * new run; the parked one stays on the expedition board with its bag),
+     * or the frame's close and Escape (neither: back in the square). Focus
+     * opens on Resume, the answer that spends nothing. True when the entry
+     * should not go ahead.
+     */
+    private async offerUnfinishedRunFirst(targetId: string): Promise<boolean> {
+        const states = await this.db.listRunStates();
+        // A row that cannot come back is the board's to retire at the next
+        // square entry (`returnUnresumableRun`), not something to offer.
+        const parked = unfinishedRunBefore(states, targetId);
+        if (!parked || (await this.parkedRunUnresumable(parked))) return false;
+        const dungeon = this.runDisplayName(parked.dungeonId);
+        const target = this.runDisplayName(targetId);
+        const { ref } = this.dialogService.ask(
+            {
+                title: this.storyText('story.hub.parked.unfinished.title'),
+                body: this.storyText('story.hub.parked.unfinished.body', {
+                    dungeon,
+                    floor: String(parked.floorNumber),
+                    count: String(parkedItemCount(parked)),
+                }),
+                note: this.storyText('story.hub.parked.unfinished.note', { target }),
+                confirmLabel: this.storyText('story.hub.parked.unfinished.resume', { dungeon }),
+                cancelLabel: this.storyText('story.hub.parked.unfinished.proceed', { target }),
+            },
+            { disableClose: false },
+        );
+        const answer = await firstValueFrom(ref.closed);
+        if (answer === true) {
+            this.resumeParkedRun(parked);
+            return true;
+        }
+        return answer !== false;
     }
 
     /**
@@ -4946,6 +5042,7 @@ export class HubWorldScene extends DistrictScene {
             this.launchFrozenPit(parked);
             return;
         }
+        if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         this.run.startPitRun();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
@@ -4978,6 +5075,7 @@ export class HubWorldScene extends DistrictScene {
             await this.launchFrozenRaid(parked);
             return;
         }
+        if (await this.offerUnfinishedRunFirst(RAID_ID)) return;
         // api-time decides which week is live; the local clock is only the
         // offline fallback (RaidScheduleService).
         const week = await this.raidSchedule.resolve();
@@ -5018,6 +5116,8 @@ export class HubWorldScene extends DistrictScene {
             void this.launchFrozenRun(def, parked);
             return;
         }
+        // An unfinished run anywhere else holds the bag: offered first.
+        if (await this.offerUnfinishedRunFirst(def.id)) return;
         // A claimed player-rescue replays the fallen team's exact seed
         // (doc 05 §4) so the rescuer walks the identical floors and meets the
         // same Pokémon, with fresh items and shiny coats every visit (owner

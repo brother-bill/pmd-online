@@ -111,11 +111,29 @@ describe('the status sheet', () => {
         }
     });
 
+    it('says "(off)" in words inside a switched-off skill\'s own item (owner 2026-12-10)', () => {
+        const report = describeStatus(
+            rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 100, iqSkillsOff: ['Brick Tough'] }),
+        );
+        const { fixture, el } = render(report);
+        try {
+            const rows = [...el.querySelectorAll('[data-testid="status-iq-skills"] li.skill')];
+            const brick = rows.find(row => words(row.querySelector('.row-name')) === 'Brick Tough')!;
+            expect(words(brick)).toBe(
+                `Brick Tough (off) ${report.iqSkills!.find(s => s.name === 'Brick Tough')!.effect}`,
+            );
+            // Only that one says it.
+            expect(rows.filter(row => row.querySelector('.skill-off'))).toEqual([brick]);
+        } finally {
+            fixture.destroy();
+        }
+    });
+
     it('says where IQ skills come from when there are none yet', () => {
         const report = describeStatus(rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 0 }));
         const { fixture, el } = render({ ...report, iqSkills: [] });
         try {
-            expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain("Chansey's desk");
+            expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain('Spinda’s Café juice bar');
         } finally {
             fixture.destroy();
         }

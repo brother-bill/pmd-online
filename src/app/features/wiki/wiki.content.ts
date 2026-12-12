@@ -33,11 +33,15 @@ import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/sta
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
+import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
+import { MAX_LEVEL } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -65,7 +69,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
-import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
+import { regionalEvolutions, regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -288,6 +292,40 @@ const ENEMY_TRAP_RULE = NO_WILD_TRAPS
     : PLAYER_ONLY_TRAPS.length === 0
       ? 'Enemies spring traps too.'
       : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+
+/**
+ * The regular attack's share of a wild Pokémon's move draw when it can use
+ * `usable` moves (`EnemyAI.eosMoveDraw`): each move weighs
+ * `BALANCE.enemyMoveAiWeight`, the regular attack
+ * `BALANCE.enemyRegularAttackWeights[usable]`, in one draw.
+ */
+function regularAttackShare(usable: number): number {
+    const row = BALANCE.enemyRegularAttackWeights;
+    const regular = row[Math.min(usable, row.length - 1)]!;
+    return regular / (regular + usable * BALANCE.enemyMoveAiWeight);
+}
+
+/** A full moveset, the case the draw's shares are quoted for, and how the page says it. */
+const FULL_MOVESET = 4;
+const FULL_MOVESET_WORDS = 'four moves';
+
+/**
+ * How a wild Pokémon gets its moves and picks one each turn
+ * (docs/audit/wild-move-variance.md §7): its moveset is `rollEosMoveset`
+ * over its level-up moves (`wild-moveset.ts`, `enemy-spawner.ts`), its turn
+ * `EnemyAI.eosMoveDraw`. A boss keeps its own kit and the tuned picker.
+ */
+export const WILD_MOVE_TEXT: readonly string[] = [
+    'A wild Pokémon always knows the last move it learned by leveling up. Its other moves are drawn at random from the ones it learned before, so two of one species on the same floor can know different moves.',
+    `Each turn it draws between the moves it can use and its regular attack. The fewer moves it can use, the likelier the regular attack: with ${FULL_MOVESET_WORDS}, each move comes up ${percent((1 - regularAttackShare(FULL_MOVESET)) / FULL_MOVESET)} of the time and the regular attack ${percent(regularAttackShare(FULL_MOVESET))}; with one move, the regular attack comes up ${percent(regularAttackShare(1))} of the time.`,
+    'If the drawn move cannot reach you, it uses its regular attack when it stands beside you, and takes a step when it does not.',
+    'Early enemies never use very strong moves.',
+    'Bosses keep their own moves and their own way of choosing them.',
+];
+
+/** What the wild move draw does differently from Explorers of Sky. */
+export const WILD_MOVE_DIFFERENCE =
+    'Every move has the same weight in the draw. Explorers of Sky gives each move a weight of its own, and those weights are not known yet. Keeping very strong moves out of early dungeons is this game’s own rule.';
 
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
@@ -605,13 +643,32 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
 
 // ─── Regional forms ───
 
-/** Every regional form, with how it evolves here (`evolutionShort` over the Spring's edges). */
+/**
+ * The dungeons each regional form spawns in, by dungeon id in quest order:
+ * the page's "Where it lives" column. Written here because the spawn tables
+ * load on demand (#4924) and this page's text is built when it is imported;
+ * `wiki.content.spec.ts` holds it to the live index (`liveSpawnIndex`'s
+ * `foundIn`) for every regional form, so a spawn row that names one fails
+ * there until it is added here. A form not listed lives in no dungeon.
+ */
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+
+const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
+
+/** The forms a regional Spring evolves a Pokémon into (`regionalEvolutions`). */
+const SPRING_FORMS = new Set(regionalEvolutions().map(evo => evo.to));
+
+/** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
     const family = evolutionLine(name);
+    const dungeons = REGIONAL_FORM_DUNGEONS[name] ?? [];
     return {
         name,
         form: regionalForm(name)!,
         types: gen.species.get(name)?.types ?? [],
+        dungeons: dungeons.map(dungeonName),
+        /** Nothing but the Minecraft server brings one: no dungeon, and no Spring evolves into it. */
+        travelOnly: dungeons.length === 0 && !SPRING_FORMS.has(name),
         evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
         evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
     };
@@ -620,19 +677,41 @@ const REGIONAL_FORMS = regionalFormNames().map(name => {
 export const REGIONAL_FORM_TABLE: WikiTable = {
     wholeWords: true,
     caption: 'Every regional form',
-    headings: ['Form', 'In the Pokédex', 'Type', 'Evolution here'],
+    headings: ['Form', 'In the Pokédex', 'Type', 'Where it lives', 'Evolution here'],
     rows: REGIONAL_FORMS.map(row => [
         row.form.label,
         `${row.name}, No. ${gen.species.get(row.name)?.num ?? ''}`,
         row.types.join('/'),
+        row.dungeons.length > 0 ? listAnd(row.dungeons) : 'Travels here from Minecraft',
         row.evolution.length > 0 ? row.evolution.join('. ') : 'Does not evolve',
     ]),
 };
 
+/** How many regional forms live in a dungeon. */
+export const REGIONAL_WILD_COUNT = REGIONAL_FORMS.filter(row => row.dungeons.length > 0).length;
+/** The regional forms only the Minecraft server brings, by name. */
+export const REGIONAL_TRAVEL_ONLY = REGIONAL_FORMS.filter(row => row.travelOnly).map(row => row.name);
+
+/** The town Spring's edges into a regional form, each from a form of the same region: `Vulpix-Alola into Ninetales-Alola`. */
+const TOWN_SPRING_REGIONAL = [...gen.species].flatMap(species => evolutionTargets(species.name)
+    .filter(target => regionalForm(target.toSpecies))
+    .map(target => `${species.name} into ${target.toSpecies}`));
+
+/** Where the regional forms live, in a sentence: how many have a dungeon, and that the rest travel from Minecraft. */
+export const REGIONAL_HOMES_LINE = [
+    REGIONAL_WILD_COUNT === 0 ? 'No dungeon has a regional form yet.'
+    : REGIONAL_WILD_COUNT === 1 ? 'One regional form lives in a dungeon, named in the table.'
+    : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
+    'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
+    REGIONAL_TRAVEL_ONLY.length > 0
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
+        : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
+].join(' ');
+
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
 export const REGIONAL_EVOLVING = REGIONAL_FORMS.flatMap(row =>
     row.evolvesHere.map(step => `${step.from} into ${step.to} ${step.condition}`));
-/** The forms whose own regional evolution no Spring offers (none since the regional Springs). */
+/** The forms whose own regional evolution no Spring offers (none since the regional Springs), by name. */
 export const REGIONAL_STUCK = REGIONAL_FORMS.filter(row => row.evolution.some(line => line.endsWith('not here yet')))
     .map(row => row.name);
 
@@ -686,8 +765,6 @@ export const EXPLORERS_SAME: Readonly<Record<string, ExplorersGroup>> = {
 
 /** Items checked against Explorers of Sky that work differently here, and how. */
 export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
-    apple_red: 'Unlike Explorers of Sky, eating it on a full Belly does not make the Belly bigger.',
-    big_apple: 'Unlike Explorers of Sky, eating it on a full Belly does not make the Belly bigger.',
     protein: 'Explorers of Sky gives +3.',
     iron: 'Explorers of Sky gives +3.',
     calcium: 'Explorers of Sky gives +3.',
@@ -800,6 +877,20 @@ export const ITEM_COUNTS = {
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
+
+/**
+ * How the leader's slow-downs and speed-ups move the Belly's drain, from the
+ * engine's own step table (`bellyDrainScale`, #6317): the rate with one, two
+ * and three slow-downs, and with Gluttony alone.
+ */
+export const BELLY_DRAIN_STEPS_LINE = `Energy Saver, a held Stamina Band and a hearty café meal on the leader each slow it by one step: ×${bellyDrainScale(-1)} for one, ×${bellyDrainScale(-2)} for two, ×${bellyDrainScale(-3)} for all three. A Gluttony leader speeds it one step (×${bellyDrainScale(1)} alone), so Gluttony and one slow-down cancel out.`;
+
+/** The Belly a leader's linked chain costs at each length this game allows (`BALANCE.maxLinkedMoves`). */
+export const LINKED_CHAIN_BELLY_WORDS = listAnd(
+    Array.from({ length: Math.max(0, BALANCE.maxLinkedMoves - 1) }, (_, i) => i + 2).map(
+        moves => `${linkedChainBellyCost(moves)} for ${moves} moves`,
+    ),
+);
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
 /** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
@@ -1826,6 +1917,8 @@ export const SHINY_TABLE: WikiTable = {
             'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
+        ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
+            'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -2045,11 +2138,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-ai.ts',
+            'src/app/features/dungeon/lib/wild-moveset.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
         ],
         topics: [
             { title: 'Sight and the clock', bullets: [
                 'Enemies see the same way you do. Lingering costs you.',
-                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. A leader with Energy Saver or a hearty café meal slows it (the two do not add up). You are warned when it drops below ${BALANCE.bellyWarningBelow.first} and again below ${BALANCE.bellyWarningBelow.second}: the Belly on the HUD gets a ! (then !!), and a held walk stops so you notice. At zero you lose ${BALANCE.starvationDamagePerTurn} HP every turn, and each step needs its own press. Eat to refill it.`,
+                `The Belly drops by 1 every ${Math.round(1000 / BALANCE.bellyDrainPerTurnThousandths)} turns you take, as in Explorers of Sky. ${BELLY_DRAIN_STEPS_LINE} Each turn the leader ends inside a wall costs ${BALANCE.inWallBellyPerTurn} more, and the leader's linked chain costs more: ${LINKED_CHAIN_BELLY_WORDS}. ${BALANCE.wallBreakBellyCost > 0 ? `Breaking a wall with Absolute Mover costs ${BALANCE.wallBreakBellyCost} more.` : 'Breaking a wall with Absolute Mover costs nothing extra.'} You are warned when it drops below ${BALANCE.bellyWarningBelow.first} and again below ${BALANCE.bellyWarningBelow.second}: the Belly on the HUD gets a ! (then !!), and a held walk stops so you notice. At zero you lose ${BALANCE.starvationDamagePerTurn} HP every turn, and each step needs its own press. Eat to refill it.`,
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
@@ -2057,7 +2152,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
-                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses. A recruited shiny stays shiny.`,
+                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },
@@ -2074,12 +2169,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: WEATHER_TABLE,
             difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
-                'Early enemies never use very strong moves.',
+                `Enemies path around obstacles and remember where they saw you. ${ENEMY_TRAP_RULE}`,
+                ...WILD_MOVE_TEXT,
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The game asks first, once per dungeon run. Tick “Don’t ask again for 24 hours” to skip the question for a day, or turn it off in Settings → Controls.',
                 'Allies suffer conditions just as you do, and can faint from them.',
-            ] },
+            ], difference: WILD_MOVE_DIFFERENCE },
         ],
     },
     {
@@ -2410,9 +2505,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
-                `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each link in a dungeon costs a Link Box, so a three-move chain is two.`,
+                `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
-                `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. Breaking a link gives nothing back and costs nothing.`,
+                `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
@@ -2454,9 +2549,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
+                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
+                'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
         ],
     },
@@ -2490,10 +2587,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Regional forms', paragraphs: [
                 `The Pokédex lists ${REGIONAL_FORMS.length} regional forms, each under its own number next to the usual form. Search for one the way you would say it, “Galarian Linoone”, or as the Pokédex spells it, Linoone-Galar.`,
-                'No dungeon, boss, raid, fishing spot or partner choice has one. A regional form comes two ways: by evolving at the Luminous Spring in its own region, or from the Minecraft server, where one caught in its form keeps it, and its own types, when it travels here. Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.',
+                `${REGIONAL_HOMES_LINE} Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.`,
                 ...REGIONAL_SPRING_LINES,
-                'A regional form takes what its usual form takes: a Pikachu needs a Thunder Stone for Alolan Raichu as for Raichu, and at Saltlight you choose which. The Spring in town offers only the usual forms, and names the Spring to visit for a regional one your Pokémon is ready for.',
+                `A regional form takes what its usual form takes: a Pikachu needs a Thunder Stone for Alolan Raichu as for Raichu, and at Saltlight you choose which. ${TOWN_SPRING_REGIONAL.length > 0
+                    ? `The Spring in town offers a regional form only to a Pokémon already in a form of that region (${listAnd(TOWN_SPRING_REGIONAL)}), and names the Spring to visit for any other regional form your Pokémon is ready for.`
+                    : 'The Spring in town offers only the usual forms, and names the Spring to visit for a regional one your Pokémon is ready for.'}`,
                 `${REGIONAL_EVOLVING.length} regional forms evolve further at the Luminous Spring: ${listAnd(REGIONAL_EVOLVING)}.`,
+                ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet.`] : []),
             ], table: REGIONAL_FORM_TABLE,
             ...(REGIONAL_REGISTER_PENDING ? {
                 note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
@@ -2506,6 +2606,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
+            'src/app/shared/lib/pokemon-data/legendary.ts',
             'src/app/features/dungeon/lib/shiny-sighting.ts',
             'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/features/dungeon/scenes/boss-floor.ts',
@@ -2514,7 +2615,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Shiny odds', paragraphs: [
-                `Any wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance, whatever its species. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}.`,
+                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${oneIn(BALANCE.legendaryShinyChance)}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code, rescue or resumed run meet the same Pokémon on the same floors, but not the same shinies.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
@@ -2546,6 +2647,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/rank/rank-engine.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/services/rescue.service.ts',
+            'src/app/features/dungeon/lib/request-leave-offer.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -2563,6 +2665,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
+                'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
             { title: 'Rescues', paragraphs: [
@@ -2946,6 +3050,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/restaurant/lib/kitchen/kitchen-machine.ts',
             'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
             'src/app/features/restaurant/scenes/restaurant.scene.ts',
+            'src/app/features/restaurant/ui/dialog/juice-bar/juice-bar.model.ts',
+            'src/app/features/dungeon/lib/gummi-feed.ts',
         ],
         topics: [
             { title: 'Starting a shift', paragraphs: [
@@ -2980,6 +3086,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',
             ], table: CAFE_ASSIST_TABLE },
+            { title: 'The juice bar', paragraphs: [
+                'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+            ] },
         ],
     },
     {
@@ -3080,7 +3190,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...DAMAGE_ABILITY_UNREAD.length > 0
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
-                ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
+                ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
                 ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',

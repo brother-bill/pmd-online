@@ -13,13 +13,15 @@ import {
     StatItemFeedService,
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
+import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
  * Spinda's Café juice bar at the component level, against the REAL en.json:
  * a tile is the words and symbols a player picks by, so a stub dictionary
- * would pass with the copy deleted. The feed is a stand-in here; its rules
- * are `stat-item-feed.service.spec.ts`'s, over the real save.
+ * would pass with the copy deleted. The feeds are stand-ins here; their
+ * rules are `stat-item-feed.service.spec.ts`'s and the Gummi feed's
+ * (`gummi-feed.service.spec.ts`, `gummi-feed.spec.ts`), over the real save.
  */
 
 const transStub = {
@@ -69,7 +71,7 @@ interface Internals {
     itemDetail(): Detail | null;
     memberDetail(): Detail | null;
     memberCursor: { set(value: number): void };
-    feedTo(memberId: string): Promise<StatItemFeedOutcome | undefined>;
+    feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | undefined>;
     choose(pile: JuiceBarPile): void;
     loaded: Promise<void>;
 }
@@ -80,10 +82,19 @@ interface Stock {
     roster: PmdRosterEntry[];
 }
 
-function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
+/**
+ * The IQ one Gummi gives in these specs: +5 to a Bulbasaur (a Grass Gummi's
+ * own type), nothing to a Glitch (no species data), +3 to anyone else.
+ */
+const gummiGain = (entry: PmdRosterEntry) => (entry.species === 'Bulbasaur' ? 5 : entry.species === 'Glitch' ? 0 : 3);
+
+function open(
+    stock: Stock,
+    outcome?: (qty: number) => StatItemFeedOutcome,
+    gummiOutcome?: (qty: number) => GummiFeedOutcome,
+) {
     const state = structuredClone(stock);
-    const feed = vi.fn(async (memberId: string, itemId: string, source: string, opts: { qty?: number } = {}) => {
-        const qty = opts.qty ?? 1;
+    const spend = (itemId: string, source: string, qty: number) => {
         if (source === 'bag') {
             const row = state.bag.find(r => r.itemId === itemId);
             if (row) row.qty -= qty;
@@ -93,7 +104,16 @@ function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
             if (row && source === 'storage') row.qty -= qty;
             if (row && source === 'storageLocked') row.lockedQty -= qty;
         }
+    };
+    const feed = vi.fn(async (memberId: string, itemId: string, source: string, opts: { qty?: number } = {}) => {
+        const qty = opts.qty ?? 1;
+        spend(itemId, source, qty);
         return outcome?.(qty) ?? ({ kind: 'refused', reason: 'missing' } as const);
+    });
+    const feedGummis = vi.fn(async (memberId: string, itemId: string, source: string, asked: number) => {
+        const result = gummiOutcome?.(asked) ?? ({ kind: 'refused', reason: 'missing' } as const);
+        if (result.kind === 'fed') spend(itemId, source, result.eaten);
+        return result;
     });
     const close = vi.fn();
     TestBed.configureTestingModule({
@@ -107,6 +127,7 @@ function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
                 },
             },
             { provide: StatItemFeedService, useValue: { feed } },
+            { provide: GummiFeedService, useValue: { feed: feedGummis, gainFor: gummiGain } },
             { provide: TranslationService, useValue: transStub },
             // The shelf's key hint reads ngx-translate directly.
             { provide: TranslateService, useValue: transStub },
@@ -122,6 +143,7 @@ function open(stock: Stock, outcome?: (qty: number) => StatItemFeedOutcome) {
         component,
         el,
         feed,
+        feedGummis,
         close,
         async ready() {
             await component.loaded;
@@ -420,5 +442,128 @@ describe('juice bar dialog — who drinks it', () => {
         ui.pickItem('Zinc');
         await ui.component.feedTo('partner');
         expect(ui.component.notice()).toBe("Bulbasaur's level or moves changed meanwhile. The Zinc wasn't used. Try again.");
+    });
+});
+
+/**
+ * Gummis (owner 2026-12-12, #6337): fed here now, not at Chansey's register.
+ * Same rule and the same summary as the register's feed (`GummiFeedService`),
+ * in the bar's words.
+ */
+describe('juice bar dialog — Gummis', () => {
+    const fed = (name: string, eaten: number, asked: number, extra: Partial<Extract<GummiFeedOutcome, { kind: 'fed' }>> = {}) =>
+        (): GummiFeedOutcome => ({ kind: 'fed', name, eaten, asked, gain: eaten * 5, iq: eaten * 5, atCap: false, skills: [], ...extra });
+
+    it('draws a Gummi pile as a tile that raises IQ, the loose bag copies only, and a flat Gummi says how much', async () => {
+        const ui = open({
+            bag: [
+                { itemId: 'grass_gummi', qty: 4, stickyQty: 1 },
+                { itemId: 'wonder_gummi', qty: 1, stickyQty: 0 },
+            ],
+            storage: [{ itemId: 'grass_gummi', qty: 0, lockedQty: 2 }],
+            roster,
+        });
+        await ui.ready();
+        const labels = ui.itemTiles().map(tile => tile.getAttribute('aria-label'));
+        expect(labels).toEqual(
+            expect.arrayContaining([
+                'Grass Gummi ×3, in your bag · raises IQ (most for a Pokémon of its type)',
+                'Grass Gummi ×2, locked in storage · raises IQ (most for a Pokémon of its type)',
+                'Wonder Gummi ×1, in your bag · raises IQ by 15',
+            ]),
+        );
+        expect(labels).toHaveLength(3);
+        const wonder = ui.itemTiles().find(tile => tile.getAttribute('aria-label')!.startsWith('Wonder'))!;
+        expect(text(wonder.querySelector('.detail'))).toBe('▲ IQ +15');
+        const grass = ui.itemTiles().find(tile => tile.getAttribute('aria-label')!.startsWith('Grass'))!;
+        expect(text(grass.querySelector('.detail'))).toBe('▲ IQ');
+        grass.dispatchEvent(new FocusEvent('focus'));
+        ui.fixture.detectChanges();
+        expect(ui.component.itemDetail()).toEqual({
+            label: 'What the Grass Gummi juice does',
+            kind: 'In your bag',
+            title: 'Grass Gummi',
+            sub: '×3 · raises IQ (most for a Pokémon of its type) each',
+            description: enText('story.restaurant.juice_bar.hint.iq'),
+        });
+    });
+
+    it('each roster tile says the IQ now and what one gives it; the stepper\'s count moves where it ends up', async () => {
+        const ui = open({ bag: [{ itemId: 'grass_gummi', qty: 6, stickyQty: 0 }], storage: [], roster: [
+            ...roster.slice(0, 2),
+            member('leader', 'Charmander', 0, { iq: 997 }),
+        ] });
+        await ui.ready();
+        ui.pickItem('Grass Gummi');
+        const tiles = ui.memberTiles();
+        expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual(['IQ 997 ▲3', 'IQ 0 ▲5', 'IQ 0 ▲3']);
+        // Never refused at any IQ, as the register's feed never was.
+        expect(tiles.some(tile => tile.classList.contains('blocked'))).toBe(false);
+        expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
+        ui.pointAt('partner');
+        expect(ui.component.memberDetail()?.sub).toBe('Lv. 12 · IQ 0 → 5 (+5 each)');
+        expect(ui.component.memberDetail()?.description).toBe(enText('story.restaurant.juice_bar.hint.iq'));
+        ui.component.qty.set(4);
+        ui.fixture.detectChanges();
+        expect(ui.component.memberDetail()?.sub).toBe('Lv. 12 · IQ 0 → 20 (+5 each)');
+        expect(text(ui.give())).toBe('Give Bulbasaur 4 juices');
+        // A handful stops at the cap: 997 + 3 is 999 after one.
+        ui.pointAt('leader');
+        expect(ui.component.memberDetail()?.sub).toBe('Lv. 12 · IQ 997 → 999 (+3 each)');
+    });
+
+    it('a Give feeds the count in one go and says what it came to, with the IQ skills learned', async () => {
+        const ui = open(
+            { bag: [{ itemId: 'grass_gummi', qty: 5, stickyQty: 0 }], storage: [], roster },
+            undefined,
+            fed('Bulbasaur', 3, 3, { skills: ['Status Checker'] }),
+        );
+        await ui.ready();
+        ui.pickItem('Grass Gummi');
+        ui.pointAt('partner');
+        ui.component.qty.set(3);
+        ui.fixture.detectChanges();
+        ui.give()!.click();
+        await vi.waitFor(() => expect(ui.component.notice()).not.toBe(''));
+        ui.fixture.detectChanges();
+        expect(ui.feedGummis).toHaveBeenCalledTimes(1);
+        expect(ui.feedGummis).toHaveBeenCalledWith('partner', 'grass_gummi', 'bag', 3);
+        expect(ui.feed).not.toHaveBeenCalled();
+        expect(ui.component.notice()).toBe(
+            'Bulbasaur drank 3 Grass Gummi juices. IQ +15 (now 15)! New IQ skill: Status Checker.',
+        );
+        expect(ui.el.textContent).toContain('2 left in your bag');
+        expect(ui.close).not.toHaveBeenCalled();
+    });
+
+    it('a feed that reaches the cap stops there and says so, spending only what was eaten', async () => {
+        const ui = open(
+            { bag: [], storage: [{ itemId: 'grass_gummi', qty: 5, lockedQty: 0 }], roster },
+            undefined,
+            fed('Abra', 1, 5, { gain: 2, iq: 999, atCap: true }),
+        );
+        await ui.ready();
+        ui.pickItem('Grass Gummi');
+        ui.component.qty.set(5);
+        await ui.component.feedTo('boxed');
+        expect(ui.feedGummis).toHaveBeenCalledWith('boxed', 'grass_gummi', 'storage', 5);
+        expect(ui.component.notice()).toBe(
+            "Abra drank the Grass Gummi juice. IQ +2 (now 999)! It stopped after 1: its IQ can't go any higher.",
+        );
+        expect(ui.component.pile()?.count).toBe(4);
+    });
+
+    it('a Gummi that gives a Pokémon nothing is a blocked tile whose Give says why and spends nothing', async () => {
+        const ui = open({ bag: [{ itemId: 'grass_gummi', qty: 1, stickyQty: 0 }], storage: [], roster: [member('odd', 'Glitch', 0)] });
+        await ui.ready();
+        ui.pickItem('Grass Gummi');
+        const [tile] = ui.memberTiles();
+        expect(tile.classList.contains('blocked')).toBe(true);
+        ui.pointAt('odd');
+        expect(ui.component.memberDetail()?.description).toBe('The Grass Gummi does nothing for Glitch.');
+        ui.give()!.click();
+        ui.fixture.detectChanges();
+        expect(ui.feedGummis).not.toHaveBeenCalled();
+        expect(ui.component.notice()).toBe('The Grass Gummi does nothing for Glitch. Nothing was used.');
     });
 });

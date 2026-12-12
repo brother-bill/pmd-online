@@ -1,5 +1,7 @@
 # Marowak spectator betting
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by an automated job as a proposal**, not by the owner — PR #147, 2026-09-17, opened by the job runner for automated job #734 / ticket #359. The betting and settlement plumbing shipped in the same PR; the doc's own 'important limitation' is that the lobby had no arena-entry consumer_
 
 The party dialog's spar lobby has one pre-match pool for a **single-game 1v1**.

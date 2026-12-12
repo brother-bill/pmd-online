@@ -1,5 +1,7 @@
 # 84. Chat channels: Team, Town, and later Friends
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: **a plan written by an automated job** (fleet job 7985,
 2026-12-04), from player feedback on Discord ("let me DM friends in chat",
 "or at least let me message my party specifically") and the owner's
