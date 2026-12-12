@@ -489,7 +489,10 @@
             "soon_hint": "Still being written.",
             "progress": "Required places cleared: {{met}} of {{needed}}",
             "regions_line": "Through: {{regions}}",
-            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places"
+            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places",
+            "lines_label": "Stories",
+            "line_act": "Act {{n}} of {{total}}",
+            "line_done": "All {{total}} acts done"
         },
         "kicker": {
             "event": "Event",
