@@ -7,7 +7,8 @@
  * for an EoS namesake, its id and the floor (which signature items apply).
  * Each row of `ITEM_REGISTRY` with `floorLoot` takes
  * `max(1, round(base × theme × band × signature × poolResolution))` entries,
- * or none when any multiplier is 0 (`BALANCE.floorLoot`). The treasure rows
+ * or none when any multiplier is 0 (`BALANCE.floorLoot`), and a pool under
+ * the food floor gets the fewest extra Apples that clear it. The treasure rows
  * (the Key and the `onFloors` deposit boxes) are never in a pool: they are
  * the separate `TREASURE_SUBPOOL`, drawn at `BALANCE.floorLoot.treasureShare`,
  * so a treasure's odds stay one number in every dungeon.
@@ -15,17 +16,20 @@
  * Every pool is a pure function of the config, so every peer builds the
  * same one from the run's dungeon, level and floor, with no wire field.
  *
- * NOTHING DRAWS FROM THESE YET. `rollFloorItem` still reads
- * `FLOOR_LOOT_POOL`; moving it here is the floor-loot switch (§8 step 3),
- * which bumps `GENERATOR_VERSION`.
+ * `DungeonStateManager.rollFloorItem` draws from these since generator v16
+ * (§8 steps 3 and 4): a Poké pile at `BALANCE.moneyPileChance`, else one
+ * `TREASURE_SUBPOOL` draw at `treasureShare`, else one draw of
+ * `floorLootPool(key)`. Changing what a pool holds remaps seeded floors, so
+ * it bumps `GENERATOR_VERSION`.
  */
 import { BALANCE } from '../../config/balance.config';
-import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { EOS_SIGNATURE_LOOT } from '../../config/eos-signature-loot.generated';
 import type { EosSignatureLootRow } from '../../config/eos-signature-loot.generated';
-import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
+import { ITEM_REGISTRY, floorLootEntries, gummiDungeonBelly, isFloorTreasure } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
+
+export { isFloorTreasure };
 
 type FloorLootConfig = typeof BALANCE.floorLoot;
 
@@ -116,22 +120,6 @@ export const NEUTRAL_LOOT_KEY: FloorLootKey = Object.freeze({
 
 // ─── treasure ───
 
-/** The treasure rows: the Key and every deposit box that lies on floors. */
-const TREASURE_ITEM_IDS: ReadonlySet<string> = new Set([
-    SEALED_KEY_ITEM_ID,
-    ...DEPOSIT_BOXES.filter(box => box.onFloors).map(box => box.id),
-]);
-
-/** Whether `itemId` is a floor treasure row (drawn from `TREASURE_SUBPOOL`, never a theme pool). */
-export function isFloorTreasure(itemId: string): boolean {
-    return TREASURE_ITEM_IDS.has(itemId);
-}
-
-/** A floor-loot row's base weight: `lootWeight`, else `shopWeight`, at least 1 (as `floorLootEntries`). */
-function baseWeight(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>): number {
-    return Math.max(1, item.lootWeight ?? item.shopWeight);
-}
-
 /** Every `floorLoot` row, in `ITEM_REGISTRY` order. */
 function floorLootRows(): ItemDef[] {
     return Object.values(ITEM_REGISTRY).filter(item => item.floorLoot);
@@ -146,9 +134,7 @@ function floorLootRows(): ItemDef[] {
 export const TREASURE_SUBPOOL: readonly string[] = Object.freeze(
     floorLootRows()
         .filter(item => isFloorTreasure(item.id))
-        .flatMap(item =>
-            Array<string>(Math.round(baseWeight(item) * BALANCE.floorLoot.poolResolution)).fill(item.id),
-        ),
+        .flatMap(item => Array<string>(floorLootEntries(item)).fill(item.id)),
 );
 
 // ─── the pools ───
@@ -165,30 +151,91 @@ export function signatureItemsFor(key: FloorLootKey, table: readonly EosSignatur
     return [...new Set(ids)].sort();
 }
 
-/** One row's entries in a pool: 0 when any multiplier is 0, else at least 1. */
+/** One row's entries in a pool (`floorLootEntries`): 0 when any multiplier is 0, else at least 1. */
 function rowEntries(item: ItemDef, theme: LootTheme, band: LootBand, signature: boolean): number {
     const config = BALANCE.floorLoot;
     const themeMultiplier = theme === 'neutral' ? 1 : (config.themeMultipliers[theme][item.id] ?? 1);
     const bandMultiplier = config.bandMultipliers[band][item.id] ?? 1;
     const signatureMultiplier: number = signature ? config.signatureBoost : 1;
-    const multiplier = themeMultiplier * bandMultiplier * signatureMultiplier;
-    if (multiplier === 0) return 0;
-    return Math.max(1, Math.round(baseWeight(item) * multiplier * config.poolResolution));
+    return floorLootEntries(item, themeMultiplier * bandMultiplier * signatureMultiplier);
+}
+
+// ─── the food floor ───
+
+/** The row a pool short of the food floor is topped up with: the Apple. */
+export const FOOD_TOP_UP_ITEM_ID = 'apple_red';
+
+/**
+ * Belly one floor item restores when eaten in a dungeon, as the food floor
+ * counts it (§8, "The food floor"): a `heal-belly` item its amount (Apple 50,
+ * Big Apple 100, Huge Apple `maxBellyCeiling`, Grimy Food 30), a Gummi or
+ * Nectar its dungeon belly (`gummiDungeonBelly`), anything else 0. The +5 a
+ * berry or seed gives when eaten is not food supply and is not counted.
+ */
+export function floorItemBelly(itemId: string): number {
+    const effect = ITEM_REGISTRY[itemId]?.effect;
+    if (effect?.kind === 'heal-belly') return effect.amount;
+    if (effect?.kind === 'iq-gain') return gummiDungeonBelly(effect);
+    return 0;
+}
+
+/** `(1 − moneyPileChance) × (1 − treasureShare)`: the share of item tiles that draw from the pool. */
+function poolDrawShare(): number {
+    return (1 - BALANCE.moneyPileChance) * (1 - BALANCE.floorLoot.treasureShare);
+}
+
+/**
+ * Expected belly per floor item tile of a floor drawing from `pool`: a Poké
+ * pile and a treasure draw feed nobody, the rest is the pool's mean
+ * `floorItemBelly`. The basis of §4's 6.0 for the one pool before v16, and
+ * of `BALANCE.floorLoot.minBellyPerItemTile`.
+ */
+export function bellyPerItemTile(pool: readonly string[]): number {
+    if (pool.length === 0) return 0;
+    return (poolDrawShare() * pool.reduce((sum, id) => sum + floorItemBelly(id), 0)) / pool.length;
+}
+
+/**
+ * The fewest extra Apple entries that lift a pool of `entries` entries and
+ * `belly` summed `floorItemBelly` to `minBellyPerItemTile`: 0 for a pool
+ * already at or over it. Only a namesake's signature range falls short
+ * today (non-food signatures at x3 thin out the food; nine of them did,
+ * by up to 23 Apples in a pool of about 1,250), so a flavor touch can never
+ * starve a team, and no theme × band pool is touched.
+ */
+function foodTopUp(entries: number, belly: number): number {
+    const floor = BALANCE.floorLoot.minBellyPerItemTile;
+    const apple = floorItemBelly(FOOD_TOP_UP_ITEM_ID);
+    const share = poolDrawShare();
+    // An Apple alone must clear the floor, or no number of them would.
+    if (share * apple <= floor) throw new Error('the food floor is above what an Apple-only pool gives');
+    let extra = 0;
+    while ((share * (belly + extra * apple)) / (entries + extra) < floor) extra++;
+    return extra;
 }
 
 /**
  * The pool for `key` with signature rows from `table`, built fresh. Pure:
  * the spec hands it a fixture table; the game reads `floorLootPool`, which
  * passes `EOS_SIGNATURE_LOOT` and caches.
+ *
+ * Every non-treasure `floorLoot` row in `ITEM_REGISTRY` order, at its
+ * entries (`rowEntries`). A pool that then sits under the food floor gets
+ * the fewest extra Apple entries that clear it (`foodTopUp`), added to the
+ * Apple's own run so the order holds.
  */
 export function buildFloorLootPool(key: FloorLootKey, table: readonly EosSignatureLootRow[]): readonly string[] {
     const signatures = new Set(signatureItemsFor(key, table));
+    const rows = floorLootRows()
+        .filter(item => !isFloorTreasure(item.id))
+        .map(item => ({ id: item.id, entries: rowEntries(item, key.theme, key.band, signatures.has(item.id)) }));
+    const entries = rows.reduce((sum, row) => sum + row.entries, 0);
+    const belly = rows.reduce((sum, row) => sum + row.entries * floorItemBelly(row.id), 0);
+    const extra = foodTopUp(entries, belly);
     return Object.freeze(
-        floorLootRows()
-            .filter(item => !isFloorTreasure(item.id))
-            .flatMap(item =>
-                Array<string>(rowEntries(item, key.theme, key.band, signatures.has(item.id))).fill(item.id),
-            ),
+        rows.flatMap(row =>
+            Array<string>(row.entries + (row.id === FOOD_TOP_UP_ITEM_ID ? extra : 0)).fill(row.id),
+        ),
     );
 }
 

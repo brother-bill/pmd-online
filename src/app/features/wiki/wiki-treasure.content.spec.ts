@@ -185,6 +185,26 @@ describe('wiki: Keys, sealed chambers and deposit boxes', () => {
         else expect(keys).toContain('not at the Trade Post');
     });
 
+    it("keeps the floor treasure odds the one pool gave before the theme × band pools (generator v16)", () => {
+        // Before v16 every floor drew one 491-entry pool, the Key and each
+        // floor box 2 entries of it. The switch draws them from their own
+        // sub-pool at `treasureShare` (10/491), so each is still one number
+        // in every dungeon, and the page needs no new wording.
+        const nonPile = 1 - BALANCE.moneyPileChance;
+        const floorBoxes = DEPOSIT_BOXES.filter(box => box.onFloors);
+        const loot = TREASURE_RATES.floorLoot;
+        expect(loot.keyPerItemTile).toBeCloseTo((nonPile * 2) / 491, 15);
+        for (const box of floorBoxes) expect(loot.boxPerItemTile[box.id], box.id).toBeCloseTo((nonPile * 2) / 491, 15);
+        expect(loot.anyBoxPerItemTile).toBeCloseTo((nonPile * 2 * floorBoxes.length) / 491, 15);
+        // And the words the page prints are the same ones.
+        expect(chanceText(loot.keyPerItemTile)).toBe(chanceText((nonPile * 2) / 491));
+        expect(chanceText(loot.anyBoxPerItemTile)).toBe(chanceText((nonPile * 8) / 491));
+        const tier1 = depositBoxPrizesFor(floorBoxes.find(box => box.tier === 1)!.id).length;
+        const ribbonBefore = (3 * nonPile * 2) / 491 / tier1;
+        expect(TREASURE_RATES.luminousRibbon.perFloorItemTile).toBeCloseTo(ribbonBefore, 15);
+        expect(chanceText(TREASURE_RATES.luminousRibbon.perFloorItemTile)).toBe(chanceText(ribbonBefore));
+    });
+
     it('states the sealed staircase and chamber from BALANCE', () => {
         const text = topicText(topic('Sealed staircases'));
         expect(text).toContain(`About ${Math.round(BALANCE.sealedChamberChance * 1000) / 10}% of floors have a sealed staircase`);
