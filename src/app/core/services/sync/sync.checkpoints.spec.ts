@@ -394,6 +394,44 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
         });
     });
 
+    describe('pendingLocalChanges, for the bug report (#6342)', () => {
+        it('goes true on markDirty and false once the checkpoint is stored', async () => {
+            const sync = await boot();
+            expect(sync.pendingLocalChanges(), 'the boot reconcile stored the save').toBe(false);
+
+            await earn(250);
+            sync.markDirty();
+            expect(sync.pendingLocalChanges()).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(SAVE_SYNC.checkpointWindowMs);
+            await vi.waitFor(() => expect(puts()).toHaveLength(2));
+            await vi.waitFor(() => expect(sync.pendingLocalChanges()).toBe(false));
+        });
+
+        it('stays true while a run in play holds the checkpoint, and goes false after its stored push', async () => {
+            const sync = await boot();
+            playing = true;
+            await earn(300);
+            sync.markDirty();
+            await vi.advanceTimersByTimeAsync(3 * SAVE_SYNC.checkpointWindowMs);
+            expect(puts(), 'held through floor play').toHaveLength(1);
+            expect(sync.pendingLocalChanges()).toBe(true);
+
+            playing = false;
+            expect(await sync.pushSnapshot()).toBe(true);
+            expect(sync.pendingLocalChanges()).toBe(false);
+        });
+
+        it('stays true when the push gets no answer', async () => {
+            const sync = await boot();
+            await earn(400);
+            sync.markDirty();
+            putStatuses = [503];
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(sync.pendingLocalChanges()).toBe(true);
+        });
+    });
+
     describe('load: one hour of play', () => {
         async function playAnHour(sync: SyncService, newCheckpoints: boolean): Promise<number[]> {
             const townArrivals: number[] = [];

@@ -3,6 +3,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import {
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
+    eosMoveAiWeight,
     getPMDMove,
     moveDamageRule,
     pmdGenerations,
@@ -2632,10 +2633,11 @@ export class EnemyAI {
      * docs/audit/wild-move-variance.md §2):
      *
      * 1. ONE weighted draw over the moves it can use now and the regular
-     *    attack. Each move weighs `BALANCE.enemyMoveAiWeight` (a flat stand-in
-     *    for EoS's per-move `ai_weight`, which is ROM data we do not have).
-     *    The regular attack weighs `BALANCE.enemyRegularAttackWeights[n]`
-     *    for `n` usable moves, EoS's `AI_REGULAR_ATTACK_WEIGHTS`.
+     *    attack. Each move weighs its own EoS `ai_weight` (`eosMoveAiWeight`,
+     *    10 to 30), and a move EoS does not have (after Generation IV)
+     *    weighs `BALANCE.enemyMoveAiWeight`. The regular attack weighs
+     *    `BALANCE.enemyRegularAttackWeights[n]` for `n` usable moves, EoS's
+     *    `AI_REGULAR_ATTACK_WEIGHTS`.
      * 2. Only THEN is the drawn move asked whether it reaches
      *    (`eosMoveAction`). A move that cannot is not swapped for one that
      *    can: the turn becomes the regular attack when the target is beside
@@ -2665,7 +2667,7 @@ export class EnemyAI {
         });
         const regularWeights = BALANCE.enemyRegularAttackWeights;
         const weights = [
-            ...usable.map(() => BALANCE.enemyMoveAiWeight),
+            ...usable.map(name => eosMoveAiWeight(getPMDMove(name).id) ?? BALANCE.enemyMoveAiWeight),
             regularWeights[Math.min(usable.length, regularWeights.length - 1)]!,
         ];
         const pick = weightedIndex(weights);

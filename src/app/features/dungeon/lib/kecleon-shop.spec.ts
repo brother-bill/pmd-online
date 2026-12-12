@@ -35,6 +35,7 @@ import type { UnpaidItem } from './turn-system/dungeon-turn.store';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { Tile } from '../../../shared/lib/floor-generator';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * G3 (doc 30 §1.3) — the in-dungeon Kecleon shop, end to end at the level
@@ -76,7 +77,7 @@ const APPLE = 'apple';
 
 function makeState(shop = CARPET): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(makeTiles(6, 6, shop));
+    state.processGenerationResult(makeTiles(6, 6, shop), NEUTRAL_LOOT_KEY);
     return state;
 }
 

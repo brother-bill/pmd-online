@@ -4,6 +4,7 @@ import { DungeonStateManager } from '../dungeon-state';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The secret room (doc 30 §1.3) — where a hidden staircase leads. One safe
@@ -59,7 +60,7 @@ describe('buildSecretRoom', () => {
             }
         }
         const state = new DungeonStateManager();
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         expect(state.hasMonsterHouse()).toBe(false);
         expect(state.getTrapLocations()).toHaveLength(0);
         // …and its one staircase is the ordinary kind: the exit, not another detour

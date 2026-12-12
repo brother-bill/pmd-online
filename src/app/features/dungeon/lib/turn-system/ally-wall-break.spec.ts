@@ -20,6 +20,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Absolute Mover allies (owner 2026-12-06): an ally with the skill breaks
@@ -44,7 +45,7 @@ function fixture(rows: readonly string[], leaderAt: GridPosition, bodies: Body[]
     renderer.renderTiles(tiles);
     const dataManager = renderer.getDataManager();
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     let belly = 100;
     let terrain: number[][] | null = tiles.map(column => column.map(t => t.terrain_flags.terrain_type));

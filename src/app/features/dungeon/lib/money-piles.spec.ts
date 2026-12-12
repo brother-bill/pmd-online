@@ -3,6 +3,7 @@ import { DungeonStateManager } from './dungeon-state';
 import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import type { Tile } from '../../../shared/lib/floor-generator';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /** Minimal floor: every tile open ground, `items` of them flagged f_item. */
 function makeTiles(width: number, itemTiles: number): Tile[][] {
@@ -27,7 +28,7 @@ describe('Poké money piles (doc 06)', () => {
         setGameplayRng(() => 0.1);
         const state = new DungeonStateManager();
         state.setMoneyLevel(5);
-        state.processGenerationResult(makeTiles(10, 10));
+        state.processGenerationResult(makeTiles(10, 10), NEUTRAL_LOOT_KEY);
         const items = state.getItemLocations();
         expect(items.length).toBe(10);
         expect(items.every(i => i.itemKey === POKE_MONEY_ITEM_ID)).toBe(true);
@@ -38,7 +39,7 @@ describe('Poké money piles (doc 06)', () => {
         const at = (dl: number) => {
             const state = new DungeonStateManager();
             state.setMoneyLevel(dl);
-            state.processGenerationResult(makeTiles(2, 1));
+            state.processGenerationResult(makeTiles(2, 1), NEUTRAL_LOOT_KEY);
             return state.getItemLocations()[0]?.count ?? 0;
         };
         const low = at(1);
@@ -60,7 +61,7 @@ describe('Poké money piles (doc 06)', () => {
             setGameplayRng(() => (draw++ % 2 === 0 ? 0.1 : 0.5));
             const state = new DungeonStateManager();
             state.setMoneyLevel(dl);
-            state.processGenerationResult(makeTiles(2, 1));
+            state.processGenerationResult(makeTiles(2, 1), NEUTRAL_LOOT_KEY);
             return state.getItemLocations()[0]?.count ?? 0;
         };
         expect(at(3)).toBeLessThan(50); // dungeon 1
@@ -73,7 +74,7 @@ describe('Poké money piles (doc 06)', () => {
     it('high rolls stay regular items', () => {
         setGameplayRng(() => 0.9); // 0.9 > 0.22 → never money
         const state = new DungeonStateManager();
-        state.processGenerationResult(makeTiles(10, 10));
+        state.processGenerationResult(makeTiles(10, 10), NEUTRAL_LOOT_KEY);
         const items = state.getItemLocations();
         expect(items.length).toBe(10);
         expect(items.some(i => i.itemKey === POKE_MONEY_ITEM_ID)).toBe(false);

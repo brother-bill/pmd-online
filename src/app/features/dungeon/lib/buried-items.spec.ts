@@ -22,6 +22,7 @@ import {
     BURIED_LOOT_TOTAL_WEIGHT,
 } from '../../../shared/config/buried-loot.config';
 import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Items buried in a floor's walls (`DungeonStateManager.buryItems`): how
@@ -52,7 +53,7 @@ function buildFloor(def: DungeonDef, floorSeed: number) {
         const state = new DungeonStateManager();
         state.setTrapSalt(floorSeed);
         state.setMoneyLevel(dl);
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         const buried = bury ? state.buryItems(tiles, floorSeed) : 0;
         // What the floor's stream has left for the enemy roster.
         const next = Array.from({ length: 8 }, () => gameplayRng());
@@ -148,14 +149,14 @@ describe('buried items', () => {
         for (let i = 0; i < 50; i++) gameplayRng();
         const peer = new DungeonStateManager();
         peer.setMoneyLevel(dungeonLevel(def.index));
-        peer.processGenerationResult(tiles);
+        peer.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         peer.buryItems(tiles, seed);
         expect(peer.getBuriedItemLocations()).toEqual(first);
 
         // Another floor seed is another set of buried items.
         const other = new DungeonStateManager();
         other.setMoneyLevel(dungeonLevel(def.index));
-        other.processGenerationResult(tiles);
+        other.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         other.buryItems(tiles, seed + 1);
         expect(other.getBuriedItemLocations()).not.toEqual(first);
     });
@@ -178,7 +179,7 @@ describe('buried items', () => {
         for (const seed of [1, 2, 3, 4, 5, 6]) {
             const state = new DungeonStateManager();
             state.setMoneyLevel(10);
-            state.processGenerationResult(tiles);
+            state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
             state.buryItems(tiles, seed);
             for (const item of state.getBuriedItemLocations()) {
                 counts.set(item.itemKey, (counts.get(item.itemKey) ?? 0) + 1);
@@ -221,7 +222,7 @@ describe('buried item API', () => {
             ],
         ];
         const state = new DungeonStateManager();
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         state.buryItems(tiles, 42);
         return { state, x: 0, y: 0 };
     }

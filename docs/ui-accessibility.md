@@ -85,3 +85,71 @@ pinch-zoom allowed; for a field that zooms anyway, `provideFocusZoomReset`
 - `e2e/tests/ui-scale-probe.spec.ts`, "small phone, 360x640, every station":
   `helpers/phone-floors.ts` reports a field under 16px in every station,
   every Settings tab and the issue report.
+
+## The HUD's tab order
+
+_Since 2026-12-10 (owner, 2026-12-09: "I can't tab through the HUD UI on my
+keyboard. Can't reach the friends button in the bottom right or the
+dungeon/chat log or buttons inside.")._
+
+Every HUD control is a tab stop, by Tab and Shift+Tab alone, with the app's
+one focus ring on it. A **list** or a **toolbar** is ONE stop: Tab lands on
+its current item, and the arrows (Home and End too) move within it, as a
+roving tabindex. That is ngx-ui's `libRovingToolbar` (horizontal, or
+`orientation="vertical"` with `[wrap]="false"` for a column) or CDK's
+`FocusKeyManager`, never a hand-written walk.
+
+The order is the DOM's, in three parts, because the game host mounts them
+in that order (`phaser-game.component.html`): the scene's HUD
+(`app-ui-overlay`), then the dock (`app-hud-dock`), then the chat panel
+(`app-chat-widget`). Past the chat the browser's own toolbar takes focus,
+and the next Tab comes back in at the start.
+
+**On a floor** (`DungeonHudOverlayComponent`):
+
+1. The party panel: Status (and Co-op in a party), the leader's card, the
+   team column (one stop: Up and Down walk each teammate's card and a
+   peer's mute toggle), and the panel's collapse tab.
+2. The minimap's button, then the requests.
+3. The bottom bar, left to right: the view toolbar (one stop), the move
+   cards (one stop), the quick items with Bag (one stop), then Menu.
+4. The chat panel (below).
+
+**In town**, the scene draws no HUD of its own, so it starts at the dock:
+the bottom-right row, corner first (the Friends button when requests are
+waiting; the quick mute when the game is muted), then the chat panel.
+
+**The chat panel**, in both: the head (move handle, the fold arrow,
+the resize handle; the channel switch when there is a choice), the log (ONE
+stop, a scrollable `role="log"`: while composing, Up and Down walk its rows'
+mute toggles and Reports, Home and End go to the oldest and the newest),
+Quick Chat, the field (its focus opens the composer, as a click does), the
+on-screen keyboard, Send and, while composing, the help button.
+
+**The game keeps its keys.** Focus on the canvas or the page is the game's:
+the walker's arrows, Escape for the menu, the HUD's direct keys. Keyboard
+focus arriving in the dungeon HUD (a Tab onto a move card, say) is F6 without
+the F6: HUD focus mode starts, so the arrows are the toolbar's and not the
+walker's. Escape, a click on the game, or Tab out of every group gives the
+game its keys back. In the chat panel chat holds the keys while it has focus
+(`ChatService.inputCaptured`); Escape there, or Tab or Shift+Tab out of it,
+rests the composer and hands them back, with the draft kept.
+
+**What holds it:**
+
+- `e2e/tests/hud-keyboard-walk.spec.ts`: real Tab, Shift+Tab, arrows and
+  Escape in a browser. In the square it walks the chat panel both ways and
+  checks that Escape gives the game its keys back. On a floor (with a
+  partner, so the team column is drawn) it walks the whole HUD in the order
+  above, checks each list and toolbar is one stop, and checks that an arrow
+  on the move cards is the toolbar's and the walker answers again after
+  Escape. Every stop must show the ring on a visible box.
+- `e2e/tests/home-friends.spec.ts`: the signed-in square, Tab from the game
+  to the dock's Friends button, Enter opening the Friends list.
+- Unit specs beside each piece: `chat-widget.component.spec.ts` ("the HUD
+  tab order"), `dungeon-hud-overlay.component.spec.ts` (HUD focus mode from
+  a Tab), `party-sidebar.component.spec.ts` (the team column), and ngx-ui's
+  `lib-roving-toolbar.directive.spec.ts` (orientation and wrap).
+
+A new HUD control goes in this order where its DOM position puts it, and in
+the walk spec's `STOP_NAMES`; a new list or toolbar in the HUD is one stop.
