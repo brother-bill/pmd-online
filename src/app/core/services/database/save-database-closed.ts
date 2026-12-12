@@ -192,6 +192,20 @@ export interface SaveClosedDetail {
 export const SAVE_CLOSED_REPORT = { where: 'save/closed', message: 'Save database closed under the tab' } as const;
 
 /**
+ * The same close found by a `versionchange`: another connection upgrading or
+ * deleting the database, which is nearly always a newer build retiring the
+ * old one after its migration (`retire-migrated-database.ts`), so one tab
+ * outliving a deploy. Not a fault (772 events by 2026-12-12): sent at `info`,
+ * so it is a breadcrumb and a count in the daily summary
+ * (`expected-network.ts`), never an event. Its own message, under the same
+ * `where`, so the budget can tell it from a close the browser made.
+ */
+export const SAVE_CLOSED_BY_VERSIONCHANGE_REPORT = {
+    where: SAVE_CLOSED_REPORT.where,
+    message: 'Save database closed under the tab by a versionchange',
+} as const;
+
+/**
  * What a close the tab reopened from sends, once a page, as information
  * (`CrashReportService.reportSaveReopened`). Its own `where`, so the dedupe
  * that keeps it to once a page never swallows a later `SAVE_CLOSED_REPORT`.
