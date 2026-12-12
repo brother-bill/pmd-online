@@ -1,9 +1,11 @@
 import {
+    afterNextRender,
     afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     computed,
     effect,
     inject,
@@ -31,6 +33,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
+import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -187,8 +190,8 @@ const LOG_STICK_EPSILON_PX = 24;
 /** The keys that walk the transcript's rows (`onLogKeydown`). */
 const LOG_ROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
 
-/** The transcript's rows a key can land on: the enabled mute toggles and the Reports. */
-const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
+/** The transcript's rows a key can land on: the enabled ones, each opening its line's actions menu. */
+const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
 /**
  * The one chat log: the party's and the world's chat, and on a floor the
@@ -226,9 +229,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
  *   stays (`focusWithin`), so a Tab from the head lands on a log it can
  *   see. A floor's
  *   log never fades (owner 2026-11-03).
- * - **composing** (`chat.panelOpen()`) — input focused, rows clickable to
- *   mute, Quick Chat and the on-screen keyboard one press away, and an info
- *   button that opens the chat's help (the key hints, the session notice,
+ * - **composing** (`chat.panelOpen()`) — input focused, another player's
+ *   row opens that line's actions menu, Quick Chat and the on-screen
+ *   keyboard one press away, and an info button that opens the chat's help (the key hints, the session notice,
  *   Play Together) in a small dialog. The rows are still ONE tab stop, the
  *   log: the arrows walk them from there (`onLogKeydown`, CDK's
  *   `FocusKeyManager`), so a long transcript is not fifty Tabs between the
@@ -257,6 +260,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
+        ChatLineActionsComponent,
         DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
@@ -269,15 +273,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
-        <!-- One chat line of the transcript, drawn alone or, beside a
-             Report, inside a .line-row (below). -->
+        <!-- One chat line of the transcript. -->
         <ng-template #chatRow let-entry>
-        <!-- A row is a mute toggle while COMPOSING and a plain
-             transcript line while resting: disabled takes it off the
-             pointer, which is what "does not eat clicks" means for the
-             rows themselves. muteLabel drops the promise to match. It is
-             never a tab stop of its own: the log is the list's ONE stop,
-             and the arrows walk its rows (onLogKeydown, the HUD's tab
+        <!-- Another player's row opens its actions menu while COMPOSING
+             (View profile, Add friend, Mute, Report: owner 2026-12-10;
+             it used to BE a mute toggle, which a thumb hit by accident)
+             and is a plain transcript line while resting: disabled takes
+             it off the pointer, which is what "does not eat clicks" means
+             for the rows themselves. rowLabel drops the promise to match.
+             It is never a tab stop of its own: the log is the list's ONE
+             stop, and the arrows walk its rows (onLogKeydown, the HUD's tab
              order in docs/ui-accessibility.md). -->
         <button
             type="button"
@@ -286,12 +291,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
             [class.self]="entry.peerId === 'self'"
             [class.muted]="isMutedEntry(entry)"
             [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
-            (click)="toggleMute(entry)"
-            [attr.aria-label]="muteLabel(entry)">
+            [attr.data-chat-line]="lineKey(entry)"
+            (click)="openActions(entry)"
+            [attr.aria-label]="rowLabel(entry)">
             <!-- Decorative HERE and only here: the row is a button
-                 with its own aria-label (muteLabel), which replaces
+                 with its own aria-label (rowLabel), which replaces
                  everything inside it for a screen reader — so the
-                 badge cannot name itself and muteLabel says the tier
+                 badge cannot name itself and rowLabel says the tier
                  instead. Every other surface names the badge. -->
             <app-rank-badge
                 class="badge"
@@ -450,6 +456,12 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
             <button type="button" libGameBtn variant="secondary" (click)="closePanel()">
                 {{ t('story.chat.close') }}
             </button>
+            } @else if (actionsFor(); as entry) {
+            <app-chat-line-actions
+                [entry]="entry"
+                (back)="closeActions()"
+                (announce)="announcement.set($event)"
+                (handedOff)="onActionsHandedOff()" />
             } @else {
             <div
                 #logBox
@@ -467,28 +479,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
                      log's colours are DungeonLogLineComponent's. -->
                 @let view = logView(line.message);
                 <p appDungeonLogLine [view]="view"></p>
-                } @else { @let entry = line.entry;
-                @if (chat.panelOpen() && chat.canReport(entry)) {
-                <!-- A stranger's typed line in Zosma, while composing: the
-                     row (mute) and a Report beside it (audit WORLD-03). Two
-                     buttons, never one inside the other. Reported stays a
-                     focusable, aria-disabled button, so focus never drops to
-                     the page when the label changes. -->
-                <div class="line-row">
-                    <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="report-btn"
-                        tabindex="-1"
-                        [attr.aria-disabled]="chat.isReported(entry) ? 'true' : null"
-                        [attr.aria-label]="reportLabel(entry)"
-                        (click)="reportLine(entry)">
-                        {{ t(chat.isReported(entry) ? 'story.chat.reported' : 'story.chat.report') }}
-                    </button>
-                </div>
                 } @else {
-                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
-                }
+                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: line.entry }" />
                 } } @empty {
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
@@ -937,8 +929,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
                    box were not restated after it. Order matters here. */
                 font: inherit;
                 line-height: 1.15;
-                /* Real px: every row is a button (it toggles mute on that
-                   speaker), so WCAG 2.2 SC 2.5.8 puts a floor on its
+                /* Real px: every row is a button (it opens that line's
+                   actions), so WCAG 2.2 SC 2.5.8 puts a floor on its
                    RENDERED height, which must not scale. It only binds at
                    the bottom of the magnification range — at
                    MIN_UI_MAGNIFICATION (1.3) the row's own box is 18.9px.
@@ -967,34 +959,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled), button.report-btn';
             .line:disabled {
                 cursor: default;
                 opacity: 1;
-            }
-
-            /*
-             * A reportable line (a stranger's typed line in Zosma, while
-             * composing): the row and its Report side by side. The wrapper
-             * takes the row's place as the log's flex item, so it carries the
-             * row's 'flex-shrink: 0' (see '.line' on why that is load-bearing)
-             * and the row inside it grows to fill what Report leaves.
-             */
-            .line-row {
-                display: flex;
-                align-items: center;
-                gap: 0.25em;
-                align-self: stretch;
-                flex-shrink: 0;
-            }
-
-            .line-row > .line {
-                flex: 1 1 auto;
-                min-width: 0;
-            }
-
-            /* Real px floor: a pointer target (WCAG 2.2 SC 2.5.8), as on '.line'. */
-            .report-btn {
-                flex: none;
-                min-height: 24px;
-                padding: 0 0.45em;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
             }
 
             /*
@@ -2339,7 +2303,10 @@ export class ChatWidgetComponent {
     /** The newest line id the fade timer has already been restarted for. */
     private latestLineId = -1;
 
+    private readonly injector = inject(Injector);
     protected readonly quickOpen = signal(false);
+    /** The line whose actions menu stands where the transcript was, or null (`openActions`). */
+    protected readonly actionsFor = signal<ChatEntry | null>(null);
     private readonly quickGroup = signal<string | null>(null);
     protected readonly quickIndex = signal(0);
 
@@ -2412,7 +2379,7 @@ export class ChatWidgetComponent {
                         // only closes the plain log panel, and the help
                         // before it, the way Escape does
                         if (this.helpOpen()) this.closeHelp();
-                        else if (this.chat.panelOpen() && !this.quickOpen()) this.closePanel();
+                        else if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor()) this.closePanel();
                         break;
                 }
             });
@@ -2500,7 +2467,8 @@ export class ChatWidgetComponent {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
-                if (!latest || latest.peerId === CHAT_SELF) return;
+                // A replayed earlier line is history the player walked into, not news.
+                if (!latest || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
                 this.announcement.set(this.withChannel(latest, chatLineSpeech(latest)));
             });
         });
@@ -2519,6 +2487,7 @@ export class ChatWidgetComponent {
                     this.closeHelp(false);
                     this.chat.panelOpen.set(false);
                     this.quickOpen.set(false);
+                    this.actionsFor.set(null);
                     this.keyboardOpen.set(false);
                     this.chat.setInputFocused(false);
                 });
@@ -2604,7 +2573,8 @@ export class ChatWidgetComponent {
         if (event.key === 'Escape' && this.chat.panelOpen() && !editable) {
             event.preventDefault();
             event.stopPropagation();
-            this.closePanel();
+            if (this.actionsFor()) this.closeActions();
+            else this.closePanel();
             return;
         }
         if (
@@ -2653,6 +2623,7 @@ export class ChatWidgetComponent {
         this.keyboardOpen.set(false);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
+        this.actionsFor.set(null);
         this.chat.panelOpen.set(false);
         this.chat.setInputFocused(false);
         this.chat.noteUiClose();
@@ -2843,8 +2814,10 @@ export class ChatWidgetComponent {
         // Keyup still reaches Phaser so a key held before opening cannot stick.
         if (event.key === 'Escape' && !event.isComposing) {
             event.preventDefault();
-            this.closePanel();
-        } else if (!this.quickOpen()) {
+            // Out of a line's actions menu first, back to that line.
+            if (this.actionsFor()) this.closeActions();
+            else this.closePanel();
+        } else if (!this.quickOpen() && !this.actionsFor()) {
             this.onDocumentKeydown(event);
         }
         event.stopPropagation();
@@ -2926,31 +2899,47 @@ export class ChatWidgetComponent {
         if (!this.keyboardOpen()) this.closePanel();
     }
 
-    protected toggleMute(entry: ChatEntry): void {
-        if (entry.peerId === 'self') return;
-        this.chat.toggleMute(entry.name);
-    }
-
     protected isMutedEntry(entry: ChatEntry): boolean {
         return entry.peerId !== 'self' && this.chat.isMuted(entry.name);
     }
 
     /**
-     * Report a stranger's line (audit WORLD-03). The relay never answers, so
-     * the "Reported" label and the polite announcement are the whole
-     * confirmation; a report that could not leave (the relay's budget, the
-     * world gone) says so instead and leaves the line reportable.
+     * Open the actions menu for another player's line (owner 2026-12-10):
+     * it stands where the transcript was until Back, Escape or B, or a
+     * choice that hands the player on (View profile).
      */
-    protected reportLine(entry: ChatEntry): void {
-        if (this.chat.isReported(entry)) return;
-        const key = this.chat.reportLine(entry) ? 'story.chat.reportedAnnounce' : 'story.chat.reportFailed';
-        this.announcement.set(this.t(key, { name: entry.name }));
+    protected openActions(entry: ChatEntry): void {
+        if (entry.peerId === CHAT_SELF || !this.chat.panelOpen()) return;
+        this.keyboardOpen.set(false);
+        this.quickOpen.set(false);
+        this.actionsFor.set(entry);
     }
 
-    protected reportLabel(entry: ChatEntry): string {
-        return this.chat.isReported(entry)
-            ? this.t('story.chat.reportedLabel', { name: entry.name })
-            : this.t('story.chat.reportLabel', { name: entry.name, text: entry.text });
+    /** Back from the actions menu to the transcript, focus on the line it was about. */
+    protected closeActions(): void {
+        const entry = this.actionsFor();
+        if (!entry) return;
+        this.actionsFor.set(null);
+        const key = this.lineKey(entry);
+        afterNextRender(
+            () => {
+                const row = this.panelBox()?.nativeElement.querySelector<HTMLElement>(`[data-chat-line="${key}"]`);
+                if (row && !row.matches(':disabled')) row.focus();
+                else this.focusTalkInput();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** View profile put the sender's card up: it takes focus, so chat closes without taking it back. */
+    protected onActionsHandedOff(): void {
+        this.actionsFor.set(null);
+        this.closePanel(false);
+    }
+
+    /** A line's key in the transcript: its sender and their `seq`, which the log keeps unique. */
+    protected lineKey(entry: ChatEntry): string {
+        return `${entry.peerId}:${entry.seq}`;
     }
 
     /**
@@ -2970,7 +2959,7 @@ export class ChatWidgetComponent {
         this.announcement.set(this.t(next === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown'));
     }
 
-    protected muteLabel(entry: ChatEntry): string {
+    protected rowLabel(entry: ChatEntry): string {
         // The tier, first, in the order the row draws it. The badge beside
         // the name is an image inside a labelled button, so this string is
         // the ONLY place a screen reader can learn the sender's rank.
@@ -2981,10 +2970,8 @@ export class ChatWidgetComponent {
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.
         if (entry.peerId === 'self' || !this.chat.panelOpen()) return line;
-        const action = this.chat.isMuted(entry.name)
-            ? this.t('story.chat.unmute')
-            : this.t('story.chat.mute');
-        return `${line} — ${action}`;
+        const muted = this.chat.isMuted(entry.name) ? ` (${this.t('story.chat.mutedChip')})` : '';
+        return `${line}${muted} — ${this.t('story.chat.actions.open')}`;
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

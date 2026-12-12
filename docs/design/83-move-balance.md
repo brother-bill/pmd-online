@@ -1,7 +1,5 @@
 # 83. Move balance: one path per move category, and rules for the moves EoS never had
 
-<!-- doc-followups-baseline: 2 -->
-
 **Design, docs only** (automated job 7883, 2026-12-03, parent #5461). Nothing
 in this document is an owner decision. The planning run's choices are marked
 **Behavior (decided)**. Choices only the owner can make are in §6, each with
@@ -461,14 +459,14 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     `resolveRecoilMaxHp` record this. Combat does not read them yet,
     because the recoil block needs a max-HP basis, and that block is in
     `combat-resolver.ts`, which the MR-3 recoil/drain ticket left alone.
-    Until a follow-up switches the block (and the ally scorer's recoil
-    estimate in `ally-move-scoring.ts`, which reads the dex directly),
-    recoil stays the dex's share of the damage.
+    Until that block is switched (and the ally scorer's recoil estimate in
+    `ally-move-scoring.ts`, which reads the dex directly), recoil stays the
+    dex's share of the damage. The switch is under Open items.
   - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
     `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
     would have dealt and hurt the user by **half** of it, at least 1. This
     game has no crash damage at all yet, so a miss costs nothing. Adding it
-    is resolver work, left to a follow-up ticket.
+    is resolver work, under Open items.
 
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
@@ -1229,3 +1227,21 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
   not every hostile body on the floor through walls
   (`resolvePerishSong`'s `getAllCombatants()`), and a second song does not
   restart a count.
+
+## Open items
+
+Checked against the code on 2026-12-12. Only the combat work §3.7 records
+as unbuilt is listed here.
+
+- #6484 **Recoil on the user's max HP** (§3.7, §4.8). Combat still
+  charges the dex's share of the damage dealt. `resolveRecoilMaxHp`
+  (`EOS_RECOIL_MAX_HP_SHARE`, then `BALANCE.nonEosRecoilMaxHpShare`
+  for a move EoS never had) is built, and no combat code reads it: the recoil block
+  in `combat-resolver.ts` and the ally scorer's estimate in
+  `ally-move-scoring.ts` switch to it, keeping Rock Head and no recoil when
+  no damage was dealt.
+- #6485 **Crash damage on a miss** (§3.7). Jump Kick and High Jump Kick
+  cost nothing when they miss. EoS hurts the user by half the damage the
+  strike would have dealt, at least 1 (`DoMoveJumpKick`,
+  `DoMoveHiJumpKick`). Reckless already counts these moves
+  (`hasCrashDamage` in `pmd-damage.ts`).
