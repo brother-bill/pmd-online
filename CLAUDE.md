@@ -945,24 +945,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
   lookups and the cache and picked up by `spriteVariantFor`; its words are
   `arrivedAsLine`, in the row's accessible name, never art alone.
-  - **The lookups take a `PortraitSubject`, never a species string**
-    (owner 2026-12-10: a shiny Groudon in the Set Out footer showed the
-    plain portrait under a ✨, because the footer asked for the species).
-    `portraitOf(pokemon)` for any Pokémon somebody has (a roster entry, a
-    peer's presence, a vault or market row, a Minecraft arrival: its coat and
-    arrived form come along), `speciesPortrait(species)` for a face that is
-    nobody's (a wild list, a boss, an NPC, a dex page, a species being
-    picked). Carry the subject on the row's data (`SettingOutMember.portrait`,
-    `VaultPick.portrait`, a `TradeSummaryLine`'s), so the template never
-    rebuilds it from a species. A shiny keeps its ✨ badge beside its own
-    shiny face (the cue that is not color, WCAG 1.4.1); the base portrait
-    under it is only the fallback for a species with no recolor.
-    `portrait-subject.guard.spec.ts` lists every `speciesPortrait` caller
-    with its reason, and every file that builds a portrait by hand
-    (`buildImageUrl`, `getFace`, `portraitVariantsFor`, ...) with how it
-    resolves the coat; a new one fails it until it is listed. A canvas
-    portrait (the emote bubble) takes the body's coat from
-    `PMDAnimationDriver.portraitCoat`.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
