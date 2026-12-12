@@ -19,6 +19,7 @@
         "lint:spelling": "node scripts/american-spelling/check.mjs",
         "lint:spelling:fix": "node scripts/american-spelling/check.mjs --fix",
         "lint:doc-followups": "node scripts/doc-followups/check.mjs",
+        "doc-followups:sweep": "node scripts/doc-followups/sweep.mjs",
         "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
         "typecheck": "export NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-app.tsbuildinfo -p tsconfig.app.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-spec.tsbuildinfo -p tsconfig.spec.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-editor.tsbuildinfo -p tsconfig.editor.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-e2e.tsbuildinfo -p e2e/tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-scripts.tsbuildinfo -p scripts/tsconfig.json",
         "test": "node scripts/run-scripts.mjs test:package-manager test:library-resolution test:e2e-config test:ng-test test:dev test:boot-js test:no-eval test:rxdb-patch test:seo-head test:site-pages test:og-image test:wiki-media test:records-dir test:asset-refs && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
