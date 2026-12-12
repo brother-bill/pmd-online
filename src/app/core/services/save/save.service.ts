@@ -3209,6 +3209,24 @@ export class SaveService {
         });
     }
 
+    /**
+     * Replace the carried terms of an ACCEPTED mission with `mission` (same
+     * id), keeping its status, progress and acceptance time. The dungeon
+     * entry uses it when another rescuer took a shared rescue's reward item
+     * meanwhile: the job now pays rescue points only, and the Accepted tab
+     * says so. Nothing happens to a missing doc or to one already completed
+     * or claimed: those terms are what was earned. Resolves true when it wrote.
+     */
+    refreshAcceptedMission(mission: Mission): Promise<boolean> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(mission.id).exec();
+            if (!doc || doc.status !== 'accepted') return false;
+            await doc.incrementalPatch({ missionJson: mission as unknown as Record<string, unknown> });
+            return true;
+        });
+    }
+
     abandonMission(id: string): Promise<void> {
         return this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
