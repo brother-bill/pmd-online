@@ -348,6 +348,7 @@ import {
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
+import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-offer';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -473,6 +474,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
 import { askRunGrant } from '../lib/run-grant-retry';
+import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -809,6 +811,19 @@ export class DungeonScene extends BaseScene {
     private revivesSent = new Set<string>();
     /** Down with nobody left standing to come back for us (doc 10 §5). */
     private readonly strandedWatch = new StrandedDownWatch();
+    /**
+     * "Leave the dungeon?" after a finished request (owner 2026-12-10).
+     * Lazy, like `foundMissionItems`: the scene specs build the scene with
+     * `Object.create`, which runs no field initializer.
+     */
+    private requestLeaveOffer?: RequestLeaveOffer;
+    private get requestLeave(): RequestLeaveOffer {
+        return (this.requestLeaveOffer ??= new RequestLeaveOffer());
+    }
+    /** The open question's own close, to take it away when the run ends under it. */
+    private requestLeaveClose?: () => void;
+    /** This run ended on the request question's Leave: its results say so. */
+    private leftAfterRequest = false;
     private fallenHinted = new Set<string>();
     /**
      * Seeds spent on a revive the host has not answered yet: body peer id →
@@ -2002,6 +2017,7 @@ export class DungeonScene extends BaseScene {
             // (`onPlayerPhase`); this frame poll is for a phase already open
             // when a tip queues or the last dialog closes.
             this.pollTutorialMoments();
+            this.pollRequestLeaveOffer();
         });
 
         // Weather overlay (doc 17). Built once per scene visit — floor
@@ -3124,6 +3140,12 @@ export class DungeonScene extends BaseScene {
                 this.settleMissionCompletion(missionId);
             }
         };
+        // A teammate answered Leave to a finished request's question: their
+        // run is over, ours goes on (owner 2026-12-10).
+        this.floorSync.onPeerLeftRun = peerId => {
+            const name = this.session.peers().find(p => p.peerId === peerId)?.name;
+            this.dungeonTurnStore.addMessage('dungeon.log.party.left-run', { name: name ?? A_TEAMMATE });
+        };
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -3396,7 +3418,12 @@ export class DungeonScene extends BaseScene {
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
             // def and no name.
+            // Nothing saved under this run's id is written over unread: the
+            // same run comes back through its resume, another run's bag goes
+            // home first (`guardSavedRun`).
+            const savedRunNote = await this.guardSavedRun();
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
+            if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
             if (resume) {
                 // Quicksave resume (doc 05 §4): the saved floor, belly and
@@ -4738,7 +4765,10 @@ export class DungeonScene extends BaseScene {
         this.registerTutorialSkip();
         // A tutorial tip or the memory room takes input as the player phase
         // begins, before the prompt opens (`TurnEngine.onPlayerPhase`).
-        this.turnEngine.onPlayerPhase = () => this.pollTutorialMoments();
+        this.turnEngine.onPlayerPhase = () => {
+            this.pollTutorialMoments();
+            this.pollRequestLeaveOffer();
+        };
         const engine = this.turnEngine;
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
@@ -6083,6 +6113,17 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Linking any two moves (owner 2026-12-10): a join can reorder, so
+        // the quick-attack binding follows slot 1 as after a Reorder step.
+        this.onBus(AppEvents.LINK_MOVES, ({ first, second, memberId }) => {
+            const leaderId = this.playerAdapter?.id;
+            const landed = this.turnEngine?.linkMoves(first, second, memberId ?? leaderId) ?? null;
+            if (landed === null || (memberId !== undefined && memberId !== leaderId)) return;
+            if (this.playerAdapter && this.player) {
+                this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            }
+        });
+
         // Called off the prototype rather than as `this.returnToHub()`:
         // loot-return.spec and shop-resume.spec drive this handler with a
         // plain-object scene that carries only what the settlement reads.
@@ -6198,6 +6239,7 @@ export class DungeonScene extends BaseScene {
                 void this.saveService.completeMission(missionId, { defeated: true });
             }
             this.markMissionObjectiveDone(missionId);
+            this.requestLeave.queue('done');
         });
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
@@ -6472,6 +6514,13 @@ export class DungeonScene extends BaseScene {
         // dialog queue (expedition board, story cutscenes)
         const results = initialExpeditionResults(def, this.run.isPit(), this.nameText);
         if (raidKick) results.headingKey = RAID_KICK_HEADING_KEY;
+        // Left on a finished request's Leave: a live exit, so the bag and
+        // the run's Poké come home as from an Escape Orb, under its own words.
+        if (this.leftAfterRequest && endReason === 'escape') {
+            results.headingKey = 'story.results.heading.request-done';
+            results.subheadingKey = 'story.results.subheading.request-done';
+        }
+        this.leftAfterRequest = false;
         // "How the dungeon was cleared": party end-state, captured
         // BEFORE cleanupTurnSystem tears the entities down
         results.party = this.collectPartySummary();
@@ -9671,8 +9720,9 @@ export class DungeonScene extends BaseScene {
      */
     private adoptSharedFloor(state: FloorSimState, reason: FloorAdoption): void {
         if (state.shopHostile) void this.turnShopHostile();
+        // Completions caught up on, not watched: no question for them.
         for (const missionId of state.completedMissions ?? []) {
-            this.settleMissionCompletion(missionId);
+            this.settleMissionCompletion(missionId, false);
         }
         for (const enemyId of state.defeatedEnemies) {
             // At any HP: a body zeroed by its KO's HP waits here for a
@@ -9879,6 +9929,113 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('dungeon.log.party.carried-out', {
             name: escaper?.name ?? A_TEAMMATE,
         });
+        // Reason first, then stop: the engine's own escape order.
+        this.dungeonTurnStore.setEndReason('escape');
+        this.turnEngine?.stop();
+    }
+
+    /**
+     * Open "Leave the dungeon?" when a finished request is waiting on it and
+     * the player is free to answer: their phase (or down in a party, waiting
+     * on a revive), with nothing else holding input. Asked from the engine's
+     * `onPlayerPhase` and every frame, like the tutorial's moments. A run
+     * that ended under the question takes it away.
+     */
+    private pollRequestLeaveOffer(): void {
+        // Every frame: nothing to read unless a question waits or is open.
+        const offer = this.requestLeave;
+        if (!offer.pending && !offer.asking) return;
+        const runOpen = this.requestLeaveRunOpen();
+        if (!runOpen) {
+            this.withdrawRequestLeave();
+            return;
+        }
+        if (!offer.pending) return;
+        const kind = offer.take({
+            runOpen,
+            canAsk:
+                (this.dungeonTurnStore.phase() === 'player' || this.isCoopDowned()) &&
+                !this.isDungeonInputCaptured(),
+        });
+        if (kind) {
+            void this.askRequestLeave(kind)
+                .catch(this.crashReports.reportRejection('dungeon/request-leave'));
+        }
+    }
+
+    private async askRequestLeave(kind: RequestLeaveKind): Promise<void> {
+        const runId = this.run.runInstanceId();
+        const { ref, answer } = this.dialogService.ask(
+            {
+                title: this.promptText('story.dungeon.request-leave.title'),
+                body: this.promptText(
+                    kind === 'found'
+                        ? 'story.dungeon.request-leave.body-found'
+                        : 'story.dungeon.request-leave.body-done',
+                ),
+                // In a party the answer is this player's alone (owner
+                // 2026-12-10): no vote, and nobody else's run changes.
+                note: this.session.isActive()
+                    ? this.promptText('story.dungeon.request-leave.party-note')
+                    : undefined,
+                confirmLabel: this.promptText('story.dungeon.request-leave.leave'),
+                cancelLabel: this.promptText('story.dungeon.request-leave.stay'),
+                // It opens mid-play and cannot be undone: a press that reaches
+                // it unread keeps the team exploring.
+                defaultTo: 'cancel',
+            },
+            STORY_DIALOG_BACKDROP,
+        );
+        const close = () => ref.close(false);
+        this.requestLeaveClose = close;
+        try {
+            const leave = await answer;
+            if (leave && this.run.runInstanceId() === runId) this.leaveAfterRequest();
+        } finally {
+            if (this.requestLeaveClose === close) {
+                this.requestLeaveClose = undefined;
+                this.requestLeave.closed();
+            }
+        }
+    }
+
+    /**
+     * The run is still there to leave. Not `runStillOpen`, which also wants
+     * an engine: a floor change rebuilds it, and a question queued as the
+     * next floor is staged (an escort reaching its floor) must survive that.
+     */
+    private requestLeaveRunOpen(): boolean {
+        return this.run.isActive() && this.dungeonTurnStore.endReason() === null && !this._settlingRun;
+    }
+
+    /** Take the question away (the run ended under it, the scene went). */
+    private withdrawRequestLeave(): void {
+        const close = this.requestLeaveClose;
+        this.requestLeaveClose = undefined;
+        this.requestLeave.reset();
+        close?.();
+    }
+
+    /**
+     * Leave on a finished request: a live exit for THIS player, as an Escape
+     * Orb's, so the bag and the run's Poké come home and a found item's
+     * request completes. In a party the host takes us off the floor at once
+     * (`leaveRun`) and everyone else plays on. A teammate lying down is
+     * carried out only when nobody is left standing to revive them, since
+     * they would otherwise be stranded (`checkStrandedDown`).
+     */
+    private leaveAfterRequest(): void {
+        if (!this.requestLeaveRunOpen()) return;
+        this.leftAfterRequest = true;
+        if (this.session.isActive() && !this.run.sparring()) {
+            this.floorSync.reportLeftRun();
+            const othersStanding = teammateStillStanding(
+                this.session.peers(),
+                id => this.floorSync.isDownedShared(id),
+            );
+            if (!othersStanding) this.carryFallenOut();
+        }
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.leaving');
         // Reason first, then stop: the engine's own escape order.
         this.dungeonTurnStore.setEndReason('escape');
         this.turnEngine?.stop();
@@ -11706,6 +11863,51 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The backstop before a fresh entry's first save (`entryOverParked`,
+     * Discord report 2026-12-09). A build that reaches the entry save with
+     * no resume armed while a row is saved under the run's id would write
+     * this run's bag over that row's, and the row's whole bag with it. The
+     * gate resumes a run parked in the dungeon it opens, and a party follow
+     * asks first, so nothing here should ever act; it is the one place every
+     * way in passes, so it holds the rule for a way in that slips.
+     *
+     * - The same run (same seed): its resume is armed again from the row, so
+     *   it comes back as saved. A party follower's floor is the party's, not
+     *   the row's, so a follower takes the next branch instead.
+     * - Another run, or a follower's own: its bag goes to the home bag
+     *   (overspill to storage), its Poké to the wallet, and the row is
+     *   cleared, in that order. The carry that follows brings that bag into
+     *   this run. Returns what to say in the log; null when nothing came back.
+     *
+     * A read or write that fails is reported and leaves the row as it was.
+     */
+    private async guardSavedRun(): Promise<{ count: number } | null> {
+        if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.()) return null;
+        const def = this.run.dungeon();
+        if (!def) return null;
+        const id = savedRunIdFor(this.run, def);
+        try {
+            const saved = await this.db.getRunState(id);
+            if (!saved) return null;
+            const decision = entryOverParked(saved, this.run.runSeed());
+            if (decision === 'none') return null;
+            if (decision === 'adopt' && !this.run.isFollowingParty()) {
+                this.run.resumeSaved(saved);
+                return null;
+            }
+            const { items } = await returnParkedGoods(saved, 'overwritten', {
+                returnLootToBag: (rows, runKey) => this.saveService.returnLootToBag(rows, runKey),
+                earnMoney: amount => this.saveService.earnMoney(amount),
+                clearRunState: dungeonId => this.db.clearRunState(dungeonId),
+            });
+            return items > 0 ? { count: items } : null;
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
+            return null;
+        }
+    }
+
+    /**
      * The run's first floor carries the home bag in, and the run (the Pit
      * too) is saved straight after, the save awaited, before any other
      * await of the build (#6007: `CarriedBag`). A failed save sends the
@@ -12373,6 +12575,8 @@ export class DungeonScene extends BaseScene {
         const def = this.run.dungeon();
         this.activeMissions = [];
         this.sharedMissionsDone.clear();
+        this.withdrawRequestLeave();
+        this.leftAfterRequest = false;
         this.foundMissionItems?.clear();
         this.settledMissionItemClaims?.clear();
         if (!def) {
@@ -12489,6 +12693,9 @@ export class DungeonScene extends BaseScene {
             void this.saveService.updateMissionProgress(missionId, { found: true });
         }
         this.publishMissionObjectives();
+        // The item has to leave the dungeon alive to count, so its question
+        // says that rather than promising the reward.
+        this.requestLeave.queue('found');
     }
 
     /**
@@ -12568,7 +12775,7 @@ export class DungeonScene extends BaseScene {
         this.publishMissionObjectives();
     }
 
-    private async acknowledgeRescue(missionId: string, jobId: number): Promise<void> {
+    private async acknowledgeRescue(missionId: string, jobId: number, offerLeave = true): Promise<void> {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
         const visit = this.rescueVisit;
         const seed = this.run.runSeed();
@@ -12649,10 +12856,18 @@ export class DungeonScene extends BaseScene {
         if (pendingNote) this.dungeonTurnStore.addMessage(pendingNote);
         const at = this.player?.currentGridPosition;
         if (at) emitColumn('rescue-arrival', { at });
+        // Asked only once the rescue is recorded (confirmed, or kept while
+        // the confirmer asks on): a claim another team won, or a withdrawn
+        // job, is no finished request to go home on.
+        if (offerLeave) this.requestLeave.queue('done');
     }
 
-    /** Apply one ordered completion to the physical floor and owner ledger. */
-    private settleMissionCompletion(missionId: string): void {
+    /**
+     * Apply one ordered completion to the physical floor and owner ledger.
+     * `offerLeave` asks "Leave the dungeon?" once it is settled; a floor
+     * adopted with the completion already in it does not.
+     */
+    private settleMissionCompletion(missionId: string, offerLeave = true): void {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
         if (!entry) return;
         if (entry.doc ? entry.doc.status !== 'accepted' : this.sharedMissionsDone.has(missionId)) {
@@ -12672,7 +12887,7 @@ export class DungeonScene extends BaseScene {
         if (owned && jobId !== null) {
             const pending = (this.pendingRescueCompletions ??= new Map());
             if (pending.has(missionId)) return;
-            const completion = this.acknowledgeRescue(missionId, jobId)
+            const completion = this.acknowledgeRescue(missionId, jobId, offerLeave)
                 .catch(this.crashReports.reportRejection('dungeon/rescue-completion'))
                 .finally(() => { if (pending.get(missionId) === completion) pending.delete(missionId); });
             pending.set(missionId, completion);
@@ -12697,6 +12912,7 @@ export class DungeonScene extends BaseScene {
             if (at) emitColumn('rescue-arrival', { at });
             if (rescueCode) this.mintAokCode(rescueCode);
         }
+        if (offerLeave) this.requestLeave.queue('done');
     }
 
     /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
@@ -12712,6 +12928,7 @@ export class DungeonScene extends BaseScene {
             void this.saveService.completeMission(missionId, { escorted: true });
         }
         this.markMissionObjectiveDone(missionId);
+        this.requestLeave.queue('done');
     }
 
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
@@ -12972,6 +13189,7 @@ export class DungeonScene extends BaseScene {
                         this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
                         void this.saveService.completeMission(mission.id, { escorted: true });
                         this.markMissionObjectiveDone(mission.id);
+                        this.requestLeave.queue('done');
                     }
                     this.allyCarry.delete(escortId);
                 }
@@ -14675,6 +14893,7 @@ export class DungeonScene extends BaseScene {
         this.session.onStairsVote = undefined;
         this.session.onStairsReady = undefined;
         this.session.onPartyEscape = undefined;
+        this.withdrawRequestLeave();
         this.dungeonActionService.setInputGate(null);
         this.dungeonActionService.setStairsOffer(null);
         this.pointerWalk?.dispose();

@@ -548,6 +548,64 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(completed).toHaveBeenCalledExactlyOnceWith('guest-delivery', PEER);
     });
 
+    /**
+     * Leave after a finished request (owner 2026-12-10): a member who
+     * answers Leave is off the floor at once, by the host's ordered
+     * departure, rather than after the presence sweep's strikes; the rest
+     * play on and their log names who left.
+     */
+    it('takes a member who left after a request off the floor at once, and only once', () => {
+        hostFloor();
+        const leftRun = vi.fn();
+        sync.onPeerLeftRun = leftRun;
+        session.onFloorIntent!({ from: PEER, seq: 1, intent: { kind: 'leaveRun' }, sentAt: 0 }, PEER);
+        const departures = session.sent.filter(event => event.body.kind === 'peerLeftFloor');
+        expect(departures.map(event => event.body)).toEqual([
+            { kind: 'peerLeftFloor', peerId: PEER, reason: 'leftRun' },
+        ]);
+        expect(sync.roundPeers().map(peer => peer.peerId)).not.toContain(PEER);
+        // The host's own log line comes from the same ordered event.
+        expect(leftRun).toHaveBeenCalledExactlyOnceWith(PEER);
+
+        // A resend (or a second answer) finds nobody to take off.
+        session.sent = [];
+        session.onFloorIntent!({ from: PEER, seq: 2, intent: { kind: 'leaveRun' }, sentAt: 0 }, PEER);
+        expect(session.sent.filter(event => event.body.kind === 'peerLeftFloor')).toEqual([]);
+    });
+
+    it('names a teammate who left after a request, never ourselves or a bare departure', () => {
+        followFloor('aaa-host');
+        const leftRun = vi.fn();
+        sync.onPeerLeftRun = leftRun;
+        session.onFloorEvent!({ seq: 1, floor: 1, body: { kind: 'peerLeftFloor', peerId: PEER } }, 'aaa-host');
+        expect(leftRun).not.toHaveBeenCalled();
+        session.onFloorEvent!({ seq: 2, floor: 1, body: {
+            kind: 'peerLeftFloor', peerId: SELF, reason: 'leftRun',
+        } }, 'aaa-host');
+        expect(leftRun).not.toHaveBeenCalled();
+    });
+
+    it('a follower names the teammate the host took off for leaving after a request', () => {
+        followFloor('aaa-host');
+        const leftRun = vi.fn();
+        sync.onPeerLeftRun = leftRun;
+        const left: FloorEvent = { seq: 1, floor: 1, body: { kind: 'peerLeftFloor', peerId: PEER, reason: 'leftRun' } };
+        session.onFloorEvent!(left, 'aaa-host');
+        session.onFloorEvent!(left, 'aaa-host');
+        expect(leftRun).toHaveBeenCalledExactlyOnceWith(PEER);
+    });
+
+    it('sends leaveRun up to the host once, and nothing from a floor it is not on', () => {
+        followFloor('aaa-host');
+        const sendFloorIntent = vi.spyOn(session, 'sendFloorIntent');
+        sync.reportLeftRun();
+        expect(sendFloorIntent).toHaveBeenCalledOnce();
+        expect(sendFloorIntent.mock.calls[0][0].intent).toEqual({ kind: 'leaveRun' });
+        sync.stopFloor();
+        sync.reportLeftRun();
+        expect(sendFloorIntent).toHaveBeenCalledOnce();
+    });
+
     it('F3: a forged itemClaimed cannot subtract items from our run', () => {
         followFloor('aaa-host');
         const rollbacks: { itemKey: string; count: number }[] = [];
