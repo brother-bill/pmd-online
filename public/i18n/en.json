@@ -18564,7 +18564,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "The rescue could not be confirmed. Try again.",
+                "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
