@@ -12,7 +12,7 @@
  * - **Candidates.** Every damaging move the partner may use
  *   (`canEntityUseMove`: PP, switched-off moves, Taunt and the other locks)
  *   plus the typeless regular attack, aimed in each of the eight facings,
- *   wherever `RangeResolver.findTargetsInRange` catches a hostile from the
+ *   wherever `RangeResolver.findAiTargetsInRange` catches a hostile from the
  *   tile the partner stands on. The caller's friendly-fire refusal
  *   (`hitsOwnSide`) drops a facing that would wash over its own side or a
  *   calm keeper, and the tactic's engagement set (`engages`, "Let's go
@@ -346,7 +346,7 @@ export function allyDamageOptions(
             const seen = new Set<string>();
             for (const direction of PMD_DIRECTIONS) {
                 entity.direction = direction;
-                const hostiles = RangeResolver.findTargetsInRange(entity, name, context).filter(
+                const hostiles = RangeResolver.findAiTargetsInRange(entity, name, context).filter(
                     t => t.id !== entity.id && t.stats.hp > 0 && areHostile(entity, t) && (!engages || engages(t)),
                 );
                 entity.direction = origDir;

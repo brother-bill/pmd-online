@@ -63,7 +63,7 @@ import type { SettingOutMember } from './setting-out';
                         <!-- No level badge: the level is under the name, and the
                              badge covered most of a 28px face (owner 2026-11-10). -->
                         <app-pokemon-icon
-                            [portraitUrl]="portraits().get(member.species)"
+                            [portraitUrl]="portraits().get(member.face ?? member.species)"
                             [shiny]="member.shiny" />
                         } @else {
                         <span class="invite-face" aria-hidden="true">✉</span>
@@ -376,7 +376,7 @@ export class SetOutFooterComponent {
         // a miss keeps the icon's "?" placeholder.
         effect(() => {
             const wanted = this.members()
-                .map(member => member.species)
+                .map(member => member.face ?? member.species)
                 .filter((species): species is string => !!species && !this.portraits().has(species));
             for (const species of new Set(wanted)) {
                 void loadSpeciesPortraitUrl(this.portraitLoader, species).then(url => {

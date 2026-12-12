@@ -52,6 +52,15 @@ export {
     tiersCrossed,
 } from '../../../../shared/lib/rank/rank-engine';
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
-export { evolutionFitFor, evolutionNeedsFor, evolutionOptionsFor, LUMINOUS_RIBBON_ID, spendableHeldItem } from './evolution';
-export type { EvolutionNeed, EvolutionOption, ItemEvolutionFit } from './evolution';
+export {
+    evolutionFitFor,
+    evolutionNeedsFor,
+    evolutionOptionsFor,
+    LUMINOUS_RIBBON_ID,
+    regionalEvolutionTargets,
+    spendableHeldItem,
+} from './evolution';
+export type { EvolutionNeed, EvolutionOption, EvolutionSite, ItemEvolutionFit } from './evolution';
+export { REGIONAL_SPRINGS, formRegionOf, regionalSpringAt, regionalSpringFor } from './regional-evolution';
+export type { FormRegion, RegionalSpring } from './regional-evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';

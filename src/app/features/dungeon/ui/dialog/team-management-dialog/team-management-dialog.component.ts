@@ -439,7 +439,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </p>
                 }
                 <p class="detail-line">
-                    <app-species-art-note [status]="art.status(pm.species, pm.shiny === true, pm.arrivedAs)" />
+                    <app-species-art-note [status]="art.status(face(pm), pm.shiny === true, pm.arrivedAs)" />
                 </p>
                 }
                 @if (panelDetails(); as d) {
@@ -732,7 +732,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
                                     <app-pokemon-icon
-                                        [portraitUrl]="art.url(member.species, member.shiny === true, member.arrivedAs) ?? undefined"
+                                        [portraitUrl]="art.url(face(member), member.shiny === true, member.arrivedAs) ?? undefined"
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
@@ -798,7 +798,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     @if (cursorMember(); as m) {
                     <div class="detail-head">
                         <span class="detail-portrait" aria-hidden="true">
-                            @if (art.url(m.species, m.shiny === true, m.arrivedAs); as url) {
+                            @if (art.url(face(m), m.shiny === true, m.arrivedAs); as url) {
                             <img [src]="url" alt="" />
                             } @else { ? }
                         </span>
@@ -845,7 +845,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
-                        <app-species-art-note [status]="art.status(m.species, m.shiny === true, m.arrivedAs)" />
+                        <app-species-art-note [status]="art.status(face(m), m.shiny === true, m.arrivedAs)" />
                     </p>
                     <!-- The Status panel's own stats (the shared sheet over
                          describeStatus), for anyone the cursor is on, party
@@ -1860,7 +1860,7 @@ export class TeamManagementDialogComponent {
                 types: this.typesOf(member),
                 seal: this.sealWord(member),
             }),
-            iconUrl: this.art.url(member.species, member.shiny === true, member.arrivedAs) ?? undefined,
+            iconUrl: this.art.url(this.face(member), member.shiny === true, member.arrivedAs) ?? undefined,
         };
     });
 
@@ -2489,10 +2489,21 @@ export class TeamManagementDialogComponent {
      * One static portrait per unique species (partner-select pattern):
      * best-effort, cached by the loader, missing art keeps the placeholder.
      * Only the CURRENT PAGE's species — a thousand-entry roster must not
-     * fetch a thousand portraits to show fifty rows.
+     * fetch a thousand portraits to show fifty rows. Each in the forme it
+     * is kept in (`face`), so a switch shows at once.
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
-        await this.art.load(roster);
+        await this.art.load(roster.map(member => ({ ...member, species: this.face(member) })));
+    }
+
+    /**
+     * The species a member's face is drawn as: the forme it is kept in
+     * (`entryFormeSpecies`: a Meloetta switched to Pirouette shows Pirouette,
+     * owner playtest 2026-12-10), else its own. The art falls back to the
+     * base forme's when the forme has none (`portraitVariantsFor`).
+     */
+    protected face(member: PmdRosterEntry): string {
+        return entryFormeSpecies(member);
     }
 
     /** The register's own line: where it came from, and when it was sealed. */
@@ -2739,7 +2750,7 @@ export class TeamManagementDialogComponent {
         const moves = member.moves.map((name, i) => {
             const move = getPMDMove(name);
             const pp = member.pp?.[i] ?? move.maxPp;
-            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name) };
+            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name, (key, params) => this.t(key, params)) };
         });
 
         const held = member.heldItem
@@ -3019,8 +3030,9 @@ export class TeamManagementDialogComponent {
 
     /**
      * Switch it to its other forme, the one it then enters dungeons in
-     * (owner 2026-12-07). The town keeps drawing it as before: the forme is
-     * a dungeon body's, and Relic Song still switches it in battle. A
+     * (owner 2026-12-07) and is drawn in everywhere outside one: its face
+     * here, its walk in town (`spriteVariantFor` reads the kept forme, owner
+     * playtest 2026-12-10). Relic Song still switches it in battle. A
      * Pokémon that cannot switch yet never gets here from the menu (the
      * item is refused); the guard is for any other caller.
      */

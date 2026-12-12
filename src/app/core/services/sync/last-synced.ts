@@ -38,6 +38,13 @@ export interface LastSyncedStamp {
      * since" answerable without a round trip.
      */
     readonly contentHash: string | null;
+    /**
+     * `progressHash` of the same save (play time left out), or null when it
+     * could not be computed or the stamp predates it. What says a conflict's
+     * device save holds progress the cloud never received
+     * (`SaveConflict.unsentOnDevice`): play time alone is not progress.
+     */
+    readonly progressHash?: string | null;
     /** The account it was written under, when that was known. */
     readonly userId: number | null;
 }
@@ -51,6 +58,7 @@ export function readLastSynced(): LastSyncedStamp | null {
         return {
             savedAt: parsed.savedAt,
             contentHash: typeof parsed.contentHash === 'string' ? parsed.contentHash : null,
+            ...(typeof parsed.progressHash === 'string' ? { progressHash: parsed.progressHash } : {}),
             userId: typeof parsed.userId === 'number' ? parsed.userId : null,
         };
     } catch {

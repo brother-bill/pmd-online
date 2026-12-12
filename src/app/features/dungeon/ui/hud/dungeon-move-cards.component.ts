@@ -3,7 +3,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
-import { moveDetails, type MoveDetails, type PMDMoveRange } from '../../../../shared/lib/pokemon-data';
+import {
+    moveDetails,
+    moveRangeShortKey,
+    MOVE_RANGE_SHORT_KEYS,
+    type MoveDetails,
+    type PMDMoveRange,
+} from '../../../../shared/lib/pokemon-data';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -27,21 +33,8 @@ import {
     type MoveCastRefusal,
 } from './move-cast';
 
-/** The card's short range word, by range (the long one is the Moves page's). */
-export const MOVE_CARD_RANGE_KEYS: Readonly<Record<PMDMoveRange, string>> = {
-    'front-1': 'dungeon.hud.moves.range.front-1',
-    'front-1-wide': 'dungeon.hud.moves.range.front-1-wide',
-    'front-2': 'dungeon.hud.moves.range.front-2',
-    'front-area': 'dungeon.hud.moves.range.front-area',
-    'front-10': 'dungeon.hud.moves.range.front-10',
-    'front-10-piercing': 'dungeon.hud.moves.range.front-10-piercing',
-    'front-endlessly': 'dungeon.hud.moves.range.front-endlessly',
-    'around-1': 'dungeon.hud.moves.range.around-1',
-    'around-2': 'dungeon.hud.moves.range.around-2',
-    room: 'dungeon.hud.moves.range.room',
-    floor: 'dungeon.hud.moves.range.floor',
-    self: 'dungeon.hud.moves.range.self',
-};
+/** The card's short range word, by range (the long one is the details panel's). */
+export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
 
 /** How many pips a card's PP row draws: a share of the bar, not one per PP. */
 export const MOVE_CARD_PIPS = 10;
@@ -511,7 +504,7 @@ export class DungeonMoveCardsComponent {
     });
 
     protected rangeKey(range: PMDMoveRange): string {
-        return MOVE_CARD_RANGE_KEYS[range] ?? MOVE_CARD_RANGE_KEYS['front-1'];
+        return moveRangeShortKey(range);
     }
 
     /** The bound key for slot `index`, as the Controls dialog names it. */

@@ -52,6 +52,7 @@ import { markSupport } from './replicated-hits';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
+import { wholeFloorTiles } from './whole-floor-tiles';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -1558,19 +1559,9 @@ export class ItemUseHandler {
         switch (effect) {
             case 'reveal-map': {
                 const terrain = this.store.terrainData();
-                if (terrain) {
-                    const tiles: { x: number; y: number }[] = [];
-                    for (let x = 0; x < terrain.length; x++) {
-                        for (let y = 0; y < terrain[x].length; y++) {
-                            // WALLS INCLUDED. The minimap draws explored
-                            // WALLS and nothing else (it is a glass overlay),
-                            // so the old `!== 0` filter revealed the whole
-                            // floor onto a map that then drew none of it.
-                            tiles.push({ x, y });
-                        }
-                    }
-                    this.store.markExplored(tiles);
-                }
+                // WALLS INCLUDED (`wholeFloorTiles`): the minimap draws
+                // explored walls and nothing else.
+                if (terrain) this.store.markExplored(wholeFloorTiles(terrain));
                 // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
                 // well as a map: the field itself stays lit for the rest of
                 // the floor. Said separately, because "revealed" is about the

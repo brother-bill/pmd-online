@@ -35,7 +35,10 @@ import {
  * `resolveRecoilMaxHp` record EoS's recoil and doc 83 §4.8's rule for
  * moves EoS never had, but combat still charges `resolveRecoil`'s share of
  * the damage dealt until it reads a max-HP basis (`combat-resolver.ts`,
- * the recoil block after the drain block; the next step of #5461).
+ * the recoil block after the drain block; the next step of #5461). The
+ * damage dealt is the HP the target actually lost, never the rolled number
+ * past its last HP (Discord 2026-12-09: a Brave Bird charged 600 for an
+ * overkill), so a recoil is at most the move's share of the target's HP.
  */
 
 /** Half the damage dealt: every EoS drain's share. */

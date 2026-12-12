@@ -146,8 +146,17 @@ Target vocabulary (`PMDMoveTarget`): `enemy`, `ally` (one teammate),
 Earthquake), `self`. The resolver adds the user itself for `party`.
 
 Board rules implemented in `RangeResolver`:
-- **Corner cutting**: diagonal front attacks fail against a wall corner
-  unless the move cuts corners; projectiles (`front-10*`) always do.
+- **Corner cutting** (`passesWallCorner`, matched to Explorers of Sky on
+  2026-12-10): the regular attack and a front move fail diagonally against a
+  wall corner (a wall on either side of the diagonal) unless the move cuts
+  corners. A 2-tile move (`front-2`, Quick Attack and the dashes) always
+  passes one when used, and only a wall ON its path stops it: EoS reads its
+  two tiles with no corner test. Lines (`front-10*`, `front-endlessly`) and
+  thrown items always pass one too. The AI is the one exception: like EoS's
+  `AiConsiderMove`, it aims a 2-tile move whose row does not cut corners
+  only where the corner rule allows (`RangeResolver.findAiTargetsInRange`),
+  so a wild Pokémon never dashes round a corner unless the move cuts
+  corners (Vine Whip). Spec: `range-resolver-corners.spec.ts`.
 - **Lines** stop at the first target; `-piercing` continues through.
 - **Room moves in hallways** reach only a 2-tile pocket around the user
   (canon), instead of flooding the corridor. The pocket is every tile

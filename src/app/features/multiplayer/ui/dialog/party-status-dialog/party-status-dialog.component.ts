@@ -156,7 +156,7 @@ let nextDialogId = 0;
                         [class.gone]="row.connection?.state === 'disconnected'">
                         <!-- The species is in the words below; this is its picture -->
                         <span class="portrait" aria-hidden="true">
-                            @if (portraitUrls().get(row.species); as url) {
+                            @if (portraitUrls().get(row.face); as url) {
                             <img class="art" [src]="url" alt="" />
                             } @else {
                             <span class="placeholder">?</span>
@@ -626,9 +626,11 @@ export class PartyStatusDialogComponent {
 
     constructor() {
         // One portrait per species as members appear — a teammate who
-        // joins while the screen is open gets theirs too.
+        // joins while the screen is open gets theirs too. A member's is in
+        // the forme their body is in (`PartyStatusRow.face`).
         effect(() => {
-            for (const { species } of [...this.rows(), ...this.meshGaps()]) {
+            const faces = [...this.rows().map(row => row.face), ...this.meshGaps().map(gap => gap.species)];
+            for (const species of faces) {
                 if (this.portraitsRequested.has(species)) continue;
                 this.portraitsRequested.add(species);
                 void loadSpeciesPortraitUrl(this.portraits, species).then(url => {

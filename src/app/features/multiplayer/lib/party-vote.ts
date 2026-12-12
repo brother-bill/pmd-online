@@ -18,9 +18,23 @@ export interface VoteResult {
     tally: Record<string, number>;
     reason: 'all-in' | 'left' | 'timeout';
 }
+/**
+ * Who decided a verdict: the floor host, or a guest standing in for a host
+ * that never answered (`BALANCE.partyVoteHostGraceMs`). Optional on the wire
+ * (a build from before 2026-12-10 sends none, and a host's own result is read
+ * as the host's); the parser drops an unknown value rather than the message.
+ */
+export type VoteVerdictSource = 'host' | 'stand-in';
+/**
+ * The `pVote` wire. `source` on a result and the `ack` kind were added
+ * together (Discord #bugs 2026-12-06/07: a guest that missed the host's one
+ * result sat on "waiting for the others"). An older client strips `source`
+ * and drops an `ack` in its parser, so a mixed party behaves as before.
+ */
 export type PartyVoteMessage =
     | { kind: 'ballot'; voteId: string; option: string | null }
-    | { kind: 'result'; result: VoteResult };
+    | { kind: 'result'; result: VoteResult; source?: VoteVerdictSource }
+    | { kind: 'ack'; voteId: string };
 
 export function validateVoteSpec(spec: VoteSpec): void {
     if (!spec.options.length || spec.options.length > MAX_VOTE_OPTIONS ||
