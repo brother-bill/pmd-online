@@ -1,5 +1,7 @@
 # 50 — Zosma: a public world server for the hub
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
 owner's vision the same day. **Plan only. No code has changed.** The children
 are the tickets filed under #1103; §16 lists them. Two things could not

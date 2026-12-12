@@ -1,5 +1,7 @@
 # 55 — Host-authoritative combat in party dungeons
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: written 2026-10-05 by the planning run of ticket #1516, from the
 owner's co-op playtest the same day (host Cyndaquil, peer Groudon) and the
 owner's follow-up correction. **Plan only. No code has changed.** (Written

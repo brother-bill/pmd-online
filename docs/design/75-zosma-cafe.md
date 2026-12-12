@@ -1,5 +1,7 @@
 # 75 — Zosma's café: one public café per world
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: automated job 6076, 2026-11-14. This is the first child of #4189. The
 #4189 planner could not read pmd-online, which is a submodule outside that
 sandbox, so this doc does the reading the plan could not. **Docs only: no

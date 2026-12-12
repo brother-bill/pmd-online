@@ -1,5 +1,7 @@
 # 23 — Chat: bubbles over sprites, a corner log, and the moderation decision
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. One of the six feature documents under

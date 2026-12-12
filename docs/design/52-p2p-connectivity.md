@@ -1,5 +1,7 @@
 # 52 — P2P connectivity: iPhones that cannot pair, a TURN server in the EU, and a reload that loses the party
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: written 2026-09-30 by the planning run of ticket #1230, from the
 owner's report of the same day, as a plan, before any code had changed. Every
 cause below was read in the code at `0338252b`. Line numbers drift, so a

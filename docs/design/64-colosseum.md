@@ -1,5 +1,7 @@
 # 64 — The Colosseum v2: build an army, climb the card
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: **v2 rewritten by a planning run on 2026-10-28** for #3120, from
 the owner's 2026-10-27 brief (quoted in #3120). That brief replaces the v1
 loop, in which you bet on one of two random sides, and the economy guard

@@ -1,5 +1,7 @@
 # 07 — Status Effects & Move Secondary Effects
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 Today only poison exists (`tickStatusEffects()` in the turn store; the store's

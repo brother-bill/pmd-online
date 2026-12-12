@@ -1,5 +1,7 @@
 # 49 — Multiplayer connectivity: signaling, ICE routes and owned infrastructure
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: written by an automated job on 2026-09-25 as a **measured proposal**.
 The relay pin in §2 shipped with it, because it only replaces a proven-dead
 default. Everything under §5 and §6 is a recommendation that needs an owner

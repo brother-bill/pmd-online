@@ -1,5 +1,7 @@
 # 10 — Multiplayer (Trystero + RxDB)
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
 2026-07 reconciliations were added by automated jobs against shipped code._
 

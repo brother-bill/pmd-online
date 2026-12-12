@@ -50,6 +50,10 @@ config.push({
         // `--import` (scripts/ts-extension-resolver.mjs).
         'scripts/**/*.ts',
         'scripts/**/*.mjs',
+        // …except the doc-followups check, plain untyped ESM on Node
+        // builtins that the base rules read like eslint-rules/*.mjs
+        // (`pnpm exec eslint scripts/doc-followups` is its gate).
+        '!scripts/doc-followups/*.mjs',
         // …and the CommonJS Playwright probes, which run under plain node
         // against a built app rather than under the app's TS project.
         'scripts/**/*.cjs',
