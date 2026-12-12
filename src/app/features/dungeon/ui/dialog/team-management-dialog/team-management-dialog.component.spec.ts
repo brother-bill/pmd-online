@@ -31,11 +31,10 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
-import { GummiFeedService, type GummiFeedOutcome } from '../../../services/gummi-feed/gummi-feed.service';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confirm-dialog.component';
@@ -233,8 +232,6 @@ describe('team & guild register — the party as the first cells of one box of i
         [key: string]: unknown;
     }
 
-    /** The Feed panel's service, recorded: its rules are `gummi-feed.service`'s own spec. */
-    let gummiFeed: { gainFor: (member: PmdRosterEntry, itemId: string) => number; feed: ReturnType<typeof vi.fn> };
     /** The roster the save stub reads and writes, for specs that rearrange one Pokémon. */
     let team: PmdRosterEntry[];
     /** What api-time says about Minecraft travel when the travel tab opens. */
@@ -275,7 +272,8 @@ describe('team & guild register — the party as the first cells of one box of i
             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
-            // Two Gummis to pick between in the Feed panel.
+            // Gummis only: the box offers none of them (the juice bar feeds them,
+            // owner 2026-12-12), and none is a held item for Give.
             getBag: () =>
                 Promise.resolve([
                     { itemId: 'grass_gummi', qty: 2 },
@@ -310,6 +308,18 @@ describe('team & guild register — the party as the first cells of one box of i
                 else delete entry(id).favorite;
                 return Promise.resolve(true);
             }),
+            // Writes through, as the real one does: a list, or no key at all.
+            // A NEW object, as a real read is: the panel's member is a
+            // computed over the box's rows, and a row mutated in place is
+            // one it cannot see change.
+            setIqSkillOn: vi.fn((id: string, skill: string, on: boolean) => {
+                const index = entries.findIndex(e => e.id === id);
+                const { iqSkillsOff: former, ...rest } = entries[index];
+                const kept = (former ?? []).filter(name => name !== skill);
+                const off = on ? kept : [...kept, skill];
+                entries[index] = off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
+                return Promise.resolve(true);
+            }),
             // Writes through, as the real one does: the suffix, or no key at all.
             setForme: vi.fn((id: string, forme: string | null) => {
                 if (forme) entry(id).forme = forme;
@@ -325,21 +335,6 @@ describe('team & guild register — the party as the first cells of one box of i
                 }
                 return Promise.resolve(check);
             }),
-        };
-        gummiFeed = {
-            gainFor: (_member: PmdRosterEntry, itemId: string) => (itemId === 'water_gummi' ? 4 : 2),
-            feed: vi.fn(
-                async (): Promise<GummiFeedOutcome> => ({
-                    kind: 'fed',
-                    name: 'Psyduck',
-                    eaten: 6,
-                    asked: 6,
-                    gain: 24,
-                    iq: 24,
-                    atCap: false,
-                    skills: ['Status Checker'],
-                }),
-            ),
         };
         minecraftList = vi.fn(async (): Promise<MinecraftListState> => ({ kind: 'signed-out' }));
         session = {
@@ -368,7 +363,6 @@ describe('team & guild register — the party as the first cells of one box of i
                 },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
-                { provide: GummiFeedService, useValue: gummiFeed },
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
                 {
                     provide: PortraitLoaderService,
@@ -944,6 +938,93 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
 
+    // ─── IQ skills on and off (owner 2026-12-10) ───
+
+    function iqToggles(): HTMLButtonElement[] {
+        return [...pane().querySelectorAll<HTMLButtonElement>('.panel .iq-toggle')];
+    }
+
+    function iqToggle(skill: string): HTMLButtonElement {
+        const found = iqToggles().find(b => b.firstChild!.textContent!.trim() === skill);
+        expect(found, `no toggle for ${skill}`).toBeDefined();
+        return found!;
+    }
+
+    it('lists every learned IQ skill as a toggle, all on, each described by its effect', async () => {
+        // Eevee at 100 IQ, group C by its dex number here.
+        await chooseFromMenu(cell('mon-0004'), 'IQ skills');
+        expect(dialog.panel()).toBe('iq');
+        expect(pane().querySelector('.box-grid')).toBeNull();
+        expect(pane().querySelector('.panel-title')!.textContent).toContain("Eevee's IQ skills");
+        const learned = unlockedIqSkills(100, 'C');
+        expect(iqToggles().map(b => b.firstChild!.textContent!.trim())).toEqual(learned.map(s => s.name));
+        for (const button of iqToggles()) {
+            expect(button.getAttribute('aria-pressed')).toBe('true');
+            expect(button.querySelector('.iq-state')!.textContent!.trim()).toBe('On');
+            const effect = document.getElementById(button.getAttribute('aria-describedby')!)!;
+            expect(effect.textContent!.trim().length).toBeGreaterThan(0);
+        }
+        expect(iqToggle('Brick Tough').getAttribute('aria-describedby')).toBe(
+            pane().querySelectorAll('.panel .iq-effect')[learned.findIndex(s => s.name === 'Brick Tough')].id,
+        );
+    });
+
+    it('switches a skill off and back on, saved on the Pokémon and said in words, focus kept', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'IQ skills');
+        const button = iqToggle('Item Catcher');
+        button.focus();
+        button.click();
+        await settle();
+        expect(save['setIqSkillOn']).toHaveBeenLastCalledWith('mon-0004', 'Item Catcher', false);
+        expect(team.find(e => e.id === 'mon-0004')!.iqSkillsOff).toEqual(['Item Catcher']);
+        // The same button, re-read in place: off, in words too.
+        expect(iqToggle('Item Catcher')).toBe(button);
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-pressed')).toBe('false');
+        expect(button.querySelector('.iq-state')!.textContent!.trim()).toBe('Off');
+        // The name never changes under a screen reader; the state is aria-pressed.
+        expect(button.querySelector('.iq-state')!.getAttribute('aria-hidden')).toBe('true');
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            "Eevee's Item Catcher is off. It does nothing in dungeons until you switch it back on.",
+        );
+        expect(iqToggles().filter(b => b.getAttribute('aria-pressed') === 'false')).toEqual([button]);
+
+        button.click();
+        await settle();
+        expect(save['setIqSkillOn']).toHaveBeenLastCalledWith('mon-0004', 'Item Catcher', true);
+        expect('iqSkillsOff' in team.find(e => e.id === 'mon-0004')!).toBe(false);
+        expect(button.getAttribute('aria-pressed')).toBe('true');
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            "Eevee's Item Catcher is on again.",
+        );
+    });
+
+    it('marks a switched-off skill on the Info panel, and drops its number from the modifiers', async () => {
+        team.find(e => e.id === 'mon-0004')!.iqSkillsOff = ['Brick Tough'];
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const sheet = pane().querySelector<HTMLElement>('.panel app-status-sheet')!;
+        const brick = [...sheet.querySelectorAll('li.skill')].find(
+            li => li.querySelector('.row-name')!.textContent!.trim() === 'Brick Tough',
+        )!;
+        expect(brick.querySelector('.skill-off')!.textContent!.trim()).toBe('(off)');
+        const modifiers = [...sheet.querySelectorAll('.row-name')].filter(el => !el.closest('li.skill'));
+        expect(modifiers.map(el => el.textContent!.trim())).not.toContain('Brick Tough');
+    });
+
+    it('says how to learn IQ skills on a Pokémon that has none, and Back returns to its cell', async () => {
+        await chooseFromMenu(cell('mon-0012'), 'IQ skills');
+        expect(iqToggles()).toEqual([]);
+        expect(pane().querySelector('.panel .empty-hint')!.textContent!.trim()).toBe(
+            enText('story.register.iq.none'),
+        );
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
+        expect(dialog.panel()).toBe('list');
+        await new Promise(resolve => setTimeout(resolve));
+        tick();
+        expect(document.activeElement).toBe(cell('mon-0012'));
+    });
+
     // ─── Reorder on the Info panel (owner, 2026-12-04) ───
 
     function reorderNames(): string[] {
@@ -1126,7 +1207,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Make leader',
             'Join the party',
             'Give a held item',
-            'Feed a Gummi',
+            'IQ skills',
             'Favorite',
             'Town look',
             'Set free',
@@ -1173,40 +1254,6 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(document.activeElement).toBe(target);
         expect(target.getAttribute('aria-expanded')).toBe('false');
         expect(pane().querySelector('.box-grid')).not.toBeNull();
-    });
-
-    /**
-     * Feed (owner, 2026-12-06): which Gummi and how many, one press for the
-     * lot, one line for what it did. The best Gummi for this Pokémon is
-     * picked first; stuck copies are not offered.
-     */
-    it('feeds the picked Gummi by the count, in one go and one line', async () => {
-        await chooseFromMenu(cell('mon-0012'), 'Feed a Gummi');
-        expect(dialog.panel()).toBe('feed');
-        const options = () => [...pane().querySelectorAll<HTMLButtonElement>('.panel button.gummi')];
-        expect(options().map(b => b.textContent!.trim())).toEqual([
-            'Water Gummi ×6, +4 IQ each',
-            'Grass Gummi ×2, +2 IQ each',
-        ]);
-        expect(options()[0].getAttribute('aria-pressed')).toBe('true');
-        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 1: IQ 0 to 4.');
-
-        pane().querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
-        await settle();
-        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 6: IQ 0 to 24.');
-        pane().querySelector<HTMLButtonElement>('.panel .feed-go')!.click();
-        await settle();
-        expect(gummiFeed.feed).toHaveBeenCalledTimes(1);
-        expect(gummiFeed.feed).toHaveBeenCalledWith('mon-0012', 'water_gummi', 'bag', 6);
-        expect(pane().querySelector('.notice')!.textContent).toContain(
-            'Psyduck ate 6 × Water Gummi. IQ +24 (now 24). New IQ skill: Status Checker.',
-        );
-
-        // Picking another Gummi starts its count over.
-        options()[1].click();
-        await settle();
-        expect(options()[1].getAttribute('aria-pressed')).toBe('true');
-        expect(pane().querySelector('.panel .feed-go')!.textContent).toContain('Feed 1');
     });
 
     /**
@@ -1452,7 +1499,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));
     });
 
-    it('runs Info, Lead, Join, Give and Feed on the cell the menu was opened from', async () => {
+    it('runs Info, Lead, Join and Give on the cell the menu was opened from', async () => {
         const resting = () => cell('mon-0012');
 
         await chooseFromMenu(resting(), 'Make leader');
@@ -1463,11 +1510,6 @@ describe('team & guild register — the party as the first cells of one box of i
 
         await chooseFromMenu(resting(), 'Join the party');
         expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
-
-        await chooseFromMenu(resting(), 'Feed a Gummi');
-        expect(dialog.panel()).toBe('feed');
-        pane().querySelector<HTMLElement>('.panel .back')!.click();
-        await settle();
 
         await chooseFromMenu(resting(), 'Give a held item');
         expect(dialog.panel()).toBe('give');

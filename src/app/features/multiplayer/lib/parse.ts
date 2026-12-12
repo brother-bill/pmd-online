@@ -995,6 +995,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const missionId = id(raw['missionId']);
             return missionId ? { kind: 'completeMission', missionId } : null;
         }
+        case 'leaveRun':
+            return { kind: 'leaveRun' };
         case 'strike': {
             const moveName = optional(raw['moveName'], v => id(v));
             const struggle = optional(raw['struggle'], v => (v === true ? true : null));
@@ -1635,7 +1637,9 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
         case 'peerLeftFloor': {
             const peerId = id(raw['peerId']);
             if (!peerId) return null;
-            return { kind: 'peerLeftFloor', peerId };
+            const reason = optional(raw['reason'], v => oneOf(v, ['leftRun'] as const));
+            if (bad(reason)) return null;
+            return reason ? { kind: 'peerLeftFloor', peerId, reason } : { kind: 'peerLeftFloor', peerId };
         }
         case 'hostChanged': {
             const hostId = id(raw['hostId']);

@@ -102,6 +102,7 @@ const SAMPLES: Record<string, Doc> = {
         registeredAt: '2026-01-02T00:00:00.000Z',
         favorite: true,
         forme: 'Pirouette',
+        iqSkillsOff: ['Gap Prober', 'Item Catcher'],
     },
     pmdTownRecords: {
         id: 'main',

@@ -1043,6 +1043,12 @@ export class FloorHost {
                     }),
                 ];
 
+            case 'leaveRun':
+                // FloorSyncService routes it (`peerDeparture` with its
+                // reason), because a departure can close the round and the
+                // round's advance is the service's to order.
+                return [];
+
             default:
                 return [];
         }
@@ -1585,12 +1591,15 @@ export class FloorHost {
         return this.emit({ kind: 'escortsCarried' });
     }
 
-    peerLeft(peerId: string): FloorEvent {
-        return this.emit({ kind: 'peerLeftFloor', peerId });
+    peerLeft(peerId: string, reason?: 'leftRun'): FloorEvent {
+        return this.emit(reason ? { kind: 'peerLeftFloor', peerId, reason } : { kind: 'peerLeftFloor', peerId });
     }
 
-    /** A peer cannot erase unpaid wares by disconnecting from the floor. */
-    peerDeparture(state: FloorSimState, peerId: string): FloorEvent[] {
+    /**
+     * A peer cannot erase unpaid wares by disconnecting from the floor, nor
+     * by leaving after a finished request (`reason: 'leftRun'`).
+     */
+    peerDeparture(state: FloorSimState, peerId: string, reason?: 'leftRun'): FloorEvent[] {
         const events: FloorEvent[] = [];
         const debt = shopDebtFor(state, peerId);
         if (!state.shopHostile && debt.length > 0) {
@@ -1600,7 +1609,7 @@ export class FloorHost {
                 value: debt.reduce((sum, entry) => sum + entry.price, 0),
             }));
         }
-        events.push(this.peerLeft(peerId));
+        events.push(this.peerLeft(peerId, reason));
         return events;
     }
 
