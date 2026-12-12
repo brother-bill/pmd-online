@@ -289,6 +289,40 @@ const ENEMY_TRAP_RULE = NO_WILD_TRAPS
       ? 'Enemies spring traps too.'
       : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
 
+/**
+ * The regular attack's share of a wild Pokémon's move draw when it can use
+ * `usable` moves (`EnemyAI.eosMoveDraw`): each move weighs
+ * `BALANCE.enemyMoveAiWeight`, the regular attack
+ * `BALANCE.enemyRegularAttackWeights[usable]`, in one draw.
+ */
+function regularAttackShare(usable: number): number {
+    const row = BALANCE.enemyRegularAttackWeights;
+    const regular = row[Math.min(usable, row.length - 1)]!;
+    return regular / (regular + usable * BALANCE.enemyMoveAiWeight);
+}
+
+/** A full moveset, the case the draw's shares are quoted for, and how the page says it. */
+const FULL_MOVESET = 4;
+const FULL_MOVESET_WORDS = 'four moves';
+
+/**
+ * How a wild Pokémon gets its moves and picks one each turn
+ * (docs/audit/wild-move-variance.md §7): its moveset is `rollEosMoveset`
+ * over its level-up moves (`wild-moveset.ts`, `enemy-spawner.ts`), its turn
+ * `EnemyAI.eosMoveDraw`. A boss keeps its own kit and the tuned picker.
+ */
+export const WILD_MOVE_TEXT: readonly string[] = [
+    'A wild Pokémon always knows the last move it learned by leveling up. Its other moves are drawn at random from the ones it learned before, so two of one species on the same floor can know different moves.',
+    `Each turn it draws between the moves it can use and its regular attack. The fewer moves it can use, the likelier the regular attack: with ${FULL_MOVESET_WORDS}, each move comes up ${percent((1 - regularAttackShare(FULL_MOVESET)) / FULL_MOVESET)} of the time and the regular attack ${percent(regularAttackShare(FULL_MOVESET))}; with one move, the regular attack comes up ${percent(regularAttackShare(1))} of the time.`,
+    'If the drawn move cannot reach you, it uses its regular attack when it stands beside you, and takes a step when it does not.',
+    'Early enemies never use very strong moves.',
+    'Bosses keep their own moves and their own way of choosing them.',
+];
+
+/** What the wild move draw does differently from Explorers of Sky. */
+export const WILD_MOVE_DIFFERENCE =
+    'Every move has the same weight in the draw. Explorers of Sky gives each move a weight of its own, and those weights are not known yet. Keeping very strong moves out of early dungeons is this game’s own rule.';
+
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
     def => trapUseLimit(def.type) !== undefined,
@@ -2047,6 +2081,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-ai.ts',
+            'src/app/features/dungeon/lib/wild-moveset.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
         ],
         topics: [
             { title: 'Sight and the clock', bullets: [
@@ -2076,12 +2112,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: WEATHER_TABLE,
             difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
-                'Early enemies never use very strong moves.',
+                `Enemies path around obstacles and remember where they saw you. ${ENEMY_TRAP_RULE}`,
+                ...WILD_MOVE_TEXT,
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The game asks first, once per dungeon run. Tick “Don’t ask again for 24 hours” to skip the question for a day, or turn it off in Settings → Controls.',
                 'Allies suffer conditions just as you do, and can faint from them.',
-            ] },
+            ], difference: WILD_MOVE_DIFFERENCE },
         ],
     },
     {
