@@ -1121,8 +1121,13 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
             return;
         }
+        // A full bag reaches a ware only on a hostile carpet (a calm one
+        // refuses with its own line): swapped off the shelf, it is stolen
+        // all the same (`TileInteractionHandler.pickUpTileItem`).
+        const stolenPrice = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice;
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {

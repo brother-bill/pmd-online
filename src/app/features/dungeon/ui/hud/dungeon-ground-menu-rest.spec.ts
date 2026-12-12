@@ -1,0 +1,133 @@
+import { vi } from 'vitest';
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DungeonRunService } from '../../services/dungeon-run.service';
+import { AppEvents, EventBus } from '../../../../shared/events';
+import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { CarriedItemCounts } from '../../lib/floor-gains';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+
+/**
+ * Save & leave says what a park keeps before it parks (owner ruling
+ * 2026-12-09/10, `floor-gains.ts`): nothing gained on this floor. The
+ * prompt names what would stay behind and then opens on Keep exploring.
+ */
+interface RestOpts {
+    arrival?: CarriedItemCounts | null;
+    inventory?: { itemKey: string; count: number }[];
+    leaderHeld?: string | null;
+    allies?: { id: string; heldItem: string | null }[];
+    tutorial?: boolean;
+    dojo?: boolean;
+    answer?: boolean;
+}
+
+function render(opts: RestOpts = {}) {
+    const confirm = vi.fn((_data: ConfirmData) => Promise.resolve(opts.answer ?? true));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        imports: [DungeonGroundMenuComponent],
+        providers: [
+            { provide: DungeonTurnStore, useValue: {
+                runMoney: () => 0,
+                inventory: signal(opts.inventory ?? []),
+                floorArrivalItems: signal(opts.arrival === undefined ? {} : opts.arrival),
+                playerEntity: signal({ id: 'leader', speciesName: 'Pikachu', moves: [], isPlayer: true, isAlly: true, heldItem: opts.leaderHeld ?? null }),
+                allyEntities: signal((opts.allies ?? []).map(ally => ({ ...ally, speciesName: 'Eevee', moves: [], isAlly: true }))),
+                downedTeammates: signal([]),
+                floorNumber: signal(3),
+                addMessage: vi.fn(),
+                isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
+                setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false), shopHostile: signal(false),
+            } },
+            { provide: SceneService, useValue: { getCurrentScene: () => null } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
+            { provide: DungeonRunService, useValue: {
+                isActive: () => true,
+                isTutorial: () => opts.tutorial ?? false,
+                isDojo: () => opts.dojo ?? false,
+            } },
+            { provide: TranslationService, useValue: {
+                instant: (key: string, params?: Record<string, unknown>) =>
+                    params ? `${key} ${JSON.stringify(params)}` : key,
+            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: new Subject() }) },
+        ],
+    });
+    const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const suspended = vi.fn();
+    EventBus.on(AppEvents.SUSPEND_RUN, suspended);
+    const rest = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        const row = [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')]
+            .find(el => el.textContent?.trim() === 'dungeon.hud.menu.rest');
+        if (!row) throw new Error('no Rest row');
+        row.click();
+        fixture.detectChanges();
+        // The confirm's answer, then the emit after it
+        await Promise.resolve();
+        await Promise.resolve();
+    };
+    return { confirm, suspended, rest };
+}
+
+describe('Save & leave asks first (floor gains stay behind)', () => {
+    it('names what was gained on this floor and opens on Keep exploring', async () => {
+        const view = render({
+            arrival: { oran_berry: 1 },
+            inventory: [{ itemKey: 'oran_berry', count: 3 }, { itemKey: 'apple_red', count: 1 }],
+            allies: [{ id: 'ally', heldItem: 'power_band' }],
+        });
+        await view.rest();
+        expect(view.confirm).toHaveBeenCalledTimes(1);
+        const data = view.confirm.mock.calls[0][0];
+        expect(data.title).toBe('dungeon.hud.rest.title');
+        expect(data.body).toBe('dungeon.hud.rest.body');
+        expect(data.confirmLabel).toBe('dungeon.hud.rest.yes');
+        expect(data.cancelLabel).toBe('dungeon.hud.rest.no');
+        expect(data.defaultTo).toBe('cancel');
+        expect(data.note).toContain('dungeon.hud.rest.left');
+        expect(data.note).toContain('Oran Berry ×2');
+        expect(data.note).toContain('Apple');
+        expect(data.note).toContain('Power Band');
+        expect(view.suspended).toHaveBeenCalledTimes(1);
+    });
+
+    it('with nothing gained it still says the rule, with no list, and opens on Save & leave', async () => {
+        const view = render({ arrival: { apple_red: 2 }, inventory: [{ itemKey: 'apple_red', count: 1 }] });
+        await view.rest();
+        const data = view.confirm.mock.calls[0][0];
+        expect(data.body).toBe('dungeon.hud.rest.body');
+        expect(data.note).toBeUndefined();
+        expect(data.defaultTo).toBe('confirm');
+    });
+
+    it('Keep exploring parks nothing', async () => {
+        const view = render({ answer: false, inventory: [{ itemKey: 'apple_red', count: 1 }] });
+        await view.rest();
+        expect(view.confirm).toHaveBeenCalledTimes(1);
+        expect(view.suspended).not.toHaveBeenCalled();
+    });
+
+    it('a tutorial floor and a dojo bout leave unasked: neither parks a run', async () => {
+        for (const opts of [{ tutorial: true }, { dojo: true }]) {
+            const view = render({ ...opts, inventory: [{ itemKey: 'apple_red', count: 1 }] });
+            await view.rest();
+            expect(view.confirm).not.toHaveBeenCalled();
+            expect(view.suspended).toHaveBeenCalledTimes(1);
+        }
+    });
+});

@@ -2067,6 +2067,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Tiny Woods, first floor: the leader walks to the stairs and steps on them, and the second floor begins.' } },
             { title: 'Ending a run', bullets: [
                 'Beat the boss to finish the run. An Escape Orb also takes you home with everything you carry.',
+                'Rest (save & leave) in the dungeon menu parks the run on the expedition board, to resume later on the same floor. Its items are new when you come back, so the floor you leave from keeps nothing you gained on it: what you picked up, bought or stole there stays behind, and Poké spent there is not refunded. Take the stairs first to keep it. The prompt lists what would stay behind.',
                 `If your leader faints on a solo run, the team collapses: you lose the Poké you carried and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian and storage are safe. A friend can rescue you instead.`,
             ] },
             { title: 'The story and the map', paragraphs: [
@@ -2149,7 +2150,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 'Monster Houses: a room full of enemies that wakes all at once.',
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,

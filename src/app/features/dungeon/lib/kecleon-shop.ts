@@ -15,7 +15,13 @@
  *  - leaving the floor with a held ware — stairs, Escape Orb, a Warp Trap —
  *    is theft with no sheet at all, exactly like the original;
  *  - theft makes every Kecleon on the floor hostile and is remembered for
- *    the run-end rank penalty.
+ *    the run-end rank penalty;
+ *  - a ware taken once the shop is hostile (robbed, or Kecleon struck or
+ *    beaten) goes straight into the bag, and its price is booked as theft
+ *    all the same (`DungeonTurnStore.bookStolenWare`, Discord 2026-12-09);
+ *  - stolen goods are this floor's gains, so a Save & leave leaves them
+ *    behind (`floor-gains.ts`), while the hostility and the stolen total
+ *    are parked with the run.
  */
 import { AppEvents, EventBus } from '../../../shared/events';
 import { getItemDef } from '../../../shared/config/item-registry';

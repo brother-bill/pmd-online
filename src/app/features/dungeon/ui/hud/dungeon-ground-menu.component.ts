@@ -60,6 +60,7 @@ import type {
 } from '../../../../shared/lib/items/item-target';
 import { megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
+import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -2846,10 +2847,45 @@ export class DungeonGroundMenuComponent {
         this.actionService.offerStairs();
     }
 
-    /** Park the run on the expedition board and head home (doc 05 §4). */
+    /**
+     * Park the run on the expedition board and head home (doc 05 §4), after
+     * saying what a park keeps (owner ruling 2026-12-09/10): nothing gained
+     * on this floor, so the prompt names what would stay behind and opens on
+     * the answer that costs nothing when anything would. A tutorial run, a
+     * dojo bout and a spar take the row too, and none of them parks, so they
+     * leave as before, unasked.
+     */
     protected doRest(): void {
         this.closeMenu();
-        EventBus.emit(AppEvents.SUSPEND_RUN, {});
+        if (this.runService.isTutorial() || this.runService.isDojo()) {
+            EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            return;
+        }
+        const player = this.store.playerEntity();
+        // A teammate's mirror is never in the store's entities
+        // (`snapshotEntities`), so these are this player's own team
+        const holders = [...(player ? [player] : []), ...this.store.allyEntities()]
+            .map(member => ({ rosterId: member.id, heldItem: member.heldItem ?? null }));
+        const { leftBehind } = dropFloorGains(this.store.floorArrivalItems(), this.store.inventory(), holders);
+        const items = leftBehind
+            .map(({ itemKey, count }) => {
+                const name = this.getItemName(itemKey);
+                return count > 1 ? `${name} ×${count}` : name;
+            })
+            .join(', ');
+        void this.dialogService
+            .confirm({
+                title: this.t('dungeon.hud.rest.title'),
+                body: this.t('dungeon.hud.rest.body'),
+                ...(items ? { note: this.t('dungeon.hud.rest.left', { items }) } : {}),
+                confirmLabel: this.t('dungeon.hud.rest.yes'),
+                cancelLabel: this.t('dungeon.hud.rest.no'),
+                defaultTo: items ? 'cancel' : 'confirm',
+            })
+            .then(go => {
+                if (go) EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            })
+            .catch(this.crashReports.reportRejection('dungeon/rest-confirm'));
     }
 
     protected selectMove(moveName: string): void {
