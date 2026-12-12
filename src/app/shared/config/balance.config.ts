@@ -2824,6 +2824,31 @@ export const BALANCE = {
          */
         hitCap: 5,
     },
+    /**
+     * Move ranks (doc 87 §3, the owner's table of 2026-12-12): a move grows
+     * from rank 1 (today's move) to rank 5 as the team uses it. Each array
+     * is indexed by rank - 1, and every value is a TOTAL at that rank, never
+     * added on top of the rank before. The rules that read them are
+     * `shared/lib/pokemon-data/move-ranks.ts`.
+     */
+    moveRanks: {
+        /** Rank points the team needs to reach each rank. The last is also where points stop (§3.4). */
+        thresholds: [0, 15, 50, 120, 250],
+        /** Power, percent over the move's resolved power, rounded to the nearest whole number (§3.1). */
+        powerPercent: [0, 2.5, 5, 7.5, 10],
+        /** Accuracy added at each rank, for an eligible move only (§3.2). */
+        accuracyBonus: [0, 1, 2, 3, 4],
+        /** The base accuracies, inclusive, that gain anything from a rank (§3.2). */
+        accuracyBase: { min: 70, max: 95 },
+        /** No rank lifts a move's accuracy above this, so none turns into a sure hit (§3.2). */
+        accuracyCeiling: 95,
+        /** Max PP added at each rank: flat, not a percentage (§3.3). */
+        ppBonus: [0, 0, 1, 1, 2],
+        /** Points a use earns when it dealt damage to a foe, however many targets or hits (§3.4). */
+        pointsPerDamagingUse: 1,
+        /** The most points one move earns on one floor, so a wall that won't go down can't farm a rank (§3.4). */
+        maxPointsPerMovePerFloor: 10,
+    },
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */

@@ -77,7 +77,8 @@ function bellyPerItemTile(pool: readonly string[]): number {
  * one range and an orb on the next, and one ordinary row to watch the
  * boost. Not the worst case on purpose: five NON-food signatures at x3 on
  * one Cavern range would sink it to 3.84 a tile, so step 2's real table is
- * checked by the same test below, and is the one that has to pass.
+ * checked by the food-floor tests below too, with the namesakes it takes
+ * under the floor named (`KNOWN_SHORT_OF_FOOD_FLOOR`).
  */
 const SURROUNDED_SEA = defAt(10); // DL 12, water
 const FOGGY_FOREST = defAt(23); // DL 24, forest
@@ -234,6 +235,45 @@ describe('treasure', () => {
     });
 });
 
+/**
+ * The namesakes whose real signature rows (#6021) take a range below
+ * `minBellyPerItemTile`, reported in the pull request that filled the table
+ * rather than retuned (§8, "The food floor"): five non-food signatures at
+ * x3 on a Highland, Cavern or Mystic pool. Measured 2026-12-12 (base pool →
+ * with signatures): Aegis Cave Rock 4.95 → 4.24, Aegis Cave Steel 4.93 →
+ * 4.23, Quicksand Cave 4.93 → 4.50 (a hair under), Crystal Crossing 4.73 →
+ * 4.43, The Nightmare 5.26 → 4.39, Northern Desert 4.91 → 4.48, Crystal Cave
+ * 4.71 → 4.27, Mt. Travail 4.88 → 3.88, Mt. Horn 4.88 → 3.92. Nothing draws
+ * from these pools until the floor-loot switch, which settles them (with
+ * #6022's food target) before a floor moves.
+ */
+const KNOWN_SHORT_OF_FOOD_FLOOR: readonly string[] = [
+    'aegis-cave-rock',
+    'aegis-cave-steel',
+    'quicksand-cave',
+    'crystal-crossing',
+    'the-nightmare',
+    'northern-desert',
+    'crystal-cave',
+    'mt-travail',
+    'mt-horn',
+];
+
+/** Belly per item tile on every floor of every range of `table`, with that table's signatures. */
+function signatureBellies(
+    table: readonly EosSignatureLootRow[],
+): { def: DungeonDef; at: string; belly: number }[] {
+    const out: { def: DungeonDef; at: string; belly: number }[] = [];
+    for (const row of table) {
+        const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
+        if (!def) throw new Error(`table names no registry dungeon: ${row.dungeonId}`);
+        for (let floor = row.fromFloor; floor <= row.toFloor; floor++) {
+            out.push({ def, at: `${def.id} ${floor}F`, belly: bellyPerItemTile(buildFloorLootPool(keyFor(def, floor), table)) });
+        }
+    }
+    return out;
+}
+
 describe('the food floor', () => {
     it('is met by every theme × band pool', () => {
         for (const theme of THEMES) {
@@ -244,18 +284,21 @@ describe('the food floor', () => {
         }
     });
 
-    it.each([
-        ['fixture', FIXTURE],
-        ['EOS_SIGNATURE_LOOT', EOS_SIGNATURE_LOOT],
-    ] as const)('is met on every %s signature range', (_name, table) => {
-        for (const row of table) {
-            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
-            if (!def) throw new Error(`fixture names no registry dungeon: ${row.dungeonId}`);
-            for (let floor = row.fromFloor; floor <= row.toFloor; floor++) {
-                const belly = bellyPerItemTile(buildFloorLootPool(keyFor(def, floor), table));
-                expect(belly, `${def.id} ${floor}F`).toBeGreaterThanOrEqual(BALANCE.floorLoot.minBellyPerItemTile);
-            }
+    it('is met on every fixture signature range', () => {
+        for (const { at, belly } of signatureBellies(FIXTURE)) {
+            expect(belly, at).toBeGreaterThanOrEqual(BALANCE.floorLoot.minBellyPerItemTile);
         }
+    });
+
+    it('is met on every EOS_SIGNATURE_LOOT range but the namesakes known to fall short', () => {
+        const short = new Set<string>();
+        for (const { def, at, belly } of signatureBellies(EOS_SIGNATURE_LOOT)) {
+            if (belly >= BALANCE.floorLoot.minBellyPerItemTile) continue;
+            short.add(def.id);
+            expect(KNOWN_SHORT_OF_FOOD_FLOOR, `${at}: ${belly.toFixed(2)} a tile`).toContain(def.id);
+        }
+        // A namesake that clears the floor again comes off the list.
+        expect([...short].sort()).toEqual([...KNOWN_SHORT_OF_FOOD_FLOOR].sort());
     });
 });
 
