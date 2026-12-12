@@ -1497,6 +1497,17 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * The bug report's diagnostics (#6342). `recentErrors` is how many of
+     * the client's latest errors `CrashReportService.recentErrors()` keeps,
+     * in memory only, and `recentErrorMessageChars` the most characters of
+     * each one's "name: message" it keeps. Not balance.
+     */
+    bugReport: {
+        recentErrors: 5,
+        recentErrorMessageChars: 300,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
@@ -2318,18 +2329,22 @@ export const BALANCE = {
     /**
      * A wild Pokémon's move draw (owner 2026-12-09, phase 2 of
      * docs/audit/wild-move-variance.md; `EnemyAI.eosMoveDraw`). Each move it
-     * can use weighs `enemyMoveAiWeight` and the regular attack weighs
-     * `enemyRegularAttackWeights[n]` for `n` usable moves, in ONE draw.
+     * can use weighs its own Explorers of Sky AI weight and the regular
+     * attack weighs `enemyRegularAttackWeights[n]` for `n` usable moves, in
+     * ONE draw.
      *
      * The regular attack's row is Explorers of Sky's own
      * `AI_REGULAR_ATTACK_WEIGHTS` = { 100, 20, 30, 40, 50 } (pret/pmd-sky
      * `src/dungeon_ai_parameters.c`). EoS gives each MOVE its own weight
-     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is ROM
-     * data this repository does not have, so every move gets one flat 20, the
-     * middle of the 10-30 the Rescue Team AI notes give (the owner's call:
-     * flat until the real weights are sourced, then a measured retune). At
-     * 20, a Pokémon with four moves draws each one 15% of the time and its
-     * regular attack 38%.
+     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is
+     * `PMD_MOVE_AI_WEIGHT` (`eosMoveAiWeight`, sourced 2026-12-12, §7 of
+     * that doc): 10, 15, 20, 25 or 30 for every Generation I-IV move.
+     * `enemyMoveAiWeight` is the weight of a move that table does not have,
+     * which is every move after Generation IV, since EoS has none of them.
+     * 20 is the middle of the table's range (and of the 10-30 the Rescue
+     * Team AI notes give), and the flat weight every move had before the
+     * table: a Pokémon with four such moves draws each 15% of the time and
+     * its regular attack 38%.
      */
     enemyMoveAiWeight: 20,
     enemyRegularAttackWeights: [100, 20, 30, 40, 50] as readonly number[],

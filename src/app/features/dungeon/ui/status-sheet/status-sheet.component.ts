@@ -174,8 +174,14 @@ export type StatusSheetPart = 'full' | 'stats';
                     @for (skill of skills; track skill.name) {
                     <!-- &ngsp;: a real space between name and sentence, or
                          the item's accessible name runs them together. -->
-                    <li class="row skill">
-                        <span class="row-name">{{ skill.name }}</span>&ngsp;<span class="row-effect">{{
+                    <!-- A skill switched off at the team desk (owner
+                         2026-12-10) says so in words, inside its own item,
+                         so its accessible name carries it; the dimming is
+                         a second signal, never the only one. -->
+                    <li class="row skill" [class.off]="!skill.on">
+                        <span class="row-name">{{ skill.name }}</span>&ngsp;@if (!skill.on) {<span class="skill-off">{{
+                            t('story.status.iq-skills.off')
+                        }}</span>&ngsp;}<span class="row-effect">{{
                             skill.effect
                         }}</span>
                     </li>
@@ -357,6 +363,13 @@ export type StatusSheetPart = 'full' | 'stats';
 
             .row.skill .row-effect {
                 font-size: max(var(--ui-text-floor, 0px), 0.92em);
+            }
+
+            /* The word is what says it is off; the color only repeats it.
+               No dimming: the effect line must stay readable (WCAG 1.4.3). */
+            .skill-off {
+                flex: none;
+                color: var(--pmd-warn);
             }
         `,
     ],

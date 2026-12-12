@@ -67,6 +67,7 @@ import {
     clampIq,
     rollGender,
     speciesGenders,
+    normalizeIqSkillsOff,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
@@ -1864,6 +1865,33 @@ export class SaveService {
         });
         const after = written.toJSON() as PmdRosterEntry;
         if (before.forme !== after.forme) this.rosterIdentity.publish({ before, after });
+        return true;
+    }
+
+    /**
+     * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
+     * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out, and
+     * the key is DELETED when nothing is left off, so a Pokémon with every
+     * skill on carries nothing, as one saved before v15 does. The list is
+     * kept through `normalizeIqSkillsOff`, so a name the IQ table does not
+     * have is never stored. Whether the skill is learned is not checked: a
+     * skill switched off stays off if the Pokémon loses and regains it.
+     * False when the member is not on the roster or the name is no IQ
+     * skill. The caller marks the save dirty for sync, as every roster
+     * write does.
+     */
+    async setIqSkillOn(id: string, skill: string, on: boolean): Promise<boolean> {
+        if (normalizeIqSkillsOff([skill]).length === 0) return false;
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        await doc.incrementalModify(current => {
+            const { iqSkillsOff: former, ...rest } = current;
+            const kept = normalizeIqSkillsOff(former).filter(name => name !== skill);
+            const off = on ? kept : normalizeIqSkillsOff([...kept, skill]);
+            return off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
+        });
         return true;
     }
 

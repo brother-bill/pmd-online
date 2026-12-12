@@ -1,4 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
+import { DungeonTurnStore } from '../../lib/turn-system';
+import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
+import { DungeonActionService } from '../../services/dungeon-action.service';
+import { DungeonHudOverlayComponent } from './dungeon-hud-overlay.component';
+import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import {
     HUD_FOCUS_GROUPS,
     hudFocusTarget,
@@ -120,5 +131,135 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(panelLevelUpIndex(line, [{ name: 'Bulbasaur', level: 5 }, { name: 'Bulbasaur', level: 6 }])).toBe(1);
         const other = logLine('dungeon.log.combat.took-damage', { name: entityRef('self', 'Bulbasaur'), level: 6 });
         expect(panelLevelUpIndex(other, [{ name: 'Bulbasaur', level: 6 }])).toBe(-1);
+    });
+});
+
+/**
+ * A move card out of PP in HUD focus mode (#6373 part 2, option A): the
+ * REAL overlay and move cards (the other pieces stubbed), the ground menu's
+ * `offerMoveRestore` caught. Pressing the dry card opens the restore page,
+ * and Back (the menu running `returnFocus`) puts the mode back on that
+ * card (WCAG 2.4.3), as a quick slot and a party row already do.
+ */
+describe('a dry move card and HUD focus (#6373 part 2)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+        document.body.innerHTML = '';
+    });
+
+    const SLOTS: MoveSlotSnapshot[] = [
+        { name: 'Ember', currentPp: 0, maxPp: 25 },
+        { name: 'Scratch', currentPp: 30, maxPp: 35 },
+        { name: 'Growl', currentPp: 0, maxPp: 40, sealed: true },
+        { name: 'Leer', currentPp: 0, maxPp: 30, lockedBy: 'taunt' },
+    ];
+
+    function setup({ opens = true } = {}) {
+        TestBed.overrideComponent(DungeonHudOverlayComponent, {
+            set: { imports: [DungeonMoveCardsComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        });
+        const submitAction = vi.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(),
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: DungeonActionService, useValue: { submitAction } },
+            ],
+        });
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+        store.syncEntities([
+            {
+                id: 'player', speciesName: 'Charmander', pokemonId: '0004', isPlayer: true, isAlly: false,
+                position: { x: 1, y: 1 }, moves: SLOTS.map(slot => slot.name), moveSlots: SLOTS,
+                statuses: [], heldItem: null, stats: createEntityStats('Charmander', 10),
+            } as never,
+        ]);
+        store.setPhase('player');
+        const fixture = TestBed.createComponent(DungeonHudOverlayComponent);
+        document.body.append(fixture.nativeElement);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const card = (slot: number) => host.querySelector<HTMLButtonElement>(`app-dungeon-move-cards [data-slot="${slot}"]`)!;
+        const calls: { moveName: string; returnFocus?: () => void }[] = [];
+        const menu = {
+            offerMoveRestore: (moveName: string, opts: { returnFocus?: () => void } = {}) => {
+                calls.push({ moveName, returnFocus: opts.returnFocus });
+                return opens;
+            },
+        };
+        const overlay = fixture.componentInstance;
+        (overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        const game = document.createElement('canvas');
+        game.tabIndex = 0;
+        document.body.append(game);
+        game.focus();
+        const press = (key: string, code: string) => {
+            const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+            document.dispatchEvent(e);
+            return e;
+        };
+        return { store, fixture, host, card, calls, overlay, game, press, submitAction };
+    }
+
+    it('F6 onto the dry card, press it: the page opens, and Back hands focus back to the card', () => {
+        const { store, card, calls, overlay, game, press, submitAction } = setup();
+        press('F6', 'F6');
+        expect(overlay.activeFocusGroup()).toBe('moves');
+        expect(document.activeElement).toBe(card(1));
+        // Enter, Space or A on a focused button is its click
+        card(1).click();
+        expect(calls.map(call => call.moveName)).toEqual(['Ember']);
+        expect(submitAction).not.toHaveBeenCalled();
+        expect(store.hudFocusActive()).toBe(false);
+        // The menu takes focus, then the player backs out
+        game.focus();
+        calls[0].returnFocus!();
+        expect(store.hudFocusActive()).toBe(true);
+        expect(overlay.activeFocusGroup()).toBe('moves');
+        expect(document.activeElement).toBe(card(1));
+        // …and the mode still hands the game back where it was before F6
+        overlay.leaveFocusMode(true);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('its slot key in the mode does the same; from the floor, the key or a click hands nothing back', () => {
+        const view = setup();
+        view.press('F6', 'F6');
+        expect(view.press('1', 'Digit1').defaultPrevented).toBe(true);
+        expect(view.calls).toHaveLength(1);
+        view.game.focus();
+        view.calls[0].returnFocus!();
+        expect(document.activeElement).toBe(view.card(1));
+        view.overlay.leaveFocusMode(true);
+
+        view.press('1', 'Digit1');
+        view.card(1).click();
+        expect(view.calls.slice(1)).toEqual([
+            { moveName: 'Ember', returnFocus: undefined },
+            { moveName: 'Ember', returnFocus: undefined },
+        ]);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('when no page opens (nothing in the bag restores PP), the mode stays on the card', () => {
+        const { store, card, calls, overlay } = setup({ opens: false });
+        overlay.stepFocusMode();
+        card(1).click();
+        expect(calls).toHaveLength(1);
+        expect(store.hudFocusActive()).toBe(true);
+        expect(overlay.activeFocusGroup()).toBe('moves');
+        expect(document.activeElement).toBe(card(1));
+    });
+
+    it('a sealed or locked card still refuses: no page, nothing cast', () => {
+        const { card, calls, press, submitAction } = setup();
+        press('3', 'Digit3');
+        press('4', 'Digit4');
+        card(3).click();
+        card(4).click();
+        expect(calls).toEqual([]);
+        expect(submitAction).not.toHaveBeenCalled();
     });
 });

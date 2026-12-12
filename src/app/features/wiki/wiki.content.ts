@@ -2553,6 +2553,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
+                'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
         ],
     },
@@ -2646,6 +2647,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/rank/rank-engine.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/services/rescue.service.ts',
+            'src/app/features/dungeon/lib/request-leave-offer.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -2663,6 +2665,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
+                'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
             { title: 'Rescues', paragraphs: [

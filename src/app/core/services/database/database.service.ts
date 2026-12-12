@@ -253,6 +253,19 @@ export interface PmdRosterEntry {
      */
     forme?: string;
     /**
+     * The IQ skills the player switched off for it (schema v15, owner
+     * 2026-12-10; Discord asked for Gap Prober and Item Catcher above all):
+     * still learned and still listed, no effect in a dungeon (or at the
+     * Kecleon counter, for Haggler) until switched back on. Absent = every
+     * skill on, never an empty list (`SaveService.setIqSkillOn` deletes the
+     * key when the last one comes back on). Read through
+     * `normalizeIqSkillsOff`, never raw.
+     *
+     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
+     * push strips it and a restore on another device has every skill on.
+     */
+    iqSkillsOff?: string[];
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out

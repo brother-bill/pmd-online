@@ -23,6 +23,9 @@ import {
     type TallyStorage,
 } from './foreign-reports';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, type ExpectedNetworkKind } from './expected-network';
+import { RecentErrorRing, type RecentClientError } from './recent-errors';
+
+export type { RecentClientError } from './recent-errors';
 
 /**
  * The `where` ngx-utils' `captureUnhandled` files under: what reached the
@@ -227,6 +230,13 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    summary either way. The save's own reports and real errors are not
  *    budgeted.
  *
+ *  - The last few errors are kept for the bug report's diagnostics
+ *    (`recentErrors`, #6342), in memory only: every one a call site
+ *    captured or the deduplicated paths took as the game's, whether or not
+ *    the SDK is on, and repeats the dedupe did not re-send. Not the drops
+ *    that are no fault (a foreign script, a cancelled cutscene, the
+ *    browser's media refusals).
+ *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
  * so `CrashReportingErrorHandler` reports through this same instance.
@@ -266,6 +276,18 @@ export class CrashReportService extends SharedCrashReportService {
     });
     /** The expected-network kinds this session has already sent its one event for. */
     private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
+    /** The latest errors, for the bug report (`recentErrors`). Per instance, never module state. */
+    private readonly recent = new RecentErrorRing({
+        capacity: BALANCE.bugReport.recentErrors,
+        messageChars: BALANCE.bugReport.recentErrorMessageChars,
+    });
+    /**
+     * Inside ngx-utils' deduplicated path (`reportRejection`,
+     * `captureUnhandled`)? That path records in `interceptDeduplicated`,
+     * which every call reaches, so the `captureException` it may end in
+     * records nothing a second time.
+     */
+    private deduplicating = false;
 
     constructor() {
         super();
@@ -286,6 +308,34 @@ export class CrashReportService extends SharedCrashReportService {
             fingerprint: [WORKER_FAILURE_REPORT.where, WORKER_FAILURE_REPORT.message, failure.event],
             level: 'warning',
         });
+    }
+
+    /**
+     * The newest `BALANCE.bugReport.recentErrors` errors, oldest first, for
+     * the bug report's diagnostics (#6342): when, where and the error's name
+     * and message, cut short. A copy, never persisted.
+     */
+    recentErrors(): readonly RecentClientError[] {
+        return this.recent.list();
+    }
+
+    override reportRejection(where: string): (error: unknown) => void {
+        const report = super.reportRejection(where);
+        return error => this.whileDeduplicating(() => report(error));
+    }
+
+    override captureUnhandled(error: unknown): void {
+        this.whileDeduplicating(() => super.captureUnhandled(error));
+    }
+
+    private whileDeduplicating(capture: () => void): void {
+        const outer = this.deduplicating;
+        this.deduplicating = true;
+        try {
+            capture();
+        } finally {
+            this.deduplicating = outer;
+        }
     }
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
@@ -421,6 +471,9 @@ export class CrashReportService extends SharedCrashReportService {
             console.info('[crash-report] media play() interrupted by a source change, not reported', { where }, error);
             return true;
         }
+        // Before the dedupe: a repeat the tracker does not re-send is still
+        // the latest error the player met.
+        this.recent.record(error, where);
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
         return this.absorbSaveFailure(error, where);
     }
@@ -434,6 +487,7 @@ export class CrashReportService extends SharedCrashReportService {
      * (`SaveDatabaseOpenError`) is reported by the open itself.
      */
     override captureException(error: unknown, context: CrashReportContext): void {
+        if (!this.deduplicating) this.recent.record(error, context.tags['where'] ?? 'direct');
         if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, context.tags['where'] ?? 'direct')) return;
         super.captureException(error, context);
     }
