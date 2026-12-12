@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
-import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';
+import { CAMPAIGN_ROUTE, storyActStates, storyLineRoutes } from '../../../../story/lib/campaigns/campaign-route';
+import { defineCampaign } from '../../../../story/lib/campaign';
+import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
+import { installBuiltInStoryCampaigns } from '../../../../story/lib/campaigns';
+import { clearStoryLines, MAIN_STORY_LINE_ID, registerStoryLine } from '../../../../story/lib/story-lines';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { requestCounts } from './detail/place-requests';
 import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
@@ -11,13 +15,17 @@ import { regionRow } from '../dungeon-select-dialog/gate-rows';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from '../../../../story/config/story-runs.config';
 import type { RouteActState } from '../../../../story/lib/campaigns/campaign-route';
 import {
+    actItemId,
     actRow,
+    defaultStoryLine,
     eventItems,
     eventKindsPresent,
     freeItems,
     regionStrip,
     regionVisit,
+    pickedCurrentAct,
     storyItems,
+    storyLineStrip,
     storyWaiting,
     type ActRow,
     type SetOutListContext,
@@ -50,8 +58,8 @@ function context(overrides: Partial<SetOutListContext> = {}, rows: Partial<GateR
     return {
         t,
         rows: rowContext,
-        route: CAMPAIGN_ROUTE,
-        actStates: routeActStates(CAMPAIGN_ROUTE, () => false),
+        lines: storyLineRoutes({ preview: false }),
+        actStates: storyActStates(CAMPAIGN_ROUTE, () => false),
         storyDungeons: new Set(),
         requestCounts: new Map(),
         noticesOnly: false,
@@ -74,11 +82,14 @@ describe('set out rows', () => {
         const places = items.filter(entry => entry.row.kind === 'dungeon');
         expect(places).toHaveLength(10);
         expect(places.filter(entry => entry.required)).toHaveLength(7);
-        expect(places.every(entry => entry.act === 1)).toBe(true);
+        expect(places.every(entry => entry.act === 1 && entry.campaignId === 'act1')).toBe(true);
+        // Keyed by line: the act's fold, and each place under it.
+        expect(acts.map(entry => entry.id)).toEqual(['act:main:1', 'act:main:2', 'act:main:3']);
+        expect(places[0].id).toBe(`act:main:1/${places[0].row.id}`);
         // Deep Dark Crater (the Growlithe quest's place, doc 05 §3) is one of
         // Act 1's three side trips, so its row reads "Side trip", never a word
         // that seems to grade the quest taken there (owner 2026-11-10).
-        const sideTrips = places.filter(entry => entry.required === false).map(entry => entry.id);
+        const sideTrips = places.filter(entry => entry.required === false).map(entry => entry.row.id);
         expect(sideTrips).toEqual(['lightning-field', 'deep-dark-crater', 'northwind-field']);
         // A locked act says why and folds nothing.
         const act2 = acts[1].row as ActRow;
@@ -239,10 +250,10 @@ describe('set out rows', () => {
 
     describe('a story run left for later (R74)', () => {
         /** Act 1 done, Act 2 under way: the night of the heist. */
-        const act2Now = new Map<number, RouteActState>([
-            [1, 'done'],
-            [2, 'current'],
-            [3, 'locked'],
+        const act2Now = new Map<string, RouteActState>([
+            ['act1', 'done'],
+            ['act2', 'current'],
+            ['act3', 'locked'],
         ]);
         const chase = { runId: RASCAL_CHASE_ID, campaignId: 'act2' };
 
@@ -255,23 +266,24 @@ describe('set out rows', () => {
             expect(row).toMatchObject({
                 id: `story-run:${RASCAL_CHASE_ID}`,
                 runId: RASCAL_CHASE_ID,
+                campaignId: 'act2',
                 act: 2,
                 label: 'The Back Lanes',
                 blurb: t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
                 floors: 3,
                 blocked: false,
             });
-            expect(first).toMatchObject({ beacon: true, act: 2, depth: 1 });
+            expect(first).toMatchObject({ id: `act:main:2/story-run:${RASCAL_CHASE_ID}`, beacon: true, act: 2, campaignId: 'act2', depth: 1 });
             expect(t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey)).toBe("Team Rascal's trail is still warm.");
             // Only once, and under no other act.
             expect(items.filter(entry => entry.row.kind === 'story-run')).toHaveLength(1);
         });
 
         it('a run of a later act is listed under that act, never under the current one', () => {
-            const states = new Map<number, RouteActState>([
-                [1, 'done'],
-                [2, 'done'],
-                [3, 'current'],
+            const states = new Map<string, RouteActState>([
+                ['act1', 'done'],
+                ['act2', 'done'],
+                ['act3', 'current'],
             ]);
             const items = storyItems(context({ actStates: states, storyRuns: [{ runId: SKYREACH_BELL_ID, campaignId: 'act3' }] }));
             const run = items.find(entry => entry.row.kind === 'story-run')!;
@@ -313,6 +325,124 @@ describe('set out rows', () => {
                 t('set_out.story_run.solo'),
             ]);
             expect(storyRunDetail(t, { ...row, blocked: true }, '').lines[0]).toBe(t('set_out.story_run.party'));
+        });
+    });
+    describe('the story lines (#6365 item 4)', () => {
+        /**
+         * A second line, registered for these tests only: the story registries
+         * are module singletons shared across spec files (app CLAUDE.md), so
+         * every test puts back exactly the built-in lines and campaigns.
+         */
+        // Names borrowed from real keys: the en pack's stand-in throws on a missing one.
+        const SIDE = { id: 'fixture-side', nameKey: 'story.campaign.square.name', order: 5 };
+        const SIDE_ACT_NAMES = ['story.campaign.act4.name', 'story.campaign.act4-epilogue.name'];
+        function registerSideLine(): void {
+            registerStoryLine(SIDE);
+            for (const act of [1, 2]) {
+                registerStoryCampaign(
+                    defineCampaign({
+                        id: `fixture-side-act${act}`,
+                        order: 200 + act,
+                        nameKey: SIDE_ACT_NAMES[act - 1],
+                        line: { id: SIDE.id, act },
+                        movements: [
+                            {
+                                id: `fixture-side-act${act}.m1`,
+                                title: 'Fixture',
+                                opens: { kind: 'beat', beat: 'act1.complete' },
+                                done: { kind: 'beat', beat: `fixture-side-act${act}.done` },
+                                // Tiny Woods is Act 1 of the main line too: one place, two lines.
+                                requiredDungeons: ['tiny-woods'],
+                                optionalDungeons: [],
+                                beats: [`fixture-side-act${act}.beat`],
+                            },
+                        ],
+                        beats: [{ id: `fixture-side-act${act}.beat`, home: { kind: 'hub' } }],
+                        ...(act === 2 ? { gate: { kind: 'beat' as const, beat: 'fixture-side-act1.complete' } } : {}),
+                    }),
+                );
+            }
+        }
+        afterEach(() => {
+            clearStoryLines();
+            clearStoryCampaigns();
+            installBuiltInStoryCampaigns();
+        });
+
+        /** Both lines: the main line's Act 1 done and Act 2 under way, the side line's Act 1 under way. */
+        function twoLines(overrides: Partial<SetOutListContext> = {}): SetOutListContext {
+            registerSideLine();
+            const lines = storyLineRoutes({ preview: false });
+            const acts = lines.flatMap(line => line.acts);
+            const played = new Set(['act1.complete']);
+            return context({ lines, actStates: storyActStates(acts, beat => played.has(beat)), ...overrides });
+        }
+
+        it('one line: the strip is that line alone, picked, with its act as "Act N of M"', () => {
+            const strip = storyLineStrip(context());
+            expect(strip).toEqual([
+                {
+                    id: MAIN_STORY_LINE_ID,
+                    name: t('story.line.main.name'),
+                    picked: true,
+                    progress: t('set_out.story.line_act', { n: 1, total: 3 }),
+                },
+            ]);
+            expect(pickedCurrentAct(context())?.campaignId).toBe('act1');
+            const done = context({ actStates: storyActStates(CAMPAIGN_ROUTE, () => true) });
+            expect(storyLineStrip(done)[0].progress).toBe(t('set_out.story.line_done', { total: 3 }));
+            expect(pickedCurrentAct(done)).toBeNull();
+        });
+
+        it('two lines: each listed in order, the first picked by default, the pick lists only its own acts', () => {
+            const ctx = twoLines();
+            expect(storyLineStrip(ctx).map(entry => [entry.id, entry.picked])).toEqual([
+                [MAIN_STORY_LINE_ID, true],
+                [SIDE.id, false],
+            ]);
+            const side = storyItems({ ...ctx, storyLine: SIDE.id });
+            expect(side.filter(entry => entry.row.kind === 'act').map(entry => entry.id)).toEqual([
+                `act:${SIDE.id}:1`,
+                `act:${SIDE.id}:2`,
+            ]);
+            expect(storyLineStrip({ ...ctx, storyLine: SIDE.id }).map(entry => entry.picked)).toEqual([false, true]);
+            // The rail names the picked line's act; an unknown pick falls back to the default.
+            expect(pickedCurrentAct({ ...ctx, storyLine: SIDE.id })?.campaignId).toBe('fixture-side-act1');
+            expect(storyItems({ ...ctx, storyLine: 'no-such-line' })[0].id).toBe('act:main:1');
+        });
+
+        it('the default is the line whose current act has a scene waiting, and Story is the default tab for any line', () => {
+            const quiet = twoLines();
+            expect(defaultStoryLine(quiet)?.line.id).toBe(MAIN_STORY_LINE_ID);
+            expect(storyWaiting(quiet)).toBe(false);
+            // A side-line scene waiting (and the main line's act done, so only the side line waits).
+            const states = new Map(quiet.actStates);
+            states.set('act1', 'done');
+            states.set('act2', 'locked');
+            const waiting = {
+                ...quiet,
+                actStates: states,
+                storyRuns: [],
+                storyDungeons: new Set(['tiny-woods']),
+            };
+            expect(defaultStoryLine(waiting)?.line.id).toBe(SIDE.id);
+            expect(storyItems(waiting)[0].id).toBe(`act:${SIDE.id}:1`);
+            expect(storyWaiting(waiting)).toBe(true);
+        });
+
+        it('ids are unique across lines: folds, places and their fold state are per line', () => {
+            const ctx = twoLines({ rows: { ...context().rows, isExpanded: () => true } });
+            const all = ctx.lines.flatMap(line => storyItems({ ...ctx, storyLine: line.line.id }));
+            const ids = all.map(entry => entry.id);
+            expect(new Set(ids).size).toBe(ids.length);
+            // Tiny Woods is listed under both lines' Act 1, as two items.
+            expect(ids).toContain('act:main:1/tiny-woods');
+            expect(ids).toContain(`act:${SIDE.id}:1/tiny-woods`);
+            expect(actItemId({ lineId: SIDE.id, act: 1 })).toBe(`act:${SIDE.id}:1`);
+            // Folding one line's Act 1 leaves the other's open.
+            const folded = { ...ctx, rows: { ...ctx.rows, isExpanded: (id: string, open: boolean) => (id === 'act:main:1' ? false : open) } };
+            expect((storyItems(folded)[0].row as ActRow).expanded).toBe(false);
+            expect((storyItems({ ...folded, storyLine: SIDE.id })[0].row as ActRow).expanded).toBe(true);
         });
     });
 });

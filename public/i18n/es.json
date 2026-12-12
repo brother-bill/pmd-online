@@ -19457,7 +19457,10 @@
                 "done": "Hecho",
                 "locked": "Bloqueado",
                 "soon": "Próximamente"
-            }
+            },
+            "lines_label": "Historias",
+            "line_act": "Acto {{n}} de {{total}}",
+            "line_done": "Los {{total}} actos, hechos"
         },
         "title": "Salir a explorar",
         "under_level": {

@@ -19457,7 +19457,10 @@
                 "done": "完了",
                 "locked": "未開放",
                 "soon": "近日公開"
-            }
+            },
+            "lines_label": "ストーリー",
+            "line_act": "全{{total}}章中 第{{n}}章",
+            "line_done": "全{{total}}章 完了"
         },
         "title": "たんけんに でかける",
         "under_level": {
