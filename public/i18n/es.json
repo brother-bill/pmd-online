@@ -1045,6 +1045,19 @@
             "parked": {
                 "resume": {
                     "1": "Ya tienes una expedición esperando en {{dungeon}}. Vuelves a ella."
+                },
+                "unfinished": {
+                    "title": "Expedición sin terminar",
+                    "body": "Tu equipo sigue en el S{{floor}} de {{dungeon}}, con la bolsa que llevó (objetos: {{count}}). ¿Volver allí primero?",
+                    "note": "Si sales hacia {{target}}, esa expedición se queda en el tablón de expediciones con su bolsa.",
+                    "resume": "Reanudar {{dungeon}}",
+                    "proceed": "Salir hacia {{target}}"
+                },
+                "retired": {
+                    "unknown": "Tu expedición en {{dungeon}} no puede continuar en esta versión del juego.",
+                    "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
+                    "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
+                    "money": "Los {{money}} Poké que encontró están en tu cartera."
                 }
             }
         },
@@ -7683,19 +7696,45 @@
             "link": {
                 "open": "Enlazar movimientos ▸",
                 "title": "Enlazar movimientos",
-                "hint": "Los movimientos enlazados se ejecutan todos en el mismo turno, cada uno gastando sus propios PP, y todos son un poco menos precisos.",
+                "hint": "Elige un movimiento y luego el movimiento con el que enlazarlo. Si están separados, el segundo se coloca justo debajo del primero. Los movimientos enlazados se ejecutan en el mismo turno, de arriba abajo, cada uno gastando sus propios PP, y todos son un poco menos precisos.",
                 "linked": "Enlazado",
-                "unlinked": "Sin enlazar",
                 "too-long": "Una cadena puede tener como máximo {{max}} movimientos.",
                 "cost": "Cada nuevo enlace gasta un {{item}}. Tienes {{count}}. Romper un enlace es gratis.",
                 "needs-box": "Necesita un {{item}}",
                 "no-box": "No hay ningún {{item}} en la bolsa para enlazar.",
                 "aria": {
-                    "chain": "Enlazar {{first}} con {{second}}",
-                    "needs-box": "Enlazar {{first}} con {{second}}, necesita un {{item}}",
                     "break": "Romper el enlace entre {{first}} y {{second}}",
                     "in-chain": "forma parte de una cadena enlazada",
-                    "sealed": "sellado"
+                    "sealed": "sellado",
+                    "pick": "Enlazar {{move}} con otro movimiento",
+                    "pick-needs-box": "Enlazar {{move}} con otro movimiento, necesita un {{item}}",
+                    "full": "{{move}}, su cadena está llena con {{max}} movimientos"
+                },
+                "pick": "Enlazar…",
+                "full": "Cadena llena",
+                "same-chain": "{{first}} y {{second}} ya están en la misma cadena.",
+                "done": "{{first}} queda enlazado con {{second}}.",
+                "done-moved": "{{second}} pasa a la casilla {{slot}}, bajo {{first}}, y quedan enlazados.",
+                "info-break": "Elige para romper el enlace entre {{first}} y {{second}}. Romper un enlace es gratis.",
+                "partner": {
+                    "title": "Enlazar {{move}} con…",
+                    "picked": "Elegido",
+                    "in-chain": "Misma cadena",
+                    "next": "Enlazar",
+                    "to-slot": "A la casilla {{slot}}",
+                    "too-long": "Demasiado larga",
+                    "info-next": "{{first}} y {{second}} se enlazan: primero {{first}}, luego {{second}}.",
+                    "info-move": "{{second}} pasa a la casilla {{slot}}, justo debajo de {{first}}, y los dos se enlazan. Los movimientos de en medio se desplazan un puesto.",
+                    "info-chain": "{{second}} va enlazado bajo {{head}}, así que toda la cadena desde {{head}} se coloca debajo de {{first}} y se enlaza.",
+                    "info-picked": "Este es el movimiento que vas a enlazar. Elígelo otra vez para volver.",
+                    "aria": {
+                        "picked": "{{move}}, el movimiento que vas a enlazar. Elígelo otra vez para volver",
+                        "in-chain": "{{move}}, ya está en esta cadena",
+                        "too-long": "{{move}}, la cadena pasaría de {{max}} movimientos",
+                        "next": "Enlazar {{first}} con {{second}}",
+                        "move": "Enlazar {{first}} con {{second}}, {{second}} pasa a la casilla {{slot}}",
+                        "needs-box": "Enlazar {{first}} con {{second}}, necesita un {{item}}"
+                    }
                 }
             },
             "reorder": {
@@ -18003,7 +18042,8 @@
                 "link-no-box": "Necesitas {{item}} para enlazar movimientos.",
                 "disabled": "¡{{move}} de {{name}} está anulado!",
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
-                "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!"
+                "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
+                "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él."
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
@@ -18064,7 +18104,8 @@
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
-                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
