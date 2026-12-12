@@ -88,6 +88,26 @@ export function isIndexedDbError(error: unknown): boolean {
     return anyError(error, e => typeof e['name'] === 'string' && INDEXED_DB_ERROR_NAMES.includes(e['name']));
 }
 
+/** Dexie 4's message for an `AbortError` built with nothing to wrap (`defaultTexts.Abort`). */
+const DEXIE_BARE_ABORT_MESSAGE = 'Transaction aborted';
+
+/**
+ * Whether `error` is, or wraps, Dexie's `AbortError` with no inner error:
+ * `new exceptions.Abort()` from `Transaction.abort`, or the `onabort` of a
+ * transaction whose `idbtrans.error` was null. The browser aborts a
+ * transaction that way when it takes the connection away (unload, freeze, a
+ * `versionchange`), not when a request fails: that one carries the request's
+ * error as `inner`. Sentry's "AbortError: Transaction aborted",
+ * `where=unhandled` (447 events), was this (`CrashReportService`, which
+ * holds it back to see whether the save closed under it).
+ */
+export function isBareTransactionAbort(error: unknown): boolean {
+    return anyError(
+        error,
+        e => e['name'] === 'AbortError' && e['message'] === DEXIE_BARE_ABORT_MESSAGE && 'inner' in e && e['inner'] === null,
+    );
+}
+
 /** The one report a save deleted while opening sends: a degradation, not an error. */
 export const SAVE_DELETED_REPORT = { where: 'save/deleted', message: 'Save database deleted while opening' } as const;
 

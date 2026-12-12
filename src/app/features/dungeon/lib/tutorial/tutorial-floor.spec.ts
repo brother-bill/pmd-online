@@ -19,6 +19,7 @@ import { TileInteractionHandler } from '../turn-system/tile-interaction-handler'
 import { TUTORIAL_FLOOR } from '../../../story/config/tutorial.config';
 import { allySpawnTiles, planTutorialFloor, tutorialFloorProperties } from './tutorial-floor';
 import type { TutorialFloorPlan } from './tutorial-floor';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 const recipe = {
     items: ['apple', 'oran-berry', 'reviver-seed'],
@@ -131,7 +132,7 @@ describe('tutorial floor post-pass', () => {
             // PIGO flags one item even at density zero; clear it before authoring loot.
             const state = new DungeonStateManager();
             expect(rng).not.toHaveBeenCalled();
-            state.processGenerationResult(tiles);
+            state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
             state.clearFloorItems();
             expect(state.getItemLocations()).toEqual([]);
             for (const { pos, itemId } of plan.items) state.setItemAt(pos.x, pos.y, itemId);
@@ -289,7 +290,7 @@ describe('tutorial floor post-pass', () => {
                 // The scene's order (applyTutorialFloor): generated state, no
                 // generated loot, then the recipe.
                 const state = new DungeonStateManager();
-                state.processGenerationResult(tiles);
+                state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
                 state.clearFloorItems();
                 for (const { pos, itemId } of plan.items) state.setItemAt(pos.x, pos.y, itemId);
                 const bag: string[] = [];

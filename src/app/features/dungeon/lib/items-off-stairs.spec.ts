@@ -17,6 +17,7 @@ import { AppEvents } from '../../../shared/events/event-types';
 import { dungeonLevel, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { floorSeedFrom, resetGameplayRng } from '../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../shared/types/grid';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Items never land on the stairs (#5850, player report 2026-12-06): an item
@@ -56,7 +57,7 @@ describe('the floor state builds no item on the stairs', () => {
     it('drops an item flag that shares the stairs tile, and keeps the stairs', () => {
         const stairs = { x: 2, y: 2 };
         const state = new DungeonStateManager();
-        state.processGenerationResult(roomTiles(stairs, [stairs, { x: 4, y: 4 }]));
+        state.processGenerationResult(roomTiles(stairs, [stairs, { x: 4, y: 4 }]), NEUTRAL_LOOT_KEY);
         expect(state.getTileStateAt(stairs.x, stairs.y)?.hasItem).toBeUndefined();
         expect(state.getTileStateAt(stairs.x, stairs.y)?.hasStairs?.direction).toBe('down');
         expect(state.getTileStateAt(4, 4)?.hasItem?.pickedUp).toBe(false);
@@ -120,7 +121,7 @@ describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatt
 
     it('a drop by a leader standing ON the stairs goes next door', () => {
         const state = new DungeonStateManager();
-        state.processGenerationResult(roomTiles(LEADER));
+        state.processGenerationResult(roomTiles(LEADER), NEUTRAL_LOOT_KEY);
         const { landed, ok } = dropFrom(state);
         expect(ok).toBe(true);
         expect(landed).toHaveLength(1);
@@ -136,7 +137,7 @@ describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatt
         // there.
         const stairs = { x: LEADER.x, y: LEADER.y - 1 };
         const state = new DungeonStateManager();
-        state.processGenerationResult(roomTiles(stairs, [LEADER]));
+        state.processGenerationResult(roomTiles(stairs, [LEADER]), NEUTRAL_LOOT_KEY);
         const { landed } = dropFrom(state);
         expect(landed).toHaveLength(1);
         expect(landed[0]).not.toEqual(stairs);
@@ -147,7 +148,7 @@ describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatt
     it('a hidden staircase nobody has seen is skipped too', () => {
         const stairs = { x: LEADER.x, y: LEADER.y - 1 };
         const state = new DungeonStateManager();
-        state.processGenerationResult(roomTiles(stairs, [LEADER]), stairs);
+        state.processGenerationResult(roomTiles(stairs, [LEADER]), NEUTRAL_LOOT_KEY, stairs);
         expect(state.getTileStateAt(stairs.x, stairs.y)?.hasStairs?.hidden).toBe(true);
         const { landed } = dropFrom(state);
         expect(landed[0]).not.toEqual(stairs);

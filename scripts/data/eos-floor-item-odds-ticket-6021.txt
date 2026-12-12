@@ -1,0 +1,605 @@
+Body
+sorbon + bloodpoison1999 https://discord.com/channels/1093804400914481183/1579903607615004794: loot is the same everywhere; beginner dungeons drop Golden Seeds, treeless alpine dungeons drop apples. Proposal: tag dungeons (forest=apples, plains=seeds, mountain=rocks), group by level, special dungeons drop Joy/Golden Seeds by level. Source: Discord pull 2026-12-08 18:58 UTC. Player request: build only after the owner decision (add a "## Owner decision" section).
+
+## Owner decision
+2026-12-09, Bilal Taha, answering: Player request: approve, change or drop
+Owner 2026-12-09: approved, but phase 1 first: VERIFY WHERE THE LOOT POOLS COME FROM before any loot code changes. Report only, in apps/pmd-online/docs/audit/loot-pool-sources.md: (1) which source has the original per-dungeon item tables (EoS ROM data via the PMDODump/pmdsky-debug checkouts the asset pipeline already pins, Super/Gates data, wiki tables) and how trustworthy/complete each is, with exact paths/commits; (2) how our floor items are chosen today (file, function, weights) and whether every dungeon shares one pool; (3) a mapping proposal from EoS dungeons to PMD Online's dungeon order by theme + level band, flagging where the order differs; (4) Golden/Joy Seed and food rates per band. Then raise an owner gate with the findings and a recommendation. Coordinate with #6022 (food supply), which reads the same code. CHECKS: none beyond the doc.
+
+2026-12-09, Bilal Taha, answering: Per-dungeon loot: approve option A (6 themes from tags × 4 level bands), with Golden Seeds only from DL 41 up and Joy Seeds from DL 15?
+Owner 2026-12-09: option A (our own theme x level-band tables: 6 themes from themeTags x 4 bands, Golden Seeds from DL 41 up, Joy Seeds from DL 15 up) with a sprinkle of faithful EoS touches where a dungeon shares an EoS name (signature items of that dungeon). The operator is extracting the real EoS floor item lists from the owner's own ROM with SkyTemple locally; facts only (item names, weights, floor ranges) will be handed to you as a summary, never the ROM or a dump in the repo. Do not start phase 2 code until that summary is attached to this ticket; then plan the GENERATOR_VERSION bump, purity literals, treasure-rates/wiki odds and rescue-code refusal as in your §5.
+
+
+## EoS ROM extraction (operator, 2026-12-09). Phase 2 may start once planned. Notes: Golden Seed appears on NO EoS floor-item list (0 of 1,696 floors; it comes from other sources), Joy Seed on 327 floors. Apple family averages 6.3% of floor item tiles (median 5.3%), Reviver Seed 0.85%; Poké is 20-35% of tiles. Ours today: apple family ~4.8% of tiles, Reviver ~0.48%, Poké 22%. Full per-dungeon list below; shop / Monster House / buried lists are in the operator's dump if needed.
+
+# EoS floor item odds (from the owner's NA Explorers of Sky ROM, BALANCE/mappa_s.bin via skytemple-files 1.8.5, 2026-12-09)
+Facts only. Odds are % of a floor item tile (category share x item share; Poké included as an item). Consecutive floors with identical lists are merged. Key items always listed when present; others >= 2%.
+
+- **Beach Cave** (4F)
+  - F1-1:  | key: Oran Berry 100.0
+  - F2-4: Blast Seed 50.0; Sleep Seed 50.0 | key: none
+- **Drenched Bluff** (5F)
+  - F1-1: Blast Seed 3.59; Geo Pebble 14.02; Heal Seed 3.6; Pecha Berry 10.79; Poké 32.71; Sleep Seed 3.59; Stun Seed 3.6; Warp Seed 2.52 | key: Apple 4.49; Max Elixir 5.39; Oran Berry 7.19
+  - F2-2: Blast Seed 3.59; Geo Pebble 14.02; Heal Seed 3.6; Pecha Berry 10.79; Poké 32.71; Sleep Seed 3.59; Stun Seed 3.6; Warp Seed 2.52 | key: Apple 4.49; Big Apple guaranteed; Max Elixir 5.39; Oran Berry 7.19
+  - F3-3: Blast Seed 4.13; Geo Pebble 14.02; Heal Seed 4.12; Pecha Berry 12.37; Poké 32.71; Sleep Seed 4.12; Stun Seed 4.12; Warp Seed 2.88 | key: Apple 4.49; Max Elixir guaranteed; Oran Berry 8.25
+  - F4-4: Blast Seed 3.76; Geo Pebble 14.02; Heal Seed 3.76; Pecha Berry 11.26; Poké 32.71; Sleep Seed 3.76; Stun Seed 3.76; Warp Seed 2.63 | key: Apple 4.49; Max Elixir 5.63; Oran Berry 7.51
+  - F5-5: Blast Seed 3.65; Geo Pebble 14.02; Heal Seed 3.66; Pecha Berry 10.97; Poké 32.71; Sleep Seed 3.66; Stun Seed 3.66; Warp Seed 2.56 | key: Apple 4.49; Max Elixir 5.48; Oran Berry 7.31
+- **Mt. Bristle** (9F)
+  - F1-3: Blast Seed 2.8; Cheri Berry 2.8; Geo Pebble 13.79; Heal Seed 2.24; Pecha Berry 2.8; Poké 20.69; Sleep Seed 2.8; Stick 6.9 | key: Apple 6.9; Max Elixir 2.52; Oran Berry 8.41; Reviver Seed 1.68
+  - F4-4: Blast Seed 2.5; Blue Gummi 3.45; Cheri Berry 2.5; Geo Pebble 13.79; Grass Gummi 3.45; Heal Seed 2.0; Orange Gummi 3.45; Pecha Berry 2.5 | key: Big Apple guaranteed; Max Elixir 2.25; Oran Berry 7.5; Reviver Seed 1.5
+  - F5-9: Blast Seed 2.5; Cheri Berry 2.5; Geo Pebble 13.79; Heal Seed 2.0; Pecha Berry 2.5; Poké 20.69; Rawst Berry 3.75; Sleep Seed 2.5 | key: Apple 6.9; Max Elixir 2.25; Oran Berry 7.5; Reviver Seed 1.5
+- **Waterfall Cave** (7F)
+  - F1-7: Geo Pebble 17.48; Poké 34.97 | key: Apple 4.66; Max Elixir 1.69; Oran Berry 4.5; Reviver Seed 1.12
+- **Apple Woods** (11F)
+  - F1-11: Poké 29.81; Stick 9.93 | key: Apple 6.18; Big Apple 4.64; Max Elixir 1.66; Oran Berry 3.68; Reviver Seed 1.1
+- **Craggy Coast** (8F)
+  - F1-8: Blue Gummi 2.63; Geo Pebble 21.05; Poké 31.58 | key: Apple 10.53; Max Elixir 1.47; Oran Berry 3.26; Reviver Seed 0.81
+- **Side Path** (4F)
+  - F1-4: Blast Seed 2.62; Cheri Berry 2.63; Geo Pebble 10.26; Pecha Berry 2.63; Poké 25.64; Rawst Berry 5.25; X-Eye Seed 3.15 | key: Apple 19.23; Max Elixir 2.63; Oran Berry 13.13
+- **Mt. Horn** (13F)
+  - F1-3: Geo Pebble 14.28; Iron Thorn 14.29; Pecha Berry 2.1; Poké 32.15 | key: Apple 3.97; Max Elixir 1.26; Oran Berry 2.1; Reviver Seed 0.7
+  - F4-5: Geo Pebble 11.54; Iron Thorn 11.54; Pecha Berry 2.26; Poké 34.61 | key: Apple 4.27; Max Elixir 1.36; Oran Berry 2.26; Reviver Seed 0.75
+  - F6-13: Geo Pebble 8.7; Iron Thorn 13.04; Poké 39.13 | key: Apple 1.61; Max Elixir 1.15; Oran Berry 1.92; Reviver Seed 0.64
+- **Rock Path** (4F)
+  - F1-4: Blast Seed 2.62; Cheri Berry 2.63; Geo Pebble 10.26; Pecha Berry 2.63; Poké 25.64; Rawst Berry 5.25; X-Eye Seed 3.15 | key: Apple 19.23; Max Elixir 2.63; Oran Berry 13.13
+- **Foggy Forest** (10F)
+  - F1-10: Blast Seed 2.02; Heal Seed 2.02; Pecha Berry 2.02; Poké 35.46; Sleep Seed 2.02; Stick 10.64; Stun Seed 2.03 | key: Apple 4.54; Max Elixir 1.82; Oran Berry 4.05; Reviver Seed 1.01
+- **Forest Path** (4F)
+  - F1-4: Blast Seed 5.41; Cheri Berry 2.7; Pecha Berry 2.71; Poké 28.57; Rawst Berry 5.41; X-Eye Seed 3.25 | key: Apple 21.43; Max Elixir 2.71; Oran Berry 13.53
+- **Steam Cave** (8F)
+  - F1-8: Iron Thorn 8.55; Pecha Berry 2.48; Poké 34.19 | key: Apple 4.11; Max Elixir 1.49; Oran Berry 5.79; Reviver Seed 0.83
+- **Upper Steam Cave** (7F)
+  - F1-7: Iron Thorn 8.55; Pecha Berry 2.48; Poké 34.19 | key: Apple 4.11; Max Elixir 1.49; Oran Berry 5.79; Reviver Seed 0.83
+- **Amp Plains** (10F)
+  - F1-10: Iron Thorn 8.55; Pecha Berry 2.3; Poké 34.19 | key: Apple 4.11; Max Elixir 1.38; Oran Berry 5.38; Reviver Seed 0.77
+- **Far Amp Plains** (9F)
+  - F1-9: Iron Thorn 8.55; Pecha Berry 2.3; Poké 34.19 | key: Apple 4.11; Max Elixir 1.38; Oran Berry 5.38; Reviver Seed 0.77
+- **Northern Desert** (14F)
+  - F1-14: Grimy Food 10.1; Iron Thorn 8.33; Poké 66.67; Silver Spike 2.78 | key: none
+- **Quicksand Cave** (10F)
+  - F1-10: Grimy Food 10.1; Iron Thorn 8.33; Poké 66.67; Silver Spike 2.78 | key: none
+- **Quicksand Pit** (10F)
+  - F1-10: Grimy Food 10.1; Iron Thorn 8.33; Poké 66.67; Silver Spike 2.78 | key: none
+- **Crystal Cave** (10F)
+  - F1-10: Geo Pebble 7.57; Iron Thorn 5.68; Pecha Berry 2.2; Poké 26.51 | key: Apple 5.33; Max Elixir 1.32; Oran Berry 2.94; Reviver Seed 0.73
+- **Crystal Crossing** (13F)
+  - F1-13: Iron Thorn 6.41; Pecha Berry 2.15; Poké 34.19; Silver Spike 2.14 | key: Apple 4.11; Max Elixir 1.29; Oran Berry 5.02; Reviver Seed 0.72
+- **Chasm Cave** (7F)
+  - F1-7: Gravelerock 8.93; Pecha Berry 2.04; Poké 22.32 | key: Apple 13.21; Max Elixir 1.23; Oran Berry 4.76; Reviver Seed 0.68
+- **Dark Hill** (14F)
+  - F1-14: Gravelerock 8.93; Pecha Berry 2.1; Poké 22.32 | key: Apple 13.21; Max Elixir 1.26; Oran Berry 4.91; Reviver Seed 0.7
+- **Sealed Ruin** (8F)
+  - F1-8: Gravelerock 8.93; Pecha Berry 2.2; Poké 22.32 | key: Apple 13.39; Max Elixir 1.32; Oran Berry 5.14; Reviver Seed 0.73
+- **Deep Sealed Ruin** (6F)
+  - F1-6: Gravelerock 8.93; Pecha Berry 2.2; Poké 22.32 | key: Apple 13.39; Max Elixir 1.32; Oran Berry 5.14; Reviver Seed 0.73
+- **Dusk Forest** (7F)
+  - F1-7: Iron Thorn 7.87; Poké 31.5 | key: Apple 11.81; Max Elixir 1.17; Oran Berry 4.53; Reviver Seed 0.65
+- **Deep Dusk Forest** (11F)
+  - F1-11: Iron Thorn 3.94; Poké 31.5; Stick 3.94 | key: Apple 11.81; Max Elixir 1.17; Oran Berry 4.53; Reviver Seed 0.65
+- **Treeshroud Forest** (19F)
+  - F1-19: Iron Thorn 7.87; Pecha Berry 2.17; Poké 31.5 | key: Apple 3.78; Max Elixir 1.3; Oran Berry 5.07; Reviver Seed 0.72
+- **Brine Cave** (9F)
+  - F1-9: Geo Pebble 8.2; Pecha Berry 2.16; Poké 28.69 | key: Apple 3.9; Max Elixir 1.3; Oran Berry 2.89; Reviver Seed 0.72
+- **Lower Brine Cave** (5F)
+  - F1-5: Geo Pebble 8.2; Pecha Berry 2.16; Poké 28.69 | key: Apple 3.9; Max Elixir 1.3; Oran Berry 2.89; Reviver Seed 0.72
+- **Hidden Land** (15F)
+  - F1-8: Gravelerock 6.45; Iron Thorn 9.68; Poké 19.35 | key: Apple 2.65; Big Apple 2.65; Max Elixir 1.3; Oran Berry 2.17; Reviver Seed 0.72
+  - F9-15: Gravelerock 6.9; Iron Thorn 10.34; Poké 20.69 | key: Apple 2.84; Big Apple 2.84; Max Elixir 0.93; Oran Berry 1.54; Reviver Seed 0.51
+- **Hidden Highland** (8F)
+  - F1-8: Gravelerock 6.9; Iron Thorn 10.34; Poké 20.69 | key: Apple 2.84; Big Apple 2.84; Max Elixir 0.93; Oran Berry 1.54; Reviver Seed 0.51
+- **Temporal Tower** (13F)
+  - F1-8: Gravelerock 6.45; Iron Thorn 9.68; Poké 19.35 | key: Apple 2.65; Big Apple 2.65; Max Elixir 1.32; Oran Berry 2.2; Reviver Seed 0.73
+  - F9-13: Gravelerock 6.9; Iron Thorn 10.34; Poké 20.69 | key: Apple 2.84; Big Apple 2.84; Max Elixir 0.94; Oran Berry 1.57; Reviver Seed 0.52
+- **Temporal Spire** (10F)
+  - F1-10: Gravelerock 6.9; Iron Thorn 10.34; Poké 20.69 | key: Apple 2.84; Big Apple 2.84; Max Elixir 0.94; Oran Berry 1.57; Reviver Seed 0.52
+- **Mystifying Forest** (13F)
+  - F1-13: Gravelerock 8.54; Iron Thorn 2.57; Poké 29.91; Stick 4.28 | key: Apple 1.57; Max Elixir 1.19; Oran Berry 3.96; Reviver Seed 0.66
+- **Blizzard Island** (19F)
+  - F1-19: Gravelerock 3.41; Poké 35.08; Stun Seed 2.33; Escape Orb 3.38 | key: Max Elixir 3.49; Oran Berry 6.99
+- **Crevice Cave** (10F)
+  - F1-10: Gravelerock 16.78; Pecha Berry 2.29; Poké 26.85; Escape Orb 2.58 | key: Apple 4.94; Max Elixir 1.15; Oran Berry 5.49
+- **Lower Crevice Cave** (4F)
+  - F1-4: Gravelerock 16.78; Pecha Berry 2.29; Poké 26.85; Escape Orb 2.58 | key: Apple 4.94; Max Elixir 1.15; Oran Berry 5.49
+- **Surrounded Sea** (19F)
+  - F1-19: Gravelerock 11.45; Iron Thorn 6.87; Poké 30.53; Silver Spike 4.58; Escape Orb 2.94 | key: Apple 0.6; Big Apple 0.61; Max Elixir 0.85; Oran Berry 1.41; Reviver Seed 0.47
+- **Miracle Sea** (18F)
+  - F1-18: Gravelerock 11.2; Iron Thorn 3.36; Poké 29.85; Silver Spike 2.24; Stick 5.59; Escape Orb 2.87 | key: Apple 1.37; Max Elixir 0.8; Oran Berry 1.34; Reviver Seed 0.45
+- **Deep Miracle Sea** (4F)
+  - F1-4: Gravelerock 11.2; Iron Thorn 3.36; Poké 29.85; Silver Spike 2.24; Stick 5.59; Escape Orb 2.87 | key: Apple 1.37; Max Elixir 0.8; Oran Berry 1.34; Reviver Seed 0.45
+- **Ice Aegis Cave** (3F)
+  - F1-3: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Regice Chamber** (1F)
+  - F1-1: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Rock Aegis Cave** (3F)
+  - F1-3: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Regirock Chamber** (1F)
+  - F1-1: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Steel Aegis Cave** (4F)
+  - F1-4: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Registeel Chamber** (1F)
+  - F1-1: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Aegis Cave Pit** (5F)
+  - F1-5: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Regigigas Chamber** (1F)
+  - F1-1: Blinker Seed 3.45; Cheri Berry 3.45; Doom Seed 5.53; Gravelerock 12.99; Key 2.6; Pecha Berry 6.91; Sleep Seed 5.53; Warp Seed 6.91 | key: Apple 4.78; Max Elixir 3.45; Oran Berry 20.72; Reviver Seed 3.45
+- **Mt. Travail** (18F)
+  - F1-18: Blinker Seed 2.47; Doom Seed 2.48; Geo Pebble 17.65; Pecha Berry 3.09; Poké 47.06; Sleep Seed 2.47; Warp Seed 4.64; X-Eye Seed 2.48 | key: Max Elixir 4.64; Oran Berry 9.29
+- **The Nightmare** (16F)
+  - F1-16: Blinker Seed 2.05; Gravelerock 3.85; Poké 39.61; Quick Seed 3.84; Sleep Seed 2.05; Warp Seed 3.84; X-Eye Seed 2.05; Escape Orb 3.93 | key: Max Elixir 3.84; Oran Berry 7.68
+- **Spacial Rift** (15F)
+  - F1-15: Gravelerock 2.82; Iron Thorn 2.17; Poké 25.36; Quick Seed 2.42; Stick 3.62; Warp Seed 2.42 | key: Apple 5.33; Max Elixir 2.42; Oran Berry 2.42; Reviver Seed 0.8
+- **Deep Spacial Rift** (9F)
+  - F1-9: Gravelerock 2.82; Iron Thorn 2.17; Poké 25.36; Quick Seed 2.42; Stick 3.62; Warp Seed 2.42 | key: Apple 5.33; Max Elixir 2.42; Oran Berry 2.42; Reviver Seed 0.8
+- **Dark Crater** (15F)
+  - F1-15: Gravelerock 2.75; Iron Thorn 3.19; Poké 28.37; Quick Seed 2.49; Silver Spike 2.13; Stick 5.32; Warp Seed 2.49; Escape Orb 2.81 | key: Apple 5.22; Max Elixir 2.49; Oran Berry 4.99; Reviver Seed 0.83
+- **Deep Dark Crater** (14F)
+  - F1-14: Gravelerock 2.75; Iron Thorn 3.19; Poké 28.37; Quick Seed 2.49; Silver Spike 2.13; Stick 5.32; Warp Seed 2.49; Escape Orb 2.81 | key: Apple 5.22; Max Elixir 2.49; Oran Berry 4.99; Reviver Seed 0.83
+- **Concealed Ruins** (29F)
+  - F1-27: Gravelerock 11.2; Iron Thorn 3.36; Poké 29.85; Silver Spike 2.24; Stick 5.59; Escape Orb 2.87 | key: Apple 3.73; Max Elixir 0.76; Oran Berry 1.26; Reviver Seed 0.42
+  - F28-29: Poké 97.56 | key: none
+- **Marine Resort** (18F)
+  - F1-18: Poké 34.65; Quick Seed 2.75; Warp Seed 2.75 | key: Apple 6.4; Max Elixir 2.75; Oran Berry 5.5; Reviver Seed 0.92
+- **Bottomless Sea** (49F)
+  - F1-47: Gravelerock 12.93; Poké 34.49; Escape Orb 3.32 | key: Apple 4.31; Max Elixir 1.85; Oran Berry 5.56
+  - F48-49: Gone Pebble 8.34; Wander Gummi 8.34; Brick Break 2.26; Dive 2.26; Embargo 2.26; Energy Ball 2.25; Fire Blast 2.25; Flamethrower 2.26 | key: none
+- **Shimmer Desert** (9F)
+  - F1-8: Gravelerock 21.74; Grimy Food 12.64; Poké 32.61; Silver Spike 21.74 | key: none
+  - F9-9: Gravelerock 27.78; Poké 41.66; Silver Spike 27.78 | key: none
+- **Mt. Avalanche** (19F)
+  - F1-19: Gravelerock 16.78; Pecha Berry 2.29; Poké 26.85; Escape Orb 2.58 | key: Apple 13.43; Max Elixir 1.15; Oran Berry 5.49
+- **Giant Volcano** (19F)
+  - F1-19: Blinker Seed 2.12; Doom Seed 2.12; Geo Pebble 2.0; Gravelerock 7.01; Poké 36.04; Silver Spike 9.01; Sleep Seed 2.12; Totter Seed 2.12 | key: Oran Berry 7.95
+- **World Abyss** (29F)
+  - F1-29: Doom Seed 2.96; Geo Pebble 2.0; Gravelerock 7.01; Poké 36.04; Silver Spike 9.01; Sleep Seed 2.96; Escape Orb 2.14 | key: Oran Berry 11.11
+- **Sky Stairway** (49F)
+  - F1-2: Gravelerock 7.64; Iron Thorn 2.54; Poké 30.54; Stick 3.39; Escape Orb 3.03 | key: Apple 5.98; Max Elixir 0.94; Oran Berry 5.63; Reviver Seed 0.94
+  - F3-49: Gravelerock 7.82; Iron Thorn 2.6; Poké 31.25; Stick 3.47; Escape Orb 3.1 | key: Apple 6.13; Max Elixir 0.96; Oran Berry 5.76; Reviver Seed 0.96
+- **Mystery Jungle** (29F)
+  - F1-29: Chesto Berry 2.13; Eyedrop Seed 2.14; Gravelerock 10.79; Iron Thorn 3.24; Pecha Berry 2.14; Poké 21.58; Quick Seed 2.13; Rawst Berry 2.14 | key: Apple 3.6; Max Elixir 1.28; Oran Berry 2.13; Reviver Seed 0.71
+- **Serenity River** (7F)
+  - F1-7: Blast Seed 2.65; Cheri Berry 2.64; Heal Seed 2.64; Iron Thorn 4.17; Pecha Berry 5.29; Poké 29.63; Stick 6.94; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 2.64; Oran Berry 21.17
+- **Landslide Cave** (12F)
+  - F1-12: Blast Seed 2.8; Cheri Berry 2.81; Iron Thorn 11.11; Pecha Berry 5.61; Poké 29.63; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 1.69; Oran Berry 22.45
+- **Lush Prairie** (5F)
+  - F1-5: Blast Seed 2.8; Cheri Berry 2.81; Iron Thorn 11.11; Pecha Berry 5.61; Poké 29.63; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 1.69; Oran Berry 22.45
+- **Tiny Meadow** (4F)
+  - F1-2: Blast Seed 2.8; Cheri Berry 2.81; Iron Thorn 11.11; Pecha Berry 5.61; Poké 29.63; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 1.69; Oran Berry 22.45
+  - F3-4: Blast Seed 2.8; Cheri Berry 2.81; Iron Thorn 9.26; Pecha Berry 5.61; Poké 29.63; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 1.69; Oran Berry 22.45
+- **Labyrinth Cave** (9F)
+  - F1-9: Blast Seed 2.31; Cheri Berry 2.31; Heal Seed 2.31; Iron Thorn 5.55; Pecha Berry 4.63; Poké 29.63; Silver Spike 5.55; Escape Orb 3.09 | key: Apple 3.7; Max Elixir 2.31; Oran Berry 18.52; Reviver Seed 4.63
+- **Oran Forest** (4F)
+  - F1-4:  | key: Apple 11.11; Max Elixir 3.42; Oran Berry 85.47
+- **Lake Afar** (24F)
+  - F1-24: Blinker Seed 2.42; Gravelerock 11.82; Iron Thorn 3.94; Pecha Berry 2.42; Poké 19.69; Quick Seed 2.42; Rawst Berry 3.63; Silver Spike 3.94 | key: Max Elixir 2.18; Oran Berry 9.67; Reviver Seed 0.72
+- **Happy Outlook** (19F)
+  - F1-2: Geo Pebble 2.4; Gravelerock 8.39; Iron Thorn 3.24; Pecha Berry 2.3; Poké 28.78; Rawst Berry 2.3; Silver Spike 2.16; Stick 5.39 | key: Apple 5.29; Max Elixir 1.38; Oran Berry 6.13; Reviver Seed 0.76
+  - F3-19: Geo Pebble 2.4; Gravelerock 8.39; Iron Thorn 3.24; Pecha Berry 2.3; Poké 28.78; Rawst Berry 2.3; Silver Spike 2.16; Stick 5.39 | key: Apple 5.29; Max Elixir 1.38; Oran Berry 6.13; Reviver Seed 0.76
+- **Mt. Mistral** (19F)
+  - F1-19: Gravelerock 5.51; Iron Thorn 2.13; Poké 28.37; Quick Seed 2.26; Stick 3.54; Warp Seed 2.26; Escape Orb 2.73 | key: Apple 2.73; Big Apple 1.82; Max Elixir 1.36; Oran Berry 6.04; Reviver Seed 0.76
+- **Shimmer Hill** (17F)
+  - F1-17: Gold Ribbon 2.43; Gravelerock 9.35; Pecha Berry 2.7; Poké 23.36; Quick Seed 2.69; Rawst Berry 4.04; Escape Orb 3.6 | key: Max Elixir 2.42; Oran Berry 10.78; Reviver Seed 0.81
+- **Lost Wilderness** (17F)
+  - F1-8: Gravelerock 12.09; Iron Thorn 12.1; Pecha Berry 2.81; Poké 28.22; Escape Orb 3.1 | key: Max Elixir 1.69; Oran Berry 7.5
+  - F9-17: Gravelerock 10.1; Iron Thorn 15.15; Poké 35.36; Escape Orb 3.89 | key: none
+- **Midnight Forest** (24F)
+  - F1-24: Blinker Seed 2.32; Gravelerock 11.82; Iron Thorn 3.94; Pecha Berry 2.31; Poké 19.69; Quick Seed 2.32; Rawst Berry 3.47; Silver Spike 3.94 | key: Max Elixir 2.09; Oran Berry 9.26; Reviver Seed 0.69
+- **Zero Isle North** (74F)
+  - F1-29: Blast Seed 2.42; Geo Pebble 2.78; Gravelerock 9.72; Poké 50.0; Sleep Seed 2.42 | key: Life Seed 0.73; Max Elixir 2.42; Oran Berry 7.26
+  - F30-74: Blast Seed 2.28; Geo Pebble 2.61; Gravelerock 9.15; Poké 11.77; Sleep Seed 2.28; Cleanse Orb 2.45; Drought Orb 2.45; Escape Orb 2.45 | key: Life Seed 0.68; Max Elixir 2.28; Oran Berry 6.83
+- **Zero Isle East** (39F)
+  - F1-18: Gravelerock 4.15; Poké 7.63 | key: Apple 4.02; Big Apple 10.05; Joy Seed 0.78; Life Seed 1.11; Max Elixir 7.77; Oran Berry 3.33; Reviver Seed 1.11
+  - F19-19: Key 3.45; Poké 17.24; Escape Orb 2.94 | key: none
+  - F20-39: Gravelerock 4.15; Poké 7.63 | key: Apple 4.02; Big Apple 10.05; Joy Seed 0.78; Life Seed 1.11; Max Elixir 7.77; Oran Berry 3.33; Reviver Seed 1.11
+- **Zero Isle West** (39F)
+  - F1-8: Gravelerock 4.9; Pecha Berry 2.45; Poké 11.81; Rawst Berry 2.45 | key: Apple 2.98; Big Apple 5.95; Joy Seed 1.28; Life Seed 0.98; Max Elixir 4.9; Oran Berry 2.94; Reviver Seed 1.47
+  - F9-18: Gravelerock 4.9; Poké 11.81 | key: Apple 2.98; Big Apple 5.95; Joy Seed 1.45; Life Seed 1.12; Max Elixir 5.59; Oran Berry 3.35; Reviver Seed 1.68
+  - F19-19: Gravelerock 5.37; Poké 43.1 | key: Apple 3.26; Big Apple 6.51
+  - F20-39: Gravelerock 4.9; Poké 11.81 | key: Apple 2.98; Big Apple 5.95; Joy Seed 1.45; Life Seed 1.12; Max Elixir 5.59; Oran Berry 3.35; Reviver Seed 1.68
+- **Zero Isle South** (98F)
+  - F1-5: Gravelerock 3.91; Grimy Food 3.2; Poké 17.98; Rawst Berry 2.59 | key: Apple 2.14; Big Apple 5.34; Joy Seed 1.68; Life Seed 1.94; Max Elixir 5.18; Oran Berry 1.94; Reviver Seed 1.43
+  - F6-18: Gravelerock 3.91; Grimy Food 3.2; Poké 17.98; Rawst Berry 2.54 | key: Apple 2.14; Big Apple 5.34; Joy Seed 1.65; Life Seed 1.91; Max Elixir 3.81; Oran Berry 3.81; Reviver Seed 1.4
+  - F19-19: Poké 22.32; Sitrus Berry 2.56; Blowback Orb 3.57; Escape Orb 10.71 | key: Joy Seed 2.22; Life Seed 2.56; Max Elixir 5.11; Oran Berry 5.11; Reviver Seed 1.88
+  - F20-48: Gravelerock 3.91; Grimy Food 3.2; Poké 17.98; Sitrus Berry 2.06 | key: Apple 2.14; Big Apple 5.34; Joy Seed 1.79; Life Seed 2.06; Max Elixir 4.12; Oran Berry 4.12; Reviver Seed 1.51
+  - F49-98: Gravelerock 3.91; Grimy Food 3.2; Poké 17.98; Sitrus Berry 2.06 | key: Apple 2.14; Big Apple 5.34; Joy Seed 1.79; Life Seed 2.06; Max Elixir 4.12; Oran Berry 4.12; Reviver Seed 1.51
+- **Zero Isle Center** (49F)
+  - F1-28: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.29; Escape Orb 4.87 | key: Apple 5.58; Max Elixir 2.98; Oran Berry 6.88; Reviver Seed 1.15
+  - F29-49: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.48; Escape Orb 4.87 | key: Apple 5.58; Max Elixir 1.24; Oran Berry 7.42; Reviver Seed 1.24
+- **Destiny Tower** (98F)
+  - F1-5: Gravelerock 5.51; Poké 23.62; Rawst Berry 2.53 | key: Apple 4.65; Big Apple 3.1; Joy Seed 1.64; Life Seed 1.9; Max Elixir 5.06; Oran Berry 1.9
+  - F6-18: Gravelerock 5.51; Poké 23.62; Rawst Berry 2.48 | key: Apple 4.65; Big Apple 3.1; Joy Seed 1.61; Life Seed 1.86; Max Elixir 3.72; Oran Berry 3.72
+  - F19-19: Poké 28.3; Sitrus Berry 2.42; Blowback Orb 6.29; Escape Orb 18.87; Pierce Orb 3.14 | key: Joy Seed 2.1; Life Seed 2.42; Max Elixir 4.84; Oran Berry 4.84
+  - F20-48: Gravelerock 4.25; Poké 23.43; Sitrus Berry 2.0 | key: Apple 3.84; Big Apple 2.56; Joy Seed 1.74; Life Seed 2.0; Max Elixir 4.01; Oran Berry 4.01
+  - F49-98: Gravelerock 4.25; Poké 23.43; Sitrus Berry 2.0 | key: Apple 3.84; Big Apple 2.56; Joy Seed 1.74; Life Seed 2.0; Max Elixir 4.01; Oran Berry 4.01
+- **[M:D1]Dummy** (9F)
+  - F1-9: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.12; Escape Orb 4.87 | key: Apple 7.44; Max Elixir 1.06; Oran Berry 6.36; Reviver Seed 1.06
+- **[M:D1]Dummy** (4F)
+  - F1-4: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.12; Escape Orb 4.87 | key: Apple 7.44; Max Elixir 1.06; Oran Berry 6.36; Reviver Seed 1.06
+- **Oblivion Forest** (14F)
+  - F1-8: Poké 34.19; Totter Seed 2.1; Escape Orb 3.11 | key: Apple 3.26; Max Elixir 1.05; Oran Berry 6.3
+  - F9-14: Poké 34.19; Totter Seed 2.07; Escape Orb 3.11 | key: Apple 3.26; Joy Seed 0.41; Max Elixir 1.03; Oran Berry 6.2
+- **Treacherous Waters** (19F)
+  - F1-8: Poké 34.19; Totter Seed 2.1; Escape Orb 3.11 | key: Apple 3.26; Max Elixir 1.05; Oran Berry 6.3
+  - F9-19: Poké 34.19; Totter Seed 2.07; Escape Orb 3.11 | key: Apple 3.26; Joy Seed 0.41; Max Elixir 1.03; Oran Berry 6.2
+- **Southeastern Islands** (24F)
+  - F1-8: Poké 34.19; Totter Seed 2.1; Escape Orb 3.11 | key: Apple 3.26; Max Elixir 1.05; Oran Berry 6.3
+  - F9-24: Poké 34.19; Totter Seed 2.07; Escape Orb 3.11 | key: Apple 3.26; Joy Seed 0.41; Max Elixir 1.03; Oran Berry 6.2
+- **Inferno Cave** (29F)
+  - F1-8: Poké 34.19; Totter Seed 2.1; Escape Orb 3.11 | key: Apple 3.26; Max Elixir 1.05; Oran Berry 6.3
+  - F9-29: Poké 34.19; Totter Seed 2.07; Escape Orb 3.11 | key: Apple 3.26; Joy Seed 0.41; Max Elixir 1.03; Oran Berry 6.2
+- **1st Station Pass** (3F)
+  - F1-3: Gravelerock 3.52; Iron Thorn 10.56; Poké 28.17; Totter Seed 2.35; Petrify Orb 2.07 | key: Apple 13.81; Max Elixir 3.52; Oran Berry 4.7; Reviver Seed 1.88
+- **2nd Station Pass** (3F)
+  - F1-3: Gravelerock 3.52; Iron Thorn 10.56; Poké 28.17; Totter Seed 2.35; Petrify Orb 2.07 | key: Apple 13.81; Max Elixir 3.52; Oran Berry 4.7; Reviver Seed 1.88
+- **3rd Station Pass** (3F)
+  - F1-2: Gravelerock 3.52; Iron Thorn 10.56; Poké 28.17; Totter Seed 2.35; Petrify Orb 2.07 | key: Apple 13.81; Max Elixir 3.52; Oran Berry 4.7; Reviver Seed 1.88
+  - F3-3: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **4th Station Pass** (3F)
+  - F1-3: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **5th Station Pass** (4F)
+  - F1-4: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **6th Station Pass** (4F)
+  - F1-4: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **7th Station Pass** (4F)
+  - F1-4: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **8th Station Pass** (4F)
+  - F1-4: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **9th Station Pass** (5F)
+  - F1-5: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **Sky Peak Summit Pass** (5F)
+  - F1-5: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **5th Station Clearing** (1F)
+  - F1-1: Gravelerock 3.47; Iron Thorn 10.42; Poké 27.78; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04 | key: Apple 13.62; Max Elixir 3.47; Oran Berry 4.63; Reviver Seed 1.85
+- **Star Cave** (7F)
+  - F1-2: Cheri Berry 2.37; Chesto Berry 2.37; Pecha Berry 7.12; Poké 29.63; Totter Seed 4.75; Rainy Orb 2.47; Sunny Orb 2.47 | key: Apple 11.11; Max Elixir 2.37; Oran Berry 14.25; Reviver Seed 3.8
+  - F3-5: Cheri Berry 2.3; Chesto Berry 2.3; Gravelerock 3.12; Iron Thorn 9.38; Pecha Berry 2.3; Poké 25.0; Totter Seed 4.6 | key: Apple 12.5; Max Elixir 6.89; Oran Berry 9.19; Reviver Seed 3.68
+  - F6-7: Cheri Berry 2.1; Chesto Berry 2.1; Gravelerock 3.58; Iron Thorn 10.71; Pecha Berry 2.1; Poké 21.43; Totter Seed 4.2 | key: Apple 14.28; Max Elixir 6.3; Oran Berry 8.4; Reviver Seed 3.36
+- **Deep Star Cave** (4F)
+  - F1-4: Cheri Berry 2.1; Chesto Berry 2.1; Gravelerock 3.58; Iron Thorn 10.71; Pecha Berry 2.1; Poké 21.43; Totter Seed 4.2 | key: Apple 14.28; Max Elixir 6.3; Oran Berry 8.4; Reviver Seed 3.36
+- **Deep Star Cave** (1F)
+  - F1-1: Cheri Berry 2.1; Chesto Berry 2.1; Gravelerock 3.58; Iron Thorn 10.71; Pecha Berry 2.1; Poké 21.43; Totter Seed 4.2 | key: Apple 14.28; Max Elixir 6.3; Oran Berry 8.4; Reviver Seed 3.36
+- **Star Cave Depths** (4F)
+  - F1-4: Cheri Berry 2.1; Chesto Berry 2.1; Gravelerock 3.58; Iron Thorn 10.71; Pecha Berry 2.1; Poké 21.43; Totter Seed 4.2 | key: Apple 14.28; Max Elixir 6.3; Oran Berry 8.4; Reviver Seed 3.36
+- **Murky Forest** (6F)
+  - F1-2: Gravelerock 4.93; Iron Thorn 7.04; Poké 28.16; Petrify Orb 2.07 | key: Apple 14.08; Max Elixir 4.45; Oran Berry 7.42; Reviver Seed 2.38
+  - F3-6: Gravelerock 4.93; Iron Thorn 7.04; Poké 28.16; Totter Seed 2.8; Petrify Orb 2.07 | key: Apple 14.08; Max Elixir 4.2; Oran Berry 7.0; Reviver Seed 2.24
+- **Eastern Cave** (9F)
+  - F1-9: Gravelerock 3.76; Iron Thorn 11.28; Poké 30.07; Totter Seed 2.72; Petrify Orb 2.21 | key: Apple 9.78; Max Elixir 4.07; Oran Berry 5.43; Reviver Seed 2.17
+- **Fortune Ravine** (8F)
+  - F1-8: Gravelerock 3.76; Iron Thorn 11.28; Poké 30.07; Totter Seed 2.72; Petrify Orb 2.21 | key: Apple 9.78; Max Elixir 4.07; Oran Berry 5.43; Reviver Seed 2.17
+- **Fortune Ravine Depths** (6F)
+  - F1-6: Gravelerock 3.76; Iron Thorn 11.28; Poké 30.07; Totter Seed 2.72; Petrify Orb 2.21 | key: Apple 9.78; Max Elixir 4.07; Oran Berry 5.43; Reviver Seed 2.17
+- **Barren Valley** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Deep Barren Valley** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Dark Wasteland** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Temporal Tower** (10F)
+  - F1-10: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Temporal Spire** (9F)
+  - F1-9: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Dusk Forest** (7F)
+  - F1-7: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Spacial Cliffs** (9F)
+  - F1-9: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Dark Ice Mountain** (10F)
+  - F1-10: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Dark Ice Mountain Peak** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Icicle Forest** (9F)
+  - F1-9: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Vast Ice Mountain** (9F)
+  - F1-9: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Vast Ice Mountain Peak** (8F)
+  - F1-8: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Southern Jungle** (9F)
+  - F1-9: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Boulder Quarry** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Deep Boulder Quarry** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Right Cave Path** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Left Cave Path** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Limestone Cavern** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Deep Limestone Cavern** (5F)
+  - F1-5: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Spring Cave** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Upper Spring Cave** (1F)
+  - F1-1: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Upper Spring Cave** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.52; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.78; Oran Berry 5.04; Reviver Seed 2.52
+- **Middle Spring Cave** (1F)
+  - F1-1: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.52; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.78; Oran Berry 5.04; Reviver Seed 2.52
+- **Lower Spring Cave** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.52; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.78; Oran Berry 5.04; Reviver Seed 2.52
+- **Spring Cave Depths** (4F)
+  - F1-4: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.52; Sunny Orb 2.41 | key: Apple 14.29; Max Elixir 3.78; Oran Berry 5.04; Reviver Seed 2.52
+- **[M:D1]Dummy** (4F)
+  - F1-1: Blast Seed 2.61; Cheri Berry 2.61; Iron Thorn 10.34; Pecha Berry 5.23; Poké 27.59; Escape Orb 2.87 | key: Apple 10.34; Joy Seed guaranteed; Max Elixir 1.57; Oran Berry 20.9
+  - F2-4: Blast Seed 2.61; Cheri Berry 2.61; Iron Thorn 10.34; Pecha Berry 5.23; Poké 27.59; Escape Orb 2.87 | key: Apple 10.34; Max Elixir 1.57; Oran Berry 20.9
+- **[M:D1]Dummy** (5F)
+  - F1-5: Blast Seed 2.61; Cheri Berry 2.61; Iron Thorn 10.34; Pecha Berry 5.23; Poké 27.59; Escape Orb 2.87 | key: Apple 10.34; Max Elixir 1.57; Oran Berry 20.9
+- **[M:D1]Dummy** (6F)
+  - F1-6: Blast Seed 2.61; Cheri Berry 2.61; Iron Thorn 10.34; Pecha Berry 5.23; Poké 27.59; Escape Orb 2.87 | key: Apple 10.34; Max Elixir 1.57; Oran Berry 20.9
+- **[M:D1]Dummy** (5F)
+  - F1-5: Blast Seed 2.61; Cheri Berry 2.61; Iron Thorn 10.34; Pecha Berry 5.23; Poké 27.59; Escape Orb 2.87 | key: Apple 10.34; Max Elixir 1.57; Oran Berry 20.9
+- **[M:D1]Dummy** (4F)
+  - F1-4: Blast Seed 2.7; Cheri Berry 2.71; Iron Thorn 10.71; Pecha Berry 5.41; Poké 28.57; Escape Orb 2.98 | key: Apple 7.14; Max Elixir 1.63; Oran Berry 21.65
+- **[M:D1]Dummy** (4F)
+  - F1-4: Iron Thorn 7.69; Pecha Berry 3.16; Poké 51.28; Warp Seed 3.16; Escape Orb 2.14 | key: Apple 2.57; Max Elixir 0.95; Oran Berry 12.66
+- **[M:D1]Dummy** (4F)
+  - F1-4: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.28; Escape Orb 4.87 | key: Apple 7.52; Max Elixir 1.14; Oran Berry 6.84; Reviver Seed 1.14
+- **[M:D1]Dummy** (4F)
+  - F1-4: Gravelerock 2.78; Iron Thorn 3.21; Poké 28.57; Silver Spike 2.14; Stick 5.36; Totter Seed 2.28; Escape Orb 4.87 | key: Apple 7.52; Max Elixir 1.14; Oran Berry 6.84; Reviver Seed 1.14
+- **Star Cave** (15F)
+  - F1-2: Cheri Berry 2.37; Chesto Berry 2.37; Pecha Berry 7.12; Poké 29.63; Totter Seed 4.75; Rainy Orb 2.47; Sunny Orb 2.47 | key: Apple 11.11; Max Elixir 2.37; Oran Berry 14.25; Reviver Seed 3.8
+  - F3-5: Cheri Berry 2.3; Chesto Berry 2.3; Gravelerock 3.12; Iron Thorn 9.38; Pecha Berry 2.3; Poké 25.0; Totter Seed 4.6 | key: Apple 12.5; Max Elixir 6.89; Oran Berry 9.19; Reviver Seed 3.68
+  - F6-15: Cheri Berry 2.1; Chesto Berry 2.1; Gravelerock 3.58; Iron Thorn 10.71; Pecha Berry 2.1; Poké 21.43; Totter Seed 4.2 | key: Apple 14.28; Max Elixir 6.3; Oran Berry 8.4; Reviver Seed 3.36
+- **Shaymin Village** (3F)
+  - F1-3: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Armaldo's Shelter** (3F)
+  - F1-3: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Luminous Spring** (3F)
+  - F1-3: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+- **Hot Spring** (6F)
+  - F1-6: Gravelerock 3.58; Iron Thorn 10.71; Poké 28.57; Totter Seed 2.58; Petrify Orb 2.1 | key: Apple 14.29; Max Elixir 3.87; Oran Berry 5.16; Reviver Seed 2.06
+
+
+## EoS per-dungeon lists for the matched dungeons (operator, 2026-12-09; answers the job's request: floor, Monster House and buried lists with odds and GUARANTEED items). 'Sky Peak Summit' has no list of its own in EoS (the summit is a ground area); Sky Peak Summit Pass is included.
+
+# EoS per-dungeon item lists, matched dungeons (owner's NA ROM, mappa_s.bin via skytemple-files 1.8.5). Facts only.
+Odds: % per item tile of that list (category share x item share). Identical consecutive floors merged. Lists: FLOOR (floor_items), MH (monster house), BURIED.
+
+Items under 0.3% of a list are omitted.
+
+## Apple Woods (11F)
+- FLOOR B1-11F: Poké 29.81; Stick 9.93; Apple 6.18; Big Apple 4.64; Oran Berry 3.68; Pecha Berry 1.84; Sleep Seed 1.84; Blast Seed 1.84; Stun Seed 1.84; Max Elixir 1.66; Twist Band 1.55; Power Band 1.55; Special Band 1.55; Red Gummi 1.55; Blue Gummi 1.55; Yellow Gummi 1.55; Clear Gummi 1.55; Pink Gummi 1.55; White Gummi 1.54; Grass Gummi 1.54; Orange Gummi 1.54; Heal Seed 1.47; Escape Orb 1.35; Warp Seed 1.29; Reviver Seed 1.1; X-Eye Seed 1.1; Cheri Berry 0.92; Switcher Orb 0.68; Warp Orb 0.68; Blowback Orb 0.45; Transfer Orb 0.45; Luminous Orb 0.45; Petrify Orb 0.45; Decoy Orb 0.45; Slumber Orb 0.45; Totter Orb 0.45; Scanner Orb 0.45; Radar Orb 0.45; Drought Orb 0.45; Rollcall Orb 0.45; Hurl Orb 0.45; Spurn Orb 0.45; Foe-Fear Orb 0.45; All-Hit Orb 0.45; Foe-Seal Orb 0.45
+- MH B1-11F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-11F: Poké 100.0
+
+## Craggy Coast (8F)
+- FLOOR B1-8F: Poké 31.58; Geo Pebble 21.05; Apple 10.53; Oran Berry 3.26; Blue Gummi 2.63; Heal Seed 1.63; Sleep Seed 1.63; Blast Seed 1.63; Stun Seed 1.63; Max Elixir 1.47; White Gummi 1.32; Grass Gummi 1.32; Orange Gummi 1.32; Brown Gummi 1.32; Sky Gummi 1.32; Green Gummi 1.32; Escape Orb 1.17; Warp Seed 1.14; X-Eye Seed 0.98; Reviver Seed 0.81; Pecha Berry 0.81; Cheri Berry 0.81; Switcher Orb 0.59; Warp Orb 0.59; Luminous Orb 0.59; Decoy Orb 0.59; Totter Orb 0.59; Drought Orb 0.59; Hurl Orb 0.59; Foe-Fear Orb 0.59; Foe-Seal Orb 0.59; Blowback Orb 0.58; Transfer Orb 0.58; Petrify Orb 0.58; Slumber Orb 0.58; Rollcall Orb 0.58; Spurn Orb 0.58; All-Hit Orb 0.58
+- MH B1-8F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-8F: Poké 100.0
+
+## Side Path (4F)
+- FLOOR B1-4F: Poké 25.64; Apple 19.23; Oran Berry 13.13; Geo Pebble 10.26; Rawst Berry 5.25; X-Eye Seed 3.15; Pecha Berry 2.63; Cheri Berry 2.63; Max Elixir 2.63; Blast Seed 2.62; Escape Orb 1.42; Switcher Orb 0.71; Blowback Orb 0.71; Warp Orb 0.71; Transfer Orb 0.71; Luminous Orb 0.71; Petrify Orb 0.71; Decoy Orb 0.71; Slumber Orb 0.71; Totter Orb 0.71; Drought Orb 0.71; Rollcall Orb 0.71; Hurl Orb 0.71; Spurn Orb 0.71; Foe-Fear Orb 0.71; All-Hit Orb 0.71; Foe-Seal Orb 0.71
+- MH B1-4F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-4F: Poké 100.0
+
+## Mt. Horn (13F)
+- FLOOR B1-3F: Poké 32.15; Iron Thorn 14.29; Geo Pebble 14.28; Apple 3.97; Oran Berry 2.1; Pecha Berry 2.1; Heal Seed 1.4; Sleep Seed 1.4; Blast Seed 1.4; Stun Seed 1.4; Max Elixir 1.26; Escape Orb 1.19; Warp Seed 0.98; X-Eye Seed 0.84; Reviver Seed 0.7; Cheri Berry 0.7; Switcher Orb 0.6; Warp Orb 0.6; Luminous Orb 0.6; Decoy Orb 0.6; Totter Orb 0.6; Drought Orb 0.6; Hurl Orb 0.6; Foe-Fear Orb 0.6; Foe-Seal Orb 0.6; Blowback Orb 0.59; Transfer Orb 0.59; Petrify Orb 0.59; Slumber Orb 0.59; Rollcall Orb 0.59; Spurn Orb 0.59; All-Hit Orb 0.59; White Gummi 0.4; Red Gummi 0.4; Blue Gummi 0.4; Grass Gummi 0.4; Yellow Gummi 0.4; Clear Gummi 0.4; Orange Gummi 0.4; Pink Gummi 0.4; Brown Gummi 0.4; Sky Gummi 0.4; Gold Gummi 0.4; Green Gummi 0.4; Gray Gummi 0.4; Purple Gummi 0.4; Royal Gummi 0.4; Black Gummi 0.4; Silver Gummi 0.4
+- FLOOR B4-5F: Poké 34.61; Iron Thorn 11.54; Geo Pebble 11.54; Apple 4.27; Oran Berry 2.26; Pecha Berry 2.26; Heal Seed 1.51; Sleep Seed 1.51; Blast Seed 1.51; Stun Seed 1.51; Max Elixir 1.36; Escape Orb 1.28; Warp Seed 1.06; X-Eye Seed 0.9; Reviver Seed 0.75; Cheri Berry 0.75; Switcher Orb 0.64; Blowback Orb 0.64; Warp Orb 0.64; Transfer Orb 0.64; Luminous Orb 0.64; Petrify Orb 0.64; Decoy Orb 0.64; Slumber Orb 0.64; Totter Orb 0.64; Drought Orb 0.64; Rollcall Orb 0.64; Hurl Orb 0.64; Spurn Orb 0.64; Foe-Fear Orb 0.64; All-Hit Orb 0.64; Foe-Seal Orb 0.64; White Gummi 0.43; Red Gummi 0.43; Blue Gummi 0.43; Grass Gummi 0.43; Yellow Gummi 0.43; Clear Gummi 0.43; Orange Gummi 0.43; Pink Gummi 0.43; Brown Gummi 0.43; Sky Gummi 0.43; Gold Gummi 0.43; Green Gummi 0.43; Gray Gummi 0.43; Purple Gummi 0.43; Royal Gummi 0.43; Black Gummi 0.43; Silver Gummi 0.43
+- FLOOR B6-13F: Poké 39.13; Iron Thorn 13.04; Geo Pebble 8.7; Oran Berry 1.92; Pecha Berry 1.92; Power Band 1.61; Apple 1.61; Escape Orb 1.45; Heal Seed 1.28; Sleep Seed 1.28; Blast Seed 1.28; Stun Seed 1.28; Max Elixir 1.15; Stamina Band 1.13; Warp Seed 0.89; Twist Band 0.81; Pecha Scarf 0.81; X-Eye Seed 0.77; Switcher Orb 0.73; Warp Orb 0.73; Luminous Orb 0.73; Decoy Orb 0.73; Totter Orb 0.73; Drought Orb 0.73; Hurl Orb 0.73; Foe-Fear Orb 0.73; Foe-Seal Orb 0.73; Blowback Orb 0.72; Transfer Orb 0.72; Petrify Orb 0.72; Slumber Orb 0.72; Rollcall Orb 0.72; Spurn Orb 0.72; All-Hit Orb 0.72; Reviver Seed 0.64; Cheri Berry 0.64
+- MH B1-13F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-13F: Poké 100.0
+
+## Rock Path (4F)
+- FLOOR B1-4F: Poké 25.64; Apple 19.23; Oran Berry 13.13; Geo Pebble 10.26; Rawst Berry 5.25; X-Eye Seed 3.15; Pecha Berry 2.63; Cheri Berry 2.63; Max Elixir 2.63; Blast Seed 2.62; Escape Orb 1.42; Switcher Orb 0.71; Blowback Orb 0.71; Warp Orb 0.71; Transfer Orb 0.71; Luminous Orb 0.71; Petrify Orb 0.71; Decoy Orb 0.71; Slumber Orb 0.71; Totter Orb 0.71; Drought Orb 0.71; Rollcall Orb 0.71; Hurl Orb 0.71; Spurn Orb 0.71; Foe-Fear Orb 0.71; All-Hit Orb 0.71; Foe-Seal Orb 0.71
+- MH B1-4F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-4F: Poké 100.0
+
+## Foggy Forest (10F)
+- FLOOR B1-10F: Poké 35.46; Stick 10.64; Apple 4.54; Oran Berry 4.05; Stun Seed 2.03; Heal Seed 2.02; Pecha Berry 2.02; Sleep Seed 2.02; Blast Seed 2.02; Max Elixir 1.82; Twist Band 1.65; Power Band 1.65; Special Band 1.65; Cheri Berry 1.62; Escape Orb 1.45; Warp Seed 1.42; X-Eye Seed 1.22; Reviver Seed 1.01; Switcher Orb 0.73; Warp Orb 0.73; White Gummi 0.57; Red Gummi 0.57; Blue Gummi 0.57; Grass Gummi 0.57; Yellow Gummi 0.57; Clear Gummi 0.57; Orange Gummi 0.57; Pink Gummi 0.57; Brown Gummi 0.57; Sky Gummi 0.57; Gold Gummi 0.57; Green Gummi 0.57; Gray Gummi 0.57; Purple Gummi 0.57; Royal Gummi 0.57; Black Gummi 0.57; Silver Gummi 0.57; Blowback Orb 0.48; Transfer Orb 0.48; Luminous Orb 0.48; Petrify Orb 0.48; Decoy Orb 0.48; Slumber Orb 0.48; Totter Orb 0.48; Scanner Orb 0.48; Radar Orb 0.48; Drought Orb 0.48; Rollcall Orb 0.48; Hurl Orb 0.48; Spurn Orb 0.48; Foe-Fear Orb 0.48; All-Hit Orb 0.48; Foe-Seal Orb 0.48
+- MH B1-10F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-10F: Poké 100.0
+
+## Forest Path (4F)
+- FLOOR B1-4F: Poké 28.57; Apple 21.43; Oran Berry 13.53; Rawst Berry 5.41; Blast Seed 5.41; X-Eye Seed 3.25; Pecha Berry 2.71; Max Elixir 2.71; Cheri Berry 2.7; Escape Orb 1.59; Switcher Orb 0.79; Blowback Orb 0.79; Warp Orb 0.79; Transfer Orb 0.79; Luminous Orb 0.79; Petrify Orb 0.79; Decoy Orb 0.79; Slumber Orb 0.79; Totter Orb 0.79; Drought Orb 0.79; Rollcall Orb 0.79; Hurl Orb 0.79; Spurn Orb 0.79; Foe-Fear Orb 0.79; All-Hit Orb 0.79; Foe-Seal Orb 0.79
+- MH B1-4F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-4F: Poké 100.0
+
+## Steam Cave (8F)
+- FLOOR B1-8F: Poké 34.19; Iron Thorn 8.55; Oran Berry 5.79; Apple 4.11; Pecha Berry 2.48; Sleep Seed 1.66; Blast Seed 1.66; Stun Seed 1.66; Max Elixir 1.49; Stamina Band 1.44; Escape Orb 1.42; Heal Seed 1.32; Power Band 1.24; Special Band 1.24; Cheri Berry 1.16; Warp Seed 1.16; Twist Band 1.03; Pecha Scarf 1.03; X-Eye Seed 0.99; Reviver Seed 0.83; Switcher Orb 0.71; Blowback Orb 0.71; Warp Orb 0.71; Transfer Orb 0.71; Luminous Orb 0.71; Petrify Orb 0.71; Decoy Orb 0.71; Slumber Orb 0.71; Totter Orb 0.71; Drought Orb 0.71; Rollcall Orb 0.71; Hurl Orb 0.71; Spurn Orb 0.71; Foe-Fear Orb 0.71; All-Hit Orb 0.71; Foe-Seal Orb 0.71; White Gummi 0.51; Red Gummi 0.51; Blue Gummi 0.51; Grass Gummi 0.51; Yellow Gummi 0.51; Clear Gummi 0.51; Orange Gummi 0.51; Pink Gummi 0.51; Brown Gummi 0.51; Sky Gummi 0.51; Gold Gummi 0.51; Green Gummi 0.51; Gray Gummi 0.51; Purple Gummi 0.51; Royal Gummi 0.51; Black Gummi 0.51; Silver Gummi 0.51
+- MH B1-8F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-8F: Poké 100.0
+
+## Amp Plains (10F)
+- FLOOR B1-10F: Poké 34.19; Iron Thorn 8.55; Oran Berry 5.38; Apple 4.11; Pecha Berry 2.3; Heal Seed 1.54; Sleep Seed 1.54; Blast Seed 1.54; Stun Seed 1.54; Pure Seed 1.54; Max Elixir 1.38; Escape Orb 1.28; Stamina Band 1.23; Warp Seed 1.08; Special Band 1.06; Power Band 1.05; X-Eye Seed 0.92; Twist Band 0.88; Pecha Scarf 0.88; Insomniscope 0.88; Reviver Seed 0.77; Cheri Berry 0.77; Switcher Orb 0.64; Blowback Orb 0.64; Warp Orb 0.64; Transfer Orb 0.64; Luminous Orb 0.64; Petrify Orb 0.64; Decoy Orb 0.64; Slumber Orb 0.64; Totter Orb 0.64; Drought Orb 0.64; Rollcall Orb 0.64; Hurl Orb 0.64; Spurn Orb 0.64; Foe-Hold Orb 0.64; All-Mach Orb 0.64; Foe-Fear Orb 0.64; All-Hit Orb 0.64; Foe-Seal Orb 0.64; White Gummi 0.51; Red Gummi 0.51; Blue Gummi 0.51; Grass Gummi 0.51; Yellow Gummi 0.51; Clear Gummi 0.51; Orange Gummi 0.51; Pink Gummi 0.51; Brown Gummi 0.51; Sky Gummi 0.51; Gold Gummi 0.51; Green Gummi 0.51; Gray Gummi 0.51; Purple Gummi 0.51; Royal Gummi 0.51; Black Gummi 0.51; Silver Gummi 0.51
+- MH B1-10F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-10F: Poké 100.0
+
+## Far Amp Plains (9F)
+- FLOOR B1-9F: Poké 34.19; Iron Thorn 8.55; Oran Berry 5.38; Apple 4.11; Pecha Berry 2.3; Heal Seed 1.54; Sleep Seed 1.54; Blast Seed 1.54; Stun Seed 1.54; Pure Seed 1.54; Max Elixir 1.38; Escape Orb 1.28; Stamina Band 1.23; Warp Seed 1.08; Special Band 1.06; Power Band 1.05; X-Eye Seed 0.92; Twist Band 0.88; Pecha Scarf 0.88; Insomniscope 0.88; Reviver Seed 0.77; Cheri Berry 0.77; Switcher Orb 0.64; Blowback Orb 0.64; Warp Orb 0.64; Transfer Orb 0.64; Luminous Orb 0.64; Petrify Orb 0.64; Decoy Orb 0.64; Slumber Orb 0.64; Totter Orb 0.64; Drought Orb 0.64; Rollcall Orb 0.64; Hurl Orb 0.64; Spurn Orb 0.64; Foe-Hold Orb 0.64; All-Mach Orb 0.64; Foe-Fear Orb 0.64; All-Hit Orb 0.64; Foe-Seal Orb 0.64; White Gummi 0.51; Red Gummi 0.51; Blue Gummi 0.51; Grass Gummi 0.51; Yellow Gummi 0.51; Clear Gummi 0.51; Orange Gummi 0.51; Pink Gummi 0.51; Brown Gummi 0.51; Sky Gummi 0.51; Gold Gummi 0.51; Green Gummi 0.51; Gray Gummi 0.51; Purple Gummi 0.51; Royal Gummi 0.51; Black Gummi 0.51; Silver Gummi 0.51
+- MH B1-9F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-9F: Poké 100.0
+
+## Northern Desert (14F)
+- FLOOR B1-14F: Poké 66.67; Grimy Food 10.1; Iron Thorn 8.33; Silver Spike 2.78; Escape Orb 1.11; Silver Gummi 1.01; Switcher Orb 0.56; Blowback Orb 0.56; Warp Orb 0.56; Transfer Orb 0.56; Luminous Orb 0.56; Petrify Orb 0.56; Decoy Orb 0.56; Slumber Orb 0.56; Totter Orb 0.56; Drought Orb 0.56; Rollcall Orb 0.56; Hurl Orb 0.56; Spurn Orb 0.56; Foe-Hold Orb 0.56; All-Mach Orb 0.56; Foe-Fear Orb 0.56; All-Hit Orb 0.56; Foe-Seal Orb 0.56
+- MH B1-14F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-14F: Poké 100.0
+
+## Quicksand Cave (10F)
+- FLOOR B1-10F: Poké 66.67; Grimy Food 10.1; Iron Thorn 8.33; Silver Spike 2.78; Escape Orb 1.11; Silver Gummi 1.01; Switcher Orb 0.56; Blowback Orb 0.56; Warp Orb 0.56; Transfer Orb 0.56; Luminous Orb 0.56; Petrify Orb 0.56; Decoy Orb 0.56; Slumber Orb 0.56; Totter Orb 0.56; Drought Orb 0.56; Rollcall Orb 0.56; Hurl Orb 0.56; Spurn Orb 0.56; Foe-Hold Orb 0.56; All-Mach Orb 0.56; Foe-Fear Orb 0.56; All-Hit Orb 0.56; Foe-Seal Orb 0.56
+- MH B1-10F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-10F: Poké 100.0
+
+## Crystal Cave (10F)
+- FLOOR B1-10F: Poké 26.51; Geo Pebble 7.57; Iron Thorn 5.68; Apple 5.33; Oran Berry 2.94; Pecha Berry 2.2; Silver Spike 1.9; Escape Orb 1.48; Heal Seed 1.47; Sleep Seed 1.47; Blast Seed 1.47; Stun Seed 1.47; Pure Seed 1.47; Max Elixir 1.32; One-Shot Orb 1.11; Warp Seed 1.03; Stamina Band 0.93; X-Eye Seed 0.88; Power Band 0.8; Special Band 0.8; Evasion Orb 0.74; Rocky Orb 0.74; Lob Orb 0.74; Switcher Orb 0.74; Blowback Orb 0.74; Warp Orb 0.74; Transfer Orb 0.74; Luminous Orb 0.74; Petrify Orb 0.74; Stayaway Orb 0.74; Decoy Orb 0.74; Slumber Orb 0.74; Totter Orb 0.74; Rollcall Orb 0.74; Sizebust Orb 0.74; Hurl Orb 0.74; Spurn Orb 0.74; Foe-Hold Orb 0.74; All-Mach Orb 0.74; Foe-Fear Orb 0.74; All-Hit Orb 0.74; Foe-Seal Orb 0.74; Reviver Seed 0.73; Cheri Berry 0.73; Violent Seed 0.73; Pecha Scarf 0.66; Red Gummi 0.36; Grass Gummi 0.36; Clear Gummi 0.36; Pink Gummi 0.36; Sky Gummi 0.36; Green Gummi 0.36; Purple Gummi 0.36; Black Gummi 0.36; White Gummi 0.35; Blue Gummi 0.35; Yellow Gummi 0.35; Orange Gummi 0.35; Brown Gummi 0.35; Gold Gummi 0.35; Gray Gummi 0.35; Royal Gummi 0.35; Silver Gummi 0.35
+- MH B1-10F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-10F: Poké 100.0
+
+## Crystal Crossing (13F)
+- FLOOR B1-13F: Poké 34.19; Iron Thorn 6.41; Oran Berry 5.02; Apple 4.11; Pecha Berry 2.15; Silver Spike 2.14; Heal Seed 1.43; Sleep Seed 1.43; Blast Seed 1.43; Stun Seed 1.43; Pure Seed 1.43; Violent Seed 1.43; Escape Orb 1.35; Max Elixir 1.29; Stamina Band 1.05; Warp Seed 1.0; Power Band 0.9; Special Band 0.9; X-Eye Seed 0.86; Pecha Scarf 0.75; Reviver Seed 0.72; Cheri Berry 0.72; Blowback Orb 0.68; Luminous Orb 0.68; Slumber Orb 0.68; Rollcall Orb 0.68; Foe-Hold Orb 0.68; All-Hit Orb 0.68; Switcher Orb 0.67; Warp Orb 0.67; Transfer Orb 0.67; Petrify Orb 0.67; Decoy Orb 0.67; Totter Orb 0.67; Hurl Orb 0.67; Spurn Orb 0.67; All-Mach Orb 0.67; Foe-Fear Orb 0.67; Foe-Seal Orb 0.67; White Gummi 0.51; Red Gummi 0.51; Blue Gummi 0.51; Grass Gummi 0.51; Yellow Gummi 0.51; Clear Gummi 0.51; Orange Gummi 0.51; Pink Gummi 0.51; Brown Gummi 0.51; Sky Gummi 0.51; Gold Gummi 0.51; Green Gummi 0.51; Gray Gummi 0.51; Purple Gummi 0.51; Royal Gummi 0.51; Black Gummi 0.51; Silver Gummi 0.51; Heal Ribbon 0.3; Twist Band 0.3; Scope Lens 0.3; Joy Ribbon 0.3; Persim Band 0.3; Insomniscope 0.3; Def. Scarf 0.3; Zinc Band 0.3
+- MH B1-13F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-13F: Poké 100.0
+
+## Chasm Cave (7F)
+- FLOOR B1-7F: Poké 22.32; Apple 13.21; Gravelerock 8.93; Oran Berry 4.76; Pecha Berry 2.04; Heal Seed 1.36; Hunger Seed 1.36; Sleep Seed 1.36; Blast Seed 1.36; Stun Seed 1.36; Pure Seed 1.36; Violent Seed 1.36; Max Elixir 1.23; Stamina Band 1.09; Escape Orb 0.99; Rollcall Orb 0.99; Warp Seed 0.95; Power Band 0.94; Special Band 0.94; X-Eye Seed 0.82; Pecha Scarf 0.78; Reviver Seed 0.68; Cheri Berry 0.68; Vile Seed 0.68; Focus Punch 0.5; Water Pulse 0.5; Light Screen 0.5; Brick Break 0.5; Reflect 0.5; Rest 0.5; Energy Ball 0.5; Embargo 0.5; Recycle 0.5; Dive 0.5; Thunder Wave 0.5; Swords Dance 0.5; Switcher Orb 0.5; Blowback Orb 0.5; Warp Orb 0.5; Transfer Orb 0.5; Luminous Orb 0.5; Petrify Orb 0.5; Decoy Orb 0.5; Slumber Orb 0.5; Totter Orb 0.5; Invisify Orb 0.5; One-Shot Orb 0.5; Itemizer Orb 0.5; Hurl Orb 0.5; Mobile Orb 0.5; Spurn Orb 0.5; Foe-Hold Orb 0.5; All-Mach Orb 0.5; Foe-Fear Orb 0.5; All-Hit Orb 0.5; Foe-Seal Orb 0.5; Vacuum-Cut 0.38; Flash 0.38; Heal Ribbon 0.31; Twist Band 0.31; Scope Lens 0.31; Joy Ribbon 0.31; Persim Band 0.31; Insomniscope 0.31; Def. Scarf 0.31; Zinc Band 0.31; Shock Wave 0.31
+- MH B1-7F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-7F: Poké 100.0
+
+## Dark Hill (14F)
+- FLOOR B1-14F: Poké 22.32; Apple 13.21; Gravelerock 8.93; Oran Berry 4.91; Pecha Berry 2.1; Heal Seed 1.4; Hunger Seed 1.4; Sleep Seed 1.4; Blast Seed 1.4; Stun Seed 1.4; Pure Seed 1.4; Max Elixir 1.26; Stamina Band 1.15; Power Band 0.99; Special Band 0.99; Warp Seed 0.98; Escape Orb 0.96; Rollcall Orb 0.96; X-Eye Seed 0.84; Pecha Scarf 0.82; Reviver Seed 0.7; Cheri Berry 0.7; Vile Seed 0.7; Violent Seed 0.7; Focus Punch 0.5; Water Pulse 0.5; Light Screen 0.5; Brick Break 0.5; Reflect 0.5; Rest 0.5; Energy Ball 0.5; Embargo 0.5; Recycle 0.5; Dive 0.5; Thunder Wave 0.5; Swords Dance 0.5; Rebound Orb 0.48; Switcher Orb 0.48; Blowback Orb 0.48; Warp Orb 0.48; Transfer Orb 0.48; Luminous Orb 0.48; Petrify Orb 0.48; Decoy Orb 0.48; Slumber Orb 0.48; Totter Orb 0.48; Invisify Orb 0.48; One-Shot Orb 0.48; Itemizer Orb 0.48; Hurl Orb 0.48; Mobile Orb 0.48; Spurn Orb 0.48; Foe-Hold Orb 0.48; All-Mach Orb 0.48; Foe-Fear Orb 0.48; All-Hit Orb 0.48; Foe-Seal Orb 0.48; Vacuum-Cut 0.38; Flash 0.38; Twist Band 0.33; Scope Lens 0.33; Patsy Band 0.33; Persim Band 0.33; Insomniscope 0.33; Def. Scarf 0.33; Zinc Band 0.33; Shock Wave 0.31
+- MH B1-14F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-14F: Poké 100.0
+
+## Sealed Ruin (8F)
+- FLOOR B1-8F: Poké 22.32; Apple 13.39; Gravelerock 8.93; Oran Berry 5.14; Pecha Berry 2.2; Heal Seed 1.47; Hunger Seed 1.47; Sleep Seed 1.47; Blast Seed 1.47; Stun Seed 1.47; Pure Seed 1.47; Max Elixir 1.32; Stamina Band 1.15; Warp Seed 1.03; Power Band 0.99; Special Band 0.99; Escape Orb 0.96; Rollcall Orb 0.96; X-Eye Seed 0.88; Pecha Scarf 0.82; Reviver Seed 0.73; Cheri Berry 0.73; Vile Seed 0.73; Violent Seed 0.73; Focus Punch 0.5; Water Pulse 0.5; Light Screen 0.5; Brick Break 0.5; Reflect 0.5; Rest 0.5; Energy Ball 0.5; Embargo 0.5; Recycle 0.5; Dive 0.5; Thunder Wave 0.5; Swords Dance 0.5; Rebound Orb 0.48; Switcher Orb 0.48; Blowback Orb 0.48; Warp Orb 0.48; Transfer Orb 0.48; Luminous Orb 0.48; Petrify Orb 0.48; Decoy Orb 0.48; Slumber Orb 0.48; Totter Orb 0.48; Invisify Orb 0.48; One-Shot Orb 0.48; Itemizer Orb 0.48; Hurl Orb 0.48; Mobile Orb 0.48; Spurn Orb 0.48; Foe-Hold Orb 0.48; All-Mach Orb 0.48; Foe-Fear Orb 0.48; All-Hit Orb 0.48; Foe-Seal Orb 0.48; Vacuum-Cut 0.38; Flash 0.38; Twist Band 0.33; Scope Lens 0.33; Patsy Band 0.33; Persim Band 0.33; Insomniscope 0.33; Def. Scarf 0.33; Zinc Band 0.33; Shock Wave 0.31
+- MH B1-8F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-8F: Poké 100.0
+
+## Dusk Forest (7F)
+- FLOOR B1-7F: Poké 31.5; Apple 11.81; Iron Thorn 7.87; Oran Berry 4.53; Pecha Berry 1.94; Heal Seed 1.3; Hunger Seed 1.3; Sleep Seed 1.3; Blast Seed 1.3; Stun Seed 1.3; Pure Seed 1.3; Max Elixir 1.17; Stamina Band 1.07; Power Band 0.92; Special Band 0.92; Warp Seed 0.91; Escape Orb 0.88; Rollcall Orb 0.88; X-Eye Seed 0.78; Pecha Scarf 0.77; Reviver Seed 0.65; Cheri Berry 0.65; Vile Seed 0.65; Violent Seed 0.65; Focus Punch 0.44; Water Pulse 0.44; Light Screen 0.44; Brick Break 0.44; Reflect 0.44; Rest 0.44; Energy Ball 0.44; Embargo 0.44; Recycle 0.44; Dive 0.44; Thunder Wave 0.44; Swords Dance 0.44; Switcher Orb 0.44; Blowback Orb 0.44; Warp Orb 0.44; Transfer Orb 0.44; Luminous Orb 0.44; Petrify Orb 0.44; Decoy Orb 0.44; Slumber Orb 0.44; Totter Orb 0.44; Invisify Orb 0.44; One-Shot Orb 0.44; Itemizer Orb 0.44; Hurl Orb 0.44; Mobile Orb 0.44; Spurn Orb 0.44; Foe-Hold Orb 0.44; All-Mach Orb 0.44; Foe-Fear Orb 0.44; All-Hit Orb 0.44; Foe-Seal Orb 0.44; Vacuum-Cut 0.33; Flash 0.33; Twist Band 0.31; Scope Lens 0.31; Persim Band 0.31; Insomniscope 0.31; Def. Scarf 0.31; Zinc Band 0.31
+- MH B1-7F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-7F: Poké 100.0
+
+## Deep Dusk Forest (11F)
+- FLOOR B1-11F: Poké 31.5; Apple 11.81; Oran Berry 4.53; Stick 3.94; Iron Thorn 3.94; Pecha Berry 1.94; Heal Seed 1.3; Hunger Seed 1.3; Sleep Seed 1.3; Blast Seed 1.3; Stun Seed 1.3; Pure Seed 1.3; Max Elixir 1.17; Stamina Band 1.01; Warp Seed 0.91; Power Band 0.87; Special Band 0.87; Escape Orb 0.84; Rollcall Orb 0.84; X-Eye Seed 0.78; Pecha Scarf 0.73; Reviver Seed 0.65; Cheri Berry 0.65; Vile Seed 0.65; Violent Seed 0.65; Focus Punch 0.44; Water Pulse 0.44; Light Screen 0.44; Brick Break 0.44; Reflect 0.44; Rest 0.44; Energy Ball 0.44; Embargo 0.44; Recycle 0.44; Dive 0.44; Thunder Wave 0.44; Swords Dance 0.44; Rebound Orb 0.42; Switcher Orb 0.42; Blowback Orb 0.42; Warp Orb 0.42; Transfer Orb 0.42; Luminous Orb 0.42; Petrify Orb 0.42; Decoy Orb 0.42; Slumber Orb 0.42; Totter Orb 0.42; Invisify Orb 0.42; One-Shot Orb 0.42; Itemizer Orb 0.42; Hurl Orb 0.42; Mobile Orb 0.42; Spurn Orb 0.42; Foe-Hold Orb 0.42; All-Mach Orb 0.42; Foe-Fear Orb 0.42; All-Hit Orb 0.42; Foe-Seal Orb 0.42; Vacuum-Cut 0.33; Flash 0.33
+- MH B1-11F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-11F: Poké 100.0
+
+## Treeshroud Forest (19F)
+- FLOOR B1-19F: Poké 31.5; Iron Thorn 7.87; Oran Berry 5.07; Apple 3.78; Pecha Berry 2.17; Heal Seed 1.45; Sleep Seed 1.45; Blast Seed 1.45; Stun Seed 1.45; Pure Seed 1.45; Violent Seed 1.45; Max Elixir 1.3; Stamina Band 1.21; Power Band 1.03; Special Band 1.03; Warp Seed 1.01; Pecha Scarf 0.86; Escape Orb 0.86; Reviver Seed 0.72; Cheri Berry 0.72; Rollcall Orb 0.64; White Gummi 0.47; Red Gummi 0.47; Blue Gummi 0.47; Grass Gummi 0.47; Yellow Gummi 0.47; Clear Gummi 0.47; Orange Gummi 0.47; Pink Gummi 0.47; Brown Gummi 0.47; Sky Gummi 0.47; Gold Gummi 0.47; Green Gummi 0.47; Gray Gummi 0.47; Purple Gummi 0.47; Royal Gummi 0.47; Black Gummi 0.47; Silver Gummi 0.47; Focus Punch 0.44; Water Pulse 0.44; Light Screen 0.44; Brick Break 0.44; Reflect 0.44; Rest 0.44; Energy Ball 0.44; Embargo 0.44; Recycle 0.44; Dive 0.44; Thunder Wave 0.44; Swords Dance 0.44; Evasion Orb 0.43; Mug Orb 0.43; Rebound Orb 0.43; Switcher Orb 0.43; Blowback Orb 0.43; Warp Orb 0.43; Transfer Orb 0.43; Luminous Orb 0.43; Petrify Orb 0.43; Stayaway Orb 0.43; Decoy Orb 0.43; Slumber Orb 0.43; Totter Orb 0.43; Silence Orb 0.43; Itemizer Orb 0.43; Hurl Orb 0.43; Spurn Orb 0.43; Foe-Hold Orb 0.43; All-Mach Orb 0.43; Foe-Fear Orb 0.43; All-Hit Orb 0.43; Foe-Seal Orb 0.43; Twist Band 0.34; Scope Lens 0.34; Persim Band 0.34; Insomniscope 0.34; Vacuum-Cut 0.33; Flash 0.33
+- MH B1-19F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-19F: Poké 100.0
+
+## Hidden Land (15F)
+- FLOOR B1-8F: Poké 19.35; Iron Thorn 9.68; Gravelerock 6.45; Apple 2.65; Big Apple 2.65; Oran Berry 2.17; Stamina Band 1.71; Power Band 1.47; Special Band 1.47; Pure Seed 1.45; Heal Seed 1.44; Sleep Seed 1.44; Blast Seed 1.44; Stun Seed 1.44; Violent Seed 1.44; Max Elixir 1.3; Pecha Scarf 1.22; Escape Orb 1.17; Warp Seed 1.01; Rollcall Orb 0.88; X-Eye Seed 0.87; Reviver Seed 0.72; Rawst Berry 0.72; Quick Seed 0.72; Pecha Berry 0.72; Cheri Berry 0.72; Chesto Berry 0.72; Evasion Orb 0.59; Mug Orb 0.59; Rebound Orb 0.59; Switcher Orb 0.59; Blowback Orb 0.59; Warp Orb 0.59; Transfer Orb 0.59; Luminous Orb 0.59; Petrify Orb 0.59; Stayaway Orb 0.59; Decoy Orb 0.59; Slumber Orb 0.59; Totter Orb 0.59; Silence Orb 0.59; Itemizer Orb 0.59; Hurl Orb 0.59; Spurn Orb 0.59; Foe-Hold Orb 0.59; All-Mach Orb 0.59; Foe-Fear Orb 0.59; All-Hit Orb 0.59; Foe-Seal Orb 0.59; Heal Ribbon 0.49; Twist Band 0.49; Joy Ribbon 0.49; Persim Band 0.49; Def. Scarf 0.49; Zinc Band 0.49; Lockon Specs 0.49; White Gummi 0.44; Red Gummi 0.44; Blue Gummi 0.44; Grass Gummi 0.44; Yellow Gummi 0.44; Clear Gummi 0.44; Orange Gummi 0.44; Pink Gummi 0.44; Brown Gummi 0.44; Sky Gummi 0.44; Gold Gummi 0.44; Green Gummi 0.44; Gray Gummi 0.44; Purple Gummi 0.44; Royal Gummi 0.44; Black Gummi 0.44; Silver Gummi 0.44
+- FLOOR B9-15F: Poké 20.69; Iron Thorn 10.34; Gravelerock 6.9; Apple 2.84; Big Apple 2.84; Stamina Band 1.83; Power Band 1.57; Special Band 1.57; Oran Berry 1.54; Pecha Scarf 1.3; Escape Orb 1.25; Heal Seed 1.03; Sleep Seed 1.03; Blast Seed 1.03; Stun Seed 1.03; Pure Seed 1.03; Violent Seed 1.03; Rollcall Orb 0.94; Max Elixir 0.93; Warp Seed 0.72; Evasion Orb 0.63; Mug Orb 0.63; Rebound Orb 0.63; Switcher Orb 0.63; Blowback Orb 0.63; Warp Orb 0.63; Transfer Orb 0.63; Luminous Orb 0.63; Petrify Orb 0.63; Stayaway Orb 0.63; Decoy Orb 0.63; Slumber Orb 0.63; Totter Orb 0.63; Silence Orb 0.63; Itemizer Orb 0.63; Hurl Orb 0.63; Spurn Orb 0.63; Foe-Hold Orb 0.63; All-Mach Orb 0.63; Foe-Fear Orb 0.63; All-Hit Orb 0.63; Foe-Seal Orb 0.63; X-Eye Seed 0.62; Heal Ribbon 0.52; Twist Band 0.52; Joy Ribbon 0.52; Persim Band 0.52; Def. Scarf 0.52; Zinc Band 0.52; Lockon Specs 0.52; Reviver Seed 0.51; Rawst Berry 0.51; Quick Seed 0.51; Pecha Berry 0.51; Cheri Berry 0.51; Chesto Berry 0.51; White Gummi 0.47; Red Gummi 0.47; Blue Gummi 0.47; Grass Gummi 0.47; Yellow Gummi 0.47; Clear Gummi 0.47; Orange Gummi 0.47; Pink Gummi 0.47; Brown Gummi 0.47; Sky Gummi 0.47; Gold Gummi 0.47; Green Gummi 0.47; Gray Gummi 0.47; Purple Gummi 0.47; Royal Gummi 0.47; Black Gummi 0.47; Silver Gummi 0.47; Slow Orb 0.31; Quick Orb 0.31; Scanner Orb 0.31; Radar Orb 0.31
+- MH B1-15F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-15F: Poké 100.0
+
+## Temporal Tower (13F)
+- FLOOR B1-8F: Poké 19.35; Iron Thorn 9.68; Gravelerock 6.45; Apple 2.65; Big Apple 2.65; Oran Berry 2.2; Heal Seed 1.47; Sleep Seed 1.47; Stun Seed 1.47; Violent Seed 1.47; Blast Seed 1.46; Pure Seed 1.46; Stamina Band 1.42; Max Elixir 1.32; Power Band 1.22; Special Band 1.22; Escape Orb 1.17; Pecha Scarf 1.02; X-Eye Seed 0.88; Rollcall Orb 0.88; Reviver Seed 0.73; Rawst Berry 0.73; Quick Seed 0.73; Pecha Berry 0.73; Cheri Berry 0.73; Warp Seed 0.73; Chesto Berry 0.73; Evasion Orb 0.59; Mug Orb 0.59; Rebound Orb 0.59; Switcher Orb 0.59; Blowback Orb 0.59; Warp Orb 0.59; Transfer Orb 0.59; Luminous Orb 0.59; Petrify Orb 0.59; Stayaway Orb 0.59; Decoy Orb 0.59; Slumber Orb 0.59; Totter Orb 0.59; Silence Orb 0.59; Itemizer Orb 0.59; Hurl Orb 0.59; Spurn Orb 0.59; Foe-Hold Orb 0.59; All-Mach Orb 0.59; Foe-Fear Orb 0.59; All-Hit Orb 0.59; Foe-Seal Orb 0.59; White Gummi 0.44; Red Gummi 0.44; Blue Gummi 0.44; Grass Gummi 0.44; Yellow Gummi 0.44; Clear Gummi 0.44; Orange Gummi 0.44; Pink Gummi 0.44; Brown Gummi 0.44; Sky Gummi 0.44; Gold Gummi 0.44; Green Gummi 0.44; Gray Gummi 0.44; Purple Gummi 0.44; Royal Gummi 0.44; Black Gummi 0.44; Silver Gummi 0.44; Heal Ribbon 0.41; Twist Band 0.41; Scope Lens 0.41; Patsy Band 0.41; Joy Ribbon 0.41; Persim Band 0.41; Insomniscope 0.41; Def. Scarf 0.41; Zinc Band 0.41; Lockon Specs 0.41; Munch Belt 0.41
+- FLOOR B9-13F: Poké 20.69; Iron Thorn 10.34; Gravelerock 6.9; Apple 2.84; Big Apple 2.84; Oran Berry 1.57; Stamina Band 1.52; Power Band 1.3; Special Band 1.3; Escape Orb 1.25; Pecha Scarf 1.09; Heal Seed 1.05; Sleep Seed 1.05; Stun Seed 1.05; Violent Seed 1.05; Blast Seed 1.04; Pure Seed 1.04; Max Elixir 0.94; Rollcall Orb 0.94; X-Eye Seed 0.63; Evasion Orb 0.63; Mug Orb 0.63; Rebound Orb 0.63; Switcher Orb 0.63; Blowback Orb 0.63; Warp Orb 0.63; Transfer Orb 0.63; Luminous Orb 0.63; Petrify Orb 0.63; Stayaway Orb 0.63; Decoy Orb 0.63; Slumber Orb 0.63; Totter Orb 0.63; Silence Orb 0.63; Itemizer Orb 0.63; Hurl Orb 0.63; Spurn Orb 0.63; Foe-Hold Orb 0.63; All-Mach Orb 0.63; Foe-Fear Orb 0.63; All-Hit Orb 0.63; Foe-Seal Orb 0.63; Reviver Seed 0.52; Rawst Berry 0.52; Quick Seed 0.52; Pecha Berry 0.52; Cheri Berry 0.52; Warp Seed 0.52; Chesto Berry 0.52; White Gummi 0.47; Red Gummi 0.47; Blue Gummi 0.47; Grass Gummi 0.47; Yellow Gummi 0.47; Clear Gummi 0.47; Orange Gummi 0.47; Pink Gummi 0.47; Brown Gummi 0.47; Sky Gummi 0.47; Gold Gummi 0.47; Green Gummi 0.47; Gray Gummi 0.47; Purple Gummi 0.47; Royal Gummi 0.47; Black Gummi 0.47; Silver Gummi 0.47; Scope Lens 0.44; Zinc Band 0.44; Heal Ribbon 0.43; Twist Band 0.43; Patsy Band 0.43; Joy Ribbon 0.43; Persim Band 0.43; Insomniscope 0.43; Def. Scarf 0.43; Lockon Specs 0.43; Munch Belt 0.43; Slow Orb 0.31; Quick Orb 0.31; Scanner Orb 0.31; Radar Orb 0.31
+- MH B1-13F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-13F: Poké 100.0
+
+## Mystifying Forest (13F)
+- FLOOR B1-13F: Poké 29.91; Gravelerock 8.54; Stick 4.28; Oran Berry 3.96; Iron Thorn 2.57; Quick Seed 1.98; Warp Seed 1.98; Silver Spike 1.71; Apple 1.57; Blinker Seed 1.32; X-Eye Seed 1.32; Totter Seed 1.32; Pure Seed 1.32; Max Elixir 1.19; Doom Seed 1.06; Sleep Seed 1.05; Pass Scarf 0.78; Eyedrop Seed 0.66; Reviver Seed 0.66; Rawst Berry 0.66; Pecha Berry 0.66; Cheri Berry 0.66; Chesto Berry 0.66; Blowback Orb 0.57; Luminous Orb 0.57; Pounce Orb 0.57; Trawl Orb 0.57; Cleanse Orb 0.57; Slumber Orb 0.57; Rollcall Orb 0.57; Twist Band 0.52; Scope Lens 0.52; Patsy Band 0.52; No-Stick Cap 0.52; Insomniscope 0.52; Gone Pebble 0.43; Wander Gummi 0.43
+- MH B1-13F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-13F: Poké 100.0
+
+## Surrounded Sea (19F)
+- FLOOR B1-19F: Poké 30.53; Gravelerock 11.45; Iron Thorn 6.87; Silver Spike 4.58; Escape Orb 2.94; Switcher Orb 1.47; Warp Orb 1.47; Oran Berry 1.41; Eyedrop Seed 1.41; Rawst Berry 1.41; Quick Seed 1.41; Pecha Berry 1.41; Warp Seed 1.41; Chesto Berry 1.41; Evasion Orb 0.98; Rebound Orb 0.98; Blowback Orb 0.98; Petrify Orb 0.98; Pounce Orb 0.98; Trawl Orb 0.98; Cleanse Orb 0.98; Scanner Orb 0.98; Radar Orb 0.98; Trapbust Orb 0.98; Rollcall Orb 0.98; Hurl Orb 0.98; Max Elixir 0.85; Doom Seed 0.75; Sleep Seed 0.75; Def. Scarf 0.71; Pass Scarf 0.71; Big Apple 0.61; Apple 0.6; Foe-Fear Orb 0.49; All-Hit Orb 0.49; Foe-Seal Orb 0.49; Reviver Seed 0.47; Blinker Seed 0.47; X-Eye Seed 0.47; Cheri Berry 0.47; Totter Seed 0.47; Gone Pebble 0.39; Wander Gummi 0.39; Twist Band 0.36; No-Stick Cap 0.36; Joy Ribbon 0.36; Racket Band 0.36; Special Band 0.36; Zinc Band 0.36
+- MH B1-19F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-19F: Poké 100.0
+
+## Miracle Sea (18F)
+- FLOOR B1-18F: Poké 29.85; Gravelerock 11.2; Stick 5.59; Iron Thorn 3.36; Escape Orb 2.87; Silver Spike 2.24; Switcher Orb 1.43; Warp Orb 1.43; Apple 1.37; Oran Berry 1.34; Eyedrop Seed 1.34; Rawst Berry 1.34; Quick Seed 1.34; Pecha Berry 1.34; Warp Seed 1.34; Chesto Berry 1.34; Evasion Orb 0.96; Rebound Orb 0.96; Blowback Orb 0.96; Petrify Orb 0.96; Pounce Orb 0.96; Trawl Orb 0.96; Cleanse Orb 0.96; Scanner Orb 0.96; Radar Orb 0.96; Trapbust Orb 0.96; Rollcall Orb 0.96; Hurl Orb 0.96; Totter Seed 0.89; Def. Scarf 0.86; Max Elixir 0.8; Sleep Seed 0.72; Doom Seed 0.71; Foe-Fear Orb 0.48; All-Hit Orb 0.48; Foe-Seal Orb 0.48; Reviver Seed 0.45; Blinker Seed 0.45; X-Eye Seed 0.45; Cheri Berry 0.45; Twist Band 0.43; No-Stick Cap 0.43; Joy Ribbon 0.43; Racket Band 0.43; Special Band 0.43; Zinc Band 0.43; Gone Pebble 0.37; Wander Gummi 0.37
+- MH B1-18F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-18F: Poké 100.0
+
+## Mt. Travail (18F)
+- FLOOR B1-18F: Poké 47.06; Geo Pebble 17.65; Oran Berry 9.29; Warp Seed 4.64; Max Elixir 4.64; Pecha Berry 3.09; Doom Seed 2.48; X-Eye Seed 2.48; Blinker Seed 2.47; Sleep Seed 2.47; Cheri Berry 1.55; Dropeye Seed 0.31; Reviser Seed 0.31; Slip Seed 0.31; Via Seed 0.31; Mix Elixir 0.31; Oren Berry 0.31; Dough Seed 0.31
+- MH B1-18F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-18F: Poké 100.0
+
+## The Nightmare (16F)
+- FLOOR B1-16F: Poké 39.61; Oran Berry 7.68; Escape Orb 3.93; Gravelerock 3.85; Quick Seed 3.84; Warp Seed 3.84; Max Elixir 3.84; Blinker Seed 2.05; X-Eye Seed 2.05; Sleep Seed 2.05; Switcher Orb 1.97; Warp Orb 1.97; Evasion Orb 1.31; Rebound Orb 1.31; Blowback Orb 1.31; Petrify Orb 1.31; Pounce Orb 1.31; Trawl Orb 1.31; Cleanse Orb 1.31; Scanner Orb 1.31; Radar Orb 1.31; Trapbust Orb 1.31; Rollcall Orb 1.31; Hurl Orb 1.31; Pecha Berry 1.28; Cheri Berry 1.28; Geo Pebble 1.1; Gone Pebble 0.49; Wander Gummi 0.49; Foe-Fear Orb 0.39; All-Hit Orb 0.39; Foe-Seal Orb 0.39
+- MH B1-16F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-16F: Poké 100.0
+
+## Spacial Rift (15F)
+- FLOOR B1-15F: Poké 25.36; Apple 5.33; Stick 3.62; Gravelerock 2.82; Oran Berry 2.42; Quick Seed 2.42; Warp Seed 2.42; Max Elixir 2.42; Iron Thorn 2.17; Silver Spike 1.45; Blinker Seed 1.29; Doom Seed 1.29; X-Eye Seed 1.29; Hunger Seed 1.29; Totter Seed 1.29; Sleep Seed 1.29; Rawst Berry 0.81; Pecha Berry 0.81; Blowback Orb 0.81; Pounce Orb 0.81; Trawl Orb 0.81; Escape Orb 0.81; Geo Pebble 0.8; Reviver Seed 0.8; Cheri Berry 0.8; White Gummi 0.53; Red Gummi 0.53; Blue Gummi 0.53; Grass Gummi 0.53; Yellow Gummi 0.53; Clear Gummi 0.53; Orange Gummi 0.53; Pink Gummi 0.53; Brown Gummi 0.53; Sky Gummi 0.53; Gold Gummi 0.53; Green Gummi 0.53; Gray Gummi 0.53; Purple Gummi 0.53; Royal Gummi 0.53; Black Gummi 0.53; Silver Gummi 0.53; Curve Band 0.52; Pass Scarf 0.52; Rainy Orb 0.41; See-Trap Orb 0.41; Luminous Orb 0.41; Totter Orb 0.41; Radar Orb 0.41; Shocker Orb 0.41; Hurl Orb 0.41; Hail Orb 0.4; Sunny Orb 0.4; Evasion Orb 0.4; Sandy Orb 0.4; Rocky Orb 0.4; Rebound Orb 0.4; Lob Orb 0.4; Switcher Orb 0.4; Warp Orb 0.4; Transfer Orb 0.4; Slow Orb 0.4; Quick Orb 0.4; Petrify Orb 0.4; Stayaway Orb 0.4; Decoy Orb 0.4; Slumber Orb 0.4; Silence Orb 0.4; Scanner Orb 0.4; Trapbust Orb 0.4; Rollcall Orb 0.4; Invisify Orb 0.4; Identify Orb 0.4; Sizebust Orb 0.4; Trapper Orb 0.4; Itemizer Orb 0.4; Mobile Orb 0.4; Stairs Orb 0.4; Longtoss Orb 0.4
+- MH B1-15F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-15F: Poké 100.0
+
+## Dark Crater (15F)
+- FLOOR B1-15F: Poké 28.37; Stick 5.32; Apple 5.22; Oran Berry 4.99; Iron Thorn 3.19; Escape Orb 2.81; Gravelerock 2.75; Quick Seed 2.49; Warp Seed 2.49; Max Elixir 2.49; Silver Spike 2.13; Switcher Orb 1.41; Warp Orb 1.41; Doom Seed 1.33; Sleep Seed 1.33; Evasion Orb 0.94; Rebound Orb 0.94; Blowback Orb 0.94; Petrify Orb 0.94; Pounce Orb 0.94; Trawl Orb 0.94; Cleanse Orb 0.94; Scanner Orb 0.94; Radar Orb 0.94; Trapbust Orb 0.94; Rollcall Orb 0.94; Hurl Orb 0.94; Eyedrop Seed 0.83; Reviver Seed 0.83; Rawst Berry 0.83; Pecha Berry 0.83; Cheri Berry 0.83; Chesto Berry 0.83; Geo Pebble 0.79; White Gummi 0.52; Red Gummi 0.52; Blue Gummi 0.52; Grass Gummi 0.52; Yellow Gummi 0.52; Clear Gummi 0.52; Orange Gummi 0.52; Pink Gummi 0.52; Brown Gummi 0.52; Sky Gummi 0.52; Gold Gummi 0.52; Green Gummi 0.52; Gray Gummi 0.52; Purple Gummi 0.52; Royal Gummi 0.52; Black Gummi 0.52; Silver Gummi 0.52; Mobile Scarf 0.39; Gone Pebble 0.35; Wander Gummi 0.35
+- MH B1-15F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-15F: Poké 100.0
+
+## Concealed Ruins (29F)
+- FLOOR B1-27F: Poké 29.85; Gravelerock 11.2; Stick 5.59; Apple 3.73; Iron Thorn 3.36; Escape Orb 2.87; Silver Spike 2.24; Switcher Orb 1.43; Warp Orb 1.43; Eyedrop Seed 1.27; Rawst Berry 1.27; Pecha Berry 1.27; Warp Seed 1.27; Oran Berry 1.26; Quick Seed 1.26; Chesto Berry 1.26; Evasion Orb 0.96; Rebound Orb 0.96; Blowback Orb 0.96; Petrify Orb 0.96; Pounce Orb 0.96; Trawl Orb 0.96; Cleanse Orb 0.96; Scanner Orb 0.96; Radar Orb 0.96; Trapbust Orb 0.96; Rollcall Orb 0.96; Hurl Orb 0.96; Def. Scarf 0.86; Blinker Seed 0.84; X-Eye Seed 0.84; Totter Seed 0.84; Max Elixir 0.76; Doom Seed 0.67; Sleep Seed 0.67; Foe-Fear Orb 0.48; All-Hit Orb 0.48; Foe-Seal Orb 0.48; Twist Band 0.43; No-Stick Cap 0.43; Joy Ribbon 0.43; Racket Band 0.43; Special Band 0.43; Zinc Band 0.43; Reviver Seed 0.42; Cheri Berry 0.42; Gone Pebble 0.37; Wander Gummi 0.37
+- FLOOR B28-29F: Poké 97.56; Gone Pebble 1.22; Wander Gummi 1.22
+- MH B1-29F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-29F: Poké 100.0
+
+## World Abyss (29F)
+- FLOOR B1-29F: Poké 36.04; Oran Berry 11.11; Silver Spike 9.01; Gravelerock 7.01; Doom Seed 2.96; Sleep Seed 2.96; Escape Orb 2.14; Geo Pebble 2.0; Heal Seed 1.85; Quick Seed 1.85; Pecha Berry 1.85; Cheri Berry 1.85; Switcher Orb 1.07; Warp Orb 1.07; Gold Ribbon 0.78; Radar Orb 0.72; Evasion Orb 0.71; Rebound Orb 0.71; Blowback Orb 0.71; Petrify Orb 0.71; Pounce Orb 0.71; Trawl Orb 0.71; Cleanse Orb 0.71; Scanner Orb 0.71; Trapbust Orb 0.71; Rollcall Orb 0.71; Hurl Orb 0.71; Gone Pebble 0.45; Wander Gummi 0.45; Dropeye Seed 0.37; Reviser Seed 0.37; Slip Seed 0.37; Via Seed 0.37; Mix Elixir 0.37; Oren Berry 0.37; Dough Seed 0.37
+- MH B1-29F: Poké 40.0; Blue Gummi 2.36; Orange Gummi 2.36; Gold Gummi 2.36; Royal Gummi 2.36; White Gummi 2.35; Red Gummi 2.35; Grass Gummi 2.35; Yellow Gummi 2.35; Clear Gummi 2.35; Pink Gummi 2.35; Brown Gummi 2.35; Sky Gummi 2.35; Green Gummi 2.35; Gray Gummi 2.35; Purple Gummi 2.35; Black Gummi 2.35; Silver Gummi 2.35; Evasion Orb 0.45; Snatch Orb 0.45; See-Trap Orb 0.45; Rebound Orb 0.45; Switcher Orb 0.45; Blowback Orb 0.45; Transfer Orb 0.45; Luminous Orb 0.45; Petrify Orb 0.45; Pounce Orb 0.45; Trawl Orb 0.45; Cleanse Orb 0.45; Decoy Orb 0.45; Slumber Orb 0.45; Totter Orb 0.45; Silence Orb 0.45; Scanner Orb 0.45; Radar Orb 0.45; Trapbust Orb 0.45; Invisify Orb 0.45; One-Shot Orb 0.45; Itemizer Orb 0.45; Spurn Orb 0.45; Foe-Hold Orb 0.45; All-Mach Orb 0.45; Foe-Fear Orb 0.45; All-Hit Orb 0.45; Foe-Seal Orb 0.45
+- BURIED B1-29F: Poké 46.29; Lost Loot 23.15; White Gummi 1.36; Red Gummi 1.36; Blue Gummi 1.36; Grass Gummi 1.36; Yellow Gummi 1.36; Clear Gummi 1.36; Orange Gummi 1.36; Pink Gummi 1.36; Brown Gummi 1.36; Sky Gummi 1.36; Gold Gummi 1.36; Green Gummi 1.36; Gray Gummi 1.36; Purple Gummi 1.36; Royal Gummi 1.36; Black Gummi 1.36; Silver Gummi 1.36; Sitrus Berry 0.98; Life Seed 0.98; Joy Seed 0.98; Protein 0.98; Calcium 0.98; Iron 0.98; Ginseng 0.97; Zinc 0.58
+
+## Mystery Jungle (29F)
+- FLOOR B1-29F: Poké 21.58; Gravelerock 10.79; Stick 5.39; Apple 3.6; Iron Thorn 3.24; Escape Orb 2.77; Silver Spike 2.16; Eyedrop Seed 2.14; Rawst Berry 2.14; Pecha Berry 2.14; Warp Seed 2.14; Oran Berry 2.13; Quick Seed 2.13; Chesto Berry 2.13; Blinker Seed 1.42; X-Eye Seed 1.42; Totter Seed 1.42; Switcher Orb 1.38; Warp Orb 1.38; Max Elixir 1.28; Doom Seed 1.14; Sleep Seed 1.14; Evasion Orb 0.92; Rebound Orb 0.92; Blowback Orb 0.92; Petrify Orb 0.92; Pounce Orb 0.92; Trawl Orb 0.92; Cleanse Orb 0.92; Scanner Orb 0.92; Radar Orb 0.92; Trapbust Orb 0.92; Rollcall Orb 0.92; Hurl Orb 0.92; Def. Scarf 0.83; Reviver Seed 0.71; Cheri Berry 0.71; Foe-Fear Orb 0.46; All-Hit Orb 0.46; Foe-Seal Orb 0.46; Twist Band 0.41; No-Stick Cap 0.41; Joy Ribbon 0.41; Racket Band 0.41; Special Band 0.41; Zinc Band 0.41; Gone Pebble 0.36; Wander Gummi 0.36
+- MH B1-29F: Poké 40.0; Blue Gummi 2.36; Orange Gummi 2.36; Gold Gummi 2.36; Royal Gummi 2.36; White Gummi 2.35; Red Gummi 2.35; Grass Gummi 2.35; Yellow Gummi 2.35; Clear Gummi 2.35; Pink Gummi 2.35; Brown Gummi 2.35; Sky Gummi 2.35; Green Gummi 2.35; Gray Gummi 2.35; Purple Gummi 2.35; Black Gummi 2.35; Silver Gummi 2.35; Evasion Orb 0.45; Snatch Orb 0.45; See-Trap Orb 0.45; Rebound Orb 0.45; Switcher Orb 0.45; Blowback Orb 0.45; Transfer Orb 0.45; Luminous Orb 0.45; Petrify Orb 0.45; Pounce Orb 0.45; Trawl Orb 0.45; Cleanse Orb 0.45; Decoy Orb 0.45; Slumber Orb 0.45; Totter Orb 0.45; Silence Orb 0.45; Scanner Orb 0.45; Radar Orb 0.45; Trapbust Orb 0.45; Invisify Orb 0.45; One-Shot Orb 0.45; Itemizer Orb 0.45; Spurn Orb 0.45; Foe-Hold Orb 0.45; All-Mach Orb 0.45; Foe-Fear Orb 0.45; All-Hit Orb 0.45; Foe-Seal Orb 0.45
+- BURIED B1-29F: Poké 46.29; Lost Loot 23.15; White Gummi 1.36; Red Gummi 1.36; Blue Gummi 1.36; Grass Gummi 1.36; Yellow Gummi 1.36; Clear Gummi 1.36; Orange Gummi 1.36; Pink Gummi 1.36; Brown Gummi 1.36; Sky Gummi 1.36; Gold Gummi 1.36; Green Gummi 1.36; Gray Gummi 1.36; Purple Gummi 1.36; Royal Gummi 1.36; Black Gummi 1.36; Silver Gummi 1.36; Sitrus Berry 0.98; Life Seed 0.98; Joy Seed 0.98; Protein 0.98; Calcium 0.98; Iron 0.98; Ginseng 0.97; Zinc 0.58
+
+## Lush Prairie (5F)
+- FLOOR B1-5F: Poké 29.63; Oran Berry 22.45; Iron Thorn 11.11; Pecha Berry 5.61; Apple 3.7; Escape Orb 3.09; Cheri Berry 2.81; Blast Seed 2.8; Heal Seed 1.69; Max Elixir 1.69; Switcher Orb 1.54; Warp Orb 1.54; Evasion Orb 1.03; Rebound Orb 1.03; Blowback Orb 1.03; Petrify Orb 1.03; Pounce Orb 1.03; Trawl Orb 1.03; Cleanse Orb 1.03; Scanner Orb 1.03; Radar Orb 1.03; Trapbust Orb 1.03; Rollcall Orb 1.03; Hurl Orb 1.03
+- MH B1-5F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-5F: Poké 100.0
+
+## Tiny Meadow (4F)
+- FLOOR B1-2F: Poké 29.63; Oran Berry 22.45; Iron Thorn 11.11; Pecha Berry 5.61; Apple 3.7; Escape Orb 3.09; Cheri Berry 2.81; Blast Seed 2.8; Heal Seed 1.69; Max Elixir 1.69; Switcher Orb 1.54; Warp Orb 1.54; Evasion Orb 1.03; Rebound Orb 1.03; Blowback Orb 1.03; Petrify Orb 1.03; Pounce Orb 1.03; Trawl Orb 1.03; Cleanse Orb 1.03; Scanner Orb 1.03; Radar Orb 1.03; Trapbust Orb 1.03; Rollcall Orb 1.03; Hurl Orb 1.03
+- FLOOR B3-4F: Poké 29.63; Oran Berry 22.45; Iron Thorn 9.26; Pecha Berry 5.61; Apple 3.7; Escape Orb 3.09; Cheri Berry 2.81; Blast Seed 2.8; Silver Spike 1.85; Heal Seed 1.69; Max Elixir 1.69; Switcher Orb 1.54; Warp Orb 1.54; Evasion Orb 1.03; Rebound Orb 1.03; Blowback Orb 1.03; Petrify Orb 1.03; Pounce Orb 1.03; Trawl Orb 1.03; Cleanse Orb 1.03; Scanner Orb 1.03; Radar Orb 1.03; Trapbust Orb 1.03; Rollcall Orb 1.03; Hurl Orb 1.03
+- MH B1-4F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-4F: Poké 100.0
+
+## Murky Forest (6F)
+- FLOOR B1-2F: Poké 28.16; Apple 14.08; Oran Berry 7.42; Iron Thorn 7.04; Gravelerock 4.93; Max Elixir 4.45; Reviver Seed 2.38; Petrify Orb 2.07; Blinker Seed 1.49; Pecha Berry 1.49; Chesto Berry 1.49; Eyedrop Seed 1.48; Rawst Berry 1.48; Cheri Berry 1.48; Totter Seed 1.48; See-Trap Orb 1.04; Warp Orb 1.04; Quick Orb 1.04; Luminous Orb 1.04; Decoy Orb 1.04; Escape Orb 1.04; Scanner Orb 1.04; Radar Orb 1.04; Trapbust Orb 1.04; Spurn Orb 1.04; Foe-Hold Orb 1.04; All-Mach Orb 1.04; Foe-Fear Orb 1.04; All-Hit Orb 1.04; Foe-Seal Orb 1.04; Persim Band 0.44; Power Band 0.44; Pecha Scarf 0.44; Insomniscope 0.44; Def. Scarf 0.44; Stamina Band 0.44; Special Band 0.44; Zinc Band 0.44
+- FLOOR B3-6F: Poké 28.16; Apple 14.08; Iron Thorn 7.04; Oran Berry 7.0; Gravelerock 4.93; Max Elixir 4.2; Totter Seed 2.8; Reviver Seed 2.24; Petrify Orb 2.07; Eyedrop Seed 1.4; Blinker Seed 1.4; Rawst Berry 1.4; Pecha Berry 1.4; Cheri Berry 1.4; Chesto Berry 1.4; See-Trap Orb 1.04; Warp Orb 1.04; Quick Orb 1.04; Luminous Orb 1.04; Decoy Orb 1.04; Escape Orb 1.04; Scanner Orb 1.04; Radar Orb 1.04; Trapbust Orb 1.04; Spurn Orb 1.04; Foe-Hold Orb 1.04; All-Mach Orb 1.04; Foe-Fear Orb 1.04; All-Hit Orb 1.04; Foe-Seal Orb 1.04; Persim Band 0.44; Power Band 0.44; Pecha Scarf 0.44; Insomniscope 0.44; Def. Scarf 0.44; Stamina Band 0.44; Special Band 0.44; Zinc Band 0.44
+- MH B1-6F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-6F: Poké 100.0
+
+## Barren Valley (5F)
+- FLOOR B1-5F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-5F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-5F: Poké 100.0
+
+## Dark Wasteland (4F)
+- FLOOR B1-4F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-4F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-4F: Poké 100.0
+
+## Temporal Tower (10F)
+- FLOOR B1-10F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-10F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-10F: Poké 100.0
+
+## Dusk Forest (7F)
+- FLOOR B1-7F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-7F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-7F: Poké 100.0
+
+## Spacial Cliffs (9F)
+- FLOOR B1-9F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-9F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-9F: Poké 100.0
+
+## Vast Ice Mountain (9F)
+- FLOOR B1-9F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-9F: Poké 47.62; White Gummi 2.8; Red Gummi 2.8; Blue Gummi 2.8; Grass Gummi 2.8; Yellow Gummi 2.8; Clear Gummi 2.8; Orange Gummi 2.8; Pink Gummi 2.8; Brown Gummi 2.8; Sky Gummi 2.8; Gold Gummi 2.8; Green Gummi 2.8; Gray Gummi 2.8; Purple Gummi 2.8; Royal Gummi 2.8; Black Gummi 2.8; Silver Gummi 2.8
+- BURIED B1-9F: Poké 100.0
+
+## Southern Jungle (9F)
+- FLOOR B1-9F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-9F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-9F: Poké 100.0
+
+## Deep Boulder Quarry (5F)
+- FLOOR B1-5F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-5F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-5F: Poké 100.0
+
+## Deep Limestone Cavern (5F)
+- FLOOR B1-5F: Poké 28.57; Apple 14.29; Iron Thorn 10.71; Oran Berry 5.16; Max Elixir 3.87; Gravelerock 3.58; Totter Seed 2.58; Petrify Orb 2.1; Reviver Seed 2.06; Eyedrop Seed 1.29; Blinker Seed 1.29; Rawst Berry 1.29; Pecha Berry 1.29; Cheri Berry 1.29; Chesto Berry 1.29; See-Trap Orb 1.05; Warp Orb 1.05; Quick Orb 1.05; Luminous Orb 1.05; Decoy Orb 1.05; Escape Orb 1.05; Scanner Orb 1.05; Radar Orb 1.05; Trapbust Orb 1.05; Spurn Orb 1.05; Foe-Hold Orb 1.05; All-Mach Orb 1.05; Foe-Fear Orb 1.05; All-Hit Orb 1.05; Foe-Seal Orb 1.05; Persim Band 0.45; Power Band 0.45; Pecha Scarf 0.45; Insomniscope 0.45; Def. Scarf 0.45; Stamina Band 0.45; Special Band 0.45; Zinc Band 0.45
+- MH B1-5F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-5F: Poké 100.0
+
+## Ice Aegis Cave (3F)
+- FLOOR B1-3F: Oran Berry 20.72; Gravelerock 12.99; Pecha Berry 6.91; Warp Seed 6.91; Escape Orb 6.49; Doom Seed 5.53; X-Eye Seed 5.53; Sleep Seed 5.53; Apple 4.78; Reviver Seed 3.45; Blinker Seed 3.45; Cheri Berry 3.45; Max Elixir 3.45; Key 2.6; White Gummi 0.48; Red Gummi 0.48; Blue Gummi 0.48; Grass Gummi 0.48; Yellow Gummi 0.48; Clear Gummi 0.48; Orange Gummi 0.48; Pink Gummi 0.48; Brown Gummi 0.48; Sky Gummi 0.48; Gold Gummi 0.48; Green Gummi 0.48; Gray Gummi 0.48; Purple Gummi 0.48; Royal Gummi 0.48; Black Gummi 0.48; Silver Gummi 0.48
+- MH B1-3F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-3F: Poké 100.0
+
+## Rock Aegis Cave (3F)
+- FLOOR B1-3F: Oran Berry 20.72; Gravelerock 12.99; Pecha Berry 6.91; Warp Seed 6.91; Escape Orb 6.49; Doom Seed 5.53; X-Eye Seed 5.53; Sleep Seed 5.53; Apple 4.78; Reviver Seed 3.45; Blinker Seed 3.45; Cheri Berry 3.45; Max Elixir 3.45; Key 2.6; White Gummi 0.48; Red Gummi 0.48; Blue Gummi 0.48; Grass Gummi 0.48; Yellow Gummi 0.48; Clear Gummi 0.48; Orange Gummi 0.48; Pink Gummi 0.48; Brown Gummi 0.48; Sky Gummi 0.48; Gold Gummi 0.48; Green Gummi 0.48; Gray Gummi 0.48; Purple Gummi 0.48; Royal Gummi 0.48; Black Gummi 0.48; Silver Gummi 0.48
+- MH B1-3F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-3F: Poké 100.0
+
+## Steel Aegis Cave (4F)
+- FLOOR B1-4F: Oran Berry 20.72; Gravelerock 12.99; Pecha Berry 6.91; Warp Seed 6.91; Escape Orb 6.49; Doom Seed 5.53; X-Eye Seed 5.53; Sleep Seed 5.53; Apple 4.78; Reviver Seed 3.45; Blinker Seed 3.45; Cheri Berry 3.45; Max Elixir 3.45; Key 2.6; White Gummi 0.48; Red Gummi 0.48; Blue Gummi 0.48; Grass Gummi 0.48; Yellow Gummi 0.48; Clear Gummi 0.48; Orange Gummi 0.48; Pink Gummi 0.48; Brown Gummi 0.48; Sky Gummi 0.48; Gold Gummi 0.48; Green Gummi 0.48; Gray Gummi 0.48; Purple Gummi 0.48; Royal Gummi 0.48; Black Gummi 0.48; Silver Gummi 0.48
+- MH B1-4F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-4F: Poké 100.0
+
+## Sky Peak Summit Pass (5F)
+- FLOOR B1-5F: Poké 27.78; Apple 13.62; Iron Thorn 10.42; Oran Berry 4.63; Gravelerock 3.47; Max Elixir 3.47; Sky Gift 2.32; Totter Seed 2.31; Petrify Orb 2.04; Reviver Seed 1.85; Eyedrop Seed 1.16; Blinker Seed 1.16; Rawst Berry 1.16; Pecha Berry 1.16; Cheri Berry 1.16; Chesto Berry 1.16; See-Trap Orb 1.02; Warp Orb 1.02; Quick Orb 1.02; Luminous Orb 1.02; Decoy Orb 1.02; Escape Orb 1.02; Scanner Orb 1.02; Radar Orb 1.02; Trapbust Orb 1.02; Spurn Orb 1.02; Foe-Hold Orb 1.02; All-Mach Orb 1.02; Foe-Fear Orb 1.02; All-Hit Orb 1.02; Foe-Seal Orb 1.02; Persim Band 0.41; Power Band 0.41; Pecha Scarf 0.41; Insomniscope 0.41; Def. Scarf 0.41; Stamina Band 0.41; Special Band 0.41; Zinc Band 0.41
+- MH B1-5F: Poké 31.58; Blue Gummi 3.1; Orange Gummi 3.1; Gold Gummi 3.1; Royal Gummi 3.1; White Gummi 3.09; Red Gummi 3.09; Grass Gummi 3.09; Yellow Gummi 3.09; Clear Gummi 3.09; Pink Gummi 3.09; Brown Gummi 3.09; Sky Gummi 3.09; Green Gummi 3.09; Gray Gummi 3.09; Purple Gummi 3.09; Black Gummi 3.09; Silver Gummi 3.09; Evasion Orb 0.36; Snatch Orb 0.36; See-Trap Orb 0.36; Rebound Orb 0.36; Switcher Orb 0.36; Blowback Orb 0.36; Transfer Orb 0.36; Luminous Orb 0.36; Petrify Orb 0.36; Pounce Orb 0.36; Trawl Orb 0.36; Cleanse Orb 0.36; Decoy Orb 0.36; Slumber Orb 0.36; Totter Orb 0.36; Silence Orb 0.36; Scanner Orb 0.36; Radar Orb 0.36; Trapbust Orb 0.36; Invisify Orb 0.36; One-Shot Orb 0.36; Itemizer Orb 0.36; Spurn Orb 0.36; Foe-Hold Orb 0.36; All-Mach Orb 0.36; Foe-Fear Orb 0.36; All-Hit Orb 0.36; Foe-Seal Orb 0.36
+- BURIED B1-5F: Poké 100.0
+
+https://tahatime.com/admin/board?ticket=6021

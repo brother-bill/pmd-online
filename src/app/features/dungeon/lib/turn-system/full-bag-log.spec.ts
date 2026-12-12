@@ -12,6 +12,7 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * "The bag is full" lines say HOW full (ticket #1580): the step-over line
@@ -39,7 +40,7 @@ function corridor(): DungeonStateManager {
         }
     }
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     return state;
 }
 

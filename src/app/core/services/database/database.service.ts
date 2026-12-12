@@ -1526,17 +1526,27 @@ export class DatabaseService {
 
     private async recreateSave(): Promise<boolean> {
         this._recreated.set(true);
-        await this.database?.close().catch(() => undefined);
-        this.database = null;
-        this.openCollections = null;
+        // From the close until the fresh open has answered, the old
+        // database's failures are this close, never the save closing.
+        this.closedSave.beginReplace();
         try {
-            await webLock(openLockName(this.DB_NAME), () =>
-                removeRxDatabase(this.DB_NAME, this.storage),
-            );
-        } catch (error) {
-            this.logger.error('Failed to remove the local save database:', error);
+            await this.database?.close().catch(() => undefined);
+            this.database = null;
+            this.openCollections = null;
+            // A fresh connection: the guard opens again for it, whatever
+            // closed the old one (or the open fails on SaveNotWrittenError).
+            this.closedSave.markReplaced();
+            try {
+                await webLock(openLockName(this.DB_NAME), () =>
+                    removeRxDatabase(this.DB_NAME, this.storage),
+                );
+            } catch (error) {
+                this.logger.error('Failed to remove the local save database:', error);
+            }
+            return await this.initDatabase();
+        } finally {
+            this.closedSave.endReplace();
         }
-        return this.initDatabase();
     }
 
     /**
