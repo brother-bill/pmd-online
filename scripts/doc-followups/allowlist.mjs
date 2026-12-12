@@ -32,4 +32,9 @@ export const DOC_FOLLOWUPS_ALLOWLIST = [
         reason: "A faint intent's refusal is parked host-side until the downed state clears (doc 39 §2.5): a protocol state, not work left undone.",
         files: ['docs/design/39-intent-reliability.md'],
     },
+    {
+        pattern: /\bPhase 2\b/,
+        reason: "The finale's second phase (doc 71 §8, A4-5c): Pecharunt's scripted room after the fight, and its `phase2.*` keys, not work left undone.",
+        files: ['docs/design/71-act-4-playout.md'],
+    },
 ];
