@@ -537,7 +537,6 @@ cd e2e && npx playwright test             # MUST run from e2e/ — from the app 
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
 pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
-pnpm run lint:doc-followups               # whenever a doc under docs/audit or docs/design changed
 ```
 
 - **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
@@ -1769,33 +1768,6 @@ bug, because it hand-rolled its buttons and focus CSS. So:
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
     rewrites them in place (no path: the whole app). A word that is
     American too comes out of `scripts/american-spelling/british-words.mjs`.
-- **Work a doc leaves undone goes under its `## Open items`, with its
-  ticket** (#6319, 2026-12-12). Any doc under `docs/audit/` or
-  `docs/design/` that leaves work undone has that section, and every bullet
-  there starts with a ticket id (`#1234`, or `api-time#620`) or with
-  `none (<reason>)`, and may add `done` or `superseded by #id` after the id.
-  A generated audit emits a `## Needs a decision` section (one bullet per
-  candidate, its name first) and an Open items bullet naming each candidate.
-  `pnpm run lint:doc-followups` (`scripts/doc-followups/check.mjs`, right
-  after the spelling guard in `pnpm run lint`) holds it:
-  - It fails on an Open items bullet with neither, and on a generated
-    audit's candidate that no Open items bullet names.
-  - It fails on a block anywhere else (a paragraph, list item, table row or
-    heading, read whole) holding `phase 2`, `deferred`, `follow-up`, `TODO`,
-    `not yet checked` or `open question` with no ticket id in that block.
-    Code spans and fences are not read, nor a generated region (from the
-    heading over a `<!-- GENERATED` comment to the next heading at its level;
-    the whole file under the H1), whose words its generator owns.
-  - A marker word that is a NAME (the move category `mechanic:deferred`)
-    goes in `scripts/doc-followups/allowlist.mjs` with a reason. Never
-    an entry for undone work: file the ticket.
-  - A doc that broke the rule before the check carries
-    `<!-- doc-followups-baseline: N -->` under its H1. It fails above N,
-    and below N asks you to lower it, like `eslint-rules/lib-allowlist.mjs`:
-    a doc you fix gets its count lowered in the same PR, and a new
-    follow-up never rides on an old count.
-  - `readOpenItems(file)` there is the parser for anything that reads the
-    bullets (`{ line, ids, status, reason }`); never a second one.
 - Dev server: `pnpm dev` (`scripts/dev.mjs`: `ng serve --port 4201`, with
   the game's assets served at `/assets-local` from `assets-local/` or
   `PMD_ASSETS_DIR`, a local copy of the CDN; README.md, "Assets"). The dev
