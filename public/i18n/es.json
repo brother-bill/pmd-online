@@ -1059,6 +1059,13 @@
                     "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
                     "money": "Los {{money}} Poké que encontró están en tu cartera."
                 }
+            },
+            "rescue": {
+                "reward-gone": {
+                    "line": "Otro rescatador ya terminó este rescate; solo ganarás puntos de rescate. ¿Continuar o salir?",
+                    "continue": "Continuar",
+                    "leave": "Salir"
+                }
             }
         },
         "act1": {
