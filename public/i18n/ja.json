@@ -625,6 +625,11 @@
                 }
             }
         },
+        "line": {
+            "main": {
+                "name": "メインストーリー"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 覚えたレシピ：{{name}}"
