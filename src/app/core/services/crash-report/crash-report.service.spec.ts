@@ -6,7 +6,13 @@ import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type Sent
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, SaveNotWrittenError } from '../database/save-database-closed';
+import {
+    SAVE_CLOSED_BY_VERSIONCHANGE_REPORT,
+    SAVE_CLOSED_REPORT,
+    SAVE_REOPENED_REPORT,
+    SaveDatabaseClosedService,
+    SaveNotWrittenError,
+} from '../database/save-database-closed';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
 import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
@@ -397,6 +403,147 @@ describe('CrashReportService (pmd-online)', () => {
         expect(exception).toHaveBeenCalledOnce();
     });
 
+    describe('a bare Dexie transaction abort while the save reads open (Sentry: "AbortError: Transaction aborted", 447 events)', () => {
+        /** Dexie 4.0.10's `new exceptions.Abort()`: what a transaction the browser aborted with no error of its own rejects with. */
+        function bareAbort(): Error {
+            return Object.assign(new Error('Transaction aborted'), { name: 'AbortError', inner: null });
+        }
+
+        function setUp(visibility: DocumentVisibilityState = 'visible') {
+            vi.useFakeTimers();
+            const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const state = { visibility };
+            vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state.visibility);
+            const reports = withLoader(deferredLoader().load);
+            const closed = TestBed.inject(SaveDatabaseClosedService);
+            // What reaches the tracker itself, past every rule of the game's.
+            const exception = vi.spyOn(SharedCrashReportService.prototype, 'captureException');
+            const breadcrumb = vi.spyOn(reports, 'addBreadcrumb');
+            const hold = () => vi.advanceTimersByTime(BALANCE.crashReportSaveAbortHoldMs);
+            return { reports, closed, exception, breadcrumb, info, state, hold };
+        }
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('on a hidden page (background, freeze, unload) it is a breadcrumb, never sent', () => {
+            const { reports, closed, exception, breadcrumb, info, hold } = setUp('hidden');
+
+            reports.captureUnhandled(bareAbort());
+            reports.reportRejection('save/profile')(bareAbort());
+            reports.captureException(bareAbort(), { tags: { where: 'district/road-out' } });
+            hold();
+
+            expect(exception).not.toHaveBeenCalled();
+            expect(breadcrumb).toHaveBeenCalledTimes(3);
+            expect(breadcrumb).toHaveBeenCalledWith(
+                expect.objectContaining({ category: 'save', message: 'transaction aborted', data: { where: 'unhandled', why: 'page hidden' } }),
+            );
+            expect(info).toHaveBeenCalledWith('[crash-report] (transaction aborted, not reported: page hidden)', { where: 'unhandled' }, expect.any(Error));
+            // Nothing about the save changed: an abort is not a close.
+            expect(closed.state()).toBe('open');
+        });
+
+        it('on a visible page it is held, and absorbed when the save closes or starts reopening meanwhile', () => {
+            const { reports, closed, exception, breadcrumb, hold } = setUp();
+            const degradation = vi.spyOn(reports, 'captureDegradation');
+
+            // The browser aborts the transactions first, then fires the close.
+            reports.captureUnhandled(bareAbort());
+            vi.advanceTimersByTime(BALANCE.crashReportSaveAbortHoldMs / 2);
+            expect(exception).not.toHaveBeenCalled();
+            reports.reportSaveClosed('close', { collection: 'pmdProfile' });
+            hold();
+
+            expect(exception).not.toHaveBeenCalled();
+            expect(degradation).toHaveBeenCalledOnce();
+            expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, expect.objectContaining({ via: 'close' }));
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ message: 'transaction aborted', data: { where: 'unhandled', why: 'save closed' } }));
+            expect(closed.isClosed()).toBe(true);
+        });
+
+        it('a reopen that already finished inside the hold still absorbs it', () => {
+            const { reports, closed, exception, breadcrumb, hold } = setUp();
+
+            reports.reportRejection('save/roster')(bareAbort());
+            closed.markReopening();
+            closed.markReopened();
+            hold();
+
+            expect(closed.isClosed()).toBe(false);
+            expect(exception).not.toHaveBeenCalled();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'save/roster', why: 'save closed' } }));
+        });
+
+        it("the tab replacing its own database (a recreate) absorbs it, during the replace or started inside the hold", () => {
+            const { reports, closed, exception, breadcrumb, hold } = setUp();
+
+            closed.beginReplace();
+            reports.captureUnhandled(bareAbort());
+            closed.markReplaced();
+            closed.endReplace();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'unhandled', why: 'save being replaced' } }));
+
+            reports.reportRejection('save/profile')(bareAbort());
+            closed.beginReplace();
+            closed.markReplaced();
+            closed.endReplace();
+            hold();
+
+            expect(closed.state()).toBe('open');
+            expect(exception).not.toHaveBeenCalled();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'save/profile', why: 'save closed' } }));
+        });
+
+        it('a page that goes hidden inside the hold absorbs it too (the tab torn down)', () => {
+            const { reports, exception, breadcrumb, state, hold } = setUp();
+
+            reports.captureUnhandled(bareAbort());
+            state.visibility = 'hidden';
+            hold();
+
+            expect(exception).not.toHaveBeenCalled();
+            expect(breadcrumb).toHaveBeenCalledWith(expect.objectContaining({ data: { where: 'unhandled', why: 'page hidden' } }));
+        });
+
+        it('on a visible page with the save still open after the hold, it is sent as the lost write it is, by the path it came', () => {
+            const { reports, exception, hold } = setUp();
+            const unhandled = bareAbort();
+            const rejected = bareAbort();
+            const direct = bareAbort();
+
+            reports.captureUnhandled(unhandled);
+            reports.reportRejection('save/profile')(rejected);
+            reports.captureException(direct, { tags: { where: 'tutorial-skip/recovery' } });
+            // Held, not yet sent.
+            expect(exception).not.toHaveBeenCalled();
+            hold();
+
+            expect(exception).toHaveBeenCalledTimes(3);
+            expect(exception).toHaveBeenCalledWith(unhandled, { tags: { where: 'unhandled' } });
+            expect(exception).toHaveBeenCalledWith(rejected, { tags: { where: 'save/profile' }, fingerprint: ['rejection', 'save/profile'] });
+            expect(exception).toHaveBeenCalledWith(direct, { tags: { where: 'tutorial-skip/recovery' } });
+            // Recorded once each for the bug report, when it was met.
+            expect(reports.recentErrors().filter(e => e.message === 'AbortError: Transaction aborted')).toHaveLength(3);
+
+            // Still under the dedupe: the same abort again is not a second report.
+            exception.mockClear();
+            reports.captureUnhandled(bareAbort());
+            hold();
+            expect(exception).not.toHaveBeenCalled();
+        });
+
+        it('an abort that carries a request error is not held: sent at once, as before', () => {
+            const { reports, exception } = setUp();
+            const inner = Object.assign(new Error('Key already exists in the object store.'), { name: 'ConstraintError' });
+            reports.captureUnhandled(Object.assign(new Error('ConstraintError Key already exists'), { name: 'AbortError', inner }));
+            expect(exception).toHaveBeenCalledOnce();
+        });
+    });
+
     it('the save deleted under an OPEN save is the closed save: one degradation, every write refused (#3123)', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -586,6 +733,63 @@ describe('CrashReportService (pmd-online)', () => {
                     data: { where: 'tutorial-skip/recovery', level: 'info' } },
             ]);
             expect(sentry.captureException).toHaveBeenCalledOnce();
+        });
+
+        it('the save closed by a versionchange (a deploy retired it) is counted and a breadcrumb, never an event (2026-12-12)', () => {
+            quiet();
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 11, 12));
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const breadcrumb = vi.spyOn(reports, 'addBreadcrumb');
+            reports.reportSaveClosed('versionchange', { collection: 'pmdRoster', change: 'delete' });
+
+            // Closed all the same: the Reload prompt is up and every write refused.
+            expect(TestBed.inject(SaveDatabaseClosedService).isLost()).toBe(true);
+            // On a sampled day too: info is never sent.
+            expect(message).not.toHaveBeenCalled();
+            expect(breadcrumb.mock.calls.map(([crumb]) => [crumb.message, crumb.data])).toEqual([
+                [SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.message,
+                    { where: SAVE_CLOSED_REPORT.where, level: 'info', kind: 'save-closed:versionchange' }],
+            ]);
+
+            // And it is in the next day's summary.
+            now.mockReturnValue(Date.UTC(2026, 11, 12, 8));
+            random.mockReturnValue(0);
+            reports.captureDegradation('party/connectivity', NO_PEER);
+            expect(message.mock.calls[0][1].extra).toMatchObject({ network: { 'save-closed:versionchange': 1 } });
+        });
+
+        it('the save closed by the browser, or found by a write, is still a warning on any day', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            for (const via of ['close', 'write', 'collection'] as const) {
+                const reports = withLoader(deferredLoader().load);
+                const message = vi.spyOn(reports, 'captureMessage');
+                reports.reportSaveClosed(via, { collection: 'pmdRoster' });
+                expect(message).toHaveBeenCalledOnce();
+                expect(message.mock.calls[0][0]).toBe(SAVE_CLOSED_REPORT.message);
+                expect(message.mock.calls[0][1]).toMatchObject({ level: 'warning', tags: { via } });
+                TestBed.resetTestingModule();
+            }
+        });
+
+        it('a browser with no WebGL is an expected kind: sampled, with its GPU tags kept (2026-12-12)', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const tags = { reason: 'no-webgl', stage: 'probe', gpu_renderer: 'ANGLE (Intel)' };
+            reports.captureDegradation('render-failure', 'Game could not start: WebGL is unavailable', tags);
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][1].tags).toEqual({
+                ...tags,
+                where: 'render-failure',
+                budget_kind: 'render-failure:no-webgl',
+                sample_rate: String(BALANCE.crashReportExpectedNetworkSampleRate),
+            });
+            // A browser that blocks uploads is not on the list.
+            expect(reports.admitDegradation('render-failure', 'Game could not start: the browser blocked WebGL texture uploads')).toEqual({});
         });
 
         it('the save reopening is info and still sent, as today (PMD-ONLINE-G)', () => {

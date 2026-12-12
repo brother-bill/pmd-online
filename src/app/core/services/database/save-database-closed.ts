@@ -92,6 +92,20 @@ export class SaveDatabaseClosedService {
     /** Writes waiting for the reopen, told how it went. */
     private waiting: ((open: boolean) => void)[] = [];
 
+    /**
+     * How many times the save has left `open` in this page: a close for
+     * good, a reopen starting, or this tab replacing its own database. Never goes down, so a reader that saw one
+     * value and later sees another knows the save closed in between, even
+     * if a reopen has already put it back (`CrashReportService`'s held
+     * transaction aborts).
+     */
+    private closures = 0;
+
+    /** See `closures`. */
+    closeCount(): number {
+        return this.closures;
+    }
+
     /** True while the save is not open: reopening or closed for good. */
     isClosed(): boolean {
         return this._closedAt() !== null;
@@ -121,6 +135,7 @@ export class SaveDatabaseClosedService {
      */
     markClosed(now: number = Date.now()): boolean {
         if (this._state() === 'closed') return false;
+        if (this._state() === 'open') this.closures++;
         if (this._closedAt() === null) this._closedAt.set(now);
         this._state.set('closed');
         this.release(false);
@@ -130,6 +145,7 @@ export class SaveDatabaseClosedService {
     /** The browser closed a connection and the tab will try to reopen it. True when this starts a reopen. */
     markReopening(now: number = Date.now()): boolean {
         if (this._state() !== 'open') return false;
+        this.closures++;
         this._closedAt.set(now);
         this._state.set('reopening');
         return true;
@@ -142,6 +158,48 @@ export class SaveDatabaseClosedService {
         this._state.set('open');
         this.release(true);
         return true;
+    }
+
+    /** Nonzero while this tab replaces its own save database (`beginReplace`). */
+    private replacements = 0;
+
+    /**
+     * This tab is closing its own save database to open a fresh one in its
+     * place (`DatabaseService.recreate`, PMD-ONLINE: SaveNotWrittenError,
+     * 88 events from 2026-12-03). Until `endReplace`, a failure of the OLD
+     * database (a write in flight when it closed: COL21, "RxStorageInstanceDexie
+     * is closed") is that close, this tab's own, and never closes the save
+     * (`replacing`, read by `CrashReportService.reportSaveClosed`).
+     */
+    beginReplace(): void {
+        this.replacements += 1;
+        // The old connection closes: its aborted transactions are that close.
+        this.closures++;
+    }
+
+    /** The replace `beginReplace` started is over, opened or not. */
+    endReplace(): void {
+        this.replacements = Math.max(0, this.replacements - 1);
+    }
+
+    /** True between `beginReplace` and `endReplace`. */
+    replacing(): boolean {
+        return this.replacements > 0;
+    }
+
+    /**
+     * The old save database is closed and a fresh one is about to open on a
+     * new connection: whatever closed the old one (for good, or for a reopen)
+     * says nothing about it, so the save is `open` again. Without this a
+     * recreate after the save was marked closed refused every write of the
+     * fresh database, its own open's included, and the open failed with
+     * `SaveNotWrittenError`. Writes still waiting on a reopen belonged to the
+     * old database and are refused.
+     */
+    markReplaced(): void {
+        this._closedAt.set(null);
+        this._state.set('open');
+        this.release(false);
     }
 
     private release(open: boolean): void {
@@ -190,6 +248,20 @@ export interface SaveClosedDetail {
  * game copes with it by asking for the reload.
  */
 export const SAVE_CLOSED_REPORT = { where: 'save/closed', message: 'Save database closed under the tab' } as const;
+
+/**
+ * The same close found by a `versionchange`: another connection upgrading or
+ * deleting the database, which is nearly always a newer build retiring the
+ * old one after its migration (`retire-migrated-database.ts`), so one tab
+ * outliving a deploy. Not a fault (772 events by 2026-12-12): sent at `info`,
+ * so it is a breadcrumb and a count in the daily summary
+ * (`expected-network.ts`), never an event. Its own message, under the same
+ * `where`, so the budget can tell it from a close the browser made.
+ */
+export const SAVE_CLOSED_BY_VERSIONCHANGE_REPORT = {
+    where: SAVE_CLOSED_REPORT.where,
+    message: 'Save database closed under the tab by a versionchange',
+} as const;
 
 /**
  * What a close the tab reopened from sends, once a page, as information

@@ -6,6 +6,7 @@ import { evolutionItemsInBand } from '../../../shared/lib/items/evolution-bands'
 import type { Tile } from '../../../shared/lib/floor-generator';
 import { DungeonStateManager } from './dungeon-state';
 import { layShopWares } from './floor-dressing';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * `layShopWares` is the stall the scene and `src/testing/treasure-sim` both
@@ -31,7 +32,7 @@ function stallFloor(): DungeonStateManager {
         }
     }
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     return state;
 }
 
