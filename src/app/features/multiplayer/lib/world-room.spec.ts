@@ -255,6 +255,39 @@ describe('WorldRoom (doc 50 §7)', () => {
         });
     });
 
+    describe('recent chat (t: recent, owner 2026-12-10)', () => {
+        const said = (from: string, seq: number, ago = 1000) => ({
+            from,
+            alias: `Alias ${from}`,
+            d: { k: 'q', p: 'greet.hello', t: '', ts: seq, seq },
+            ago,
+        });
+
+        it('hands the room’s replay to onRecent, our own lines left out, and never to the chat receiver', async () => {
+            const h = harness();
+            const replays: unknown[] = [];
+            h.room.onRecent = lines => replays.push(lines);
+            await h.openIn('hub');
+            h.socket().frame({ t: 'recent', room: 'hub', lines: [said('alice', 1), said('me', 2), said('gone', 3)] });
+            expect(replays).toEqual([[said('alice', 1), said('gone', 3)]]);
+            expect(h.received).toEqual([]);
+        });
+
+        it('drops a replay of a room we are not in, one before welcome, and one of only our own lines', async () => {
+            const h = harness();
+            const replays: unknown[] = [];
+            h.room.onRecent = lines => replays.push(lines);
+            await vi.advanceTimersByTimeAsync(0);
+            h.room.setRoom('hub');
+            h.socket().open();
+            h.socket().frame({ t: 'recent', room: 'hub', lines: [said('alice', 1)] });
+            h.socket().frame(WELCOME);
+            h.socket().frame({ t: 'recent', room: 'north', lines: [said('alice', 2)] });
+            h.socket().frame({ t: 'recent', room: 'hub', lines: [said('me', 3)] });
+            expect(replays).toEqual([]);
+        });
+    });
+
     describe('report (audit WORLD-03)', () => {
         function reportFlag(on: boolean): void {
             const flags = BALANCE as { worldChatReport: boolean };

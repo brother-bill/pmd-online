@@ -1,7 +1,5 @@
 # 45 — The Restaurant: a multiplayer cooking game
 
-<!-- doc-followups-baseline: 5 -->
-
 _Provenance: **written by an automated job as a proposal**, not by the owner — automated
 job #1158, 2026-09-23, from the owner's brief the same day ("an in-depth,
 detailed cooking game inside pmd-online … a restaurant building in the hub
@@ -109,7 +107,7 @@ seven more for the run (R10–R16, §17 — R10 can start beside R2). R1 (the
 machine) has no dependencies; R4 and R5 run in parallel after R2. **v1 needs
 no new art**: the room is drawn from primitives and furniture that already
 has sprites, like the Stadium was (§4.5); the painted facade and nine
-kitchen sprites are the operator follow-up.
+kitchen sprites are the operator's batch (OP, drawn since: §19).
 
 **Five decisions only you can make** (full text in §10 and §16.8):
 
@@ -949,7 +947,7 @@ writer of its beat is the unlock scene: the **tutorial shift** (R7) — Spinda
 asks for help with a two-dish, one-minute solo service on the Diner, which
 teaches crate → board → plate → serve → bus → wash.
 
-### §5.4 Operator art (follow-up, never blocking)
+### §5.4 Operator art (never blocking; drawn since, §19)
 
 Reuse doc 42's ready prompts: **`stove`** (§6 Batch 4, :452/:490 — the
 animated 48×48 hotplate), **`table`** (:120/:132), **`chair_wood`**
@@ -1135,7 +1133,8 @@ The restaurant does not report to the unlock ledger, and neither do the
 other minigames: nothing here gates story or dungeon progression, every
 unlock is local and cosmetic-or-convenience (dishes, layouts, appliances),
 and doc 21 §6's offline rule is satisfied with no server question anywhere.
-The one server-shaped wish — a weekly leaderboard — is deferred (§1.5).
+The one server-shaped wish, a weekly leaderboard, is left out (§1.5,
+#6476).
 
 ---
 
@@ -1436,7 +1435,7 @@ bandwidth numbers that replace §3.7's estimates.
 Generate and upload the eight reused doc-42 rows (§5.4) and the nine new
 kitchen pieces (prompts written into doc 42 first, its §2 format), the
 painted facade to `feature/district/restaurant-facade.png`, and the SFX.
-The code half is a small follow-up per batch: `furniture-registry.ts` rows,
+The code half is a small change per batch: `furniture-registry.ts` rows,
 the `animated-objects`/manifest steps of doc 42 §9, and swapping
 `restaurant-facade.ts`'s shapes for the painting. Never blocks R1–R9.
 
@@ -2386,7 +2385,7 @@ Chefs never draw from it.
   but a veteran's day 3 is trivial and the difficulty ladder flattens for
   exactly the players who have seen it.
 - (c) (a) plus a later Poké-bought "franchise card" that lets one appliance
-  start installed on day 1 — PlateUp's answer; a follow-up on top of (a),
+  start installed on day 1 — PlateUp's answer; an addition on top of (a),
   not instead of it.
 
 **D5 — How a run pays.**
@@ -2790,3 +2789,21 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
   strollers step out onto the doorstep's right end (one door now, Spinda in it).
 - Table contents (dirty plates, the tab, idle guests' plates) are drawn per
   table row over the round tops (`customers/table-tops.ts`).
+
+## Open items
+
+Checked against the code on 2026-12-12. The tickets are built (commit
+subjects run through R24, the status note), 2D only (§18), and OP's art is
+the café atlas (§19). These are what the doc proposed and the build did not
+take up: two idea tickets, and two ideas dropped.
+
+- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9): it needs
+  a server surface. An idea ticket.
+- none (D4's option (c), never chosen: the build took (a), appliances per
+  run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
+  that starts one appliance installed on day 1.
+- none (§9's later proposal, never written: a café is a live party room
+  with no server copy) **Visiting someone's café while they are offline.**
+- #6477 **OP's kitchen sounds.** The ten kitchen sounds are stand-ins by
+  the owner's call (2026-09-27): existing one-shots from the PMDO rip under
+  `sound/battle/`, not new SFX. A swap is one row of `KITCHEN_SFX`.

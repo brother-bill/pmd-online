@@ -1,7 +1,5 @@
 # Early-game XP audit (2026-12-09)
 
-<!-- doc-followups-baseline: 1 -->
-
 Players on the PMD Online wiki say the beginning is a grind: faint, repeat,
 and it is hard to level in Tiny Woods without dying over and over. The owner
 replied on 2026-12-09 that Bidoof was nerfed and the early game eased, and
@@ -261,8 +259,10 @@ combine.
   those levels. Mt. Blaze from Lv 10: 45% solo, 93% as a party. Western
   Cave from Lv 11: 11% solo, 76% as a party. Mewtwo stays a solo wall even
   then (Lv 10, 2.25×, base stats 680). A further step for it alone
-  (another level off, or its HP wall at 1.5×) is the follow-up to look at
-  after D ships.
+  (another level off, or its HP wall at 1.5×) was left to look at after D
+  shipped. Doc 01 measured D as shipped: a solo team clears Western Cave
+  from Lv 12 41% of the time if it played the tutorial and 16% if it
+  skipped it, and Mewtwo has had no further ease since.
 - **E. Change nothing in XP; measure first.** Add an anonymous run-outcome
   counter (dungeon, floor, cleared or fainted, team level) to api-time, and
   query the SOS records now. That gives real faint data, at the cost of a
