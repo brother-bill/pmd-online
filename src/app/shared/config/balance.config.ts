@@ -45,6 +45,19 @@ export const BALANCE = {
     modelHeadTimeoutMs: 8_000,
     modelFileTimeoutMs: 30_000,
     /**
+     * The 3D room asks again for a piece that gave no model, after each of
+     * these waits in turn, its picture standing meanwhile; after the last,
+     * the picture stays until the next visit's library tries again. Only a
+     * file that failed on the way or ran out its bound is fetched again
+     * (`PmdModelLibrary` forgets those since #2440); a definite miss (a 404)
+     * or a placeholder slot is answered from memory, with no request. A
+     * dropped request (a network change, a phone's tab put away) is usually
+     * back within seconds. Discord
+     * 2026-12-06, "Chairs aren't loading in 3D": a chair whose one request
+     * failed stayed its picture for the whole visit.
+     */
+    home3dModelRetryMs: [3_000, 10_000, 30_000] as readonly number[],
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after
@@ -856,6 +869,19 @@ export const BALANCE = {
      */
     partyVoteHostGraceMs: 5_000,
     /**
+     * The host resends its verdict to each voter that has not acked it, this
+     * often (Discord #bugs 2026-12-06/07: one lost result left a guest alone
+     * on "waiting for the others"). Slower than the ballot retry: a guest
+     * whose own ballots get through is answered by those first.
+     */
+    partyVoteVerdictResendMs: 1_000,
+    /**
+     * …for at most this long after deciding (a build that never acks, or a
+     * voter that went quiet). The ballot of a peer still asking is answered
+     * by any peer holding the verdict, with no bound.
+     */
+    partyVoteVerdictResendForMs: 25_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
@@ -959,6 +985,13 @@ export const BALANCE = {
          * others did not). One public, uncached GET per open dialog.
          */
         lobbyRefreshMs: 15_000,
+        /**
+         * Worlds on one page of the Zosma row's list. Six is every default
+         * world (`WORLD_NAMES_DEFAULT`), so the list pages only on a relay
+         * configured with more. A number, not "auto": the row sits in a
+         * dialog that scrolls, so there is no bounded box to measure.
+         */
+        listPageSize: 6,
     },
     /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server
@@ -2248,6 +2281,16 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
+    /**
+     * The dungeon HUD's quick item strip (doc 86 §4): the quick slots, then
+     * the rest of the bag, a page at a time. A mouse wheel or a trackpad
+     * over it turns ONE page per gesture: a wheel event less than this long
+     * after the last one is the same gesture (a trackpad's inertia sends
+     * dozens), so it turns nothing and keeps the gesture open.
+     */
+    quickBarWheelGapMs: 180,
+    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
+    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -2475,6 +2518,12 @@ export const BALANCE = {
     dungeonMoneyWarnThreshold: 1000,
     /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
     dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
+    /**
+     * How long the friendly-fire prompt's "Don't ask again for 24 hours"
+     * keeps it away on this device (owner 2026-12-10, the same day-long
+     * snooze as the carried-Poké warning's).
+     */
+    friendlyFireSnoozeMs: 24 * 60 * 60 * 1000,
     /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
@@ -3295,11 +3344,20 @@ export const BALANCE = {
      */
     bellyDrumHpFraction: 0.5,
     /**
-     * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
-     * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
-     * `clear` is a floor with no weather.
+     * Moonlight, Morning Sun and Synthesis heal a SHARE of the target's max
+     * HP set by the floor's weather: half on a clear floor, three quarters
+     * in sun, a quarter in any other weather (rain, sandstorm, hail, snow,
+     * fog, cloudy). The later games' rule, in place of Explorers of Sky's
+     * fixed 50/80/10… HP, which left a high-level team healing 10 HP in
+     * the rain (Discord 2026-12-09, owner approved 2026-12-10).
      */
-    weatherHealHp: { clear: 50, sunny: 80, rain: 10, sandstorm: 20, hail: 10, fog: 10, cloudy: 30, snow: 1 },
+    weatherHealShare: { clear: 0.5, sunny: 0.75, other: 0.25 },
+    /**
+     * Pollen Puff on a teammate heals this share of the teammate's max HP
+     * instead of hurting it: the main series' half
+     * (`shared/lib/pokemon-data/move-rules/ally-heal.ts`).
+     */
+    pollenPuffAllyHealShare: 0.5,
     /** Swallow (EoS): HP back by how many stocks it spends, index = stocks. */
     swallowHealHp: [0, 20, 40, 80],
     /**
@@ -4328,6 +4386,16 @@ export const BALANCE = {
      * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
      */
     pitFloorTurnLimit: 500,
+    /**
+     * The Pit's faint song (owner 2026-12-10, epic #84: "perish song
+     * happening at very low percents in the 104 trial pit would be fine"):
+     * the chance a wild Pokémon sings Perish Song as it faints in the Pit
+     * of 104 Trials, and nowhere else (`faint-song.ts`). One draw per wild
+     * faint; when it lands, every foe of the singer on the floor hears it
+     * (Protect and Soundproof still hold), with no accuracy roll on top, so
+     * this number is the whole rarity. Bosses and decoys never sing.
+     */
+    pitFaintPerishSongChance: 0.01,
     /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
@@ -6683,6 +6751,14 @@ export const BALANCE = {
      */
     canvasTextMinCssPx: 14,
     /**
+     * How long the viewport meta carries `maximum-scale=1` when a text field
+     * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
+     * snaps the page back to scale 1 when the meta changes, and the meta is
+     * put back after this so a deliberate pinch still works. Long enough for
+     * WebKit to apply the change before it is undone.
+     */
+    focusZoomResetMs: 300,
+    /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
      * than running off the edge (`bubbleWrapWidth`).
@@ -8550,6 +8626,34 @@ export const SAVE_SYNC = {
      * for a Rest whose first one failed.
      */
     restRetryMs: [15_000, 60_000, 300_000],
+    /**
+     * The background checkpoint (`SyncService.markDirty`, doc 09 §2): writes
+     * coalesce into at most one PUT per this window, counted from the last
+     * PUT that landed. A change after a quiet window goes up at once. A
+     * checkpoint that got no answer (offline, a timeout, a 5xx) is tried once
+     * more per window until one lands, rather than dropped (Discord, owner
+     * 2026-12-09: "a cloud sync overrode progress that never got sent").
+     */
+    checkpointWindowMs: 5 * 60_000,
+    /**
+     * A change to what the player owns, at a shop counter or in storage
+     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * change rather than at the end of the window. A run's exit push starts a
+     * window, and the shop visit after a run is where the window used to
+     * hold the sale back for up to five minutes. A checkpoint whose save
+     * differs from the last one stored only in play time waits for the
+     * window as before.
+     */
+    progressCheckpointMs: 30_000,
+    /** …and never sooner than this after the last PUT that landed. */
+    progressCheckpointGapMs: 60_000,
+    /**
+     * The page going to the background (`visibilitychange` to hidden: a phone
+     * switching apps, a closed or minimized tab) sends progress the server
+     * does not have yet, at once, unless a PUT landed this recently. Never
+     * during floor play (`RUN_IN_PLAY`).
+     */
+    hideFlushGapMs: 15_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

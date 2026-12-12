@@ -148,7 +148,7 @@ test('the evolution line is the game’s: forward through evolutionTargets, back
             { from: 'Charmeleon', to: 'Charizard', condition: 'at level 36' },
         ],
     });
-    assert.deepEqual(evolutionLine('Pikachu')!.members, ['Pichu', 'Pikachu', 'Raichu']);
+    assert.deepEqual(evolutionLine('Pikachu')!.members, ['Pichu', 'Pikachu', 'Raichu', 'Raichu-Alola']);
     assert.equal(evolutionLine('Eevee')!.steps.length, 8, 'every branch');
     assert.equal(evolutionLine('Farfetch’d'), null);
     assert.equal(evolutionLine('Wormadam-Sandy'), null, 'Burmy evolves into the base forme only in the game');

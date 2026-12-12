@@ -1,6 +1,7 @@
 /**
  * A floor's ITEMS and its shiny luck, seeded apart from the rest of it
- * (owner 2026-12-06, corrected the same day on PR #2485).
+ * (owner 2026-12-06, corrected the same day on PR #2485; every run since
+ * 2026-12-10, epic #84).
  *
  * A run seed replays its floors byte for byte (doc 10 §2), and a rescue
  * relies on that: the rescuer walks the fallen team's floors to reach them
@@ -8,13 +9,19 @@
  * well, so a player who fainted beside a shiny, or beside a box at the
  * spawn, got the same shiny and the same box back on every rescue and every
  * resume, and so did the rescuer. Players fainted on purpose to farm both.
+ * The same went for an expedition code (`RescueCodeService.startMissionRun`):
+ * players read the seeds that gave a shiny or a vitamin on floor 1 and
+ * passed the codes around (Discord, 2026-12-09). The owner's rule
+ * (2026-12-07): a shared seed guarantees the layout and the Pokémon, and
+ * nothing else.
  *
- * So a rescue run and a resumed run carry a CONTENTS SALT, fresh for each
- * visit. Everything else is still the seed's: the layout (terrain, rooms,
- * stairs, traps, the bonus Wonder Tile, the seal, which tiles hold items)
- * and the wild Pokémon (species, levels, tiles and movesets; the owner's
- * correction: the Pokémon must NOT reroll). Rolled on
- * `floorContentsSeed(floorSeed, salt)` instead:
+ * So every run start rolls a CONTENTS SALT of its own
+ * (`DungeonRunService.seedForNewRun`), which no code carries and nothing
+ * derives from the run seed. Everything else is still the seed's: the
+ * layout (terrain, rooms, stairs, traps, the bonus Wonder Tile, the seal,
+ * which tiles hold items) and the wild Pokémon (species, levels, tiles and
+ * movesets; the owner's correction: the Pokémon must NOT reroll). Rolled
+ * on `floorContentsSeed(floorSeed, salt)` instead:
  *
  * - what lies on each item tile, floor and Monster House alike
  *   (`DungeonStateManager.rerollFloorItems`), on a stream of its own after
@@ -24,14 +31,17 @@
  * - each wild Pokémon's shiny coat (`contentsShinyRoll`): the spawner still
  *   takes its shiny draw off the gameplay stream, so every roll after it
  *   (the next species, the next level) is the seed's, and only the coat
- *   comes from the salted stream.
+ *   comes from the salted stream;
+ * - a story boss's shiny coat (`BossFloor`, off
+ *   `DungeonRunService.contentsRunSeed`).
  *
- * A run with no salt (`null`) is every run that is neither a rescue nor a
- * resume: its contents seed IS its floor seed and none of the rerolls run,
- * so a seeded solo run, a party run and the combat goldens are unchanged.
- * In a party the run's starter picks the salt and the run start carries it
- * (`RunStartPayload.contentsSalt`), so every member rolls the same items and
- * coats.
+ * A run with no salt (`null`) is an authored one, the tutorial or a dojo
+ * bout or spar, or a party run whose starter predates per-run salts: its
+ * contents seed IS its floor seed and none of the rerolls run, so those
+ * floors and the combat goldens are unchanged. In a party the run's starter
+ * picks the salt and the run start carries it
+ * (`RunStartPayload.contentsSalt`, and `describeForParty` for a rejoiner),
+ * so every member rolls the same items and coats.
  *
  * Free of Phaser and of Angular.
  */

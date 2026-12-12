@@ -160,6 +160,7 @@ export interface MoveMechanicsOverride {
     readonly recharge?: boolean;
     readonly guard?: MoveGuard | null;
     readonly swapsBehind?: boolean;
+    readonly allyHeal?: number | null;
 }
 
 /**

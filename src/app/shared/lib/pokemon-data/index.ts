@@ -33,7 +33,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export type { MoveDetails } from './pmd-move-adapter';
+export type { MoveDetails, MoveTextTranslate } from './pmd-move-adapter';
 export {
     getPMDMove,
     describeMove,
@@ -47,6 +47,8 @@ export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
 // A move's own critical-hit ratio (high or sure), the crit roll's base
 export type { MoveCritRule } from './pmd-move-crit';
 export { moveBaseCritRate, moveCritRule } from './pmd-move-crit';
+export type { MeasuredMoveRange } from './move-range-tiles';
+export { MOVE_RANGE_SHORT_KEYS, MOVE_RANGE_TILES, moveRangeShortKey } from './move-range-tiles';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 
@@ -74,6 +76,7 @@ export type { BattleForme, BattleFormeToggle } from './battle-formes';
 export {
     battleFormeDisplayName,
     battleFormeSpecies,
+    currentFormeSpecies,
     entryFormeSpecies,
     formeAfterMove,
     isBattleFormeOf,

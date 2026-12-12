@@ -461,7 +461,8 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
     test('both players join Zosma from the roster and see each other in the square', async () => {
         for (const player of [a, b]) {
             const roster = await openRoster(player.page);
-            await roster.getByRole('button', { name: /^join$/i }).click();
+            // The recommended world's own entry in the list is its one Join (owner 2026-12-09).
+            await roster.locator('app-zosma-row li.recommended button.join').click();
             await expect
                 .poll(async () => (await world(player.page)).state.state, {
                     message: `${player.alias} never got into the world`,
@@ -839,7 +840,7 @@ async function shoot(viewer: Player, name: string): Promise<void> {
 /** Into the world from the roster, as a player does. */
 async function joinWorld(player: Player): Promise<void> {
     const roster = await openRoster(player.page);
-    await roster.getByRole('button', { name: /^join$/i }).click();
+    await roster.locator('app-zosma-row li.recommended button.join').click();
     await expect
         .poll(async () => (await world(player.page)).state.state, {
             message: `${player.alias} never got into the world`,

@@ -35,7 +35,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
+import { parsePresenceStatuses, presenceBattleForme } from '../../../multiplayer/lib/party-status';
 import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
@@ -324,6 +324,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="ally.speciesName"
+                            [forme]="ally.formeSpecies"
                             [shiny]="!!ally.isShiny"
                             [down]="ally.stats.hp <= 0" />
                         <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ nameOf(ally) }}</span>
@@ -351,6 +352,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="peer.species"
+                            [forme]="peerForme(peer)"
                             [shiny]="peer.shiny === 1"
                             [down]="isDown(peer.peerId)" />
                         <span class="sr-only" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
@@ -383,6 +385,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="portrait"
                             [species]="ally.speciesName"
+                            [forme]="ally.formeSpecies"
                             [shiny]="!!ally.isShiny"
                             [down]="ally.stats.hp <= 0" />
                         <div class="card-body">
@@ -438,6 +441,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <app-dungeon-hud-portrait
                     class="portrait"
                     [species]="peer.species"
+                    [forme]="peerForme(peer)"
                     [shiny]="peer.shiny === 1"
                     [down]="isDown(peer.peerId)" />
                 <div class="card-body">
@@ -538,7 +542,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <span class="sr-only">{{ pingSentence(link) }}</span>
                     </span>
                 </div>
-                <!-- The meter an AI ally's pill and the leader's strip use
+                <!-- The meter an AI ally's pill and the top vitals use
                      (#3114): the number beside the bar, never on its fill,
                      and a low bar cut into segments as well as turned red -->
                 <app-dungeon-hud-meter
@@ -1400,6 +1404,11 @@ export class PartySidebarComponent implements OnDestroy {
      */
     protected rankBadge(peer: PeerPresence) {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
+    /** The forme a teammate's face is drawn in: their presence `fm` on a floor (`presenceBattleForme`). */
+    protected peerForme(peer: PeerPresence): string | undefined {
+        return presenceBattleForme(peer);
     }
 
     /** Does this peer fight against us? (opponent card styling) */

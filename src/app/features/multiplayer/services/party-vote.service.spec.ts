@@ -10,6 +10,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { VoteResult } from '../lib/party-vote';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
+import { mulberry32 } from '@singularity/pmd-contracts';
 
 // Same broadcast mesh as party-session-full.spec.ts; real session channel registration and parsers.
 interface Action {
@@ -25,8 +26,12 @@ interface FakeRoom {
     onPeerLeave?: (peerId: string) => void;
 }
 
+/** Return true to lose this one delivery (`name` is the channel, `to` one receiver). */
+type Drop = (name: string, payload: unknown, from: string, to: string) => boolean;
+
 function partyBus() {
     const rooms: FakeRoom[] = [];
+    const net: { drop: Drop | null } = { drop: null };
     const fake: typeof joinRoom = (() => {
         const room: FakeRoom = {
             peerId: `peer-${rooms.length}`,
@@ -41,6 +46,7 @@ function partyBus() {
                         for (const other of rooms) {
                             if (other === room || !room.connected.has(other.peerId)) continue;
                             if (options && options.target !== other.peerId) continue;
+                            if (net.drop?.(name, payload, room.peerId, other.peerId)) continue;
                             other.actions.get(name)?.onMessage?.(payload, { peerId: room.peerId });
                         }
                         return Promise.resolve();
@@ -74,7 +80,7 @@ function partyBus() {
         a.onPeerJoin?.(b.peerId);
         b.onPeerJoin?.(a.peerId);
     };
-    return { rooms, linkPeers };
+    return { rooms, linkPeers, net };
 }
 
 
@@ -210,11 +216,16 @@ describe('PartyVoteService broadcast mesh', () => {
         await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
         const results = await Promise.all(promises);
         expect(results.every(result => result.reason === 'all-in' && result.tally['fight'] === 8)).toBe(true);
-        expect(sendVote).toHaveBeenCalledTimes(3);
-        // Only the third reached the wire, once to each of the seven others.
-        expect(sender).toHaveBeenCalledTimes(7);
-        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
-        expect(sendVote).toHaveBeenCalledTimes(3);
+        // Three ballots, then one ack to the host for its verdict. The peers
+        // that settled while the third ballot was still going out replay the
+        // verdict to it, and those relays are not acked (they resend nothing).
+        expect(sendVote).toHaveBeenCalledTimes(4);
+        expect(sendVote.mock.calls[3]).toEqual([{ kind: 'ack', voteId: 'vote-1' }, 'peer-0']);
+        // Only the third ballot reached the wire, once to each of the seven
+        // others, and the ack once, to the host.
+        expect(sender).toHaveBeenCalledTimes(8);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendMs * 2);
+        expect(sendVote).toHaveBeenCalledTimes(4);
     });
     it('hands broadcast ballots to the new host when the old host leaves', async () => {
         const { run, leave } = await mesh();
@@ -325,5 +336,159 @@ describe('PartyVoteService broadcast mesh', () => {
         choose('fight');
         expect((await promise).option).toBe('fight');
         expect(interval).not.toHaveBeenCalled();
+    });
+
+    // Discord #bugs 2026-12-06/07: "even when all players pick an option, for
+    // some of them it might still show that only they picked an option". The
+    // host sent ONE result; a guest that lost it, or whose ballots never
+    // reached the peer it called host, sat on the question, and since #2435
+    // settled on its own count instead, which can differ from the party's.
+    describe('a lost verdict (boss choice softlock)', () => {
+        const isResult = (payload: unknown) => (payload as { kind?: string }).kind === 'result';
+        const isBallot = (payload: unknown) => (payload as { kind?: string }).kind === 'ballot';
+
+        it('a guest that loses the host\'s one result still settles on the host\'s option', async () => {
+            const { run, bus } = await mesh(3);
+            let lost = 0;
+            bus.net.drop = (name, payload, _from, to) => name === 'pVote' && isResult(payload) && to === 'peer-2' && lost++ === 0;
+            const promises = [run(0, Promise.resolve('fight')), run(1, Promise.resolve('fight')), run(2, Promise.resolve('leave'))];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
+            const results = await Promise.all(promises);
+            expect(lost).toBeGreaterThan(0);
+            expect(results[0]).toMatchObject({ option: 'fight', reason: 'all-in', tally: { fight: 2, leave: 1 } });
+            expect(results[1]).toEqual(results[0]);
+            expect(results[2]).toEqual(results[0]);
+        });
+
+        it('a guest whose ballots never leave takes the host\'s resent verdict, not its own count', async () => {
+            const { run, bus, services } = await mesh(2);
+            // Everything peer-1 sends is lost, and so is the host's first
+            // broadcast of its verdict. Its own count would be a 1–1 tie,
+            // which the tie break gives to 'leave'; the host counted only
+            // 'fight' (peer-1 abstained, as far as anyone else can tell).
+            let resultsLost = 0;
+            bus.net.drop = (name, payload, from) => name === 'pVote' &&
+                (from === 'peer-1' || (isResult(payload) && resultsLost++ === 0));
+            const host = run(0, Promise.resolve('fight'));
+            const guest = run(1, Promise.resolve('leave'));
+            let guestResult: VoteResult | undefined;
+            void guest.then(value => { guestResult = value; });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            expect(await host).toMatchObject({ option: 'fight', reason: 'timeout', tally: { fight: 1, leave: 0 } });
+            expect(guestResult).toBeUndefined();
+            expect(services[1].progress()).toMatchObject({ voted: 2, expected: 2 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendMs);
+            expect(guestResult).toEqual(await host);
+            // Its acks never arrive either, so the host stops on its bound.
+            const sendVote = vi.spyOn(sessions[0], 'sendVote');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendForMs);
+            const resent = sendVote.mock.calls.length;
+            expect(resent).toBeGreaterThan(0);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendForMs);
+            expect(sendVote).toHaveBeenCalledTimes(resent);
+        });
+
+        it('stops resending to a guest once it acks', async () => {
+            const { run, bus } = await mesh(3);
+            let lost = 0;
+            bus.net.drop = (name, payload, _from, to) => name === 'pVote' && isResult(payload) && to === 'peer-2' && lost++ === 0;
+            const host = run(0, Promise.resolve('fight'));
+            const others = [run(1, Promise.resolve('fight')), run(2, new Promise(() => {}))];
+            // peer-2 never chooses: the host settles at the deadline and its
+            // broadcast reaches peer-1 only, so the resend goes to peer-2.
+            bus.net.drop = (name, payload, from, to) => name === 'pVote' &&
+                ((isResult(payload) && to === 'peer-2' && lost++ === 0) || (isBallot(payload) && from === 'peer-2'));
+            const sendVote = vi.spyOn(sessions[0], 'sendVote');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteVerdictResendMs);
+            const results = await Promise.all([host, ...others]);
+            expect(results.every(result => result.option === 'fight')).toBe(true);
+            const resends = sendVote.mock.calls.filter(([, target]) => target === 'peer-2').length;
+            expect(resends).toBe(1);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendMs * 3);
+            expect(sendVote.mock.calls.filter(([, target]) => target === 'peer-2')).toHaveLength(resends);
+        });
+
+        it('a late guest that names another host adopts the verdict a settled peer relays', async () => {
+            const { run, services, bus } = await mesh(3);
+            // It heard none of the party's ballots (it was reconnecting).
+            bus.net.drop = (name, _payload, _from, to) => name === 'pVote' && to === 'peer-2';
+            const settled = [run(0, Promise.resolve('fight')), run(1, Promise.resolve('fight'))];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            const results = await Promise.all(settled);
+            expect(results[0]).toMatchObject({ option: 'fight', tally: { fight: 2, leave: 0 } });
+            bus.net.drop = null;
+            // It has no floor state yet, so it calls itself host
+            // (`floorSync.currentHostId() ?? selfId`) and would count alone.
+            const late = services[2].run({
+                voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'leave',
+                voters: () => sessions.map(session => session.selfId), hostId: () => 'peer-2', choose: Promise.resolve('leave'),
+            });
+            expect(await late).toEqual(results[0]);
+        });
+
+        it('a late guest is answered by a settled guest after the host has gone', async () => {
+            const { run, services, leave } = await mesh(3);
+            const settled = [run(0, Promise.resolve('fight')), run(1, Promise.resolve('fight'))];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            const results = await Promise.all(settled);
+            await leave(0);
+            const late = services[2].run({
+                voteId: 'vote-1', options: ['fight', 'leave'], tieBreak: 'leave',
+                voters: () => ['peer-1', 'peer-2'], hostId: () => 'peer-0', choose: Promise.resolve('leave'),
+            });
+            expect(await late).toEqual(results[0]);
+        });
+
+        it('a verdict heard before the question opened settles it when it does', async () => {
+            const { run, bus } = await mesh(3);
+            const promises = [run(0, Promise.resolve('fight')), run(1, Promise.resolve('fight'))];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
+            const results = await Promise.all(promises);
+            // A slow reader: nothing it sends is heard, so no peer replays.
+            bus.net.drop = (name, _payload, from) => name === 'pVote' && from === 'peer-2';
+            expect(await run(2, Promise.resolve('leave'))).toEqual(results[0]);
+        });
+
+        it('two stand-ins whose ballots to each other are lost settle on the same verdict', async () => {
+            const { run, bus } = await mesh(3);
+            bus.net.drop = (name, payload, from, to) => name === 'pVote' && isBallot(payload) &&
+                ((from === 'peer-1' && to === 'peer-2') || (from === 'peer-2' && to === 'peer-1'));
+            // The host never opens the vote (it never got the scene).
+            const promises = [run(1, Promise.resolve('fight')), run(2, Promise.resolve('leave'))];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs);
+            const results = await Promise.all(promises);
+            expect(results[1]).toEqual(results[0]);
+        });
+
+        // The sim: 2–4 peers, every pVote delivery lost at random, peers
+        // opening the question at different times (a slow reader opens it
+        // after the rest have settled) and some never choosing. Whatever is
+        // lost, every peer ends on the same option as the host.
+        for (const count of [2, 3, 4]) {
+            it(`${count} peers on a lossy link all settle on the host's option`, async () => {
+                // One party, one question per seed (a boss scene asks several).
+                const { run, bus } = await mesh(count);
+                for (let seed = 1; seed <= 16; seed++) {
+                    const rng = mulberry32(seed * 7919 + count);
+                    bus.net.drop = name => name === 'pVote' && rng() < 0.4;
+                    const voteId = `sim-${count}-${seed}`;
+                    const settled: (VoteResult | null)[] = Array.from({ length: count }, () => null);
+                    for (let i = 0; i < count; i++) {
+                        // The host opens within a few seconds; a guest may open
+                        // well after the deadline, as a slow reader does.
+                        const openAt = Math.floor(rng() * (i === 0 ? 3_000 : 40_000));
+                        const pick = rng();
+                        const thinkMs = Math.floor(rng() * 15_000);
+                        const choose = pick < 0.2 ? new Promise<string | null>(() => {})
+                            : new Promise<string | null>(resolve => setTimeout(() => resolve(pick < 0.6 ? 'fight' : 'leave'), thinkMs));
+                        setTimeout(() => void run(i, choose, voteId).then(result => { settled[i] = result; }), openAt);
+                    }
+                    await vi.advanceTimersByTimeAsync(40_000 + BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs + 5_000);
+                    bus.net.drop = null;
+                    expect(settled.every(result => result !== null), `seed ${seed}: everyone settled`).toBe(true);
+                    for (let i = 1; i < count; i++) expect(settled[i]?.option, `seed ${seed}, peer ${i}`).toBe(settled[0]?.option);
+                }
+            });
+        }
     });
 });

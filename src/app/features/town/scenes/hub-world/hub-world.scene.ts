@@ -4663,8 +4663,9 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`: nothing when
-     * the run replays its contents.
+     * for the starts that do not go through `startPartyRun`, so every member
+     * rolls the starter's items and shiny coats: nothing when the run
+     * replays its contents.
      */
     private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
         const salt = this.run.contentsSalt();
@@ -4827,12 +4828,18 @@ export class HubWorldScene extends DistrictScene {
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
         // player choose: send its loot home and follow, or stay behind.
-        // Unless it is THIS run and we are rejoining it (doc 52 §3.3): the
-        // quicksave is our own place in the party's expedition, so it is
-        // resumed below — bag, belly and team — with nothing asked or banked.
+        // Unless it is THIS run (doc 52 §3.3): the quicksave is our own
+        // place in the party's expedition, so it is resumed below — bag,
+        // belly, team and the Pit's copies — with nothing asked or banked.
+        // That holds whether the party is already down there (a rejoin) or
+        // a teammate is setting off now from the same parked run: when the
+        // whole party reloaded (an update's Reload now, Discord 2026-12-10)
+        // nobody is underground to rejoin, and the run comes back through
+        // one member's Resume. Asking there banked the other member's bag
+        // and sent them in as fresh level-5 Pit copies.
         const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
-        const ownRun = inProgress && plan.kind === 'own' ? plan : null;
-        const parked = plan.kind === 'none' || ownRun ? null : plan.parked;
+        const ownRun = plan.kind === 'own' ? plan : null;
+        const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
             const follow = await this.dialogService.confirm({
@@ -4906,7 +4913,8 @@ export class HubWorldScene extends DistrictScene {
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
         // The starter's contents salt: every member rolls the same items and
-        // shiny coats on the seed's floors. No field: the run replays them.
+        // shiny coats on the seed's floors. No field (a starter that predates
+        // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
@@ -4940,7 +4948,10 @@ export class HubWorldScene extends DistrictScene {
         }
         this.run.startPitRun();
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), { runId: this.run.runInstanceId() });
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
+                ...this.contentsSaltExtra(),
+            });
         }
         void this.changeScene();
     }
@@ -4978,6 +4989,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -5010,11 +5022,11 @@ export class HubWorldScene extends DistrictScene {
         // (doc 05 §4) so the rescuer walks the identical floors and meets the
         // same Pokémon, with fresh items and shiny coats every visit (owner
         // 2026-12-06): the same seed's items and shinies were farmed by
-        // fainting on purpose.
+        // fainting on purpose. Every run start rolls its own salt, the
+        // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
         const rescueSeed = rescue?.seed ?? null;
         this.run.startRun(def, rescueSeed ?? undefined);
-        if (rescueSeed !== null) this.run.rerollFloorContents();
         // Setting out on a board rescue we hold the live claim on: the server
         // moves its deadline from the start-by time to the claim's cap, and
         // the poster's board reads "on the way". Once per claim (a claim

@@ -399,12 +399,15 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         expect(Math.ceil(BALANCE.shinySpawnChance / ULP) * ULP).toBe(BALANCE.shinySpawnChance);
     });
 
-    it('a story boss rolls 1 in 64 exactly, from the run seed, per boss on the floor', () => {
+    it('a story boss rolls 1 in 64 exactly, from the salted run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < storyBossShinyChance(speciesAt(i)));',
+            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(speciesAt(i)), ));',
         );
         expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
+        const roll = flat(source('features/dungeon/lib/boss/boss-variant.ts'));
+        expect(roll).toContain('odds: number = BALANCE.shinyBossChance,');
+        expect(roll).toContain('return (floorSeedFrom(contentsRunSeed, floor ^ ((spawnIndex + 1) << 16)) >>> 8) / 0x1000000 < odds;');
         // (h >>> 8) / 2^24 < p over a 32-bit hash h: 2^8 · ceil(p · 2^24) values in 2^32
         for (const p of [BALANCE.shinyBossChance, BALANCE.legendaryShinyChance]) {
             const threshold = Math.ceil(p * 0x1000000);

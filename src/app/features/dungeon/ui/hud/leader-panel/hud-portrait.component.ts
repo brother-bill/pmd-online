@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
+import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
 
 /**
  * A species' face for the dungeon HUD (doc 69 §3 [A] and [G]): the leader's
  * ring and every team card. The `Normal` face through the shared loader,
  * which caches and dedupes, so a card re-rendering every turn asks for
  * nothing new. A "?" until (or unless) the face arrives.
+ *
+ * The face is the forme the body is in NOW (`forme`: the entity's
+ * `formeSpecies`, a peer's presence `fm`, through `currentFormeSpecies`), so
+ * Relic Song turns a Meloetta's face to Pirouette and back with its body
+ * (owner playtest 2026-12-10). A forme with no portrait of its own shows its
+ * base forme's (`portraitVariantsFor` lists the base after it).
  *
  * Always decoration: the name is printed beside it, so the host is
  * `aria-hidden`. A downed teammate's face is greyscale, and the card says
@@ -63,6 +70,8 @@ export class DungeonHudPortraitComponent {
     private readonly portraits = inject(PortraitLoaderService);
 
     readonly species = input.required<string>();
+    /** The forme the body is in (`DungeonEntity.formeSpecies`, presence `fm`); absent = its base. */
+    readonly forme = input<string | undefined>(undefined);
     readonly shiny = input(false);
     readonly down = input(false);
 
@@ -70,13 +79,13 @@ export class DungeonHudPortraitComponent {
 
     constructor() {
         effect(onCleanup => {
-            const species = this.species();
+            const species = this.species() ? currentFormeSpecies(this.species(), this.forme()) : '';
             const shiny = this.shiny();
             let live = true;
             onCleanup(() => (live = false));
             this.url.set(null);
             if (!species) return;
-            loadSpeciesPortraitUrl(this.portraits, species, { shiny })
+            loadSpeciesPortraitUrl(this.portraits, portraitOf({ species, shiny }))
                 .then(url => {
                     if (live) this.url.set(url);
                 })

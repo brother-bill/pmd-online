@@ -1031,13 +1031,15 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(section('multiplayer').topics.map(t => t.title)).toContain('Do I need an account?');
     });
 
-    it('lists every regional form, and never says the Spring evolves into one', () => {
+    it('lists every regional form, and says only its own region’s Spring evolves into one', () => {
         expect(REGIONAL_FORM_TABLE.rows).toHaveLength(regionalFormNames().length);
         expect(regionalForm('Linoone-Galar')?.label).toBe('Galarian Linoone');
-        expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[3]).toBe('Into Obstagoon at level 35');
+        expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[3]).toBe(
+            'From Zigzagoon-Galar at level 20 at the Luminous Spring in The Hollow Crown. Into Obstagoon at level 35');
         expect(REGIONAL_EVOLVING).toContain('Linoone-Galar into Obstagoon at level 35');
-        expect(REGIONAL_STUCK).toContain('Vulpix-Alola');
-        // The note's example: a Cubone becomes the usual Marowak.
+        // Discord 2026-12-10 (epic #84): every regional form has a Spring, so none is stuck.
+        expect(REGIONAL_STUCK).toEqual([]);
+        // The town's Spring still makes a Cubone the usual Marowak.
         expect(evolutionTargets('Cubone').map(t => t.toSpecies)).toEqual(['Marowak']);
         for (const species of pmdGenerations.get(9).species) {
             for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();

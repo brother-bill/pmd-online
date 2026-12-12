@@ -22,7 +22,6 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
-import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
@@ -262,7 +261,6 @@ describe('hub move menu', () => {
             row('story.hub_menu.team').click();
             fixture.detectChanges();
             expect(row('story.hub_menu.moves').disabled).toBe(true);
-            expect(row('story.hub_menu.team_log').disabled).toBe(false);
             expect(row('story.hub_menu.rename').disabled).toBe(false);
         } finally {
             fixture.destroy();
@@ -794,8 +792,9 @@ function mainLabels(root: HTMLElement): string[] {
  * Team 2026-12-06): Bag, Team, Online, Friends, Wiki, Settings. The Register,
  * Moves, the Status row, the Team Name row, the logs, Your card, Co-op,
  * Zosma, Options and Controls are not on the main page — folded into the
- * Team, Online and Friends pages, the Team Log and the settings dialog, or
- * left to Chansey.
+ * Team, Online and Friends pages and the settings dialog, or left to
+ * Chansey. The Team Log is the Guild's (the Guild Hall's notice board, owner
+ * 2026-12-10), not a row anywhere in this menu.
  */
 describe('hub menu — its blips', () => {
     it('plays them through UiSfxService, never the scene\'s raw sound.play', async () => {
@@ -899,7 +898,7 @@ describe('hub menu — the main page', () => {
 /**
  * The Team page, like the dungeon ground menu's party page: the leader and
  * the party, read on open with the rest of the menu, each opening the Status
- * panel the dungeon shows, then Moves, the Team Log and Rename.
+ * panel the dungeon shows, then Moves and Rename.
  */
 describe('hub menu — Team page', () => {
     async function openTeamPage(
@@ -1021,12 +1020,12 @@ describe('hub menu — Team page', () => {
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down one, A (the page), down past the party, Moves
-            // and the Team Log, A.
+            // Pad: START, down one, A (the page), down past the party and
+            // Moves, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(rename()?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -1045,13 +1044,16 @@ describe('hub menu — Team page', () => {
 });
 
 /**
- * The team's records, on the Team page under the party: the Team Log
- * (doc 19), always offered. The previous run's combat log is not a row any
- * more (owner 2026-12-06): the Team Log's footer opens it
- * (`team-log-dialog.component.spec.ts`).
+ * The Team Log is the Guild's, not the menu's (owner 2026-12-10: "remove the
+ * team log from the settings menu and just make it the guild"). Its one town
+ * door is the Guild Hall's left notice board (`guild-hall.scene.ts`), and the
+ * previous run's combat log opens from its footer
+ * (`team-log-dialog.component.spec.ts`), so neither is a row here. The
+ * Team page is walked by keyboard and by pad: its cursor stops on the party,
+ * Moves and Rename, and nowhere else.
  */
-describe('hub menu — Team page records', () => {
-    it('opens the Team Log by keyboard, by pad and by pointer, and lists no Last Expedition or Your card row', async () => {
+describe('hub menu — the Team Log is the Guild\'s', () => {
+    it('lists Moves and Rename under the party and no Team Log, Last Expedition or Your card row', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
@@ -1060,67 +1062,45 @@ describe('hub menu — Team page records', () => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
             fixture.detectChanges();
         };
-        const row = (label: string) =>
-            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
-        const openTeam = async () => {
+        const labels = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item:not(.item-entry)')]
+                .map(b => b.textContent?.trim());
+        try {
+            fixture.detectChanges();
             key('Escape');
-            // The party is read on open; the records sit after it.
             await vi.waitFor(() => {
                 fixture.detectChanges();
                 expect(root.textContent).not.toContain('Rescue Team');
             });
+            // The main page names no log either.
+            expect(labels()).not.toContain('story.hub_menu.team_log');
             key('ArrowDown');
             key('Enter');
             await vi.waitFor(() => {
                 fixture.detectChanges();
                 expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
             });
-        };
-        try {
-            fixture.detectChanges();
-            // Keyboard: Team, then down past the party and Moves, Enter.
-            await openTeam();
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
-            // The party, then Moves, the Team Log and Rename, and nothing else.
-            expect([...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item:not(.item-entry)')]
-                .map(b => b.textContent?.trim()))
-                .toEqual(['story.hub_menu.moves', 'story.hub_menu.team_log', 'story.hub_menu.rename']);
-            expect(row('story.dungeon.lastLog.open')).toBeUndefined();
+            // The party, then Moves and Rename, and nothing else.
+            expect(labels()).toEqual(['story.hub_menu.moves', 'story.hub_menu.rename']);
+            expect(root.textContent).not.toContain('story.dungeon.lastLog.open');
             expect(root.querySelector('[data-testid="hub-menu-own-card"]')).toBeNull();
-            key('ArrowDown');
-            key('ArrowDown');
-            key('ArrowDown');
-            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
-            key('Enter');
-            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
-            expect(root.querySelector('.ground-menu')).toBeNull();
-            // The page wraps: up two from the leader, past Rename.
-            await openTeam();
-            key('ArrowUp');
-            key('ArrowUp');
-            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
-            key('Enter');
-            expect(openDialog).toHaveBeenCalledTimes(2);
-            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
-            // Pad: START, down one, A, down three, A.
-            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            // Keyboard: the cursor walks the party, Moves and Rename, then
+            // wraps to the leader: four stops, no fifth.
+            const stops = PARTY.length + 2;
+            for (let i = 0; i < stops; i++) key('ArrowDown');
+            expect(root.querySelectorAll('.item-entry')[0]?.classList).toContain('selected');
+            // Pad: down past the party lands on Moves, once more on Rename,
+            // once more wraps to the leader.
+            for (let i = 0; i < PARTY.length; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(root.querySelector('[data-testid="hub-menu-moves"]')?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuDown' });
-            await vi.waitFor(() => {
-                fixture.detectChanges();
-                expect(root.textContent).not.toContain('Rescue Team');
-            });
-            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
-            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
-            fixture.detectChanges();
-            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
-            pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            expect(openDialog).toHaveBeenCalledTimes(3);
-            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
-            // Pointer / touch: the rows are buttons.
-            await openTeam();
-            row('story.hub_menu.team_log')!.click();
-            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
+            expect(root.querySelectorAll('.item-entry')[0]?.classList).toContain('selected');
+            // Walking opened nothing.
+            expect(openDialog).not.toHaveBeenCalled();
             await fixture.whenStable();
         } finally {
             fixture.destroy();
