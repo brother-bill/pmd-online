@@ -87,3 +87,97 @@ describe('SetOutFooterComponent faces', () => {
         expect(icon.querySelector('.shiny')).not.toBeNull();
     });
 });
+
+/**
+ * One line for setting out (#6365 item 2): the faces, then the bag and the
+ * place's first rule; the under-level warning right beside Enter!.
+ */
+describe('SetOutFooterComponent layout', () => {
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: PortraitLoaderService,
+                    useValue: { getManifest: async () => null, preloadTraits: async () => undefined, buildImageUrl: () => '' },
+                },
+            ],
+        });
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    const MEMBER: SettingOutMember = {
+        id: 'a',
+        species: 'Turtwig',
+        shiny: false,
+        portrait: portraitOf({ species: 'Turtwig', shiny: false }),
+        name: '',
+        level: 6,
+        levelText: 'Lv 6',
+        state: 'leader',
+        stateText: 'Leader',
+        goes: true,
+        ariaLabel: 'Turtwig, Lv 6, Leader',
+    };
+
+    function render(inputs: Record<string, unknown>): HTMLElement {
+        const fixture = TestBed.createComponent(SetOutFooterComponent);
+        fixture.componentRef.setInput('members', [MEMBER, { ...MEMBER, id: 'b', species: 'Bulbasaur', ariaLabel: 'Bulbasaur' }]);
+        for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    /** The setting-out line's parts, in DOM order, by role. */
+    function lineParts(host: HTMLElement): string[] {
+        const line = host.querySelector('[data-set-out-line]')!;
+        return [...line.children].map(child => {
+            if (child.classList.contains('heading-label')) return 'label';
+            if (child.classList.contains('members')) return 'faces';
+            if (child.classList.contains('carry')) return 'carry';
+            return child.className;
+        });
+    }
+
+    it.each<{ name: string; bag: string; rule: string; parts: string[]; carry: string[] }>([
+        { name: 'bag and rule', bag: '3/24 items', rule: 'Level cap 8', parts: ['label', 'faces', 'carry'], carry: ['bag', 'sep', 'rule'] },
+        { name: 'bag only', bag: '3/24 items', rule: '', parts: ['label', 'faces', 'carry'], carry: ['bag'] },
+        { name: 'rule only', bag: '', rule: 'Level cap 8', parts: ['label', 'faces', 'carry'], carry: ['rule'] },
+        { name: 'neither', bag: '', rule: '', parts: ['label', 'faces'], carry: [] },
+    ])('one line, the faces first, then $name', ({ bag, rule, parts, carry }) => {
+        const host = render({ bagSummary: bag, ruleLine: rule });
+        expect(lineParts(host)).toEqual(parts);
+        const carried = host.querySelector('[data-set-out-carry]');
+        expect(carried ? [...carried.children].map(child => child.className) : []).toEqual(carry);
+        // No second heading line above the faces any more.
+        expect(host.querySelector('p.heading')).toBeNull();
+        expect(host.querySelectorAll('.member')).toHaveLength(2);
+    });
+
+    it('the under-level warning sits right beside Enter!, which it describes', () => {
+        const host = render({ enterLabel: 'Tiny Woods', warning: 'Your team is under the recommended level' });
+        const enter = host.querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
+        const warning = host.querySelector<HTMLElement>('.under-level')!;
+        expect(warning.parentElement).toBe(enter.parentElement);
+        expect(enter.previousElementSibling).toBe(warning);
+        expect(enter.getAttribute('aria-describedby')).toBe(warning.id);
+        // Not in the setting-out line.
+        expect(host.querySelector('[data-set-out-line] .under-level')).toBeNull();
+    });
+
+    it('no warning: nothing beside Enter! but the other actions, and Enter! describes nothing', () => {
+        const host = render({ enterLabel: 'Tiny Woods' });
+        expect(host.querySelector('.under-level')).toBeNull();
+        const enter = host.querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
+        expect(enter.hasAttribute('aria-describedby')).toBe(false);
+        expect(enter.previousElementSibling!.classList).toContain('play-together');
+    });
+
+    it('compact (a short pane): the same one line, marked so it never wraps', () => {
+        const host = render({ compact: true, bagSummary: '3/24 items', ruleLine: 'Level cap 8' });
+        expect(host.hasAttribute('data-compact')).toBe(true);
+        expect(lineParts(host)).toEqual(['label', 'faces', 'carry']);
+        expect(render({ compact: false }).hasAttribute('data-compact')).toBe(false);
+    });
+});

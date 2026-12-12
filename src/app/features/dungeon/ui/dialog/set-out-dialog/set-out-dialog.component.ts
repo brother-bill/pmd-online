@@ -109,7 +109,6 @@ import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
     placeRequests,
     regionRequestCounts,
-    requestCountsSpoken,
     requestCounts,
     type PlaceMissionDoc,
     type PlaceRequestCounts,
@@ -132,6 +131,7 @@ import {
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
+import { requestTotal, requestsSpoken, rowBadges, type RowBadges } from './row-badges';
 import { storyNextItemId, storyNextLineId, storyNextReason, storyNextTarget } from './story-next';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import {
@@ -191,11 +191,12 @@ const PAD_ENTER = 'pmdSetOutEnter';
  * world map is its Map view, not a second destination.
  *
  * ```
- * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X;
- *     under it, one banner line: the Lantern Festival while it is due, or else
- *     the nudge of a beat a real-time clock holds (`clockHeldNudge`)
- * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
- * [Q] footer: setting out, Invite, Play Together, Enter
+ * [K] header: signpost, title, List | Map, the frame's X; under it, one
+ *     banner line: the Lantern Festival while it is due, or else the nudge
+ *     of a beat a real-time clock holds (`clockHeldNudge`)
+ * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller; [M]
+ *     requests taken/8 heads its Requests section)
+ * [Q] footer: one line of setting out, Invite, Play Together, Enter
  * ```
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
@@ -339,12 +340,6 @@ const PAD_ENTER = 'pmdSetOutEnter';
                             <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
                         </button>
                     </div>
-                    <p class="requests" [attr.aria-label]="requestsAria()">
-                        <span class="requests-glyph" aria-hidden="true">▤</span>
-                        <span class="requests-text" aria-hidden="true">{{
-                            t('set_out.requests_short', { taken: requestsTaken(), max: requestsMax })
-                        }}</span>
-                    </p>
                 </lib-game-scroll-strip>
             </div>
             <!-- One line at a time: the Lantern Festival while Jirachi's day 4
@@ -415,16 +410,14 @@ const PAD_ENTER = 'pmdSetOutEnter';
                                 <span class="region-btn-lock" aria-hidden="true">🔒</span>
                                 }
                                 <span class="region-btn-name">{{ entry.name }}</span>
-                                @if (entry.requests; as pins) {
-                                @if (pins.story > 0) {
-                                <span class="badge story" aria-hidden="true">!{{ pins.story }}</span>
-                                }
-                                @if (pins.board + pins.taken > 0) {
-                                <span class="badge board" aria-hidden="true">▤{{ pins.board + pins.taken }}</span>
-                                }
-                                }
+                                <!-- The same two badges as a row: the marker, then the
+                                     region's requests as one number (its words are
+                                     in the button's aria-label). -->
                                 @if (entry.storyNext) {
                                 <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
+                                @if (entry.requestTotal > 0) {
+                                <span class="badge requests" aria-hidden="true">▤{{ entry.requestTotal }}</span>
                                 }
                             </button>
                             }
@@ -567,36 +560,21 @@ const PAD_ENTER = 'pmdSetOutEnter';
                                     <span class="line">{{ specialLine(item) }}</span>
                                     }
                                 </span>
-                                <!-- Badges: a glyph each, its word for a screen
-                                     reader; the shape differs, so colour is
-                                     never the only cue (1.4.1). -->
-                                @if (row.kind === 'story-run') {
-                                <span class="badges">
-                                    @if (item.id === storyNextId()) {
-                                    <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                <!-- At most two badges (#6365 item 2, row-badges.ts):
+                                     a glyph each with its words for a screen reader,
+                                     the shape telling them apart, so color is never
+                                     the only cue (1.4.1). The ones past the cap are
+                                     said in words only. -->
+                                @if (badgesOf(item); as badges) {
+                                <span class="badges" data-set-out-badges>
+                                    @for (badge of badges.shown; track badge.key) {
+                                    <span
+                                        [class]="'badge ' + badge.key"
+                                        [attr.data-set-out-badge]="badge.key"
+                                        [attr.data-set-out-story-next]="badge.key === 'next' ? '' : null"><span aria-hidden="true">{{ badge.glyph }}{{ badge.key === 'next' ? ' ' : '' }}{{ badge.text }}</span><span class="sr-only">{{ badge.spoken }}</span></span>
                                     }
-                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
-                                </span>
-                                }
-                                @if (row.kind === 'dungeon' && row.unlocked) {
-                                <span class="badges">
-                                    @if (item.id === storyNextId()) {
-                                    <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
-                                    }
-                                    @if (item.beacon) {
-                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
-                                    }
-                                    @if (item.story > 0) {
-                                    <span class="badge story"><span aria-hidden="true">!{{ item.story }}</span><span class="sr-only">{{ t('set_out.row.story', { count: item.story }) }}</span></span>
-                                    }
-                                    @if (item.board > 0) {
-                                    <span class="badge board"><span aria-hidden="true">▤{{ item.board }}</span><span class="sr-only">{{ t('set_out.row.board', { count: item.board }) }}</span></span>
-                                    }
-                                    @if (row.missionCount > 0) {
-                                    <span class="badge taken"><span aria-hidden="true">✓{{ row.missionCount }}</span><span class="sr-only">{{ t('set_out.row.taken', { count: row.missionCount }) }}</span></span>
-                                    }
-                                    @if (row.cleared) {
-                                    <span class="badge cleared"><span aria-hidden="true">★</span><span class="sr-only">{{ t('set_out.row.cleared') }}</span></span>
+                                    @if (badges.more.length > 0) {
+                                    <span class="sr-only" data-set-out-badges-more>{{ badgesMoreSpoken(badges) }}</span>
                                     }
                                 </span>
                                 }
@@ -649,6 +627,8 @@ const PAD_ENTER = 'pmdSetOutEnter';
                             [wildlife]="wildlife()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
+                            [takenOverall]="requestsTaken()"
+                            [takenMax]="requestsMax"
                             [emptyText]="detailEmptyText()"
                             [accepting]="acceptingStoryQuests()"
                             [storyNotice]="storyNotice()"
@@ -764,18 +744,6 @@ const PAD_ENTER = 'pmdSetOutEnter';
 
             .view-glyph {
                 line-height: 1;
-            }
-
-            .requests {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-2);
-                margin: 0;
-                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: var(--ui-radius-sm);
-                font-size: 12px;
-                line-height: 1.2;
             }
 
             /* The columns. Grid areas, so each layout moves the same pieces. */
@@ -1181,15 +1149,10 @@ const PAD_ENTER = 'pmdSetOutEnter';
                 white-space: nowrap;
             }
 
-            /* A story quest is gold like the story beacon; its "!" is the shape that tells them apart. */
+            /* The story's ✦ and the ★ are gold; their shapes tell them apart. */
             .badge.cleared,
-            .badge.beacon,
             .badge.story {
                 color: var(--pmd-gold-bright);
-            }
-
-            .badge.taken {
-                color: var(--pmd-ok);
             }
 
             /*
@@ -1207,7 +1170,7 @@ const PAD_ENTER = 'pmdSetOutEnter';
                 font-weight: bold;
             }
 
-            .badge.board {
+            .badge.requests {
                 color: var(--pmd-info);
             }
 
@@ -1604,13 +1567,13 @@ export class SetOutDialogComponent {
             const aria = [
                 entry.name,
                 entry.open ? '' : this.t('set_out.row.locked'),
-                requestCountsSpoken(this.translate, entry.requests),
+                requestsSpoken(this.translate, entry.requests),
                 storyNext ? this.storyNextLabel() : '',
             ]
                 .filter(Boolean)
                 .join(', ');
             const icon = REGION_ICON_IDS.includes(entry.id as RegionIconId) ? (entry.id as RegionIconId) : null;
-            return { ...entry, icon, storyNext, aria };
+            return { ...entry, icon, storyNext, aria, requestTotal: requestTotal(entry.requests) };
         });
     });
 
@@ -1769,23 +1732,69 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * A place's second line: an event's day count, "Required" or "Side trip"
-     * on the Story tab (its act's need, never a quest's), the level range.
+     * Each row's badges, at most two (`rowBadges`, #6365 item 2): the
+     * story's marker, a scene waiting, the place's requests as one count,
+     * cleared. Null where a row has none to show (a shut place, a group, the
+     * Pit and the raid).
+     */
+    private readonly badgeMap = computed(() => {
+        const nextId = this.storyNextId();
+        const nextSpoken = this.storyNextLabel();
+        const counts = this.counts();
+        const out = new Map<string, RowBadges>();
+        for (const item of this.items()) {
+            const row = item.row;
+            let badges: RowBadges | null = null;
+            if (row.kind === 'story-run') {
+                badges = rowBadges(this.translate, {
+                    next: item.id === nextId,
+                    nextSpoken,
+                    storyWaits: true,
+                    requests: null,
+                    cleared: false,
+                });
+            } else if (row.kind === 'dungeon' && row.unlocked) {
+                badges = rowBadges(this.translate, {
+                    next: item.id === nextId,
+                    nextSpoken,
+                    storyWaits: item.beacon,
+                    requests: counts.get(row.def.id) ?? null,
+                    cleared: row.cleared,
+                });
+            }
+            if (badges && badges.shown.length > 0) out.set(item.id, badges);
+        }
+        return out;
+    });
+
+    protected badgesOf(item: SetOutItem): RowBadges | null {
+        return this.badgeMap().get(item.id) ?? null;
+    }
+
+    /** The badges past the cap, in words: still in the row's accessible name. */
+    protected badgesMoreSpoken(badges: RowBadges): string {
+        return badges.more.map(badge => badge.spoken).join(', ');
+    }
+
+    /**
+     * A place's second line (#6365 item 2): ONE of the lock reason, "Required"
+     * or "Side trip" on the Story tab (its act's need, never a quest's), or
+     * the level range, plus the story's floors where a descent applies. On
+     * the Events tab the event's line stands where the level range would, so
+     * a shut place an event is on says the event, then why it is shut.
      */
     protected dungeonLine(item: SetOutItem): string {
         const row = item.row;
         if (row.kind !== 'dungeon') return '';
         if (!row.unlocked) {
-            // A shut place an event is on keeps the event's line before the lock.
             const lock = this.t('set_out.row.locked') + ': ' + row.lockLabel;
             return item.note ? `${item.note} · ${lock}` : lock;
         }
-        const range = this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         if (item.note) return item.note;
-        if (item.required === null) return range;
+        if (item.required === null) return this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         const word = this.t(item.required ? 'set_out.row.required' : 'set_out.row.optional');
         const story = this.storyFloorsLine(row);
-        return story ? `${word} · ${story} · ${range}` : `${word} · ${range}`;
+        return story ? `${word} · ${story}` : word;
     }
 
     /** The Story row's "Story: N of M floors" while a descent applies (doc 69 D16); M waits for the first clear. */
@@ -2031,14 +2040,11 @@ export class SetOutDialogComponent {
         this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
     );
 
-    // ─── header [M] ───
+    // ─── requests taken [M]: the detail's Requests header, not the gate's ───
 
+    /** Every request taken, across places: "3 of 8 taken overall" in the detail. */
     protected readonly requestsTaken = computed(() =>
         Object.values(this.missionCounts()).reduce((sum, n) => sum + n, 0),
-    );
-
-    protected readonly requestsAria = computed(() =>
-        this.t('set_out.requests_aria', { taken: this.requestsTaken(), max: this.requestsMax }),
     );
 
     // ─── footer [Q] ───

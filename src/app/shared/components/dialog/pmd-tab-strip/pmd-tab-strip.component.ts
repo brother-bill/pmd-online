@@ -47,8 +47,9 @@ export interface PmdTab<K extends string = string> {
     readonly badge?: string | number;
     /**
      * A second, quieter line under the label: a vertical rail's state line
-     * ("Free Exploration / All open places", doc 69 §4 [N]). Part of the
-     * accessible name, like the badge: it is visible text (2.5.3).
+     * ("Events / 2 on now", doc 69 §4 [N]); left out where there is no
+     * status to say. Part of the accessible name, like the badge: it is
+     * visible text (2.5.3).
      */
     readonly detail?: string;
     /** A decorative glyph before the label (`aria-hidden`: the label names it). */

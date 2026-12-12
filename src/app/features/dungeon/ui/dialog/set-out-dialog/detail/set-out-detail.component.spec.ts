@@ -13,7 +13,8 @@ import type { PlaceRequest } from './place-requests';
 /**
  * The detail pane, less at once (#6365 item 2): the banner (kickers icon +
  * word), Why go, the at-a-glance line and the story quests with Take stay
- * open; Requests (with its count, in words), Local wildlife and Rules are
+ * open; Requests (with its count, in words, and the team's taken count
+ * overall), Local wildlife and Rules are
  * sections that open. Each header is a native button, so Enter and Space
  * press it (`pressActivationKey`, the browser's own rule) and the dialog's
  * pad A clicks it; every new place starts with all three closed.
@@ -196,6 +197,21 @@ describe('SetOutDetailComponent', () => {
             expect(header('requests').querySelector('.sr-only')!.textContent).toBe(
                 enInstant('set_out.detail.section.requests_count_none'),
             );
+        });
+
+        it('Requests (N) · M of 8 taken overall: the team\'s count, moved from the gate\'s header (#6365 item 2)', () => {
+            render({ ...everything(), takenOverall: 3, takenMax: 8 });
+            const title = header('requests').querySelector('lib-panel-title')!;
+            const overall = title.querySelector('[data-set-out-taken-overall]')!;
+            expect(overall.textContent!.trim()).toBe(enInstant('set_out.detail.section.requests_taken', { taken: 3, max: 8 }));
+            expect(overall.textContent!.trim()).toBe('3 of 8 taken overall');
+            // Visible and read: not hidden, and after the place's own count.
+            expect(overall.closest('[aria-hidden="true"]')).toBeNull();
+            const count = title.querySelector('.disclosure-count')!;
+            expect(count.compareDocumentPosition(overall) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            // The same team count on a place with none of its own.
+            render({ requests: [] });
+            expect(header('requests').querySelector('[data-set-out-taken-overall]')!.textContent!.trim()).toBe('3 of 8 taken overall');
         });
 
         it('Local wildlife and Rules are named by their headings', () => {

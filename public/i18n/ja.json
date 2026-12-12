@@ -19258,7 +19258,6 @@
                 "name": "イベント"
             },
             "free": {
-                "detail": "開いている場所すべて",
                 "name": "自由たんけん"
             },
             "story": {
@@ -19320,7 +19319,8 @@
                 "requests": "依頼",
                 "requests_count_none": "この場所の依頼はありません",
                 "requests_count_one": "依頼1件",
-                "requests_count_many": "依頼{{count}}件"
+                "requests_count_many": "依頼{{count}}件",
+                "requests_taken": "全体で{{max}}件中 {{taken}}件 受けている"
             }
         },
         "regions": {
@@ -19457,8 +19457,6 @@
                 "rescue": "{{client}}の依頼で{{target}}を助ける"
             }
         },
-        "requests_aria": "受けている依頼：{{max}}件中 {{taken}}件",
-        "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "物語が待っている",
             "story_next": "物語の次の行き先。{{reason}}",
@@ -19471,7 +19469,9 @@
             "story": "サイドクエスト{{count}}件",
             "story_floors": "ストーリー：{{total}}フロア中 {{story}}フロア",
             "story_floors_hidden": "ストーリー：{{story}}フロア",
-            "taken": "{{count}}件 受けている"
+            "taken": "{{count}}件 受けている",
+            "requests_one": "依頼1件：{{parts}}",
+            "requests_many": "依頼{{count}}件：{{parts}}"
         },
         "story": {
             "act": "第{{n}}章 ・ {{name}}",

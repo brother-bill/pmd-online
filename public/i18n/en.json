@@ -347,8 +347,6 @@
     "set_out": {
         "title": "Set Out Exploring",
         "dialog_label": "Set Out Exploring: choose a place",
-        "requests_aria": "Requests taken: {{taken}} of {{max}}",
-        "requests_short": "{{taken}}/{{max}}",
         "view": {
             "label": "How to show the places",
             "list": "List",
@@ -375,8 +373,7 @@
                 "detail_done": "The story so far"
             },
             "free": {
-                "name": "Free Exploration",
-                "detail": "All open places"
+                "name": "Free Exploration"
             },
             "events": {
                 "name": "Events",
@@ -393,6 +390,8 @@
         "row": {
             "cleared": "Cleared",
             "taken": "{{count}} taken",
+            "requests_one": "1 request: {{parts}}",
+            "requests_many": "{{count}} requests: {{parts}}",
             "locked": "Locked",
             "beacon": "Story waits",
             "story_next": "Next for the story. {{reason}}",
@@ -452,7 +451,8 @@
                 "requests": "Requests",
                 "requests_count_none": "none for this place",
                 "requests_count_one": "1 request",
-                "requests_count_many": "{{count}} requests"
+                "requests_count_many": "{{count}} requests",
+                "requests_taken": "{{taken}} of {{max}} taken overall"
             }
         },
         "footer": {

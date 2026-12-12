@@ -19258,7 +19258,6 @@
                 "name": "Eventos"
             },
             "free": {
-                "detail": "Todos los lugares abiertos",
                 "name": "Exploración libre"
             },
             "story": {
@@ -19320,7 +19319,8 @@
                 "requests": "Encargos",
                 "requests_count_none": "ninguno para este lugar",
                 "requests_count_one": "1 encargo",
-                "requests_count_many": "{{count}} encargos"
+                "requests_count_many": "{{count}} encargos",
+                "requests_taken": "{{taken}} de {{max}} aceptados en total"
             }
         },
         "regions": {
@@ -19457,8 +19457,6 @@
                 "rescue": "Rescatar a {{target}} por encargo de {{client}}"
             }
         },
-        "requests_aria": "Encargos aceptados: {{taken}} de {{max}}",
-        "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "La historia espera",
             "story_next": "Lo siguiente de la historia. {{reason}}",
@@ -19471,7 +19469,9 @@
             "story": "{{count}} misión(es) secundaria(s)",
             "story_floors": "Historia: {{story}} de {{total}} pisos",
             "story_floors_hidden": "Historia: {{story}} pisos",
-            "taken": "{{count}} aceptado(s)"
+            "taken": "{{count}} aceptado(s)",
+            "requests_one": "1 encargo: {{parts}}",
+            "requests_many": "{{count}} encargos: {{parts}}"
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",
