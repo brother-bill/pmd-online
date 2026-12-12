@@ -32,7 +32,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 ## Differences
 
-Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is proposed as a ticket of its own.
+Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
 
 ### stat moves
 
@@ -85,6 +85,48 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Syrup Bomb |  | Target's Speed is lowered by 1 stage for 3 turns. | Dipplin |   |
 | Tera Starstorm |  | Terapagos-Stellar: Stellar type, hits both foes. | boss: Terapagos |   |
 | Terrain Pulse |  | User on terrain: power doubles, type varies. | Arboliva, Dolliv, Smoliv |   |
+
+## Needs a decision
+
+The candidates this audit cannot settle by itself: each difference no category ticket under #5461 owns, and each priority move not yet checked against Bulbapedia. Their tracking is `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.
+
+- **Astral Barrage**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "No additional effect. Hits adjacent foes.").
+- **Blood Moon**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Cannot be selected the turn after it's used.").
+- **Bolt Beak**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Power doubles if user moves before the target.").
+- **Core Enforcer**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Nullifies the foe(s) Ability if the foe(s) move first.").
+- **Double Shock**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "User's Electric type: typeless; must be Electric.").
+- **Dragon Energy**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Less power as user's HP decreases. Hits foe(s).").
+- **Expanding Force**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "User on Psychic Terrain: 1.5x power, hits foes.").
+- **Fishious Rend**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Power doubles if user moves before the target.").
+- **Gigaton Hammer**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Cannot be selected the turn after it's used.").
+- **Glacial Lance**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "No additional effect. Hits adjacent foes.").
+- **Glaive Rush**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "User takes sure-hit 2x damage until its next turn.").
+- **Ice Spinner**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Ends the effects of terrain.").
+- **Ivy Cudgel**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Type depends on user's form.").
+- **Jaw Lock**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Prevents both user and target from switching out.").
+- **Moongeist Beam**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Ignores the Abilities of other Pokemon.").
+- **Multi-Attack**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Type varies based on the held Memory.").
+- **Order Up**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Curly|Droopy|Stretchy eaten: +1 Atk|Def|Spe.").
+- **Overdrive**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "No additional effect. Hits foe(s).").
+- **Photon Geyser**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Physical if user's Atk > Sp. Atk. Ignores Abilities.").
+- **Plasma Fists**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Normal moves become Electric type this turn.").
+- **Power Trip**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "+ 20 power for each of the user's stat boosts.").
+- **Psychic Fangs**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Destroys screens, unless the target is immune.").
+- **Raging Fury**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Lasts 2-3 turns. Confuses the user afterwards.").
+- **Revelation Dance**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Type varies based on the user's primary type.").
+- **Shell Trap**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "User must take physical damage before moving.").
+- **Spectral Thief**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Steals target's boosts before dealing damage.").
+- **Stored Power**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "+ 20 power for each of the user's stat boosts.").
+- **Sunsteel Strike**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Ignores the Abilities of other Pokemon.").
+- **Syrup Bomb**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Target's Speed is lowered by 1 stage for 3 turns.").
+- **Tera Starstorm**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "Terapagos-Stellar: Stellar type, hits both foes.").
+- **Terrain Pulse**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "User on terrain: power doubles, type varies.").
+
+## Open items
+
+- #6320 Check the 31 moves not yet checked against Bulbapedia: Astral Barrage, Blood Moon, Bolt Beak, Core Enforcer, Double Shock, Dragon Energy, Expanding Force, Fishious Rend, Gigaton Hammer, Glacial Lance, Glaive Rush, Ice Spinner, Ivy Cudgel, Jaw Lock, Moongeist Beam, Multi-Attack, Order Up, Overdrive, Photon Geyser, Plasma Fists, Power Trip, Psychic Fangs, Raging Fury, Revelation Dance, Shell Trap, Spectral Thief, Stored Power, Sunsteel Strike, Syrup Bomb, Tera Starstorm, Terrain Pulse. Each check adds the move to `MD_REFERENCE`.
+- #5461 The stat moves category's differences: Clear Smog (plain damage: the target's stages are not reset), Fell Stinger (plain damage: no Attack rise on a knockout).
+- #5461 The status category's differences: Smack Down (plain damage: no Grounded status), Throat Chop (plain damage: no Throat Chop status).
 
 ## Every move
 

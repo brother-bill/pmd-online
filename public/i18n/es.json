@@ -5408,13 +5408,9 @@
             "emptySolo": "Aún no hay mensajes. Lo que digas aparecerá flotando sobre tu Pokémon.",
             "emptyWorld": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
             "emptyWorldParty": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí y a tu grupo; la charla del equipo solo llega a tu grupo.",
-            "sessionNotice": "El chat solo existe en esta sesión: no se guarda nada. Toca una línea para silenciar a quien la envió. En Zosma también puedes denunciar una línea: el servidor anota quién la dijo, nunca las palabras.",
+            "sessionNotice": "El chat nunca se guarda: Zosma muestra las últimas líneas de un lugar a quien entra, y nada más. Toca una línea para ver qué puedes hacer con quien la envió: ver su perfil, añadirle como amistad, silenciarle o, en Zosma, denunciar la línea. El servidor anota quién dijo una línea denunciada, nunca las palabras.",
             "mutedChip": "silenciado",
-            "mute": "silenciar a este jugador",
-            "unmute": "dejar de silenciar a este jugador",
-            "report": "Denunciar",
             "reported": "Denunciado",
-            "reportLabel": "Denunciar la línea de {{name}}: {{text}}",
             "reportedLabel": "Denunciaste la línea de {{name}}",
             "reportedAnnounce": "Línea de {{name}} denunciada.",
             "reportFailed": "No se pudo denunciar la línea de {{name}} ahora. Inténtalo de nuevo en un momento.",
@@ -5482,6 +5478,26 @@
                 "resized": "Tamaño del chat cambiado.",
                 "restored": "El chat ha vuelto a donde estaba.",
                 "reset": "Restablecer posición y tamaño"
+            },
+            "actions": {
+                "title": "Acciones para {{name}}",
+                "open": "mostrar acciones",
+                "back": "Volver al chat",
+                "viewProfile": "Ver perfil",
+                "viewProfileLabel": "Ver el perfil de {{name}}",
+                "addFriend": "Añadir amigo",
+                "mute": "Silenciar",
+                "muteLabel": "Silenciar a {{name}}",
+                "unmute": "Dejar de silenciar",
+                "unmuteLabel": "Dejar de silenciar a {{name}}",
+                "report": "Denunciar mensaje",
+                "reportLabel": "Denunciar el mensaje de {{name}}",
+                "muted": "Has silenciado a {{name}}.",
+                "unmuted": "Has dejado de silenciar a {{name}}.",
+                "profileGone": "{{name}} ya no está aquí.",
+                "friendUnavailable": "No se pudo abrir la ficha de {{name}} ahora. Inténtalo de nuevo en un momento.",
+                "friendSent": "Solicitud de amistad enviada a {{name}}.",
+                "friendAccepted": "Ahora {{name}} y tú sois amigos."
             }
         },
         "party": {
@@ -10086,7 +10102,8 @@
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
                     "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
                     "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
-                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!"
+                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!",
+                    "no-points": "Otro rescatador nos encontró primero, pero tú también viniste a por nosotros. ¡Gracias!"
                 }
             },
             "handout": {
@@ -11143,7 +11160,10 @@
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
-                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él."
+                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
+                "claimed-items-only": "¡Has reclamado {{items}}!",
+                "rescue-confirmed": "¡Rescate confirmado!",
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -19465,7 +19485,10 @@
                 "done": "Hecho",
                 "locked": "Bloqueado",
                 "soon": "Próximamente"
-            }
+            },
+            "lines_label": "Historias",
+            "line_act": "Acto {{n}} de {{total}}",
+            "line_done": "Los {{total}} actos, hechos"
         },
         "title": "Salir a explorar",
         "under_level": {

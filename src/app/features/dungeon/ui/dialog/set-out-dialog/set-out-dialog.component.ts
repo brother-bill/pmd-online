@@ -46,11 +46,14 @@ import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../../shared/c
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
     CAMPAIGN_ROUTE,
-    currentRouteAct,
     routeActStates,
     routeBeats,
+    storyActStates,
+    storyLineRoutes,
+    type CampaignRouteAct,
     type RouteActState,
 } from '../../../../story/lib/campaigns/campaign-route';
+import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
@@ -117,16 +120,19 @@ import {
     eventItems,
     eventKindsPresent,
     freeItems,
+    pickedCurrentAct,
+    pickedStoryLine,
     regionStrip,
     regionVisit,
     storyItems,
+    storyLineStrip,
     storyWaiting,
     type SetOutItem,
     type SetOutListContext,
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
-import { storyNextItemId, storyNextReason, storyNextTarget } from './story-next';
+import { storyNextItemId, storyNextLineId, storyNextReason, storyNextTarget } from './story-next';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import {
     gateRegionDefault,
@@ -437,6 +443,43 @@ const PAD_ENTER = 'pmdSetOutEnter';
                         }
                     </div>
                     <p class="region-line" data-set-out-region-line>{{ regionLine() }}</p>
+                    }
+                    @if (tab() === 'story') {
+                    @let lines = storyLineButtons();
+                    @if (lines.length > 1) {
+                    <!-- The Story tab's story picker (#6365 item 4): one
+                         toolbar like the region strip, each story a
+                         pressed-state button named in full (its act, and the
+                         story's marker when the next step is in that story). -->
+                    <div class="region-bar" libRovingToolbar data-set-out-story-lines [attr.aria-label]="t('set_out.story.lines_label')">
+                        <lib-game-scroll-strip class="region-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                            @for (entry of lines; track entry.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="region-btn"
+                                libRovingToolbarItem
+                                [attr.data-set-out-story-line]="entry.id"
+                                [attr.aria-pressed]="entry.picked"
+                                [attr.aria-label]="entry.aria"
+                                (click)="pickStoryLine(entry.id)">
+                                <span class="region-btn-name">{{ entry.name }}</span>
+                                @if (entry.storyNext) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
+                            </button>
+                            }
+                        </lib-game-scroll-strip>
+                    </div>
+                    <p class="region-line" data-set-out-story-line-progress>{{ storyLineProgress() }}</p>
+                    } @else if (lines.length === 1) {
+                    <!-- One story: its name and act as a heading, nothing to pick. -->
+                    <h3 class="story-line-head" data-set-out-story-line-head>
+                        <!-- &ngsp; keeps a space between the two for a screen reader (the gap alone is CSS). -->
+                        <span class="story-line-name">{{ lines[0].name }}</span>&ngsp;<span class="story-line-act">{{ lines[0].progress }}</span>
+                    </h3>
+                    }
                     }
                     @if (chips().length > 0) {
                     <!-- One compact row of filters over the list: "Has
@@ -849,6 +892,30 @@ const PAD_ENTER = 'pmdSetOutEnter';
                 color: #e0d6b8;
             }
 
+            .story-line-head {
+                display: flex;
+                align-items: baseline;
+                gap: var(--ui-space-3);
+                min-width: 0;
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), 12px);
+                font-weight: normal;
+                line-height: 1.2;
+            }
+
+            .story-line-name {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                color: var(--pmd-gold);
+            }
+
+            .story-line-act {
+                flex: none;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                color: var(--pmd-info);
+            }
+
             .region-line {
                 margin: 0;
                 overflow: hidden;
@@ -1214,6 +1281,16 @@ export class SetOutDialogComponent {
     });
     /** The node under the map's cursor (selection in the Map view). */
     protected readonly mapCursor = signal<string | null>(null);
+    /** The story line picked on the Story tab in this open; null follows `defaultStoryLine`. */
+    private readonly storyLinePick = signal<string | null>(null);
+    /** The story browser's dev slot previews unreleased acts, and so the lines that hold only those. */
+    private readonly storyDev = inject(StoryDevStateService);
+    /**
+     * Every playable story line and its acts (#6365 item 4): the Story tab's
+     * picker and lists, its marker and the beats the act states read. Nothing
+     * here names the main line; the world map's story layer still reads it alone.
+     */
+    private readonly storyLines = computed(() => storyLineRoutes({ preview: this.storyDev.devSlot() }));
 
     /** dungeonId → accepted-mission count. */
     private readonly missionCounts = signal<Record<string, number>>({});
@@ -1329,7 +1406,17 @@ export class SetOutDialogComponent {
     private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
     protected readonly raidName = computed(() => raidTitle(this.translate, this.raidWeek().raid));
 
-    private readonly actStates = computed<ReadonlyMap<number, RouteActState>>(() => {
+    /** Every line's acts' states, keyed by campaign id (act numbers repeat across lines). */
+    private readonly actStates = computed<ReadonlyMap<string, RouteActState>>(() => {
+        const played = this.playedBeats();
+        return storyActStates(
+            this.storyLines().flatMap(line => line.acts),
+            beat => played.has(beat),
+        );
+    });
+
+    /** The main route's act states by number: what the world map's story layer reads. */
+    private readonly mainActStates = computed<ReadonlyMap<number, RouteActState>>(() => {
         const played = this.playedBeats();
         return routeActStates(CAMPAIGN_ROUTE, beat => played.has(beat));
     });
@@ -1359,7 +1446,8 @@ export class SetOutDialogComponent {
     private readonly listContext = computed<SetOutListContext>(() => ({
         t: this.translate,
         rows: this.rowContext(),
-        route: CAMPAIGN_ROUTE,
+        lines: this.storyLines(),
+        storyLine: this.storyLinePick(),
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
         storyRuns: this.storyRuns(),
@@ -1378,7 +1466,7 @@ export class SetOutDialogComponent {
     private readonly eventCount = computed(() => eventItems({ ...this.listContext(), eventFilter: 'all' }).length);
 
     protected readonly tabs = computed(() => {
-        const current = currentRouteAct(CAMPAIGN_ROUTE, this.actStates());
+        const current = pickedCurrentAct(this.listContext());
         return gateTabs(this.translate, {
             currentAct: current ? actLabel(this.translate, current) : null,
             events: this.eventCount(),
@@ -1389,7 +1477,7 @@ export class SetOutDialogComponent {
     private readonly defaultTab = computed(() =>
         defaultGateTab(
             storyWaiting({
-                route: CAMPAIGN_ROUTE,
+                lines: this.storyLines(),
                 actStates: this.actStates(),
                 storyDungeons: this.storyDungeons(),
                 storyRuns: this.storyRuns(),
@@ -1431,7 +1519,7 @@ export class SetOutDialogComponent {
     );
 
     /** The list item that carries the gold marker: the place, or the closed fold holding it. */
-    protected readonly storyNextId = computed(() => storyNextItemId(this.items(), this.storyNext(), CAMPAIGN_ROUTE));
+    protected readonly storyNextId = computed(() => storyNextItemId(this.items(), this.storyNext(), this.storyLines()));
 
     /** The marker's words for a screen reader: "Next for the story", then the log's reason. */
     protected readonly storyNextLabel = computed(() => {
@@ -1441,8 +1529,42 @@ export class SetOutDialogComponent {
 
     /** Rebuild the list (and reset its cursor) when what it lists changes in kind. */
     protected readonly listKey = computed(
-        () => `${this.tab()}|${this.scopeRegion() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
+        () =>
+            `${this.tab()}|${this.scopeRegion() ?? ''}|${this.pickedLineId() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
     );
+
+    // ─── the Story tab's story picker (#6365 item 4) ───
+
+    /** The story line the Story tab lists: the pick, else the one with a scene waiting, else the first. */
+    private readonly pickedLineId = computed(() => pickedStoryLine(this.listContext())?.line.id ?? null);
+
+    /**
+     * The story line holding the story's next entry, when the Story tab lists
+     * another line: its picker button carries the gold marker, so there is
+     * still exactly one.
+     */
+    private readonly storyNextLine = computed(() => {
+        if (this.tab() !== 'story' || this.storyNextId() !== null) return null;
+        const line = storyNextLineId(this.storyNext(), this.storyLines());
+        return line !== this.pickedLineId() ? line : null;
+    });
+
+    /**
+     * The playable story lines: one is the tab's heading, two or more its
+     * picker's buttons, each named in full (its progress and the marker in
+     * words).
+     */
+    protected readonly storyLineButtons = computed(() => {
+        const nextLine = this.storyNextLine();
+        return storyLineStrip(this.listContext()).map(entry => {
+            const storyNext = entry.id === nextLine;
+            const aria = [entry.name, entry.progress, storyNext ? this.storyNextLabel() : ''].filter(Boolean).join(', ');
+            return { ...entry, storyNext, aria };
+        });
+    });
+
+    /** The picked line's progress, on the line under the picker. */
+    protected readonly storyLineProgress = computed(() => this.storyLineButtons().find(entry => entry.picked)?.progress ?? '');
 
     // ─── Free Exploration's region strip ───
 
@@ -1452,7 +1574,7 @@ export class SetOutDialogComponent {
         const region = id ? getRegion(id) : undefined;
         if (!region) return null;
         const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(region.id), false);
-        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+        return { id: row.id, row, kicker: null, required: null, act: null, campaignId: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
     });
 
     /** Over the list: an open region's open count and tiers, a shut one's rumor. */
@@ -1533,7 +1655,7 @@ export class SetOutDialogComponent {
         storyLayer({
             t: this.translate,
             route: CAMPAIGN_ROUTE,
-            states: this.actStates(),
+            states: this.mainActStates(),
             isCleared: id => this.progress.isCleared(id),
             storyDungeons: this.storyDungeons(),
             peers: this.session.isActive() ? this.session.peers() : [],
@@ -1697,7 +1819,7 @@ export class SetOutDialogComponent {
         const region = getRegion(id);
         if (!region) return null;
         const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(id), false);
-        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+        return { id: row.id, row, kicker: null, required: null, act: null, campaignId: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
     });
 
     private readonly currentRegionId = computed(() => {
@@ -1763,12 +1885,12 @@ export class SetOutDialogComponent {
         if (!item) return null;
         const row = item.row;
         if (row.kind === 'act') {
-            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            const act = this.storyAct(row.campaignId);
             return act ? actDetail(this.translate, row, act) : null;
         }
         if (row.kind === 'region') return regionDetail(this.translate, row);
         if (row.kind === 'story-run') {
-            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            const act = this.storyAct(row.campaignId);
             return storyRunDetail(this.translate, row, act ? actLabel(this.translate, act) : '');
         }
         const detail = gateDetail({
@@ -1785,6 +1907,15 @@ export class SetOutDialogComponent {
         if (!kicker || detail.kind === 'locked' || detail.kickers.some(k => k.key === kicker.key)) return detail;
         return { ...detail, kickers: [{ key: kicker.key, text: kicker.text }, ...detail.kickers] };
     });
+
+    /** An act of any story line, by its campaign id. */
+    private storyAct(campaignId: string): CampaignRouteAct | undefined {
+        for (const line of this.storyLines()) {
+            const act = line.acts.find(entry => entry.campaignId === campaignId);
+            if (act) return act;
+        }
+        return undefined;
+    }
 
     /** Local wildlife for the selected place (G3), or null. */
     protected readonly wildlife = computed<GateWildlife | null>(() => {
@@ -2065,6 +2196,16 @@ export class SetOutDialogComponent {
         this.closePage(false);
         this.regionPick.set(regionId);
         writeGateRegion(regionId);
+    }
+
+    /**
+     * A button of the Story tab's story picker: list that story's acts. Focus
+     * stays on the button (the list is rebuilt under it, the picker is not).
+     */
+    protected pickStoryLine(lineId: string): void {
+        if (!this.storyLines().some(line => line.line.id === lineId)) return;
+        this.closePage(false);
+        this.storyLinePick.set(lineId);
     }
 
     /**
@@ -2525,7 +2666,10 @@ export class SetOutDialogComponent {
     /** The beats the route's act states read, and the Jirachi day (G5, G6). */
     private async loadRouteBeats(): Promise<void> {
         try {
-            const ids = [...routeBeats(), ...Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => jirachiDayBeat(i + 1))];
+            const ids = [
+                ...routeBeats(this.storyLines().flatMap(line => line.acts)),
+                ...Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => jirachiDayBeat(i + 1)),
+            ];
             const played = await Promise.all(ids.map(id => this.story.hasBeat(id)));
             const set = new Set(ids.filter((_, i) => played[i]));
             this.playedBeats.set(set);

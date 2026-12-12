@@ -497,7 +497,10 @@
             "soon_hint": "Still being written.",
             "progress": "Required places cleared: {{met}} of {{needed}}",
             "regions_line": "Through: {{regions}}",
-            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places"
+            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places",
+            "lines_label": "Stories",
+            "line_act": "Act {{n}} of {{total}}",
+            "line_done": "All {{total}} acts done"
         },
         "kicker": {
             "event": "Event",
@@ -7151,13 +7154,9 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat lives in this session only: nothing is saved. Tap a line to mute its sender. In Zosma you can also report a line: the server notes who said it, never the words.",
+            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "report": "Report",
             "reported": "Reported",
-            "reportLabel": "Report {{name}}'s line: {{text}}",
             "reportedLabel": "You reported {{name}}'s line",
             "reportedAnnounce": "Reported {{name}}'s line.",
             "reportFailed": "Could not report {{name}}'s line just now. Try again in a moment.",
@@ -7225,6 +7224,26 @@
                 "resized": "Chat resized.",
                 "restored": "The chat is back where it was.",
                 "reset": "Reset position and size"
+            },
+            "actions": {
+                "title": "Actions for {{name}}",
+                "open": "show actions",
+                "back": "Back to chat",
+                "viewProfile": "View profile",
+                "viewProfileLabel": "View {{name}}'s profile",
+                "addFriend": "Add friend",
+                "mute": "Mute",
+                "muteLabel": "Mute {{name}}",
+                "unmute": "Unmute",
+                "unmuteLabel": "Unmute {{name}}",
+                "report": "Report line",
+                "reportLabel": "Report {{name}}'s line",
+                "muted": "Muted {{name}}.",
+                "unmuted": "Unmuted {{name}}.",
+                "profileGone": "{{name}} is not standing here any more.",
+                "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
+                "friendSent": "Friend request sent to {{name}}.",
+                "friendAccepted": "You and {{name}} are friends now."
             }
         },
         "party": {
@@ -11863,7 +11882,8 @@
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
-                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
+                    "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
                 }
             },
             "handout": {
@@ -17311,7 +17331,10 @@
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
-                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-items-only": "Claimed {{items}}!",
+                "rescue-confirmed": "Rescue confirmed!",
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",

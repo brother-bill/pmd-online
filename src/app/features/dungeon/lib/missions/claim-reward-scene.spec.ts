@@ -105,6 +105,42 @@ describe('claimRewardScene', () => {
         expect(scene.rewards).toEqual([{ kind: 'rp', amount: 30 }]);
     });
 
+    it('a points-only rescue past the pair caps (#6390): thanks without promising points, and hands over nothing', () => {
+        const scene = claimRewardScene(
+            mission({
+                kind: 'player-rescue',
+                type: 'rescue',
+                client: 'Team Sparks',
+                target: 'Pikachu',
+                reward: { money: 0, rp: 0, item: 'reviver_seed' },
+            }),
+            undefined,
+            undefined,
+            { pointsOnly: true, rpWithheld: true },
+        )!;
+        expect(scene.thankers[0].lines).toEqual([
+            { key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' },
+            { key: 'story.reward.thanks.rescue.no-points' },
+        ]);
+        expect(scene.rewards).toEqual([]);
+    });
+
+    it('a full rescue past the pair caps hands over its items and no rank points', () => {
+        const scene = claimRewardScene(
+            mission({
+                kind: 'player-rescue',
+                type: 'rescue',
+                target: 'Pikachu',
+                reward: { money: 0, rp: 0, item: 'reviver_seed' },
+            }),
+            undefined,
+            undefined,
+            { rpWithheld: true },
+        )!;
+        expect(scene.thankers[0].lines[1]).toEqual({ key: 'story.reward.thanks.rescue.2' });
+        expect(scene.rewards).toEqual([{ kind: 'item', itemId: 'reviver_seed' }]);
+    });
+
     it('pointsOnly means nothing to a job that is not a player rescue', () => {
         const scene = claimRewardScene(
             mission({ reward: { money: 300, rp: 20, item: 'oran_berry' } }),

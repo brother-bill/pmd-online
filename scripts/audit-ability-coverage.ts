@@ -265,8 +265,179 @@ function probeText(probe: ProbeHit): string {
     return `${probe.side === 'attacker' ? 'its' : 'into it:'} ${probe.move}${where}${hp} ×${probe.ratio.toFixed(2)}`;
 }
 
+// ─── Tracking ──────────────────────────────────────────────────────────────
+
+/**
+ * How one piece of the audit's undone work is tracked: the ticket that holds
+ * it (`#1234`, or another repository's `api-time#620`), or `none` with the
+ * reason it needs no ticket. It becomes the opening of the doc's Open items
+ * bullet (docs/design/README.md, "Open items"; `pnpm run lint:doc-followups`).
+ */
+export type Tracking = { readonly ticket: string } | { readonly none: string };
+
+/** The three kinds of candidate the audit lists under `## Needs a decision`. */
+export type CandidateKind = 'inert' | 'calc-only' | 'calc-collision';
+
+/**
+ * The tracking of each Needs a decision candidate: keyed by a
+ * `CandidateKind` for every candidate of that kind without a row of its own,
+ * or by name (the ability, or for a `calc-collision` the Pokémon) for one
+ * tracked apart from its kind. A candidate with neither renders an Open items
+ * bullet with no ticket, which `lint:doc-followups` fails, so a new candidate
+ * cannot land untracked.
+ *
+ * The owner's call (2026-12-06, Discord pass dec7): audit first, then
+ * implement the missing abilities, most common first. The audit and its first
+ * pass were fleet ticket #5791 (55915eaa6, #2474). The implementation is
+ * #6486, one ticket for all three kinds, worked through in the report's
+ * order (owner, 2026-12-12).
+ */
+export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
+    /** Build each ability that does nothing, in the report's order (most common first). */
+    inert: { ticket: '#6486' },
+    /** Give each damage-half-only ability its own row, and build the half the calc cannot do. */
+    'calc-only': { ticket: '#6486' },
+    /** Apply the second damage ability of a body whose calc Pokémon holds one. */
+    'calc-collision': { ticket: '#6486' },
+};
+
+const TRACKING_FILE = 'scripts/audit-ability-coverage.ts';
+
+/** An Open items bullet's opening: the ticket id, or `none (<reason>)`. */
+function trackingHead(tracking: Tracking): string {
+    return 'ticket' in tracking ? tracking.ticket : `none (${tracking.none})`;
+}
+
+/** One candidate: its name, kind, and the words each section says about it. */
+interface Candidate {
+    name: string;
+    kind: CandidateKind;
+    /** The Needs a decision bullet's text after the name. */
+    finding: string;
+    /** The Open items bullet's text for a candidate tracked on its own. */
+    work: string;
+    /** How the group bullet lists it. */
+    listed: string;
+}
+
+const KIND_LABEL: Record<CandidateKind, string> = {
+    inert: 'does nothing',
+    'calc-only': 'only its damage half',
+    'calc-collision': 'a second damage ability the calculator never sees',
+};
+
+function heldBy(row: AbilityRow): string {
+    const reliant = row.reliant.length > 0 ? `, ${row.reliant.length} of them with no other ability that works` : '';
+    return `held by ${count(row.holders, true)} species met in game (${row.holders.length} in the dex${reliant})`;
+}
+
+function mainSeries(row: AbilityRow): string {
+    return row.mainSeries ? ` Main series: "${row.mainSeries}"` : '';
+}
+
+/** Every candidate, in the report's order: the inert abilities, the damage halves, then the collisions. */
+function candidates(rows: readonly AbilityRow[], bodies: readonly Holder[]): Candidate[] {
+    const out: Candidate[] = [];
+    for (const row of rows.filter(r => r.state === 'inert')) {
+        out.push({
+            name: row.name,
+            kind: 'inert',
+            finding: `does nothing; ${heldBy(row)}.${mainSeries(row)}`,
+            work: 'build it (it does nothing today).',
+            listed: row.name,
+        });
+    }
+    for (const row of rows.filter(r => r.state === 'calc-only')) {
+        const probe = row.probe ? ` (${probeText(row.probe)})` : '';
+        out.push({
+            name: row.name,
+            kind: 'calc-only',
+            finding: `only its damage half works${probe}, with no row of its own, so the game shows the main-series line and the rest does not happen; ${heldBy(row)}.${mainSeries(row)}`,
+            work: 'give it a row and build the rest (only its damage half works today).',
+            listed: row.name,
+        });
+    }
+    for (const { body, lost } of calcCollisions(rows, bodies)) {
+        const kept = calcAbilityOf(body.abilities);
+        out.push({
+            name: body.name,
+            kind: 'calc-collision',
+            finding: `holds ${body.abilities.join(' and ')}, both damage abilities the calculator applies, and the calculator's Pokémon holds only ${kept}, so ${lost}'s damage half never happens${body.inGame ? '' : ' (not met in game)'}.`,
+            work: `apply ${lost}'s damage half beside ${kept}.`,
+            listed: `${body.name} (${lost})`,
+        });
+    }
+    return out;
+}
+
+/** The group bullet's sentence for the candidates of one kind with no row of their own. */
+function groupWork(kind: CandidateKind, listed: readonly string[]): string {
+    const abilities = listed.length === 1 ? 'the 1 ability' : `the ${listed.length} abilities`;
+    switch (kind) {
+        case 'inert':
+            return `Build ${abilities} that do nothing, most common first: ${listed.join(', ')}.`;
+        case 'calc-only':
+            return `Give ${abilities} with only their damage half a row of their own, and build the rest of each: ${listed.join(', ')}.`;
+        case 'calc-collision':
+            return `Apply the second damage ability the calculator never sees: ${listed.join(', ')}.`;
+    }
+}
+
+/**
+ * The `## Needs a decision` and `## Open items` sections (docs/design/README.md,
+ * "Open items"). The candidates are the abilities that do nothing, those with
+ * only their damage half, and the bodies whose second damage ability the
+ * calculator never sees, one bullet each with the name first, most common
+ * first. Open items names every candidate: under its own tracking row, the
+ * rest of its kind under the kind's row, and a candidate with neither in a
+ * bullet with no ticket, which `lint:doc-followups` fails.
+ */
+export function renderTracking(
+    rows: readonly AbilityRow[],
+    bodies: readonly Holder[],
+    tracking: Readonly<Record<string, Tracking>> = AUDIT_TRACKING,
+): string[] {
+    const list = candidates(rows, bodies);
+    const lines: string[] = [];
+    lines.push('## Needs a decision');
+    lines.push('');
+    lines.push(
+        `The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is \`AUDIT_TRACKING\` in \`${TRACKING_FILE}\`.`,
+    );
+    lines.push('');
+    if (list.length === 0) lines.push('None today.');
+    for (const candidate of list) lines.push(`- **${candidate.name}**: ${candidate.finding}`);
+    lines.push('');
+    lines.push('## Open items');
+    lines.push('');
+    const grouped = new Map<CandidateKind, Candidate[]>();
+    for (const candidate of list) {
+        const own = tracking[candidate.name];
+        if (own) lines.push(`- ${trackingHead(own)} **${candidate.name}**: ${candidate.work}`);
+        else grouped.set(candidate.kind, [...(grouped.get(candidate.kind) ?? []), candidate]);
+    }
+    for (const [kind, members] of grouped) {
+        const group = tracking[kind];
+        if (group) {
+            lines.push(`- ${trackingHead(group)} ${groupWork(kind, members.map(member => member.listed))}`);
+            continue;
+        }
+        for (const member of members) {
+            lines.push(
+                `- **${member.name}** (${KIND_LABEL[kind]}) has no tracking row: add its ticket id, or none (<reason>), under its name or \`${kind}\` in \`AUDIT_TRACKING\` (\`${TRACKING_FILE}\`).`,
+            );
+        }
+    }
+    if (list.length === 0) lines.push('- none (the audit finds no ability left to build)');
+    return lines;
+}
+
 /** The whole document, as `--write` writes it. */
-export function renderAudit(rows: readonly AbilityRow[], bodies: readonly Holder[]): string {
+export function renderAudit(
+    rows: readonly AbilityRow[],
+    bodies: readonly Holder[],
+    tracking: Readonly<Record<string, Tracking>> = AUDIT_TRACKING,
+): string {
     const of = (state: AbilityState) => rows.filter(row => row.state === state);
     const reliantBodies = bodies.filter(body => rows.some(row => row.reliant.includes(body)));
     const lines: string[] = [];
@@ -347,6 +518,8 @@ export function renderAudit(rows: readonly AbilityRow[], bodies: readonly Holder
             lines.push(`| ${body.inGame ? `**${cell(body.name)}**` : cell(body.name)} | ${cell(body.abilities.join(', '))} | ${cell(lost)} |`);
         }
     }
+    lines.push('');
+    lines.push(...renderTracking(rows, bodies, tracking));
     lines.push('');
     lines.push('## Species with no working ability');
     lines.push('');
