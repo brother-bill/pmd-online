@@ -294,11 +294,11 @@ export interface ItemDef {
     /** Appears in dungeon floor loot pools. */
     floorLoot?: boolean;
     /**
-     * Weight inside FLOOR_LOOT_POOL when it differs from `shopWeight`
+     * Base weight in the floor-loot pools when it differs from `shopWeight`
      * (furniture, doc 22 §5.2: a common shop row but a rare drop). Absent =
      * `shopWeight`, which is what every consumable used until the Reviver
      * Seed's 1.5 (owner 2026-11-04). May be fractional in steps of
-     * 1 / `BALANCE.reviverSeedSupply.floorLootPoolResolution`
+     * 1 / `BALANCE.floorLoot.poolResolution`
      * (`floorLootEntries`).
      */
     lootWeight?: number;
@@ -1161,8 +1161,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1, maxPerStock: 1 }),
         // ─── the Specs (doc 06 §3.7–§3.8) ───
         // Both are shop-only on purpose: `floorLoot` would widen
-        // FLOOR_LOOT_POOL, and every seeded floor in the game draws its items
-        // from that array by index. Adding a row shifts every subsequent draw
+        // the floor-loot pools, and every seeded floor in the game draws its
+        // items from one of those arrays by index. Adding a row shifts every subsequent draw
         // on every existing seed — a determinism change smuggled in with a
         // content addition. Putting them in the catalogue lane's hands is the
         // right place for that decision, not this one.
@@ -1401,12 +1401,6 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 );
 
 /**
- * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
- * item appears `max(1, shopWeight)` times, so staples (Apple, Oran Berry)
- * roll far more often than rare orbs. A uniform pick over 30+ items made
- * apples a ~3% event — whole runs went by without a food drop.
- */
-/**
  * Poké money pile (doc 06): a floor pickup that credits RUN MONEY directly —
  * it never enters the bag (tile-interaction special-cases the id), never
  * shops (shopWeight 0), and never rolls from FLOOR_LOOT_POOL (floorLoot
@@ -1416,20 +1410,55 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 export const POKE_MONEY_ITEM_ID = 'poke_money';
 
 /**
- * How many entries an item takes in `FLOOR_LOOT_POOL`: its loot weight
- * (`lootWeight`, else `shopWeight`, at least 1) times
- * `BALANCE.reviverSeedSupply.floorLootPoolResolution`, so a half weight (the
- * Reviver Seed's 1.5, owner 2026-11-04) is still a whole number of entries.
+ * How many entries an item takes in a floor-loot pool: its base weight
+ * (`lootWeight`, else `shopWeight`, at least 1) times `multiplier` (the
+ * pool's theme, band and signature multipliers, multiplied together) times
+ * `BALANCE.floorLoot.poolResolution`, rounded and at least 1, so a half
+ * weight (the Reviver Seed's 1.5, owner 2026-11-04) or a 0.4 multiplier is
+ * still a whole number of entries. A `multiplier` of 0 is none at all: a
+ * gated row (a Golden Seed below its band) is out of the pool, not rare.
  */
-export function floorLootEntries(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>): number {
-    return Math.round(
-        Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.reviverSeedSupply.floorLootPoolResolution,
+export function floorLootEntries(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>, multiplier = 1): number {
+    if (multiplier === 0) return 0;
+    return Math.max(
+        1,
+        Math.round(Math.max(1, item.lootWeight ?? item.shopWeight) * multiplier * BALANCE.floorLoot.poolResolution),
     );
 }
 
-export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.floorLoot)
-    .flatMap(item => Array<string>(floorLootEntries(item)).fill(item.id));
+/**
+ * The floor treasure rows: the Key and every deposit box that lies on floors
+ * (`onFloors`). They are never in a theme pool. A floor item draws them from
+ * their own sub-pool (`TREASURE_SUBPOOL`, `shared/lib/items/floor-loot-pool.ts`)
+ * at `BALANCE.floorLoot.treasureShare`, so a treasure's odds are one number in
+ * every dungeon.
+ */
+const FLOOR_TREASURE_IDS: ReadonlySet<string> = new Set([
+    SEALED_KEY_ITEM_ID,
+    ...DEPOSIT_BOXES.filter(box => box.onFloors).map(box => box.id),
+]);
+
+/** Whether `itemId` is a floor treasure row (the Key or an `onFloors` box). */
+export function isFloorTreasure(itemId: string): boolean {
+    return FLOOR_TREASURE_IDS.has(itemId);
+}
+
+/**
+ * The neutral beginner floor-loot pool, for readers that want "the" pool: a
+ * floor of a run with no theme tags at DL 14 or below. It is exactly
+ * `floorLootPool(NEUTRAL_LOOT_KEY)` (`shared/lib/items/floor-loot-pool.ts`,
+ * which the floors draw from since generator v16, and whose spec holds the
+ * two equal): every non-treasure `floorLoot` row in `ITEM_REGISTRY` order,
+ * at its base weight and the beginner band's multipliers, so it holds no
+ * Golden or Joy Seed and no Key or box.
+ */
+export const FLOOR_LOOT_POOL: readonly string[] = Object.freeze(
+    Object.values(ITEM_REGISTRY)
+        .filter(item => item.floorLoot && !isFloorTreasure(item.id))
+        .flatMap(item =>
+            Array<string>(floorLootEntries(item, BALANCE.floorLoot.bandMultipliers.beginner[item.id] ?? 1)).fill(item.id),
+        ),
+);
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];

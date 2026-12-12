@@ -83,8 +83,8 @@ function holderIds(target: StoryNextTarget, acts: readonly CampaignRouteAct[]): 
     const out: string[] = [];
     if (target.kind === 'dungeon') {
         const placement = placementFor(target.dungeonId);
+        // A region is not a list row (Free Exploration's strip picks it); its strip button carries the marker instead.
         if (placement?.threadId) out.push(`route:${placement.threadId}`);
-        if (placement) out.push(`region:${placement.regionId}`);
     }
     for (const act of acts) out.push(`act:${act.act}`);
     return out;
