@@ -372,6 +372,19 @@ plan, from §2 and §5:
 
 ## §8 Phase 2 plan
 
+**Version note (2026-12-12).** This plan was written when the generator
+was at v14, so it says v15 for the bump. v15 went to the wild-moveset
+change the same day (docs/audit/wild-move-variance.md), and the floor-loot
+switch is **v16**. The plan below says v16 where it names the version; the
+§7 bullets keep the plan as the owner approved it.
+
+**Status (2026-12-12).** Steps 1 to 4 are done: floors draw money, then the
+treasure share, then `floorLootPool(key)`, at generator v16. #6022 left the
+floor pool's food rows as they were and set no food target, so
+`minBellyPerItemTile` stays 4.5. The nine namesake ranges whose signature
+rows took them under it get the fewest extra Apple entries that clear it
+(`buildFloorLootPool`), rather than an exception list.
+
 Written 2026-12-09, after the operator attached the EoS facts to ticket
 #6021 (in its body): (1) a per-dungeon summary of every EoS floor-item
 list, and (2) the full floor, Monster House and buried lists, with odds and
@@ -514,18 +527,18 @@ above.
 | `features/wiki/wiki-treasure.content.ts`, Luminous Spring | no wording change (treasure odds stay one number) |
 | `src/testing/opening-sim/opening-run-sim.ts`, `src/testing/treasure-sim/treasure-floor-sim.ts` | the three-step draw |
 | `features/dungeon/config/secret-bazaar.config.ts:140` | unchanged: it filters on the `floorLoot` flag, which no row loses |
-| `features/dungeon/lib/dungeon-generator/generator-version.ts` | **v15**, with a history entry naming this change, and #6022's if it shares the bump |
-| `features/dungeon/lib/dungeon-generator/floor-purity.spec.ts` | `PINNED_GENERATOR_VERSION = 15`, and the three literals re-pinned in the same commit. All three cases should move: Tiny Woods (Orchard, beginner), Surrounded Sea (Shore, beginner, a namesake) and Sky Tower (Highland, middle) |
+| `features/dungeon/lib/dungeon-generator/generator-version.ts` | **v16** (v15 went to the wild-moveset change on 2026-12-09), with a history entry naming this change, and #6022's if it shares the bump |
+| `features/dungeon/lib/dungeon-generator/floor-purity.spec.ts` | `PINNED_GENERATOR_VERSION = 16`, and the three literals re-pinned in the same commit. All three cases should move: Tiny Woods (Orchard, beginner), Surrounded Sea (Shore, beginner, a namesake) and Sky Tower (Highland, middle) |
 
 No `pmd-contracts` catalog is regenerated: the gift catalog reads item rows,
 and no row's `floorLoot` flag changes. api-time checks no floor item.
 
 ### Rescue codes
 
-A v14 code is refused by name through the codec's existing mismatch path:
+A v15 code is refused by name through the codec's existing mismatch path:
 `rescue-code.spec.ts` already proves the refusal for any other version.
-Phase 2 adds one literal case, a code minted with `generator: 14` refused
-on v15 with the message naming 14. A rescuer on v15 walking a v15 code gets
+Phase 2 adds one literal case, a code minted with `generator: 15` refused
+on v16 with the message naming 15. A rescuer on v16 walking a v16 code gets
 the same pool as the fallen team, because the key is built from the
 dungeon, level and floor the code already carries.
 
@@ -560,7 +573,7 @@ dungeon, level and floor the code already carries.
    with its spec.
 3. The three-step draw, its callers, the sims, treasure-rates and the wiki
    reader.
-4. v15: re-pin the purity literals, add the rescue-code case, run the full
+4. v16: re-pin the purity literals, add the rescue-code case, run the full
    suite, then run the opening sim and record each band's belly per floor
    and Golden/Joy Seeds per run in the pull request, against §4.
 
