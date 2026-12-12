@@ -243,6 +243,31 @@ describe('save database closed under the tab', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('counts each time the save leaves open, so a close and reopen between two reads still shows', () => {
+        TestBed.configureTestingModule({});
+        const closed = TestBed.inject(SaveDatabaseClosedService);
+        expect(closed.closeCount()).toBe(0);
+        closed.markReopening();
+        // A failed write during the reopen and the reopen's own end are the same closure.
+        closed.markReopening();
+        expect(closed.closeCount()).toBe(1);
+        closed.markReopened();
+        expect(closed.isClosed()).toBe(false);
+        expect(closed.closeCount()).toBe(1);
+        closed.markClosed();
+        expect(closed.closeCount()).toBe(2);
+        closed.markClosed();
+        expect(closed.closeCount()).toBe(2);
+    });
+
+    it('counts a reopen that ends closed for good once', () => {
+        TestBed.configureTestingModule({});
+        const closed = TestBed.inject(SaveDatabaseClosedService);
+        closed.markReopening();
+        closed.markClosed();
+        expect(closed.closeCount()).toBe(1);
+    });
+
     it('counts a Dexie close only while a save is open: the open and a recreate close their own', () => {
         TestBed.configureTestingModule({});
         const db = TestBed.runInInjectionContext(() => new DatabaseService());

@@ -545,9 +545,11 @@ export class CrashReportService extends SharedCrashReportService {
      * (`SaveDatabaseOpenError`) is reported by the open itself.
      */
     override captureException(error: unknown, context: CrashReportContext): void {
-        if (!this.deduplicating) this.recent.record(error, context.tags['where'] ?? 'direct');
         const where = context.tags['where'] ?? 'direct';
-        if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, where, () => super.captureException(error, context))) {
+        // A held abort let go comes back here: recorded and judged already.
+        if (this.isReleasedAbort(error)) return super.captureException(error, context);
+        if (!this.deduplicating) this.recent.record(error, where);
+        if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, where, () => this.captureException(error, context))) {
             return;
         }
         super.captureException(error, context);
