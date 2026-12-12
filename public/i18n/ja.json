@@ -7688,19 +7688,45 @@
             "link": {
                 "open": "わざを れんけつ ▸",
                 "title": "わざの れんけつ",
-                "hint": "れんけつした わざは 1ターンで まとめて でる。PPは それぞれ へるし、どの わざも すこし あたりにくくなる。",
+                "hint": "わざを えらんで、つぎに れんけつする あいての わざを えらぶ。はなれていれば 2つめの わざが 1つめの すぐ したへ うごく。れんけつした わざは 1ターンで うえから じゅんに でる。PPは それぞれ へるし、どの わざも すこし あたりにくくなる。",
                 "linked": "れんけつ中",
-                "unlinked": "れんけつなし",
                 "too-long": "れんけつできる わざは {{max}}つまで。",
                 "cost": "あたらしく れんけつする たびに {{item}}を 1こ つかう（いま {{count}}こ）。れんけつを はずすのは ただ。",
                 "needs-box": "{{item}}が ひつよう",
                 "no-box": "れんけつに つかう {{item}}が バッグに ない。",
                 "aria": {
-                    "chain": "{{first}}と {{second}}を れんけつする",
-                    "needs-box": "{{first}}と {{second}}を れんけつする（{{item}}が ひつよう）",
                     "break": "{{first}}と {{second}}の れんけつを はずす",
                     "in-chain": "れんけつの いちぶ",
-                    "sealed": "ふうじられている"
+                    "sealed": "ふうじられている",
+                    "pick": "{{move}}を ほかの わざと れんけつする",
+                    "pick-needs-box": "{{move}}を ほかの わざと れんけつする（{{item}}が ひつよう）",
+                    "full": "{{move}}、れんけつは {{max}}つで いっぱい"
+                },
+                "pick": "れんけつ…",
+                "full": "いっぱい",
+                "same-chain": "{{first}}と {{second}}は もう おなじ れんけつに いる。",
+                "done": "{{first}}と {{second}}を れんけつした。",
+                "done-moved": "{{second}}を {{slot}}ばんめ、{{first}}の したに うごかして れんけつした。",
+                "info-break": "えらぶと {{first}}と {{second}}の れんけつを はずす。はずすのは ただ。",
+                "partner": {
+                    "title": "{{move}}と れんけつする わざ",
+                    "picked": "えらんだ わざ",
+                    "in-chain": "おなじ れんけつ",
+                    "next": "れんけつ",
+                    "to-slot": "{{slot}}ばんめへ",
+                    "too-long": "ながすぎる",
+                    "info-next": "{{first}}と {{second}}を れんけつする。{{first}}の あとに {{second}}が でる。",
+                    "info-move": "{{second}}が {{slot}}ばんめ、{{first}}の すぐ したへ うごいて れんけつする。あいだの わざは 1つずつ ずれる。",
+                    "info-chain": "{{second}}は {{head}}の あとに れんけつしているので、{{head}}からの れんけつ ぜんぶが {{first}}の したに うごいて つながる。",
+                    "info-picked": "れんけつする わざ。もう いちど えらぶと もどる。",
+                    "aria": {
+                        "picked": "{{move}}、れんけつする わざ。もう いちど えらぶと もどる",
+                        "in-chain": "{{move}}、もう この れんけつに いる",
+                        "too-long": "{{move}}、れんけつが {{max}}つを こえてしまう",
+                        "next": "{{first}}と {{second}}を れんけつする",
+                        "move": "{{first}}と {{second}}を れんけつする、{{second}}は {{slot}}ばんめへ うごく",
+                        "needs-box": "{{first}}と {{second}}を れんけつする（{{item}}が ひつよう）"
+                    }
                 }
             },
             "reorder": {
@@ -18005,7 +18031,8 @@
                 "link-no-box": "わざを れんけつするには {{item}}が ひつようだ。",
                 "disabled": "{{name}}の {{move}}は ふうじられている！",
                 "heal-blocked": "{{name}}は かいふくふうじを うけている！ {{move}}が つかえない！",
-                "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！"
+                "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！",
+                "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。"
             },
             "bag": {
                 "full-stepped-over": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}の うえを とおりすぎた。",
