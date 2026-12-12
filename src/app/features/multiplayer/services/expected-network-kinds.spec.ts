@@ -1,5 +1,6 @@
 import { expectedNetworkKind } from '../../../core/services/crash-report/expected-network';
 import { LINK_DEGRADED_KINDS } from '../lib/link-health';
+import { WORLD_UNAVAILABLE_WHERE, worldUnavailableBudgetMessage, type WorldUnavailableCause } from '../lib/world-availability';
 import { CONNECTIVITY_WHERE, DROP_CAUSES, FAILURE_CATEGORIES, connectionFailedMessage, linkDroppedMessage } from './mp-event-log.service';
 import { LINK_HEALTH_WHERE, linkDegradedMessage } from './party-link-health.service';
 
@@ -36,6 +37,38 @@ describe('expected-network kinds (the party\'s reports)', () => {
         for (const kind of LINK_DEGRADED_KINDS) {
             expect(expectedNetworkKind(LINK_HEALTH_WHERE, linkDegradedMessage(kind))).toBe(`link-degraded:${kind}`);
         }
+    });
+
+    it('Zosma unavailable for the weather is a kind; for the server\'s reasons it is not (2026-12-12)', () => {
+        const causes: WorldUnavailableCause[] = [
+            'socket-lost', 'directory-network', 'directory-timeout',
+            'relay-restart', 'banned', 'directory-parse', 'directory-http-503', 'directory-http-404',
+        ];
+        const kinds = (online: boolean | null) =>
+            Object.fromEntries(causes.map(cause => [cause, expectedNetworkKind(WORLD_UNAVAILABLE_WHERE, worldUnavailableBudgetMessage(cause, online))]));
+        const online = {
+            'socket-lost': 'world-unavailable:socket-lost',
+            'directory-network': 'world-unavailable:directory-network',
+            'directory-timeout': 'world-unavailable:directory-timeout',
+            'relay-restart': null,
+            banned: null,
+            'directory-parse': null,
+            'directory-http-503': null,
+            'directory-http-404': null,
+        };
+        expect(kinds(true)).toEqual(online);
+        expect(kinds(null)).toEqual(online);
+        // Offline, anything but the server's own answer is the weather.
+        expect(kinds(false)).toEqual({
+            'socket-lost': 'world-unavailable:offline',
+            'directory-network': 'world-unavailable:offline',
+            'directory-timeout': 'world-unavailable:offline',
+            'relay-restart': null,
+            banned: null,
+            'directory-parse': null,
+            'directory-http-503': null,
+            'directory-http-404': 'world-unavailable:offline',
+        });
     });
 
     it('the same message under another where is not a kind', () => {

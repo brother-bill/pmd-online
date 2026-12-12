@@ -18,6 +18,7 @@ import { EventBus } from '../../../../shared/events/event-bus';
 import { AppEvents } from '../../../../shared/events/event-types';
 import type { EntityAction } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Asking the stairs again from where the leader stands (#5511 part 2,
@@ -61,7 +62,7 @@ function makeState(): DungeonStateManager {
         tiles[x][y].terrain_flags.f_stairs = true;
     }
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles, HIDDEN_STAIRS);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY, HIDDEN_STAIRS);
     state.sealStairsAt(SEALED_STAIRS.x, SEALED_STAIRS.y);
     return state;
 }

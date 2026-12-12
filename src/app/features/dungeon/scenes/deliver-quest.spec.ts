@@ -23,6 +23,7 @@ import { AppEvents } from '../../../shared/events/event-types';
 import { carryBagIntoRun } from './carry-bag';
 import { deliverPrompt } from './deliver-prompt';
 import { deliveryItemsLeftHome } from '../../../shared/lib/mission-ledger/run-missions';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Deliver jobs can actually be delivered (player feedback 2026-09-24: "No
@@ -115,7 +116,7 @@ async function enterRun(
         storage: await save.getStorage(),
     });
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles());
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
     state.setMissionClient(CLIENT.x, CLIENT.y, {
         missionId: mission.id,
         species: mission.client,

@@ -17,6 +17,7 @@ import { DungeonStateManager } from '../dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { TileInteractionHandler } from './tile-interaction-handler';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The leader's own tile, one branch at a time: what `checkLeaderTile` does
@@ -104,7 +105,7 @@ function fakeStore(options: { fullBag?: boolean; hostile?: boolean } = {}) {
 
 function harness(options: { fullBag?: boolean; hostile?: boolean } = {}) {
     const state = new DungeonStateManager();
-    state.processGenerationResult(makeTiles(6, 6, CARPET));
+    state.processGenerationResult(makeTiles(6, 6, CARPET), NEUTRAL_LOOT_KEY);
     const store = fakeStore(options);
     const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
     const keys: string[] = [];

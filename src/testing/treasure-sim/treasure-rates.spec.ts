@@ -51,6 +51,7 @@ import {
 import { Tile, TerrainType } from '../../app/shared/lib/floor-generator';
 import { floorSeedFrom, hash32, seedGameplayRng } from '../../app/shared/lib/util/rng';
 import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
+import { NEUTRAL_LOOT_KEY } from '../../app/shared/lib/items/floor-loot-pool';
 import { layShopWares } from '../../app/features/dungeon/lib/floor-dressing';
 import { simulateChamber, simulateFloor } from './treasure-floor-sim';
 
@@ -332,7 +333,7 @@ describe('floor loot: the Key and the floor boxes', () => {
         for (const seed of [0x1001, 0x2002, 0x3003]) {
             seedGameplayRng(seed);
             const state = new DungeonStateManager();
-            state.processGenerationResult(tiles);
+            state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
             for (const item of state.getItemLocations()) {
                 observed.set(item.itemKey, (observed.get(item.itemKey) ?? 0) + 1);
                 n++;
@@ -565,7 +566,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
             }
         }
         const state = new DungeonStateManager();
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         expect(state.getShopTiles().length).toBeGreaterThanOrEqual(MAX_STOCK);
         return state;
     }

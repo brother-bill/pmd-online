@@ -230,6 +230,7 @@ describe('floor item sprites follow the floor state', () => {
             clearBazaarStalls: () => undefined,
             run: {
                 isActive: () => true,
+                dungeon: () => ({ id: 'tiny-woods', themeTags: [] }),
                 isTutorial: () => false,
                 isPit: () => false,
                 dl: () => 3,

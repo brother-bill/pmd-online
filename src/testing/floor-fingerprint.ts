@@ -46,6 +46,7 @@ import {
 } from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import type { Tile } from '../app/shared/lib/floor-generator';
 import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
+import { floorLootKey } from '../app/shared/lib/items/floor-loot-pool';
 import { layBonusWonderTile } from '../app/features/dungeon/lib/floor-dressing';
 import { floorContentsSeed } from '../app/features/dungeon/lib/floor-contents';
 import { wildMovesetRng } from '../app/features/dungeon/lib/wild-moveset';
@@ -175,8 +176,16 @@ export function fingerprintFloor(
     // Then the stream, then the pass that spends it on items and money piles.
     seedGameplayRng(gameplaySeedForFloor(floorSeed));
     state.setMoneyLevel(dl, floor);
+    // The loot pool's key, as the scene builds it for an active run.
+    const lootKey = floorLootKey({
+        themeTags: def.themeTags,
+        dungeonId: def.id,
+        dungeonLevel: dl,
+        floor,
+    });
     state.processGenerationResult(
         tiles,
+        lootKey,
         hiddenStairs && info.hidden_stairs_spawn_x >= 0
             ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y }
             : undefined,
@@ -184,7 +193,7 @@ export function fingerprintFloor(
     // A salted visit rolls new items onto the same tiles off a stream of
     // its own, as the scene does, leaving the gameplay stream where the
     // seed's items left it.
-    if (contentsSalt !== null) state.rerollFloorItems(contentsSeed);
+    if (contentsSalt !== null) state.rerollFloorItems(contentsSeed, lootKey);
     state.buryItems(tiles, contentsSeed);
     // The bonus Wonder Tile, which the scene lays next (before the stall and
     // the seal, neither of which this fingerprint builds). It reads only the
