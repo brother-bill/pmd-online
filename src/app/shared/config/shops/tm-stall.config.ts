@@ -36,10 +36,10 @@ export function tmTier(item: Pick<ItemDef, 'buyPrice'>): TmTier {
     return item.buyPrice >= tierPrice[2] ? 2 : 1;
 }
 
-/** Every TM in the registry, sorted by id: the order a stall's shuffle starts from. */
+/** Every TM still sold (none `retired`), sorted by id: the order a stall's shuffle starts from. */
 export function allTms(): ItemDef[] {
     return Object.values(ITEM_REGISTRY)
-        .filter(item => item.category === 'tm')
+        .filter(item => item.category === 'tm' && !item.retired)
         .sort((a, b) => a.id.localeCompare(b.id));
 }
 

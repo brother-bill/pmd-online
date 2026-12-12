@@ -352,6 +352,18 @@ export interface ItemDef {
      * changing this flag.
      */
     vaultEligible?: boolean;
+    /**
+     * Retired (owner, 2026-12-12; Heat Wave's TM first): no longer sold or
+     * found anywhere. Its definition stays so a saved bag holding it still
+     * loads, the player can still use it, and a counter still buys it back at
+     * `sellPrice`. A retired row carries `shopWeight: 0` and `stallWeight: 0`
+     * (no counter roll, no dungeon stall) and never `floorLoot`; it is left
+     * out of the dungeon TM stalls and Electivire's list (`allTms`), the
+     * wiki's item tables, and the Vault and board reward pools (the market
+     * table's `vaultEligible`, `generate-market-items.ts`).
+     * `retired-items.spec.ts` holds every one of those.
+     */
+    retired?: true;
 }
 
 /**
@@ -549,7 +561,9 @@ const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
     // #84): every Sky TM and HM the list above lacked, on the same price
     // ladder. Left out, each for the reason `WITHHELD_MOVE_REASONS` gives:
     // Skill Swap, Snatch, Recycle, Stealth Rock and Sleep Talk (the engine
-    // cannot perform them), and Cut and Vacuum-Cut (the dex has neither).
+    // cannot perform them), and Cut, Vacuum-Cut and Wide Slash, which the
+    // dex does not carry (doc 06 section 3.10). Dive came in the later-games
+    // pass below.
     ['Focus Punch', 'phys', 'Fighting', 2500, 750],
     ['Water Pulse', 'spec', 'Water', 1500, 450],
     ['Roar', 'stat', 'Normal', 1200, 350],
@@ -611,9 +625,55 @@ const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
     ['Rock Smash', 'phys', 'Fighting', 1500, 450],
     ['Waterfall', 'phys', 'Water', 1500, 450],
     ['Rock Climb', 'phys', 'Normal', 1500, 450],
-    // Asked for by name in the same thread, though Sky never sold them.
-    ['Heat Wave', 'spec', 'Fire', 1500, 450],
+    // Asked for by name in the same thread. Work Up is a Rescue Team DX TM;
+    // Heat Wave, the other, is in no Mystery Dungeon table and is retired
+    // (`RETIRED_TM_LIST` below).
     ['Work Up', 'stat', 'Normal', 1200, 350],
+    // The later games (owner, 2026-12-12, doc 06 section 3.10): Sky's Dive,
+    // missed by the pass above, and every TM Super Mystery Dungeon or Rescue
+    // Team DX sells that this list lacked, on the same ladder. Nature Power
+    // is left out for the reason `WITHHELD_MOVE_REASONS` gives.
+    ['Dive', 'phys', 'Water', 1500, 450],
+    // In both Super Mystery Dungeon and Rescue Team DX.
+    ['Acrobatics', 'phys', 'Flying', 1500, 450],
+    ['Bulldoze', 'phys', 'Ground', 1500, 450],
+    ['Confide', 'stat', 'Normal', 1200, 350],
+    ['Dragon Tail', 'phys', 'Dragon', 1500, 450],
+    ['Echoed Voice', 'spec', 'Normal', 1500, 450],
+    ['Flame Charge', 'phys', 'Fire', 1500, 450],
+    ['Frost Breath', 'spec', 'Ice', 1500, 450],
+    ['Infestation', 'spec', 'Bug', 1500, 450],
+    ['Low Sweep', 'phys', 'Fighting', 1500, 450],
+    ['Psyshock', 'spec', 'Psychic', 1500, 450],
+    ['Quash', 'stat', 'Dark', 1200, 350],
+    ['Round', 'spec', 'Normal', 1500, 450],
+    ['Scald', 'spec', 'Water', 1500, 450],
+    ['Sky Drop', 'phys', 'Flying', 1500, 450],
+    ['Sludge Wave', 'spec', 'Poison', 1500, 450],
+    ['Smack Down', 'phys', 'Rock', 1500, 450],
+    ['Snarl', 'spec', 'Dark', 1500, 450],
+    ['Venoshock', 'spec', 'Poison', 1500, 450],
+    ['Volt Switch', 'spec', 'Electric', 1500, 450],
+    ['Wild Charge', 'phys', 'Electric', 1500, 450],
+    // Super Mystery Dungeon only.
+    ['Hone Claws', 'stat', 'Dark', 1200, 350],
+    ['Incinerate', 'spec', 'Fire', 1500, 450],
+    ['Power-Up Punch', 'phys', 'Fighting', 1500, 450],
+    ['Retaliate', 'phys', 'Normal', 1500, 450],
+    ['Struggle Bug', 'spec', 'Bug', 1500, 450],
+    // Rescue Team DX only.
+    ['Aurora Veil', 'stat', 'Ice', 1200, 350],
+    ['Brutal Swing', 'phys', 'Dark', 1500, 450],
+    ['Leech Life', 'phys', 'Bug', 1500, 450],
+    ['Smart Strike', 'phys', 'Steel', 1500, 450],
+];
+/**
+ * TMs no longer sold or found (`ItemDef.retired`), in `TM_LIST`'s shape.
+ * Heat Wave (owner, 2026-12-12): asked for by name and sold from 2026-12-10,
+ * but no Mystery Dungeon game has a Heat Wave TM (doc 06 section 3.10).
+ */
+const RETIRED_TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
+    ['Heat Wave', 'spec', 'Fire', 1500, 450],
 ];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
@@ -633,6 +693,20 @@ const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice])
         // (`tm-stall.config.ts`), and Electivire teaches them for crafted
         // materials (`tm-tutor.ts`).
         shopWeight: 1,
+    }),
+);
+const RETIRED_TM_DEFS: ItemDef[] = RETIRED_TM_LIST.map(([move, kind, type, buyPrice, sellPrice]) =>
+    def({
+        id: tmItemId(move),
+        name: `TM ${move}`,
+        category: 'tm',
+        texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
+        buyPrice,
+        sellPrice,
+        effect: { kind: 'teach-move', move },
+        shopWeight: 0,
+        stallWeight: 0,
+        retired: true,
     }),
 );
 
@@ -1340,6 +1414,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Generated from TM_LIST above — the disc colour is the move's
         // damage class. Add a TM by adding a row there, not here.
         ...TM_DEFS,
+        ...RETIRED_TM_DEFS,
         // ─── mega stones ───
         // GENERATED by scripts/generate-mega-stones.ts — do not hand-edit.
         // Inlined (not imported) so item-registry stays a self-contained

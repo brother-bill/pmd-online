@@ -521,8 +521,10 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         await ui.pick('tm');
 
         const moves = ui.component.options().map(option => option.value);
-        // Charmander: Heat Wave and Rest are TMs it learns; Surf is not.
-        expect(moves).toContain('Heat Wave');
+        // Charmander: Flame Charge and Rest are TMs it learns; Surf is not.
+        // Heat Wave is a move it learns, but its TM is retired (2026-12-12).
+        expect(moves).toContain('Flame Charge');
+        expect(moves).not.toContain('Heat Wave');
         expect(moves).toContain('Rest');
         expect(moves).not.toContain('Surf');
     });
@@ -552,16 +554,16 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         const ui = await open(save);
         await ui.pick('roster-1');
         await ui.pick('tm');
-        // Heat Wave is a 1,500 Poké attack: tier 2, three ingots and two cloth.
-        await ui.buy('Heat Wave');
+        // Flame Charge is a 1,500 Poké attack: tier 2, three ingots and two cloth.
+        await ui.buy('Flame Charge');
 
         expect(save.state.money).toBe(123);
         expect(save.state.bag.find(row => row.itemId === 'iron_ingot')!.qty).toBe(0);
         expect(save.state.storage.find(row => row.itemId === 'iron_ingot')!.qty).toBe(0);
         expect(save.state.storage.find(row => row.itemId === 'cloth')!.qty).toBe(0);
         expect(save.patches).toHaveLength(1);
-        expect(save.patches[0].patch.moves).toEqual(['Scratch', 'Heat Wave']);
-        expect(ui.component.notice()).toBe('Charmander learned Heat Wave!');
+        expect(save.patches[0].patch.moves).toEqual(['Scratch', 'Flame Charge']);
+        expect(ui.component.notice()).toBe('Charmander learned Flame Charge!');
     });
 
     it('a full moveset forgets in place and gives the new move full PP; backing out is free', async () => {
