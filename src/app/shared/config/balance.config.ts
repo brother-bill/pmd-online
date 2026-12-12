@@ -1497,6 +1497,17 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * How long `CrashReportService` holds a bare Dexie transaction abort
+     * ("AbortError: Transaction aborted", no inner error) met while the page
+     * is visible and the save reads open, before sending it as an error.
+     * IndexedDB aborts a connection's transactions BEFORE its close event
+     * fires, so the close that explains the abort lands within this window
+     * when there is one, and the abort is then the closed save's noise. A
+     * give-up bound, not balance.
+     */
+    crashReportSaveAbortHoldMs: 1_000,
+
+    /**
      * The bug report's diagnostics (#6342). `recentErrors` is how many of
      * the client's latest errors `CrashReportService.recentErrors()` keeps,
      * in memory only, and `recentErrorMessageChars` the most characters of
