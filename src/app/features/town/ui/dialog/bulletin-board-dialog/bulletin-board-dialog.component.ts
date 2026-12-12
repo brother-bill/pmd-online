@@ -45,7 +45,9 @@ import {
     RescueService,
     rescueJobToMission,
     rescueJobIdFrom,
+    rescueMissionAsPaid,
     rescueOfferPaid,
+    rescuePointsWithheld,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueRewardClaimed, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
@@ -1796,6 +1798,9 @@ export class BulletinBoardDialogComponent {
         // the reward, this one the rescue points alone (`rewardWon: false`;
         // absent from an older server, meaning won).
         let pointsOnly = false;
+        // Past the pair caps (#6390): the rescue counts, the rank points do not.
+        let rpWithheld = false;
+        let paidMission = mission;
         if (jobId !== null) {
             // Through the confirmer: a too-soon keeps being asked in the
             // background, and the square turns the job in once it is confirmed.
@@ -1809,12 +1814,14 @@ export class BulletinBoardDialogComponent {
             }
             pointsOnly = result.reward === 'points-only';
             bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
+            rpWithheld = rescuePointsWithheld(result.job);
+            paidMission = rescueMissionAsPaid(mission, rpWithheld);
         }
         // A top-rank daily notice's treasure (owner 2026-12-04).
         const treasure = boardTreasure(mission);
         // Refused by the ledger (already claimed from another board, or
         // never completed): nothing past the keyed reward items is paid.
-        const payment = await this.payout.pay(doc, mission, { bonusItem, treasure, pointsOnly });
+        const payment = await this.payout.pay(doc, paidMission, { bonusItem, treasure, pointsOnly });
         if (!payment) {
             this.notice.set(this.t('story.board.notice.already-turned-in'));
             await this.refresh();
@@ -1823,7 +1830,11 @@ export class BulletinBoardDialogComponent {
         const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
         this.notice.set(
-            (pointsOnly
+            (rpWithheld
+                ? `${itemNames.length
+                    ? this.t('story.board.notice.claimed-items-only', { items: itemNames.join(' + ') })
+                    : this.t('story.board.notice.rescue-confirmed')} ${this.t('story.board.notice.rp-withheld')}`
+                : pointsOnly
                 ? this.t('story.board.notice.claimed-points-only', { rp: reward.rp })
                 : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
@@ -1864,10 +1875,10 @@ export class BulletinBoardDialogComponent {
         // the scene grants nothing. The board closes first, because the
         // scene is staged on the map behind it.
         const scene = claimRewardScene(
-            { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
+            { ...paidMission, reward: { ...paidMission.reward, bonusItem: bonusItem ?? undefined } },
             quest && this.storyQuestService.lines(quest.outro),
             itemId => this.itemLabel(itemId),
-            { pointsOnly },
+            { pointsOnly, rpWithheld },
         );
         if (scene) {
             this.dialogRef.close();

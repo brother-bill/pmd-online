@@ -10011,7 +10011,8 @@
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
                     "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
                     "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
-                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!"
+                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!",
+                    "no-points": "Otro rescatador nos encontró primero, pero tú también viniste a por nosotros. ¡Gracias!"
                 }
             },
             "handout": {
@@ -11064,7 +11065,10 @@
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
-                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él."
+                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
+                "claimed-items-only": "¡Has reclamado {{items}}!",
+                "rescue-confirmed": "¡Rescate confirmado!",
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
