@@ -1,5 +1,7 @@
 # 44 — Fishing in 3D: the lakeside view (experiment)
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by an automated job as a proposal**, not by the owner. Automated job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when an automated job's proposal gets read as a work order._
 
 > **Implementation notice (#822):** this document is historical proposal

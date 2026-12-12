@@ -1,5 +1,7 @@
 # 42 — Art backlog: a prompt for every stand-in, and the next ten accessories
 
+<!-- doc-followups-baseline: 2 -->
+
 _2026-09-22, agent-written. A **work order**, not a design: doc 31 decides
 what the art is for and what the pipeline is; this decides what to type into
 it, in what order, and how to know a batch landed. Nothing here proposes a

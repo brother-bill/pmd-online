@@ -1,5 +1,7 @@
 # 27 — Fishing: Whiscash Pond, rods, the reel, and the log
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. Feature document under

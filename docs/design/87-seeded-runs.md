@@ -1,5 +1,7 @@
 # 87. Daily and weekly seeded runs, and what a leaderboard can trust
 
+<!-- doc-followups-baseline: 8 -->
+
 _Provenance: **a plan, its phases approved by the owner on 2026-12-12**
 (written by fleet job 9103 on 2026-12-10, epic #84; the decision is in the
 "Owner decision" section below). From a player request on Discord (pulled

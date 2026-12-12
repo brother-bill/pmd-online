@@ -1,5 +1,7 @@
 # 87. Move ranks: subtle, shared move growth (Rescue Team DX style)
 
+<!-- doc-followups-baseline: 2 -->
+
 **Design, approved by the owner 2026-12-12; phase 2 filed** (fleet jobs
 9100 and 9121, 2026-12-10 to 12, epic #84). The request came from phearow on Discord
 (`#feedback`, thread 1580047908860989592). The owner's reply the same day:
