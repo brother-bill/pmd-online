@@ -14,7 +14,9 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerConnectionView } from '../../../multiplayer/lib/party-status';
+import { By } from '@angular/platform-browser';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { HUD_ICON_PATHS } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { WEATHER_ICONS } from './leader-panel/weather-name';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
@@ -649,6 +651,48 @@ describe('the team cards (doc 69 §3 [A])', () => {
         TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
         fixture.detectChanges();
         expect(root.querySelectorAll('.card')).toHaveLength(2);
+    });
+
+    /**
+     * Owner playtest 2026-12-10: Relic Song switched Meloetta's body and its
+     * face stayed. Each face is handed the forme the body is in, and the
+     * portrait resolves it (`currentFormeSpecies`,
+     * dungeon-status-panel.component.spec draws it): an ally's
+     * `formeSpecies`, a teammate's presence `fm` while they are on a floor.
+     */
+    describe('faces in the forme each body is in', () => {
+        const MELOETTA = { id: 'ally-m', speciesName: 'Meloetta', formeSpecies: 'Meloetta-Pirouette', statuses: [], stats: { hp: 20, maxHp: 30, level: 30 } };
+
+        function faces(fixture: ComponentFixture<PartySidebarComponent>) {
+            return fixture.debugElement
+                .queryAll(By.directive(DungeonHudPortraitComponent))
+                .map(el => el.componentInstance as DungeonHudPortraitComponent)
+                .map(face => ({ species: face.species(), forme: face.forme() }));
+        }
+
+        it('an ally’s card, and its folded face, carry its forme', () => {
+            const { fixture } = solo([MELOETTA, ALLY]);
+            expect(faces(fixture)).toEqual([
+                { species: 'Meloetta', forme: 'Meloetta-Pirouette' },
+                { species: 'Bulbasaur', forme: undefined },
+            ]);
+            TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+            fixture.detectChanges();
+            expect(faces(fixture)[0]).toEqual({ species: 'Meloetta', forme: 'Meloetta-Pirouette' });
+            TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+        });
+
+        it('a teammate’s carries their presence fm on a floor, and none once they are back in town', () => {
+            const session = new FakeSession();
+            session.peers.set([{ ...peer(BO, 'Bo'), species: 'Meloetta', fm: 'Meloetta-Pirouette' }]);
+            const onFloor = render(session, LEADER, undefined, [], 'team');
+            expect(faces(onFloor.fixture)).toEqual([{ species: 'Meloetta', forme: 'Meloetta-Pirouette' }]);
+
+            // Presence keeps the last fm after a run; in town it is no forme.
+            session.peers.set([{ ...peer(BO, 'Bo'), species: 'Meloetta', fm: 'Meloetta-Pirouette', location: 'hub' }]);
+            onFloor.fixture.detectChanges();
+            expect(faces(onFloor.fixture)).toEqual([{ species: 'Meloetta', forme: undefined }]);
+        });
     });
 });
 

@@ -14,6 +14,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
+import { permanentTravelSpeed } from './iq-skills';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { who } from './log-ref';
 
@@ -328,7 +329,8 @@ export class TrapEffectHandler {
      */
     wonderTile(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         entity.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-        resetTravelSpeed(entity.stats);
+        // Back to the body's own level: Time Tripper is not a change to undo.
+        resetTravelSpeed(entity.stats, permanentTravelSpeed(entity.stats));
         context.addMessage('dungeon.log.trap.wonder-tile', { name: who(entity) });
         context.addMessage('dungeon.log.trap.stats-nullified', { name: who(entity) });
         this.statusEngine.clearWonderTileCurable(entity, (key, params) =>

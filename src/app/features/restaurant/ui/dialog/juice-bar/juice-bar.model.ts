@@ -1,15 +1,17 @@
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import type { BagRow } from '../../../../../core/services/save/save.service';
-import type { PermanentStat } from '../../../../../shared/config/item-registry';
+import { ITEM_REGISTRY, getItemDef, type PermanentStat } from '../../../../../shared/config/item-registry';
 import { logLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../../shared/lib/team/roster-picker-order';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
-import { eligibleItems, juiceBarEffect, seedLevel } from '../../../../dungeon/services/stat-item-feed/stat-item-feed';
+import { isJuiceBarItem, juiceBarEffect, seedLevel } from '../../../../dungeon/services/stat-item-feed/stat-item-feed';
 import type {
     StatItemFeedOutcome,
     StatItemSource,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
+import type { GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { planGummiFeed } from '../../../../dungeon/lib/gummi-feed';
 
 /**
  * Spinda's Café juice bar (owner 2026-12-09, #6030), the dialog's pure half:
@@ -17,7 +19,25 @@ import type {
  * leaves behind. The rules themselves (what a vitamin, the Life Seed or a
  * raising seed does) are `stat-item-feed.ts`'s, and the writes are
  * `StatItemFeedService`'s; nothing here reads or writes the save.
+ *
+ * Gummis came here from Chansey's register (owner 2026-12-12, #6337): the
+ * register's "Feed a Gummi" panel is gone and the bar blends them too. Their
+ * rules and writes are `GummiFeedService`'s and `gummi-feed.ts`'s, the same
+ * ones the register used, so a Gummi gives the IQ it always gave.
  */
+
+/** Is this a Gummi, an item whose effect raises IQ (`iq-gain`)? */
+export function isGummi(itemId: string): boolean {
+    return getItemDef(itemId)?.effect.kind === 'iq-gain';
+}
+
+/**
+ * Every item the bar blends, by id, in registry order: the Gummis
+ * (`GummiFeedService`) and the vitamins and seeds (`StatItemFeedService`).
+ */
+export const JUICE_BAR_ITEMS: readonly string[] = Object.keys(ITEM_REGISTRY).filter(
+    id => isGummi(id) || isJuiceBarItem(id),
+);
 
 /** One pile the bar can blend from: an item, where it is kept, and how many can be fed. */
 export interface JuiceBarPile {
@@ -43,6 +63,24 @@ export const SOURCE_KEYS: Readonly<Record<StatItemSource, string>> = {
     storageLocked: 'story.restaurant.juice_bar.source.storageLocked',
 };
 
+/** A source as the item pane's heading line ("In your bag"), above the item's name. */
+export const SOURCE_WHERE_KEYS: Readonly<Record<StatItemSource, string>> = {
+    bag: 'story.restaurant.juice_bar.pane.where.bag',
+    storage: 'story.restaurant.juice_bar.pane.where.storage',
+    storageLocked: 'story.restaurant.juice_bar.pane.where.storageLocked',
+};
+
+/**
+ * The source as a glyph on a tile's corner (`PmdItemTileComponent`'s mark),
+ * so two piles of one item tell apart at a glance. The words are the
+ * tile's label and the pane's, never the glyph alone (WCAG 1.4.1).
+ */
+export const SOURCE_MARKS: Readonly<Record<StatItemSource, string>> = {
+    bag: '🎒',
+    storage: '📦',
+    storageLocked: '🔒',
+};
+
 /** A boosted stat's name: the dungeon log's own words for it. */
 export const STAT_KEYS: Readonly<Record<PermanentStat, string>> = {
     atk: 'dungeon.log.stat.name.atk',
@@ -61,7 +99,7 @@ export const STAT_KEYS: Readonly<Record<PermanentStat, string>> = {
  */
 export function juiceBarPiles(bag: readonly BagRow[], storage: readonly JuiceBarStorageRow[]): JuiceBarPile[] {
     const piles: JuiceBarPile[] = [];
-    for (const itemId of eligibleItems) {
+    for (const itemId of JUICE_BAR_ITEMS) {
         const bagRow = bag.find(row => row.itemId === itemId);
         const storageRow = storage.find(row => row.itemId === itemId);
         const counts: Record<StatItemSource, number> = {
@@ -76,8 +114,23 @@ export function juiceBarPiles(bag: readonly BagRow[], storage: readonly JuiceBar
     return piles;
 }
 
+/**
+ * A Gummi's fixed IQ (Wonder Gummi, Nectar), or null when it depends on
+ * the eater's type (`SaveService.gummiGainFor`).
+ */
+function flatIq(itemId: string): number | null {
+    const effect = getItemDef(itemId)?.effect;
+    return effect?.kind === 'iq-gain' && effect.flat !== undefined ? effect.flat : null;
+}
+
 /** What one copy of a pile's item does, as the line under the pile. */
 export function pileEffect(itemId: string): LogLine | null {
+    if (isGummi(itemId)) {
+        const flat = flatIq(itemId);
+        return flat === null
+            ? logLine('story.restaurant.juice_bar.effect.iq')
+            : logLine('story.restaurant.juice_bar.effect.iqFlat', { amount: flat });
+    }
     const effect = juiceBarEffect(itemId);
     if (!effect) return null;
     if (effect.kind === 'permanent-stat') {
@@ -89,14 +142,39 @@ export function pileEffect(itemId: string): LogLine | null {
     return logLine('story.restaurant.juice_bar.effect.level', { delta: effect.delta });
 }
 
-/** Can a press feed more than one copy of this item at once? Vitamins and the Life Seed can; a seed is one at a time. */
+/**
+ * What one copy does, short enough for a tile's line under the name
+ * ("▲ Attack +1", "▲ Lv. +5"). The pane says it in a sentence (`pileEffect`).
+ */
+export function pileChip(itemId: string): LogLine | null {
+    if (isGummi(itemId)) {
+        const flat = flatIq(itemId);
+        return flat === null
+            ? logLine('story.restaurant.juice_bar.chip.iqItem')
+            : logLine('story.restaurant.juice_bar.chip.iqFlat', { amount: flat });
+    }
+    const effect = juiceBarEffect(itemId);
+    if (!effect) return null;
+    if (effect.kind === 'permanent-stat') {
+        return logLine('story.restaurant.juice_bar.chip.stat', { stat: logLine(STAT_KEYS[effect.stat]), amount: effect.amount });
+    }
+    return logLine('story.restaurant.juice_bar.chip.level', { delta: effect.delta });
+}
+
+/**
+ * Can a press feed more than one copy of this item at once? Gummis,
+ * vitamins and the Life Seed can (a Gummi feed stops at the IQ cap,
+ * `planGummiFeed`); a raising seed is one at a time.
+ */
 export function feedsByTheHandful(itemId: string): boolean {
-    return juiceBarEffect(itemId)?.kind === 'permanent-stat';
+    return isGummi(itemId) || juiceBarEffect(itemId)?.kind === 'permanent-stat';
 }
 
 /** One row of the "who drinks it?" list. */
 export interface JuiceBarRow {
     id: string;
+    /** The roster entry itself, for the tile's face (portrait, coat, star, held item). */
+    entry: PmdRosterEntry;
     /** What the team calls it (`pokemonName`). */
     name: string;
     level: number;
@@ -104,9 +182,17 @@ export interface JuiceBarRow {
     inParty: boolean;
     /** The one fact that decides the pick: the stat's boost so far, or the level. */
     fact: LogLine;
-    /** A raising seed for a Pokémon already at `MAX_LEVEL`: still listed, and says why on press. */
+    /** The same fact, short enough for the tile's line under the name. */
+    chip: LogLine;
+    /**
+     * Still listed, and says why on press: a raising seed for a Pokémon
+     * already at `MAX_LEVEL`, or a Gummi that gives this Pokémon no IQ.
+     */
     refused: boolean;
 }
+
+/** What the bar needs to know about a Gummi and one Pokémon: `GummiFeedService.gainFor`. */
+export type GummiGainFor = (entry: PmdRosterEntry, itemId: string) => number;
 
 /**
  * Every roster member as a row, in the picker's order (`rosterPickerOrder`:
@@ -117,39 +203,68 @@ export interface JuiceBarRow {
  * is refused. A Joy or Golden Seed says the level and where it takes it;
  * at `MAX_LEVEL` the row is refused, because the service would spend
  * nothing and do nothing.
+ *
+ * A Gummi says the IQ now and where `qty` of them takes it (`planGummiFeed`,
+ * which stops at the cap), with the gain one gives this Pokémon
+ * (`gainFor`). It is never refused at any IQ, as the register's feed never
+ * was: a dungeon lets a Pokémon eat one at the cap too. Only a Gummi that
+ * gives nothing at all (no species data) is refused.
  */
-export function juiceBarRows(itemId: string, roster: readonly PmdRosterEntry[]): JuiceBarRow[] {
+export function juiceBarRows(
+    itemId: string,
+    roster: readonly PmdRosterEntry[],
+    gainFor: GummiGainFor = () => 0,
+    qty = 1,
+): JuiceBarRow[] {
     const effect = juiceBarEffect(itemId);
+    const gummi = isGummi(itemId);
     return rosterPickerOrder(roster).map(entry => {
         const base = {
             id: entry.id,
+            entry,
             name: pokemonName(entry),
             level: entry.level,
             isLeader: entry.partySlot === 0,
             inParty: entry.partySlot >= 0,
         };
-        if (effect?.kind === 'permanent-stat') {
-            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+        if (gummi) {
+            const iq = entry.iq ?? 0;
+            const gain = gainFor(entry, itemId);
+            if (gain <= 0) {
+                const fact = logLine('story.restaurant.juice_bar.fact.unusable');
+                return { ...base, fact, chip: fact, refused: true };
+            }
+            const plan = planGummiFeed(iq, gain, qty);
             return {
                 ...base,
-                fact: logLine('story.restaurant.juice_bar.fact.stat', { stat: logLine(STAT_KEYS[effect.stat]), boost }),
+                fact: logLine('story.restaurant.juice_bar.fact.iq', { iq, after: plan.iqAfter, gain }),
+                chip: logLine('story.restaurant.juice_bar.chip.iq', { iq, gain }),
+                refused: false,
+            };
+        }
+        if (effect?.kind === 'permanent-stat') {
+            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            const stat = logLine(STAT_KEYS[effect.stat]);
+            return {
+                ...base,
+                fact: logLine('story.restaurant.juice_bar.fact.stat', { stat, boost }),
+                chip: logLine('story.restaurant.juice_bar.chip.boost', { stat, boost }),
                 refused: false,
             };
         }
         if (effect?.kind === 'level-change') {
             if (entry.level >= MAX_LEVEL) {
-                return { ...base, fact: logLine('story.restaurant.juice_bar.fact.levelMax', { max: MAX_LEVEL }), refused: true };
+                const fact = logLine('story.restaurant.juice_bar.fact.levelMax', { max: MAX_LEVEL });
+                return { ...base, fact, chip: fact, refused: true };
             }
-            return {
-                ...base,
-                fact: logLine('story.restaurant.juice_bar.fact.level', {
-                    level: entry.level,
-                    after: seedLevel(entry.level, effect.delta),
-                }),
-                refused: false,
-            };
+            const fact = logLine('story.restaurant.juice_bar.fact.level', {
+                level: entry.level,
+                after: seedLevel(entry.level, effect.delta),
+            });
+            return { ...base, fact, chip: fact, refused: false };
         }
-        return { ...base, fact: logLine('story.restaurant.juice_bar.fact.unusable'), refused: true };
+        const fact = logLine('story.restaurant.juice_bar.fact.unusable');
+        return { ...base, fact, chip: fact, refused: true };
     });
 }
 
@@ -184,6 +299,41 @@ export function feedLines(outcome: StatItemFeedOutcome, item: string, who: strin
             return [logLine(REFUSAL_KEYS[outcome.reason], { name: who, item, max: MAX_LEVEL })];
     }
 }
+
+/**
+ * The live-region line a Gummi feed leaves, in the bar's words: who drank
+ * how many, the IQ it rose by and came to, then the IQ skills learned and
+ * why it stopped short or that the cap is reached (the register's summary,
+ * `describeGummiFeed`, owner 2026-12-06: one summary, never a line per Gummi).
+ */
+export function gummiFeedLines(outcome: GummiFeedOutcome, item: string, who: string): LogLine[] {
+    if (outcome.kind === 'refused') {
+        return [logLine(GUMMI_REFUSAL_KEYS[outcome.reason], { name: who, item, max: MAX_LEVEL })];
+    }
+    const { name, eaten, gain, iq, skills } = outcome;
+    const lines = [
+        eaten > 1
+            ? logLine('story.restaurant.juice_bar.done.drankMany', { name, item, count: eaten })
+            : logLine('story.restaurant.juice_bar.done.drank', { name, item }),
+        logLine('story.restaurant.juice_bar.done.iq', { gain, iq }),
+    ];
+    if (skills.length > 0) {
+        lines.push(
+            logLine(skills.length === 1 ? 'story.gummi_feed.skill_one' : 'story.gummi_feed.skill_many', {
+                skills: skills.join(', '),
+            }),
+        );
+    }
+    if (eaten < outcome.asked) lines.push(logLine('story.gummi_feed.stopped', { count: eaten }));
+    else if (outcome.atCap) lines.push(logLine('story.gummi_feed.at_cap'));
+    return lines;
+}
+
+const GUMMI_REFUSAL_KEYS: Readonly<Record<Extract<GummiFeedOutcome, { kind: 'refused' }>['reason'], string>> = {
+    unusable: 'story.restaurant.juice_bar.refused.noIq',
+    'no-member': 'story.restaurant.juice_bar.refused.noMember',
+    missing: 'story.restaurant.juice_bar.refused.missing',
+};
 
 const REFUSAL_KEYS: Readonly<Record<Extract<StatItemFeedOutcome, { kind: 'refused' }>['reason'], string>> = {
     unusable: 'story.restaurant.juice_bar.refused.unusable',

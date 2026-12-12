@@ -56,9 +56,11 @@ describe('carryCustodyFor', () => {
         isTutorial: () => over.tutorial ?? false,
     });
 
-    it('saves every floor-saving run, holds the Pit, and tracks nothing that does not move the bag', () => {
+    it('saves every floor-saving run, the Pit included, and tracks nothing that does not move the bag', () => {
         expect(carryCustodyFor(run({}))).toBe('save');
-        expect(carryCustodyFor(run({ pit: true }))).toBe('hold');
+        // The Pit saves at every floor since 2026-12-10: a carry held only
+        // in memory was lost to a reload mid-run
+        expect(carryCustodyFor(run({ pit: true }))).toBe('save');
         expect(carryCustodyFor(run({ tutorial: true }))).toBe('untracked');
         expect(carryCustodyFor(run({ active: false }))).toBe('copy');
     });
@@ -126,12 +128,12 @@ describe('CarriedBag', () => {
         expect(f.giveBack).toHaveBeenCalledTimes(1);
     });
 
-    it('holds the Pit\'s carry until a settlement releases it, and gives back only what was never released', async () => {
+    it('holds a carry no save took until a settlement releases it, and gives back only what was never released', async () => {
         const f = fixture([ORAN]);
-        const saveRun = vi.fn(async () => true);
+        const saveRun = vi.fn(async () => false);
 
-        expect(await f.bag.carryIn(f.save, f.runBag, 'hold', saveRun)).toBe('held');
-        expect(saveRun).not.toHaveBeenCalled();
+        expect(await f.bag.carryIn(f.save, f.runBag, 'save', saveRun)).toBe('held');
+        expect(saveRun).toHaveBeenCalledTimes(1);
         expect(f.bag.outstanding()).toEqual([ORAN]);
 
         f.bag.release();
@@ -151,7 +153,7 @@ describe('CarriedBag', () => {
 
     it('keeps a row whose give-back failed, and gives it back on the next try', async () => {
         const f = fixture([ORAN, SEED]);
-        await f.bag.carryIn(f.save, f.runBag, 'hold', async () => true);
+        await f.bag.carryIn(f.save, f.runBag, 'save', async () => false);
         f.giveBack.mockImplementationOnce(async () => {
             throw new Error('bag write refused');
         });
@@ -171,7 +173,7 @@ describe('CarriedBag', () => {
             throw new Error('bag write refused');
         });
 
-        expect(await f.bag.carryIn(f.save, f.runBag, 'hold', async () => true)).toBe('held');
+        expect(await f.bag.carryIn(f.save, f.runBag, 'save', async () => false)).toBe('held');
         expect(f.bag.outstanding()).toEqual([ORAN]);
     });
 

@@ -45,6 +45,19 @@ export const BALANCE = {
     modelHeadTimeoutMs: 8_000,
     modelFileTimeoutMs: 30_000,
     /**
+     * The 3D room asks again for a piece that gave no model, after each of
+     * these waits in turn, its picture standing meanwhile; after the last,
+     * the picture stays until the next visit's library tries again. Only a
+     * file that failed on the way or ran out its bound is fetched again
+     * (`PmdModelLibrary` forgets those since #2440); a definite miss (a 404)
+     * or a placeholder slot is answered from memory, with no request. A
+     * dropped request (a network change, a phone's tab put away) is usually
+     * back within seconds. Discord
+     * 2026-12-06, "Chairs aren't loading in 3D": a chair whose one request
+     * failed stayed its picture for the whole visit.
+     */
+    home3dModelRetryMs: [3_000, 10_000, 30_000] as readonly number[],
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after
@@ -856,6 +869,19 @@ export const BALANCE = {
      */
     partyVoteHostGraceMs: 5_000,
     /**
+     * The host resends its verdict to each voter that has not acked it, this
+     * often (Discord #bugs 2026-12-06/07: one lost result left a guest alone
+     * on "waiting for the others"). Slower than the ballot retry: a guest
+     * whose own ballots get through is answered by those first.
+     */
+    partyVoteVerdictResendMs: 1_000,
+    /**
+     * …for at most this long after deciding (a build that never acks, or a
+     * voter that went quiet). The ballot of a peer still asking is answered
+     * by any peer holding the verdict, with no bound.
+     */
+    partyVoteVerdictResendForMs: 25_000,
+    /**
      * TURN credentials for the party room (doc 52 §2.4,
      * `TurnCredentialsService`). A join waits at most
      * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
@@ -959,6 +985,13 @@ export const BALANCE = {
          * others did not). One public, uncached GET per open dialog.
          */
         lobbyRefreshMs: 15_000,
+        /**
+         * Worlds on one page of the Zosma row's list. Six is every default
+         * world (`WORLD_NAMES_DEFAULT`), so the list pages only on a relay
+         * configured with more. A number, not "auto": the row sits in a
+         * dialog that scrolls, so there is no bounded box to measure.
+         */
+        listPageSize: 6,
     },
     /**
      * How long the relay's `resume` token is good for (doc 50 §8: the server
@@ -2248,6 +2281,16 @@ export const BALANCE = {
     /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
     dialogPageRepeatDelayMs: 450,
     dialogPageRepeatMs: 220,
+    /**
+     * The dungeon HUD's quick item strip (doc 86 §4): the quick slots, then
+     * the rest of the bag, a page at a time. A mouse wheel or a trackpad
+     * over it turns ONE page per gesture: a wheel event less than this long
+     * after the last one is the same gesture (a trackpad's inertia sends
+     * dozens), so it turns nothing and keeps the gesture open.
+     */
+    quickBarWheelGapMs: 180,
+    /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
+    quickBarSwipeMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies; a story
@@ -2476,6 +2519,12 @@ export const BALANCE = {
     /** How long "Don't show again for 24 hours" keeps that warning away on this device. */
     dungeonMoneyWarnSnoozeMs: 24 * 60 * 60 * 1000,
     /**
+     * How long the friendly-fire prompt's "Don't ask again for 24 hours"
+     * keeps it away on this device (owner 2026-12-10, the same day-long
+     * snooze as the carried-Poké warning's).
+     */
+    friendlyFireSnoozeMs: 24 * 60 * 60 * 1000,
+    /**
      * Team collapse penalty: fraction of each carried item row lost, rounded
      * down, stuck copies kept stuck (`applyCollapseItemLoss`,
      * expedition-settlement.ts). The live collapse folds stacks into one row
@@ -2634,10 +2683,19 @@ export const BALANCE = {
      * (identical on every party member's screen). Pit trial and weekly raid
      * bosses are always shiny. A shiny always asks to join, a wild one the
      * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
-     * #5810), and keeps its coat (roster `shiny`).
+     * #5810), and keeps its coat (roster `shiny`). The wild rate was
+     * reviewed for that change and kept at 1/256, the pond's odds with it
+     * (owner 2026-12-12): no cut to pay for "always joins".
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
+    /**
+     * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): rarer
+     * than any other wild shiny, so the Pit trials and the weekly raid, whose
+     * bosses are always shiny, stay the way to count on one.
+     */
+    legendaryShinyChance: 1 / 512,
     /**
      * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
      * rate, make them easy to spot): the sparkle off its sprite
@@ -2841,12 +2899,13 @@ export const BALANCE = {
         /** Steadfast / Unburden: movement-speed levels gained per trigger. */
         speedLevelsPerBoost: 1,
         /**
-         * Gluttony: scale on the team's belly drain while the leader holds it.
-         * EoS's double rate ("empties twice as fast", Bulbapedia's Mystery
-         * Dungeon section; the Mystery Dungeon wiki's list: "Speeds up the
-         * Belly's food consumption").
+         * Gluttony: steps UP `BALANCE.bellyDrainStepScales` while the leader
+         * holds it (#6317, `docs/audit/belly-costs.md` row 4). Explorers of
+         * Sky adds one to the drain's index for `ABILITY_GLUTTONY` (pret/pmd-sky
+         * `src/overlay_29_02311010.c` L191), so alone it is x2 and beside
+         * Energy Saver the two cancel to plain 0.1.
          */
-        gluttonyBellyDrainScalar: 2,
+        gluttonyBellyDrainSteps: 1,
         /** Contrary: every stat-stage change on the holder is reversed. */
         contraryStatScalar: -1,
     },
@@ -3288,11 +3347,20 @@ export const BALANCE = {
      */
     bellyDrumHpFraction: 0.5,
     /**
-     * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
-     * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
-     * `clear` is a floor with no weather.
+     * Moonlight, Morning Sun and Synthesis heal a SHARE of the target's max
+     * HP set by the floor's weather: half on a clear floor, three quarters
+     * in sun, a quarter in any other weather (rain, sandstorm, hail, snow,
+     * fog, cloudy). The later games' rule, in place of Explorers of Sky's
+     * fixed 50/80/10… HP, which left a high-level team healing 10 HP in
+     * the rain (Discord 2026-12-09, owner approved 2026-12-10).
      */
-    weatherHealHp: { clear: 50, sunny: 80, rain: 10, sandstorm: 20, hail: 10, fog: 10, cloudy: 30, snow: 1 },
+    weatherHealShare: { clear: 0.5, sunny: 0.75, other: 0.25 },
+    /**
+     * Pollen Puff on a teammate heals this share of the teammate's max HP
+     * instead of hurting it: the main series' half
+     * (`shared/lib/pokemon-data/move-rules/ally-heal.ts`).
+     */
+    pollenPuffAllyHealShare: 0.5,
     /** Swallow (EoS): HP back by how many stocks it spends, index = stocks. */
     swallowHealHp: [0, 20, 40, 80],
     /**
@@ -3409,6 +3477,187 @@ export const BALANCE = {
     /** Share of floor item spawns that are Poké piles instead of items. */
     moneyPileChance: 0.22,
     /**
+     * Floor loot by dungeon theme and level band (docs/audit/loot-pool-sources.md
+     * §7 and §8; owner 2026-12-09, option A). A floor's pool is
+     * `floorLootPool(key)` (`shared/lib/items/floor-loot-pool.ts`): every
+     * non-treasure `floorLoot` row's base weight times its theme multiplier,
+     * its band multiplier and, on a namesake's signature range, the
+     * signature boost. NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
+     * `FLOOR_LOOT_POOL`, and the switch is its own ticket (a
+     * `GENERATOR_VERSION` bump). Tuning values, held by
+     * `floor-loot-pool.spec.ts`.
+     */
+    floorLoot: {
+        /**
+         * Level bands, on the breakpoints `floorItemDensityByDL` already
+         * uses (§3), so "how many" and "how good" step together. A level
+         * past the last band reads as the last band.
+         */
+        bands: [
+            { maxDL: 14, band: 'beginner' },
+            { maxDL: 40, band: 'middle' },
+            { maxDL: 69, band: 'late' },
+            { maxDL: 100, band: 'deep' },
+        ],
+        /**
+         * Per loot theme (the run's dungeon's FIRST `themeTag`, `lootThemeFor`),
+         * per item id: a multiplier on the row's base weight. An item absent
+         * from a theme's row is 1. The `neutral` theme (a run with no tags)
+         * has no row: every multiplier 1. Starting values are §8's table,
+         * with Cavern's apples raised to clear the food floor (below).
+         * "Seeds" there means the tactical seeds: the Reviver Seed keeps its
+         * own supply rule (`reviverSeedSupply`), the Golden and Joy Seeds
+         * their band rule (`bandMultipliers`), and the Life Seed is a
+         * permanent stat, so no theme touches those four.
+         */
+        themeMultipliers: {
+            orchard: {
+                apple_red: 2,
+                big_apple: 2,
+                oran_berry: 1.5,
+                sitrus_berry: 1.5,
+                lum_berry: 1.5,
+                pecha_berry: 1.5,
+                cheri_berry: 1.5,
+                chesto_berry: 1.5,
+                rawst_berry: 1.5,
+                aspear_berry: 1.5,
+                gravelerock: 0.5,
+                geo_pebble: 0.5,
+            },
+            highland: {
+                gravelerock: 2,
+                geo_pebble: 2,
+                iron_thorn: 2,
+                silver_spike: 2,
+                golden_thorn: 2,
+                apple_red: 0.4,
+                oran_berry: 0.75,
+                sitrus_berry: 0.75,
+                lum_berry: 0.75,
+                pecha_berry: 0.75,
+                cheri_berry: 0.75,
+                chesto_berry: 0.75,
+                rawst_berry: 0.75,
+                aspear_berry: 0.75,
+                leppa_berry: 0.75,
+            },
+            cavern: {
+                blast_seed: 1.5,
+                sleep_seed: 1.5,
+                stun_seed: 1.5,
+                warp_seed: 1.5,
+                heal_seed: 1.5,
+                doom_seed: 1.5,
+                blinker_seed: 1.5,
+                eyedrop_seed: 1.5,
+                totter_seed: 1.5,
+                violent_seed: 1.5,
+                vile_seed: 1.5,
+                quick_seed: 1.5,
+                wonder_orb: 1.25,
+                escape_orb: 1.25,
+                petrify_orb: 1.25,
+                luminous_orb: 1.25,
+                all_mach_orb: 1.25,
+                totter_orb: 1.25,
+                foe_hold_orb: 1.25,
+                warp_orb: 1.25,
+                cleanse_orb: 1.25,
+                slumber_orb: 1.25,
+                invisify_orb: 1.25,
+                all_protect_orb: 1.25,
+                // §8 started these at 0.5, which left every Cavern pool
+                // under `minBellyPerItemTile` (4.11 to 4.16 a tile, the
+                // seeds and orbs above diluting the food). 0.75, the other
+                // themes' apple cut, keeps the theme's apples down and
+                // clears the floor (4.69 to 4.75).
+                apple_red: 0.75,
+                big_apple: 0.75,
+            },
+            shore: {
+                oran_berry: 1.5,
+                rawst_berry: 1.5,
+                aspear_berry: 1.5,
+                leppa_berry: 1.5,
+                apple_red: 0.75,
+            },
+            heat: {
+                rawst_berry: 2,
+                cheri_berry: 2,
+                gravelerock: 1.5,
+                geo_pebble: 1.5,
+                iron_thorn: 1.5,
+                silver_spike: 1.5,
+                golden_thorn: 1.5,
+                apple_red: 0.75,
+            },
+            mystic: {
+                wonder_orb: 2,
+                escape_orb: 1.5,
+                petrify_orb: 1.5,
+                luminous_orb: 1.5,
+                all_mach_orb: 1.5,
+                totter_orb: 1.5,
+                foe_hold_orb: 1.5,
+                warp_orb: 1.5,
+                cleanse_orb: 1.5,
+                slumber_orb: 1.5,
+                invisify_orb: 1.5,
+                all_protect_orb: 1.5,
+                apple_red: 0.75,
+            },
+        } as Readonly<
+            Record<'orchard' | 'highland' | 'cavern' | 'shore' | 'heat' | 'mystic', Readonly<Record<string, number>>>
+        >,
+        /**
+         * Per band, per item id; absent is 1. A 0 takes the row out of the
+         * pool whatever else multiplies it (a signature included): Golden
+         * Seeds are on floors only from DL 41, Joy Seeds only from DL 15
+         * (owner 2026-12-09: ABSENT below, not rarer). Boss drops and
+         * first-clear items are their own tables and unchanged. Deep is
+         * where the request's "special dungeons" land (§7, choice 3).
+         */
+        bandMultipliers: {
+            beginner: { golden_seed: 0, joy_seed: 0 },
+            middle: { golden_seed: 0, joy_seed: 1 },
+            late: { golden_seed: 1, joy_seed: 1 },
+            deep: { golden_seed: 2, joy_seed: 1.5 },
+        } as Readonly<Record<'beginner' | 'middle' | 'late' | 'deep', Readonly<Record<string, number>>>>,
+        /**
+         * The multiplier an EoS signature item gets on its namesake's floor
+         * range (`EOS_SIGNATURE_LOOT`, from #6021). A flavor touch, never a
+         * copied table (§8).
+         */
+        signatureBoost: 3,
+        /**
+         * The food floor: each pool's expected belly per floor item tile
+         * (Poké piles and the treasure share counted as tiles that feed
+         * nobody, the basis of §4's 6.0 today) may not go under this.
+         * Apples 50, Big Apple 100, Huge Apple `maxBellyCeiling`, Grimy Food
+         * 30, Gummis and Nectar `gummiDungeonBelly`. PROVISIONAL: 75% of
+         * today's 6.0, until #6022 sets its target.
+         */
+        minBellyPerItemTile: 4.5,
+        /**
+         * Entries per unit of weight in a theme × band pool. 4, twice
+         * `reviverSeedSupply.floorLootPoolResolution`, so a 0.75 or 0.4
+         * multiplier on a weight-1 row still lands on a whole entry.
+         */
+        poolResolution: 4,
+        /**
+         * The share of the non-pile floor draws that go to the treasure
+         * sub-pool (`TREASURE_SUBPOOL`: the Key and the four `onFloors`
+         * deposit boxes), so a treasure's odds stay one number in every
+         * dungeon. TODAY's combined share of those rows in `FLOOR_LOOT_POOL`:
+         * 10 of its 491 entries (the Key's 2, each box's 2). Spelled as the
+         * ratio because this file cannot import the registry (it imports
+         * this file); `floor-loot-pool.spec.ts` recounts it from the live
+         * weights and fails when they move.
+         */
+        treasureShare: 10 / 491,
+    },
+    /**
      * One Poké pile = moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1)),
      * ±moneyPileVariance (`moneyPileCenter`, `features/dungeon/lib/money-curve.ts`).
      *
@@ -3480,10 +3729,16 @@ export const BALANCE = {
      */
     buriedItemDensity: 3,
     /**
-     * Belly spent to break one wall tile, Explorers of Sky's Forge a Path
-     * price (one belly per tile dug).
+     * Belly spent to break one wall tile with Absolute Mover, on top of the
+     * step's own drain: none (#6317, `docs/audit/belly-costs.md` row 7).
+     * Explorers of Sky's `AbsoluteMoverSmashWall`, reached from
+     * `CheckLeaderTile` and `CheckNonLeaderTile` (pret/pmd-sky
+     * `asm/overlay_29_022F2B3C.s` L798, `src/overlay_29_0230558C.c`
+     * L87-L107), never touches the belly, and the wall is floor before the
+     * in-wall drain (`inWallBellyPerTurn`) could read it. Was 1, our own
+     * price, until the owner's EoS-faithful call on 2026-12-12.
      */
-    wallBreakBellyCost: 1,
+    wallBreakBellyCost: 0,
     /**
      * How many tiles longer an open route may be before an Absolute Mover
      * ally digs the shorter one instead, on its way to the leader or a foe
@@ -3494,11 +3749,16 @@ export const BALANCE = {
      */
     allyWallBreakDetourTiles: 4,
     /**
-     * Belly drained each turn a walker spends inside a wall. Explorers of Sky
-     * charges 5; this starts lower, at 2, as the owner's brief allows, and can
-     * rise toward 5 once playtests show what the dig feels like.
+     * Belly drained each turn the leader spends inside a wall (a Ghost
+     * phasing through), on top of the drain: Explorers of Sky's 5 (#6317,
+     * `docs/audit/belly-costs.md` row 11). `ActivateTerrainEffects` takes
+     * `BELLY_DRAIN_IN_WALLS` from the team leader on a `TERRAIN_WALL` tile
+     * (pret/pmd-sky `asm/overlay_29_022F9744.s` L539-L580), integer part 5,
+     * thousandths 0 (`asm/overlay_29_rodata_0235179C.s` L412-L414;
+     * pmdsky-debug `symbols/overlay29.yml` L12599-L12618). It started at 2
+     * (#5595) and went to 5 on the owner's EoS-faithful call, 2026-12-12.
      */
-    inWallBellyPerTurn: 2,
+    inWallBellyPerTurn: 5,
     /**
      * Belly the local player's own turn costs, in THOUSANDTHS of a point
      * (#5509, EoS parity). Explorers of Sky drains 0.1 a turn: pmdsky-debug,
@@ -3540,21 +3800,52 @@ export const BALANCE = {
      */
     starvationDamagePerTurn: 1,
     /**
-     * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
-     * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
-     * `headers/types/common/enums.h`, and no source found gives its number),
-     * so this keeps the game's old relative slow-down, 1 every 4 turns
-     * against 3: x3/4. A scale, never an interval, so it can never drain
-     * faster than no skill at all.
+     * The drain's step table (#6317, `docs/audit/belly-costs.md` rows 1-4,
+     * owner 2026-12-12): the per-turn drain above is multiplied by
+     * `bellyDrainStepScales[bellyDrainBaseStep + steps]`, where each
+     * slow-down (Energy Saver, a held Stamina Band, a hearty café meal) is
+     * one step DOWN and each speed-up (Gluttony) one step UP, summed and
+     * clamped to the table. Explorers of Sky's own table, copied whole:
+     * `ov10_022C4FC4` (pret/pmd-sky `asm/overlay_10_rodata_022C490C.s`
+     * L271-L282), read at index 10 for no modifier by the end-of-turn drain
+     * (`src/overlay_29_02311010.c` L182-L201). So Energy Saver alone is
+     * 0.075, with the band 0.05, and with Gluttony a plain 0.1. It replaced
+     * "the smallest scale wins" (#5813), which was our own rule. The table
+     * is whole steps, never a product, and a step past either end is the
+     * end's row.
      */
-    energySaverBellyDrainScale: 0.75,
+    bellyDrainStepScales: [0, 0, 0, 0, 0, 0, 0.1, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 32, 64, 128, 128, 128] as readonly number[],
+    /** The step a leader with no slow-down or speed-up drains at: EoS's index 10, x1. */
+    bellyDrainBaseStep: 10,
     /**
-     * Stamina Band, held by the leader: the drain above, halved (Explorers
-     * of Sky's "slows the Belly's decrease", owner 2026-12-06). Like Energy
-     * Saver and a hearty café meal it is a scale, and the engine takes the
-     * smallest of the three, never their product.
+     * Energy Saver [Leader]: one step down the table (x0.75 alone). EoS
+     * subtracts one from the drain's index for `IQ_ENERGY_SAVER` (pret/pmd-sky
+     * `src/overlay_29_02311010.c` L186-L187), `docs/audit/belly-costs.md`
+     * row 2.
      */
-    staminaBandBellyDrainScale: 0.5,
+    energySaverBellyDrainSteps: -1,
+    /**
+     * Stamina Band, held by the leader: one step down the table (x0.75
+     * alone, x0.5 with Energy Saver). EoS subtracts one for the held
+     * `ITEM_STAMINA_BAND` (pret/pmd-sky `src/overlay_29_02311010.c` L185),
+     * the same as Energy Saver, `docs/audit/belly-costs.md` row 3. It was a
+     * x0.5 of its own (owner 2026-12-06) until #6317.
+     */
+    staminaBandBellyDrainSteps: -1,
+    /**
+     * Belly a linked chain costs the leader, by how many of its moves were
+     * cast this turn, whole points added after the step table (so nothing
+     * scales it, a Tight Belt in EoS included): +1 for 2, +2 for 3, +4 for
+     * 4 (#6317, `docs/audit/belly-costs.md` row 8). EoS counts each move of
+     * a chain it executes, capped at 4 (pret/pmd-sky
+     * `asm/overlay_29_0232145C.s` L1396-L1401), and the leader's
+     * end-of-turn drain adds `ov10_022C4A5C[count]` when the count is above
+     * 1 (`src/overlay_29_02311010.c` L199-L201; the table `{1, 1, 1, 2, 4}`,
+     * `asm/overlay_10_rodata_022C490C.s` L72-L74). Rows 0 and 1 are 0 here
+     * because a single move is no chain. Indexed by the count, capped at
+     * the last row.
+     */
+    linkedChainBelly: [0, 0, 1, 2, 4] as readonly number[],
     /**
      * The highest a run's max belly can be raised by eating an apple with
      * the belly full (`maxBellyRaise` on the apples' `heal-belly`, owner
@@ -4321,6 +4612,16 @@ export const BALANCE = {
      * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
      */
     pitFloorTurnLimit: 500,
+    /**
+     * The Pit's faint song (owner 2026-12-10, epic #84: "perish song
+     * happening at very low percents in the 104 trial pit would be fine"):
+     * the chance a wild Pokémon sings Perish Song as it faints in the Pit
+     * of 104 Trials, and nowhere else (`faint-song.ts`). One draw per wild
+     * faint; when it lands, every foe of the singer on the floor hears it
+     * (Protect and Soundproof still hold), with no accuracy roll on top, so
+     * this number is the whole rarity. Bosses and decoys never sing.
+     */
+    pitFaintPerishSongChance: 0.01,
     /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
@@ -6602,13 +6903,14 @@ export const BALANCE = {
      *    (`byTier`, the last row for any higher tier), never more than `max`.
      *    It lasts the whole run and stacks with Well rested (sleep is not
      *    food).
-     *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
-     *    LARGER of it and its IQ skill, never the product, so a meal never
-     *    stacks past what Energy Saver or Exp. Elite already give.
-     *    `hearty`: the belly drain (`bellyDrainPerTurnThousandths`) is
-     *    scaled by `bellyDrainScale`, Energy Saver's x3/4. The smaller
-     *    scale of the two wins (the larger slow-down), never their product.
-     *    `bright`: the player's own EXP ×`xpMult`.
+     *  - `buffs`: the one meal buff slot's two buffs.
+     *    `hearty`: `bellyDrainSteps` steps on the belly drain's table
+     *    (`bellyDrainStepScales`), one slow-down step like Energy Saver's
+     *    (#6317, owner 2026-12-12: the meal has no Explorers of Sky
+     *    counterpart, and it stacks as one more step), so alone it is x3/4
+     *    and with Energy Saver x1/2.
+     *    `bright`: the player's own EXP ×`xpMult`, taken as the LARGER of it
+     *    and Exp. Elite's, never the product.
      */
     cafeMeal: {
         price: 80,
@@ -6618,7 +6920,7 @@ export const BALANCE = {
         validGameDays: 2,
         maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
         buffs: {
-            hearty: { bellyDrainScale: 0.75 },
+            hearty: { bellyDrainSteps: -1 },
             bright: { xpMult: 1.05 },
         },
     },
@@ -6675,6 +6977,14 @@ export const BALANCE = {
      * text-size preference multiplies both.
      */
     canvasTextMinCssPx: 14,
+    /**
+     * How long the viewport meta carries `maximum-scale=1` when a text field
+     * a player tapped left the page zoomed in (`provideFocusZoomReset`). iOS
+     * snaps the page back to scale 1 when the meta changes, and the meta is
+     * put back after this so a deliberate pinch still works. Long enough for
+     * WebKit to apply the change before it is undone.
+     */
+    focusZoomResetMs: 300,
     /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
@@ -8549,6 +8859,34 @@ export const SAVE_SYNC = {
      * for a Rest whose first one failed.
      */
     restRetryMs: [15_000, 60_000, 300_000],
+    /**
+     * The background checkpoint (`SyncService.markDirty`, doc 09 §2): writes
+     * coalesce into at most one PUT per this window, counted from the last
+     * PUT that landed. A change after a quiet window goes up at once. A
+     * checkpoint that got no answer (offline, a timeout, a 5xx) is tried once
+     * more per window until one lands, rather than dropped (Discord, owner
+     * 2026-12-09: "a cloud sync overrode progress that never got sent").
+     */
+    checkpointWindowMs: 5 * 60_000,
+    /**
+     * A change to what the player owns, at a shop counter or in storage
+     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * change rather than at the end of the window. A run's exit push starts a
+     * window, and the shop visit after a run is where the window used to
+     * hold the sale back for up to five minutes. A checkpoint whose save
+     * differs from the last one stored only in play time waits for the
+     * window as before.
+     */
+    progressCheckpointMs: 30_000,
+    /** …and never sooner than this after the last PUT that landed. */
+    progressCheckpointGapMs: 60_000,
+    /**
+     * The page going to the background (`visibilitychange` to hidden: a phone
+     * switching apps, a closed or minimized tab) sends progress the server
+     * does not have yet, at once, unless a PUT landed this recently. Never
+     * during floor play (`RUN_IN_PLAY`).
+     */
+    hideFlushGapMs: 15_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

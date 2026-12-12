@@ -10,7 +10,7 @@ import { logText } from '../../../../../testing/log-text';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
-import { QUICK_SLOT_COLUMNS, phoneRowCells, phoneRowRange, quickCells, quickGridMove } from './quick-items';
+import { QUICK_SLOT_COLUMNS, focusablePositions, quickCells, restOfBag, stripMove, stripPages } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HUD_ANNOUNCE_INTERVAL_MS, HudAnnouncerService } from './hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -57,23 +57,78 @@ describe('the strip’s cells', () => {
         expect(cell.item).toMatchObject({ sticky: true, bagIndex: 0 });
     });
 
-    it('Up / Down move a row of the 4x2 grid and stay at its edges; every other key is the toolbar’s', () => {
-        expect(QUICK_SLOT_COLUMNS).toBe(4);
-        expect(quickGridMove('ArrowDown', 1)).toBe(5);
-        expect(quickGridMove('ArrowUp', 5)).toBe(1);
-        expect(quickGridMove('ArrowUp', 2)).toBe('stay');
-        expect(quickGridMove('ArrowDown', 6)).toBe('stay');
-        for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageDown']) {
-            expect(quickGridMove(key, 3)).toBeNull();
-        }
+    it('the rest of the bag leaves out every slotted item, stuck stacks and empties, berries / seeds / orbs first', () => {
+        const OTHER = Object.keys(ITEM_REGISTRY).find(id => {
+            const def = getItemDef(id)!;
+            return !['berry', 'seed', 'orb'].includes(def.category) && !isThrowOnlyItem(def);
+        })!;
+        const bag = [stack(OTHER), stack(ORB), stack(BERRY, 99), stack(SEED, 2), stack(BERRY, 4), stack(SEED, 1, true), stack(ORB, 0)];
+        // Nothing slotted: every usable stack, by category, the bag's order inside each
+        expect(restOfBag(bag, new Set()).map(cell => cell.bagIndex)).toEqual([2, 4, 3, 1, 0]);
+        // The berry in a slot: BOTH its stacks leave the later pages
+        const rest = restOfBag(bag, new Set([BERRY]));
+        expect(rest.map(cell => cell.bagIndex)).toEqual([3, 1, 0]);
+        expect(rest[0]).toEqual({ bagIndex: 3, itemKey: SEED, count: 2 });
     });
 
-    it('a phone’s row is four of them, 1-4 or 5-8, in slot order (doc 69 §7)', () => {
-        const cells = quickCells(resolveQuickSlots(slotsOf(), []));
-        expect(phoneRowCells(cells, 0).map(cell => cell.slot)).toEqual([0, 1, 2, 3]);
-        expect(phoneRowCells(cells, 1).map(cell => cell.slot)).toEqual([4, 5, 6, 7]);
-        expect(phoneRowRange(0)).toEqual({ from: 1, to: 4 });
-        expect(phoneRowRange(1)).toEqual({ from: 5, to: 8 });
+    it('pages: the eight quick slots, then the rest of the bag eight to a page, the last one padded', () => {
+        const quick = quickCells(resolveQuickSlots(slotsOf(), []));
+        const rest = Array.from({ length: 11 }, (_, bagIndex) => ({ bagIndex, itemKey: BERRY, count: 1 }));
+        const pages = stripPages(quick, rest, 8);
+        expect(pages.map(page => page.kind)).toEqual(['quick', 'bag', 'bag']);
+        expect(pages[0].cells.map(cell => (cell?.kind === 'quick' ? cell.cell.slot : -1))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(pages[2].cells.map(cell => (cell?.kind === 'bag' ? cell.stack.bagIndex : null))).toEqual([8, 9, 10, null, null, null, null, null]);
+        // Nothing outside the slots: one page
+        expect(stripPages(quick, [], 8)).toHaveLength(1);
+    });
+
+    it('an upright phone’s pages are one row of four: slots 1-4, 5-8, then the bag four at a time (doc 69 §7)', () => {
+        const quick = quickCells(resolveQuickSlots(slotsOf(), []));
+        const rest = Array.from({ length: 5 }, (_, bagIndex) => ({ bagIndex, itemKey: BERRY, count: 1 }));
+        const pages = stripPages(quick, rest, QUICK_SLOT_COLUMNS);
+        expect(pages.map(page => page.kind)).toEqual(['quick', 'quick', 'bag', 'bag']);
+        expect(pages[1].cells.map(cell => (cell?.kind === 'quick' ? cell.cell.slot : -1))).toEqual([4, 5, 6, 7]);
+        expect(pages[3].cells.map(cell => (cell?.kind === 'bag' ? cell.stack.bagIndex : null))).toEqual([4, null, null, null]);
+    });
+
+    it('a spent quick slot takes no focus; every bag stack does', () => {
+        const quick = quickCells(resolveQuickSlots(slotsOf(BERRY, SEED), [stack(BERRY)]));
+        const pages = stripPages(quick, [{ bagIndex: 0, itemKey: ORB, count: 1 }], 8);
+        expect(focusablePositions(pages[0])).toEqual([0, 2, 3, 4, 5, 6, 7]);
+        expect(focusablePositions(pages[1])).toEqual([0]);
+    });
+
+    describe('stripMove: the keys the roving toolbar does not answer the strip’s way (doc 86 §3)', () => {
+        const arrows = { forward: 'ArrowRight', backward: 'ArrowLeft' };
+        // Page 1: slot 8 spent; page 2: three stacks
+        const focusable = [[0, 1, 2, 3, 4, 5, 6], [0, 1, 2]];
+
+        it('an arrow off a page’s last focusable cell continues on the next page, and wraps', () => {
+            expect(stripMove('ArrowRight', { page: 0, at: 6 }, focusable, arrows)).toEqual({ page: 1, at: 0 });
+            expect(stripMove('ArrowRight', { page: 1, at: 2 }, focusable, arrows)).toEqual({ page: 0, at: 0 });
+            expect(stripMove('ArrowLeft', { page: 1, at: 0 }, focusable, arrows)).toEqual({ page: 0, at: 6 });
+            expect(stripMove('ArrowLeft', { page: 0, at: 0 }, focusable, arrows)).toEqual({ page: 1, at: 2 });
+            // Inside a page: the toolbar's own
+            expect(stripMove('ArrowRight', { page: 0, at: 3 }, focusable, arrows)).toBeNull();
+            expect(stripMove('ArrowLeft', { page: 1, at: 1 }, focusable, arrows)).toBeNull();
+        });
+
+        it('Home and End reach the whole strip’s ends; one page in all, every arrow and Home / End are the toolbar’s', () => {
+            expect(stripMove('Home', { page: 1, at: 2 }, focusable, arrows)).toEqual({ page: 0, at: 0 });
+            expect(stripMove('End', { page: 0, at: 1 }, focusable, arrows)).toEqual({ page: 1, at: 2 });
+            for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+                expect(stripMove(key, { page: 0, at: key === 'ArrowLeft' ? 0 : 6 }, [focusable[0]], arrows)).toBeNull();
+            }
+        });
+
+        it('Up / Down move a row, and stay at the edge, onto a spent or missing cell, and on a one-row page', () => {
+            expect(stripMove('ArrowDown', { page: 0, at: 1 }, focusable, arrows)).toEqual({ page: 0, at: 5 });
+            expect(stripMove('ArrowUp', { page: 0, at: 5 }, focusable, arrows)).toEqual({ page: 0, at: 1 });
+            expect(stripMove('ArrowUp', { page: 0, at: 2 }, focusable, arrows)).toBe('stay');
+            expect(stripMove('ArrowDown', { page: 0, at: 3 }, focusable, arrows)).toBe('stay');
+            expect(stripMove('ArrowDown', { page: 1, at: 0 }, focusable, arrows)).toBe('stay');
+            expect(stripMove('PageDown', { page: 0, at: 0 }, focusable, arrows)).toBeNull();
+        });
     });
 });
 
@@ -85,15 +140,16 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), scre
     const inventory = signal(bag);
     const assigned = signal(slots);
     const load = vi.fn(async () => undefined);
+    const media = new FakeMediaMatcher({
+        [UI_PHONE_LAYOUT_QUERY]: screen !== 'desktop',
+        [PORTRAIT_QUERY]: screen === 'phone-portrait',
+    });
     TestBed.configureTestingModule({
         imports: [DungeonQuickItemsComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: { inventory } },
             { provide: QuickSlotsService, useValue: { slots: assigned.asReadonly(), load } },
-            new FakeMediaMatcher({
-                [UI_PHONE_LAYOUT_QUERY]: screen !== 'desktop',
-                [PORTRAIT_QUERY]: screen === 'phone-portrait',
-            }).provider(),
+            media.provider(),
             {
                 provide: TranslationService,
                 useValue: {
@@ -123,6 +179,7 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), scre
         inventory,
         assigned,
         load,
+        media,
         used,
         chosen,
         announced: () => TestBed.inject(HudAnnouncerService).message(),
@@ -150,7 +207,7 @@ describe('the quick item slots', () => {
         expect(view.load).toHaveBeenCalledTimes(1);
     });
 
-    it('are ONE roving toolbar named Quick items: eight buttons, every kind of cell a control, no pages', () => {
+    it('are ONE roving toolbar named Quick items: eight buttons, every kind of cell a control, one page when the bag holds nothing else', () => {
         const view = render([stack(BERRY, 3)], slotsOf(BERRY, SEED));
         const toolbars = view.host.querySelectorAll('[role="toolbar"]');
         expect(toolbars).toHaveLength(1);
@@ -161,7 +218,11 @@ describe('the quick item slots', () => {
         expect(view.slot(1).classList).not.toContain('empty');
         expect(view.slot(2).classList).toContain('spent');
         expect(view.slot(3).classList).toContain('empty');
-        expect(view.host.querySelector('button.prev, button.next, .page-count')).toBeNull();
+        // Every slot wears its number; the arrows are there, disabled, at 1/1
+        expect(view.slot(3).querySelector('.slot-no')?.textContent?.trim()).toBe('3');
+        expect(view.host.querySelector<HTMLButtonElement>('button.prev')!.disabled).toBe(true);
+        expect(view.host.querySelector<HTMLButtonElement>('button.next')!.disabled).toBe(true);
+        expect(view.host.querySelector('.page-count')!.textContent!.trim()).toBe('1/1');
     });
 
     it('nothing fills itself: a full bag with no slot assigned shows eight empty cells', () => {
@@ -291,88 +352,101 @@ describe('the strip is ONE stop, Up / Down a row (doc 86 §2, §3)', () => {
     });
 });
 
-describe('a phone held upright shows ONE row of four and a flip (doc 69 §7, #6105)', () => {
+describe('a phone held upright pages ONE row of four: slots 1-4, 5-8, then the bag (doc 69 §7)', () => {
     const drawn = (host: HTMLElement) =>
-        Array.from(host.querySelectorAll<HTMLElement>('[data-quick-slot]')).map(el => Number(el.dataset['quickSlot']));
-    const flip = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-quick-flip]');
+        Array.from(host.querySelectorAll<HTMLElement>('button[data-strip-cell]')).map(el =>
+            el.dataset['quickSlot'] ? `q${el.dataset['quickSlot']}` : `b${el.dataset['bagIndex']}`,
+        );
+    const next = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button.next')!;
+    const prev = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button.prev')!;
 
     afterEach(() => vi.useRealTimers());
 
-    it('slots 1-4, then the flip: named for what it shows, it swaps the row and says so once', () => {
+    it('slots 1-4, then 5-8, then the rest of the bag four at a time; each turn said once', () => {
         // The announcer speaks once per HUD_ANNOUNCE_INTERVAL_MS: the clock is ours
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-        const view = render([stack(BERRY)], slotsOf(BERRY), 'phone-portrait');
-        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
-        const button = flip(view.host)!;
-        expect(button.tagName).toBe('BUTTON');
-        expect(button.hasAttribute('libgamebtn')).toBe(true);
-        expect(button.getAttribute('aria-label')).toBe('Show quick slots 5 to 8');
-        expect(button.title).toBe('Show quick slots 5 to 8');
-        // In the strip's ONE toolbar, after the slots
-        expect(button.closest('[role="toolbar"]')).toBe(view.slot(1).closest('[role="toolbar"]'));
-        button.click();
+        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY), 'phone-portrait');
+        expect(drawn(view.host)).toEqual(['q1', 'q2', 'q3', 'q4']);
+        expect(view.comp.pageCount()).toBe(3);
+        expect(prev(view.host).disabled).toBe(true);
+        expect(next(view.host).getAttribute('aria-label')).toBe('Next items');
+        next(view.host).click();
         view.flush();
-        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
-        expect(view.announced()).toBe('Quick slots 5 to 8.');
-        expect(flip(view.host)!.getAttribute('aria-label')).toBe('Show quick slots 1 to 4');
-        flip(view.host)!.click();
-        view.flush();
-        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
+        expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
+        expect(view.announced()).toBe('Quick slots 5 to 8, page 2 of 3');
         vi.advanceTimersByTime(HUD_ANNOUNCE_INTERVAL_MS);
-        expect(view.announced()).toBe('Quick slots 1 to 4.');
+        next(view.host).click();
+        view.flush();
+        // The seed, then the orb; the slotted berry is not here again
+        expect(drawn(view.host)).toEqual(['b1', 'b2']);
+        expect(view.announced()).toBe('Rest of the bag, page 3 of 3');
+        expect(next(view.host).disabled).toBe(true);
+        expect(view.host.querySelector('[role="toolbar"]')!.getAttribute('aria-label')).toBe('Rest of the bag, page 3 of 3');
     });
 
-    it('a slot key keeps its slot whichever row shows: slot 5 from the row 1-4, slot 1 from the row 5-8', () => {
-        const view = render([stack(BERRY), stack(SEED)], slotsOf(BERRY, null, null, null, SEED), 'phone-portrait');
+    it('a slot key keeps its slot whichever page shows: slot 5 from slots 1-4, slot 1 from the bag', () => {
+        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, null, null, null, SEED), 'phone-portrait');
         view.comp.press(4);
         expect(view.used).toEqual([{ slot: 4, bagIndex: 1 }]);
-        flip(view.host)!.click();
+        next(view.host).click();
+        next(view.host).click();
         view.flush();
+        expect(drawn(view.host)).toEqual(['b2']);
         view.comp.press(0);
         expect(view.used).toEqual([{ slot: 4, bagIndex: 1 }, { slot: 0, bagIndex: 0 }]);
-        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
     });
 
-    it('a tap on an empty slot of the row 5-8 chooses its item, as on the desktop', () => {
-        const view = render([stack(BERRY)], slotsOf(), 'phone-portrait');
-        flip(view.host)!.click();
+    it('a tap on an empty slot of 5-8 chooses its item, and a tap on a bag stack asks for its actions', () => {
+        const stacks: { cell: number; bagIndex: number }[] = [];
+        const view = render([stack(BERRY), stack(SEED)], slotsOf(), 'phone-portrait');
+        view.comp.useStack.subscribe(u => stacks.push(u));
+        next(view.host).click();
         view.flush();
         view.slot(6).click();
         expect(view.chosen).toEqual([5]);
+        next(view.host).click();
+        view.flush();
+        view.host.querySelector<HTMLElement>('[data-bag-index="1"]')!.click();
+        expect(stacks).toEqual([{ cell: 1, bagIndex: 1 }]);
+        expect(view.used).toEqual([]);
     });
 
-    it('the arrows walk the row and the flip and wrap; Up / Down stay (the row has none above or below)', () => {
-        const view = render([], slotsOf(), 'phone-portrait');
+    it('the arrows walk off the row onto the next page and back; Up / Down stay (the row has none above or below)', () => {
+        const view = render([stack(BERRY)], slotsOf(), 'phone-portrait');
         view.slot(4).focus();
         view.key('ArrowRight');
-        expect(document.activeElement).toBe(flip(view.host));
+        expect(document.activeElement).toBe(view.slot(5));
+        view.key('ArrowLeft');
+        expect(document.activeElement).toBe(view.slot(4));
+        expect(view.key('ArrowDown').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(view.slot(4));
+        expect(view.key('ArrowUp').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(view.slot(4));
+        // Off the strip's last cell (the berry, page 3) back round to slot 1
+        view.key('End');
+        expect(document.activeElement!.getAttribute('data-bag-index')).toBe('0');
         view.key('ArrowRight');
         expect(document.activeElement).toBe(view.slot(1));
-        expect(view.key('ArrowDown').defaultPrevented).toBe(true);
-        expect(document.activeElement).toBe(view.slot(1));
-        expect(view.key('ArrowUp').defaultPrevented).toBe(true);
-        expect(document.activeElement).toBe(view.slot(1));
     });
 
-    it('the flip pressed by Enter or Space keeps focus, on the flip', () => {
-        const view = render([], slotsOf(), 'phone-portrait');
-        const button = flip(view.host)!;
-        button.focus();
-        expect(pressActivationKey(button, 'Enter')).toBe(true);
+    it('a phone turned upright (or back) starts on the slots again: a page of four is not a page of eight', () => {
+        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(), 'desktop');
+        next(view.host).click();
         view.flush();
-        expect(drawn(view.host)).toEqual([5, 6, 7, 8]);
-        expect(document.activeElement).toBe(flip(view.host));
-        expect(pressActivationKey(flip(view.host)!, ' ')).toBe(true);
+        expect(drawn(view.host)).toEqual(['b0', 'b1', 'b2']);
+        view.media.set(UI_PHONE_LAYOUT_QUERY, true);
+        view.media.set(PORTRAIT_QUERY, true);
         view.flush();
-        expect(drawn(view.host)).toEqual([1, 2, 3, 4]);
-        expect(document.activeElement).toBe(flip(view.host));
+        expect(drawn(view.host)).toEqual(['q1', 'q2', 'q3', 'q4']);
+        next(view.host).click();
+        view.flush();
+        expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
     });
 
-    it('a phone on its side and a desktop draw no flip and all eight (the landscape bar folds them by its stylesheet)', () => {
+    it('a phone on its side and a desktop draw all eight slots on page 1', () => {
         for (const screen of ['phone-landscape', 'desktop'] as const) {
             const view = render([], slotsOf(), screen);
-            expect(drawn(view.host), screen).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-            expect(flip(view.host), screen).toBeNull();
+            expect(drawn(view.host), screen).toEqual(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']);
             view.fixture.destroy();
         }
     });

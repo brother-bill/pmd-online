@@ -119,8 +119,8 @@ export function applyIqStatSkills(stats: EntityStats): void {
     }
     // Absolute Mover: break through walls. Not the Ghost's `walls` (phasing):
     // `breaksWalls` lets the leader's own step onto a BREAKABLE wall turn it
-    // into ground, at `BALANCE.wallBreakBellyCost` belly (the turn engine's
-    // `breakWallUnder`). Unbreakable, impassable and border walls stay solid.
+    // into ground, at `BALANCE.wallBreakBellyCost` belly, none since #6317
+    // (the turn engine's `breakWallUnder`). Unbreakable, impassable and border walls stay solid.
     if (activeStats(stats, 'Absolute Mover') && stats.traversal) {
         stats.traversal = { ...stats.traversal, breaksWalls: true };
     }
@@ -129,6 +129,18 @@ export function applyIqStatSkills(stats: EntityStats): void {
     if (activeStats(stats, 'Time Tripper')) {
         stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + TIME_TRIPPER_SPEED_LEVELS);
     }
+}
+
+/**
+ * The travel-speed level a body stands at with every floor-scoped change
+ * wiped: normal speed, plus Time Tripper's permanent level. Every reset of
+ * the floor-scoped speed (the stairs, a Wonder Tile, a new spar game) goes
+ * back to THIS, not to a bare 1. The stairs went back to 1, so Time Tripper
+ * worked on the first floor of a run and nowhere after it (Discord #bugs,
+ * 2026-12-10).
+ */
+export function permanentTravelSpeed(stats: EntityStats): number {
+    return activeStats(stats, 'Time Tripper') ? Math.min(4, 1 + TIME_TRIPPER_SPEED_LEVELS) : 1;
 }
 
 /**
@@ -375,9 +387,9 @@ export function iqMoneyMultiplier(entity: DungeonEntity): number {
 
 // ── Resource / economy skills (leader-scoped) ──────────────────────────────
 
-/** Energy Saver [Leader] — the belly drain's scale: `BALANCE.energySaverBellyDrainScale` (x3/4), else 1. */
-export function iqBellyDrainScale(leader: DungeonEntity): number {
-    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainScale : 1;
+/** Energy Saver [Leader] — steps on the belly drain's table: `BALANCE.energySaverBellyDrainSteps` (one down), else 0. */
+export function iqBellyDrainSteps(leader: DungeonEntity): number {
+    return active(leader, 'Energy Saver') ? BALANCE.energySaverBellyDrainSteps : 0;
 }
 
 /** Survivalist [Leader] — +10% max belly (re-applied at every floor build,

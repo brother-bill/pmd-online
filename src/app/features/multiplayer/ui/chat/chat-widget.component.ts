@@ -31,6 +31,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -246,6 +247,7 @@ const LOG_STICK_EPSILON_PX = 24;
         HudDockItemDirective,
         HudIconComponent,
         LibGameDragHandleDirective,
+        CountBadgeComponent,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
@@ -554,7 +556,7 @@ const LOG_STICK_EPSILON_PX = 24;
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
                 @if (!chat.panelOpen() && chat.unread() > 0) {
-                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
+                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
                 <!-- Where the close button was (owner playtest 2026-11-14):
                      the chat's help, behind an info icon. The corner arrow
@@ -665,7 +667,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 (click)="openPanel()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
-                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
+                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
             </button>
             } @else {
@@ -1195,27 +1197,13 @@ const LOG_STICK_EPSILON_PX = 24;
                    replaced the lib's 10% white wash, styles.scss). */
                 @extend %hud-panel-chrome;
             }
+            /* Unread lines while the panel is shut: the game's one count
+               badge (app-count-badge), at the end of the footer and on the
+               icon's corner. Decorative, the count is in the control's name. */
             .chat-icon .unread {
                 position: absolute;
                 top: -0.5em;
                 right: -0.5em;
-            }
-
-            /* Unread lines while the panel is shut: a gold count at the end
-               of the footer. Decorative, the count is in the field's name. */
-            .unread {
-                display: inline-flex;
-                flex: none;
-                align-items: center;
-                justify-content: center;
-                min-width: 1.5em;
-                height: 1.5em;
-                border-radius: 0.75em;
-                background: var(--pmd-gold);
-                color: #1d1f3e;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.7em);
-                line-height: 1;
-                padding: 0 0.25em;
             }
 
             .quick-menu {

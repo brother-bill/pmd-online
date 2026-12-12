@@ -42,6 +42,51 @@ describe('settingOutMembers', () => {
         );
     });
 
+    // The face is the forme it is about to enter in (owner playtest
+    // 2026-12-10); the words still name the species.
+    it('draws one of your own in the forme it is kept in, and only when it can enter in it', () => {
+        const muse = { id: 'm', species: 'Meloetta', level: 30, partySlot: 0, moves: ['Relic Song'], forme: 'Pirouette' };
+        const forgot = { id: 'f', species: 'Meloetta', level: 30, partySlot: 1, moves: ['Psychic'], forme: 'Pirouette' };
+        const [kept, aria] = settingOutMembers(input({ party: [muse, forgot] as never[] }));
+        expect(kept.species).toBe('Meloetta');
+        expect(kept.face).toBe('Meloetta-Pirouette');
+        expect(aria.face).toBeUndefined();
+        // The portrait is the face, in its own coat (both rules at once).
+        expect(kept.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: false, arrivedAs: null });
+        expect(aria.portrait).toEqual({ species: 'Meloetta', shiny: false, arrivedAs: null });
+        expect(settingOutMembers(input()).every(m => m.face === undefined)).toBe(true);
+        const [you] = settingOutMembers(input({ party: [{ ...muse, shiny: true }] as never[], online: true }));
+        expect(you.face).toBe('Meloetta-Pirouette');
+        expect(you.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: true, arrivedAs: null });
+    });
+
+    it("gives each card its own face: a shiny leader's coat, an arrival's form, a peer's coat (owner 2026-12-10)", () => {
+        const party = [
+            { id: 'g', species: 'Groudon', level: 50, partySlot: 0, shiny: true },
+            { id: 'u', species: 'Unown', level: 20, partySlot: 1, arrivedAs: { id: 'unownb', name: 'Unown-B' } },
+        ] as never[];
+        const solo = settingOutMembers(input({ party }));
+        expect(solo.map(m => m.portrait)).toEqual([
+            { species: 'Groudon', shiny: true, arrivedAs: null },
+            { species: 'Unown', shiny: false, arrivedAs: { id: 'unownb', name: 'Unown-B' } },
+        ]);
+        const online = settingOutMembers(
+            input({
+                party,
+                online: true,
+                peers: [{ peerId: 'p1', name: 'Ash', species: 'Pikachu', level: 12, shiny: 1, location: 'hub' }],
+                invites: new Map([['w9', 'pending' as PartyInviteOutcome]]),
+                roster: [{ id: 'w9', alias: 'Brock' }],
+            }),
+        );
+        expect(online.map(m => m.portrait)).toEqual([
+            { species: 'Groudon', shiny: true, arrivedAs: null },
+            { species: 'Pikachu', shiny: true, arrivedAs: null },
+            // An invite has no face yet.
+            null,
+        ]);
+    });
+
     it('names a capped level in words, both numbers', () => {
         const [leader] = settingOutMembers(input({ levelCap: 5 }));
         expect(leader.levelText).toBe(enInstant('dungeon_select.info.member_level_capped', { level: 9, cap: 5 }));

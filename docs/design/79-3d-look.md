@@ -1,5 +1,7 @@
 # 79 — Why placed objects in 3D do not read as one space: a measured diagnosis
 
+<!-- doc-followups-baseline: 2 -->
+
 Written by automated job 6825 (2026-11-24) for the parent ticket #4819. The
 owner said on 2026-11-23 that placed objects in the 3D room and the camp
 "don't feel like they're in the same area/room". This doc **measures**. It

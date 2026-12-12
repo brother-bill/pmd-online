@@ -354,9 +354,9 @@ export function abilityDropsSecondaries(attacker: DungeonEntity): boolean {
     return !!mechanicOf(attacker, 'noSecondaries');
 }
 
-/** Gluttony — scale on the team's belly drain when the LEADER holds it (1 otherwise). */
-export function abilityBellyDrainScalar(leader: DungeonEntity): number {
-    return mechanicOf(leader, 'bellyDrainScalar')?.scalar ?? 1;
+/** Gluttony — steps on the team's belly drain table when the LEADER holds it (0 otherwise). */
+export function abilityBellyDrainSteps(leader: DungeonEntity): number {
+    return mechanicOf(leader, 'bellyDrainSteps')?.steps ?? 0;
 }
 
 /** Simple / Contrary — every stat-stage change on the holder is multiplied (1 otherwise; Contrary's is negative). */

@@ -297,6 +297,13 @@ export interface StoryCampaign {
      * it, and the story browser always lists it. Omitted means released.
      */
     released?: boolean;
+    /**
+     * The story line this campaign is an act of (`story-lines.ts`), and its
+     * act number there. Absent: no line (the square, an epilogue, an act not
+     * approved yet), so no story picker lists it. Two campaigns may not
+     * claim the same (line, act): `registerStoryCampaign` throws.
+     */
+    line?: { id: string; act: number };
     /** `story.campaign.<id>.name`. */
     nameKey: string;
     /** One line for a campaign list. */

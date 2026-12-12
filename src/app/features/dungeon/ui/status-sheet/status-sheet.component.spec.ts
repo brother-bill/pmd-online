@@ -115,7 +115,7 @@ describe('the status sheet', () => {
         const report = describeStatus(rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 0 }));
         const { fixture, el } = render({ ...report, iqSkills: [] });
         try {
-            expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain("Chansey's desk");
+            expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain('Spinda’s Café juice bar');
         } finally {
             fixture.destroy();
         }

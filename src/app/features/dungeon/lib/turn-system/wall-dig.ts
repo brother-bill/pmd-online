@@ -4,16 +4,16 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 
 /**
- * Breaking the rock in front of a Pokémon: Rock Smash's wall and the Tunnel
- * Wand's line. Both go through the engine's one break path
- * (`TurnEngineContext.breakWallAt`, ending in `onWallBroken`), so a party
- * floor shares every wall they open the way it shares Absolute Mover's, and
- * the buried item in each wall comes out onto the new ground.
+ * Breaking rock with a move or an item: Rock Smash's wall, the Tunnel
+ * Wand's line and an explosion's square. All go through the engine's one
+ * break path (`TurnEngineContext.breakWallAt`, ending in `onWallBroken`),
+ * so a party floor shares every wall they open the way it shares Absolute
+ * Mover's, and the buried item in each wall comes out onto the new ground.
  *
- * Neither costs Belly. Forge a Path's one Belly a wall
- * (`BALANCE.wallBreakBellyCost`) is the price of digging with your own body
- * as you walk; Rock Smash is paid for in PP, and the wand is a rare item that
- * is spent on use.
+ * None costs Belly, and since #6317 neither does Absolute Mover's dig
+ * (`BALANCE.wallBreakBellyCost` is 0): Explorers of Sky charges nothing to
+ * break a wall by any means. Rock Smash and the explosions are paid for in
+ * PP, and the wand is a rare item that is spent on use.
  */
 
 /** Longer than any floor is wide (`DungeonConfig`'s 56 columns). */
@@ -55,6 +55,28 @@ export function smashFacedWall(
     const at = facedTile(attacker, attacker.position, context);
     if (!at || !context.breakWallAt?.(at, attacker)) return null;
     return at;
+}
+
+/**
+ * An explosion's blast (doc 83 §3.16, EoS's `TryExplosion`): every
+ * breakable wall in the square of `radius` around its user breaks, nearest
+ * ring first. No corner rule: the blast is a square, not a swing. Each
+ * break is the engine's one path (`breakWallAt`), which refuses open
+ * ground and the unbreakable, impassable and border walls, so a boss
+ * arena's rock stays whole. Returns the walls it broke.
+ */
+export function blastWalls(user: DungeonEntity, radius: number, context: TurnEngineContext): GridPosition[] {
+    const broken: GridPosition[] = [];
+    for (let ring = 1; ring <= radius; ring++) {
+        for (let dy = -ring; dy <= ring; dy++) {
+            for (let dx = -ring; dx <= ring; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+                const at = { x: user.position.x + dx, y: user.position.y + dy };
+                if (context.breakWallAt?.(at, user)) broken.push(at);
+            }
+        }
+    }
+    return broken;
 }
 
 /**

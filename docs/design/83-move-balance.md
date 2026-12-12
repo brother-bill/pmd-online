@@ -1,5 +1,7 @@
 # 83. Move balance: one path per move category, and rules for the moves EoS never had
 
+<!-- doc-followups-baseline: 2 -->
+
 **Design, docs only** (automated job 7883, 2026-12-03, parent #5461). Nothing
 in this document is an owner decision. The planning run's choices are marked
 **Behavior (decided)**. Choices only the owner can make are in §6, each with
@@ -839,10 +841,23 @@ it is §6(g).
     nobody is hurt, the user included. Before this, Damp only spared the
     user and the hits still landed.
   - The blast also breaks the breakable walls and destroys the ground
-    items in its square. This game does not do that yet: a wall broken by
-    a move needs the floor host's `breakWall` intent and the scene's retile
-    for every body in range, which is its own ticket. The two move
-    descriptions no longer promise it.
+    items in its square. **As built (2026-12-10, owner-approved Discord
+    sync, epic #84):** both now happen, through the paths a party floor
+    already shares: each wall through `breakWallAt` (Rock Smash's, the
+    `breakWall` intent), the items through the consumed-item claim
+    (`FLOOR_ITEMS_CONSUMED`, cause `blast`). Items go first, so an item
+    buried in a broken wall is dug out onto the new ground, as every
+    teammate's copy of the break has it. Two kinds of item are spared, by
+    this game's rule: a Kecleon shop's priced stock and a find-item
+    mission's item (`TurnEngine.destroyFloorItemsAround`).
+  - **AI and drawing (2026-12-10).** The blast is drawn once on its user
+    (`vfxAnchor: 'user'`), with nobody in range too, never on each body it
+    catches: a playtest read the old per-target bursts as a move aimed at
+    its target. No AI casts an explosion that Damp or rain would stop
+    (`explosionFizzles`, `explosion-blast.ts`), which had left a wild
+    Pokémon trying one into the rain turn after turn, and a wild one casts
+    it only when its target stands in the square. `explosion-blast.spec.ts`
+    pins all of it.
   - Memento sets its user's HP to 1 and warps it once the move is done,
     when it reached a target. Healing Wish and Lunar Dance leave the user
     at 1 HP after the move whatever it reached (the user is in its own
@@ -963,8 +978,10 @@ always wins, so no EoS move changes. Every number below lives in
 The dungeon has no in-turn order to move up, so priority becomes reach.
 Every damaging move with `priority > 0` and no canon range is `front-2`,
 the dash (the user closes one empty tile and strikes). This applies to
-physical and special moves alike, and does not cut corners, as the EoS
-dash group in `pmd-canon-ranges.ts` does not. Default: **+1 and +2 both
+physical and special moves alike, and its row does not cut corners, as
+the EoS dash group's in `pmd-canon-ranges.ts` does not. Used, a dash still
+passes a wall corner (every 2-tile move does in EoS, doc 07 §3.5); the row
+only keeps the AI from aiming it past one. Default: **+1 and +2 both
 map to `front-2`** (§6(d)), and +3 or more maps the same way. A mainline
 "first turn only" condition (First Impression) becomes "the user's first
 use on this floor". A negative priority means nothing and is dropped.

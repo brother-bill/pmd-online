@@ -1,5 +1,7 @@
 # 50 — Zosma: a public world server for the hub
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
 owner's vision the same day. **Plan only. No code has changed.** The children
 are the tickets filed under #1103; §16 lists them. Two things could not
@@ -207,6 +209,15 @@ and has no ticket.
 - **`GET /worlds`** (CORS: pmd-online origins) returns
   `[{ id, name, population, capacity, open }]`. It is public and needs no
   ticket, so the UI can show "Zosma 23/50" before sign-in.
+- **`open` is false for a full world too.** The relay sets it to whether a
+  `hello` naming the world would be let in right now
+  (`WorldRegistry.directoryWith`), and a full world fails that, so the
+  client tells the two apart itself: full is `population >= capacity`,
+  closed is `open: false` with room (`worldFull` / `worldClosed` in
+  `zosma-row-view.ts`). Play Together lists every world the directory
+  lists, full and closed ones disabled with their state in words, and
+  marks the one `auto` would pick as Recommended, so each world has one
+  Join (owner 2026-12-09: a full Zosma used to vanish from the list).
 - **`hello.world = 'auto'`** puts the player in the fullest world that still
   has room. Naming a world asks for that one, and gets `refuse{full}` if it
   is full.

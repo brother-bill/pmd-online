@@ -18,8 +18,8 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
  * How many Gummis to feed in one go (owner, 2026-12-06: "having to eat
  * hundreds of gummies… just takes too long"): ngx-ui's stepper, editable
  * so a count in the hundreds is typed rather than stepped to, and an All
- * button that sets it to `max`. The town's item use and Chansey's Feed
- * both show it; the feed itself, and the one summary line after it, are
+ * button that sets it to `max`. The town's item use and Spinda's Café
+ * juice bar show it; the feed itself, and the one summary line after it, are
  * `GummiFeedService`'s.
  *
  * Keys are the stepper's: Up/Down by one, PageUp/PageDown by

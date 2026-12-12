@@ -13,6 +13,7 @@ import type {
     TradeSummaryStatus,
     TradeSummaryStep,
 } from '../../../../../shared/components/trade-summary/trade-summary.component';
+import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import { pickLabel } from './trade-post-labels';
 import type { PostLabelContext, VaultPick } from './trade-post-labels';
 
@@ -172,6 +173,7 @@ export class TradePostStore {
                 pokemonId: mon.id,
                 species: mon.species,
                 level: mon.mirror?.level ?? null,
+                portrait: portraitOf(mon),
             }),
         ),
     ]);

@@ -1,5 +1,7 @@
 # 10 — Multiplayer (Trystero + RxDB)
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
 2026-07 reconciliations were added by automated jobs against shipped code._
 
@@ -147,10 +149,18 @@ Decision rules (apply in order):
    enemies keep wandering. Combat mode is DERIVED, never stored — it ends
    on every screen the instant the last in-range enemy dies (the "party
    stuck in turn-based after clearing the room" bug was the old
-   everyone-always-gates rule). Known mismatch to revisit: danger radius
-   is 5 but max move range is 10, so an enemy sniping from 6–10 tiles hits
-   a player who isn't yet gated (they can also retreat freely, so it
-   self-balances).
+   everyone-always-gates rule). The danger radius is 5 but a move reaches
+   up to 10, so an enemy SNIPING from 6–10 tiles engages its target too
+   (2026-12-10, Discord #bugs, epic #84): `FloorSimState.rangedThreats`
+   records, from the ordered `enemyActed`, the players an enemy attacked
+   from beyond the radius and the round it did, and `peersInDanger`
+   counts them for that round and the next (`RANGED_THREAT_ROUNDS`; the
+   enemy's next shot comes in the phase that opens the next round, so a
+   shorter hold let a teammate close that round first). Before it, the
+   sniped player never gated a round, each teammate's action closed one
+   alone, and the sniper fired once per player action instead of once per
+   round. The entry lapses once the enemy stops firing, and goes with the
+   enemy when it falls (`ranged-threat-round.spec.ts`).
 5. **Bucket-1 state still needs to be REGISTERED in shared state** (e.g.
    seeded enemies in `state.enemies`) so hash checks and snapshot resync
    can repair a client that diverged anyway. Register WHAT it is, not only

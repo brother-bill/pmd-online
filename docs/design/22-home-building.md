@@ -1,5 +1,7 @@
 # 22 — Home Building: the west road, the plot, and the house
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. The document doc 21 §5 reserved. Binds to

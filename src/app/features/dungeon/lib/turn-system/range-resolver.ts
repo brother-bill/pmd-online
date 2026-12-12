@@ -1,6 +1,6 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
-import { getPMDMove, hiddenPlaceOf, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -19,6 +19,61 @@ const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
     'front-10',
     'front-endlessly',
 ]);
+
+/**
+ * The ranges Explorers of Sky flies as a projectile: a straight line that
+ * stops at the first wall or body. Its flight (`FUN_023230fc`'s pre-walk,
+ * pmd-eos-battle-visuals `Systems/projectile_motion.md`) steps tile by tile
+ * along the facing and never looks at the two tiles beside a diagonal step,
+ * and the AI's `IsTargetInRange` does not either, so a line is never
+ * stopped by a wall corner, whatever its row says.
+ */
+const LINE_RANGES = new Set<PMDMoveRange>(['front-10', 'front-10-piercing', 'front-endlessly']);
+
+/**
+ * Who is asking what a move reaches.
+ *
+ * - `strike`: the move itself, as it lands. This is what every hit, every
+ *   preview of the player's own move and every replay reads.
+ * - `ai`: an AI choosing where to aim it. Explorers of Sky's AI picks a
+ *   direction with its own rules (pret/pmd-sky `src/dungeon_ai_attack.c`,
+ *   `AiConsiderMove`), and they differ from the strike in one place: a
+ *   plain 2-tile move (EoS `RANGE_FRONT_2`, "also cuts corners but the AI
+ *   doesn't account for that", pmdsky-debug `enums.h`) is only aimed where
+ *   `CanAttackInDirection` allows, which keeps the corner rule. So the AI
+ *   never throws a Quick Attack round a wall corner, though the same Quick
+ *   Attack used there by the player connects.
+ */
+export type ReachView = 'strike' | 'ai';
+
+/**
+ * Does `move` pass a wall corner on its first diagonal step (doc 07 §3.5)?
+ *
+ * Explorers of Sky, by range (pmdsky-debug `enum move_range`, pret/pmd-sky
+ * overlay 29):
+ *
+ * - **Front, no corners** (Tackle, the regular attack): no. Its tile comes
+ *   from `GetMonsterInFront`, which asks `CanAttackInDirection`, the same
+ *   corner test a step takes.
+ * - **Front, cuts corners** (Ember): yes.
+ * - **2 tiles** (Quick Attack and the other dashes): yes, as a strike. Its
+ *   first tile is `ov29_022F8830` and its second `ov29_022F88C0`, and both
+ *   refuse only a tile the user could not stand on (`ov29_022FFB90`: the
+ *   map edge, a wall), never a corner, and the second is reached only
+ *   past a first that is not a wall. The AI is another matter
+ *   (`ReachView`): unless the row cuts corners (EoS's `RANGE_FRONT_2_WITH_
+ *   CORNER_CUTTING`, our `cutsCorners: true` on a 2-tile row), it aims only
+ *   where the corner rule allows.
+ * - **Lines** (`LINE_RANGES`): yes, always.
+ */
+export function passesWallCorner(
+    move: { readonly range: PMDMoveRange; readonly cutsCorners?: boolean },
+    view: ReachView = 'strike',
+): boolean {
+    if (move.cutsCorners) return true;
+    if (LINE_RANGES.has(move.range)) return true;
+    return move.range === 'front-2' && view === 'strike';
+}
 
 /**
  * Where `pos` sits on the square ring of radius `r` around the origin,
@@ -101,23 +156,23 @@ export class RangeResolver {
     ): GridPosition[] {
         switch (range) {
             case 'front-1':
-                return this.getFrontTiles(origin, direction, 1, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-1'], false, isWalkable, cutsCorners);
             case 'front-1-wide':
-                return this.getFrontWideTiles(origin, direction, 1, isWalkable, cutsCorners);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-1-wide'], isWalkable, cutsCorners);
             case 'front-2':
-                return this.getFrontTiles(origin, direction, 2, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-2'], false, isWalkable, cutsCorners);
             case 'front-area':
-                return this.getFrontWideTiles(origin, direction, 2, isWalkable, cutsCorners);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-area'], isWalkable, cutsCorners);
             case 'front-10':
-                return this.getFrontTiles(origin, direction, 10, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10'], false, isWalkable, cutsCorners);
             case 'front-10-piercing':
-                return this.getFrontTiles(origin, direction, 10, true, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10-piercing'], true, isWalkable, cutsCorners);
             case 'front-endlessly':
                 return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners);
             case 'around-1':
-                return this.getAroundTiles(origin, 1, isWalkable);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], isWalkable);
             case 'around-2':
-                return this.getAroundTiles(origin, 2, isWalkable);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-2'], isWalkable);
             case 'room':
                 return this.getRoomTiles(origin, isWalkable, getRoomIndex);
             case 'floor':
@@ -130,7 +185,8 @@ export class RangeResolver {
     }
 
     /**
-     * Find all entities that a move can target from the attacker's position.
+     * Find all entities that a move can target from the attacker's position:
+     * what the move hits when it is used (`ReachView` `strike`).
      */
     static findTargetsInRange(
         attacker: DungeonEntity,
@@ -143,7 +199,33 @@ export class RangeResolver {
          */
         confused = false,
     ): DungeonEntity[] {
-        let move;
+        return this.resolveTargets(attacker, moveName, context, confused, 'strike');
+    }
+
+    /**
+     * What an AI deciding where to aim `moveName` counts it as reaching
+     * (`ReachView` `ai`): the strike's reach, except that a 2-tile move that
+     * does not cut corners keeps the corner rule, as Explorers of Sky's AI
+     * does. Every AI question ("does it reach the foe", "would it catch my
+     * own side") asks this, so the AI never picks a direction its own rules
+     * would not.
+     */
+    static findAiTargetsInRange(
+        attacker: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+    ): DungeonEntity[] {
+        return this.resolveTargets(attacker, moveName, context, false, 'ai');
+    }
+
+    private static resolveTargets(
+        attacker: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        confused: boolean,
+        view: ReachView,
+    ): DungeonEntity[] {
+        let move: { range: PMDMoveRange; target: PMDMoveTarget; cutsCorners: boolean };
         try {
             move = getPMDMove(moveName);
         } catch {
@@ -160,12 +242,13 @@ export class RangeResolver {
         // CanAttackInDirection). Every range reads it, so a line, a burst
         // and a room flood all travel the same tiles the attacker could.
         const reach = reachFor(attacker, context);
+        const cutsCorners = passesWallCorner(move, view);
         const tiles = this.getTargetTiles(
             attacker.position,
             attacker.direction,
             move.range,
             reach,
-            move.cutsCorners ?? false,
+            cutsCorners,
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
 
@@ -179,7 +262,7 @@ export class RangeResolver {
             move.range,
             reach,
             pos => context.isWalkable(pos),
-            move.cutsCorners ?? false,
+            cutsCorners,
             tiles,
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
@@ -227,12 +310,17 @@ export class RangeResolver {
                 }
             }
         }
+        // A move that heals a teammate (Pollen Puff, `allyHeal`,
+        // move-rules/ally-heal.ts) stops at the first Pokémon on either
+        // side: a foe is hit, a teammate is healed.
+        const eitherSide = getMoveMechanics(moveName).allyHeal !== null;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (
                 entity &&
                 entity.id !== attacker.id &&
-                this.matchesTarget(attacker, entity, move.target, confused) &&
+                (this.matchesTarget(attacker, entity, move.target, confused) ||
+                    (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
                 reach(entity.position) &&
                 !hiddenFromMove(entity, moveName)
             ) {
@@ -279,8 +367,9 @@ export class RangeResolver {
         const offset = DIRECTION_OFFSETS[direction];
         if (!offset) return [];
 
-        // PMD corner-cutting rule: diagonal attacks can't pass through wall corners
-        // unless the move explicitly cuts corners (e.g. Cut, Quick Attack)
+        // The corner rule: a diagonal attack that does not cut corners is
+        // stopped by a wall on either tile beside its first step (the
+        // caller decides which do, `passesWallCorner`).
         if (!cutsCorners && offset.x !== 0 && offset.y !== 0) {
             const c1 = { x: origin.x + offset.x, y: origin.y };
             const c2 = { x: origin.x, y: origin.y + offset.y };
@@ -410,13 +499,13 @@ export class RangeResolver {
         const sealed = (pos: GridPosition) => !isOpen(pos) && !reach(pos);
         switch (range) {
             case 'around-1':
-                return this.getAroundTiles(origin, 1, sealed);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], sealed);
             case 'around-2':
-                return this.getAroundTiles(origin, 2, sealed);
+                return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-2'], sealed);
             case 'front-1-wide':
-                return this.getFrontWideTiles(origin, direction, 1, sealed, cutsCorners, reach);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-1-wide'], sealed, cutsCorners, reach);
             case 'front-area':
-                return this.getFrontWideTiles(origin, direction, 2, sealed, cutsCorners, reach);
+                return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-area'], sealed, cutsCorners, reach);
             case 'room':
                 return this.getRoomWallTiles(origin, sealed, areaTiles, getRoomIndex);
             default:

@@ -1,6 +1,6 @@
 import {
     abilityBlocksStatus,
-    abilityBellyDrainScalar,
+    abilityBellyDrainSteps,
     abilityDropsSecondaries,
     resolveDefenderOnHit,
     abilityAbsorbs,
@@ -467,9 +467,9 @@ describe('ability-engine: floor weather-setters (Batch C)', () => {
 });
 
 describe('ability-engine: the coverage audit’s first pass', () => {
-    it('Gluttony doubles the leader’s belly drain; anyone else drains at ×1', () => {
-        expect(abilityBellyDrainScalar(ent('a', 'Gluttony'))).toBe(BALANCE.abilities.gluttonyBellyDrainScalar);
-        expect(abilityBellyDrainScalar(ent('a', 'Pickup'))).toBe(1);
+    it('Gluttony is one step up the leader’s belly drain; anyone else moves it none', () => {
+        expect(abilityBellyDrainSteps(ent('a', 'Gluttony'))).toBe(BALANCE.abilities.gluttonyBellyDrainSteps);
+        expect(abilityBellyDrainSteps(ent('a', 'Pickup'))).toBe(0);
     });
 
     it('Sheer Force drops secondaries without touching Serene Grace’s scalar', () => {

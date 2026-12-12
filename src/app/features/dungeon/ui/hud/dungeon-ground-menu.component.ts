@@ -105,6 +105,14 @@ import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
 import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import {
+    defaultPpOfferIndex,
+    emptiestMemberIndex,
+    emptiestMoveIndex,
+    offerRestoresAll,
+    ppRestoreOffers,
+} from '../../lib/pp-restore/pp-restore';
+import type { PpRestoreOffer } from '../../lib/pp-restore/pp-restore';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import type { MoveReorderRow, MoveReorderStep } from '../move-reorder/move-reorder-list.component';
 
@@ -146,6 +154,15 @@ type MenuState =
      * slot, so there is nothing to choose.
      */
     | 'restore-move'
+    /**
+     * "Restore ‹move›'s PP" (#6373 part 1, owner 2026-12-12): the same
+     * question asked from the MOVE's side. One row per PP item in the bag
+     * (`ppRestoreOffers`: single-move items cheapest first, Max Elixir last),
+     * opened by choosing a dry move on the Moves page, or from the HUD
+     * through `offerMoveRestore`. A row spends its item on that move only
+     * when it is pressed.
+     */
+    | 'restore-pp'
     /** Party roster: the leader (what they hold), then one row per ally (its standing order). */
     | 'party'
     /** One member: Tactics / Moves / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
@@ -241,6 +258,11 @@ const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Quick: 'dungeon.hud.menu.quick',
 };
 
+/** A dry move: no PP, and nothing else (a seal, a status) refusing it. */
+function isDryMove(slot: MoveSlotSnapshot): boolean {
+    return slot.currentPp <= 0 && !slot.sealed && !slot.lockedBy;
+}
+
 /** A list page's row, in one call. */
 function groundRow(
     label: string,
@@ -324,6 +346,14 @@ function groundRow(
                                 <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
                                 @if (item.sticky) {
                                 <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
+                                }
+                                <!-- In a quick slot (owner playtest 2026-12-10):
+                                     the slot's number in words on a chip, never
+                                     color alone, and in the row's name too. The
+                                     same list is where an empty slot's item is
+                                     chosen, so the mark shows there as well. -->
+                                @if (quickSlotOf(item.itemKey); as slot) {
+                                <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
                             </span>
                             <span class="item-count">x{{ item.count }}</span>
@@ -554,6 +584,18 @@ function groundRow(
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
             }
+
+            /* The quick slot an item is in: a framed chip in the slot
+               cell's gold, matching the corner number on the bar's cells */
+            .quick-mark {
+                margin-left: 6px;
+                padding: 0 4px;
+                border: 1px solid var(--pmd-gold);
+                border-radius: 4px;
+                color: var(--pmd-gold);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
         `,
     ],
 })
@@ -744,7 +786,7 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name);
+            return describeMove(slot.name, (key, params) => this.t(key, params));
         }
         if (state === 'link-moves') {
             const row = this.linkRows()[idx];
@@ -768,11 +810,15 @@ export class DungeonGroundMenuComponent {
             // What the move DOES, exactly as the Moves page describes it —
             // which is how a player decides the PP is worth spending here.
             const row = this.restoreRows()[idx];
-            return row ? describeMove(row.name) : '';
+            return row ? describeMove(row.name, (key, params) => this.t(key, params)) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
             return item ? describeItem(item.itemKey) : '';
+        }
+        if (state === 'restore-pp') {
+            const offer = this.ppOffers()[idx];
+            return offer ? describeItem(offer.itemKey) : '';
         }
         if (state === 'use-target' && this.pendingItemRevives()) {
             // The body list says "no range requirement" out loud, because the
@@ -975,18 +1021,54 @@ export class DungeonGroundMenuComponent {
      * page renders: one list of moves in one order, whether you are picking
      * one to cast or one to top up.
      */
-    protected readonly restoreRows = computed<MoveRestoreRow[]>(() => {
+    private readonly restoreTargetSlots = computed(() => {
         const id = this.restoreTargetId();
         const leader = this.store.playerEntity();
         const entity = id
             ? [leader, ...this.store.allyEntities()].find(member => member?.id === id)
             : leader;
-        return moveRestoreRows(entity?.moveSlots ?? []);
+        return entity?.moveSlots ?? [];
     });
+
+    protected readonly restoreRows = computed<MoveRestoreRow[]>(() => moveRestoreRows(this.restoreTargetSlots()));
 
     /** "Ember, 10/35 PP" — the two columns as one string for a reader. */
     protected restoreAriaLabel(row: MoveRestoreRow): string {
         return `${row.name}, ${this.targetFact(row)}`;
+    }
+
+    // ─── Restore ‹move›'s PP : from the move's side (#6373 part 1) ───
+
+    /** The leader's move the restore page is about ('' when it is shut). */
+    private readonly restorePpMove = signal('');
+
+    /** That move's slot, live off the entity sync. */
+    private readonly restorePpSlot = computed(() =>
+        this.moveSlots().find(slot => slot.name === this.restorePpMove()),
+    );
+
+    /** The page's rows: the bag's PP items that can help the move (`ppRestoreOffers`). */
+    protected readonly ppOffers = computed((): PpRestoreOffer[] => {
+        const slot = this.restorePpSlot();
+        return slot ? ppRestoreOffers(this.store.inventory(), slot) : [];
+    });
+
+    /** "x3, +10 PP", "x1, every move", or "x2, stuck" for a pile glued to the bag. */
+    private ppOfferFact(offer: PpRestoreOffer): string {
+        const params = { count: offer.count, amount: offer.amount };
+        if (offer.refusal) return this.t('story.bag.restore-pp.stuck', params);
+        return this.t(offerRestoresAll(offer) ? 'story.bag.restore-pp.all' : 'story.bag.restore-pp.one', params);
+    }
+
+    /** The fact in words for a reader: "Leppa Berry, 3 in the bag, restores 10 PP". */
+    private ppOfferAria(offer: PpRestoreOffer): string {
+        const params = { count: offer.count, amount: offer.amount };
+        const key = offer.refusal
+            ? 'story.bag.restore-pp.stuck_aria'
+            : offerRestoresAll(offer)
+              ? 'story.bag.restore-pp.all_aria'
+              : 'story.bag.restore-pp.one_aria';
+        return `${this.getItemName(offer.itemKey)}, ${this.t(key, params)}`;
     }
 
     // ─── The list pages: one row model, one lib-game-menu ───
@@ -1079,6 +1161,16 @@ export class DungeonGroundMenuComponent {
                         ariaLabel: this.restoreAriaLabel(row),
                     }),
                 );
+            // A stuck pile is refused rather than removed (doc 29 §3.2): it
+            // answers its press with the bag's own sticky line.
+            case 'restore-pp':
+                return this.ppOffers().map(offer =>
+                    groundRow(this.getItemName(offer.itemKey), () => this.restorePpWith(offer.itemKey), {
+                        fact: this.ppOfferFact(offer),
+                        refused: offer.refusal !== null,
+                        ariaLabel: this.ppOfferAria(offer),
+                    }),
+                );
             case 'give-target':
                 return this.giveTargets().map(member =>
                     groundRow(member.name, () => this.giveToTarget(member.id), {
@@ -1144,9 +1236,15 @@ export class DungeonGroundMenuComponent {
 
     /** The leader's moves, then the row that opens Link Moves. */
     private readonly moveRows = computed((): GroundOption[] => {
+        // A dry move is not disabled (#6373): choosing it opens "Restore
+        // ‹move›'s PP" on top of this page. A sealed or locked move stays
+        // refused, since PP would not make it usable.
         const rows = this.moveSlots().map((slot, i) =>
-            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => this.selectMove(slot.name), {
-                disabled: slot.currentPp <= 0 || slot.sealed || !!slot.lockedBy,
+            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => {
+                if (isDryMove(slot)) this.openRestorePp(slot.name, 'push');
+                else this.selectMove(slot.name);
+            }, {
+                disabled: slot.sealed || !!slot.lockedBy,
                 ariaLabel: this.moveAriaLabel(i),
                 mark: this.linkGlyph(i) || undefined,
                 // Room-wide moves hit teammates too (canon) — flagged in the
@@ -1189,6 +1287,7 @@ export class DungeonGroundMenuComponent {
             case 'quick-slot': return this.t('dungeon.hud.menu.quick_title', { item: this.getItemName(this.pendingItemKey()) });
             case 'use-target': return this.useTargetTitle();
             case 'restore-move': return this.t('story.bag.restore.title');
+            case 'restore-pp': return this.t('story.bag.restore-pp.title', { move: this.restorePpMove() });
             case 'give-target': return this.t('dungeon.hud.menu.give_to');
             default: return '';
         }
@@ -1654,6 +1753,93 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * "Restore ‹move›'s PP" for one of the leader's moves, from the HUD
+     * (#6373 part 1): the page that lists the bag's PP items for that move,
+     * the cursor on the first single-move item (`defaultPpOfferIndex`).
+     *
+     * Like a quick slot's list it opens with nothing under it: Back
+     * (Escape, Backspace, B, the backdrop) closes the menu to the floor and
+     * runs `returnFocus`, which the caller passes when its control held
+     * focus (WCAG 2.4.3). Like the menu it opens only on the player's turn,
+     * and never over a dialog or the move wheel. A bag with no PP item for
+     * the move opens nothing: it says so through the HUD announcer and the
+     * log (`openRestorePp`), and no turn is spent.
+     */
+    offerMoveRestore(moveName: string, { returnFocus }: { returnFocus?: () => void } = {}): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (!this.moveSlots().some(slot => slot.name === moveName)) return;
+        if (this.menuState() === 'closed' && !this.store.isPlayerTurn()) return;
+        if (!this.canOfferRestore(moveName)) return;
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return;
+        }
+        this.returnStack.length = 0;
+        this.choosingSlot.set(null);
+        this.holdPadConfirmThisPress();
+        this.openRestorePp(moveName, 'first');
+        this.quickReturn = returnFocus ?? null;
+    }
+
+    /**
+     * Is there anything to put on the restore page for this move? When not,
+     * say why (no page opens, no turn is spent): a full move in the target
+     * picker's own words, an empty bag in "No item in your bag restores PP."
+     */
+    private canOfferRestore(moveName: string): boolean {
+        const slot = this.moveSlots().find(candidate => candidate.name === moveName);
+        if (!slot) return false;
+        if (ppRestoreOffers(this.store.inventory(), slot).length > 0) return true;
+        const line =
+            slot.currentPp >= slot.maxPp
+                ? logLine('story.bag.target.refused', { name: moveName, reason: logLine('story.bag.target.pp-full') })
+                : logLine('story.bag.restore-pp.none');
+        this.announcer.announce(this.translate(line));
+        this.store.addMessage(line);
+        this.playSound('menuCancel');
+        return false;
+    }
+
+    /**
+     * Open the restore page for `moveName`: pushed over the Moves page
+     * (Back returns to it), or as the first page (Back closes to the floor).
+     */
+    private openRestorePp(moveName: string, how: 'push' | 'first'): void {
+        if (!this.canOfferRestore(moveName)) return;
+        this.restorePpMove.set(moveName);
+        if (how === 'push') {
+            this.pushMenu('restore-pp');
+        } else {
+            this.menuState.set('restore-pp');
+            this.playSound('menuConfirm');
+        }
+        this.selectedIndex.set(defaultPpOfferIndex(this.ppOffers()));
+    }
+
+    /**
+     * A restore row was pressed: the item is used on the move. A single-move
+     * item carries the move (`targetMove`); one that refills every move goes
+     * without it, as the bag's Use sends it. A stuck pile is refused in the
+     * log with the bag's reason and costs no turn, the `restoreMove` idiom.
+     * The engine re-checks the bag and the slot when the action lands.
+     */
+    protected restorePpWith(itemKey: string): void {
+        const offer = this.ppOffers().find(candidate => candidate.itemKey === itemKey);
+        if (!offer) return;
+        if (offer.refusal) {
+            this.store.addMessage(offer.refusal);
+            this.playSound('menuCancel');
+            return;
+        }
+        this.actionService.submitAction({
+            type: 'useItem',
+            itemKey,
+            ...(offerRestoresAll(offer) ? {} : { targetMove: this.restorePpMove() }),
+        });
+        this.closeMenu();
+    }
+
+    /**
      * Where focus goes when the player backs out of a page a quick slot
      * opened (`activateQuickSlot`, `chooseForQuickSlot`), or chooses a slot's
      * item; null once anything else closes the menu.
@@ -2074,6 +2260,7 @@ export class DungeonGroundMenuComponent {
             `${slot.name}${this.moveSlotMark(slot)}`,
             this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
         ];
+        if (isDryMove(slot)) parts.push(this.t('dungeon.hud.move.restore_aria'));
         if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
@@ -2834,6 +3021,12 @@ export class DungeonGroundMenuComponent {
     private openUseTargets(tmMove: string | null): void {
         this.tmLearnable.set({});
         this.pushMenu('use-target');
+        // A PP item opens on whoever needs it most (#6373 option B); every
+        // other item keeps the leader on row 0. The rows are the members, in
+        // order (`partyTargetRows`), so the index is the row's.
+        if (getItemDef(this.pendingItemKey())?.effect.kind === 'restore-pp') {
+            this.selectedIndex.set(emptiestMemberIndex(this.targetMembers()));
+        }
         this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
     }
 
@@ -2903,6 +3096,9 @@ export class DungeonGroundMenuComponent {
         this.restoreTargetId.set(targetId);
         if (this.restoreRows().length === 0) return false;
         this.pushMenu('restore-move');
+        // On the emptiest move, not row 0 (#6373 option B): the slot the
+        // drink most likely wants, still one press from being spent.
+        this.selectedIndex.set(emptiestMoveIndex(this.restoreTargetSlots()));
         return true;
     }
 
@@ -3013,10 +3209,21 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
-    /** Screen-reader label: the name, the count, and whether it's stuck. */
+    /**
+     * Screen-reader label: the name, the count, whether it's stuck, and the
+     * quick slot it is in ("Oran Berry, 3, in quick slot 2").
+     */
     protected itemAriaLabel(item: InventoryItem): string {
         const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
-        return item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const slot = this.quickSlotOf(item.itemKey);
+        return slot === null ? stuck : `${stuck}, ${this.t('dungeon.hud.menu.quick_mark_aria', { slot })}`;
+    }
+
+    /** Which quick slot (1-based) holds `itemKey`, or null (an item holds one slot at most). */
+    protected quickSlotOf(itemKey: string): number | null {
+        const at = this.quickSlots.slots().indexOf(itemKey);
+        return at === -1 ? null : at + 1;
     }
 
     /** One word for the sticky state, shown beside the 🔒 marker. */

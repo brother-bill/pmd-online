@@ -18,7 +18,7 @@ import { TownRecordsService } from '../../../../../core/services/town-ledger/tow
 import { DAILY_DIG, DAILY_DIG_UI } from '../../../../../shared/config/daily-dig.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import {
     WhackMachine,
     digSchedule,
@@ -729,7 +729,7 @@ export class DailyDigComponent {
         await Promise.all(
             (Object.keys(species) as MoleKind[]).map(async kind => {
                 // No portrait: the glyph stays.
-                const url = await loadSpeciesPortraitUrl(this.portraits, species[kind]);
+                const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(species[kind]));
                 if (!url || this.destroyRef.destroyed) return;
                 this.portraitUrls.update(map => new Map(map).set(kind, url));
             }),

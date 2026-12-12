@@ -214,8 +214,12 @@
             "count": 1,
             "reason": "internal 1: entity id"
         },
+        "src/app/features/dungeon/lib/turn-system/faint-song.ts": {
+            "count": 1,
+            "reason": "internal 1: move name passed to the move lookup"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 40,
+            "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
@@ -531,15 +535,23 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 6,
+            "count": 7,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/region-names.ts": {
+            "count": 10,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/regional-springs.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 34,
+            "count": 29,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
@@ -563,7 +575,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
-            "count": 1,
+            "count": 2,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
@@ -571,11 +583,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 144,
+            "count": 145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1338,
+            "count": 1376,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -686,6 +698,10 @@
             "count": 3,
             "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
         },
+        "src/app/shared/lib/pokemon-data/legendary.ts": {
+            "count": 1,
+            "reason": "internal: the @pkmn/dex tag names a species is matched against, never rendered"
+        },
         "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
             "count": 3,
             "reason": "internal 3: move-name keys of the charge-skipping weather table, never rendered"
@@ -735,7 +751,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 8,
+            "count": 9,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {

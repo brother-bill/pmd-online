@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
-import { LuminousSpringDialogComponent } from './luminous-spring-dialog.component';
+import { LuminousSpringDialogComponent, type LuminousSpringDialogData } from './luminous-spring-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import type { PmdProfile, PmdRosterEntry } from '../../../../../core/services/database/database.service';
@@ -153,6 +153,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         members: PmdRosterEntry[],
         bag: { itemId: string; qty: number }[] = [],
         storage: { itemId: string; qty: number; lockedQty: number }[] = [],
+        data: LuminousSpringDialogData | null = null,
     ): Promise<HTMLElement> {
         const collections = {
             pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
@@ -181,6 +182,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 { provide: DialogService, useValue: { open: vi.fn() } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: EvolutionSceneService, useValue: { playRoster: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: data },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(LuminousSpringDialogComponent);
@@ -289,5 +291,67 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         const lines = [...el.querySelectorAll('.need-line')].map(text);
         expect(lines).toContain('→ Espeon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
         expect(lines).toContain('→ Umbreon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
+    });
+
+    // Discord 2026-12-10 (epic #84): a regional form at its own region's Spring.
+    describe('regional Springs', () => {
+        const pikachu = () => member('pikachu', 'Pikachu', 25, { level: 20 });
+        const stone = [{ itemId: 'thunderstone', qty: 1 }];
+
+        it('offers Raichu and Alolan Raichu at Saltlight, and spends the stone on the one chosen', async () => {
+            // Held, so the spend goes through the roster rather than the bag's save lock.
+            const el = await open([{ ...pikachu(), heldItem: 'thunderstone' }], [], [], { regionId: 'the-sealed-coast' });
+            expect(text(el)).toContain('Here, a Pokémon whose evolution has an Alolan form may take that form instead.');
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu"]')).not.toBeNull();
+            const alolan = el.querySelector<HTMLButtonElement>('button[aria-label="Evolve Pikachu into Raichu-Alola"]');
+            expect(text(alolan)).toContain('Electric/Psychic');
+            expect(text(alolan)).toContain('(the Thunderstone it holds)');
+            expect(el.querySelector('.need')).toBeNull();
+            alolan!.click();
+            for (let i = 0; i < 3; i++) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                fixture.detectChanges();
+            }
+            const save = TestBed.inject(SaveService);
+            expect(await save.getRoster()).toEqual([
+                expect.objectContaining({ id: 'pikachu', species: 'Raichu-Alola', dexNo: 26, level: 20, heldItem: null }),
+            ]);
+        });
+
+        it('in town, offers only Raichu and names the Spring for the Alolan form', async () => {
+            const el = await open([pikachu()], stone);
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu"]')).not.toBeNull();
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu-Alola"]')).toBeNull();
+            expect([...el.querySelectorAll('.need-line')].map(text)).toEqual([
+                '→ Raichu-Alola evolves only at the Luminous Spring in The Sealed Coast.',
+            ]);
+            expect(text(el)).not.toContain('Alolan form may take');
+        });
+
+        it('says nothing of a regional form a member is not ready for, anywhere but its own Spring', async () => {
+            const cubone = member('cubone', 'Cubone', 104, { level: 12 });
+            expect(text(await open([cubone]))).toContain('Nobody on the roster is ready to evolve yet.');
+        });
+
+        it('offers no other region’s forms: a Quilava at Saltlight gets Typhlosion and a pointer to Skyreach', async () => {
+            const el = await open([member('quilava', 'Quilava', 156, { level: 36 })], [], [], { regionId: 'the-sealed-coast' });
+            expect(el.querySelector('button[aria-label="Evolve Quilava into Typhlosion"]')).not.toBeNull();
+            expect(el.querySelector('button[aria-label="Evolve Quilava into Typhlosion-Hisui"]')).toBeNull();
+            expect(text(el.querySelector('.need-line'))).toBe(
+                '→ Typhlosion-Hisui evolves only at the Luminous Spring in The Spine of the Sky.',
+            );
+        });
+
+        // The Guild Register's table (pmd-contracts' EVOLUTION_EDGES) carries
+        // no regional edge yet, and a save naming a species it refuses is
+        // refused whole. When a pmd-shared change adds them, this flips.
+        it('holds a regional form back from a registered Pokémon, and says why', async () => {
+            const el = await open([{ ...pikachu(), registered: true }], stone, [], { regionId: 'the-sealed-coast' });
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu"]')).not.toBeNull();
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu-Alola"]')).toBeNull();
+            expect(text(el.querySelector('.need-line'))).toBe(
+                '→ Raichu-Alola: the Guild Register cannot record this evolution for a registered Pokémon yet.',
+            );
+        });
     });
 });

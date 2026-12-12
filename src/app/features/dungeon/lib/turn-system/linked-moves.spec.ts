@@ -238,6 +238,35 @@ describe('interruption', () => {
     });
 });
 
+/**
+ * The chain's belly (#6317, Explorers of Sky): the moves that went off are
+ * counted for the next personal tick to charge (`BALANCE.linkedChainBelly`,
+ * whose charge `world-phase-scope.spec.ts` pins). A cast refused for PP, or
+ * cut off by a faint, is not counted, so a chain cut short costs less.
+ */
+describe('the chain is counted for its belly', () => {
+    const counted = (h: Harness) => (h.engine as never as { linkedChainCast: number }).linkedChainCast;
+
+    it('counts every move of a whole chain', async () => {
+        const h = harness(['Ember', 'Thunder Shock', 'Growl'], [true, true]);
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(counted(h)).toBe(3);
+    });
+
+    it('counts only the casts that went off', async () => {
+        const h = harness(['Ember', 'Thunder Shock'], [true]);
+        h.pp.drainPP('player', 'Thunder Shock');
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(counted(h)).toBe(1);
+    });
+
+    it('counts nothing for an unlinked cast', async () => {
+        const h = harness(['Ember', 'Thunder Shock'], [false]);
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(counted(h)).toBe(0);
+    });
+});
+
 describe('the accuracy tax', () => {
     it('rides every cast in a chain of two or more', async () => {
         const h = harness(['Ember', 'Thunder Shock'], [true]);

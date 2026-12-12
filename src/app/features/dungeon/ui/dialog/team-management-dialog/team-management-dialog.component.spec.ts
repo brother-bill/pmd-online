@@ -35,7 +35,6 @@ import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
-import { GummiFeedService, type GummiFeedOutcome } from '../../../services/gummi-feed/gummi-feed.service';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confirm-dialog.component';
@@ -233,8 +232,6 @@ describe('team & guild register — the party as the first cells of one box of i
         [key: string]: unknown;
     }
 
-    /** The Feed panel's service, recorded: its rules are `gummi-feed.service`'s own spec. */
-    let gummiFeed: { gainFor: (member: PmdRosterEntry, itemId: string) => number; feed: ReturnType<typeof vi.fn> };
     /** The roster the save stub reads and writes, for specs that rearrange one Pokémon. */
     let team: PmdRosterEntry[];
     /** What api-time says about Minecraft travel when the travel tab opens. */
@@ -275,7 +272,8 @@ describe('team & guild register — the party as the first cells of one box of i
             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
-            // Two Gummis to pick between in the Feed panel.
+            // Gummis only: the box offers none of them (the juice bar feeds them,
+            // owner 2026-12-12), and none is a held item for Give.
             getBag: () =>
                 Promise.resolve([
                     { itemId: 'grass_gummi', qty: 2 },
@@ -326,21 +324,6 @@ describe('team & guild register — the party as the first cells of one box of i
                 return Promise.resolve(check);
             }),
         };
-        gummiFeed = {
-            gainFor: (_member: PmdRosterEntry, itemId: string) => (itemId === 'water_gummi' ? 4 : 2),
-            feed: vi.fn(
-                async (): Promise<GummiFeedOutcome> => ({
-                    kind: 'fed',
-                    name: 'Psyduck',
-                    eaten: 6,
-                    asked: 6,
-                    gain: 24,
-                    iq: 24,
-                    atCap: false,
-                    skills: ['Status Checker'],
-                }),
-            ),
-        };
         minecraftList = vi.fn(async (): Promise<MinecraftListState> => ({ kind: 'signed-out' }));
         session = {
             isActive: () => false,
@@ -368,19 +351,25 @@ describe('team & guild register — the party as the first cells of one box of i
                 },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
-                { provide: GummiFeedService, useValue: gummiFeed },
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
                 {
                     provide: PortraitLoaderService,
-                    // Every species has its base portrait, as on the CDN.
+                    // Every species has its base portrait, as on the CDN, and
+                    // Meloetta (0648) its Pirouette Forme's as well (0001).
                     useValue: {
                         getManifest: async (id: string) => ({
                             id,
                             default_variant: '0000',
-                            variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+                            variants: {
+                                '0000': { id: '0000', path: '0000', traits: ['Normal'] },
+                                ...(id === '0648'
+                                    ? { '0001': { id: '0001', path: '0001', traits: ['Normal'] } }
+                                    : {}),
+                            },
                         }),
                         preloadTraits: async () => undefined,
-                        buildImageUrl: (id: string) => `https://cdn.test/portraits/${id}/0000/Normal.png`,
+                        buildImageUrl: (id: string, variant: { path: string }) =>
+                            `https://cdn.test/portraits/${id}/${variant.path}/Normal.png`,
                     },
                 },
             ],
@@ -1108,7 +1097,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the eight actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the seven actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -1119,7 +1108,6 @@ describe('team & guild register — the party as the first cells of one box of i
             'Make leader',
             'Join the party',
             'Give a held item',
-            'Feed a Gummi',
             'Favorite',
             'Town look',
             'Set free',
@@ -1166,40 +1154,6 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(document.activeElement).toBe(target);
         expect(target.getAttribute('aria-expanded')).toBe('false');
         expect(pane().querySelector('.box-grid')).not.toBeNull();
-    });
-
-    /**
-     * Feed (owner, 2026-12-06): which Gummi and how many, one press for the
-     * lot, one line for what it did. The best Gummi for this Pokémon is
-     * picked first; stuck copies are not offered.
-     */
-    it('feeds the picked Gummi by the count, in one go and one line', async () => {
-        await chooseFromMenu(cell('mon-0012'), 'Feed a Gummi');
-        expect(dialog.panel()).toBe('feed');
-        const options = () => [...pane().querySelectorAll<HTMLButtonElement>('.panel button.gummi')];
-        expect(options().map(b => b.textContent!.trim())).toEqual([
-            'Water Gummi ×6, +4 IQ each',
-            'Grass Gummi ×2, +2 IQ each',
-        ]);
-        expect(options()[0].getAttribute('aria-pressed')).toBe('true');
-        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 1: IQ 0 to 4.');
-
-        pane().querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
-        await settle();
-        expect(pane().querySelector('.panel .feed-preview')!.textContent).toContain('Feeding 6: IQ 0 to 24.');
-        pane().querySelector<HTMLButtonElement>('.panel .feed-go')!.click();
-        await settle();
-        expect(gummiFeed.feed).toHaveBeenCalledTimes(1);
-        expect(gummiFeed.feed).toHaveBeenCalledWith('mon-0012', 'water_gummi', 'bag', 6);
-        expect(pane().querySelector('.notice')!.textContent).toContain(
-            'Psyduck ate 6 × Water Gummi. IQ +24 (now 24). New IQ skill: Status Checker.',
-        );
-
-        // Picking another Gummi starts its count over.
-        options()[1].click();
-        await settle();
-        expect(options()[1].getAttribute('aria-pressed')).toBe('true');
-        expect(pane().querySelector('.panel .feed-go')!.textContent).toContain('Feed 1');
     });
 
     /**
@@ -1329,7 +1283,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('offers no forme switch on a species with one forme, and names no forme on its Info panel', async () => {
         await pressCell(cell('mon-0012'));
-        expect(menuLabels()).toHaveLength(8);
+        expect(menuLabels()).toHaveLength(7);
         expect(menuLabels().some(label => label.startsWith('Switch to'))).toBe(false);
         press(document.activeElement!, 'Escape');
         await settle();
@@ -1340,10 +1294,10 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('shows Meloetta the switch before it knows Relic Song, refused, with the reason in the hint', async () => {
         await pressCell(await meloetta(['Round', 'Psychic']));
-        // Ninth, before Set free (which stays last).
-        expect(menuLabels()).toHaveLength(9);
-        expect(menuLabels()[7]).toBe('Switch to Pirouette Forme');
-        expect(menuLabels()[8]).toBe('Set free');
+        // Eighth, before Set free (which stays last).
+        expect(menuLabels()).toHaveLength(8);
+        expect(menuLabels()[6]).toBe('Switch to Pirouette Forme');
+        expect(menuLabels()[7]).toBe('Set free');
         const item = menuItem('Switch to Pirouette Forme');
         expect(item.getAttribute('aria-disabled')).toBe('true');
         expect(item.querySelector('.item-hint')!.textContent).toContain('Learns Relic Song first');
@@ -1391,6 +1345,40 @@ describe('team & guild register — the party as the first cells of one box of i
         );
     });
 
+    // Owner playtest 2026-12-10: after the switch the portrait stayed Aria.
+    it('draws the face in the forme it is kept in, on the grid and in the detail strip, at once', async () => {
+        const face = () => cell('mon-0012').querySelector('img')?.getAttribute('src');
+        const detailFace = () => pane().querySelector('.detail-portrait img')?.getAttribute('src');
+        await meloetta(['Round', 'Relic Song']);
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0000/Normal.png'));
+
+        await pressCell(cell('mon-0012'));
+        const toPirouette = menuItem('Switch to Pirouette Forme');
+        toPirouette.focus();
+        pressActivationKey(toPirouette, 'Enter');
+        await settle();
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0001/Normal.png'));
+        cell('mon-0012').focus();
+        await settle();
+        expect(detailFace()).toBe('https://cdn.test/portraits/0648/0001/Normal.png');
+
+        await pressCell(cell('mon-0012'));
+        const toAria = menuItem('Switch to Aria Forme');
+        toAria.focus();
+        pressActivationKey(toAria, 'Enter');
+        await settle();
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0648/0000/Normal.png'));
+    });
+
+    it('draws Aria for a Meloetta that has forgotten Relic Song, whatever was stored', async () => {
+        await meloetta(['Round', 'Psychic'], 'Pirouette');
+        await vi.waitFor(() =>
+            expect(cell('mon-0012').querySelector('img')?.getAttribute('src')).toBe(
+                'https://cdn.test/portraits/0648/0000/Normal.png',
+            ),
+        );
+    });
+
     it('names the forme it enters dungeons in on the Info panel, in words', async () => {
         await chooseFromMenu(await meloetta(['Round', 'Relic Song'], 'Pirouette'), 'Info');
         const line = () => pane().querySelector('[data-testid="panel-forme"]')!.textContent!.replace(/\s+/g, ' ');
@@ -1411,7 +1399,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));
     });
 
-    it('runs Info, Lead, Join, Give and Feed on the cell the menu was opened from', async () => {
+    it('runs Info, Lead, Join and Give on the cell the menu was opened from', async () => {
         const resting = () => cell('mon-0012');
 
         await chooseFromMenu(resting(), 'Make leader');
@@ -1422,11 +1410,6 @@ describe('team & guild register — the party as the first cells of one box of i
 
         await chooseFromMenu(resting(), 'Join the party');
         expect(save.moveToParty).toHaveBeenCalledWith('mon-0012');
-
-        await chooseFromMenu(resting(), 'Feed a Gummi');
-        expect(dialog.panel()).toBe('feed');
-        pane().querySelector<HTMLElement>('.panel .back')!.click();
-        await settle();
 
         await chooseFromMenu(resting(), 'Give a held item');
         expect(dialog.panel()).toBe('give');
@@ -1494,7 +1477,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(8);
+        expect(menuLabels().length).toBe(7);
         // Lead and Rest, and Set free: the hero anchors the story. The star
         // is the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
@@ -1504,10 +1487,9 @@ describe('team & guild register — the party as the first cells of one box of i
             null,
             null,
             null,
-            null,
             'true',
         ]);
-        expect(menuItems()[7].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[6].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
@@ -1533,7 +1515,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null, null]);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null]);
         expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
         menuItems()[2].click();
         await settle();

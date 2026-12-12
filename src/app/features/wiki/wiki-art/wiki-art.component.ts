@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { ItemIconComponent } from '../../../shared/components/item-icon/item-icon.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../shared/lib/portraits/species-portrait';
 import type { WikiArt } from '../wiki.models';
 
 /**
@@ -60,7 +60,7 @@ export class WikiArtComponent {
             let live = true;
             onCleanup(() => { live = false; });
             // Best-effort, like every static face: null keeps the box empty.
-            void loadSpeciesPortraitUrl(this.portraits, art.species).then(url => {
+            void loadSpeciesPortraitUrl(this.portraits, speciesPortrait(art.species)).then(url => {
                 if (live) this.portrait.set(url);
             });
         });

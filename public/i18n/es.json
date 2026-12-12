@@ -625,6 +625,11 @@
                 }
             }
         },
+        "line": {
+            "main": {
+                "name": "Historia principal"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Aprendido: {{name}}"
@@ -883,7 +888,8 @@
             "why": {
                 "broke": "No te lo puedes permitir.",
                 "unhurt": "Aquí no hay nadie herido.",
-                "full": "Ya estás lleno."
+                "full": "Ya estás lleno.",
+                "soldOut": "Agotado."
             }
         },
         "box": {
@@ -3034,8 +3040,6 @@
                 "take": "Quitar el {{item}}",
                 "take_hint": "De vuelta a la mochila",
                 "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
-                "feed": "Dar una Gumi",
-                "feed_hint": "Aumenta el CI",
                 "free": "Liberar",
                 "free_hint": "Deja tu equipo para siempre",
                 "free_refused_leader": "Antes, nombra líder a otro Pokémon",
@@ -3197,7 +3201,6 @@
                 "item-gone": "Ese objeto ya no está en la mochila.",
                 "swap-no-room": "No hay hueco en la mochila para {{item}}, que ya lleva. Haz sitio primero.",
                 "holding": "{{name}} ahora lleva {{item}}.",
-                "no-gummis": "No hay Gumis en la mochila para dar.",
                 "fed": "¡{{name}} se comió {{item}}! Su CI subió {{amount}}.",
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
@@ -5999,9 +6002,9 @@
                     },
                     "quickItems": {
                         "label": "Objetos rápidos",
-                        "keyboard": "Mayús+1–8",
-                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta",
-                        "touch": "Mantén R → toca un objeto, o toca una ranura"
+                        "keyboard": "Mayús+1–8 · Re Pág / Av Pág en la barra para el resto de la bolsa",
+                        "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta · LT / RT en la barra para el resto de la bolsa",
+                        "touch": "Mantén R → toca un objeto, o toca una ranura · desliza la barra para el resto de la bolsa"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -6025,7 +6028,7 @@
                 },
                 "warnFriendlyFire": {
                     "label": "Avisar antes de movimientos que dañan a mi equipo",
-                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. No: nunca pregunta."
+                    "hint": "Sí: un movimiento que alcanzaría a un compañero, como Earthquake, pregunta antes, una vez por expedición. Marca «No volver a preguntar en 24 horas» en la pregunta para saltarla durante un día. No: nunca pregunta."
                 }
             },
             "version": {
@@ -6060,6 +6063,10 @@
                 "master": "General",
                 "music": "Música",
                 "sfx": "Efectos de sonido",
+                "backgroundLabel": "Silenciar cuando la pestaña está en segundo plano",
+                "backgroundHint": "Silencia el juego mientras estás en otra pestaña o su ventana está minimizada. Se aplica al momento y se recuerda.",
+                "backgroundOn": "Sí",
+                "backgroundOff": "No",
                 "title": "Audio",
                 "mute": {
                     "indicator": "Silenciado",
@@ -6661,6 +6668,15 @@
             },
             "kangaskhan": {
                 "title": "Almacén de Kangaskhan"
+            },
+            "search": {
+                "label": "Buscar",
+                "placeholder": "Nombre del objeto",
+                "clear": "Borrar búsqueda",
+                "empty": "Aquí nada coincide con «{{query}}».",
+                "emptyKind": "{{kind}}: nada coincide con «{{query}}».",
+                "count": "Coincidencias: {{count}}",
+                "done": "Listo"
             }
         },
         "bag": {
@@ -6693,6 +6709,16 @@
             },
             "restore": {
                 "title": "¿Qué movimiento recargar?"
+            },
+            "restore-pp": {
+                "title": "Recargar PP de {{move}}",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, todos los movimientos",
+                "stuck": "x{{count}}, pegado",
+                "one_aria": "{{count}} en la bolsa, recarga {{amount}} PP",
+                "all_aria": "{{count}} en la bolsa, recarga los PP de todos los movimientos",
+                "stuck_aria": "{{count}} en la bolsa, pegado a la bolsa",
+                "none": "Ningún objeto de tu bolsa recarga PP."
             },
             "sort": {
                 "label": "Ordenar",
@@ -7754,6 +7780,7 @@
                 "floor": "Todo el piso",
                 "self": "El usuario"
             },
+            "rangeLine": "Alcance: {{range}}",
             "target": {
                 "enemy": "Enemigos",
                 "ally": "Un compañero",
@@ -7907,7 +7934,7 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. Dale Gominolas en el mostrador de Chansey para subir su CI."
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             }
         },
         "wiki": {
@@ -9149,11 +9176,12 @@
                 },
                 "items": "Objetos que Spinda puede licuar",
                 "hint": {
-                    "items": "Spinda convierte en zumo las vitaminas y las semillas que suben el nivel o los PS. Elige una de tu bolsa o del almacén.",
+                    "items": "Spinda convierte en zumo los Gumis, las vitaminas y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
                     "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
-                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo."
+                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo.",
+                    "iq": "Sube el CI para siempre, igual que en una mazmorra. La ficha de cada Pokémon dice cuánto le da uno."
                 },
-                "empty": "No hay nada que licuar. Las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "empty": "No hay nada que licuar. Los Gumis, las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -9163,7 +9191,9 @@
                 },
                 "effect": {
                     "stat": "sube {{stat}} en {{amount}}",
-                    "level": "sube el nivel en {{delta}}"
+                    "level": "sube el nivel en {{delta}}",
+                    "iq": "sube el CI (más a un Pokémon de su tipo)",
+                    "iqFlat": "sube el CI en {{amount}}"
                 },
                 "left": "Quedan {{count}} {{source}}",
                 "noRoster": "Aún no hay Pokémon en tu equipo.",
@@ -9174,7 +9204,8 @@
                     "stat": "{{stat}} +{{boost}} hasta ahora",
                     "level": "Nv. {{level}} → {{after}}",
                     "levelMax": "ya está en Nv. {{max}}",
-                    "unusable": "no puede tomarlo"
+                    "unusable": "no puede tomarlo",
+                    "iq": "CI {{iq}} → {{after}} (+{{gain}} cada uno)"
                 },
                 "other": "Otros objetos",
                 "done": {
@@ -9184,7 +9215,8 @@
                     "level": "¡Su nivel subió de {{before}} a {{after}}!",
                     "learned": "¡{{name}} aprendió {{move}}!",
                     "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
-                    "kept": "{{name}} no aprendió {{move}}."
+                    "kept": "{{name}} no aprendió {{move}}.",
+                    "iq": "¡CI +{{gain}} (ahora {{iq}})!"
                 },
                 "lastOne": "Era el último {{item}} {{source}}.",
                 "refused": {
@@ -9192,7 +9224,35 @@
                     "noMember": "Ese Pokémon ya no está en tu equipo.",
                     "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
                     "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
-                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo.",
+                    "noIq": "{{item}} no le hace nada a {{name}}. No se ha usado nada."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Nv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ CI",
+                    "iqFlat": "▲ CI +{{amount}}",
+                    "iq": "CI {{iq}} ▲{{gain}}"
+                },
+                "pane": {
+                    "itemLabel": "Qué hace el zumo de {{item}}",
+                    "count": "×{{count}} · {{effect}} cada uno",
+                    "where": {
+                        "bag": "En tu bolsa",
+                        "storage": "En el almacén",
+                        "storageLocked": "Bloqueado en el almacén"
+                    },
+                    "memberLabel": "{{name}} y el zumo de {{item}}",
+                    "statSub": "Nv. {{level}} · {{fact}}",
+                    "refused": "{{name}} ya está en Nv. {{max}}, así que el {{item}} no le haría nada.",
+                    "give": "Dar el zumo a {{name}}",
+                    "giveMany": "Dar {{count}} zumos a {{name}}",
+                    "role": {
+                        "leader": "Líder de tu equipo",
+                        "party": "En tu grupo"
+                    },
+                    "refusedIq": "{{item}} no le hace nada a {{name}}."
                 }
             }
         },
@@ -9201,7 +9261,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9215,7 +9275,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos serán idénticos a los suyos.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -9530,7 +9590,6 @@
             "team": "Equipo",
             "settings": "Ajustes",
             "rename": "Cambiar el nombre del equipo",
-            "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
             "online": "Informes y conexión",
@@ -9588,7 +9647,10 @@
             "lobby": {
                 "heading": "Mundos",
                 "here": "Estás aquí",
-                "switch": "Cambiar a {{world}}"
+                "switch": "Cambiar a {{world}}",
+                "recommended": "Recomendado",
+                "full": "Lleno",
+                "closed": "Cerrado"
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -16096,7 +16158,14 @@
             },
             "cost-held": "({{item}} que lleva)",
             "have-held": "(lleva uno)",
-            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)"
+            "have-held-by": "({{name}} lleva uno: dáselo a este Pokémon o devuélvelo a la bolsa)",
+            "need-region-line": "→ {{into}} solo evoluciona en el Manantial Luminoso de {{region}}.",
+            "need-register-line": "→ {{into}}: el Registro del Gremio aún no puede anotar esta evolución para un Pokémon registrado.",
+            "regional": {
+                "alola": "La brisa del mar llega hasta este manantial. Aquí, un Pokémon cuya evolución tiene forma de Alola puede tomar esa forma.",
+                "hisui": "La niebla de la montaña cubre este manantial, como en una era antigua. Aquí, un Pokémon cuya evolución tiene forma de Hisui puede tomar esa forma.",
+                "galar": "Flores de manzano flotan en este manantial. Aquí, un Pokémon cuya evolución tiene forma de Galar puede tomar esa forma."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -17521,6 +17590,7 @@
                 "attacked-nothing": "¡{{name}} Nv.{{level}} atacó! Pero no pasó nada.",
                 "blew-up": "¡{{name}} explotó!",
                 "rain-stops-explosion": "¡La lluvia impidió que {{name}} explotara!",
+                "blast-destroyed-items": "¡La explosión destruyó los objetos del suelo!",
                 "fainted": "¡{{name}} se debilitó!",
                 "missed": "¡{{move}} de {{name}} falló contra {{target}}!",
                 "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",
@@ -17783,7 +17853,8 @@
                 },
                 "perishSong": {
                     "applied": "¡{{name}} oyó el Canto Mortal!",
-                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!"
+                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!",
+                    "faint-song": "¡{{name}} entonó el Canto Mortal al debilitarse!"
                 },
                 "torment": {
                     "applied": "¡{{name}} sufre Tormento!",
@@ -18091,6 +18162,7 @@
                 "no-such-ware": "Ursaring no tiene nada parecido.",
                 "bag-full": "Ursaring: «En esa bolsa tuya no cabe nada más.»",
                 "bought": "Compraste {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: «Ya vendí {{item}}. No me queda más.»",
                 "stuck": "Está bien pegado a tu bolsa.",
                 "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
                 "no-swap": "Swalot aparta la cabeza.",
@@ -18122,7 +18194,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+                "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
                 "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",
@@ -18220,7 +18292,8 @@
                 "sealed": "(sellado)",
                 "hits_allies": "Daña a aliados",
                 "pp_aria": "{{current}} de {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "sin PP, elige para recargar"
             },
             "menu": {
                 "actions": "Acciones",
@@ -18244,7 +18317,9 @@
                 "quick_remove": "Quitar de la ranura {{slot}}",
                 "quick_assigned": "{{item}} está en la ranura rápida {{slot}}.",
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
-                "quick_choose": "Elegir para la ranura rápida {{slot}}"
+                "quick_choose": "Elegir para la ranura rápida {{slot}}",
+                "quick_mark": "Ranura {{slot}}",
+                "quick_mark_aria": "en la ranura rápida {{slot}}"
             },
             "buffer": {
                 "kind": {
@@ -18301,9 +18376,12 @@
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
                 "none_left": "No te queda: {{item}}.",
-                "row_show": "Mostrar ranuras rápidas {{from}} a {{to}}",
-                "row_shown": "Ranuras rápidas {{from}} a {{to}}.",
-                "row_range": "{{from}}–{{to}}"
+                "prev": "Objetos anteriores",
+                "next": "Objetos siguientes",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
+                "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
+                "page_hint": "{{label}} ({{key}} o {{pad}})"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -18355,15 +18433,15 @@
                 "pp_aria": "{{current}} de {{max}} PP",
                 "range": {
                     "around-1": "Alrededor",
-                    "around-2": "Alrededor 2",
+                    "around-2": "A 2 casillas",
                     "floor": "Piso",
                     "front-1": "Delante",
                     "front-1-wide": "Delante amplio",
-                    "front-10": "Línea",
-                    "front-10-piercing": "Línea perforante",
-                    "front-2": "Delante 2",
+                    "front-10": "Línea 10 casillas",
+                    "front-10-piercing": "Atraviesa 10 casillas",
+                    "front-2": "2 casillas delante",
                     "front-area": "Abanico",
-                    "front-endlessly": "Rayo",
+                    "front-endlessly": "Línea hasta muro",
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
@@ -18414,7 +18492,8 @@
                 "body_one": "{{move}} alcanza a todo lo que esté en su radio: pillaría a un compañero. ¿Usarlo de todos modos?",
                 "body_many": "{{move}} alcanza a todo lo que esté en su radio: pillaría a {{count}} compañeros. ¿Usarlo de todos modos?",
                 "once": "Si eliges Usarlo, no se te volverá a preguntar en esta expedición. Puedes desactivar este aviso en Ajustes → Controles.",
-                "confirm": "Usarlo"
+                "confirm": "Usarlo",
+                "snooze": "No volver a preguntar en 24 horas"
             },
             "map": {
                 "label": "Mapa del piso: camina a un punto",
@@ -19297,6 +19376,8 @@
         "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "La historia espera",
+            "story_next": "Lo siguiente de la historia. {{reason}}",
+            "story_next_short": "Siguiente",
             "board": "{{count}} en el tablón",
             "cleared": "Completado",
             "locked": "Bloqueado",
@@ -19799,6 +19880,7 @@
             "device": "Este dispositivo",
             "use_cloud": "Usar la partida en la nube",
             "keep_device": "Conservar la partida de este dispositivo",
+            "unsent_device": "Este dispositivo tiene progreso que nunca llegó a la partida en la nube. Si usas la partida en la nube, aquí se reemplaza.",
             "kept_device": "Si usas la partida en la nube, este dispositivo aparta antes su propia partida: Ajustes → Ranuras de guardado → Descargar partida apartada la recupera como archivo.",
             "not_kept_device": "Este dispositivo no tiene espacio para apartar su propia partida, así que si usas la partida en la nube se pierde la de este dispositivo.",
             "kept_cloud": "Si conservas la partida de este dispositivo, la partida en la nube que reemplaza se queda un tiempo en el historial reciente del servidor. Pregunta pronto al Gremio en Discord si quieres recuperarla.",
