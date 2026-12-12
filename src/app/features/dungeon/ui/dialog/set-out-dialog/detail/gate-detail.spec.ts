@@ -7,12 +7,14 @@ import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../d
 import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gate-info';
 import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
-import { dungeonBeatHomes, gateDetail, gateDetailIcon } from './gate-detail';
+import { PIT_ENTRY_LEVEL } from '../../../../../../shared/config/pit-config';
+import { dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
 
 /**
  * The Set Out Exploring detail pane's model (doc 69 §4 [P], ticket G2): what
- * the banner, the fact tiles and the flag chips say for each kind of row.
- * Every chip is a word (WCAG 1.4.1), so these assert words.
+ * the banner, the at-a-glance line (#6365 item 2), Local wildlife's facts and
+ * the Rules section's flags say for each kind of row. Every chip is a word
+ * (WCAG 1.4.1), so these assert words.
  */
 
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
@@ -48,23 +50,54 @@ function infoContext(overrides: Partial<GateInfoContext> = {}): GateInfoContext 
 }
 
 describe('gateDetail', () => {
-    it('a dungeon: banner words, the fact tiles and the default flags', () => {
+    it('a dungeon: banner words, the at-a-glance line, wildlife facts and the Rules flags', () => {
         const row = dungeonRow(rowContext(false), TINY_WOODS, 0);
         const info = entryInfo(infoContext(), { kind: 'dungeon', row });
         const detail = gateDetail({ t, row, info, storyHere: false, raidClaimed: false });
 
         expect(detail.kind).toBe('dungeon');
+        expect(detail.placeId).toBe(TINY_WOODS.id);
         expect(detail.title).toBe(TINY_WOODS.displayName);
         expect(detail.subtitle).toContain(enInstant('dungeon_select.region.the-hometown-wilds.name'));
         expect(detail.regionId).toBe('the-hometown-wilds');
         expect(detail.kickers.map(k => k.text)).toEqual([enInstant('set_out.detail.kicker.new')]);
-        // The old pane's facts, as tiles, plus the level-cap tile.
-        expect(detail.tiles.map(tile => tile.key)).toEqual(['recommended', 'enemies', 'floors', 'boss', 'cap']);
-        // Tiny Woods is recommended far below the cap threshold: no cap, said in words.
-        const cap = detail.tiles.find(tile => tile.key === 'cap')!;
-        expect(cap.value).toBe(enInstant('set_out.detail.tile.cap_none'));
-        expect(detail.flags.map(flag => flag.key)).toEqual(['recruit', 'monster-house']);
-        expect(detail.flags[1].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+        // One line of words: the recommended level, the floors (unknown
+        // before the first clear), the level cap (Tiny Woods is far below the
+        // cap threshold: none, said in words) and recruiting.
+        expect(detail.glance).toBe(
+            [
+                `Recommended: Lv ${row.recommendedLevel}+`,
+                `Floors: ${enInstant('dungeon_select.info.value.floors_hidden')}`,
+                enInstant('set_out.detail.tile.cap_none'),
+                enInstant('set_out.detail.flag.recruit'),
+            ].join(' · '),
+        );
+        // The rest of the old tiles open Local wildlife.
+        expect(detail.wildFacts.map(fact => fact.key)).toEqual(['enemies', 'boss']);
+        // Recruiting is on the line, so Rules keeps the rest.
+        expect(detail.flags.map(flag => flag.key)).toEqual(['monster-house']);
+        expect(detail.flags[0].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+    });
+
+    it('the at-a-glance line states the floors once they are known, and a story descent in both lengths', () => {
+        const glance = (cleared: boolean, ctx = infoContext()) => {
+            const row = dungeonRow(rowContext(cleared), TINY_WOODS, 0);
+            return gateDetail({ t, row, info: entryInfo(ctx, { kind: 'dungeon', row }), storyHere: false, raidClaimed: false }).glance;
+        };
+        expect(glance(true)).toContain(
+            `Floors: ${enInstant('dungeon_select.info.value.floors', { floors: TINY_WOODS.floors })}`,
+        );
+        const story = infoContext({ storyDescentFloors: id => (id === TINY_WOODS.id ? 2 : null) });
+        expect(glance(true, story)).toContain(
+            enInstant('dungeon_select.info.value.floors_story', { story: 2, total: TINY_WOODS.floors + 1 }),
+        );
+    });
+
+    it('every banner kicker has an icon beside its word', () => {
+        const keys = ['story', 'cleared', 'new', 'trials', 'raid', 'raid-claimed', 'region', 'route', 'locked', 'event', 'ongoing'] as const;
+        for (const key of keys) expect(kickerGlyph(key), key).toMatch(/\S/);
+        // Two states of one place never share an icon.
+        expect(kickerGlyph('cleared')).not.toBe(kickerGlyph('new'));
     });
 
     it("an Act 1 place says why to go before it is cleared, and what changed in town after (owner playtest 2026-11-29)", () => {
@@ -125,7 +158,7 @@ describe('gateDetail', () => {
         expect(elsewhere.flags.map(flag => flag.key)).not.toContain('side-trip');
     });
 
-    it('states the first-clear cap on its tile, and "possible" when only a teammate could bring it', () => {
+    it('states the first-clear cap on the at-a-glance line, and "possible" when only a teammate could bring it', () => {
         expect(CAPPING).toBeDefined();
         const uncleared = dungeonRow(rowContext(false), CAPPING, 0);
         const solo = gateDetail({
@@ -135,9 +168,9 @@ describe('gateDetail', () => {
             storyHere: false,
             raidClaimed: false,
         });
-        const cap = solo.tiles.find(tile => tile.key === 'cap')!;
-        expect(cap.label).toBe(enInstant('set_out.detail.tile.cap'));
-        expect(Number(cap.value.replace(/\D/g, ''))).toBeGreaterThanOrEqual(BALANCE.firstClearCapMinRecommendedLevel);
+        const capPart = solo.glance.split(' · ').find(part => part.startsWith(enInstant('set_out.detail.tile.cap')))!;
+        expect(capPart).toMatch(/^Team level cap: Lv \d+$/);
+        expect(Number(capPart.replace(/\D/g, ''))).toBeGreaterThanOrEqual(BALANCE.firstClearCapMinRecommendedLevel);
 
         // Online, after your own clear: the run MAY be capped by a teammate.
         const cleared = dungeonRow(rowContext(true), CAPPING, 0);
@@ -152,7 +185,7 @@ describe('gateDetail', () => {
             storyHere: false,
             raidClaimed: false,
         });
-        expect(maybe.tiles.find(tile => tile.key === 'cap')!.label).toBe(enInstant('set_out.detail.tile.cap_maybe'));
+        expect(maybe.glance).toContain(`${enInstant('set_out.detail.tile.cap_maybe')}: Lv `);
         expect(maybe.partyCapNote).not.toBeNull();
     });
 
@@ -161,7 +194,8 @@ describe('gateDetail', () => {
         const detail = gateDetail({ t, row, info: null, storyHere: false, raidClaimed: false });
         expect(detail.kind).toBe('locked');
         expect(detail.title).toBe('???');
-        expect(detail.tiles).toEqual([]);
+        expect(detail.glance).toBe('');
+        expect(detail.wildFacts).toEqual([]);
         expect(detail.lines[0]).toContain(row.lockLabel);
         expect(detail.kickers.map(k => k.text)).toEqual([enInstant('set_out.detail.kicker.locked')]);
     });
@@ -171,7 +205,8 @@ describe('gateDetail', () => {
         const detail = gateDetail({ t, row, info: null, storyHere: false, raidClaimed: false, shutName: 'Tiny Woods' });
         expect(detail.kind).toBe('locked');
         expect(detail.title).toBe('Tiny Woods');
-        expect(detail.tiles).toEqual([]);
+        expect(detail.glance).toBe('');
+        expect(detail.wildFacts).toEqual([]);
         expect(detail.lines[0]).toContain(row.lockLabel);
     });
 
@@ -188,7 +223,16 @@ describe('gateDetail', () => {
         const [pit, raid] = specialRows(rowContext(true), { pit: true, raid: { name: 'Kyogre Raid', claimed: true } });
         const pitDetail = gateDetail({ t, row: pit, info: entryInfo(infoContext(), { kind: 'pit' }), storyHere: false, raidClaimed: true });
         expect(pitDetail.kickers.map(k => k.key)).toEqual(['trials']);
-        expect(pitDetail.flags.map(f => f.key)).toEqual(['recruit-none']);
+        // A sentence of a fact is said without its label.
+        expect(pitDetail.glance).toBe(
+            [
+                `Floors: ${enInstant('dungeon_select.info.value.floors_endless')}`,
+                enInstant('dungeon_select.info.value.pit_level', { level: PIT_ENTRY_LEVEL }),
+                enInstant('set_out.detail.flag.recruit_none'),
+            ].join(' · '),
+        );
+        expect(pitDetail.wildFacts.map(f => f.key)).toEqual(['boss']);
+        expect(pitDetail.flags).toEqual([]);
         expect(pitDetail.rules.length).toBeGreaterThan(0);
 
         const raidDetail = gateDetail({
@@ -199,7 +243,8 @@ describe('gateDetail', () => {
             raidClaimed: true,
         });
         expect(raidDetail.kickers.map(k => k.key)).toEqual(['raid', 'raid-claimed']);
-        expect(raidDetail.flags.map(f => f.text)).toEqual([enInstant('set_out.detail.flag.recruit_boss')]);
+        expect(raidDetail.glance.endsWith(` · ${enInstant('set_out.detail.flag.recruit_boss')}`)).toBe(true);
+        expect(raidDetail.flags).toEqual([]);
     });
 
     it('the raid names its boss’s forme and coat: base Arceus, Normal type, shiny (owner 2026-11-04)', () => {
@@ -211,12 +256,13 @@ describe('gateDetail', () => {
             storyHere: false,
             raidClaimed: false,
         });
-        expect(detail.tiles.map(tile => tile.key)).toEqual(['recommended', 'enemies', 'floors', 'boss', 'boss_variant', 'boss_type', 'weak_to']);
-        const variant = detail.tiles.find(tile => tile.key === 'boss_variant')!;
+        expect(detail.glance).toMatch(/^Recommended: Lv \d+\+ · Floors: /);
+        expect(detail.wildFacts.map(tile => tile.key)).toEqual(['enemies', 'boss', 'boss_variant', 'boss_type', 'weak_to']);
+        const variant = detail.wildFacts.find(tile => tile.key === 'boss_variant')!;
         expect(variant.value).toBe('Normal type · ✨ Shiny');
         expect(variant.label).toBe(enInstant('dungeon_select.info.label.boss_variant'));
-        expect(detail.tiles.find(tile => tile.key === 'boss')!.value).toMatch(/^Arceus · Lv \d+$/);
-        expect(detail.tiles.find(tile => tile.key === 'boss_type')!.value).toBe('Normal');
+        expect(detail.wildFacts.find(tile => tile.key === 'boss')!.value).toMatch(/^Arceus · Lv \d+$/);
+        expect(detail.wildFacts.find(tile => tile.key === 'boss_type')!.value).toBe('Normal');
 
         // A raid boss with one forme still states its coat.
         const kyogre = entryInfo(infoContext(), { kind: 'raid' }).facts.find(fact => fact.key === 'boss_variant')!;

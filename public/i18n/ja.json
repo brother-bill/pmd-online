@@ -19272,7 +19272,6 @@
                 "side_trip": "より道：行かなくても 第{{n}}章は終えられる",
                 "story": "クリアすると 物語が進む"
             },
-            "flags_label": "ここで 待っているもの",
             "group_hint": "{{key}}で、このグループの場所を表示／非表示にします。",
             "group_hint_touch": "グループをタップすると、場所を表示／非表示にします。",
             "label": "この場所について",
@@ -19292,8 +19291,17 @@
                 "cap_none_label": "チームのレベル",
                 "cap_value": "Lv {{level}}"
             },
-            "tiles_label": "ひと目で",
-            "back_to": "{{tab}}にもどる"
+            "back_to": "{{tab}}にもどる",
+            "glance": {
+                "part": "{{label}}：{{value}}",
+                "join": "{{a}}・{{b}}"
+            },
+            "section": {
+                "requests": "依頼",
+                "requests_count_none": "この場所の依頼はありません",
+                "requests_count_one": "依頼1件",
+                "requests_count_many": "依頼{{count}}件"
+            }
         },
         "regions": {
             "visit": "{{region}}へ行く",

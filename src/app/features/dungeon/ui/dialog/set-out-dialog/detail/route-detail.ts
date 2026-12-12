@@ -10,7 +10,7 @@ import type { GateDetail, GateKicker } from './gate-detail';
  * `gateDetail`.
  */
 
-const EMPTY = { tiles: [], flags: [], rules: [], storyQuests: [], partyCapNote: null } as const;
+const EMPTY = { glance: '', wildFacts: [], flags: [], rules: [], storyQuests: [], partyCapNote: null } as const;
 
 function regionName(t: GateTranslate, regionId: string): string {
     const region = getRegion(regionId);

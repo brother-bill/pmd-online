@@ -419,7 +419,6 @@
                 "locked": "Locked"
             },
             "subtitle": "{{region}} · {{band}}",
-            "tiles_label": "At a glance",
             "tile": {
                 "cap": "Team level cap",
                 "cap_maybe": "Possible level cap",
@@ -427,7 +426,6 @@
                 "cap_none_label": "Team level",
                 "cap_none": "No level cap"
             },
-            "flags_label": "What to expect",
             "flag": {
                 "recruit": "Recruiting possible",
                 "recruit_boss": "Recruiting: the boss only",
@@ -445,7 +443,17 @@
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
             "more_pad": "More below: scroll with the right stick",
-            "back_to": "Back to {{tab}}"
+            "back_to": "Back to {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Requests",
+                "requests_count_none": "none for this place",
+                "requests_count_one": "1 request",
+                "requests_count_many": "{{count}} requests"
+            }
         },
         "footer": {
             "setting_out": "Setting out",
