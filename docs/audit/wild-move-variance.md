@@ -1,7 +1,5 @@
 # Wild move variance audit
 
-<!-- doc-followups-baseline: 3 -->
-
 Phase 1 of the "wild Pokémon movesets" player request: a report only, no
 code change. Players reported on Discord (2026-12-08) that dungeon Pokémon
 all know the same moves. One proposal was 1-2 support moves, 1-2 strong (not
@@ -12,16 +10,17 @@ The owner's call (2026-12-09): the complaint is that the same Pokémon on the
 same floor have exactly the same moves and use them the same way (all of
 them spamming the area move, say). Explain why Explorers of Sky (EoS) feels
 like it has more variance, compare it with what this game does, measure it,
-and recommend, EoS-faithful first. #6106 (enemy AI move choice) waits on
-this report.
+and recommend, EoS-faithful first. #6106 (enemy AI move choice) waited on
+this report, and phase 2 built its enemy half (§7, Open items).
 
 Every claim about EoS below cites its source. [P] is pmdsky-debug's symbol
 notes and [D] is the pret/pmd-sky decompilation, both pinned to the commits
 listed under [Sources](#sources). Claims about this game cite files in this
 repository as of `f3776df24`.
 
-Phase 2 (the owner's approval of §6, the same day) shipped both halves; §7
-says what changed and what it measured.
+Phase 2 (#6278, the owner's approval of §6, the same day) shipped both
+halves; §7 says what changed and what it measured. The measured retune it
+also approved is still to do (Open items).
 
 ## Summary
 
@@ -111,7 +110,7 @@ match it byte for byte. The tables cited are matched data.
    `CanAiUseMove(monster, i, has_exclusive_move_user)` passes that flag as
    `extra_checks`, and only `extra_checks` checks PP ([P] `CanMonsterUseMove`,
    `CanAiUseMove`). What the use path does with a dry move is not in the
-   matched code. That is an open question, and it does not bear on
+   matched code, so this report does not say. It does not bear on
    variance.
 3. **One weight per move.** A usable move (enabled for the AI, which
    `InitMove` sets on every move, [P] arm9) weighs `GetMoveAiWeight(move)`,
@@ -343,7 +342,7 @@ as a promise. The late dungeon's sample is its first floor.
    level-up (Tackle, Growl, Defense Curl, Odor Sleuth, Flail, Take Down
    …), so the report is about the starter's learnset, not wild movesets.
 
-## 7. Phase 2: what shipped (owner 2026-12-09)
+## 7. Phase 2: what shipped (owner 2026-12-09, #6278)
 
 The owner approved §6 as proposed: Explorers of Sky's random wild movesets,
 and its per-turn draw between the moves and the regular attack for wild
@@ -484,6 +483,26 @@ out:
 - The §7 measurements, which were taken with the flat weight.
 
 The retune measures again.
+
+## Open items
+
+Checked against the code on 2026-12-12. Phase 2's movesets, move draw and
+per-move weights are built (§7, §7.1); this is what the work still leaves
+undone.
+
+- #6278 **The measured retune** (§6 item 3, §7). Wild Pokémon past the
+  opening dungeons are much weaker since the draw: the probe team nearly
+  clears Lush Prairie's 20 floors where it fell on the sixth, and the
+  regular attack takes 40-53% of wild turns. `BALANCE.enemyDamageScalar`
+  is still 0.9 (unchanged since 2026-09-27) and the base-power cap still
+  hides strong moves from the draw. Measure with `pnpm sim:wild-moves` and
+  `pnpm sim:opening` before and after; whether the cap stays (EoS has none)
+  is part of it.
+- #6106 superseded by #6025: **enemy move choice.** Its enemy half is built:
+  `EnemyAI.eosMoveDraw` (§7) shipped with phase 2 in `d8190dfad` (squashed
+  as `64e8d04f1`), and `84e2894d1` moved the ally-status-moves spec onto
+  it. Bosses keep the tuned picker by the owner's approval, and the partner
+  half is #6042, outside this report.
 
 ## Sources
 
