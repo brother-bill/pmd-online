@@ -38,6 +38,7 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
+import { MAIN_STORY_LINE_ID } from '../story-lines';
 import type { StoryBeatDef, StoryClockGate, StoryMovementDef } from '../campaign';
 import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../jirachi-week';
 
@@ -165,6 +166,8 @@ export const ACT2_CAMPAIGN = defineCampaign({
     // After the square (10): a tie-break only, and Act 1's and the square's
     // order between themselves is unchanged.
     order: 20,
+    // Act 2 of the main story (`story-lines.ts`).
+    line: { id: MAIN_STORY_LINE_ID, act: 2 },
     // Released 2026-11-03: every beat is built (doc 68 §3.2), and the
     // director spec walks the whole act offline on the dev slot first.
     nameKey: 'story.campaign.act2.name',

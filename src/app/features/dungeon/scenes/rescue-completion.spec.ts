@@ -162,18 +162,26 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(h.abandonMission).toHaveBeenCalledOnce();
     });
 
-    it('retains an unrewarded accepted mission for retry when unavailable', async () => {
+    // Discord 2026-12-10 (user 2354): "The rescue could not be confirmed.
+    // Try again." with the marker already gone from the floor, and nothing
+    // left to try. The team WAS reached: the rescue is recorded as a
+    // too-soon one is, and the confirmer and the turn-in in town finish it.
+    it('records a reached rescue the guild could not confirm, for the turn-in to confirm later', async () => {
         const h = setup();
+        const log = vi.spyOn(h.store, 'addMessage');
         invoke(h.scene, 'settleMissionCompletion', mission.id);
         h.resolve({ kind: 'unavailable' });
         await h.pending();
-        expect(h.entry.doc.status).toBe('accepted');
-        expect(h.completeMission).not.toHaveBeenCalled();
+        expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
         expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.lapsedClaimState).not.toHaveBeenCalled();
+        expect(h.entry.doc.status).toBe('completed');
+        expect(log.mock.calls.map(([key]) => key)).toEqual([
+            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.unavailable',
+        ]);
+        // Done on this floor: a second touch asks nothing.
         invoke(h.scene, 'settleMissionCompletion', mission.id);
-        expect(h.complete).toHaveBeenCalledTimes(2);
-        h.resolve({ kind: 'success', job, reward: 'full' });
-        await h.pending();
+        expect(h.complete).toHaveBeenCalledTimes(1);
     });
     it('does not write, log or animate into a replacement visit', async () => {
         const h = setup();
@@ -217,6 +225,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const returnLootToBag = vi.fn(async () => ({ toBag: [{ itemId: 'oran_berry', qty: 2 }], toStorage: [], owed: [] }));
         const earnMoney = vi.fn();
         const awardRp = vi.fn();
+        const clearRunState = vi.fn();
         const open = vi.fn(() => ({ closed: of(undefined) }));
         Object.assign(h.scene, {
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
@@ -224,7 +233,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
-            db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
+            db: { clearRunState }, syncService: { pushSnapshot: vi.fn() },
             cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });
         invoke(h.scene, 'settleMissionCompletion', mission.id);
@@ -233,12 +242,16 @@ describe('real rescue marker acknowledgment boundary', () => {
         h.resolve(kind === 'success' ? { kind, job, reward: 'full' } : kind === 'refused' ? { kind, code: 'claim-expired' } : { kind });
         await returning;
         const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1].data;
-        expect(results.rescuesCompleted).toBe(kind === 'success' ? 1 : 0);
+        // A rescue reached but not yet confirmed is still a rescue done.
+        expect(results.rescuesCompleted).toBe(kind === 'refused' ? 0 : 1);
         expect(results.rpEarned).toBe(0);
         expect(results.moneyEarned).toBe(55);
         expect(returnLootToBag).toHaveBeenCalledExactlyOnceWith([{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }], 'run:123');
         expect(earnMoney).toHaveBeenCalledWith(55);
         expect(awardRp).not.toHaveBeenCalled();
+        // No dungeon, so no id to clear: `clearRunState()` without one drops
+        // every parked run on the device, bags and all.
+        expect(clearRunState).not.toHaveBeenCalled();
     });
 
     it('banks ordinary run loot after the real completion request times out', async () => {
@@ -277,10 +290,11 @@ describe('real rescue marker acknowledgment boundary', () => {
             expect(request.cancelled).toBe(true);
             expect(returnLootToBag).toHaveBeenCalledExactlyOnceWith([{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }], 'run:123');
             expect(earnMoney).toHaveBeenCalledWith(55);
-            expect(h.completeMission).not.toHaveBeenCalled();
-            expect(h.entry.doc.status).toBe('accepted');
+            // Reached, to be confirmed: recorded for the turn-in.
+            expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
+            expect(h.entry.doc.status).toBe('completed');
             const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1].data;
-            expect(results.rescuesCompleted).toBe(0);
+            expect(results.rescuesCompleted).toBe(1);
             http.verify();
         } finally { vi.useRealTimers(); }
     });

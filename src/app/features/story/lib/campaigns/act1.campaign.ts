@@ -13,10 +13,13 @@
  */
 import { Scenes } from '../../../../shared/enums/scenes';
 import { defineCampaign } from '../campaign';
+import { MAIN_STORY_LINE_ID } from '../story-lines';
 
 export const ACT1_CAMPAIGN = defineCampaign({
     id: 'act1',
     order: 0,
+    // Act 1 of the main story (`story-lines.ts`).
+    line: { id: MAIN_STORY_LINE_ID, act: 1 },
     nameKey: 'story.campaign.act1.name',
     blurbKey: 'story.campaign.act1.blurb',
     // No gate: Act 1 is the story a new save is already in.
