@@ -6713,6 +6713,16 @@
             "restore": {
                 "title": "¿Qué movimiento recargar?"
             },
+            "restore-pp": {
+                "title": "Recargar PP de {{move}}",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, todos los movimientos",
+                "stuck": "x{{count}}, pegado",
+                "one_aria": "{{count}} en la bolsa, recarga {{amount}} PP",
+                "all_aria": "{{count}} en la bolsa, recarga los PP de todos los movimientos",
+                "stuck_aria": "{{count}} en la bolsa, pegado a la bolsa",
+                "none": "Ningún objeto de tu bolsa recarga PP."
+            },
             "sort": {
                 "label": "Ordenar",
                 "done": "Bolsa ordenada.",
@@ -18248,7 +18258,8 @@
                 "sealed": "(sellado)",
                 "hits_allies": "Daña a aliados",
                 "pp_aria": "{{current}} de {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "sin PP, elige para recargar"
             },
             "menu": {
                 "actions": "Acciones",
