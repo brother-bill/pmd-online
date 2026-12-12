@@ -1792,6 +1792,11 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "line": {
+            "main": {
+                "name": "Main Story"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Learned: {{name}}"

@@ -625,6 +625,11 @@
                 }
             }
         },
+        "line": {
+            "main": {
+                "name": "Historia principal"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Aprendido: {{name}}"
