@@ -7081,6 +7081,14 @@
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
                 }
+            },
+            "request-leave": {
+                "title": "¿Salir de la mazmorra?",
+                "body-done": "El encargo está completo y su recompensa está asegurada, tanto si sales ahora como si sigues explorando.",
+                "body-found": "¡Encontraste el objeto! Si sales ahora, el encargo queda completo. Si sigues explorando, solo cuenta si tu equipo sale de la mazmorra con él.",
+                "party-note": "Cada compañero elige por su cuenta: quien sale vuelve a casa con su expedición completa, y quien se queda sigue explorando.",
+                "leave": "Salir de la mazmorra",
+                "stay": "Seguir explorando"
             }
         },
         "district": {
@@ -10004,12 +10012,14 @@
                 "cleared": "¡Mazmorra superada!",
                 "cleared-first": "¡Mazmorra superada! ✨",
                 "sos": "¡SOS enviado!",
-                "defeated": "Tu equipo fue derrotado…"
+                "defeated": "Tu equipo fue derrotado…",
+                "request-done": "¡Encargo completo!"
             },
             "subheading": {
                 "cleared": "{{dungeon}}: resultados de la expedición",
                 "sos": "{{dungeon}}: esperando el rescate de otro equipo",
-                "defeated": "{{dungeon}}: el equipo fue llevado de vuelta al pueblo"
+                "defeated": "{{dungeon}}: el equipo fue llevado de vuelta al pueblo",
+                "request-done": "{{dungeon}}: tu equipo salió con el trabajo hecho"
             },
             "money-earned": "💰 Ganaste {{amount}} Poké",
             "rp-earned": "⭐ Ganaste {{amount}} puntos de rescate",
@@ -17590,7 +17600,8 @@
                 "escort-offline-only": "En las expediciones en línea, los clientes de escolta esperan en el gremio.",
                 "escort-arrived": "{{name}}: «Aquí me quedo. ¡Gracias por escoltarme!»",
                 "escort-complete": "¡Escolta completada! Recoge tu recompensa en el tablón de anuncios.",
-                "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»"
+                "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»",
+                "leaving": "Tu equipo vuelve a casa con el encargo hecho."
             },
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
@@ -18154,7 +18165,8 @@
                 "peer-level-up": "¡{{name}} subió al nivel {{level}}!",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
-                "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!"
+                "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
+                "left-run": "{{name}} salió de la mazmorra con el encargo hecho."
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
