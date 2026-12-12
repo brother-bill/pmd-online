@@ -8456,6 +8456,16 @@
             "restore": {
                 "title": "Restore which move?"
             },
+            "restore-pp": {
+                "title": "Restore {{move}}’s PP",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, every move",
+                "stuck": "x{{count}}, stuck",
+                "one_aria": "{{count}} in the bag, restores {{amount}} PP",
+                "all_aria": "{{count}} in the bag, restores the PP of every move",
+                "stuck_aria": "{{count}} in the bag, stuck to the bag",
+                "none": "No item in your bag restores PP."
+            },
             "sort": {
                 "label": "Sort",
                 "done": "Bag sorted.",
@@ -18648,7 +18658,8 @@
                 "sealed": "(sealed)",
                 "hits_allies": "Hits allies",
                 "pp_aria": "{{current}} of {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "no PP, choose to restore"
             },
             "menu": {
                 "actions": "Actions",
