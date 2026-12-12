@@ -105,6 +105,7 @@ import {
     applyLevelUps,
     applyLevelUpsWithSummary,
     chainForMove,
+    joinMoves,
     levelForXp,
     linkAccuracyScale,
     linkBoxRequiredAt,
@@ -3474,7 +3475,7 @@ export class TurnEngine implements TurnEngineContext {
         const after = toggleMoveLink(holder.moves, before, index);
         const linking = after[index] === true && before[index] !== true;
         if (linking && linkBoxRequiredAt('dungeon')) {
-            const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+            const item = linkBoxName();
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
                 this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
                 this.moveLinksById.set(entityId, before);
@@ -3520,6 +3521,63 @@ export class TurnEngine implements TurnEngineContext {
         this.moveLinksById.set(entityId, moved.links);
         this.store.syncEntities(this.snapshotEntities());
         return moved.to;
+    }
+
+    /**
+     * Link ANY two of a member's moves (Discord feedback 2026-12-04, owner
+     * 2026-12-10): `first` fires first, `second` right after it.
+     *
+     * `joinMoves` decides the new order: when the two are not neighbors,
+     * the second move's chain moves, as one block, to sit directly under the
+     * first move's chain, and the gap between them is linked. That is one
+     * link more than before and no link broken, so it costs what
+     * `toggleMoveLink` costs for one gap: a Link Box in a dungeon, spent
+     * here and only after the join is known to be legal (a refused join
+     * spends nothing and moves nothing).
+     *
+     * The moveset, its PP and its links change together, then the HUD hears
+     * it in one sync, like `moveMoveSlot`; the log says where the second
+     * move went when it had to move. Free of turns.
+     *
+     * Returns where the first and second move now sit, or null for a refusal
+     * (`joinRefusal`, no Link Box, or a body that holds no links).
+     */
+    linkMoves(
+        first: number,
+        second: number,
+        entityId: string = this.playerAdapter.id,
+    ): { firstAt: number; secondAt: number } | null {
+        const holder = this.linkHolder(entityId);
+        if (!holder) return null;
+        const joined = joinMoves(holder.moves, this.getMoveLinks(entityId), undefined, first, second);
+        if (!joined) return null;
+        const firstName = holder.moves[first];
+        const secondName = holder.moves[second];
+        if (linkBoxRequiredAt('dungeon')) {
+            if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
+                this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
+                return null;
+            }
+        }
+        holder.moves = joined.moves;
+        this.ppTracker.reorder(holder.id, joined.order);
+        this.moveLinksById.set(entityId, joined.links);
+        if (joined.reordered) {
+            this.addMessage('dungeon.log.move.link-moved', {
+                first: firstName,
+                second: secondName,
+                slot: joined.to + 1,
+            });
+        }
+        if (linkBoxRequiredAt('dungeon')) {
+            this.addMessage('dungeon.log.move.link-box-spent', {
+                item: linkBoxName(),
+                first: joined.moves[joined.gap],
+                second: joined.moves[joined.gap + 1],
+            });
+        }
+        this.store.syncEntities(this.snapshotEntities());
+        return { firstAt: joined.firstAt, secondAt: joined.to };
     }
 
     /**
@@ -9391,4 +9449,9 @@ export class TurnEngine implements TurnEngineContext {
 function sameSpeciesName(a: string, b: string): boolean {
     const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
     return id(a) === id(b);
+}
+
+/** The item a link spends, by its registry name, for the log. */
+function linkBoxName(): string {
+    return getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
 }

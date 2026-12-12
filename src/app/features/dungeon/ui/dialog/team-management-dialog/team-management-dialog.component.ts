@@ -161,19 +161,19 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
 
 /**
- * Which of the body's three faces is showing. Info and Give are
+ * Which of the body's four faces is showing. Info, Give and IQ skills are
  * sub-panels that REPLACE the box: a page of prose cannot live in a 48px
  * cell, and a cell whose size depends on its state cannot be measured
  * (doc 29 §6.1).
  */
-type BoardPanel = 'list' | 'details' | 'give';
+type BoardPanel = 'list' | 'details' | 'give' | 'iq';
 
 /**
- * The actions a cell's menu offers, in the order the menu lists them. Seven
- * on every row, and an eighth, `forme`, on a species with formes to pick.
+ * The actions a cell's menu offers, in the order the menu lists them. Eight
+ * on every row, and a ninth, `forme`, on a species with formes to pick.
  * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'favorite' | 'look' | 'forme' | 'free';
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -513,6 +513,42 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
                     }
                 </div>
+                <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
+                    {{ t('story.register.panel.back') }}
+                </button>
+            </div>
+            } @case ('iq') {
+            <!-- IQ skills on and off (owner 2026-12-10, Discord): one toggle
+                 per learned skill. The skill's name is the button's name and
+                 aria-pressed its state, so the name never changes under a
+                 screen reader; the On / Off word repeats the state for the
+                 eye, and the effect line describes the button. -->
+            <div class="panel">
+                <h3 class="panel-title">{{ panelTitle() }}</h3>
+                <p class="detail-line">{{ t('story.register.iq.hint') }}</p>
+                @if (iqPanelSkills().length > 0) {
+                <ul class="iq-skills" [attr.aria-label]="t('story.register.iq.list_label')">
+                    @for (skill of iqPanelSkills(); track skill.name; let i = $index) {
+                    <li class="iq-skill">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="action iq-toggle"
+                            [attr.aria-pressed]="skill.on"
+                            [attr.aria-describedby]="'iq-skill-effect-' + i"
+                            (click)="setIqSkillOn(skill.name, !skill.on)">
+                            {{ skill.name }}&ngsp;<span class="iq-state" aria-hidden="true">{{
+                                t(skill.on ? 'story.register.iq.on' : 'story.register.iq.off')
+                            }}</span>
+                        </button>
+                        <p class="iq-effect" [id]="'iq-skill-effect-' + i">{{ skill.effect }}</p>
+                    </li>
+                    }
+                </ul>
+                } @else {
+                <p class="empty-hint">{{ t('story.register.iq.none') }}</p>
+                }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
@@ -1418,6 +1454,39 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 opacity: 0.6;
             }
 
+            .iq-skills {
+                list-style: none;
+                margin: 0;
+                padding: var(--ui-space-3) 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-3);
+            }
+
+            .iq-skill {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: var(--ui-space-1) var(--ui-space-4);
+            }
+
+            .iq-toggle {
+                flex: none;
+                min-width: 12em;
+                text-align: left;
+            }
+
+            .iq-state {
+                float: right;
+                margin-left: var(--ui-space-4);
+            }
+
+            .iq-effect {
+                flex: 1 1 14em;
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+            }
+
             /* 24px minimum box (2.5.8 Target Size). The explicit line-height
                is required in screen space, where line-height: normal is
                re-resolved and re-rounded at every used font size. */
@@ -1718,6 +1787,13 @@ export class TeamManagementDialogComponent {
         return member ? describeStatus(rosterStatusSubject(member)) : null;
     });
 
+    /**
+     * The IQ skills panel's rows: the Status sheet's own list (every learned
+     * skill, its effect line and whether it is on), so the two cannot
+     * disagree about what this Pokémon has learned.
+     */
+    protected readonly iqPanelSkills = computed(() => this.panelReport()?.iqSkills ?? []);
+
     // ─── the cursor (doc 29 §6c: the name is not hover) ───
 
     /** Which cell the cursor last landed on (its key) — by focus, or a mouse hover. */
@@ -1889,6 +1965,12 @@ export class TeamManagementDialogComponent {
                           : 'story.register.menu.give_hint',
                 ),
                 disabled: stuck,
+            },
+            {
+                // Switch learned IQ skills on and off (owner 2026-12-10).
+                id: 'iq' satisfies RowAction,
+                label: this.t('story.register.menu.iq'),
+                hint: this.t('story.register.menu.iq_hint'),
             },
             {
                 // The star (owner 2026-12-06): favorites sort first in the
@@ -2589,7 +2671,11 @@ export class TeamManagementDialogComponent {
         const member = this.panelMember();
         const species = member ? this.nameOf(member) : '';
         return this.t(
-            this.panel() === 'give' ? 'story.register.give.title' : 'story.register.details.title',
+            this.panel() === 'give'
+                ? 'story.register.give.title'
+                : this.panel() === 'iq'
+                  ? 'story.register.iq.title'
+                  : 'story.register.details.title',
             { species },
         );
     }
@@ -2884,6 +2970,10 @@ export class TeamManagementDialogComponent {
                 if (member.heldItem) void this.take(member);
                 else this.openGive(member);
                 break;
+            case 'iq':
+                this.panelDetails.set(null);
+                this.openPanel('iq', member);
+                break;
             case 'favorite':
                 void this.toggleFavorite(member);
                 break;
@@ -2912,6 +3002,25 @@ export class TeamManagementDialogComponent {
                 favorite ? 'story.register.notice.favorite_on' : 'story.register.notice.favorite_off',
                 { name: this.nameOf(member) },
             ),
+        );
+        await this.refresh();
+    }
+
+    /**
+     * Switch one of the IQ panel's skills on or off (owner 2026-12-10): saved
+     * on the Pokémon at once, said in the notice line in words, and the
+     * panel re-reads. Focus stays on the button pressed: the list is
+     * tracked by skill name, so the re-read keeps every button in place.
+     */
+    protected async setIqSkillOn(skill: string, on: boolean): Promise<void> {
+        const member = this.panelMember();
+        if (!member) return;
+        if (!(await this.save.setIqSkillOn(member.id, skill, on))) return;
+        this.notice.set(
+            this.t(on ? 'story.register.notice.iq_on' : 'story.register.notice.iq_off', {
+                name: this.nameOf(member),
+                skill,
+            }),
         );
         await this.refresh();
     }

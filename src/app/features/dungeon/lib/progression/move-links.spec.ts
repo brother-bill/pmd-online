@@ -7,6 +7,8 @@ import {
     chainForMove,
     chainGlyph,
     chainFrom,
+    joinMoves,
+    joinRefusal,
     linkAccuracyScale,
     linkBoxRequiredAt,
     linksAfterAppend,
@@ -46,20 +48,30 @@ describe('normalizeMoveLinks', () => {
         expect(normalizeMoveLinks(MOVES, ragged)).toEqual([false, false, false]);
     });
 
+    it('keeps a chain of the WHOLE moveset: four moves, as in Explorers of Sky', () => {
+        // Owner, 2026-12-10: the cap went from 3 to 4, so a full moveset
+        // links end to end and none of its three gaps comes off.
+        expect(BALANCE.maxLinkedMoves).toBe(4);
+        expect(normalizeMoveLinks(MOVES, [true, true, true])).toEqual([true, true, true]);
+        expect(chainForMove(MOVES, [true, true, true], 'Ember')).toEqual(MOVES);
+    });
+
     it('cuts a chain longer than the cap, keeping its head', () => {
-        // Three moves is the cap, so the third gap (which would make four)
-        // comes off and the chain the player built keeps its first move.
-        expect(BALANCE.maxLinkedMoves).toBe(3);
-        expect(normalizeMoveLinks(MOVES, [true, true, true])).toEqual([true, true, false]);
+        // Only a moveset over four (never the player's) can pass the cap:
+        // the fourth gap, which would make five, comes off.
+        const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+        expect(normalizeMoveLinks(six, [true, true, true, true, false])).toEqual([
+            true, true, true, false, false,
+        ]);
     });
 
     it('lets a cut chain start a fresh one after the break', () => {
-        const six = ['a', 'b', 'c', 'd', 'e', 'f'];
-        // Five straight links: the cap stops the first run at three moves,
+        const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+        // Six straight links: the cap stops the first run at four moves,
         // and the run restarts from there rather than everything after the
         // cut going unlinked forever.
-        expect(normalizeMoveLinks(six, [true, true, true, true, true])).toEqual([
-            true, true, false, true, true,
+        expect(normalizeMoveLinks(seven, [true, true, true, true, true, true])).toEqual([
+            true, true, true, false, true, true,
         ]);
     });
 });
@@ -110,14 +122,15 @@ describe('canLinkAt / toggleMoveLink', () => {
     });
 
     it('refuses a link that would join two runs past the cap', () => {
-        // Slots 0-1 are a chain and 2-3 are a chain; joining them is four.
-        expect(canLinkAt(MOVES, [true, false, true], 1)).toBe(false);
-        expect(toggleMoveLink(MOVES, [true, false, true], 1)).toEqual([true, false, true]);
+        // Slots 0-2 are a chain and 3-4 are a chain; joining them is five.
+        const five = ['a', 'b', 'c', 'd', 'e'];
+        expect(canLinkAt(five, [true, true, false, true], 2)).toBe(false);
+        expect(toggleMoveLink(five, [true, true, false, true], 2)).toEqual([true, true, false, true]);
     });
 
-    it('allows a link that lands exactly ON the cap', () => {
-        expect(canLinkAt(MOVES, [true, false, false], 1)).toBe(true);
-        expect(toggleMoveLink(MOVES, [true, false, false], 1)).toEqual([true, true, false]);
+    it('allows a link that lands exactly ON the cap: two pairs make a four-chain', () => {
+        expect(canLinkAt(MOVES, [true, false, true], 1)).toBe(true);
+        expect(toggleMoveLink(MOVES, [true, false, true], 1)).toEqual([true, true, true]);
     });
 
     it('always allows turning a link off, even inside a full chain', () => {
@@ -296,11 +309,12 @@ describe('moveSlot (reordering, owner 2026-12-04)', () => {
     });
 
     it('reads the chain the cap left, not the raw flags', () => {
-        // Four raw links over the cap of three: the last gap is cut, so
-        // Smokescreen is its own move and can step up past the chain.
-        const moved = moveSlot(MOVES, [true, true, true], PP, 3, -1);
-        expect(moved?.moves).toEqual(['Smokescreen', 'Ember', 'Scratch', 'Growl']);
-        expect(moved?.links).toEqual([false, true, true]);
+        // Five raw links over the cap of four: the last gap is cut, so
+        // 'e' is its own move and can step up past the chain.
+        const five = ['a', 'b', 'c', 'd', 'e'];
+        const moved = moveSlot(five, [true, true, true, true], undefined, 4, -1);
+        expect(moved?.moves).toEqual(['e', 'a', 'b', 'c', 'd']);
+        expect(moved?.links).toEqual([false, true, true, true]);
     });
 
     it('leaves PP absent when none was given, and never mutates its inputs', () => {
@@ -327,6 +341,126 @@ describe('chainBlockAt', () => {
     it('reads both ways from any slot of a chain', () => {
         expect(chainBlockAt(MOVES, [false, true, true], 2)).toEqual({ start: 1, end: 3 });
         expect(chainBlockAt(MOVES, [false, true, true], 0)).toEqual({ start: 0, end: 0 });
+    });
+});
+
+/**
+ * Linking ANY two moves (Discord feedback 2026-12-04: "if u got a move u
+ * wanna link on slot 1 and 4 youre cooked?"; owner 2026-12-10). A link is
+ * still one gap between neighbors, so the second move's chain is brought to
+ * sit under the first move's chain, and exactly one gap turns on.
+ */
+describe('joinMoves (link any two moves)', () => {
+    const PP = [25, 35, 40, 20];
+    const NONE = [false, false, false];
+
+    it('links slot 1 with slot 4 by moving slot 4 up under slot 1', () => {
+        const joined = joinMoves(MOVES, NONE, PP, 0, 3);
+        expect(joined?.moves).toEqual(['Ember', 'Smokescreen', 'Scratch', 'Growl']);
+        expect(joined?.links).toEqual([true, false, false]);
+        expect(joined?.pp).toEqual([25, 20, 35, 40]);
+        expect(joined?.order).toEqual([0, 3, 1, 2]);
+        expect(joined).toMatchObject({ to: 1, firstAt: 0, gap: 0, reordered: true });
+        expect(chainForMove(joined!.moves, joined!.links, 'Ember')).toEqual(['Ember', 'Smokescreen']);
+    });
+
+    it('fires in the order picked: slot 4 then slot 1 brings slot 1 down under slot 4', () => {
+        const joined = joinMoves(MOVES, NONE, PP, 3, 0);
+        expect(joined?.moves).toEqual(['Scratch', 'Growl', 'Smokescreen', 'Ember']);
+        expect(joined?.links).toEqual([false, false, true]);
+        expect(joined?.pp).toEqual([35, 40, 20, 25]);
+        expect(joined).toMatchObject({ to: 3, firstAt: 2, gap: 2, reordered: true });
+        expect(chainForMove(joined!.moves, joined!.links, 'Smokescreen')).toEqual(['Smokescreen', 'Ember']);
+    });
+
+    it('moves nothing when the two are already neighbors', () => {
+        const joined = joinMoves(MOVES, NONE, PP, 1, 2);
+        expect(joined?.moves).toEqual(MOVES);
+        expect(joined?.links).toEqual([false, true, false]);
+        expect(joined?.pp).toEqual(PP);
+        expect(joined).toMatchObject({ to: 2, firstAt: 1, gap: 1, reordered: false });
+    });
+
+    it('brings the partner chain whole, from its head, and breaks no link', () => {
+        // Growl + Smokescreen are linked; Ember picks Smokescreen.
+        const joined = joinMoves(MOVES, [false, false, true], PP, 0, 3);
+        expect(joined?.moves).toEqual(['Ember', 'Growl', 'Smokescreen', 'Scratch']);
+        expect(joined?.links).toEqual([true, true, false]);
+        expect(joined?.to).toBe(2);
+    });
+
+    it('extends a chain from its foot, with a move from above it', () => {
+        // Scratch + Growl are linked; Growl (the foot) picks Ember (above).
+        const joined = joinMoves(MOVES, [false, true, false], PP, 2, 0);
+        expect(joined?.moves).toEqual(['Scratch', 'Growl', 'Ember', 'Smokescreen']);
+        expect(joined?.links).toEqual([true, true, false]);
+        expect(chainForMove(joined!.moves, joined!.links, 'Scratch')).toEqual(['Scratch', 'Growl', 'Ember']);
+    });
+
+    it('builds a four-move chain from scattered picks, one link a pick: three links in all', () => {
+        // Smokescreen, then Ember, then Growl, then Scratch: none of them
+        // neighbors when picked. Each join turns exactly ONE gap on, which is
+        // what a Link Box pays for, so the full chain costs length - 1 = 3.
+        let moves: string[] = [...MOVES];
+        let links: boolean[] = [...NONE];
+        let pp: number[] = [...PP];
+        const pick = (first: string, second: string) => {
+            const before = links.filter(Boolean).length;
+            const joined = joinMoves(moves, links, pp, moves.indexOf(first), moves.indexOf(second))!;
+            expect(joined, `${first} + ${second}`).not.toBeNull();
+            expect(joined.links.filter(Boolean).length).toBe(before + 1);
+            ({ moves, links } = joined);
+            pp = joined.pp!;
+        };
+        pick('Smokescreen', 'Ember');
+        pick('Ember', 'Growl');
+        pick('Growl', 'Scratch');
+        expect(moves).toEqual(['Smokescreen', 'Ember', 'Growl', 'Scratch']);
+        expect(links).toEqual([true, true, true]);
+        expect(links.filter(Boolean)).toHaveLength(BALANCE.maxLinkedMoves - 1);
+        expect(chainForMove(moves, links, 'Smokescreen')).toEqual(moves);
+        // PP travelled with every move through all three joins.
+        expect(pp).toEqual(moves.map(name => PP[MOVES.indexOf(name)]));
+    });
+
+    it('refuses a pair it cannot join, and says why', () => {
+        expect(joinRefusal(MOVES, NONE, 1, 1)).toBe('same');
+        expect(joinRefusal(MOVES, [true, true, false], 0, 2)).toBe('same-chain');
+        expect(joinRefusal(MOVES, NONE, 0, 4)).toBe('out-of-range');
+        expect(joinRefusal(MOVES, NONE, -1, 0)).toBe('out-of-range');
+        const five = ['a', 'b', 'c', 'd', 'e'];
+        // A three-chain and a two-chain would make five, past the cap.
+        expect(joinRefusal(five, [true, true, false, true], 2, 3)).toBe('too-long');
+        expect(joinMoves(five, [true, true, false, true], undefined, 2, 3)).toBeNull();
+        expect(joinRefusal(MOVES, NONE, 0, 3)).toBeNull();
+    });
+
+    it('agrees with joinRefusal on every pair, and only ever adds one link', () => {
+        for (let mask = 0; mask < 8; mask++) {
+            const links = [0, 1, 2].map(bit => (mask & (1 << bit)) !== 0);
+            for (let first = 0; first < 4; first++) {
+                for (let second = 0; second < 4; second++) {
+                    const joined = joinMoves(MOVES, links, PP, first, second);
+                    expect(joined !== null).toBe(joinRefusal(MOVES, links, first, second) === null);
+                    if (!joined) continue;
+                    expect(joined.links.filter(Boolean).length).toBe(links.filter(Boolean).length + 1);
+                    expect(joined.moves[joined.firstAt]).toBe(MOVES[first]);
+                    expect(joined.moves[joined.to]).toBe(MOVES[second]);
+                    expect(chainForMove(joined.moves, joined.links, MOVES[first])).toContain(MOVES[second]);
+                    joined.moves.forEach((name, i) => expect(joined.pp?.[i]).toBe(PP[MOVES.indexOf(name)]));
+                }
+            }
+        }
+    });
+
+    it('never mutates what it is given', () => {
+        const moves = [...MOVES];
+        const links = [...NONE];
+        const pp = [...PP];
+        joinMoves(moves, links, pp, 0, 3);
+        expect(moves).toEqual(MOVES);
+        expect(links).toEqual(NONE);
+        expect(pp).toEqual(PP);
     });
 });
 
