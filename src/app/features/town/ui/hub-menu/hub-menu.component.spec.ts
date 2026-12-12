@@ -1211,7 +1211,7 @@ describe('hub menu — Your card on the Friends page', () => {
             fixture.detectChanges();
             expect(card(root)?.textContent?.trim()).toBe('Your card');
             expect(list(root)?.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
-            expect(list(root)?.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+            expect(list(root)?.querySelector('.lib-game-count')?.textContent?.trim()).toBe('2');
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -1858,8 +1858,8 @@ describe('hub menu — Friends', () => {
             fixture.detectChanges();
             expect(refreshIfStale).toHaveBeenCalledOnce();
             const row = friendsRow(root)!;
-            expect(row.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
-            expect(row.querySelector('app-count-badge')?.getAttribute('aria-hidden')).toBe('true');
+            expect(row.querySelector('.lib-game-count')?.textContent?.trim()).toBe('2');
+            expect(row.querySelector('lib-game-count')?.getAttribute('aria-hidden')).toBe('true');
             expect(row.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
 
             pending.set(1);
@@ -1869,7 +1869,7 @@ describe('hub menu — Friends', () => {
             // None waiting: no badge, and the name is the row's own.
             pending.set(0);
             fixture.detectChanges();
-            expect(row.querySelector('[data-testid="count-badge"]')).toBeNull();
+            expect(row.querySelector('.lib-game-count')).toBeNull();
             expect(row.getAttribute('aria-label')).toBe('Friends');
         } finally {
             fixture.destroy();
@@ -1896,7 +1896,7 @@ describe('hub menu — Friends', () => {
             expect(row.disabled).toBe(false);
             expect(row.querySelector('.friends-account')?.textContent?.trim()).toBe('Account needed');
             expect(row.getAttribute('aria-label')).toBe('Friends, needs an account');
-            expect(row.querySelector('[data-testid="count-badge"]')).toBeNull();
+            expect(row.querySelector('.lib-game-count')).toBeNull();
             expect(dockButton(root)).toBeNull();
             expect(watch).not.toHaveBeenCalled();
             // It still opens the list, whose signed-out face offers Sign in.
@@ -1987,7 +1987,7 @@ describe('hub menu — Friends', () => {
             const button = dockButton(host)!;
             expect(button).not.toBeNull();
             expect(button.getAttribute('aria-label')).toBe('Friends, 2 requests waiting');
-            expect(button.querySelector('[data-testid="count-badge"]')?.textContent?.trim()).toBe('2');
+            expect(button.querySelector('.lib-game-count')?.textContent?.trim()).toBe('2');
             button.click();
             expect(openDialog).toHaveBeenLastCalledWith(FRIENDS_DIALOG);
 
