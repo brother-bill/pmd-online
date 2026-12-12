@@ -56,16 +56,17 @@ describe('WikiSpawnFinderComponent', () => {
         expect(text(card.querySelector('.card-title'))).toContain('Linoone-Galar');
         expect(text(card.querySelector('.card-title'))).toContain('Galarian Linoone');
         expect(text(card)).toContain('Not found in dungeons.');
-        // The Spring brings one too, so Minecraft is not the only way in.
+        // Any Spring evolves a Galarian Zigzagoon into one, so Minecraft is not the only way in.
         expect(text(card)).toContain('Also travels here from the Minecraft server');
         expect(text(card)).not.toContain('only from the Minecraft server');
-        expect(text(card)).toContain('Evolves from Zigzagoon-Galar at the Luminous Spring at Harrowfield, in The Hollow Crown.');
+        expect(text(card)).toContain('Zigzagoon-Galar → Linoone-Galar at level 20');
+        expect(text(card)).not.toContain('The Hollow Crown');
         expect(text(card)).toContain('Linoone-Galar → Obstagoon at level 35');
 
-        // Discord 2026-12-10 (epic #84): its own region's Spring evolves it, so nothing is missing.
+        // Owner 2026-12-10 (#6340): a regional form evolves along its own line at any Spring.
         await type(fixture, 'Galarian Zigzagoon');
-        expect(text(root.querySelector('article'))).toContain(
-            'Zigzagoon-Galar → Linoone-Galar at level 20 at the Luminous Spring in The Hollow Crown');
+        expect(text(root.querySelector('article'))).toContain('Zigzagoon-Galar → Linoone-Galar at level 20');
+        expect(text(root.querySelector('article'))).not.toContain('Luminous Spring in');
         expect(text(root.querySelector('article'))).not.toContain('here yet');
     });
 

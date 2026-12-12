@@ -62,6 +62,20 @@ export function hudFocusTarget(root: ParentNode, group: HudFocusGroup): HTMLElem
 }
 
 /**
+ * Whether `el`'s focus came from the keyboard: the browser's own
+ * `:focus-visible` heuristic (a Tab, an arrow, a script moving focus after a
+ * key), which is false for a mouse press on a button. False where the
+ * selector is unknown (jsdom).
+ */
+export function focusFromKeyboard(el: Element): boolean {
+    try {
+        return el.matches(':focus-visible');
+    } catch {
+        return false;
+    }
+}
+
+/**
  * The pad's step within a group that is not a roving widget (the party
  * panel's Status, Co-op, member rows, mute toggles and collapse tab): the
  * next (`1`) or previous (`-1`) control Tab would reach in the same group,
