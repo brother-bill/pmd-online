@@ -1,4 +1,4 @@
-# 87 — Exclusive items: type and species items that work from the bag
+# 88 — Exclusive items: type and species items that work from the bag
 
 _Provenance: written 2026-12-10 by automated fleet job 9102, from a Discord
 request (phearow, "Youngleaf Silk / Grass Dust / Grass Gem / Soothe Globe;
