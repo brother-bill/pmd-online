@@ -2,7 +2,7 @@
  * Fetches the Mystery Dungeon Wiki's Explorers of Sky exclusive item pages
  * (category "Explorers of Sky Exclusive Items", one page per item) into
  * `docs/faq/eos-exclusive-items.wiki.json`, the local reference
- * `generate:exclusive-items` reads (doc 87 §2.1).
+ * `generate:exclusive-items` reads (doc 88 §2.1).
  *
  * The pages are community writing, so the dump stays local like every
  * other file in docs/faq/ (gitignored, docs/faq/README.md). What the game

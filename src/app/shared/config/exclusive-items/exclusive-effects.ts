@@ -1,6 +1,6 @@
 /**
- * What an Explorers of Sky exclusive item does from the bag (doc 87 §3), as
- * data, and what our dungeon engine has for each kind today (doc 87 §4).
+ * What an Explorers of Sky exclusive item does from the bag (doc 88 §3), as
+ * data, and what our dungeon engine has for each kind today (doc 88 §4).
  *
  * Every kind here is one EoS mechanic, read off the 906 item rows
  * `scripts/generate-exclusive-items.ts` parses (`eos-exclusive-items.generated.ts`).
@@ -158,7 +158,7 @@ export interface EngineMapping {
     path: string;
 }
 
-/** The plan's engine map (doc 87 §4). A new kind does not compile until it has a row. */
+/** The plan's engine map (doc 88 §4). A new kind does not compile until it has a row. */
 export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKind, 'unclassified'>, EngineMapping>> = {
     statBoost: { support: 'exists', path: '`addCombatBonus` (held bands, vitamins)' },
     maxHpBoost: { support: 'exists', path: '`applyPermanentBoosts` maxHp path' },

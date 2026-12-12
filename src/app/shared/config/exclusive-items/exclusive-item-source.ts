@@ -1,7 +1,7 @@
 import type { EosType, ExclusiveEffect } from './exclusive-effects';
 
 /**
- * One Explorers of Sky exclusive item, as the source table records it (doc 87
+ * One Explorers of Sky exclusive item, as the source table records it (doc 88
  * §2). `eos-exclusive-items.generated.ts` holds every row; nothing writes one
  * by hand.
  */
@@ -10,7 +10,7 @@ export interface EosExclusiveItem {
     romId: number | null;
     /** English name, as EoS spells it. Unique: the table's key. */
     name: string;
-    /** Rarity, derived from how the item is obtained (doc 87 §2.3). */
+    /** Rarity, derived from how the item is obtained (doc 88 §2.3). */
     stars: 1 | 2 | 3;
     /**
      * The wiki's own rarity, kept only where it disagrees with `stars`. Each
@@ -28,7 +28,7 @@ export interface EosExclusiveItem {
      * Who it helps. A type item helps every party Pokémon of the type, dual
      * types included. A species item helps the listed species, EoS's
      * spelling (formes in parentheses). An egg item helps only the hatched
-     * Pokémon itself (doc 87 §2.4), and lists that species.
+     * Pokémon itself (doc 88 §2.4), and lists that species.
      */
     appliesTo: { type: EosType } | { species: readonly string[] };
     effect: ExclusiveEffect;

@@ -12,21 +12,21 @@ import {
 import { exclusiveItemStatuses } from './exclusive-items-status';
 
 /**
- * Fidelity to Explorers of Sky's exclusive items (owner 2026-12-12, doc 87
+ * Fidelity to Explorers of Sky's exclusive items (owner 2026-12-12, doc 88
  * §8). The source table is EoS's; the game may implement an item only
  * exactly as the table says, and every item it has not implemented is
  * counted in `EXCLUSIVE_ITEMS_NOT_BUILT`, which only goes down.
  */
 describe('Explorers of Sky exclusive items: fidelity', () => {
     const byName = new Map(EOS_EXCLUSIVE_ITEMS.map(row => [row.name, row]));
-    const implemented = ITEM_REGISTRY.filter(def => def.exclusive);
+    const implemented = Object.values(ITEM_REGISTRY).filter(def => def.exclusive);
 
     it('classifies every source item: no effect sentence was left unread', () => {
         const unread = EOS_EXCLUSIVE_ITEMS.filter(row => row.effect.kind === 'unclassified').map(row => row.name);
         expect(unread).toEqual([]);
     });
 
-    it('maps every effect kind the source uses onto the engine (doc 87 §4)', () => {
+    it('maps every effect kind the source uses onto the engine (doc 88 §4)', () => {
         const kinds = new Set(EOS_EXCLUSIVE_ITEMS.map(row => row.effect.kind));
         const unmapped = [...kinds].filter(kind => kind !== 'unclassified' && !(kind in EXCLUSIVE_EFFECT_ENGINE));
         expect(unmapped).toEqual([]);

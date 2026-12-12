@@ -1,5 +1,5 @@
 /**
- * Exclusive item adherence audit (owner 2026-12-12, doc 87 §8): every
+ * Exclusive item adherence audit (owner 2026-12-12, doc 88 §8): every
  * Explorers of Sky exclusive item, what it does, where EoS gives it, and
  * whether this game has built it. Writes `docs/audit/exclusive-items.md`.
  *
@@ -138,8 +138,8 @@ export function report(): string {
     out.push(
         'Every Explorers of Sky exclusive item, what it does from the bag, where EoS gives it, and whether this game has built it',
         '(owner, 2026-12-12: "adhere faithfully to Explorers of Sky\'s exclusive items, and TRACK adherence"). The plan is',
-        '[doc 87](../design/87-exclusive-items.md). The source table is `EOS_EXCLUSIVE_ITEMS`, generated from the Mystery',
-        'Dungeon Wiki\'s per-item pages (`pnpm run generate:exclusive-items`, doc 87 §2.1); the effect wording below is this',
+        '[doc 88](../design/88-exclusive-items.md). The source table is `EOS_EXCLUSIVE_ITEMS`, generated from the Mystery',
+        'Dungeon Wiki\'s per-item pages (`pnpm run generate:exclusive-items`, doc 88 §2.1); the effect wording below is this',
         'audit\'s own.',
         '',
         '## Summary',
@@ -160,7 +160,7 @@ export function report(): string {
         '',
     );
 
-    out.push('## Gaps in the source', '', 'Facts the source does not settle. Each is an owner question in doc 87 §10 until it is answered.', '');
+    out.push('## Gaps in the source', '', 'Facts the source does not settle. Each is an owner question in doc 88 §10 until it is answered.', '');
     for (const row of rows.filter(r => r.romId === null)) out.push(`- **${row.name}** (${row.family}): the source gives no ROM item id.`);
     for (const row of rows.filter(r => r.sourceRarity !== undefined)) {
         out.push(`- **${row.name}** (${row.family}): the source page says ${row.sourceRarity === 0 ? 'no rarity' : `${row.sourceRarity}★`}; its source makes it ${row.stars}★.`);

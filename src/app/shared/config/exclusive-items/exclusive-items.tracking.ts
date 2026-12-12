@@ -2,7 +2,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
 
 /**
  * Adherence tracking for Explorers of Sky's exclusive items (owner,
- * 2026-12-12: "adhere faithfully … and TRACK adherence"; doc 87 §8).
+ * 2026-12-12: "adhere faithfully … and TRACK adherence"; doc 88 §8).
  *
  * An item's status is computed, never written down:
  *   - built: an `ITEM_REGISTRY` row carries `exclusive` with this item's
@@ -26,7 +26,7 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 906;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
- * its bag hook lands (doc 87 §8, EX-1 and after); a registry row whose kind
+ * its bag hook lands (doc 88 §8, EX-1 and after); a registry row whose kind
  * is not here is not built, and the spec says so.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([]);

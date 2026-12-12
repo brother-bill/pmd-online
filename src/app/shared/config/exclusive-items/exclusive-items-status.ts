@@ -20,7 +20,7 @@ export interface ExclusiveItemStatusEntry {
  */
 export function exclusiveItemStatuses(): ExclusiveItemStatusEntry[] {
     const rows = new Map(
-        ITEM_REGISTRY.filter(def => def.exclusive).map(def => [def.exclusive!.eosName, def] as const),
+        Object.values(ITEM_REGISTRY).filter(def => def.exclusive).map(def => [def.exclusive!.eosName, def] as const),
     );
     return EOS_EXCLUSIVE_ITEMS.map(source => {
         const def = rows.get(source.name);

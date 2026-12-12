@@ -301,10 +301,10 @@ export interface ItemDef {
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
     /**
-     * An Explorers of Sky exclusive item (doc 87): it works from the bag. The
+     * An Explorers of Sky exclusive item (doc 88): it works from the bag. The
      * name of its row in `EOS_EXCLUSIVE_ITEMS`, and the facts this row
      * implements, which `exclusive-items-fidelity.spec.ts` holds equal to
-     * that row. No registry row carries one yet (doc 87 §8).
+     * that row. No registry row carries one yet (doc 88 §8).
      */
     exclusive?: { eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
     /**
