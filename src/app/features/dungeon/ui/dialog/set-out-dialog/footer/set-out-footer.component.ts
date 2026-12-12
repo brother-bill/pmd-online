@@ -20,14 +20,16 @@ import type { SettingOutMember } from './setting-out';
  * actions. Projected into the frame's `[pmdDialogFooter]` slot, so it never
  * scrolls away from the list.
  *
- * - **Party strip**: a card per member who will embark (local team, or you
- *   and every multiplayer member online) and per invite still out, each a
- *   portrait, a name, a level and a state in words. Read-only (doc 59 §3.1:
- *   the team is edited at Chansey).
+ * - **One line for setting out** (#6365 item 2): a card per member who will
+ *   embark (local team, or you and every multiplayer member online) and per
+ *   invite still out, each a portrait, a name, a level and a state in words,
+ *   then the bag and the place's first rule. Read-only (doc 59 §3.1: the
+ *   team is edited at Chansey).
  * - **Invite** (only while you are in a Zosma world room): the world roster,
  *   filtered to players you can invite.
  * - **Play Together**: the party dialog, the same surface as Chimecho.
- * - **Enter**, the primary, naming the selected place. Nothing here takes
+ * - **Enter**, the primary, naming the selected place, with the under-level
+ *   warning right beside it (it describes Enter). Nothing here takes
  *   focus by itself (owner 2026-11-03): Tab, the pad's walk or a pointer
  *   reaches Enter. There is no Back (#6365): a phone's detail page has its
  *   own back bar, and side by side there is nothing to go back from.
@@ -43,16 +45,10 @@ import type { SettingOutMember } from './setting-out';
     imports: [LibGameButtonDirective, PokemonIconComponent],
     host: { '[attr.data-compact]': 'compact() ? "" : null' },
     template: `
-        <div class="setting-out">
-            <p class="heading">
-                <span class="heading-label">{{ t('set_out.footer.setting_out') }}</span>
-                @if (bagSummary()) {
-                <span class="sep" aria-hidden="true">|</span><span class="bag">{{ bagSummary() }}</span>
-                }
-                @if (ruleLine()) {
-                <span class="sep" aria-hidden="true">|</span><span class="rule">{{ ruleLine() }}</span>
-                }
-            </p>
+        <!-- One line for setting out (#6365 item 2): who goes, then the bag
+             and the place's first rule. -->
+        <div class="setting-out" data-set-out-line>
+            <span class="heading-label">{{ t('set_out.footer.setting_out') }}</span>
             <ul class="members" [attr.aria-label]="t('set_out.footer.party_label')">
                 @for (member of members(); track member.id) {
                 <li
@@ -80,12 +76,20 @@ import type { SettingOutMember } from './setting-out';
                 <li class="member none">{{ t('set_out.footer.none') }}</li>
                 }
             </ul>
+            @if (bagSummary() || ruleLine()) {
+            <p class="carry" data-set-out-carry>
+                @if (bagSummary()) {
+                <span class="bag">{{ bagSummary() }}</span>
+                }
+                @if (bagSummary() && ruleLine()) {
+                <span class="sep" aria-hidden="true">·</span>
+                }
+                @if (ruleLine()) {
+                <span class="rule">{{ ruleLine() }}</span>
+                }
+            </p>
+            }
         </div>
-        @if (warning()) {
-        <p class="under-level" [id]="warningId">
-            <span aria-hidden="true">⚠ </span>{{ warning() }}
-        </p>
-        }
         <div class="actions">
             @if (showInvite()) {
             <button
@@ -109,6 +113,13 @@ import type { SettingOutMember } from './setting-out';
                 <span class="hint" aria-hidden="true">{{ padHint() }}</span>
                 }
             </button>
+            <!-- The under-level warning sits right beside Enter!, which it
+                 describes, so the two are read together. -->
+            @if (warning()) {
+            <p class="under-level" [id]="warningId">
+                <span aria-hidden="true">⚠ </span>{{ warning() }}
+            </p>
+            }
             <button
                 type="button"
                 libGameBtn
@@ -150,20 +161,30 @@ import type { SettingOutMember } from './setting-out';
             .setting-out {
                 flex: 1 1 300px;
                 min-width: 0;
-            }
-
-            .heading {
                 display: flex;
                 flex-wrap: wrap;
-                gap: var(--ui-space-3);
-                margin: 0 0 calc(3px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), 10px);
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-4);
             }
 
             .heading-label {
+                flex: none;
                 color: var(--pmd-gold-bright);
                 text-transform: uppercase;
                 letter-spacing: 0.06em;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+            }
+
+            /* The bag and the rule, after the faces: they take what is left
+               of the line, and wrap under the faces only when it is short. */
+            .carry {
+                flex: 1 1 12em;
+                min-width: 0;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 var(--ui-space-3);
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
             }
 
             .sep {
@@ -227,7 +248,8 @@ import type { SettingOutMember } from './setting-out';
             }
 
             .under-level {
-                flex: 1 1 100%;
+                flex: 0 1 auto;
+                max-width: 24em;
                 margin: 0;
                 padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
                 border: 1px solid var(--pmd-gold, rgba(255, 213, 79, 0.6));
@@ -302,26 +324,21 @@ import type { SettingOutMember } from './setting-out';
                 }
             }
 
-            /* Short: one line. The heading (bag, rule) and the faces share
-               it, the heading clipping first; a face, a name and a level are
-               enough to say who sets out (each card's words, its state
-               included, stay for a screen reader), and the buttons keep a
-               2.5.8 target. */
+            /* Short: the line never wraps. The faces keep their room and the
+               bag and rule clip first; a face, a name and a level are enough
+               to say who sets out (each card's words, its state included,
+               stay for a screen reader), and the buttons keep a 2.5.8
+               target. */
             :host([data-compact]) {
                 padding-top: var(--ui-space-1);
             }
 
             :host([data-compact]) .setting-out {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-4);
+                flex-wrap: nowrap;
             }
 
-            :host([data-compact]) .heading {
-                flex: 0 1 auto;
-                min-width: 0;
-                flex-wrap: nowrap;
-                margin: 0;
+            :host([data-compact]) .carry {
+                display: block;
                 overflow: hidden;
                 white-space: nowrap;
                 text-overflow: ellipsis;
@@ -367,7 +384,7 @@ export class SetOutFooterComponent {
     readonly padHint = input('');
     /** "(Start)" on a pad, '' otherwise: Enter's pad cue. */
     readonly enterPadHint = input('');
-    /** A short pane: one line of faces, no heading line, tighter buttons. */
+    /** A short pane: the line never wraps (the bag and rule clip first), tighter buttons. */
     readonly compact = input(false);
 
     readonly enter = output<void>();

@@ -209,6 +209,13 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
                     <span>{{ t('set_out.detail.section.requests') }}</span>
                     <span class="disclosure-count" aria-hidden="true">({{ requests().length }})</span>
                     <span class="sr-only" data-set-out-section-count>{{ requestsCount() }}</span>
+                    <!-- The team's count, the same on every place (#6365 item 2):
+                         it left the gate's header for here. Its words are read
+                         with the header, never as a live region. -->
+                    <span class="disclosure-sep" aria-hidden="true">·</span>
+                    <span class="disclosure-taken" data-set-out-taken-overall>{{
+                        t('set_out.detail.section.requests_taken', { taken: takenOverall(), max: takenMax() })
+                    }}</span>
                 </lib-panel-title>
             </lib-expansion-panel-header>
             @if (requests().length > 0) {
@@ -436,6 +443,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
             }
 
             .disclosure-title {
+                flex-wrap: wrap;
                 gap: 0.4em;
                 line-height: 1.25;
                 letter-spacing: 0.06em;
@@ -445,6 +453,14 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
 
             .disclosure-count {
                 color: var(--pmd-info);
+            }
+
+            /* The team's count: a quieter note, not a heading word. */
+            .disclosure-sep,
+            .disclosure-taken {
+                color: var(--pmd-info);
+                text-transform: none;
+                letter-spacing: normal;
             }
 
             .facts {
@@ -695,6 +711,9 @@ export class SetOutDetailComponent {
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);
+    /** Requests taken across every place, and the team's limit: the Requests header's "3 of 8 taken overall". */
+    readonly takenOverall = input(0);
+    readonly takenMax = input(0);
     /** A request row was pressed: the dialog opens the board on its tab. */
     readonly openRequest = output<PlaceRequest>();
     /** What the pane says with nothing selected (an empty tab's sentence). */

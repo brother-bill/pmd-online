@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -366,19 +366,33 @@ describe('SetOutDialogComponent', () => {
             expect(tabs()).toHaveLength(2);
         });
 
-        it('says the header count as taken / the board cap, in words for a screen reader', async () => {
+        it('the header carries no requests count: the detail\'s Requests header says it, taken / the board cap (#6365 item 2)', async () => {
             missions = [
-                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
-                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
-                { status: 'claimed', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm2', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm3', status: 'claimed', missionJson: { dungeonId: TINY_WOODS.id } },
             ];
             await openFree();
-            const requests = pane().querySelector('.requests')!;
-            expect(requests.getAttribute('aria-label')).toBe(
-                enInstant('set_out.requests_aria', { taken: 2, max: BOARD.maxAcceptedMissions }),
+            const head = pane().querySelector<HTMLElement>('.gate-head')!;
+            expect(head.querySelector('.requests')).toBeNull();
+            expect(head.textContent).not.toContain(`2/${BOARD.maxAcceptedMissions}`);
+            expect(head.querySelector('[aria-label*="Requests"]')).toBeNull();
+            // The row says it as one count, its parts in words.
+            const badge = row(/tiny woods/i).querySelector('[data-set-out-badge="requests"]')!;
+            expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe('▤2');
+            expect(badge.querySelector('.sr-only')!.textContent).toBe(
+                enInstant('set_out.row.requests_many', { count: 2, parts: enInstant('set_out.row.taken', { count: 2 }) }),
             );
-            expect(requests.textContent).toContain(`2/${BOARD.maxAcceptedMissions}`);
-            expect(row(/tiny woods/i).textContent).toContain(enInstant('set_out.row.taken', { count: 2 }));
+
+            row(/tiny woods/i).focus();
+            await settle();
+            const title = detailSection('requests')!.querySelector('button.lib-expansion-panel__header')!;
+            const overall = enInstant('set_out.detail.section.requests_taken', { taken: 2, max: BOARD.maxAcceptedMissions });
+            expect(title.querySelector('[data-set-out-taken-overall]')!.textContent!.trim()).toBe(overall);
+            expect(title.querySelector('.disclosure-count')!.textContent).toBe('(2)');
+            // A screen reader hears it with the header's words, not as a live region.
+            expect(title.querySelector('[data-set-out-taken-overall]')!.closest('[aria-hidden="true"]')).toBeNull();
+            expect(title.closest('[aria-live]')).toBeNull();
         });
 
         it('Events lists the Pit and the weekly raid, each with its type in words', async () => {
@@ -701,10 +715,13 @@ describe('SetOutDialogComponent', () => {
             missions = [{ id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } }];
             await openFree();
             const home = regionButton('the-hometown-wilds');
-            expect(home.querySelector('.badge.story')!.textContent).toMatch(/^!\d+$/);
-            expect(home.querySelector('.badge.board')!.textContent).toBe('▤1');
+            // One count, story quests and taken together, as a row has it.
+            expect(home.querySelectorAll('.badge')).toHaveLength(1);
+            const total = Number(/^▤(\d+)$/.exec(home.querySelector('.badge.requests')!.textContent!)![1]);
+            expect(total).toBeGreaterThan(1);
             const name = home.getAttribute('aria-label')!;
             expect(name.startsWith(regionName('the-hometown-wilds'))).toBe(true);
+            expect(name).toContain(enInstant('set_out.row.requests_many', { count: total, parts: '' }).replace(/: $/, ''));
             expect(name).toContain(enInstant('set_out.row.taken', { count: 1 }));
             // A shut region has none to show.
             expect(regionButton(SEALED.id).querySelector('.badge')).toBeNull();
@@ -1132,7 +1149,7 @@ describe('SetOutDialogComponent', () => {
             const run = storyRunRow()!;
             expect(run.textContent).toContain('The Back Lanes');
             expect(run.textContent).toContain("Team Rascal's trail is still warm.");
-            expect(run.querySelector('.badge.beacon')?.textContent).toContain(enText('set_out.row.beacon'));
+            expect(run.querySelector('[data-set-out-badge="story"]')?.textContent).toContain(enText('set_out.row.beacon'));
             expect(run.getAttribute('aria-disabled')).toBeNull();
             // Listed straight under Act 2's header.
             const items = [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
@@ -1801,6 +1818,198 @@ describe('SetOutDialogComponent', () => {
         });
     });
 
+    describe('less at once: rows, rail, header and footer (#6365 item 2)', () => {
+        /** Act 1 under way, its next scene in Tiny Woods (the Team Log's line). */
+        function nextIsTinyWoods(): void {
+            journalRows = [
+                {
+                    id: 'act1',
+                    nameKey: CAMPAIGN_ROUTE[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 7,
+                    next: { key: 'story.square.log.story.next.boss', dungeonId: TINY_WOODS.id },
+                },
+            ];
+        }
+        const badgeKeys = (el: Element) =>
+            [...el.querySelectorAll('[data-set-out-badge]')].map(b => b.getAttribute('data-set-out-badge'));
+        const railLine = (name: string) => tab(name).querySelector('.detail')?.textContent?.trim() ?? null;
+        const REQUEST = { id: 'board-1', type: 'rescue', client: 'Pidgey', target: 'Caterpie', dungeonId: TINY_WOODS.id, targetFloor: 2, difficulty: 1 };
+        /** Tiny Woods with everything at once: the marker, a request taken, cleared. */
+        function busyTinyWoods(): void {
+            nextIsTinyWoods();
+            missions = [{ id: 'm1', status: 'accepted', missionJson: REQUEST }];
+            cleared = true;
+        }
+
+        it('a row draws two badges, Next first; the one left over stays in its name, in words', async () => {
+            busyTinyWoods();
+            await openFree();
+            const tiny = row(/tiny woods/i);
+            expect(badgeKeys(tiny)).toEqual(['next', 'requests']);
+            expect(tiny.querySelector('[data-set-out-badge="requests"] [aria-hidden="true"]')!.textContent).toBe('▤1');
+            // ★ Cleared is not drawn, but the row's name still says it.
+            expect(tiny.querySelector('[data-set-out-badge="cleared"]')).toBeNull();
+            expect(tiny.querySelector('[data-set-out-badges-more]')!.textContent).toBe(enText('set_out.row.cleared'));
+            expect(tiny.textContent).toContain(enText('set_out.row.cleared'));
+            // Every drawn badge is a glyph with its words; no badge is color alone.
+            for (const badge of tiny.querySelectorAll('[data-set-out-badge]')) {
+                expect(badge.querySelector('[aria-hidden="true"]')!.textContent!.trim()).not.toBe('');
+                expect(badge.querySelector('.sr-only')!.textContent!.trim()).not.toBe('');
+            }
+            // No row anywhere carries more than two.
+            for (const b of rowButtons()) expect(badgeKeys(b).length).toBeLessThanOrEqual(2);
+        });
+
+        it('without the marker: requests then cleared; no separate taken or board badge', async () => {
+            missions = [{ id: 'm1', status: 'accepted', missionJson: REQUEST }];
+            await openFree();
+            const tiny = row(/tiny woods/i);
+            expect(badgeKeys(tiny)).toEqual(['requests', 'cleared']);
+            expect(tiny.querySelector('[data-set-out-badges-more]')).toBeNull();
+            expect(tiny.querySelector('.badge.taken, .badge.board')).toBeNull();
+        });
+
+        it('a shut row draws no badge; its line is the lock reason alone', async () => {
+            await openFree();
+            const shut = rowButtons().find(b => b.classList.contains('locked'))!;
+            expect(badgeKeys(shut)).toEqual([]);
+            const line = shut.querySelector('.line')!.textContent!;
+            expect(line.startsWith(`${enText('set_out.row.locked')}: `)).toBe(true);
+            expect(line).not.toContain(' · ');
+        });
+
+        it('second line: the level range on Free Exploration; Required or Side trip, never the range, on Story', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat]);
+            await open();
+            tab('set_out.tab.free.name').click();
+            await settle();
+            const levels = (line: string) => /Lv/.test(line);
+            const freeLine = row(/tiny woods/i).querySelector('.line')!.textContent!;
+            expect(levels(freeLine)).toBe(true);
+            expect(freeLine).not.toContain(enText('set_out.row.required'));
+
+            tab('set_out.tab.story.name').click();
+            await settle();
+            const storyLine = row(/tiny woods/i).querySelector('.line')!.textContent!;
+            const [word, ...rest] = storyLine.split(' · ');
+            expect([enText('set_out.row.required'), enText('set_out.row.optional')]).toContain(word);
+            // At most the story's floors after the word; no level range.
+            expect(rest.length).toBeLessThanOrEqual(1);
+            if (rest.length) expect(rest[0]).toMatch(/^Story: /);
+            expect(levels(storyLine)).toBe(false);
+        });
+
+        it('rail lines only where they carry status: Story its act, Events its count, Free Exploration none', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat]);
+            await open();
+            expect(railLine('set_out.tab.free.name')).toBeNull();
+            expect(railLine('set_out.tab.story.name')).toBe(
+                enInstant('set_out.story.act', { n: 1, name: enText(CAMPAIGN_ROUTE[0].nameKey) }),
+            );
+            expect(railLine('set_out.tab.events.name')).toMatch(/^\d+ on now$/);
+            expect(pane().textContent).not.toContain('All open places');
+        });
+
+        it('keyboard: rail to list to the Requests section to Enter!, over the trimmed gate', async () => {
+            busyTinyWoods();
+            const { closed } = await openFree();
+            // The header: title and List | Map, no requests count.
+            expect(pane().querySelector('.gate-head')!.textContent).not.toMatch(/\d+\/\d+/);
+
+            // The rail: Free Exploration selected, with no second line.
+            selectedTab().focus();
+            expect(railLine('set_out.tab.free.name')).toBeNull();
+
+            // The list: the cursor moves the detail.
+            row(/tiny woods/i).focus();
+            await settle();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            key('ArrowDown', document.activeElement!);
+            await settle();
+            expect(detailTitle()).not.toBe(TINY_WOODS.displayName);
+            key('ArrowUp', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            // Enter on the row sets out for nowhere.
+            key('Enter', document.activeElement!);
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+
+            // Requests opens by Enter on its header; the team's count heads it.
+            const header = detailSection('requests')!.querySelector<HTMLButtonElement>('button.lib-expansion-panel__header')!;
+            header.focus();
+            expect(header.getAttribute('aria-expanded')).toBe('false');
+            expect(pressActivationKey(header, 'Enter')).toBe(true);
+            await settle();
+            expect(header.getAttribute('aria-expanded')).toBe('true');
+            expect(header.querySelector('[data-set-out-taken-overall]')!.textContent!.trim()).toBe(
+                enInstant('set_out.detail.section.requests_taken', { taken: 1, max: BOARD.maxAcceptedMissions }),
+            );
+            expect(detailSection('requests')!.querySelector('button.request[data-state="taken"]')).not.toBeNull();
+
+            // Enter!, named for the place, by Space; the under-level warning is not there at Lv 20.
+            expect(pane().querySelector('.under-level')).toBeNull();
+            expect(enterButton().textContent).toContain(TINY_WOODS.displayName);
+            expect(pressActivationKey(enterButton(), ' ')).toBe(true);
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('pad: the d-pad walks the badged rows, A opens Requests, LB/RB cycle the rail, Start enters', async () => {
+            busyTinyWoods();
+            TestBed.inject(InputDeviceService).use('gamepad');
+            const { closed } = await openFree();
+            row(/tiny woods/i).focus();
+            await settle();
+            pad('pmdDialogDown', 'down');
+            pad('pmdDialogDown', 'up');
+            await settle();
+            expect(document.activeElement).not.toBe(row(/tiny woods/i));
+            pad('pmdDialogUp', 'down');
+            pad('pmdDialogUp', 'up');
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(badgeKeys(document.activeElement!)).toEqual(['next', 'requests']);
+            // A on the row chooses nothing.
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+
+            // A on the Requests header opens it (the dialog bridge clicks what has focus).
+            const header = detailSection('requests')!.querySelector<HTMLButtonElement>('button.lib-expansion-panel__header')!;
+            header.focus();
+            now += GRACE + 10;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(header.getAttribute('aria-expanded')).toBe('true');
+            expect(header.textContent).toContain(
+                enInstant('set_out.detail.section.requests_taken', { taken: 1, max: BOARD.maxAcceptedMissions }),
+            );
+
+            // The shoulders cycle the rail and back; Story's line is its act, Free's none.
+            pad('pmdTabStripNext', 'down');
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+            pad('pmdTabStripPrev', 'down');
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+            expect(railLine('set_out.tab.free.name')).toBeNull();
+
+            // Start is Enter! for the place under the cursor, named, with (Start).
+            row(/tiny woods/i).focus();
+            await settle();
+            expect(enterButton().textContent).toContain(enInstant('set_out.footer.pad_hint', { button: 'Start' }));
+            pad('pmdSetOutEnter', 'down');
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+    });
+
     describe('a phone: the detail is a page with a back bar (#6365)', () => {
         async function openPhone(): Promise<Opened> {
             const opened = await openFree();
@@ -2011,13 +2220,14 @@ describe('SetOutDialogComponent', () => {
             }).filter(quest => quest.mission.dungeonId === TINY_WOODS.id);
             expect(quests.length).toBeGreaterThan(0);
             const spoken = enInstant('set_out.row.story', { count: quests.length });
-            const badge = row(/tiny woods/i).querySelector('.badge.story')!;
-            expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(`!${quests.length}`);
-            expect(badge.querySelector('.sr-only')!.textContent).toBe(spoken);
+            // One requests count on the row; its words name the story quests.
+            const badge = row(/tiny woods/i).querySelector('[data-set-out-badge="requests"]')!;
+            expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(`▤${quests.length}`);
+            expect(badge.querySelector('.sr-only')!.textContent).toContain(spoken);
 
             chip('requests')!.click();
             await settle();
-            expect(row(/tiny woods/i).querySelector('.badge.story')).not.toBeNull();
+            expect(row(/tiny woods/i).querySelector('[data-set-out-badge="requests"]')).not.toBeNull();
 
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();

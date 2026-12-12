@@ -27,12 +27,23 @@ describe('gate tabs', () => {
         expect(defaultGateTab(false)).toBe('free');
     });
 
-    it('second lines: the current act, events on now', () => {
-        const tabs = gateTabs(t, { ...BASE, currentAct: 'Act 2 · The Toll', events: 1 });
-        const detail = Object.fromEntries(tabs.map(tab => [tab.key, tab.detail]));
-        expect(detail['story']).toBe('Act 2 · The Toll');
-        expect(detail['events']).toBe(t('set_out.tab.events.detail_on', { count: 1 }));
-        expect(gateTabs(t, BASE).find(tab => tab.key === 'story')!.detail).toBe(t('set_out.tab.story.detail_done'));
+    // A second line only where it carries status (#6365 item 2).
+    it.each<{ name: string; state: GateTabState; lines: Record<string, string | undefined> }>([
+        {
+            name: 'an act in progress, two events on',
+            state: { currentAct: 'Act 2 · The Toll', events: 2 },
+            lines: { story: 'Act 2 · The Toll', free: undefined, events: t('set_out.tab.events.detail_on', { count: 2 }) },
+        },
+        {
+            name: 'the story done, nothing on',
+            state: BASE,
+            lines: { story: t('set_out.tab.story.detail_done'), free: undefined },
+        },
+    ])('rail lines: $name', ({ state, lines }) => {
+        const tabs = gateTabs(t, state);
+        expect(Object.fromEntries(tabs.map(tab => [tab.key, tab.detail]))).toEqual(lines);
+        // Free Exploration carries no filler line, not even an empty one.
+        expect('detail' in tabs.find(tab => tab.key === 'free')!).toBe(false);
     });
 
     it('type chips: All plus each kind present, none when only one kind is on', () => {

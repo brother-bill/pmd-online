@@ -62,19 +62,22 @@ export interface GateTabState {
     readonly events: number;
 }
 
-/** The rail's tabs: icon, name and one-line state. Empty tabs are left out. */
+/**
+ * The rail's tabs: icon, name and, only where it carries status, a second
+ * line (#6365 item 2): Story's current act, Events' "N on now". Free
+ * Exploration has none (its old "All open places" said nothing). Empty tabs
+ * are left out.
+ */
 export function gateTabs(t: GateTranslate, state: GateTabState): PmdTab<GateTab>[] {
-    const detail: Record<GateTab, string> = {
+    const detail: Record<GateTab, string | undefined> = {
         story: state.currentAct ?? t('set_out.tab.story.detail_done'),
-        free: t('set_out.tab.free.detail'),
+        free: undefined,
         events: t('set_out.tab.events.detail_on', { count: state.events }),
     };
-    return GATE_TABS.filter(key => gateTabShown(key, state)).map(key => ({
-        key,
-        label: t(NAME_KEY[key]),
-        detail: detail[key],
-        glyph: GLYPH[key],
-    }));
+    return GATE_TABS.filter(key => gateTabShown(key, state)).map(key => {
+        const line = detail[key];
+        return { key, label: t(NAME_KEY[key]), glyph: GLYPH[key], ...(line ? { detail: line } : {}) };
+    });
 }
 
 /** Story and Free Exploration always have something (a locked act still says why); Events hides while empty. */
