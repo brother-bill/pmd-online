@@ -92,6 +92,20 @@ export class SaveDatabaseClosedService {
     /** Writes waiting for the reopen, told how it went. */
     private waiting: ((open: boolean) => void)[] = [];
 
+    /**
+     * How many times the save has left `open` in this page: a close for
+     * good, a reopen starting, or this tab replacing its own database. Never goes down, so a reader that saw one
+     * value and later sees another knows the save closed in between, even
+     * if a reopen has already put it back (`CrashReportService`'s held
+     * transaction aborts).
+     */
+    private closures = 0;
+
+    /** See `closures`. */
+    closeCount(): number {
+        return this.closures;
+    }
+
     /** True while the save is not open: reopening or closed for good. */
     isClosed(): boolean {
         return this._closedAt() !== null;
@@ -121,6 +135,7 @@ export class SaveDatabaseClosedService {
      */
     markClosed(now: number = Date.now()): boolean {
         if (this._state() === 'closed') return false;
+        if (this._state() === 'open') this.closures++;
         if (this._closedAt() === null) this._closedAt.set(now);
         this._state.set('closed');
         this.release(false);
@@ -130,6 +145,7 @@ export class SaveDatabaseClosedService {
     /** The browser closed a connection and the tab will try to reopen it. True when this starts a reopen. */
     markReopening(now: number = Date.now()): boolean {
         if (this._state() !== 'open') return false;
+        this.closures++;
         this._closedAt.set(now);
         this._state.set('reopening');
         return true;
@@ -157,6 +173,8 @@ export class SaveDatabaseClosedService {
      */
     beginReplace(): void {
         this.replacements += 1;
+        // The old connection closes: its aborted transactions are that close.
+        this.closures++;
     }
 
     /** The replace `beginReplace` started is over, opened or not. */
