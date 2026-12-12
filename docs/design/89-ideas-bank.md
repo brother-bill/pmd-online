@@ -1,4 +1,6 @@
-# 87. Ideas bank: parked ideas from Discord and the owner
+# 89. Ideas bank: parked ideas from Discord and the owner
+
+<!-- doc-followups-baseline: 4 -->
 
 _Provenance: started 2026-12-10 (fleet job 9064) at the owner's request, as a living list. An entry records an idea and the owner's response to it; it is **not** a decision to build. A board ticket (frozen or idea) stays on the board, and its entry here only points at it._
 
