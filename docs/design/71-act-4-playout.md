@@ -1,7 +1,5 @@
 # 71: Act 4, "The Silent Chasm": the playout
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: written 2026-11-03 in an operator session (story designer
 brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine),
 [doc 70](70-act-3-playout.md) (Act 3's playout, written the same day) and the
@@ -1361,7 +1359,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     use the approved formula on revisit; the Loyal Three and Pecharunt are
     not recruitable in the first campaign (§17 Q5).
 20. **Left open by part 1 of the build** (2026-11-03; §21 says why each was
-    deferred):
+    left, and Open items holds what is still undone):
     - **Maps**: Harrowfield and Lastlight (item 2) are told over their
       backdrops from the square; Hold it for me plays in the square at
       night. Since art pass 2 (2026-11-04) both are walkable region maps
@@ -2302,3 +2300,47 @@ es and ja do not carry these scenes yet, so no key moved there.
   never plays again. Its `return-crossing` is unrecorded, so the Team Log's
   replay shows the three answers ("The answers: …"), and a stage replay
   asks it on the throwaway save.
+
+## Open items
+
+Checked against the code on 2026-12-12. Act 4 is built and released;
+§15 item 20 lists what the build approximated, and this is what is still
+undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
+whether to keep it is the owner's question in doc 68's Open items (#5072).
+
+- #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
+  Pecharunt's outro choice; the screen is doc 68 §3.4's.
+- #6488 **A party member before the festival** at Pecharunt (§16.1): there
+  is no per-member scene or template boss for them; they see the starter's
+  scene through the party word.
+- #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
+  beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
+  Lastlight board.
+- #6491 **Evensong as a visitable district and Zosma room** (item 14), with
+  the region maps' world rooms.
+- #6492 **Lastlight's beats onto its map** (item 2): A4-2a and Kirlia's masks
+  talk still play from the square over the painting; Harrowfield's A4-1a
+  moved with R85.
+- #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
+  and the hill, and the Chasm's Stellar-Lamp-lit and graypatch floors
+  (B25F to B39F).
+- #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
+  Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
+  three waves, and the hoard visibly lifting.
+- #6495 **Sound** (items 10, 18): the act's ElevenLabs sounds, a sourced
+  bell ring for the `EVT_Assembly_Bell` stand-in (`BELL_RING_SFX`), and a
+  separate "name returned" stinger at A4-7a.
+- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13, 15, and item 3's
+  road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
+  Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
+  bells as key items; the little dance as a hero emote; the choral oath box
+  and the lantern wall's closed vocabulary; the Return's rising subtitles;
+  credits with Team Log stills and a name list; Act 4's dotted road on the
+  Gate map (`CAMPAIGN_ROUTE` stops at Act 3).
+- #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
+  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
+  bargain and the chalk star.
+- none (a builder's decision, §21 item 10, that the owner may revisit):
+  rescue runs of a story descent are not capped.
+- none (a builder's decision, §21 item 11): the Totodile garnish is left
+  out of Calyrex's table.

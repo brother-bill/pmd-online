@@ -1,7 +1,5 @@
 # 70: Act 3, "Not Chosen. Called.": the playout
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: written 2026-11-03 in an operator session (story designer
 brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine and
 its Act 2 playout) and the source docs 13, 14, 15, 20, 60 and 61. Design only:
@@ -1235,7 +1233,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
     when it asks to join. Chime and Team Rascal are not recruitable.
 
 
-### §14.1 Part 1 as built: what is still owed (TODO, 2026-11-03)
+### §14.1 Part 1 as built: what is still owed (2026-11-03; what is left is under Open items)
 
 Movements 0 to 3 are built (§19). Where a map is missing they are staged
 on the square or over a painting of the place (`STORY_BACKDROPS`, doc 68
@@ -2154,3 +2152,28 @@ holds it (`after.2b`); the Partner says it out loud, as Darkrai told them
   met there. "Someone small" stays unseen (doc 71).
 - The hero's reunion with the Partner after Act 4's farewell is A4-6c, the
   Return; this pass does not touch Act 4.
+
+## Open items
+
+Checked against the code on 2026-12-12. Act 3 is built (§19); §14.1 lists
+what the build approximated, and this is what is still undone. The Long
+Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
+question in doc 68's Open items (#5072).
+
+- #6487 **The Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as
+  Vow 1 is; the screen is doc 68 §3.4's.
+- #6490 **Story on the quest board** (item 15, A3-4b): board notices with a
+  choice or a payment (Charizard's letter and the charter are square
+  scenes), and the return jobs as board missions rather than a montage.
+- #6492 **Beats onto their region maps** (item 2): A3-1a onto
+  `HalfturnScene`, A3-7a and A3-7c onto `ObservatoryScene`, through the R85
+  hand-off (`region-story-handoff.ts`). Both still play from the square
+  over a painting.
+- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
+  and the hideout with its stash panel, Giratina's inverted arena, and the
+  sky of wells as a layer with its online pulses.
+- #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
+  Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
+  square's rare repeat stutter until A3-2a.
+- #6495 **Sound** (item 18): none of the act's ElevenLabs sounds exist;
+  the blizzard, wind and backwards roar are text.
