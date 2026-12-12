@@ -5,6 +5,11 @@
  * dungeon plays them as plain damage. Each row was read off the move's
  * Bulbapedia page ("In the Mystery Dungeon series", the Explorers row) and
  * cites it. Keyed by dex id.
+ *
+ * Below it, the tracking the audit's `## Open items` is written from
+ * (`AUDIT_TRACKING`, `CATEGORY_TICKETS`): the ticket, or the reason for none,
+ * of each candidate the audit lists under `## Needs a decision`, and of each
+ * category ticket that owns a difference.
  */
 
 /** The category ticket under #5461 that owns a gap (doc 83 §3's rule files), or none of them. */
@@ -167,4 +172,51 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
         source: `${BP}Psyshock_(move)`,
     },
+};
+
+// ─── Tracking ──────────────────────────────────────────────────────────────
+
+/**
+ * How one piece of the audit's undone work is tracked: the ticket that holds
+ * it (`#1234`, or another repository's `api-time#620`), or `none` with the
+ * reason it needs no ticket. It becomes the opening of the doc's Open items
+ * bullet (docs/design/README.md, "Open items"; `pnpm run lint:doc-followups`).
+ */
+export type Tracking = { readonly ticket: string } | { readonly none: string };
+
+/** The `AUDIT_TRACKING` key of the row for every unchecked move without a row of its own. */
+export const UNCHECKED_GROUP = 'unchecked-group';
+
+/**
+ * The tracking of each Needs a decision candidate the audit emits: a
+ * priority move not yet checked against Bulbapedia, or a difference no
+ * category ticket under #5461 owns. Keyed by dex id, or `UNCHECKED_GROUP`
+ * for every unchecked move without a row of its own. A candidate with no row
+ * renders an Open items bullet with no ticket, which `lint:doc-followups`
+ * fails, so a new candidate cannot land untracked.
+ */
+export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
+    /** #6320: check the unchecked moves against Bulbapedia's Mystery Dungeon pages (#6319 files it as its own ticket). */
+    [UNCHECKED_GROUP]: { ticket: '#6320' },
+};
+
+/**
+ * The category ticket under #5461 that owns each category's differences
+ * (doc 83 §7). The children were filed without numbers of their own in this
+ * repository: every category commit cites the parent ("Stat moves: … (#5461)",
+ * "(#5461, deferred)"), and the owner confirmed on 2026-12-12 that there are
+ * no separate child tickets, so each row cites #5461. A category with no row renders its Open items bullet with no ticket.
+ */
+export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, 'none'>, Tracking>>> = {
+    'multi-hit': { ticket: '#5461' },
+    'fixed-damage': { ticket: '#5461' },
+    range: { ticket: '#5461' },
+    'recoil-drain': { ticket: '#5461' },
+    deferred: { ticket: '#5461' },
+    trapping: { ticket: '#5461' },
+    'stat-stages': { ticket: '#5461' },
+    'status-chance': { ticket: '#5461' },
+    protection: { ticket: '#5461' },
+    counter: { ticket: '#5461' },
+    'self-ko': { ticket: '#5461' },
 };
