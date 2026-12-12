@@ -1121,8 +1121,13 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(regionalForm('Linoone-Galar')?.label).toBe('Galarian Linoone');
         const evolutionColumn = REGIONAL_FORM_TABLE.headings.indexOf('Evolution here');
         expect(REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Galarian Linoone')?.[evolutionColumn]).toBe(
-            'From Zigzagoon-Galar at level 20 at the Luminous Spring in The Hollow Crown. Into Obstagoon at level 35');
+            'From Zigzagoon-Galar at level 20. Into Obstagoon at level 35');
         expect(REGIONAL_EVOLVING).toContain('Linoone-Galar into Obstagoon at level 35');
+        // Owner 2026-12-10 (#6340): a regional form's own line is open at every Spring.
+        expect(REGIONAL_EVOLVING).toContain('Vulpix-Alola into Ninetales-Alola with a Luminous Ribbon');
+        expect(REGIONAL_EVOLVING).toContain('Zigzagoon-Galar into Linoone-Galar at level 20');
+        expect(REGIONAL_TRAVEL_ONLY).not.toContain('Ninetales-Alola');
+        expect(REGIONAL_TRAVEL_ONLY).toContain('Vulpix-Alola');
         // Discord 2026-12-10 (epic #84): every regional form has a Spring, so none is stuck.
         expect(REGIONAL_STUCK).toEqual([]);
         // The town's Spring still makes a Cubone the usual Marowak.

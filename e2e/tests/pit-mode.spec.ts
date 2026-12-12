@@ -69,7 +69,7 @@ test.describe('the pit (endless mode)', () => {
         await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
         // The node opens the Pit's row on the Events tab (player feedback
         // 2026-09-24: nothing enters on the press that selected it): the
-        // row is chosen, and Enter! is the second, explicit press.
+        // row is selected, and Enter! is the second, explicit press.
         const gate = page.locator('app-set-out-dialog');
         await gate.locator('.place-list button.place[data-kind="pit"]').click();
         await gate.locator('[data-set-out-enter]').click();

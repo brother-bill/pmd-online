@@ -11079,7 +11079,11 @@
                 "claim-reward": "Reclamar la recompensa de {{title}}",
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
-                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate"
+                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
+                "claim-rescue-on-the-way-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-on-the-way-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
+                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -11151,7 +11155,10 @@
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
                 "title": "🆘 {{team}} ({{species}})",
-                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate"
+                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
+                "on-the-way-one": "1 rescatador ya en camino",
+                "on-the-way-many": "{{count}} rescatadores ya en camino",
+                "first-finisher-wins": "Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -18374,6 +18381,13 @@
                 "quick_mark": "Ranura {{slot}}",
                 "quick_mark_aria": "en la ranura rápida {{slot}}"
             },
+            "rest": {
+                "title": "¿Guardar y salir?",
+                "body": "Tu equipo vuelve a casa y la expedición espera en el tablón. Lo que recojas, compres o robes en este piso se queda aquí, y los Poké gastados no se devuelven. Baja las escaleras antes para conservarlo.",
+                "left": "Se queda aquí: {{items}}.",
+                "yes": "Guardar y salir",
+                "no": "Seguir explorando"
+            },
             "buffer": {
                 "kind": {
                     "move": "{{move}}",
@@ -19283,7 +19297,8 @@
                 "cap_none_label": "Nivel del equipo",
                 "cap_value": "Nv {{level}}"
             },
-            "tiles_label": "De un vistazo"
+            "tiles_label": "De un vistazo",
+            "back_to": "Volver a {{tab}}"
         },
         "regions": {
             "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
@@ -19375,7 +19390,6 @@
             "notices": "Con encargos"
         },
         "footer": {
-            "back": "Volver",
             "enter": "¡Entrar!",
             "enter_aria": "Entrar en {{place}}",
             "enter_none": "Elige primero un lugar",

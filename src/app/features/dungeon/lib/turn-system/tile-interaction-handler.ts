@@ -223,11 +223,15 @@ export class TileInteractionHandler {
         const count = tileState.hasItem.count ?? 1;
         const missionId = tileState.hasItem.missionId;
         // A ware on the carpet is held for purchase, not owned. Once the
-        // brothers are hostile the shelf is just floor loot — there is
-        // nobody left behind the counter to charge you. (Wares never sit on
-        // the stairs: the shop builder keeps them off.)
-        if (tileState.hasItem.shopPrice !== undefined && !this.store.shopHostile?.()) {
-            return this.holdShopItem(pos, itemKey, count, tileState.hasItem.shopPrice, context);
+        // brothers are hostile nobody is left behind the counter to charge
+        // you, so it goes straight into the bag, but it is still stolen: its
+        // price joins the run's stolen total (`bookStolenWare`), or striking
+        // and beating Kecleon first made the whole shelf free (Discord
+        // 2026-12-09). (Wares never sit on the stairs: the shop builder
+        // keeps them off.)
+        const shopPrice = tileState.hasItem.shopPrice;
+        if (shopPrice !== undefined && !this.store.shopHostile?.()) {
+            return this.holdShopItem(pos, itemKey, count, shopPrice, context);
         }
         // Poké piles bypass the bag entirely: the whole pile lands in
         // run-locked money (banked on a successful exit, doc 03)
@@ -245,6 +249,7 @@ export class TileInteractionHandler {
             return { type: 'full-bag', itemKey, itemCount: count, missionId };
         }
         this.dungeonState.pickUpItem(pos.x, pos.y);
+        if (shopPrice !== undefined) this.store.bookStolenWare?.(shopPrice);
         context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
             x: pos.x, y: pos.y, itemKey, count, missionId,

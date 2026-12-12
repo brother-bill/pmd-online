@@ -79,10 +79,16 @@ describe('regional Springs (REGIONAL_SPRINGS)', () => {
         }
     });
 
-    it('keeps regional edges out of the list the Guild Register is generated from', () => {
+    it('keeps base-to-regional edges out of the list the Guild Register is generated from', () => {
+        // Owner, 2026-12-10 (#6340): a regional form enters the register's list
+        // only from a regional form of the same region (Vulpix-Alola → Ninetales-Alola).
         for (const species of dex().species) {
             for (const target of evolutionTargets(species.name)) {
-                expect(formRegionOf(dex().species.get(target.toSpecies)!), target.toSpecies).toBeNull();
+                const into = formRegionOf(dex().species.get(target.toSpecies)!);
+                if (into) expect(formRegionOf(species), `${species.name} → ${target.toSpecies}`).toBe(into);
+            }
+            for (const target of regionalEvolutionTargets(species.name)) {
+                expect(formRegionOf(species), `${species.name} → ${target.toSpecies}`).toBeNull();
             }
         }
     });
@@ -133,17 +139,19 @@ describe('evolving into a regional form', () => {
         ]);
     });
 
-    it('evolves a regional form further at its own Spring (Vulpix-Alola, Slowpoke-Galar, Sliggoo-Hisui)', () => {
-        expect(evolutionOptionsFor('Vulpix-Alola', 30, 1, 0, [], [], undefined, { springRegion: COAST })).toMatchObject([
-            { toSpecies: 'Ninetales-Alola', condition: 'ribbon', regionId: COAST },
+    it('evolves a regional form further at any Spring, as a usual edge (Vulpix-Alola, Slowpoke-Galar, Sliggoo-Hisui)', () => {
+        for (const site of [{}, { springRegion: COAST }, { springRegion: CROWN }]) {
+            const vulpix = evolutionOptionsFor('Vulpix-Alola', 30, 1, 0, [], [], undefined, site);
+            expect(vulpix).toMatchObject([{ toSpecies: 'Ninetales-Alola', condition: 'ribbon' }]);
+            expect(vulpix[0].regionId).toBeUndefined();
+        }
+        expect(regionalEvolutionTargets('Vulpix-Alola')).toEqual([]);
+        expect(evolutionNeedsFor('Vulpix-Alola', 30, 0)).toEqual([
+            { toSpecies: 'Ninetales-Alola', toDexNo: 38, need: 'ribbon' },
         ]);
-        expect(evolutionOptionsFor('Vulpix-Alola', 30, 1)).toEqual([]);
-        expect(
-            evolutionOptionsFor('Slowpoke-Galar', 40, 1, 0, [], [], undefined, { springRegion: CROWN }).map(o => o.toSpecies),
-        ).toEqual(['Slowbro-Galar', 'Slowking-Galar']);
-        expect(
-            evolutionOptionsFor('Sliggoo-Hisui', 50, 0, 0, [], [], undefined, { springRegion: SKY }).map(o => o.toSpecies),
-        ).toEqual(['Goodra-Hisui']);
+        expect(evolutionOptionsFor('Slowpoke-Galar', 40, 1).map(o => o.toSpecies)).toEqual(['Slowbro-Galar', 'Slowking-Galar']);
+        expect(evolutionOptionsFor('Sliggoo-Hisui', 49, 0)).toEqual([]);
+        expect(evolutionOptionsFor('Sliggoo-Hisui', 50, 0).map(o => o.toSpecies)).toEqual(['Goodra-Hisui']);
     });
 
     it('holds back what the Guild Register refuses, as a `register` need, here or elsewhere once ready', () => {
