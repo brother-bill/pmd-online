@@ -9,6 +9,7 @@ import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Take (ticket #3111), the scene half of `take-held-item.spec.ts`, driven
@@ -162,7 +163,7 @@ describe('Trip Trap, an ally’s held item (#5850)', () => {
         ].call(scene);
 
         const state = new DungeonStateManager();
-        state.processGenerationResult(blankFloor());
+        state.processGenerationResult(blankFloor(), NEUTRAL_LOOT_KEY);
         const inventory: { itemKey: string; count: number }[] = [];
         const store = {
             inventory: () => inventory,
