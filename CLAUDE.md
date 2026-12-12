@@ -41,6 +41,7 @@ cd e2e && npx playwright test             # MUST run from e2e/ — from the app 
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
 pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
+pnpm run lint:doc-followups               # whenever a doc under docs/audit or docs/design changed
 ```
 
 - **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
@@ -945,6 +946,24 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
   lookups and the cache and picked up by `spriteVariantFor`; its words are
   `arrivedAsLine`, in the row's accessible name, never art alone.
+  - **The lookups take a `PortraitSubject`, never a species string**
+    (owner 2026-12-10: a shiny Groudon in the Set Out footer showed the
+    plain portrait under a ✨, because the footer asked for the species).
+    `portraitOf(pokemon)` for any Pokémon somebody has (a roster entry, a
+    peer's presence, a vault or market row, a Minecraft arrival: its coat and
+    arrived form come along), `speciesPortrait(species)` for a face that is
+    nobody's (a wild list, a boss, an NPC, a dex page, a species being
+    picked). Carry the subject on the row's data (`SettingOutMember.portrait`,
+    `VaultPick.portrait`, a `TradeSummaryLine`'s), so the template never
+    rebuilds it from a species. A shiny keeps its ✨ badge beside its own
+    shiny face (the cue that is not color, WCAG 1.4.1); the base portrait
+    under it is only the fallback for a species with no recolor.
+    `portrait-subject.guard.spec.ts` lists every `speciesPortrait` caller
+    with its reason, and every file that builds a portrait by hand
+    (`buildImageUrl`, `getFace`, `portraitVariantsFor`, ...) with how it
+    resolves the coat; a new one fails it until it is listed. A canvas
+    portrait (the emote bubble) takes the body's coat from
+    `PMDAnimationDriver.portraitCoat`.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1272,6 +1291,33 @@ bug, because it hand-rolled its buttons and focus CSS. So:
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
     rewrites them in place (no path: the whole app). A word that is
     American too comes out of `scripts/american-spelling/british-words.mjs`.
+- **Work a doc leaves undone goes under its `## Open items`, with its
+  ticket** (#6319, 2026-12-12). Any doc under `docs/audit/` or
+  `docs/design/` that leaves work undone has that section, and every bullet
+  there starts with a ticket id (`#1234`, or `api-time#620`) or with
+  `none (<reason>)`, and may add `done` or `superseded by #id` after the id.
+  A generated audit emits a `## Needs a decision` section (one bullet per
+  candidate, its name first) and an Open items bullet naming each candidate.
+  `pnpm run lint:doc-followups` (`scripts/doc-followups/check.mjs`, right
+  after the spelling guard in `pnpm run lint`) holds it:
+  - It fails on an Open items bullet with neither, and on a generated
+    audit's candidate that no Open items bullet names.
+  - It fails on a block anywhere else (a paragraph, list item, table row or
+    heading, read whole) holding `phase 2`, `deferred`, `follow-up`, `TODO`,
+    `not yet checked` or `open question` with no ticket id in that block.
+    Code spans and fences are not read, nor a generated region (from the
+    heading over a `<!-- GENERATED` comment to the next heading at its level;
+    the whole file under the H1), whose words its generator owns.
+  - A marker word that is a NAME (the move category `mechanic:deferred`)
+    goes in `scripts/doc-followups/allowlist.mjs` with a reason. Never
+    an entry for undone work: file the ticket.
+  - A doc that broke the rule before the check carries
+    `<!-- doc-followups-baseline: N -->` under its H1. It fails above N,
+    and below N asks you to lower it, like `eslint-rules/lib-allowlist.mjs`:
+    a doc you fix gets its count lowered in the same PR, and a new
+    follow-up never rides on an old count.
+  - `readOpenItems(file)` there is the parser for anything that reads the
+    bullets (`{ line, ids, status, reason }`); never a second one.
 - Dev server: `pnpm dev` (`scripts/dev.mjs`: `ng serve --port 4201`, with
   the game's assets served at `/assets-local` from `assets-local/` or
   `PMD_ASSETS_DIR`, a local copy of the CDN; README.md, "Assets"). The dev
