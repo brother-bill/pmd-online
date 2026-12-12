@@ -6,7 +6,13 @@ import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type Sent
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, SaveNotWrittenError } from '../database/save-database-closed';
+import {
+    SAVE_CLOSED_BY_VERSIONCHANGE_REPORT,
+    SAVE_CLOSED_REPORT,
+    SAVE_REOPENED_REPORT,
+    SaveDatabaseClosedService,
+    SaveNotWrittenError,
+} from '../database/save-database-closed';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
 import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
@@ -586,6 +592,63 @@ describe('CrashReportService (pmd-online)', () => {
                     data: { where: 'tutorial-skip/recovery', level: 'info' } },
             ]);
             expect(sentry.captureException).toHaveBeenCalledOnce();
+        });
+
+        it('the save closed by a versionchange (a deploy retired it) is counted and a breadcrumb, never an event (2026-12-12)', () => {
+            quiet();
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 11, 12));
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const breadcrumb = vi.spyOn(reports, 'addBreadcrumb');
+            reports.reportSaveClosed('versionchange', { collection: 'pmdRoster', change: 'delete' });
+
+            // Closed all the same: the Reload prompt is up and every write refused.
+            expect(TestBed.inject(SaveDatabaseClosedService).isLost()).toBe(true);
+            // On a sampled day too: info is never sent.
+            expect(message).not.toHaveBeenCalled();
+            expect(breadcrumb.mock.calls.map(([crumb]) => [crumb.message, crumb.data])).toEqual([
+                [SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.message,
+                    { where: SAVE_CLOSED_REPORT.where, level: 'info', kind: 'save-closed:versionchange' }],
+            ]);
+
+            // And it is in the next day's summary.
+            now.mockReturnValue(Date.UTC(2026, 11, 12, 8));
+            random.mockReturnValue(0);
+            reports.captureDegradation('party/connectivity', NO_PEER);
+            expect(message.mock.calls[0][1].extra).toMatchObject({ network: { 'save-closed:versionchange': 1 } });
+        });
+
+        it('the save closed by the browser, or found by a write, is still a warning on any day', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            for (const via of ['close', 'write', 'collection'] as const) {
+                const reports = withLoader(deferredLoader().load);
+                const message = vi.spyOn(reports, 'captureMessage');
+                reports.reportSaveClosed(via, { collection: 'pmdRoster' });
+                expect(message).toHaveBeenCalledOnce();
+                expect(message.mock.calls[0][0]).toBe(SAVE_CLOSED_REPORT.message);
+                expect(message.mock.calls[0][1]).toMatchObject({ level: 'warning', tags: { via } });
+                TestBed.resetTestingModule();
+            }
+        });
+
+        it('a browser with no WebGL is an expected kind: sampled, with its GPU tags kept (2026-12-12)', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const tags = { reason: 'no-webgl', stage: 'probe', gpu_renderer: 'ANGLE (Intel)' };
+            reports.captureDegradation('render-failure', 'Game could not start: WebGL is unavailable', tags);
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][1].tags).toEqual({
+                ...tags,
+                where: 'render-failure',
+                budget_kind: 'render-failure:no-webgl',
+                sample_rate: String(BALANCE.crashReportExpectedNetworkSampleRate),
+            });
+            // A browser that blocks uploads is not on the list.
+            expect(reports.admitDegradation('render-failure', 'Game could not start: the browser blocked WebGL texture uploads')).toEqual({});
         });
 
         it('the save reopening is info and still sent, as today (PMD-ONLINE-G)', () => {
