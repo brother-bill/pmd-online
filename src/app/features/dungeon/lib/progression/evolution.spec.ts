@@ -109,6 +109,92 @@ describe('evolution engine (doc 12)', () => {
 });
 
 /**
+ * A regional form evolves along its own region's line like any other
+ * Pokémon (owner, 2026-12-10, #6340), on the @pkmn fallback: its level, or
+ * else the Luminous Ribbon (the game has no Ice Stone or Galarica Cuff).
+ * A usual form into a regional one stays closed here and in the register,
+ * left to that form's own Spring (`regional-evolution.spec.ts`).
+ */
+describe('same-region regional evolutions', () => {
+    const targets = (species: string) => evolutionTargets(species).map(t => t.toSpecies);
+
+    it('opens every regional form’s own line, by level or by the Ribbon', () => {
+        const lines: [string, string, number | 'ribbon'][] = [
+            ['Rattata-Alola', 'Raticate-Alola', 20],
+            ['Sandshrew-Alola', 'Sandslash-Alola', 'ribbon'],
+            ['Vulpix-Alola', 'Ninetales-Alola', 'ribbon'],
+            ['Diglett-Alola', 'Dugtrio-Alola', 26],
+            ['Meowth-Alola', 'Persian-Alola', 'ribbon'],
+            ['Geodude-Alola', 'Graveler-Alola', 25],
+            ['Graveler-Alola', 'Golem-Alola', 'ribbon'],
+            ['Grimer-Alola', 'Muk-Alola', 38],
+            ['Ponyta-Galar', 'Rapidash-Galar', 40],
+            ['Slowpoke-Galar', 'Slowbro-Galar', 'ribbon'],
+            ['Slowpoke-Galar', 'Slowking-Galar', 'ribbon'],
+            ['Zigzagoon-Galar', 'Linoone-Galar', 20],
+            ['Darumaka-Galar', 'Darmanitan-Galar', 'ribbon'],
+            ['Growlithe-Hisui', 'Arcanine-Hisui', 'ribbon'],
+            ['Voltorb-Hisui', 'Electrode-Hisui', 'ribbon'],
+            ['Zorua-Hisui', 'Zoroark-Hisui', 30],
+            ['Sliggoo-Hisui', 'Goodra-Hisui', 50],
+        ];
+        for (const [from, to, rule] of lines) {
+            expect(targets(from), from).toContain(to);
+            if (rule === 'ribbon') {
+                expect(evolutionOptionsFor(from, 100, 0).map(o => o.toSpecies), `${from} without a Ribbon`).not.toContain(to);
+                expect(evolutionOptionsFor(from, 1, 1).find(o => o.toSpecies === to), from).toMatchObject({ condition: 'ribbon' });
+            } else {
+                expect(evolutionOptionsFor(from, rule - 1, 5).map(o => o.toSpecies), `${from} below ${rule}`).not.toContain(to);
+                expect(evolutionOptionsFor(from, rule, 0).find(o => o.toSpecies === to), from).toMatchObject({
+                    condition: 'level',
+                    evoLevel: rule,
+                });
+            }
+        }
+    });
+
+    it('gives a Galarian Slowpoke the choice of Slowbro-Galar or Slowking-Galar for one Ribbon', () => {
+        expect(evolutionOptionsFor('Slowpoke-Galar', 30, 1).map(o => [o.toSpecies, o.condition])).toEqual([
+            ['Slowbro-Galar', 'ribbon'],
+            ['Slowking-Galar', 'ribbon'],
+        ]);
+    });
+
+    it('keeps base-to-regional closed: a Cubone becomes Marowak only', () => {
+        expect(targets('Cubone')).toEqual(['Marowak']);
+        const closed: [string, string][] = [
+            ['Pikachu', 'Raichu-Alola'],
+            ['Cubone', 'Marowak-Alola'],
+            ['Exeggcute', 'Exeggutor-Alola'],
+            ['Koffing', 'Weezing-Galar'],
+            ['Mime Jr.', 'Mr. Mime-Galar'],
+            ['Quilava', 'Typhlosion-Hisui'],
+            ['Dewott', 'Samurott-Hisui'],
+            ['Dartrix', 'Decidueye-Hisui'],
+            ['Petilil', 'Lilligant-Hisui'],
+            ['Rufflet', 'Braviary-Hisui'],
+            ['Sliggoo', 'Goodra-Hisui'],
+            ['Bergmite', 'Avalugg-Hisui'],
+        ];
+        for (const [from, to] of closed) {
+            expect(targets(from), from).not.toContain(to);
+            expect(EVOLUTION_EDGES[to]?.from ?? [], to).not.toContain(from);
+        }
+    });
+
+    it('never crosses regions or leaves a regional line for another form of it', () => {
+        const dex = pmdGenerations.get(9);
+        for (const species of dex.species) {
+            for (const { toSpecies } of evolutionTargets(species.name)) {
+                const into = dex.species.get(toSpecies)!;
+                if (into.name === into.baseSpecies) continue;
+                expect(species.forme?.split('-')[0], `${species.name} → ${toSpecies}`).toBe(into.forme?.split('-')[0]);
+            }
+        }
+    });
+});
+
+/**
  * The Guild Register accepts a registered Pokémon's evolution only along
  * `EVOLUTION_EDGES`, a table generated from `evolutionTargets`. If the two
  * drift, an evolution the Spring offers becomes a save the server refuses
