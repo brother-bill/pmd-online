@@ -849,8 +849,9 @@ function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTabl
     return {
         caption,
         headings: ['Item', 'What it does'],
+        // A retired item is sold and found nowhere, so no page lists it.
         rows: Object.values(ITEM_REGISTRY)
-            .filter(match)
+            .filter(item => !item.retired && match(item))
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(item => [item.name, itemLine(item)]),
     };

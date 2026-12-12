@@ -36,7 +36,7 @@ export async function tmTutorMoves(species: string): Promise<string[]> {
 /** What teaching `move` costs: its TM's tier's bundle. Empty for a move no TM teaches. */
 export function tmTutorCost(move: string): readonly CraftIngredient[] {
     const item = getItemDef(tmItemId(move));
-    if (!item || item.category !== 'tm') return [];
+    if (!item || item.category !== 'tm' || item.retired) return [];
     return BALANCE.tmSupply.tutorCost[tmTier(item)];
 }
 

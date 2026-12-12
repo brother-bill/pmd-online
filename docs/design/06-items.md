@@ -350,7 +350,8 @@ Discord (jabece5578's thread: Heat Wave, Return, Work Up and Rest asked for;
 **The list.** `TM_LIST` went from 38 rows to 100: every Explorers of Sky TM
 and HM the catalog pass (§3.9) lacked, on the same price ladder (1,200 a
 status disc, 1,500 an attack, 2,500 a 100+ power finisher), plus Heat Wave
-and Work Up, which were asked for by name though Sky never sold them. Left
+and Work Up, which were asked for by name though Sky never sold them (Heat
+Wave's TM was retired on 2026-12-12: "Heat Wave is retired", below). Left
 out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
 Snatch, Recycle, Stealth Rock and Sleep Talk. Cut and Vacuum-Cut are out
 because the dex carries neither (re-checked 2026-12-12, in the next
@@ -365,8 +366,8 @@ learnset does not list the move.
 attacks, 3 for the finishers.
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 130 discs on a 4–6 row shelf, any one disc is there about one day in
-  twenty-six.
+  With 129 discs on sale (Heat Wave's is retired) on a 4–6 row shelf, any one
+  disc is there about one day in twenty-six.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
   TM stalls (`stallShare`, after the evolution stall's own roll): the purple
@@ -421,9 +422,9 @@ again, so the shop keeps them as TMs: that is faithful to the later games.
 **3. Rows that appear in no Mystery Dungeon table:** Agility, Air Slash, Bug
 Buzz and Heat Wave. Heat Wave was asked for by name in the Discord thread and
 owner-approved on 2026-12-10; the other three predate it (the catalog pass,
-§3.9). All four stay: removing a row strands every saved bag that holds the
-disc, and the ticket asked for additions only. Work Up and Dazzling Gleam are
-in the Rescue Team DX and Super Mystery Dungeon tables, so they are faithful.
+§3.9). Heat Wave is retired (below). Agility, Air Slash and Bug Buzz stay on
+sale for now, and are an open item. Work Up and Dazzling Gleam are in the
+Rescue Team DX and Super Mystery Dungeon tables, so they are faithful.
 
 **4. Super Mystery Dungeon and Rescue Team DX TMs the shop lacked (30).**
 Twenty-nine are added. Nature Power is the one left out: it stays withheld,
@@ -457,6 +458,42 @@ in dungeon Kecleon shops, and has them in Monster Houses, as job rewards, at
 hidden stairs and at Spinda's Café. Super Mystery Dungeon sells them at Kecleon
 shops (a few for Gold Bars). Rescue Team DX has them in dungeons, Monster
 Houses, Kecleon shops, the Pokémon Square wares and treasure boxes.
+
+### Heat Wave is retired (owner, 2026-12-12)
+
+Heat Wave is not a real Mystery Dungeon TM, so its disc is sold and found
+nowhere now. Its definition is not deleted, because saved bags may hold the
+disc: it is RETIRED. A retired item (`ItemDef.retired`, the first one; no
+retirement existed before) keeps its row in `ITEM_REGISTRY`
+(`RETIRED_TM_LIST` for a TM), so a saved bag that holds it still loads, the
+player can still teach the move with it, and the purple Kecleon still buys
+it back at its sell price (450 Poké). It is out of:
+
+- *the purple Kecleon's daily roll* (`shopWeight: 0`);
+- *the dungeon TM stalls and Electivire's counter* (`allTms` skips a
+  retired row, and `tmTutorCost` prices nothing for one);
+- *every other dungeon stall and floor loot* (`stallWeight: 0`, never
+  `floorLoot`; TMs were never either);
+- *the Vault and board reward pools*: `generate-market-items.ts` derives
+  `vaultEligible: false` for a retired row (doc 24 §4.1's table), so the
+  server never mints one, and `BOARD_REWARD_POOLS` leaves it out. The row
+  stays in the table, so a copy a player holds keeps its reference prices;
+- *the wiki's item tables* (`itemTable` skips a retired row).
+
+`src/app/shared/config/retired-items.spec.ts` holds the registry, shop,
+stall, loot and market parts; `tm-tutor.spec.ts` and `wiki.content.spec.ts`
+hold Electivire's list and the wiki. The admin gift catalog and the rescue
+gift list in `pmd-shared` list every registry id, so an admin can still
+gift the disc and a player can still pass one on as a rescue thank-you;
+neither hands out a new one by itself.
+
+### Open items
+
+- #6499 **Agility, Air Slash and Bug Buzz are in no Mystery Dungeon TM
+  table.** They predate the faithfulness pass (the catalog pass, §3.9) and
+  stay on sale until the owner rules on them. Retiring one is
+  `RETIRED_TM_LIST` plus a regenerated market table and daily-board golden,
+  as Heat Wave's was.
 
 ## §4 Effect execution
 

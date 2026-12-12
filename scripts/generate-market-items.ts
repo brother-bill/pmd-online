@@ -20,6 +20,7 @@
  *
  *     vaultEligible = !megaStone && !evolutionItem && id !== POKE_MONEY_ITEM_ID
  *                     && sellPrice > 0   (unsellable one-time buys, 2026-09-15)
+ *                     && !retired        (sold and found nowhere, 2026-12-12)
  *
  * `ItemDef.vaultEligible` is a leftover from a second, dropped market design
  * whose flag means very nearly the OPPOSITE (it is true for exactly the mega
@@ -106,7 +107,11 @@ const isVaultEligible = (item: ItemDef): boolean =>
     // is a one-time Wares buy with sellPrice 0, and api-time's
     // market-contracts.spec requires a positive refSell on every eligible
     // row — it failed the 2026-09-15 backend deploy on exactly that row.
-    item.sellPrice > 0;
+    item.sellPrice > 0 &&
+    // A retired item (Heat Wave's TM, owner 2026-12-12) is sold and found
+    // nowhere, so the server must not mint one as a Vault or board reward.
+    // Its row stays, so a copy a player already holds keeps its prices.
+    item.retired !== true;
 
 /** doc 24 §4.1 price bands, keyed off the reference buy price. */
 const bandFor = (refBuy: number): string =>
@@ -296,7 +301,7 @@ const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 // The derivation rule, stated once so a reader can check the output:
 //   refBuy        = ItemDef.buyPrice
 //   refSell       = ItemDef.sellPrice
-//   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money'
+//   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money' && refSell > 0 && !retired
 //   band          = refBuy < 100 ? common : < 500 ? uncommon : < 2000 ? rare : unique
 //
 // Crafting materials, tools and crafted-only furniture have no row at all
