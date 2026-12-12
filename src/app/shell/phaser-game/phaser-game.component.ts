@@ -729,12 +729,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // throws inside Phaser's step and stops the game for good (Sentry
         // PMD-ONLINE-M, -N, -31; "frozen in town", dec7). A running scene's
         // loss is still a fault in whatever freed the art: reported once per
-        // scene and object type a page (orphaned-frames.ts).
+        // scene and object type a page, with the object's name, the removal
+        // path and the freeing call's stack (orphaned-frames.ts).
         this.releaseOrphanGuard = installOrphanedFrameGuard(this.game, orphan => {
             const report = orphanedFrameReport(orphan);
             if (this.orphansReported.has(report.message)) return;
             this.orphansReported.add(report.message);
-            this.crashReports.captureDegradation(report.where, report.message, report.tags);
+            this.crashReports.captureDegradation(report.where, report.message, report.tags, 'warning', report.extra);
         });
         // …and a sprite whose art cannot be drawn falls back (base coat →
         // Substitute → placeholder) through the asset base every other load

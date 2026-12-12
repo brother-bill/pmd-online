@@ -18,6 +18,7 @@ import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
+import type { CarriedItemCounts } from '../floor-gains';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -341,6 +342,13 @@ export interface DungeonTurnState {
      */
     shopTheftValue: number;
     /**
+     * What the team carried (bag and held slots, by item id) when it arrived
+     * on this floor: the baseline a Save & leave measures the floor's gains
+     * against (`floor-gains.ts`, owner ruling 2026-12-09/10). Null until the
+     * floor is built, and again from the stairs until the next one is.
+     */
+    floorArrivalItems: CarriedItemCounts | null;
+    /**
      * Transient HUD banner (doc 30 §1.3 wind warnings): the i18n KEY, not
      * prose — the overlay owns the lookup, so the banner speaks the player's
      * language while the message log keeps the engine's own copy. `seq`
@@ -411,6 +419,7 @@ const initialState: DungeonTurnState = {
     shopHostile: false,
     onShopCarpet: false,
     shopTheftValue: 0,
+    floorArrivalItems: null,
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
     runDungeonName: null,
@@ -601,6 +610,7 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
+                floorArrivalItems: null,
                 // Tactics and switched-off moves start empty and are seeded
                 // from the save (`AllyOrdersSaveService`), which keeps them
                 // between runs.
@@ -1108,6 +1118,21 @@ export const DungeonTurnStore = signalStore(
             }));
             return value;
         },
+        /**
+         * A ware taken off the carpet of a shop already hostile (a struck or
+         * robbed Kecleon): nobody is left to charge for it, but it is still
+         * stolen, so its price joins the run's stolen total and the rank
+         * penalty at run end. Before, beating Kecleon first made every ware
+         * free (Discord 2026-12-09).
+         */
+        bookStolenWare(price: number) {
+            if (!Number.isFinite(price) || price <= 0) return;
+            patchState(store, s => ({ shopTheftValue: s.shopTheftValue + Math.floor(price) }));
+        },
+        /** This floor's arrival baseline (`floorArrivalItems`), counted by the scene. */
+        markFloorArrival(counts: CarriedItemCounts) {
+            patchState(store, { floorArrivalItems: { ...counts } });
+        },
         /** Mark the shop hostile without a theft (a peer's theft, a struck shopkeeper). */
         setShopHostile(hostile: boolean) {
             patchState(store, { shopHostile: hostile });
@@ -1255,6 +1280,9 @@ export const DungeonTurnStore = signalStore(
                 bazaarWaresSold: [],
                 shopHostile: false,
                 onShopCarpet: false,
+                // The floor left by the stairs is kept whole: the next
+                // floor's arrival is the new baseline (`floor-gains.ts`)
+                floorArrivalItems: null,
                 // The new floor's clock starts at zero, so the old floor's
                 // last wind warning must not still be on screen
                 floorBanner: null,
