@@ -354,9 +354,6 @@
             "list": "List",
             "map": "Map"
         },
-        "scope": {
-            "clear_aria": "Showing {{region}} only. Press to show every region."
-        },
         "events": {
             "all": "All",
             "kind": {
@@ -385,17 +382,12 @@
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
-            },
-            "regions": {
-                "name": "Regions",
-                "detail": "{{count}} to visit"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "regions": "No region has a map to visit yet.",
             "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
         },
         "row": {
@@ -583,15 +575,9 @@
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
-            "blurb_open": "Walk its roads, or set out for one of its places.",
-            "band_map": "Map open",
-            "band_no_map": "No map yet",
-            "visit_line": "Walk around {{region}} with everyone in it.",
-            "no_map_line": "This region has no map to walk yet. Its places are open from the list.",
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "browse": "Enter a dungeon",
-            "browse_aria": "Enter a dungeon in {{region}}: show its places"
+            "label": "Regions"
         },
         "story_run": {
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
@@ -9449,14 +9435,17 @@
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
+                "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
+                "confirm-tm": "Teach {{move}} to {{name}} for {{cost}}? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
-                "egg-locked": "Egg moves: Silver rank teams only"
+                "egg-locked": "Egg moves: Silver rank teams only",
+                "tm-row": "TM moves: paid in crafted materials"
             },
             "rank": {
                 "needed": "Silver"
@@ -9464,19 +9453,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
-                "none": "Nothing here for this one."
+                "none": "Nothing here for this one.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
+                "other": "Choose another move",
+                "tm-teach": "Teach it: {{cost}}"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!",
+                "tm-learn": "{{name}} learned {{move}}!",
+                "tm-swap": "{{name}} forgot {{forgot}} and learned {{move}}!"
             },
             "refused": {
                 "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked. Nothing was charged."
+                "stale": "Its moves changed while we talked. Nothing was charged.",
+                "materials": "You do not have those materials. Nothing was taken."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "You have: {{list}}"
             }
         },
         "moves": {
@@ -18547,7 +18546,8 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
-                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",

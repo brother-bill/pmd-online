@@ -1,8 +1,8 @@
 import type { Tile } from '../../../shared/lib/floor-generator';
-import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared/config/item-registry';
+import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng, mixSeed } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
+import { NEUTRAL_LOOT_KEY, TREASURE_SUBPOOL, floorLootPool } from '../../../shared/lib/items/floor-loot-pool';
 import type { FloorLootKey } from '../../../shared/lib/items/floor-loot-pool';
 import { pickBuriedLoot } from '../../../shared/config/buried-loot.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -192,11 +192,8 @@ export class DungeonStateManager {
      * What chooses this floor's loot pool (docs/audit/loot-pool-sources.md
      * §8), set by `processGenerationResult` and `rerollFloorItems`. Every
      * caller names one, so the boss arena, the secret room and the dojo each
-     * choose rather than inherit the last floor's.
-     *
-     * NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
-     * `FLOOR_LOOT_POOL`, so no floor moves. Reading it there is the
-     * floor-loot switch (§8 step 3), which bumps `GENERATOR_VERSION`.
+     * choose rather than inherit the last floor's. `rollFloorItem` draws
+     * from `floorLootPool(floorLootKey)` (generator v16).
      */
     private floorLootKey: FloorLootKey = NEUTRAL_LOOT_KEY;
 
@@ -301,15 +298,25 @@ export class DungeonStateManager {
     }
 
     /**
-     * One floor item off `rng`: a Poké pile on `MONEY_PILE_CHANCE`, else a
-     * draw of the floor loot pool and its count. The draws, in order, are
-     * the ones `processGenerationResult` has always taken per item tile.
+     * One floor item off `rng` (docs/audit/loot-pool-sources.md §8, "What a
+     * floor draws"; generator v16), in three steps:
+     *
+     * 1. `rng() < MONEY_PILE_CHANCE`: a Poké pile, its amount the next draw;
+     * 2. `rng() < BALANCE.floorLoot.treasureShare`: one `TREASURE_SUBPOOL`
+     *    draw (the Key or a floor box), the same odds in every dungeon;
+     * 3. otherwise one draw of `floorLootPool(this.floorLootKey)`, the
+     *    floor's theme × band pool.
+     *
+     * The item's count roll follows, as before. So a pile spends one draw
+     * before its amount and an item tile three before its count
+     * (`floor-item-draw.spec.ts`); the order is part of the floor promise.
      */
     private rollFloorItem(rng: () => number): NonNullable<TileState['hasItem']> {
         if (rng() < MONEY_PILE_CHANCE) {
             return { itemKey: POKE_MONEY_ITEM_ID, count: this.rollMoneyAmount(rng), pickedUp: false };
         }
-        const itemKey = FLOOR_LOOT_POOL[Math.floor(rng() * FLOOR_LOOT_POOL.length)];
+        const pool = rng() < BALANCE.floorLoot.treasureShare ? TREASURE_SUBPOOL : floorLootPool(this.floorLootKey);
+        const itemKey = pool[Math.floor(rng() * pool.length)];
         return { itemKey, count: this.rollItemCount(itemKey, rng), pickedUp: false };
     }
 

@@ -1,6 +1,6 @@
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../../shared/config/regions/regions.config';
-import { REGIONS } from '../../../../../shared/config/regions/regions.config';
+import { REGIONS, dungeonIdsInRegion, getRegion } from '../../../../../shared/config/regions/regions.config';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
     isRouteRequired,
@@ -10,9 +10,7 @@ import {
 } from '../../../../story/lib/campaigns/campaign-route';
 import {
     dungeonRow,
-    gateReasonLabel,
     regionContents,
-    regionRow,
     specialRows,
     type DungeonRow,
     type GateRow,
@@ -22,14 +20,15 @@ import {
 } from '../dungeon-select-dialog/gate-rows';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 import { storyRun, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
-import { hasNotices, type PlaceRequestCounts } from './detail/place-requests';
+import { hasNotices, regionRequestCounts, type PlaceRequestCounts } from './detail/place-requests';
 import type { EventFilter, EventKind } from './gate-tabs';
 
 /**
  * The Set Out Exploring list, per rail tab (doc 69 §4 [N]/[O]; tickets G4,
  * G5, G6, R2). The old gate's rows (`gate-rows.ts`) are reused as they are;
- * this adds the two row kinds the new rail needs (an act header, a region to
- * visit) and wraps every row in a `SetOutItem` carrying what the new list
+ * this adds the row kinds the new rail needs (an act header, a story run),
+ * Free Exploration's region strip, and wraps every row in a `SetOutItem`
+ * carrying what the new list
  * shows beside it: a kicker word, "required", the story beacon, the story
  * quest and board counts and a note line.
  *
@@ -53,21 +52,6 @@ export interface ActRow {
     readonly needed: number;
 }
 
-/** A region on the Regions tab (R2): Visit when it has a map, and Enter a dungeon. */
-export interface RegionVisitRow {
-    readonly kind: 'visit';
-    readonly id: string;
-    readonly regionId: string;
-    readonly label: string;
-    readonly blurb: string;
-    readonly band: string;
-    readonly open: boolean;
-    /** The map's scene, only while the region is open AND has one. */
-    readonly mapSceneKey: string | null;
-    /** Why it is shut, in words ('' when open). */
-    readonly lockLabel: string;
-}
-
 /**
  * A story run waiting to be started (R74: the Back Lanes after "Not
  * tonight"), listed under its act on the Story tab. Story runs are solo:
@@ -86,7 +70,7 @@ export interface StoryRunRow {
     readonly blocked: boolean;
 }
 
-export type SetOutRow = GateRow | ActRow | RegionVisitRow | StoryRunRow;
+export type SetOutRow = GateRow | ActRow | StoryRunRow;
 
 /** The kicker over a row's name: the word carries the meaning, the colour only adds. */
 export interface RowKicker {
@@ -112,10 +96,12 @@ export interface SetOutItem {
     /** A line under the name in place of the level range (an event's day count). */
     readonly note: string | null;
     /**
-     * How far the row sits in: 0 for a group header (a region, an act), 1
-     * for its places and its routes, 2 for a route's places. The nesting the
-     * owner could not see (playtest 2026-11-03: "it's not apparent that
-     * Hometown Wilds is the parent of Tiny Woods").
+     * How far the row sits in: 0 for a group header (an act, a route in
+     * Free Exploration) and for Free Exploration's places, 1 for an act's
+     * places and a route's, 2 for a route's places under an act. The nesting
+     * the owner could not see (playtest 2026-11-03: "it's not apparent that
+     * Hometown Wilds is the parent of Tiny Woods"); since the region strip
+     * (2026-12-12) the region is the strip's pick, not a header.
      */
     readonly depth: 0 | 1 | 2;
     /** The Events tab's type (its chips filter on it); null elsewhere. */
@@ -138,9 +124,7 @@ export interface SetOutListContext {
     readonly noticesOnly: boolean;
     readonly events: readonly ActiveGateEvent[];
     readonly specials: GateSpecials;
-    /** The regions the Regions tab lists; the config's by default. */
-    readonly regions?: readonly RegionDef[];
-    /** The map's chosen region: Free Exploration lists only that region. */
+    /** The region picked on the strip (or the map): Free Exploration lists it alone; the first region when unset. */
     readonly scopeRegion?: string | null;
     /** The Events tab's type chip. */
     readonly eventFilter?: EventFilter;
@@ -197,29 +181,61 @@ function noticed(ctx: SetOutListContext, row: DungeonRow): boolean {
 
 // ─── Free Exploration ───
 
+/** The picked region, or the first when none (or an unknown one) is given. */
+function pickedRegion(ctx: Pick<SetOutListContext, 'scopeRegion'>): RegionDef | undefined {
+    return (ctx.scopeRegion ? getRegion(ctx.scopeRegion) : undefined) ?? REGIONS[0];
+}
+
 /**
- * Every region as a group: its header, then (while it is open) its places
- * and routes nested beneath it. With the filter on, each region that has a
- * place with requests, then only those places. With a map scope, only that
- * region, opened.
+ * The picked region's places and routes, one level out from where they sat
+ * under a region header: its own places at 0, each route a fold at 0 with
+ * its places at 1. A shut region lists nothing (its sentence says why). With
+ * the filter on, only the places with requests, flat.
  */
 export function freeItems(ctx: SetOutListContext): SetOutItem[] {
-    const regions = ctx.scopeRegion ? REGIONS.filter(region => region.id === ctx.scopeRegion) : REGIONS;
-    const out: SetOutItem[] = [];
-    for (const region of regions) {
-        const open = ctx.rows.isRegionArrived(region.id);
-        if (ctx.noticesOnly) {
-            const matches = dungeonsIn(ctx, region).filter(row => noticed(ctx, row));
-            if (matches.length === 0) continue;
-            out.push(item(ctx, regionRow(ctx.rows, region, open, true)));
-            out.push(...matches.map(row => item(ctx, row)));
-            continue;
-        }
-        const expanded = ctx.scopeRegion ? true : ctx.rows.isExpanded(region.id, open);
-        out.push(item(ctx, regionRow(ctx.rows, region, open, expanded)));
-        if (expanded) out.push(...regionContents(ctx.rows, region).map(row => item(ctx, row)));
+    const region = pickedRegion(ctx);
+    if (!region || !ctx.rows.isRegionArrived(region.id)) return [];
+    if (ctx.noticesOnly) {
+        return dungeonsIn(ctx, region)
+            .filter(row => noticed(ctx, row))
+            .map(row => item(ctx, row, { depth: 0 }));
     }
-    return out;
+    return regionContents(ctx.rows, region).map(row =>
+        item(ctx, row, { depth: row.kind === 'dungeon' && row.indent === 1 ? 1 : 0 }),
+    );
+}
+
+/** One button of Free Exploration's region strip. */
+export interface RegionStripEntry {
+    readonly id: string;
+    readonly name: string;
+    /** Reached: its places list; shut, the button shows a lock and stays pickable. */
+    readonly open: boolean;
+    readonly picked: boolean;
+    /** Requests in its open places (a shut region has none), or null. */
+    readonly requests: PlaceRequestCounts | null;
+}
+
+/** Every region, in route order, as the strip's buttons. */
+export function regionStrip(
+    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion'>,
+): RegionStripEntry[] {
+    const picked = pickedRegion(ctx)?.id;
+    return REGIONS.map(region => {
+        const open = ctx.rows.isRegionArrived(region.id);
+        return {
+            id: region.id,
+            name: ctx.t(`${region.keyBase}.name`),
+            open,
+            picked: region.id === picked,
+            requests: open ? regionRequestCounts(ctx.requestCounts, dungeonIdsInRegion(region.id), ctx.rows.isUnlocked) : null,
+        };
+    });
+}
+
+/** Visit [region] (doc 68 §5, R2): the region's map, while it is reached and has one; else null. */
+export function regionVisit(region: RegionDef | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
+    return region?.mapSceneKey && open ? { regionId: region.id, sceneKey: region.mapSceneKey } : null;
 }
 
 /** A region's places, its routes' included, flat (the filter shows no route folds). */
@@ -382,36 +398,4 @@ export function eventItems(ctx: SetOutListContext): SetOutItem[] {
 /** The kinds the Events tab holds right now (its chips). */
 export function eventKindsPresent(ctx: SetOutListContext): ReadonlySet<EventKind> {
     return new Set(eventItems({ ...ctx, eventFilter: 'all' }).map(entry => entry.eventKind as EventKind));
-}
-
-// ─── Regions (R2) ───
-
-/** Does any region have a map yet? The Regions tab exists only then. */
-export function regionsHaveMaps(regions: readonly RegionDef[] = REGIONS): boolean {
-    return regions.some(region => !!region.mapSceneKey);
-}
-
-export function regionVisitRow(ctx: SetOutListContext, region: RegionDef): RegionVisitRow {
-    const { t } = ctx;
-    const open = ctx.rows.isRegionArrived(region.id);
-    return {
-        kind: 'visit',
-        id: `visit:${region.id}`,
-        regionId: region.id,
-        label: t(`${region.keyBase}.name`),
-        blurb: open ? t('set_out.regions.blurb_open') : t(`${region.keyBase}.rumour`),
-        band: open
-            ? region.mapSceneKey
-                ? t('set_out.regions.band_map')
-                : t('set_out.regions.band_no_map')
-            : t('dungeon_select.region_band_shut'),
-        open,
-        mapSceneKey: open && region.mapSceneKey ? region.mapSceneKey : null,
-        lockLabel: open ? '' : gateReasonLabel(t, ctx.rows.whyRegionLocked(region.id)),
-    };
-}
-
-/** Every region, each with its actions decided by `regionVisitRow`. */
-export function regionItems(ctx: SetOutListContext): SetOutItem[] {
-    return (ctx.regions ?? REGIONS).map(region => item(ctx, regionVisitRow(ctx, region), { depth: 0 }));
 }

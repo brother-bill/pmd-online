@@ -9,6 +9,8 @@ import { isPromptSnoozed, readPromptSnoozedUntil, snoozePrompt } from '../../../
  * - The rail's "Places with notices" filter (doc 69 §4 [N]).
  * - The carried-Poké warning's "Don't show again for 24 hours" (owner
  *   2026-12-06): until when it stays away.
+ * - The region Free Exploration shows (owner 2026-12-12, #6365 item 3):
+ *   the last one picked on the region strip or the map.
  */
 const NOTICES_ONLY_KEY = 'pmd:gate-notices-only';
 
@@ -26,6 +28,44 @@ export function writeGateNoticesOnly(value: boolean, storage: Pick<Storage, 'set
     } catch {
         /* not remembered; the filter still applies for this open */
     }
+}
+
+const REGION_KEY = 'pmd:gate-region';
+
+/** The region last picked on this device, as stored: unchecked, or null when none (or storage is blocked). */
+export function readGateRegion(storage: Pick<Storage, 'getItem'> | null = safeStorage()): string | null {
+    try {
+        const value = storage?.getItem(REGION_KEY);
+        return value ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+export function writeGateRegion(regionId: string, storage: Pick<Storage, 'setItem'> | null = safeStorage()): void {
+    try {
+        storage?.setItem(REGION_KEY, regionId);
+    } catch {
+        /* not remembered; the pick still holds for this open */
+    }
+}
+
+/**
+ * The region Free Exploration opens on: the one remembered on this device
+ * while it is still a region the player has reached, else the most recently
+ * reached (the last arrived in route order), else the first. An unknown id
+ * (a region renamed or removed since) and a shut one both fall back: a pick
+ * read back never opens the gate on a list with nothing to enter.
+ */
+export function gateRegionDefault(
+    stored: string | null,
+    regions: readonly { readonly id: string }[],
+    isArrived: (regionId: string) => boolean,
+): string | null {
+    if (stored && regions.some(region => region.id === stored) && isArrived(stored)) return stored;
+    let latest: string | null = null;
+    for (const region of regions) if (isArrived(region.id)) latest = region.id;
+    return latest ?? regions[0]?.id ?? null;
 }
 
 const MONEY_WARN_SNOOZE_KEY = 'pmd:gate-money-warn-snoozed-until';

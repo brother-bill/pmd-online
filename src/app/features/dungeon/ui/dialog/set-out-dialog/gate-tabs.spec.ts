@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
 import {
     FILTERED_GATE_TABS,
+    GATE_TABS,
     defaultGateTab,
     eventChips,
     gateEmptyText,
@@ -11,18 +12,14 @@ import {
 } from './gate-tabs';
 
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
-const BASE: GateTabState = { currentAct: null, events: 0, regionsToVisit: 0, regionsTab: false };
+const BASE: GateTabState = { currentAct: null, events: 0 };
 
 /** The rail (doc 69 §4 [N], decided 2026-11-03): Story, Free Exploration, Events; empty tabs hidden. */
 describe('gate tabs', () => {
-    it('Story and Free always; Events only with something on; Regions only once a region has a map', () => {
+    it('Story and Free always; Events only with something on; no Regions tab (its Visits are on the region strip)', () => {
         expect(gateTabs(t, BASE).map(tab => tab.key)).toEqual(['story', 'free']);
         expect(gateTabs(t, { ...BASE, events: 2 }).map(tab => tab.key)).toEqual(['story', 'free', 'events']);
-        const withRegions = gateTabs(t, { ...BASE, regionsTab: true, regionsToVisit: 2 });
-        expect(withRegions.map(tab => tab.key)).toContain('regions');
-        expect(withRegions.find(tab => tab.key === 'regions')!.detail).toBe(t('set_out.tab.regions.detail', { count: 2 }));
-        // A region map exists but none is open yet: still hidden.
-        expect(gateTabs(t, { ...BASE, regionsTab: true, regionsToVisit: 0 }).map(tab => tab.key)).not.toContain('regions');
+        expect(GATE_TABS).toEqual(['story', 'free', 'events']);
     });
 
     it('opens on Story when a scene is waiting, else on Free Exploration', () => {

@@ -14,7 +14,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
-import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameScrollStripComponent,
+    LibGamepadButton,
+    LibGamepadService,
+    LibRovingToolbarDirective,
+    LibRovingToolbarItemDirective,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -25,6 +32,8 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
+import { REGION_ICON_IDS, type RegionIconId } from '../../../../../shared/components/region-icon/region-icon.types';
 import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.component';
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
@@ -91,12 +100,13 @@ import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-det
 import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
-import { actDetail, storyRunDetail, visitDetail } from './detail/route-detail';
+import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
 import type { WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
     placeRequests,
     regionRequestCounts,
+    requestCountsSpoken,
     requestCounts,
     type PlaceMissionDoc,
     type PlaceRequestCounts,
@@ -107,8 +117,8 @@ import {
     eventItems,
     eventKindsPresent,
     freeItems,
-    regionItems,
-    regionsHaveMaps,
+    regionStrip,
+    regionVisit,
     storyItems,
     storyWaiting,
     type SetOutItem,
@@ -119,11 +129,14 @@ import { GateThumbComponent } from './gate-thumb.component';
 import { storyNextItemId, storyNextReason, storyNextTarget } from './story-next';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import {
+    gateRegionDefault,
     readGateNoticesOnly,
+    readGateRegion,
     readMoneyWarnSnoozedUntil,
     shouldWarnCarriedMoney,
     snoozeMoneyWarn,
     writeGateNoticesOnly,
+    writeGateRegion,
 } from './gate-prefs';
 import {
     CarriedMoneyDialogComponent,
@@ -158,7 +171,7 @@ export type SetOutView = 'list' | 'map';
 
 /** The pad button that is Play Together (doc 69 §6.2 "Gate"). */
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
-/** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
+/** The pad button that is Visit for the region picked on the strip (doc 69 §6.2 "Gate"). */
 const PAD_VISIT = 'pmdSetOutVisit';
 /** The right stick pushed up or down: scroll the detail (Discord dec7). */
 const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
@@ -191,8 +204,8 @@ const PAD_ENTER = 'pmdSetOutEnter';
  * the map's) moves the detail, and the footer's Enter!, which names the
  * place, enters it. Activating a place row (A, Enter, a click) enters
  * nothing and marks nothing: Enter! is the only way in, so a double-click
- * to read a place never sets out (owner 2026-12-06). A fold still folds
- * and a region to visit hands focus to its Visit. Nothing is ever
+ * to read a place never sets out (owner 2026-12-06). A fold still folds.
+ * Nothing is ever
  * "chosen", so there is no state for B/Escape to undo: they, the backdrop
  * and the frame's X close the gate. Start on a pad presses Enter!.
  *
@@ -205,12 +218,27 @@ const PAD_ENTER = 'pmdSetOutEnter';
  * Enter button is not good accessibility"): it is reached by Tab or the
  * pad's walk like any control. The only focus moves are the ones where the
  * focused element disappears (a phone's detail page and back, a map node
- * scoping the list). Under the recommended level, Enter asks first, in a
+ * picking a region). Under the recommended level, Enter asks first, in a
  * confirm whose focus opens on its safe answer.
+ *
+ * ## Free Exploration: one region at a time (owner 2026-12-12, #6365 item 3)
+ *
+ * A strip of region buttons over the list picks the region it lists (each
+ * a pressed-state `libGameBtn` with the region's icon and name; a shut one
+ * shows a lock, stays pickable, and its list says why it is shut; an open
+ * one shows its requests). The picked region's places follow, its routes
+ * still folding, and "Has requests" filters within it. The picked region's
+ * Visit sits at the strip's end while it is reached and has a map, and pad
+ * Y is that Visit. A region node on the Map view picks the same region. The
+ * pick is remembered on this device (`gate-prefs.ts`); a remembered region
+ * that is unknown or shut falls back to the most recently reached one. The
+ * strip is one roving toolbar, so it is one Tab stop and one row of the
+ * pad's walk: Left/Right along it, Down on to the list.
  *
  * ## Keyboard, pad, touch (doc 69 §6.2)
  *
- * Rail: Up/Down along it, Right on to the list. List: Up/Down, Home/End,
+ * Rail: Up/Down along it, Right on to the list. Region strip: Left/Right
+ * along it, Home/End, Down on to the list. List: Up/Down, Home/End,
  * the triggers page it, Left back to the rail. LB/RB (Q/E) cycle the rail
  * from anywhere. X on a pad is Play Together, Start is Enter!. Every
  * control is a `libGameBtn` or a cursor row, so a finger reaches all of it.
@@ -230,6 +258,9 @@ const PAD_ENTER = 'pmdSetOutEnter';
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
+        RegionIconComponent,
         SetOutDetailComponent,
         SetOutFooterComponent,
         GateThumbComponent,
@@ -350,10 +381,67 @@ const PAD_ENTER = 'pmdSetOutEnter';
                         (cursorChange)="mapCursor.set($event)"
                         (choose)="chooseNode($event)" />
                     } @else {
+                    @if (tab() === 'free') {
+                    <!-- Free Exploration's region strip: one toolbar (one Tab
+                         stop; the arrows walk it), each region a pressed-state
+                         button named in full by its aria-label (the lock, the
+                         requests and the story's marker in words), then the
+                         picked region's Visit at the end, outside the scroller
+                         so it never scrolls away. -->
+                    <div class="region-bar" libRovingToolbar data-set-out-regions [attr.aria-label]="t('set_out.regions.label')">
+                        <lib-game-scroll-strip class="region-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                            @for (entry of regionButtons(); track entry.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="region-btn"
+                                libRovingToolbarItem
+                                [attr.data-set-out-region]="entry.id"
+                                [attr.data-open]="entry.open ? '' : null"
+                                [attr.aria-pressed]="entry.picked"
+                                [attr.aria-label]="entry.aria"
+                                (click)="pickRegion(entry.id)">
+                                @if (entry.icon; as icon) {
+                                <app-region-icon class="region-btn-icon" [region]="icon" [size]="16" />
+                                }
+                                @if (!entry.open) {
+                                <span class="region-btn-lock" aria-hidden="true">🔒</span>
+                                }
+                                <span class="region-btn-name">{{ entry.name }}</span>
+                                @if (entry.requests; as pins) {
+                                @if (pins.story > 0) {
+                                <span class="badge story" aria-hidden="true">!{{ pins.story }}</span>
+                                }
+                                @if (pins.board + pins.taken > 0) {
+                                <span class="badge board" aria-hidden="true">▤{{ pins.board + pins.taken }}</span>
+                                }
+                                }
+                                @if (entry.storyNext) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
+                            </button>
+                            }
+                        </lib-game-scroll-strip>
+                        @if (visitTarget(); as target) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            class="region-visit"
+                            libRovingToolbarItem
+                            data-set-out-visit
+                            [attr.aria-label]="target.aria"
+                            (click)="visit(target.regionId)">
+                            {{ target.label }}{{ visitPadHint() }}
+                        </button>
+                        }
+                    </div>
+                    <p class="region-line" data-set-out-region-line>{{ regionLine() }}</p>
+                    }
                     @if (chips().length > 0) {
-                    <!-- One compact row of filters over the list: the scope the
-                         map set, "Has requests" (Story, Free Exploration), or
-                         the Events tab's type chips. -->
+                    <!-- One compact row of filters over the list: "Has
+                         requests" (Story, Free Exploration), or the Events
+                         tab's type chips. -->
                     <div class="chips-row" role="group" [attr.aria-label]="t('set_out.filter.label')">
                         @for (chip of chips(); track chip.key) {
                         <button
@@ -368,9 +456,6 @@ const PAD_ENTER = 'pmdSetOutEnter';
                             @if (chip.check) {
                             <span class="chip-box" aria-hidden="true">{{ chip.pressed ? '✓' : '' }}</span>
                             }{{ chip.label }}
-                            @if (chip.key === 'scope') {
-                            <span class="chip-x" aria-hidden="true">✕</span>
-                            }
                         </button>
                         }
                     </div>
@@ -521,15 +606,12 @@ const PAD_ENTER = 'pmdSetOutEnter';
                             [wildlife]="wildlife()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
-                            [visitPadHint]="visitPadHint()"
                             [emptyText]="detailEmptyText()"
                             [accepting]="acceptingStoryQuests()"
                             [storyNotice]="storyNotice()"
                             (takeStoryQuests)="acceptStoryQuests()"
                             (openWiki)="openWiki($event)"
-                            (openRequest)="openRequest($event)"
-                            (visitRegion)="visit($event)"
-                            (browseRegion)="browseRegion($event)" />
+                            (openRequest)="openRequest($event)" />
                     </div>
                     <!-- "There is more below": the owner could not tell the
                          detail scrolls. A fade and a word, decorative (the
@@ -722,9 +804,59 @@ const PAD_ENTER = 'pmdSetOutEnter';
                 line-height: 1;
             }
 
-            .chip-x {
-                font-size: max(var(--ui-text-floor, 0px), 9px);
+            /* The region strip: the scroller takes the room, Visit keeps its own. */
+            .region-bar {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-width: 0;
+            }
+
+            .region-strip {
+                flex: 1 1 auto;
+                min-width: 0;
+                --lib-game-scroll-strip-gap: var(--ui-space-2);
+                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
+            }
+
+            .region-btn,
+            .region-visit {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(26px * var(--ui-chrome, 1)));
+                padding: calc(4px * var(--ui-chrome, 1)) var(--ui-space-3);
+                font-size: max(var(--ui-text-floor, 0px), 11px);
+                line-height: 1.2;
+                white-space: nowrap;
+            }
+
+            .region-visit {
+                flex: none;
+            }
+
+            .region-btn-icon,
+            .region-btn-lock {
+                flex: none;
                 line-height: 1;
+            }
+
+            .region-btn-lock {
+                font-size: max(var(--ui-text-floor, 0px), 9px);
+            }
+
+            .region-btn:not([data-open]) .region-btn-name {
+                color: #e0d6b8;
+            }
+
+            .region-line {
+                margin: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.2;
+                color: var(--pmd-info);
             }
 
             .detail-shell {
@@ -894,10 +1026,6 @@ const PAD_ENTER = 'pmdSetOutEnter';
             .place[data-kind='pit'],
             .place[data-kind='raid'] {
                 background: rgba(186, 104, 200, 0.14);
-            }
-
-            .place[data-kind='visit'] {
-                background: rgba(128, 216, 255, 0.08);
             }
 
             .place.locked {
@@ -1071,8 +1199,19 @@ export class SetOutDialogComponent {
     private readonly tabPick = signal<GateTab | null>(null);
     /** The Events tab's type chip. */
     protected readonly eventFilter = signal<EventFilter>('all');
-    /** The region the map scoped Free Exploration to, or null for every region. */
-    protected readonly scopeRegion = signal<string | null>(null);
+    /** The region remembered on this device, as read when the gate opened (checked by `scopeRegion`). */
+    private readonly storedRegion = readGateRegion();
+    /** The region picked on the strip or the map in this open, shut ones included; null until one is. */
+    private readonly regionPick = signal<string | null>(null);
+    /**
+     * The region Free Exploration lists: this open's pick, else the one
+     * remembered here while it is reached, else the most recently reached.
+     */
+    protected readonly scopeRegion = computed(() => {
+        const pick = this.regionPick();
+        if (pick && getRegion(pick)) return pick;
+        return gateRegionDefault(this.storedRegion, REGIONS, id => this.progress.isRegionArrived(id));
+    });
     /** The node under the map's cursor (selection in the Map view). */
     protected readonly mapCursor = signal<string | null>(null);
 
@@ -1243,8 +1382,6 @@ export class SetOutDialogComponent {
         return gateTabs(this.translate, {
             currentAct: current ? actLabel(this.translate, current) : null,
             events: this.eventCount(),
-            regionsToVisit: REGIONS.filter(region => region.mapSceneKey && this.progress.isRegionArrived(region.id)).length,
-            regionsTab: regionsHaveMaps(),
         });
     });
 
@@ -1281,8 +1418,6 @@ export class SetOutDialogComponent {
                 return freeItems(ctx);
             case 'events':
                 return eventItems(ctx);
-            case 'regions':
-                return regionItems(ctx);
         }
     });
 
@@ -1309,15 +1444,57 @@ export class SetOutDialogComponent {
         () => `${this.tab()}|${this.scopeRegion() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
     );
 
-    /** The chips over the list: the map's scope, then the tab's own filter. */
+    // ─── Free Exploration's region strip ───
+
+    /** The picked region as its group row: the line over the list, and the detail while the list is empty. */
+    private readonly pickedRegionItem = computed<SetOutItem | null>(() => {
+        const id = this.scopeRegion();
+        const region = id ? getRegion(id) : undefined;
+        if (!region) return null;
+        const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(region.id), false);
+        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+    });
+
+    /** Over the list: an open region's open count and tiers, a shut one's rumor. */
+    protected readonly regionLine = computed(() => {
+        const row = this.pickedRegionItem()?.row;
+        if (row?.kind !== 'region') return '';
+        return row.open ? `${row.blurb} · ${row.level}` : row.blurb;
+    });
+
+    /**
+     * The region holding the story's next place, when the list does not
+     * show that place (another region is picked, or the filter left it out):
+     * its strip button carries the gold marker instead, so there is still
+     * exactly one.
+     */
+    private readonly storyNextRegion = computed(() => {
+        const target = this.storyNext();
+        if (this.tab() !== 'free' || target?.kind !== 'dungeon' || this.storyNextId() !== null) return null;
+        return placementFor(target.dungeonId)?.regionId ?? null;
+    });
+
+    /** The strip's buttons, each named in full for a screen reader. */
+    protected readonly regionButtons = computed(() => {
+        const nextRegion = this.storyNextRegion();
+        return regionStrip(this.listContext()).map(entry => {
+            const storyNext = entry.id === nextRegion;
+            const aria = [
+                entry.name,
+                entry.open ? '' : this.t('set_out.row.locked'),
+                requestCountsSpoken(this.translate, entry.requests),
+                storyNext ? this.storyNextLabel() : '',
+            ]
+                .filter(Boolean)
+                .join(', ');
+            const icon = REGION_ICON_IDS.includes(entry.id as RegionIconId) ? (entry.id as RegionIconId) : null;
+            return { ...entry, icon, storyNext, aria };
+        });
+    });
+
+    /** The chips over the list: the tab's own filter. */
     protected readonly chips = computed(() => {
         const out: { key: string; label: string; pressed: boolean; check?: boolean; aria?: string }[] = [];
-        const scope = this.scopeRegion();
-        const region = scope ? getRegion(scope) : undefined;
-        if (region && this.tab() === 'free') {
-            const name = this.t(`${region.keyBase}.name`);
-            out.push({ key: 'scope', label: name, pressed: true, aria: this.t('set_out.scope.clear_aria', { region: name }) });
-        }
         if (this.filterApplies()) {
             out.push({ key: 'requests', label: this.t('set_out.filter.notices'), pressed: this.noticesOnly(), check: true });
         }
@@ -1336,9 +1513,14 @@ export class SetOutDialogComponent {
         this.t('set_out.list_label', { tab: this.tabName(), total: this.items().length }),
     );
 
-    protected readonly emptyText = computed(() =>
-        gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly()),
-    );
+    /** What an empty list says: a shut region why it is shut, a filter how to undo it, else the tab's own sentence. */
+    protected readonly emptyText = computed(() => {
+        const region = this.pickedRegionItem()?.row;
+        if (this.tab() === 'free' && region?.kind === 'region' && !region.open) {
+            return this.t('set_out.detail.locked_line', { reason: region.level });
+        }
+        return gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly());
+    });
 
     /** The detail pane's sentence with nothing selected: the tab's own empty state. */
     protected readonly detailEmptyText = computed(() =>
@@ -1395,8 +1577,6 @@ export class SetOutDialogComponent {
         switch (row.kind) {
             case 'dungeon':
                 return row.unlocked ? String(row.def.index) : '🔒';
-            case 'visit':
-                return row.open ? '◈' : '🔒';
             case 'act':
                 return '';
             case 'story-run':
@@ -1414,7 +1594,6 @@ export class SetOutDialogComponent {
             case 'region':
                 return row.groupId;
             case 'act':
-            case 'visit':
                 return row.regionId;
             case 'story-run':
                 return null;
@@ -1430,7 +1609,6 @@ export class SetOutDialogComponent {
     protected isLocked(row: SetOutRow): boolean {
         if (row.kind === 'dungeon') return !row.unlocked;
         if (row.kind === 'act') return row.state === 'locked' || row.state === 'soon';
-        if (row.kind === 'visit') return !row.open;
         if (row.kind === 'region' || row.kind === 'route') return !row.open;
         return false;
     }
@@ -1528,10 +1706,15 @@ export class SetOutDialogComponent {
         return current;
     });
 
-    /** The SELECTED item: the list's cursor, or the map's (selection, not activation). */
+    /**
+     * The SELECTED item: the list's cursor, or the map's (selection, not
+     * activation). Free Exploration with nothing listed (a shut region, or
+     * the filter) shows the picked region itself: why it is shut, its rumor.
+     */
     protected readonly selectedItem = computed<SetOutItem | null>(() => {
         if (this.view() === 'map') return this.mapItem();
         const items = this.items();
+        if (items.length === 0 && this.tab() === 'free') return this.pickedRegionItem();
         const cursor = this.list()?.cursor() ?? 0;
         return items[cursor] ?? null;
     });
@@ -1539,7 +1722,7 @@ export class SetOutDialogComponent {
     /** The selected row, when it is one of the old gate's kinds (what `gate-info` reads). */
     protected readonly selected = computed<GateRow | null>(() => {
         const row = this.selectedItem()?.row;
-        return row && row.kind !== 'act' && row.kind !== 'visit' && row.kind !== 'story-run' ? row : null;
+        return row && row.kind !== 'act' && row.kind !== 'story-run' ? row : null;
     });
 
     // ─── the detail (gate-info.ts + gate-detail.ts) ───
@@ -1583,7 +1766,7 @@ export class SetOutDialogComponent {
             const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
             return act ? actDetail(this.translate, row, act) : null;
         }
-        if (row.kind === 'visit') return visitDetail(this.translate, row);
+        if (row.kind === 'region') return regionDetail(this.translate, row);
         if (row.kind === 'story-run') {
             const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
             return storyRunDetail(this.translate, row, act ? actLabel(this.translate, act) : '');
@@ -1685,10 +1868,23 @@ export class SetOutDialogComponent {
         return placeRequests(this.translate, row.def.id, this.board(), this.missionDocs());
     });
 
-    /** The selected region's map, when Visit is possible (pad Y). */
-    private readonly visitTarget = computed(() => {
-        const row = this.selectedItem()?.row;
-        return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
+    /**
+     * Visit for the region picked on the strip, while the strip is on screen
+     * and the region is reached and has a map: the button at the strip's
+     * end, and pad Y.
+     */
+    protected readonly visitTarget = computed(() => {
+        if (this.tab() !== 'free' || this.view() !== 'list') return null;
+        const id = this.scopeRegion();
+        const region = id ? getRegion(id) : undefined;
+        const target = regionVisit(region, !!id && this.progress.isRegionArrived(id));
+        if (!target) return null;
+        const name = this.t(`${region!.keyBase}.name`);
+        return {
+            ...target,
+            label: this.t('set_out.regions.visit', { region: name }),
+            aria: this.t('set_out.regions.visit_aria', { region: name }),
+        };
     });
 
     /**
@@ -1846,12 +2042,10 @@ export class SetOutDialogComponent {
         this.view.set(view);
     }
 
-    /** A chip over the list: clear the map's scope, flip "Has requests", or pick an event type. */
+    /** A chip over the list: flip "Has requests", or pick an event type. */
     protected pressChip(key: string): void {
         this.closePage(false);
-        if (key === 'scope') {
-            this.scopeRegion.set(null);
-        } else if (key === 'requests') {
+        if (key === 'requests') {
             const next = !this.noticesOnly();
             this.noticesOnly.set(next);
             writeGateNoticesOnly(next);
@@ -1862,8 +2056,20 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * One activation path for every row: a group folds; a region to visit
-     * hands focus to its actions; a place does nothing side by side, where
+     * A region button on Free Exploration's strip: list that region, and
+     * remember it on this device. Focus stays on the button (its list is
+     * rebuilt under it, the strip is not).
+     */
+    protected pickRegion(regionId: string): void {
+        if (!getRegion(regionId)) return;
+        this.closePage(false);
+        this.regionPick.set(regionId);
+        writeGateRegion(regionId);
+    }
+
+    /**
+     * One activation path for every row: a group folds; a place does
+     * nothing side by side, where
      * the detail already follows the cursor and only Enter! sets out (owner
      * 2026-12-06, the Discord pass: players double-clicked a place to read
      * it and walked into the dungeon unprepared; the same for A, Enter and
@@ -1875,7 +2081,6 @@ export class SetOutDialogComponent {
         const row = item.row;
         this.list()?.pointTo(index);
         if (row.kind === 'region' || row.kind === 'route') {
-            if (this.scopeRegion() && row.kind === 'region') return;
             this.expandedOverride.update(state => ({ ...state, [row.groupId]: !row.expanded }));
             return;
         }
@@ -1885,23 +2090,18 @@ export class SetOutDialogComponent {
         }
         // On a phone the detail is a page of its own, reached only by
         // choosing its row, so there every row that is not a fold opens it:
-        // a shut place, a shut act and a region to visit too, each to be
-        // read (the lock reason, an event's panel). Only Enter stays off
-        // while there is nothing to enter.
-        if (this.layout() === 'narrow') {
-            this.openPage(item.id, row.kind === 'visit' && row.open ? 'action' : 'heading');
-            return;
-        }
-        if (row.kind === 'visit' && row.open) {
-            afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
-        }
+        // a shut place and a shut act too, each to be read (the lock
+        // reason, an event's panel). Only Enter stays off while there is
+        // nothing to enter.
+        if (this.layout() === 'narrow') this.openPage(item.id);
     }
 
     /**
-     * A map node activated: a region scopes Free Exploration to it (in the
-     * List view, its first place under the cursor); the Pit and the Raid
-     * open their own rows on Events. The node that had focus is gone with
-     * the map, so focus goes to the row the press asked for.
+     * A map node activated: a region is picked on Free Exploration's strip
+     * (in the List view, its first open place under the cursor); the Pit and
+     * the Raid open their own rows on Events. The node that had focus is
+     * gone with the map, so focus goes to the row the press asked for, or to
+     * the region's strip button when it lists nothing (a shut region).
      */
     protected chooseNode(nodeId: string): void {
         this.closePage(false);
@@ -1912,7 +2112,7 @@ export class SetOutDialogComponent {
             want = nodeId === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
         } else {
             this.tabPick.set('free');
-            this.scopeRegion.set(nodeId);
+            this.pickRegion(nodeId);
             this.noticesOnly.set(false);
             want = '';
         }
@@ -1925,7 +2125,10 @@ export class SetOutDialogComponent {
                         ? items.findIndex(item => item.row.id === want)
                         : Math.max(0, items.findIndex(item => item.row.kind === 'dungeon' && item.row.unlocked));
                     const list = this.list();
-                    if (!list) return;
+                    if (!list) {
+                        this.host.nativeElement.querySelector<HTMLElement>(`[data-set-out-region="${nodeId}"]`)?.focus();
+                        return;
+                    }
                     list.moveTo(Math.max(0, index));
                     list.focusCursor();
                 },
@@ -1936,11 +2139,11 @@ export class SetOutDialogComponent {
 
     /**
      * A phone: the list gives way to the row's detail page, and focus,
-     * whose row is gone, follows to its heading (to a region's Visit, when
-     * the row is one to visit). The pad's B goes back while it is up (the
-     * claim), and so do Escape and the backdrop (`disableClose`).
+     * whose row is gone, follows to its heading. The pad's B goes back while
+     * it is up (the claim), and so do Escape and the backdrop
+     * (`disableClose`).
      */
-    private openPage(id: string, focus: 'heading' | 'action'): void {
+    private openPage(id: string): void {
         if (this.pageRow() === id) return;
         this.pageRow.set(id);
         this.storyNotice.set('');
@@ -1955,8 +2158,7 @@ export class SetOutDialogComponent {
             {
                 write: () => {
                     if (this.pageRow() !== id) return;
-                    const pane = this.detailPane();
-                    if (focus !== 'action' || !pane?.focusAction()) pane?.focusHeading();
+                    this.detailPane()?.focusHeading();
                 },
             },
             { injector: this.injector },
@@ -2034,14 +2236,9 @@ export class SetOutDialogComponent {
 
     /** Visit [region] (R2): only a region that has a map and is open gets here. */
     protected visit(regionId: string): void {
-        const region = getRegion(regionId);
-        if (!region?.mapSceneKey || !this.progress.isRegionArrived(regionId)) return;
-        this.dialogRef.close({ kind: 'visit', regionId, sceneKey: region.mapSceneKey });
-    }
-
-    /** Enter a dungeon (R2): the region's places, in Free Exploration, scoped to it. */
-    protected browseRegion(regionId: string): void {
-        this.chooseNode(regionId);
+        const target = regionVisit(getRegion(regionId), this.progress.isRegionArrived(regionId));
+        if (!target) return;
+        this.dialogRef.close({ kind: 'visit', regionId: target.regionId, sceneKey: target.sceneKey });
     }
 
     /**
@@ -2171,7 +2368,7 @@ export class SetOutDialogComponent {
         });
     }
 
-    /** Y on a pad is Visit for the selected region, while this gate is what the pad drives. */
+    /** Y on a pad is Visit for the region picked on the strip, while this gate is what the pad drives. */
     private bindVisitPad(): void {
         const pad = inject(LibGamepadService);
         pad.registerAction(PAD_VISIT, { gamepad: { buttons: [LibGamepadButton.Y] } });
