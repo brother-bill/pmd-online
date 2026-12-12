@@ -1,7 +1,5 @@
 # 54 — Player trade: handing items to a partied player, exactly once
 
-<!-- doc-followups-baseline: 2 -->
-
 _Provenance: written 2026-10-04 by the planning run of ticket #1467,
 from the owner's decision of 2026-10-04 recorded in
 [doc 53 §13](53-crafting.md) ("materials should not be tradeable on the
@@ -705,7 +703,7 @@ What it decided, for TR-4 and TR-5:
   kept as its first four characters; items and counts never.
 - **`BALANCE.trade.tickMs` (1 s)** drives the timeouts and resends, and the
   timer runs only while a trade is negotiating or escrowed.
-- **The invite does not count cutscenes yet** (§11.5 stays a follow-up):
+- **The invite does not count cutscenes yet** (§11.5, under Open items):
   `injectActivityBusy()` takes `{ cutscene: true }` for the trade only.
 
 **TR-5 landed 2026-10-05** (`features/multiplayer/services/trade-prompt.service.ts`,
@@ -857,7 +855,18 @@ The build ships the default for each one. Each answer is a one-row change.
 5. **`PartyInviteService.isBusy()` does not count cutscenes**
    (`party-invite.service.ts:170-180`). A party invite can open over a
    cutscene. TR-4's shared busy test adds `inCutscene` for trade. Whether the
-   invite should use it too is a one-line follow-up for whoever owns doc 50.
+   invite should use it too is a one-line change, under Open items.
 6. **The party dialog's member rows have no actions at all**
    (`party-dialog.component.ts:83-93`). TR-5 is their first. A later "visit
    home" or "view" belongs in the same row.
+
+## Open items
+
+Checked against the code on 2026-12-12. TR-1…TR-6 are built (the provenance
+note); this is what the design still leaves undone.
+
+- #6465 **A party invite counts a cutscene as busy** (§11.5).
+  `PartyInviteService` still calls `injectActivityBusy()` with no options,
+  so an invite can open over a cutscene and is never answered `busy` for
+  one. The trade passes `{ cutscene: true }`; the invite needs the same
+  argument (doc 50 §7a.2's busy list gains the cutscene).

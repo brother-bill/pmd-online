@@ -47,15 +47,6 @@ export interface GateLead {
     readonly text: string;
 }
 
-/** A region's two actions (doc 68 §5, doc 69 §4 [N] Regions): Visit only when it has a map. */
-export interface GateRegionActions {
-    readonly regionId: string;
-    /** "Visit Saltlight": absent, not disabled, before the region has a map. */
-    readonly visit: { readonly label: string; readonly aria: string } | null;
-    /** "Enter a dungeon": its places in Free Exploration. */
-    readonly browse: { readonly label: string; readonly aria: string };
-}
-
 export interface GateDetail {
     readonly kind: 'dungeon' | 'pit' | 'raid' | 'group' | 'locked';
     readonly title: string;
@@ -72,8 +63,6 @@ export interface GateDetail {
     readonly partyCapNote: string | null;
     /** An Act 1 place's reason to go, or its consequence once cleared; absent elsewhere. */
     readonly lead?: GateLead;
-    /** A region's Visit / Enter a dungeon (the Regions tab); absent everywhere else. */
-    readonly actions?: GateRegionActions;
     /**
      * The row folds: the pane ends on "Press [Enter] to show or hide …",
      * which the component draws with the device's own glyph (it needs the

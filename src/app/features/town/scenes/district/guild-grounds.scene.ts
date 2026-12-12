@@ -227,7 +227,9 @@ export class GuildGroundsScene extends DistrictScene {
         // a flag happens to hide today still has to be one a player could
         // reach tomorrow.
         return NORTH_STATIONS.filter(station => {
-            if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
+            if (station.key === 'relearner') {
+                return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled || BALANCE.tmSupply.tutorEnabled;
+            }
             // The arena gate stays dark until the Colosseum launches (`ColosseumGateService`).
             if (station.key === 'colosseum') return this.colosseumGate.open();
             return true;

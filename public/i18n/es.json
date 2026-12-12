@@ -5408,13 +5408,9 @@
             "emptySolo": "Aún no hay mensajes. Lo que digas aparecerá flotando sobre tu Pokémon.",
             "emptyWorld": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
             "emptyWorldParty": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí y a tu grupo; la charla del equipo solo llega a tu grupo.",
-            "sessionNotice": "El chat solo existe en esta sesión: no se guarda nada. Toca una línea para silenciar a quien la envió. En Zosma también puedes denunciar una línea: el servidor anota quién la dijo, nunca las palabras.",
+            "sessionNotice": "El chat nunca se guarda: Zosma muestra las últimas líneas de un lugar a quien entra, y nada más. Toca una línea para ver qué puedes hacer con quien la envió: ver su perfil, añadirle como amistad, silenciarle o, en Zosma, denunciar la línea. El servidor anota quién dijo una línea denunciada, nunca las palabras.",
             "mutedChip": "silenciado",
-            "mute": "silenciar a este jugador",
-            "unmute": "dejar de silenciar a este jugador",
-            "report": "Denunciar",
             "reported": "Denunciado",
-            "reportLabel": "Denunciar la línea de {{name}}: {{text}}",
             "reportedLabel": "Denunciaste la línea de {{name}}",
             "reportedAnnounce": "Línea de {{name}} denunciada.",
             "reportFailed": "No se pudo denunciar la línea de {{name}} ahora. Inténtalo de nuevo en un momento.",
@@ -5482,6 +5478,26 @@
                 "resized": "Tamaño del chat cambiado.",
                 "restored": "El chat ha vuelto a donde estaba.",
                 "reset": "Restablecer posición y tamaño"
+            },
+            "actions": {
+                "title": "Acciones para {{name}}",
+                "open": "mostrar acciones",
+                "back": "Volver al chat",
+                "viewProfile": "Ver perfil",
+                "viewProfileLabel": "Ver el perfil de {{name}}",
+                "addFriend": "Añadir amigo",
+                "mute": "Silenciar",
+                "muteLabel": "Silenciar a {{name}}",
+                "unmute": "Dejar de silenciar",
+                "unmuteLabel": "Dejar de silenciar a {{name}}",
+                "report": "Denunciar mensaje",
+                "reportLabel": "Denunciar el mensaje de {{name}}",
+                "muted": "Has silenciado a {{name}}.",
+                "unmuted": "Has dejado de silenciar a {{name}}.",
+                "profileGone": "{{name}} ya no está aquí.",
+                "friendUnavailable": "No se pudo abrir la ficha de {{name}} ahora. Inténtalo de nuevo en un momento.",
+                "friendSent": "Solicitud de amistad enviada a {{name}}.",
+                "friendAccepted": "Ahora {{name}} y tú sois amigos."
             }
         },
         "party": {
@@ -7674,14 +7690,17 @@
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
                 "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
                 "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
-                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace."
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace.",
+                "tm": "Cualquier movimiento MT que pueda aprender, sin disco. Acepto materiales fabricados, no Poké.",
+                "confirm-tm": "¿Enseñar {{move}} a {{name}} por {{cost}}? Lee antes lo que hace."
             },
             "page": {
                 "relearn": "Recordar un movimiento",
                 "egg": "Movimientos huevo",
                 "relearn-row": "Recordar un movimiento: {{cost}} Poké",
                 "egg-row": "Movimiento huevo: {{cost}} Poké",
-                "egg-locked": "Movimientos huevo: solo equipos de rango Plata"
+                "egg-locked": "Movimientos huevo: solo equipos de rango Plata",
+                "tm-row": "Movimientos MT: se pagan con materiales fabricados"
             },
             "rank": {
                 "needed": "Plata"
@@ -7689,19 +7708,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: ya lo conoce",
-                "none": "Aquí no hay nada para este Pokémon."
+                "none": "Aquí no hay nada para este Pokémon.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Enseñarlo: {{cost}} Poké",
-                "other": "Elegir otro movimiento"
+                "other": "Elegir otro movimiento",
+                "tm-teach": "Enseñarlo: {{cost}}"
             },
             "done": {
                 "learn": "¡{{name}} recordó {{move}}!",
-                "swap": "¡{{name}} olvidó {{forgot}} y recordó {{move}}!"
+                "swap": "¡{{name}} olvidó {{forgot}} y recordó {{move}}!",
+                "tm-learn": "¡{{name}} aprendió {{move}}!",
+                "tm-swap": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!"
             },
             "refused": {
                 "poor": "No llevas tantos Poké encima.",
-                "stale": "Sus movimientos cambiaron mientras hablábamos. No se ha cobrado nada."
+                "stale": "Sus movimientos cambiaron mientras hablábamos. No se ha cobrado nada.",
+                "materials": "No tienes esos materiales. No se ha cobrado nada."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "Tienes: {{list}}"
             }
         },
         "moves": {
@@ -11067,7 +11096,11 @@
                 "claim-reward": "Reclamar la recompensa de {{title}}",
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
-                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate"
+                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
+                "claim-rescue-on-the-way-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-on-the-way-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
+                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -11142,7 +11175,10 @@
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
                 "title": "🆘 {{team}} ({{species}})",
-                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate"
+                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
+                "on-the-way-one": "1 rescatador ya en camino",
+                "on-the-way-many": "{{count}} rescatadores ya en camino",
+                "first-finisher-wins": "Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -18122,7 +18158,8 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
-                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa."
+                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -19215,10 +19252,6 @@
     },
     "set_out": {
         "tab": {
-            "regions": {
-                "name": "Regiones",
-                "detail": "{{count}} por visitar"
-            },
             "events": {
                 "detail": "Nada en marcha",
                 "detail_on": "{{count}} en marcha",
@@ -19234,7 +19267,6 @@
             }
         },
         "empty": {
-            "regions": "Todavía ninguna región tiene un mapa que visitar.",
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
@@ -19284,15 +19316,9 @@
             "back_to": "Volver a {{tab}}"
         },
         "regions": {
-            "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
-            "band_map": "Mapa abierto",
-            "band_no_map": "Aún sin mapa",
-            "visit_line": "Pasea por {{region}} con todos los que están allí.",
-            "no_map_line": "Esta región aún no tiene un mapa que recorrer. Sus lugares están abiertos desde la lista.",
             "visit": "Visitar {{region}}",
             "visit_aria": "Visitar {{region}}: ir a su mapa",
-            "browse": "Entrar en una mazmorra",
-            "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+            "label": "Regiones"
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
@@ -19438,9 +19464,6 @@
             "story_floors": "Historia: {{story}} de {{total}} pisos",
             "story_floors_hidden": "Historia: {{story}} pisos",
             "taken": "{{count}} aceptado(s)"
-        },
-        "scope": {
-            "clear_aria": "Solo se muestra {{region}}. Pulsa para mostrar todas las regiones."
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",

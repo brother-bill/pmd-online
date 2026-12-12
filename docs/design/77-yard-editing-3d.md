@@ -1,7 +1,5 @@
 # 77 — Yard editing in 3D: over the 3D camp, or on the flat yard
 
-<!-- doc-followups-baseline: 1 -->
-
 **Status 2026-11-20: Option A taken up and BUILT (owner, 2026-11-20).** The
 docked editor edits the Yard over the 3D camp, and the flat 3D yard is no
 longer an editor surface, so there is no second yard editor to keep in
@@ -501,6 +499,17 @@ W1, P1 and C1 share no file, so they start together.
   pointerdown writes `visitCursor` only with the editor open, which a
   visitor can do only in their own slot on a friend's road. So W2 matches
   2D: the room's cell reaches the scene, and walk mode reads none of it.
-  A possible follow-up, the owner's to decide: a visitor's tapped cell
-  becomes the cell their next interact acts on until they next walk, in 2D
-  and 3D alike.
+  A possible later change, the owner's to decide (#6478): a visitor's
+  tapped cell becomes the cell their next interact acts on until they next
+  walk, in 2D and 3D alike.
+
+## Open items
+
+Checked against the code on 2026-12-12. A1–A5 (§2.2), B1, C1, C2, W1, W2 and
+P1 are built, and #4403's part (a) is closed (the status line). Nothing the
+plan filed is left undone.
+
+- #6478 **A visitor's tapped cell as their next interact's target** (§6,
+  taps in walk mode). Dropped from W2 (operator, 2026-11-19), since 2D does
+  not do it either; an idea ticket for the owner to decide, in 2D and 3D
+  alike.

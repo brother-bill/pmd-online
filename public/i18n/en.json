@@ -354,9 +354,6 @@
             "list": "List",
             "map": "Map"
         },
-        "scope": {
-            "clear_aria": "Showing {{region}} only. Press to show every region."
-        },
         "events": {
             "all": "All",
             "kind": {
@@ -385,17 +382,12 @@
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
-            },
-            "regions": {
-                "name": "Regions",
-                "detail": "{{count}} to visit"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "regions": "No region has a map to visit yet.",
             "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
         },
         "row": {
@@ -583,15 +575,9 @@
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
-            "blurb_open": "Walk its roads, or set out for one of its places.",
-            "band_map": "Map open",
-            "band_no_map": "No map yet",
-            "visit_line": "Walk around {{region}} with everyone in it.",
-            "no_map_line": "This region has no map to walk yet. Its places are open from the list.",
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "browse": "Enter a dungeon",
-            "browse_aria": "Enter a dungeon in {{region}}: show its places"
+            "label": "Regions"
         },
         "story_run": {
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
@@ -7157,13 +7143,9 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat lives in this session only: nothing is saved. Tap a line to mute its sender. In Zosma you can also report a line: the server notes who said it, never the words.",
+            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "report": "Report",
             "reported": "Reported",
-            "reportLabel": "Report {{name}}'s line: {{text}}",
             "reportedLabel": "You reported {{name}}'s line",
             "reportedAnnounce": "Reported {{name}}'s line.",
             "reportFailed": "Could not report {{name}}'s line just now. Try again in a moment.",
@@ -7231,6 +7213,26 @@
                 "resized": "Chat resized.",
                 "restored": "The chat is back where it was.",
                 "reset": "Reset position and size"
+            },
+            "actions": {
+                "title": "Actions for {{name}}",
+                "open": "show actions",
+                "back": "Back to chat",
+                "viewProfile": "View profile",
+                "viewProfileLabel": "View {{name}}'s profile",
+                "addFriend": "Add friend",
+                "mute": "Mute",
+                "muteLabel": "Mute {{name}}",
+                "unmute": "Unmute",
+                "unmuteLabel": "Unmute {{name}}",
+                "report": "Report line",
+                "reportLabel": "Report {{name}}'s line",
+                "muted": "Muted {{name}}.",
+                "unmuted": "Unmuted {{name}}.",
+                "profileGone": "{{name}} is not standing here any more.",
+                "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
+                "friendSent": "Friend request sent to {{name}}.",
+                "friendAccepted": "You and {{name}} are friends now."
             }
         },
         "party": {
@@ -9433,14 +9435,17 @@
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
+                "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
+                "confirm-tm": "Teach {{move}} to {{name}} for {{cost}}? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
-                "egg-locked": "Egg moves: Silver rank teams only"
+                "egg-locked": "Egg moves: Silver rank teams only",
+                "tm-row": "TM moves: paid in crafted materials"
             },
             "rank": {
                 "needed": "Silver"
@@ -9448,19 +9453,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
-                "none": "Nothing here for this one."
+                "none": "Nothing here for this one.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
+                "other": "Choose another move",
+                "tm-teach": "Teach it: {{cost}}"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!",
+                "tm-learn": "{{name}} learned {{move}}!",
+                "tm-swap": "{{name}} forgot {{forgot}} and learned {{move}}!"
             },
             "refused": {
                 "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked. Nothing was charged."
+                "stale": "Its moves changed while we talked. Nothing was charged.",
+                "materials": "You do not have those materials. Nothing was taken."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "You have: {{list}}"
             }
         },
         "moves": {
@@ -17253,7 +17268,11 @@
                 "review-expedition": "Review expedition in {{name}}",
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
-                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only"
+                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
+                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -17275,7 +17294,10 @@
             "rescue-job": {
                 "title": "🆘 {{team}} ({{species}})",
                 "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP",
-                "reward-claimed": "Reward claimed: rescue points only"
+                "reward-claimed": "Reward claimed: rescue points only",
+                "on-the-way-one": "1 rescuer already on the way",
+                "on-the-way-many": "{{count}} rescuers already on the way",
+                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18528,7 +18550,8 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
-                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",

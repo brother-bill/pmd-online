@@ -1127,7 +1127,8 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(REGIONAL_EVOLVING).toContain('Vulpix-Alola into Ninetales-Alola with a Luminous Ribbon');
         expect(REGIONAL_EVOLVING).toContain('Zigzagoon-Galar into Linoone-Galar at level 20');
         expect(REGIONAL_TRAVEL_ONLY).not.toContain('Ninetales-Alola');
-        expect(REGIONAL_TRAVEL_ONLY).toContain('Vulpix-Alola');
+        // Wave 1 (#6340): Vulpix-Alola lives in Mt. Faraway now, so Minecraft is no longer its only way in.
+        expect(REGIONAL_TRAVEL_ONLY).not.toContain('Vulpix-Alola');
         // Discord 2026-12-10 (epic #84): every regional form has a Spring, so none is stuck.
         expect(REGIONAL_STUCK).toEqual([]);
         // The town's Spring still makes a Cubone the usual Marowak.
@@ -1162,6 +1163,11 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
                     ? listAnd(row.foundIn.map(place => index.dungeonById.get(place.dungeonId)!.name))
                     : 'Travels here from Minecraft');
             });
+        });
+
+        it('names Mt. Faraway as Alolan Vulpix’s home (owner, #6340 wave 1)', () => {
+            const vulpix = REGIONAL_FORM_TABLE.rows.find(row => row[0] === 'Alolan Vulpix');
+            expect(vulpix?.[homeColumn]).toBe('Mt. Faraway');
         });
 
         it('counts the forms in a dungeon and the forms only Minecraft brings, as the index does', () => {

@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MissionSchema, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
@@ -651,7 +651,27 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
  * `foundIn`) for every regional form, so a spawn row that names one fails
  * there until it is added here. A form not listed lives in no dungeon.
  */
-export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {
+    // Wave 1, the Alolan forms (#6340, owner 2026-12-10).
+    'Vulpix-Alola': ['mt-faraway'],
+    'Sandshrew-Alola': ['aegis-cave-ice'],
+    'Diglett-Alola': ['aegis-cave-steel'],
+    'Rattata-Alola': ['foggy-forest'],
+    'Raticate-Alola': ['foggy-forest'],
+    'Meowth-Alola': ['the-nightmare'],
+    'Persian-Alola': ['the-nightmare'],
+    'Marowak-Alola': ['dark-crater'],
+    'Dugtrio-Alola': ['mt-steel-depths'],
+    'Geodude-Alola': ['amp-plains'],
+    'Graveler-Alola': ['amp-plains'],
+    'Golem-Alola': ['far-amp-plains'],
+    'Sandslash-Alola': ['vast-ice-mountain'],
+    'Ninetales-Alola': ['vast-ice-mountain'],
+    'Raichu-Alola': ['electric-maze'],
+    'Exeggutor-Alola': ['joyous-tower'],
+    'Grimer-Alola': ['poison-maze'],
+    'Muk-Alola': ['murky-cave'],
+};
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
 
@@ -2762,6 +2782,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
+                `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
         ],
     },

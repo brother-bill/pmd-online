@@ -342,6 +342,45 @@ moment that file is regenerated, which shifts `daily-board.golden.json`.
 be re-recorded (`pnpm run test:goldens:update`) in the same change that
 regenerates the mirror — not before, or the two disagree.
 
+## §3.10 The Explorers of Sky TMs, and where a TM comes from (2026-12-10)
+
+Discord (jabece5578's thread: Heat Wave, Return, Work Up and Rest asked for;
+"no Rain Dance TM"), owner-approved 2026-12-10, epic #84. Three parts.
+
+**The list.** `TM_LIST` went from 38 rows to 100: every Explorers of Sky TM
+and HM the catalog pass (§3.9) lacked, on the same price ladder (1,200 a
+status disc, 1,500 an attack, 2,500 a 100+ power finisher), plus Heat Wave
+and Work Up, which were asked for by name though Sky never sold them. Left
+out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
+Snatch, Recycle, Stealth Rock and Sleep Talk. Cut and Vacuum-Cut are out
+because the dex carries neither. Every row still passes
+`item-registry-effects.spec.ts` (the engine performs it, the id is the slug,
+the disc is the type's). "Ogerpon can't learn Agility" in the same thread is
+the mainline learnset, not a missing TM: the TM exists, and Ogerpon's
+learnset does not list the move.
+
+**Where a disc comes from.** A TM's TIER is its counter price
+(`tmTier`, `BALANCE.tmSupply.tierPrice`): 1 for the status discs, 2 for the
+attacks, 3 for the finishers.
+
+- *The purple Kecleon's counter*, as before: every TM is in its daily roll.
+  With 100 discs on a 4–6 row shelf, any one disc is there about one day in
+  twenty.
+- *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
+  expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
+  TM stalls (`stallShare`, after the evolution stall's own roll): the purple
+  brother, 2–4 discs, priced from the tier's `stallBasePrice` with the depth
+  markup. Tier 1 opens at DL 10, tier 2 at 20, tier 3 at 40
+  (`minDungeonLevel`). Discs are still never floor loot: one lying on a
+  starter floor is a move thirty levels early.
+- *Board rewards.* A TM is vault-eligible, so every new row joins a reward
+  pool the moment `market-items.generated.ts` is regenerated (§3.9, "The one
+  fixture that moves"). That file is in the pinned `pmd-shared` repository,
+  so it moves with the pointer bump, and `daily-board.golden.json` is
+  re-recorded after it.
+- *Electivire's counter* (doc 30 §1.5): any TM's move, without the disc,
+  for crafted materials.
+
 ## §4 Effect execution
 
 Refactor `item-use-handler.ts` from a switch into an executor keyed by the

@@ -1246,20 +1246,12 @@ export const BALANCE = {
      */
     reviverSeedSupply: {
         /**
-         * The seed's weight in `FLOOR_LOOT_POOL` (it was its `shopWeight`, 3).
-         * Half as common on the floor (owner 2026-11-04). The pool is an
-         * array indexed by a seeded draw, so a fractional weight is spelled
-         * with `floorLootPoolResolution` below.
+         * The seed's base weight in the floor-loot pools (it was its
+         * `shopWeight`, 3). Half as common on the floor (owner 2026-11-04).
+         * A pool is an array indexed by a seeded draw, so a fractional
+         * weight is spelled with `floorLoot.poolResolution`.
          */
         floorLootWeight: 1.5,
-        /**
-         * Entries per unit of loot weight in `FLOOR_LOOT_POOL`. 2 so the
-         * seed's 1.5 is a whole 3 entries while every other row doubles:
-         * each other item's share is unchanged and the seed's halves
-         * (3/240 → 3/477). Changing it remaps every floor draw: bump
-         * `GENERATOR_VERSION` with it.
-         */
-        floorLootPoolResolution: 2,
         /**
          * Boss drops: the seed entry of a DL-tier pool pays only on the FIRST
          * defeat of that dungeon's boss (owner 2026-11-04). On a revisit the
@@ -3533,9 +3525,11 @@ export const BALANCE = {
      * `floorLootPool(key)` (`shared/lib/items/floor-loot-pool.ts`): every
      * non-treasure `floorLoot` row's base weight times its theme multiplier,
      * its band multiplier and, on a namesake's signature range, the
-     * signature boost. NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
-     * `FLOOR_LOOT_POOL`, and the switch is its own ticket (a
-     * `GENERATOR_VERSION` bump). Tuning values, held by
+     * signature boost. `DungeonStateManager.rollFloorItem` draws from it
+     * since generator v16: a Poké pile at `moneyPileChance`, else a
+     * treasure row at `treasureShare`, else one draw of the floor's pool.
+     * Changing any number here remaps seeded floors: bump
+     * `GENERATOR_VERSION` with it. Tuning values, held by
      * `floor-loot-pool.spec.ts`.
      */
     floorLoot: {
@@ -3686,25 +3680,30 @@ export const BALANCE = {
          * (Poké piles and the treasure share counted as tiles that feed
          * nobody, the basis of §4's 6.0 today) may not go under this.
          * Apples 50, Big Apple 100, Huge Apple `maxBellyCeiling`, Grimy Food
-         * 30, Gummis and Nectar `gummiDungeonBelly`. PROVISIONAL: 75% of
-         * today's 6.0, until #6022 sets its target.
+         * 30, Gummis and Nectar `gummiDungeonBelly` (`bellyPerItemTile`).
+         * 75% of the one pre-v16 pool's 6.0. #6022 (food supply, owner
+         * 2026-12-09) left the floor pool and its food weights as they were
+         * and set no target of its own, so 4.5 stands. A pool under it gets
+         * the fewest extra Apple entries that clear it (`buildFloorLootPool`):
+         * only EoS signature ranges ever fall short.
          */
         minBellyPerItemTile: 4.5,
         /**
-         * Entries per unit of weight in a theme × band pool. 4, twice
-         * `reviverSeedSupply.floorLootPoolResolution`, so a 0.75 or 0.4
-         * multiplier on a weight-1 row still lands on a whole entry.
+         * Entries per unit of weight in a theme × band pool (and in the
+         * treasure sub-pool). 4, twice the single pool's old 2, so a 0.75 or
+         * 0.4 multiplier on a weight-1 row still lands on a whole entry, and
+         * the Reviver Seed's 1.5 is a whole 6.
          */
         poolResolution: 4,
         /**
          * The share of the non-pile floor draws that go to the treasure
          * sub-pool (`TREASURE_SUBPOOL`: the Key and the four `onFloors`
          * deposit boxes), so a treasure's odds stay one number in every
-         * dungeon. TODAY's combined share of those rows in `FLOOR_LOOT_POOL`:
-         * 10 of its 491 entries (the Key's 2, each box's 2). Spelled as the
-         * ratio because this file cannot import the registry (it imports
-         * this file); `floor-loot-pool.spec.ts` recounts it from the live
-         * weights and fails when they move.
+         * dungeon. It is the combined share those rows had in the one pool
+         * every floor drew from until generator v16: 10 of its 491 entries
+         * (the Key's 2, each box's 2), so every published treasure odd kept
+         * its number through the switch. Spelled as that ratio, a constant
+         * now: the pool it was counted from is gone.
          */
         treasureShare: 10 / 491,
     },
@@ -7716,6 +7715,61 @@ export const BALANCE = {
      * Pokémon already had.
      */
     eggMoveRankTier: 3,
+    /**
+     * Where a TM's move comes from besides the purple Kecleon's counter
+     * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM
+     * stall, by depth, and Electivire's counter, for crafted materials
+     * (`tm-stall.config.ts`, `features/town/lib/tm-tutor.ts`).
+     *
+     * A TM's TIER is its counter price, so one ladder says how strong a move
+     * is everywhere: tier 1 is the 1,200 Poké status disc (and the launch
+     * ten's two cheaper attacks), tier 2 the 1,500 workhorse attack, tier 3
+     * the 2,500 finisher (`tmTier`).
+     */
+    tmSupply: {
+        /** Counter price at or above which a TM is tier 2, then tier 3. */
+        tierPrice: { 2: 1500, 3: 2500 },
+        /**
+         * The shallowest dungeon level whose TM stall can stock a tier. A
+         * disc on a starter floor is a move thirty levels early, so the first
+         * stall opens at DL 10 (about the eighth dungeon) with status discs
+         * only, attacks join at 20 and the finishers at 40.
+         */
+        minDungeonLevel: { 1: 10, 2: 20, 3: 40 },
+        /**
+         * Share of an expedition's Kecleon stalls that are TM stalls once the
+         * dungeon is deep enough for tier 1. A floor builds a stall 20% of
+         * the time, so 0.25 puts one on about 5% of floors: one every couple
+         * of mid-length trips. An evolution stall's roll comes first, so a
+         * dungeon with those keeps its share of them.
+         */
+        stallShare: 0.25,
+        /** Distinct discs on a TM stall (inclusive, seeded per floor). */
+        stallStockSize: { min: 2, max: 4 },
+        /**
+         * What a TM stall prices a disc from before the depth markup
+         * (`dungeonBuyPrice`), by tier. Below the counter's price, like the
+         * evolution stall's 1,000, because run money is only what the run
+         * found: at DL 40 a finisher still costs 2,640.
+         */
+        stallBasePrice: { 1: 600, 2: 800, 3: 1200 },
+        /** Electivire teaches TM moves (a third page at his counter). OFF hides the page. */
+        tutorEnabled: true,
+        /**
+         * What Electivire asks to teach a TM's move, by tier: CRAFTED
+         * materials only, never a raw find or Poké, so the tutor is a use
+         * for a workshop rather than a second counter. Tier 1 is a starter
+         * table's output (planks, and nails from one ingot); tier 2 needs an
+         * anvil and a loom; tier 3 a potter's wheel as well. The raw cost is
+         * 10 wood and 3 iron ore, then 9 ore and 8 fiber, then 15 ore, 12
+         * fiber and 9 sand.
+         */
+        tutorCost: {
+            1: [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }],
+            2: [{ itemId: 'iron_ingot', qty: 3 }, { itemId: 'cloth', qty: 2 }],
+            3: [{ itemId: 'iron_ingot', qty: 5 }, { itemId: 'cloth', qty: 3 }, { itemId: 'glass', qty: 3 }],
+        },
+    },
     /**
      * Move linking (doc 30 §1.6): a run of adjacent move slots fires in
      * sequence on ONE turn, paying PP from each. OFF leaves saved links in
