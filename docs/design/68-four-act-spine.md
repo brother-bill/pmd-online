@@ -1,6 +1,6 @@
 # 68: The four-act spine, and Act 2 "The Toll"
 
-<!-- doc-followups-baseline: 13 -->
+<!-- doc-followups-baseline: 8 -->
 
 _Provenance: written 2026-11-03 in an operator session, from the owner's
 answers to the doc 61 story audit the same day; revised the same day with
@@ -1989,12 +1989,14 @@ graypatch `wash`), `story-runs.config.ts` (the Back Lanes),
 `base/story-staging.ts` (line tables, dawn/dusk/night tint, rain, a black
 screen with a flare). What is still missing, as TODOs:
 
-- **TODO (item 2): A2-1a's home on the Saltlight map.** The map exists
-  (`SaltlightScene`, art pass 1 and 2 below), and A2-1a is told from the
-  Landing, the visit after the sea sound, over the `saltlight-dusk`
-  painting (published 2026-11-18). Still owed: move the beat's home to the
-  map's descriptor and stage Lanturn on the lighthouse; the line table
-  (`ACT2_LANDING_LINES.saltlight`) carries over.
+- **Done (item 2, R85, 2026-11-28): A2-1a on the Saltlight map.** The
+  beat's home is still the Landing, the visit after the sea sound, which
+  now hands it to `SaltlightScene` (`region/region-story-handoff.ts`,
+  `saltlight-region-cutscenes.ts`): the region plays it with Lanturn
+  keeping the lighthouse, and the player goes back to the Landing after.
+  While the region's own painting does not load, the Landing tells it over
+  the `saltlight-dusk` painting as before. The line table
+  (`ACT2_LANDING_LINES.saltlight`) carried over.
 - **Done (item 5b, art pass 2, 2026-11-04): the back lanes' own look.**
   The chase wears `BackLanes`, a night tileset composed into the DTEF
   layout from PixelLab textures (rooftops for walls, lit house fronts where
@@ -2010,8 +2012,9 @@ screen with a flare). What is still missing, as TODOs:
 - **TODO (item 3): Latios's harder or easier fight by `latias-home`.** The
   scene varies by the choice (Latias enters and fights beside you, or
   Latios fights alone); the fight's numbers do not yet.
-- **TODO (item 3): Lugia's cameo** is a narrated line after Ho-Oh's
-  reward, not the title-screen staging.
+- **Done (item 3, art pass 2): Lugia's cameo** is its own sprite gliding
+  small over the `faraway-sea` painting after Ho-Oh's reward (see below),
+  not the title-screen staging.
 - **Done: the Charter's Old Well row** (item 7, see below).
 - **Done (item 5a): Sky Tower** is Chime's second guest run (see below).
 - **Art gaps** (no new art was made): Team Rascal and Chime use their
@@ -2045,10 +2048,10 @@ half) and the old well ends on the act-complete card. The
   the surf, Groudon on the rocks, Rayquaza down the light). A walkable
   coast is still not planned; the line table (`ACT2_SHORE_LINES.clash`)
   would carry over.
-- **TODO (item 7): the Old Well's look.** No art was made: the well is a
-  narrated place at the crossroads stone, gray until day 7 only in words.
-  It needs a POI sprite in the square and the "gray until Movement 4"
-  treatment.
+- **Done (item 7, art pass 1): the Old Well's look.** When this was
+  written the well was a narrated place, gray only in words. It is drawn
+  now: `objects/Well_Old` in the plaza's corner, a gray copy until
+  Jirachi's day 7 (see below).
 - **TODO (item 8): the Vow UI.** Azelf's first vow is a Keeper choice
   (`vow-1`: yes, later, silent), recorded like any choice; the dimmed
   screen, the page written letter by letter and the pen sound (§3.4) are
@@ -2128,10 +2131,11 @@ plus reuse, 160 plan generations, $0 of credits):**
     party cards name the region and ghosts stay on their map. **Not a Zosma
     world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
     (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay.
-  - **TODO:** A2-1a and the epilogue still play from the Landing (now over
-    the Saltlight backdrop); moving their home to `SaltlightScene` and
-    staging Lanturn on the lighthouse is the next step. No region board, no
-    region dungeon doors, no animated region icons yet.
+  - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
+    `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
+    and tells them over the Saltlight backdrop only while the region's
+    painting does not load. Region icons are doc 69 §8.2's. No region quest
+    board and no region dungeon doors yet.
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
@@ -2311,8 +2315,12 @@ that must not stop us making mechanics that use one.
      day after** the second Lantern Festival, so the town's last night
      together is a real night (doc 71 §16.3).
 
-  Waits 2 and 3 stay proposals until the owner has played Act 2 and judged
-  whether Jirachi's Week makes a wait feel meaningful (owner, 2026-11-03).
+  Waits 2 and 3 were to stay proposals until the owner had played Act 2
+  and judged whether Jirachi's Week makes a wait feel meaningful (owner,
+  2026-11-03). Both were built with their acts: the Long Walk's
+  `LONG_WALK_CLOCK` (the next dusk, a banner on the Set Out gate, #1485) and
+  the Chasm's `ACT4_WALK_CLOCK` (the next game day, doc 71 §21 item 12).
+  Whether to keep them is still the owner's call (§8).
 
 ### §3.8 Story in multiplayer
 
@@ -2593,9 +2601,10 @@ Chimecho** (§1.1); **Charizard leaves Team Alakazam for good** (Act 3);
 the new-player experience without losing their own save); **a later
 campaign wakes Jirachi**, its favorite, on a lunar rhythm (§4).
 
-The proposed real-time waits for Acts 3 and 4 (§3.7) stay proposals: the
-owner will decide after playing Act 2's flow whether a wait adds anything
-(owner, 2026-11-03).
+The real-time waits for Acts 3 and 4 (§3.7) were left to the owner, to
+decide after playing Act 2's flow whether a wait adds anything (owner,
+2026-11-03). Both are built since; keeping them is still the owner's
+call.
 
 Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
 - **The campaign stays four acts.** The older docs (13, 14, 15, 20, 60,
@@ -2606,7 +2615,7 @@ Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
 - **Acts 3 and 4 may be trimmed** if needed; the owner decides after
   testing Act 2.
 
-Open: none right now.
+Open: whether to keep the real-time waits for Acts 3 and 4 (above).
 
 Decided by the builder while building Movements 0 to 2 (2026-11-03), the
 owner may revisit:
@@ -2617,8 +2626,9 @@ owner may revisit:
   leaks.
 - **The café is Spinda's Café** in the Guild Grounds (doc 45), so the "café's
   Marowak" in A2-2a is Spinda.
-- **Saltlight plays from the Landing**, after the sea sound (§3.2 TODO),
-  over the `saltlight-dusk` painting since it was published (2026-11-18).
+- **Saltlight's home is the Landing**, after the sea sound, which hands
+  the scene to Saltlight's own map since R85 (2026-11-28, §3.2); over the
+  `saltlight-dusk` painting while that map's painting does not load.
 - **The chase is a story run** with its own id: solo, no quicksave, no SOS,
   no clear record, no first-clear reward. The heist ends on "after them?"
   (now, or later); each square entry after a "later" asks again until the

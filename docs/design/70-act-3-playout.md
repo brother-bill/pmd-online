@@ -1255,8 +1255,9 @@ pass:
   repeat stutter until A3-2a is not built.
 - **Door of dusk** (item 4) and the summit set: A3-2a plays over the
   `door-of-dusk` painting (the door is painted in) with an amber flare; no
-  walkable summit set. No Palkia arrival animation; the evening song cue
-  ("Goodnight") is not wired.
+  walkable summit set. No Palkia arrival animation (a fade onto the
+  painting). The evening song cue ("Goodnight") is wired since R20
+  (`story-score.config.ts`), and stops mid-phrase as the door opens.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the

@@ -1,6 +1,6 @@
 # 71: Act 4, "The Silent Chasm": the playout
 
-<!-- doc-followups-baseline: 9 -->
+<!-- doc-followups-baseline: 1 -->
 
 _Provenance: written 2026-11-03 in an operator session (story designer
 brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine),
@@ -1368,8 +1368,11 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       (`HarrowfieldScene`, `LastlightScene`, the Hollow Crown's and the
       World's Edge's Visit), with Miltank, Skwovet and Applin, and Kirlia
       and Spiritomb; Lastlight's lamp is painted unlit and burns from
-      A4-2a. Moving the beats' home onto the maps is the next step. A staged Tyranitar on the
-      crossroads stone (A4-0a plays with portraits only).
+      A4-2a. Since R85 (2026-11-28) Harrowfield's A4-1a is told on its
+      map (`region-story-handoff.ts`); Lastlight's A4-2a and Kirlia's
+      masks talk still play from the square over the painting. A4-0a
+      stages Tyranitar on the crossroads stone since 2026-11-20, Starly
+      perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
       with us" to "Yes. Come."
     - **The palette swap** (item 6): the voice change is in the words. The
@@ -1384,8 +1387,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The little dance emote** (item 9). The crossing's own music cue
       shipped with ticket #5223 (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
-      3 and 4): the Dungeon Gate is the UI lane's. The capped descent says it
-      on the Keeper floor instead, as a dungeon log line.
+      3 and 4): the Dungeon Gate is the UI lane's. The floor count is on
+      the Gate since 2026-11-04 (doc 69 G11), beside the Keeper floor's log
+      line. The Gate map's dotted story route stops at Act 3
+      (`CAMPAIGN_ROUTE`); Act 4's road is drawn only on the cutscene map.
     - **The quest move** (item 16): quests cannot gate on a beat yet, and
       Lastlight has no board; `loyal-three-rumor` and `loyal-three-hunt` are
       unchanged.
@@ -1411,9 +1416,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
       B39F's color, music and footsteps): the Chasm's floors play as
       ordinary floors at the descent's band.
-    - **The hero's bright fade** is the room going white (the Keeper
-      engine's fade), not a sprite effect; the lifting of the hoard and the
-      kitchen's lamp-yellow are narrated.
+    - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
+      Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
+      silhouette under a lamp's glow (§24); the lifting of the hoard is
+      still narrated.
     - **The credits** are a narrated roll over the guild hall painting inside Pecharunt's
       scene, with the three Partner lines; no Team Log stills, no name list.
     - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
