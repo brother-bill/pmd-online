@@ -368,9 +368,9 @@ describe('SetOutDialogComponent', () => {
 
         it('the header carries no requests count: the detail\'s Requests header says it, taken / the board cap (#6365 item 2)', async () => {
             missions = [
-                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
-                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
-                { status: 'claimed', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm1', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm2', status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { id: 'm3', status: 'claimed', missionJson: { dungeonId: TINY_WOODS.id } },
             ];
             await openFree();
             const head = pane().querySelector<HTMLElement>('.gate-head')!;
