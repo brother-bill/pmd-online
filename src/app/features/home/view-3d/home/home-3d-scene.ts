@@ -385,6 +385,9 @@ export class Home3dScene {
     private readonly modelSource: Home3dModelSource = {
         load: id => this.track(this.models ? this.models.load(id, NO_MODEL) : Promise.resolve(NO_MODEL))
             .then(model => (model === NO_MODEL ? null : model)),
+        // A slot that gave no model is asked again (`Home3dRoom`'s retries): the library fetches
+        // only a file that failed on the way, and answers a 404 or a placeholder from memory.
+        retryable: () => this.models !== null,
     };
     private room: Home3dRoom;
     private layout: RoomLayout;

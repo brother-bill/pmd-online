@@ -112,7 +112,7 @@ import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
@@ -1825,7 +1825,7 @@ export class KecleonShopDialogComponent {
     /** Best-effort: with no portrait the closed panel is the line and the button. */
     private async loadKeeperPortrait(): Promise<void> {
         if (this.keeperPortrait()) return;
-        const url = await loadSpeciesPortraitUrl(this.portraits, WARES_KEEPER_SPECIES);
+        const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(WARES_KEEPER_SPECIES));
         if (!this.destroyRef.destroyed && url) this.keeperPortrait.set(url);
     }
 
@@ -2650,7 +2650,11 @@ export class KecleonShopDialogComponent {
     }
 
     private async refresh(): Promise<void> {
-        this.sync.markDirty(); // hub checkpoint (doc 09 §2)
+        // Hub checkpoint (doc 09 §2), soon rather than at the end of the
+        // window: a sale after a run is progress (`SyncService.markDirty`).
+        // Opening the counter calls this too, and a visit that bought nothing
+        // sends nothing.
+        this.sync.markDirty({ soon: true });
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         const bag = await this.save.getBag();

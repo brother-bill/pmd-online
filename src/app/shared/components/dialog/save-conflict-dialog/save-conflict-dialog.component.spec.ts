@@ -271,6 +271,20 @@ describe('SaveConflictDialogComponent', () => {
             expect(text).toContain(lines['kept_cloud']);
         });
 
+        it('says first when the device save holds progress the cloud never received (Discord, owner 2026-12-09)', async () => {
+            const { el } = await render({ server: blob({}), local: blob({}), unsentOnDevice: true });
+            const items = [...el.querySelectorAll('.outcomes li')].map(li => li.textContent?.trim());
+
+            expect(lines['unsent_device']).toContain('never reached the cloud save');
+            expect(items[0]).toBe(lines['unsent_device']);
+            expect(items).toContain(lines['kept_device']);
+        });
+
+        it('says nothing of unsent progress when the device has none', async () => {
+            const { el } = await render({ server: blob({}), local: blob({}) });
+            expect(el.textContent ?? '').not.toContain(lines['unsent_device']);
+        });
+
         it('says the device save is lost by "Use the cloud save" when it could not be put aside', async () => {
             const { el } = await render({ server: blob({}), local: blob({}), deviceKept: false });
             const text = el.textContent ?? '';

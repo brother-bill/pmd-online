@@ -130,7 +130,9 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
         return { kind: 'join', worldId: null, name: DEFAULT_NAME, population: null, capacity: WORLD_CAPACITY_DEFAULT };
     }
     if (input.directory === null) return { kind: 'unavailable', name: DEFAULT_NAME };
-    if (!directory.some(world => world.open)) return { kind: 'hidden' };
+    // Every world closed (`WORLD_OPEN=false`): nothing to show. A FULL world
+    // is not closed, so every world full is the full face below, not hidden.
+    if (directory.every(worldClosed)) return { kind: 'hidden' };
     const pick = autoWorld(directory);
     if (pick === null) return { kind: 'full', name: nameOf(null), next: null };
     return {
@@ -144,56 +146,106 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
 }
 
 /**
- * What one world's lobby entry offers: `here` (the world the player is in:
- * marked, no button), `join` (not in a world: Join it), `switch` (in another
- * world: leave it and join this one; the party is untouched, doc 50 §7) or
- * `full` (at the cap: a disabled button that says so).
+ * A world is FULL at its cap, whatever `open` says: the relay reports a full
+ * world as `open: false` (`WorldRegistry.directoryWith` in apps/pmd-world
+ * sets `open` to "a hello naming it would be let in right now", which a
+ * full world fails), so `open` alone cannot tell full from closed.
  */
-export type WorldLobbyAction = 'here' | 'join' | 'switch' | 'full';
+export function worldFull(world: WorldDirectoryEntry): boolean {
+    return world.population >= world.capacity;
+}
 
-/** One row of the lobby: a world, its count as the row draws it, and what its button does. */
-export interface WorldLobbyEntry {
+/** CLOSED: not taking players for a reason other than being full (`WORLD_OPEN=false`). */
+export function worldClosed(world: WorldDirectoryEntry): boolean {
+    return !world.open && !worldFull(world);
+}
+
+/**
+ * What one world's entry in the list is: `here` (the world the player is
+ * in), `join` (not in a world: Join it), `switch` (in another world: leave
+ * it and join this one; the party is untouched, doc 50 §7), `full` (at the
+ * cap) or `closed` (the relay is not taking players there). Only `join` and
+ * `switch` do anything; the other three are shown, disabled, with their
+ * state in words.
+ */
+export type WorldListState = 'here' | 'join' | 'switch' | 'full' | 'closed';
+
+/** One world in the list: its count as the row draws it, its state, and whether it is the one to pick. */
+export interface WorldListEntry {
     id: string;
     name: string;
     population: number;
     capacity: number;
-    action: WorldLobbyAction;
+    state: WorldListState;
+    /**
+     * The world a Join without a choice would land in (`autoWorld`), or the
+     * next one with room after a refused join. At most one entry carries it,
+     * and only outside a world.
+     */
+    recommended: boolean;
 }
 
 /**
- * The lobby under the Zosma row (owner 2026-12-06): every world the
- * directory lists, once two or more are listed, so a player sees Chertan
- * open beside a full Zosma and can pick or move between them. Null with one
- * world (the row then looks as it always has), before the directory has
- * answered, and in every face but join, in and full: connecting, a refusal
- * other than full, sign-in and unavailable have nothing to pick from.
+ * Every world the directory lists, in its order, one entry each (owner
+ * 2026-12-09). Nothing is dropped: a full world says Full and a closed one
+ * Closed, both disabled, where they used to vanish (a full Zosma arrived as
+ * `open: false` and was left out as closed, so only Chertan showed). The
+ * recommended world is MARKED in the list rather than offered a second time
+ * above it, so each world has exactly one Join: the head's own Join is
+ * there only while there is no list (`zosma-row.component.ts`).
  *
  * The world the player is in counts its roster, as the head line does, and
  * is added when the directory does not list it (a world joined by name to
- * follow a friend, doc 50 §4). A world the relay holds closed is left out:
- * nobody can join it.
+ * follow a friend, doc 50 §4).
+ *
+ * Null before the directory has answered, when it failed, and in every face
+ * but join, in and full: connecting, a refusal other than full, sign-in and
+ * unavailable have nothing to pick from. One world is a list of one.
  */
-export function worldLobby(input: ZosmaRowInput, view: ZosmaRowView): readonly WorldLobbyEntry[] | null {
+export function worldList(input: ZosmaRowInput, view: ZosmaRowView): readonly WorldListEntry[] | null {
     if (view.kind !== 'join' && view.kind !== 'in' && view.kind !== 'full') return null;
     if (!input.directory) return null;
     const inWorld = view.kind === 'in' ? input.worldId : null;
-    const entries: WorldLobbyEntry[] = [];
-    for (const world of input.directory) {
+    const recommended = view.kind === 'join' ? view.worldId : view.kind === 'full' ? (view.next?.id ?? null) : null;
+    const entries: WorldListEntry[] = input.directory.map(world => {
         const here = inWorld !== null && world.id === inWorld;
-        if (!world.open && !here) continue;
         const population = here ? input.rosterSize : world.population;
-        entries.push({
+        const state: WorldListState = here
+            ? 'here'
+            : population >= world.capacity
+              ? 'full'
+              : worldClosed(world)
+                ? 'closed'
+                : inWorld !== null
+                  ? 'switch'
+                  : 'join';
+        return {
             id: world.id,
             name: world.name,
             population,
             capacity: world.capacity,
-            action: here ? 'here' : population >= world.capacity ? 'full' : inWorld !== null ? 'switch' : 'join',
+            state,
+            recommended: state === 'join' && world.id === recommended,
+        };
+    });
+    if (view.kind === 'in' && inWorld !== null && !entries.some(entry => entry.id === inWorld)) {
+        entries.push({
+            id: inWorld,
+            name: view.name,
+            population: view.population,
+            capacity: view.capacity,
+            state: 'here',
+            recommended: false,
         });
     }
-    if (view.kind === 'in' && inWorld !== null && !entries.some(entry => entry.id === inWorld)) {
-        entries.push({ id: inWorld, name: view.name, population: view.population, capacity: view.capacity, action: 'here' });
-    }
-    return entries.length >= 2 ? entries : null;
+    return entries.length > 0 ? entries : null;
+}
+
+/** Where the list's cursor rests: the recommended world, else the one the player is in, else the first. */
+export function worldListHome(entries: readonly WorldListEntry[]): number {
+    const recommended = entries.findIndex(entry => entry.recommended);
+    if (recommended >= 0) return recommended;
+    return Math.max(0, entries.findIndex(entry => entry.state === 'here'));
 }
 
 /**

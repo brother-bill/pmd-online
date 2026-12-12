@@ -6,11 +6,14 @@
  * A regional form is a dex forme named for Alola, Galar, Hisui or Paldea
  * (`Galar`, `Paldea-Combat`), never a battle state (Darmanitan-Galar-Zen)
  * or a Totem (Raticate-Alola-Totem). No spawn table, boss, raid, Pit trial,
- * fishing pool or partner list names one, so the one way in is another
- * game: each of these travels from the Minecraft server as itself.
+ * fishing pool or partner list names one, so there are two ways in: the
+ * Luminous Spring in the form's own region (`regional-evolution.ts`, since
+ * 2026-12-10) and the Minecraft server, from which each travels as itself.
  * `spawn-index.spec.ts` holds that to `catalogueToCobblemon` (an `exact`
- * match for every one) and to every source list, and holds the Luminous
- * Spring to never offering one, so this file needs neither table.
+ * match for every one) and to every source list, and holds the town's
+ * Spring (`evolutionTargets`) to never offering one, so this file needs
+ * neither table. `regionalForm` reads the same rule as the game's
+ * `formRegionOf`.
  */
 import { pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { EvolutionLine } from './evolution-line';
@@ -52,10 +55,12 @@ export function regionalFormNames(): string[] {
 }
 
 /**
- * The regional forms the main series evolves `name` into and the Luminous
- * Spring does not (Vulpix-Alola into Ninetales-Alola, Cubone into
- * Marowak-Alola), given its family (`evolutionLine`). Another forme the
- * Spring lacks (Meowstic-F) is the Pokémon it does offer, so it is not counted.
+ * The regional forms the main series evolves `name` into and no Luminous
+ * Spring does, given its family (`evolutionLine`). None since the regional
+ * Springs, whose steps are in every family; kept so a dex bump that adds a
+ * form with no Spring shows on the row rather than vanishing. Another
+ * forme the Spring lacks (Meowstic-F) is the Pokémon it does offer, so it
+ * is not counted.
  */
 export function evolvesElsewhere(name: string, family: EvolutionLine | null): string[] {
     const evos = dex().species.get(name)?.evos ?? [];

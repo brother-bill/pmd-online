@@ -5,13 +5,13 @@ import {
     inject,
     input,
     output,
-    signal,
+    untracked,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import type { SettingOutMember } from './setting-out';
 
 /**
@@ -59,11 +59,11 @@ import type { SettingOutMember } from './setting-out';
                     [attr.data-state]="member.state">
                     <span class="sr-only">{{ member.ariaLabel }}</span>
                     <span class="face">
-                        @if (member.species && member.level !== null) {
+                        @if (member.portrait && member.level !== null) {
                         <!-- No level badge: the level is under the name, and the
                              badge covered most of a 28px face (owner 2026-11-10). -->
                         <app-pokemon-icon
-                            [portraitUrl]="portraits().get(member.species)"
+                            [portraitUrl]="art.url(member.portrait) ?? undefined"
                             [shiny]="member.shiny" />
                         } @else {
                         <span class="invite-face" aria-hidden="true">✉</span>
@@ -344,7 +344,6 @@ import type { SettingOutMember } from './setting-out';
 })
 export class SetOutFooterComponent {
     private readonly trans = inject(TranslationService);
-    private readonly portraitLoader = inject(PortraitLoaderService);
 
     readonly members = input<readonly SettingOutMember[]>([]);
     readonly bagSummary = input('');
@@ -368,21 +367,17 @@ export class SetOutFooterComponent {
     readonly invite = output<void>();
 
     protected readonly warningId = 'set-out-under-level';
-    protected readonly portraits = signal<ReadonlyMap<string, string>>(new Map());
-
+    /**
+     * Each card's own face: species, coat and arrived form (`member.portrait`),
+     * so a shiny Groudon shows the shiny Groudon portrait (owner 2026-12-10).
+     */
+    protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     constructor() {
-        // One portrait per species, best-effort and cached by the loader;
-        // a miss keeps the icon's "?" placeholder.
+        // Best-effort and cached by the loader; a miss keeps the icon's "?".
         effect(() => {
-            const wanted = this.members()
-                .map(member => member.species)
-                .filter((species): species is string => !!species && !this.portraits().has(species));
-            for (const species of new Set(wanted)) {
-                void loadSpeciesPortraitUrl(this.portraitLoader, species).then(url => {
-                    if (url) this.portraits.update(map => new Map(map).set(species, url));
-                });
-            }
+            const subjects = this.members().flatMap(member => (member.portrait ? [member.portrait] : []));
+            if (subjects.length > 0) untracked(() => void this.art.load(subjects));
         });
     }
 

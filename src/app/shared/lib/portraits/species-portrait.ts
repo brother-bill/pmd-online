@@ -1,4 +1,4 @@
-import { getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
+import { arrivedFormVariant, getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
 import type { ArrivedFormName } from '../pokemon-data';
 import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
@@ -19,6 +19,64 @@ export interface SpeciesPortraitOptions {
      * (`arrivedFormVariant`), else the species' own portrait.
      */
     arrivedAs?: ArrivedFormName | null;
+}
+
+declare const PORTRAIT_SUBJECT: unique symbol;
+
+/**
+ * Whose face a static portrait shows: a species, the coat and the form it
+ * arrived as. Built ONLY by `portraitOf` (a Pokémon somebody has: a roster
+ * entry, a peer, a traveller, a vault or market row) or `speciesPortrait`
+ * (a species nobody has: a wild encounter, a boss, an NPC, a dex page). The
+ * brand makes that choice a required one.
+ *
+ * Owner report 2026-12-10: a shiny Groudon in the Set Out footer showed the
+ * plain Groudon portrait with the ✨ badge on it, because the footer asked
+ * for the species alone. An options bag that defaults to the base coat let
+ * every call site forget the coat in silence; a subject cannot be had
+ * without saying which it is. `portrait-subject.guard.spec.ts` holds each
+ * `speciesPortrait` call site to its reason.
+ */
+export interface PortraitSubject {
+    readonly species: string;
+    readonly shiny: boolean;
+    readonly arrivedAs: ArrivedFormName | null;
+    readonly [PORTRAIT_SUBJECT]: true;
+}
+
+/**
+ * A Pokémon as every source spells it: a roster entry or a register row
+ * (`shiny: boolean`), a peer's presence (`shiny: 1`), a traveller.
+ */
+export interface PortraitPokemon {
+    readonly species: string;
+    readonly shiny?: boolean | number | null;
+    readonly arrivedAs?: ArrivedFormName | null;
+}
+
+/** A Pokémon's own portrait: its species, its coat and the form it arrived as. */
+export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
+    return {
+        species: pokemon.species,
+        shiny: pokemon.shiny === true || pokemon.shiny === 1,
+        arrivedAs: pokemon.arrivedAs ?? null,
+    } as PortraitSubject;
+}
+
+/**
+ * A species' base portrait, for a face that belongs to no particular
+ * Pokémon (a wild species list, a boss, an NPC, a dex page, a species
+ * the player is choosing). Never for a Pokémon somebody has: that is
+ * `portraitOf`, or its coat is lost.
+ */
+export function speciesPortrait(species: string): PortraitSubject {
+    return { species, shiny: false, arrivedAs: null } as PortraitSubject;
+}
+
+/** A stable key for a subject: species, coat and the form it is drawn in. */
+export function portraitSubjectKey(subject: PortraitSubject): string {
+    const form = arrivedFormVariant(subject.species, subject.arrivedAs);
+    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}`;
 }
 
 /**
@@ -60,11 +118,13 @@ export function speciesArtKey(status: SpeciesArtStatus): string {
 }
 
 /**
- * One static portrait for a species, as an `<img>` URL: its forme's variant
+ * One static portrait for a subject, as an `<img>` URL: its forme's variant
  * (`portraitVariantsFor`: Squawkabilly-Blue is portraits/0931/0001/, an
  * Unown that arrived as Unown-B is portraits/0201/0001/, and a shiny
  * prefers 0001/0001), its `Normal` face (else its first), decoded
  * before the URL is handed back so the picture never pops in half-drawn.
+ * A shiny gets the plain coat only when its species has no recolour on
+ * the CDN; the ✨ badge the caller draws beside it then carries the coat.
  *
  * Found by DEX NUMBER, whatever the sprites: a species with no overworld
  * sprites still has its own portrait (931 was shown as SpriteCollab's
@@ -76,17 +136,15 @@ export function speciesArtKey(status: SpeciesArtStatus): string {
  */
 export async function loadSpeciesPortraitUrl(
     portraits: SpeciesPortraitSource,
-    species: string,
-    options: SpeciesPortraitOptions = {},
+    subject: PortraitSubject,
 ): Promise<string | null> {
-    return (await loadSpeciesArt(portraits, species, options)).url;
+    return (await loadSpeciesArt(portraits, subject)).url;
 }
 
 /** `loadSpeciesPortraitUrl` and the art status the same lookup answers. */
 export async function loadSpeciesArt(
     portraits: SpeciesPortraitSource,
-    species: string,
-    options: SpeciesPortraitOptions = {},
+    subject: PortraitSubject,
 ): Promise<SpeciesArt> {
     // The species lookups read the Pokémon dex, a chunk of its own (PMD-04).
     // This helper also runs in front of the front door (the title screen's
@@ -97,16 +155,12 @@ export async function loadSpeciesArt(
     } catch {
         return { url: null, status: null };
     }
-    const url = await portraitUrl(portraits, species, options);
-    return { url, status: speciesArtStatus(getPMDSpriteInfo(species).hasSprite, url !== null) };
+    const url = await portraitUrl(portraits, subject);
+    return { url, status: speciesArtStatus(getPMDSpriteInfo(subject.species).hasSprite, url !== null) };
 }
 
-async function portraitUrl(
-    portraits: SpeciesPortraitSource,
-    species: string,
-    options: SpeciesPortraitOptions,
-): Promise<string | null> {
-    const wanted = portraitVariantsFor(species, options);
+async function portraitUrl(portraits: SpeciesPortraitSource, subject: PortraitSubject): Promise<string | null> {
+    const wanted = portraitVariantsFor(subject.species, { shiny: subject.shiny, arrivedAs: subject.arrivedAs });
     if (!wanted) return null;
     try {
         const manifest = await portraits.getManifest(wanted.dexId);

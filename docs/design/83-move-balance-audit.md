@@ -104,7 +104,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Air Slash | ✓ | flinch | range eos, cringe chance eos | L55 E11 TM | Braviary, Crobat, Farfetch’d +24; boss: Kartana, Naganadel +2 |   | chain cringe | same |
 | Amnesia | ✓ | stat-stages | accuracy eos, stages eos, range eos | L53 E57 | Barboach, Camerupt, Cetitan +29 | Munchlax |   | same |
 | Anchor Shot |  | trapping | trap rule | L1 | Dhelmise |   | chain immobilized | same |
-| Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L85 E56 | Aerodactyl, Amaura, Archen +29; boss: Celebi, Groudon +12 |   |   | same |
+| Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L85 E56 | Aerodactyl, Amaura, Archen +29; boss: Celebi, Groudon +11 |   |   | same |
 | Apple Acid |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Aqua Cutter |  |   |   | L4 E5 | Quaxwell |   |   | same |
 | Aqua Jet | ✓ | range | range eos | L42 E31 | Buizel, Carvanha, Clauncher +9; boss: Keldeo |   |   | same |
@@ -132,7 +132,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Baneful Bunker |  | protection | guard rule | L1 |   |   |   |   |
 | Barb Barrage |  | status-chance |   | L2 E1 |   |   |   |   |
 | Barrage | ✓ | multi-hit | hits eos, range eos | L3 |   |   |   |   |
-| Barrier | ✓ | stat-stages | accuracy eos, stages eos, range eos | L8 E34 | Glaceon, Tentacruel |   |   | same |
+| Barrier | ✓ | stat-stages | accuracy eos, stages eos, range eos | L8 E34 | Glaceon, Tentacruel; boss: Mewtwo |   |   | same |
 | Beak Blast |  |   |   | L1 |   |   |   |   |
 | Beat Up | ✓ | range, counter | accuracy eos, range eos, damage rule override | L13 E34 | Houndoom, Maushold, Nickit +3; boss: Fezandipiti |   |   | same |
 | Belch |  |   | range eos | L14 E37 | Garbodor, Greedent, Oinkologne +2; boss: Guzzlord |   | KO 53% HP | same |
@@ -303,7 +303,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Fire Fang | ✓ | flinch, status-chance | range eos, burn chance eos, cringe chance eos | L39 E37 | Arcanine, Charizard, Charmander +5; boss: Heatran, Reshiram |   | chain cringe | same |
 | Fire Lash |  | stat-stages | side stages rule | L4 | Centiskorch, Sizzlipede |   |   | same |
 | Fire Punch | ✓ | status-chance | range eos, burn chance eos | L15 E25 | Magmortar; boss: Regigigas |   |   | same |
-| Fire Spin | ✓ | trapping | range eos, trap eos | L36 E9 | Braixen, Centiskorch, Charcadet +16; boss: Entei | Fennekin | chain immobilized | same |
+| Fire Spin | ✓ | trapping | range eos, trap eos | L36 E9 | Braixen, Centiskorch, Charcadet +16; boss: Entei, Moltres | Fennekin | chain immobilized | same |
 | First Impression |  | range | range rule | L6 E10 | Lokix, Nymble |   |   | same |
 | Fishious Rend |  |   |   | L2 | Arctovish, Dracovish |   |   | unchecked |
 | Fissure | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L18 E26 | Barboach, Camerupt, Diglett +10 |   | KO one-hit | same |
@@ -360,7 +360,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Grav Apple |  | stat-stages | side stages rule | L1 | Flapple |   |   | same |
 | Gravity | ✓ | range | accuracy eos, range eos | L11 E13 | Clefairy, Stonjourner; boss: Arceus |   |   | same |
 | Growl | ✓ | stat-stages, range | stages eos, range eos | L200 | Cetoddle, Chespin, Chingling +34; boss: Bidoof; dojo: Bidoof, Marowak | Bulbasaur, Charmander, Chikorita +10 | wall room | same |
-| Growth | ✓ | stat-stages | accuracy eos, stages eos, range eos | L66 E17 | Bellsprout, Budew, Capsakid +11 | Snivy |   | same |
+| Growth | ✓ | stat-stages | accuracy eos, stages override, range eos | L66 E17 | Bellsprout, Budew, Capsakid +11 | Snivy |   | same |
 | Grudge | ✓ |   | accuracy eos, range eos | L11 E20 | Banette, Cursola, Misdreavus +3 |   |   | same |
 | Guard Swap | ✓ |   | accuracy eos, range eos | L12 E20 | Natu, Umbreon, Wooloo +1 |   |   | same |
 | Guillotine | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L18 | Axew, Bisharp, Corphish +11 |   | KO one-hit | same |
@@ -418,7 +418,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Icicle Spear | ✓ | multi-hit | hits eos, range eos | L5 E13 |   |   | KO 78% HP | same |
 | Icy Wind | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L41 E11 | Amaura, Arctibax, Bergmite +13; boss: Regice |   |   | same |
 | Imprison | ✓ |   | range override | L36 E23 | Azelf, Bronzong, Bronzor +12 |   |   | same |
-| Incinerate |  |   | range eos | L24 E2 | Charcadet, Crocalor, Darumaka +3; boss: Moltres, Victini |   |   | same |
+| Incinerate |  |   | range eos | L24 E2 | Charcadet, Crocalor, Darumaka +3; boss: Victini |   |   | same |
 | Infernal Parade |  | status-chance |   | L1 |   |   |   |   |
 | Inferno |  | status-chance |   | L8 E2 | Heatmor, Lampent; boss: Chi-Yu |   |   | same |
 | Infestation |  | trapping | trap rule | L11 E9 | Drakloak, Dreepy |   | chain immobilized | same |
@@ -451,7 +451,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Leech Seed | ✓ | status-chance | range eos | L60 E47 | Arboliva, Breloom, Cherubi +9; boss: Shaymin | Bulbasaur, Snivy |   | same |
 | Leer | ✓ | stat-stages | stages eos, range eos | L246 E9 | Archen, Bagon, Bunnelby +50; boss: Raikou; dojo: Zangoose | Axew, Chimchar, Cubone +6 |   | same |
 | Lick | ✓ | status-chance | range eos, paralysis chance eos | L44 E9 | Fidough, Froakie, Gastly +4; dojo: Kecleon | Froakie, Munchlax | chain paralysis | same |
-| Life Dew |  |   |   | L11 E16 | Hatenna, Poltchageist |   |   | same |
+| Life Dew |  | range | range rule | L11 E16 | Hatenna, Poltchageist |   |   | same |
 | Light of Ruin |  | recoil-drain |   | L1 |   |   | KO 60% HP | same |
 | Light Screen | ✓ | protection | accuracy eos, range eos | L65 E18 TM | Amaura, Ampharos, Aurorus +31 |   |   | same |
 | Liquidation |  | stat-stages | side stages rule | L19 E3 | Araquanid, Arrokuda, Chewtle +12 |   |   | same |
@@ -534,7 +534,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Origin Pulse |  |   | range eos |   | boss: Kyogre |   |   | same |
 | Outrage | ✓ |   | range eos | L40 E14 | Annihilape, Axew, Deino +19; boss: Enamorus, Eternatus +7 |   | KO 53% HP | same |
 | Overdrive |  |   |   | L2 | Toxtricity |   |   | unchecked |
-| Overheat | ✓ | stat-stages | range eos | L16 | Darmanitan, Darumaka, Lampent +6; boss: Chi-Yu, Miraidon +2 |   | KO 56% HP | same |
+| Overheat | ✓ | stat-stages | self stages eos, range eos | L16 | Darmanitan, Darumaka, Lampent +6; boss: Chi-Yu, Miraidon +2 |   | KO 56% HP | same |
 | Pain Split | ✓ |   | range eos | L26 E16 | Bewear, Chandelure, Chesnaught +13 |   |   | same |
 | Parabolic Charge |  | recoil-drain | range eos | L4 E2 | Helioptile |   |   | same |
 | Pay Day | ✓ |   | range eos | L5 E2 | Meowth |   |   | same |
@@ -556,7 +556,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Poison Powder | ✓ | status-chance | accuracy eos, range eos | L33 E13 | Bellsprout, Cottonee, Gloom +7 | Bulbasaur, Chikorita |   | same |
 | Poison Sting | ✓ | status-chance | range eos, poison chance eos | L37 E2 | Croagunk, Ekans, Gligar +12; dojo: Croagunk |   |   | same |
 | Poison Tail | ✓ | status-chance | range eos, poison chance eos | L10 E20 | Venipede, Whirlipede |   |   | same |
-| Pollen Puff |  |   |   | L2 |   |   |   |   |
+| Pollen Puff |  |   | teammate heal rule | L2 |   |   |   |   |
 | Population Bomb |  | multi-hit | hits rule | L2 | Maushold, Tandemaus |   | KO 56% HP | same |
 | Pound | ✓ |   | range eos | L74 | Finneon, Golett, Gothita +13; boss: Mew | Froakie, Piplup, Treecko |   | same |
 | Powder Snow | ✓ | status-chance, range | range eos, freeze chance eos | L37 E3 | Bergmite, Piloswine, Snom; boss: Articuno |   | wall room | same |
@@ -738,7 +738,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Swallow | ✓ |   | accuracy eos, range eos | L22 E39 | Arbok, Carnivine, Cradily +9 |   |   | same |
 | Sweet Kiss | ✓ | status-chance | range eos | L29 E10 | Cleffa, Happiny, Igglybuff +8 |   |   | same |
 | Sweet Scent | ✓ | stat-stages, range | stages eos, range eos | L62 E18 | Bayleef, Bellsprout, Bounsweet +12 |   | wall room | same |
-| Swift | ✓ |   | accuracy eos, range eos | L46 E14 | Azelf, Buizel, Cinccino +20; boss: Ho-Oh, Jirachi +4 |   |   | same |
+| Swift | ✓ |   | accuracy eos, range eos | L46 E14 | Azelf, Buizel, Cinccino +20; boss: Ho-Oh, Jirachi +3 |   |   | same |
 | Swords Dance | ✓ | stat-stages | accuracy eos, stages eos, range eos | L62 E23 TM | Absol, Aegislash, Axew +31; boss: Zangoose |   |   | same |
 | Synchronoise |  |   | range eos | L6 E19 | Bruxish, Elgyem, Munna; boss: Magearna |   |   | same |
 | Synthesis | ✓ |   | accuracy eos, range eos | L46 E38 | Bulbasaur, Dartrix, Floette +18 | Chikorita |   | same |
@@ -806,7 +806,7 @@ Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-
 | Water Spout | ✓ | fixed-damage | range eos, damage rule override | L5 E5 | Jellicent, Wailmer, Wailord; boss: Kyogre |   | KO 67% HP | same |
 | Waterfall | ✓ | flinch | range eos, cringe chance eos | L3 | Goldeen, Seaking |   | chain cringe | same |
 | Wave Crash |  | recoil-drain |   | L9 | Basculegion, Basculin, Bruxish +3 |   | KO 53% HP | same |
-| Weather Ball | ✓ |   | range eos | L7 E21 | Bellibolt, Castform, Roserade +1; boss: Ho-Oh, Lugia |   |   | same |
+| Weather Ball | ✓ | fixed-damage | range eos, damage rule override | L7 E21 | Bellibolt, Castform, Roserade +1; boss: Ho-Oh, Lugia |   |   | same |
 | Whirlpool | ✓ | trapping | range eos, trap eos | L22 E14 | Alomomola, Buizel, Clamperl +10 |   | chain immobilized | same |
 | Whirlwind | ✓ |   | range eos | L31 E32 | Beautifly, Braviary, Lugia +9 |   |   | same |
 | Wicked Blow |  |   |   | L1 |   |   | KO 53% HP | same |

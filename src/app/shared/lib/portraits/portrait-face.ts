@@ -47,6 +47,17 @@ export const PORTRAIT_EMOTION_ALIASES: Readonly<Record<string, readonly string[]
 
 const BASE_VARIANT = '0000';
 
+/**
+ * The portrait coat a sprite drawn in `variant` speaks with: its shiny flag,
+ * and its fixed variant or the form it arrived as (the portrait tree shares
+ * the sprite tree's form numbers). Never its mega forme: a face is the base
+ * forme's (`MegaRule` `'never'`).
+ */
+export function portraitCoatOf(variant: SpriteVariant | undefined): PortraitCoat {
+    const variantId = variant?.variantId ?? variant?.form;
+    return { ...(variant?.shiny ? { shiny: true } : {}), ...(variantId ? { variantId } : {}) };
+}
+
 /** A stable key for a coat — what "is this the same face?" compares. */
 export function portraitCoatKey(coat: PortraitCoat | undefined): string {
     return `${coat?.shiny ? ':shiny' : ''}${coat?.variantId ? `:v:${coat.variantId}` : ''}`;
@@ -85,6 +96,27 @@ function baseVariantKey(manifest: PortraitManifest): string | null {
     const fallback = manifest.default_variant ? manifestKey(manifest, manifest.default_variant) : null;
     if (fallback) return fallback;
     return Object.keys(manifest.variants).find(key => (manifest.variants[key]?.traits?.length ?? 0) > 0) ?? null;
+}
+
+/**
+ * The manifest variant that shows `coat`: the first of its candidates
+ * (`portraitVariantCandidates`) with any faces, else the base coat's. For a
+ * caller that picks the face itself (the emote bubble, which has its own
+ * emotion fallback, `emotePortraitTrait`). Null when no variant has a face.
+ */
+export function pickCoatVariant(
+    manifest: PortraitManifest,
+    coat: PortraitCoat | undefined,
+): { variantId: string; variant: PortraitVariant } | null {
+    const withFaces = (key: string | null) => {
+        const variant = key ? manifest.variants[key] : undefined;
+        return key && variant && (variant.traits?.length ?? 0) > 0 ? { variantId: key, variant } : null;
+    };
+    for (const want of portraitVariantCandidates(coat)) {
+        const found = withFaces(manifestKey(manifest, want));
+        if (found) return found;
+    }
+    return withFaces(baseVariantKey(manifest));
 }
 
 /** `requested` (or its nearest alias) among `traits`, case-insensitively. */

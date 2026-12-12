@@ -64,8 +64,10 @@ export type OtherSource =
     | { readonly kind: 'pit'; readonly floor: number }
     | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
     | { readonly kind: 'partner' }
-    /** A regional form: it comes only from another game, keeping its form (`catalogueToCobblemon` is exact). */
-    | { readonly kind: 'travel' };
+    /** A regional form: it comes from another game, keeping its form (`catalogueToCobblemon` is exact). */
+    | { readonly kind: 'travel' }
+    /** A regional form: evolved into from `from` at the Luminous Spring in `regionId` (`regional-springs.ts`). */
+    | { readonly kind: 'spring'; readonly from: string; readonly regionId: string };
 
 /** The four regions with forms of their own, as the dex spells the forme. */
 export type FormRegion = 'Alola' | 'Galar' | 'Hisui' | 'Paldea';

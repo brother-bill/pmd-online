@@ -1,6 +1,7 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictPoi } from '../district/district-poi';
 import { REGION_PAINTINGS } from './region-paintings';
 
@@ -29,6 +30,46 @@ export interface RegionMapDef {
     regionId: string;
     descriptor: DistrictDescriptor;
     pois: readonly DistrictPoi[];
+    /**
+     * This region's Luminous Spring, where its regional forms are evolved
+     * into (`REGIONAL_SPRINGS`): the map's `spring` point, its fallback and
+     * the keeper who stands at it. Absent on a region with no Spring.
+     */
+    spring?: RegionSpringDef;
+}
+
+/** Where a region's Spring stands, and who keeps it. */
+export interface RegionSpringDef {
+    /** Fallback point, the map's own `spring` point's copy. */
+    x: number;
+    y: number;
+    /** Padded dex id and species of the keeper. */
+    npcId: string;
+    npcName: string;
+}
+
+/** The station key of a region's Spring, the Landing's own. */
+export const REGION_SPRING_STATION = 'spring';
+
+/**
+ * A region's Spring as a station (`DistrictScene.districtStations`), or
+ * null. Named like the town's Spring, served by `LuminousSpringDialogComponent`
+ * with the region passed in. The keeper stands on open ground, so walking
+ * into them trades places (`swappable`).
+ */
+export function regionSpringStation(region: RegionMapDef): DistrictStationDef | null {
+    const spring = region.spring;
+    if (!spring) return null;
+    return {
+        key: REGION_SPRING_STATION,
+        anchor: 'spring',
+        x: spring.x,
+        y: spring.y,
+        labelKey: 'story.spring.title',
+        npcId: spring.npcId,
+        npcName: spring.npcName,
+        swappable: true,
+    };
 }
 
 /** The presence `zoneId` a region map sends. */
@@ -87,6 +128,8 @@ export const SALTLIGHT_MAP: RegionMapDef = {
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
+    // The Alolan Spring, on the open sand west of the nets; Primarina keeps it.
+    spring: { x: 180, y: 270, npcId: '0730', npcName: 'Primarina' },
     pois: [
         {
             // Lanturn keeps the lighthouse from the water off its islet.
@@ -181,6 +224,8 @@ export const SKYREACH_MAP: RegionMapDef = {
         spawnFacings: { region: 'up' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'down' } },
     },
+    // The Hisuian Spring, on the plaza's west flagstones by the hut; Wyrdeer keeps it.
+    spring: { x: 300, y: 210, npcId: '0899', npcName: 'Wyrdeer' },
     pois: [
         {
             // The waystation bell, which still rings (doc 68 §2.1).
@@ -388,6 +433,8 @@ export const HARROWFIELD_MAP: RegionMapDef = {
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
+    // The Galarian Spring, in the field east of the old stone; Eldegoss keeps it.
+    spring: { x: 330, y: 320, npcId: '0830', npcName: 'Eldegoss' },
     pois: [
         {
             id: 'stone',

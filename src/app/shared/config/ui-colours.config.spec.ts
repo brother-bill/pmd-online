@@ -185,7 +185,7 @@ describe('game button text contrast', () => {
      * and the pond (owner 2026-11-20), and for every button in the HUD dock
      * (owner 2026-12-06: the Friends button had lost its contrast).
      */
-    const HUD_BTN = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(withoutComments(STYLES))?.[1] ?? '';
+    const HUD_BTN = /^\.pmd-hud-btn,[^{]*\bapp-hud-dock\b[^{]*\{([^}]*)\}/m.exec(withoutComments(STYLES))?.[1] ?? '';
     const stageFill = fillOf(HUD_BTN, 'bg');
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
@@ -248,6 +248,67 @@ describe('game button text contrast', () => {
             expect(file).not.toContain('<app-view-3d-hint');
             expect(file).not.toMatch(/class="walk-toggle"/);
         }
+    });
+
+    it('backs the chat / dungeon log head controls with the solid HUD fills wherever the panel renders (owner 2026-12-10)', () => {
+        // Move, the fold arrow, Resize and Team/Town ride the panel's top
+        // edge, half over the game. On the lib's 10% wash their white icons
+        // measured 1.00:1 over a white floor once the panel left the dock.
+        const CHAT = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
+        // The shared rule reaches the panel docked (app-hud-dock), floating
+        // or composing on touch (its own host), and every panel's drag
+        // handle, so the next draggable panel inherits it with no class.
+        const selectors = /^(\.pmd-hud-btn,[^{]*)\{/m.exec(withoutComments(STYLES))?.[1].split(',').map(s => s.trim());
+        expect(selectors).toEqual(['.pmd-hud-btn', '.lib-game-drag-handle', 'app-hud-dock', 'app-chat-widget']);
+
+        // The head's controls: ngx-ui's buttons (two of them its drag handle),
+        // no fill of the widget's own, so the shared one is what is drawn.
+        const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
+        const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
+        expect(buttons).toHaveLength(4);
+        for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
+        expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
+        const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
+        expect(css).not.toMatch(/--lib-game-btn-bg/);
+        const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
+        );
+        expect(headRules.length).toBeGreaterThan(0);
+        for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
+
+        // Solid in every state: the white icon (and Team/Town's word) 4.5:1,
+        // the gold ring 3:1 (1.4.11), whatever the floor under it.
+        for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
+            const fill = fillOf(HUD_BTN, name);
+            expect(fill, `the shared rule sets a solid --lib-game-btn-${name}`).toBeDefined();
+            expect(contrast(TEXT, rgb(fill!)), `white on ${name}`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(rgb(GOLD!), rgb(fill!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        // Selected is the brand's gold wash over the resting fill, not a new colour.
+        for (const name of ['bg-selected', 'bg-selected-hover']) {
+            const composited = over(btnToken(name), rgb(stageFill!));
+            rgb(fillOf(HUD_BTN, name)!).forEach((channel, i) => expect(Math.abs(channel - composited[i]), name).toBeLessThanOrEqual(1));
+        }
+    });
+
+    it('draws the count badge legibly, and apart from the buttons it sits on (owner 2026-12-10)', () => {
+        const fill = rgb(token('pmd-alert'));
+        const numerals = rgb(token('pmd-alert-text'));
+        const frame = rgb(token('pmd-alert-frame'));
+        // The numerals are text: 4.5:1 on the fill (1.4.3).
+        expect(contrast(numerals, fill)).toBeGreaterThanOrEqual(4.5);
+        // The pill is a graphic: 3:1 against the docked button's fills, at
+        // rest, hovered and pressed (1.4.11), and its frame against the fill.
+        for (const name of ['bg', 'bg-hover', 'bg-active']) {
+            expect(contrast(fill, rgb(fillOf(HUD_BTN, name)!)), `badge on the dock's ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        expect(contrast(frame, fill)).toBeGreaterThanOrEqual(3);
+        // One color for every count: the badge reads the tokens, and no
+        // count anywhere else spells its own fill (the chat's unread was gold
+        // by hand, the friends count red, until 2026-12-10).
+        const chat = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
+        expect(chat).not.toMatch(/<span class="unread"/);
+        expect([...chat.matchAll(/<app-count-badge class="unread"/g)]).toHaveLength(2);
     });
 
     it('gives Whiscash Pond the 3D HUD panel and its buttons, states left to ngx-ui (owner 2026-11-20)', () => {
@@ -432,6 +493,42 @@ describe('native select popups', () => {
         const offenders = FILES.filter(
             file => file.path !== 'styles.scss' && /color-scheme:\s*(?:light|normal)/.test(withoutComments(file.text)),
         ).map(file => file.path);
+        expect(offenders).toEqual([]);
+    });
+});
+
+/**
+ * A disabled or refused lib-game-menu row (owner, 2026-12-10: "disabled
+ * options turn black and fail contrast on the dark blue"). ngx-ui declares
+ * --lib-game-menu-item-disabled-color only under a look class this page
+ * never gets, and its fallback is black at 38%. styles.scss declares it once,
+ * for every menu, as the native options' disabled grey: dimmed, still read.
+ */
+describe('disabled menu rows', () => {
+    const BRAND = JSON.parse(readFileSync(join(SRC, 'brand.config.json'), 'utf8')) as {
+        game: { backdrops: string[] };
+    };
+
+    it('declares the row colour once, at the root, from the disabled-option token', () => {
+        expect(withoutComments(STYLES)).toMatch(
+            /^\s*--lib-game-menu-item-disabled-color:\s*var\(--pmd-option-disabled-fg\);/m,
+        );
+    });
+
+    it('holds 4.5:1 on every game backdrop and the panel fill', () => {
+        const fg = rgb(token('pmd-option-disabled-fg'));
+        const fills = [...BRAND.game.backdrops, token('pmd-panel-bg'), token('pmd-option-bg')];
+        for (const fill of fills) {
+            expect(contrast(fg, rgb(fill)), `disabled row on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('lets no component set it back to a dark colour', () => {
+        const offenders = FILES.filter(file => file.path !== 'styles.scss').flatMap(file =>
+            [...withoutComments(file.text).matchAll(/--lib-game-menu-item-disabled-color:\s*([^;]+);/g)]
+                .filter(match => /rgba?\(\s*0\s*,?\s*0\s*,?\s*0\b|#000\b|#000000\b|black/i.test(match[1]))
+                .map(match => `${file.path}: ${match[1]}`),
+        );
         expect(offenders).toEqual([]);
     });
 });
