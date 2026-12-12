@@ -360,9 +360,17 @@ export class CrashReportService extends SharedCrashReportService {
      *
      * While the save is reopening after the browser closed it, a failed
      * write or read is what that close looks like from the inside, so it
-     * goes to devtools only and does not end the reopen.
+     * goes to devtools only and does not end the reopen. So does anything
+     * while the tab replaces its own database (`SaveDatabaseClosedService.replacing`).
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
+        if (this.closedSave.replacing()) {
+            // The tab is replacing its own save database (a recreate): the
+            // old one failing as it closes is that close, and marking the
+            // save closed here refused every write of the fresh one.
+            console.warn('[crash-report] (save database being replaced: its old connection failing, not a closed save)', via, detail);
+            return;
+        }
         if (via === 'write' && this.closedSave.state() === 'reopening') {
             // A write the close failed is the reopen's to settle.
             if (detail.change !== 'delete') {
