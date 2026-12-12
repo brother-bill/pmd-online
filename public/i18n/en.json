@@ -7961,11 +7961,10 @@
             }
         },
         "issueReport": {
-            "open": "Experiencing issues? Send a report",
-            "title": "Send a report",
-            "messageLabel": "What happened? (optional)",
+            "open": "Report a bug",
+            "title": "Report a bug",
+            "messageLabel": "Tell us about it (optional)",
             "count": "{{count}} / {{max}} characters",
-            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems), your recent party connection attempts (connection states and candidate types, never the party code) and the recent multiplayer log. No names, no chat and no account details.",
             "send": "Send report",
             "retry": "Try again",
             "sending": "Sending…",
@@ -7977,10 +7976,50 @@
             "select": "Select all",
             "status": {
                 "sending": "Sending your report…",
-                "sent": "Report sent. Thank you!",
-                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
-                "unavailable": "This version of the game cannot send reports. You can copy it instead."
-            }
+                "sent": "Report #{{ticketId}} sent. Thank you!",
+                "sentNoTicket": "Report sent. Thank you!",
+                "reportLimit": "You've sent as many reports as we can take for now. Please try again later.",
+                "rateLimited": "Too many reports are arriving right now. Wait a moment and try again.",
+                "offline": "The report couldn't reach the server. Check your connection and try again.",
+                "accountChanged": "Your account changed while the report was on its way. Check what gets sent above, then send it again.",
+                "fallbackSent": "Report sent to the developers' error log. Thank you!",
+                "fallbackCopy": "The report couldn't be sent. Copy it and share it with us instead.",
+                "failed": "Something went wrong preparing the report. Try again."
+            },
+            "kindLabel": "What is it?",
+            "kind": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "question": "Question"
+            },
+            "previewHeading": "What gets sent",
+            "preview": {
+                "account": "Account",
+                "build": "Game version",
+                "screen": "Where you are",
+                "run": "Dungeon run",
+                "sync": "Cloud save",
+                "errors": "Recent errors",
+                "device": "Device and browser",
+                "accountId": "#{{id}}",
+                "guest": "Guest",
+                "noRun": "Not in a dungeon",
+                "runValue": "{{dungeon}}, floor {{floor}}, {{items}} items carried, {{party}} (run {{run}})",
+                "party": "in a party",
+                "solo": "solo",
+                "syncValue": "Last upload: {{last}}. Changes not uploaded yet: {{pending}}.",
+                "never": "never",
+                "yes": "yes",
+                "no": "no",
+                "noErrors": "None",
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "desktop",
+                "phone": "phone",
+                "tablet": "tablet"
+            },
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Never your password, chat, save or anything about other players."
         },
         "cast": {
             "shop": {
@@ -11269,7 +11308,7 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
-                "issueReport": "Send a report",
+                "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
                 "homeCameraZoomIn": "3D camera: zoom in",
@@ -20300,5 +20339,11 @@
     },
     "menu_overlay": {
         "label": "Main menu"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Report a bug",
+            "hint": "Tell the developers about a bug, an idea or a question"
+        }
     }
 }
