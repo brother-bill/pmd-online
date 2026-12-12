@@ -5,6 +5,12 @@ import { Injectable, computed, signal } from '@angular/core';
  * the town scene reads `open` to gate walking/interaction input and
  * registers the hooks so menu picks act inside the scene.
  */
+/** A town map's peer cards, as `HubMenuService.setPeerCardOpener` takes them. */
+export interface PeerCardOpener {
+    has(peerId: string): boolean;
+    open(peerId: string): boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class HubMenuService {
     private readonly _open = signal(false);
@@ -105,5 +111,33 @@ export class HubMenuService {
     /** Put up the player's own card; false where no map can (none registered, or no walker yet). */
     openOwnCard(): boolean {
         return this.ownCardOpener()?.() ?? false;
+    }
+
+    /**
+     * The town map's way to put up another player's card from outside the
+     * map: the chat line menu's View profile (owner 2026-12-10, epic #84).
+     * Registered by a map whose ghosts open cards
+     * (`DistrictScene.peerCardsEnabled`), identity-checked on release like
+     * the own card's. `has` says whether that peer is standing on this map
+     * now, by the id the chat log keys them on (a party-mate's party id, a
+     * stranger's world id), which is the id their ghost is keyed on.
+     */
+    private peerCardOpener: PeerCardOpener | null = null;
+
+    setPeerCardOpener(opener: PeerCardOpener): () => void {
+        this.peerCardOpener = opener;
+        return () => {
+            if (this.peerCardOpener === opener) this.peerCardOpener = null;
+        };
+    }
+
+    /** Is `peerId` standing on a map that can put up their card right now? */
+    canOpenPeerCard(peerId: string): boolean {
+        return this.peerCardOpener?.has(peerId) ?? false;
+    }
+
+    /** Put up `peerId`'s card; false where no map can, or they are not standing on it. */
+    openPeerCard(peerId: string): boolean {
+        return this.peerCardOpener?.open(peerId) ?? false;
     }
 }

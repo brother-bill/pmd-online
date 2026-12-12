@@ -37,3 +37,27 @@ describe('HubMenuService — the own-card opener', () => {
         expect(incoming).toHaveBeenCalledOnce();
     });
 });
+
+describe('HubMenuService — a peer card from outside the map (the chat line menu, owner 2026-12-10)', () => {
+    it('opens nothing until a map registers, and asks the map who is standing there', () => {
+        const menu = new HubMenuService();
+        expect(menu.canOpenPeerCard('w-a')).toBe(false);
+        expect(menu.openPeerCard('w-a')).toBe(false);
+        const open = vi.fn((peerId: string) => peerId === 'w-a');
+        const release = menu.setPeerCardOpener({ has: peerId => peerId === 'w-a', open });
+        expect(menu.canOpenPeerCard('w-a')).toBe(true);
+        expect(menu.canOpenPeerCard('w-gone')).toBe(false);
+        expect(menu.openPeerCard('w-a')).toBe(true);
+        expect(open).toHaveBeenCalledWith('w-a');
+        release();
+        expect(menu.canOpenPeerCard('w-a')).toBe(false);
+    });
+
+    it('the outgoing map letting go never drops the incoming one', () => {
+        const menu = new HubMenuService();
+        const releaseOld = menu.setPeerCardOpener({ has: () => false, open: () => false });
+        menu.setPeerCardOpener({ has: () => true, open: () => true });
+        releaseOld();
+        expect(menu.canOpenPeerCard('w-a')).toBe(true);
+    });
+});
