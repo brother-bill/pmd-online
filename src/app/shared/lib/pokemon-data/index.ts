@@ -51,6 +51,8 @@ export type { MeasuredMoveRange } from './move-range-tiles';
 export { MOVE_RANGE_SHORT_KEYS, MOVE_RANGE_TILES, moveRangeShortKey } from './move-range-tiles';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
+// Explorers of Sky's per-move AI weight, the wild move draw's (`EnemyAI.eosMoveDraw`)
+export { eosMoveAiWeight, PMD_MOVE_AI_WEIGHT } from './pmd-move-ai-weight';
 
 // Species adapter
 export { eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
