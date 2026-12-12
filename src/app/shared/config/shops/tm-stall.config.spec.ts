@@ -18,7 +18,7 @@ describe('TM stalls (tm-stall.config.ts)', () => {
     it('reads a TM tier off its counter price', () => {
         expect(tmTier(getItemDef('tm_dig')!)).toBe(1);
         expect(tmTier(getItemDef('tm_rest')!)).toBe(1);
-        expect(tmTier(getItemDef('tm_heat_wave')!)).toBe(2);
+        expect(tmTier(getItemDef('tm_scald')!)).toBe(2);
         expect(tmTier(getItemDef('tm_return')!)).toBe(2);
         expect(tmTier(getItemDef('tm_earthquake')!)).toBe(3);
         expect(tmTier(getItemDef('tm_hyper_beam')!)).toBe(3);

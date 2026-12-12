@@ -9,13 +9,15 @@ import { TM_TUTOR_MATERIALS, canPayTutor, tmMoves, tmTutorCost, tmTutorMoves } f
  * cost. The dialog's own spec drives the purchase.
  */
 describe('the TM tutor (tm-tutor.ts)', () => {
-    it('teaches every TM\'s move, the Discord thread\'s asks among them', () => {
+    it('teaches every TM\'s move, the Discord thread\'s asks among them, and no retired TM\'s', () => {
         const moves = tmMoves();
-        const tms = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tm');
+        const tms = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tm' && !item.retired);
         expect(moves).toHaveLength(tms.length);
-        for (const asked of ['Heat Wave', 'Return', 'Work Up', 'Rest', 'Rain Dance', 'Agility']) {
+        for (const asked of ['Return', 'Work Up', 'Rest', 'Rain Dance', 'Agility']) {
             expect(moves, asked).toContain(asked);
         }
+        // Heat Wave's TM was retired (owner, 2026-12-12): no Mystery Dungeon game has one.
+        expect(moves).not.toContain('Heat Wave');
         expect([...moves].sort((a, b) => a.localeCompare(b))).toEqual(moves);
     });
 
@@ -29,9 +31,10 @@ describe('the TM tutor (tm-tutor.ts)', () => {
 
     it('prices a move by its TM\'s tier', () => {
         expect(tmTutorCost('Rest')).toEqual(BALANCE.tmSupply.tutorCost[1]);
-        expect(tmTutorCost('Heat Wave')).toEqual(BALANCE.tmSupply.tutorCost[2]);
+        expect(tmTutorCost('Scald')).toEqual(BALANCE.tmSupply.tutorCost[2]);
         expect(tmTutorCost('Hyper Beam')).toEqual(BALANCE.tmSupply.tutorCost[3]);
         expect(tmTutorCost('Tackle')).toEqual([]);
+        expect(tmTutorCost('Heat Wave'), 'a retired TM teaches nothing here').toEqual([]);
     });
 
     it('asks only for CRAFTED materials: each one a material some recipe makes', () => {
