@@ -19229,7 +19229,8 @@
                 "cap_none_label": "チームのレベル",
                 "cap_value": "Lv {{level}}"
             },
-            "tiles_label": "ひと目で"
+            "tiles_label": "ひと目で",
+            "back_to": "{{tab}}にもどる"
         },
         "regions": {
             "blurb_open": "道を歩いてまわるか、この地方の場所へ出発しよう。",
@@ -19321,7 +19322,6 @@
             "notices": "依頼あり"
         },
         "footer": {
-            "back": "もどる",
             "enter": "出発！",
             "enter_aria": "{{place}}に入る",
             "enter_none": "まず場所をえらぼう",

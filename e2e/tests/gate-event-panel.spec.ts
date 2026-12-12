@@ -106,6 +106,25 @@ async function resizeSettled(page: Page, gate: Locator, viewport: { width: numbe
         .toBe('settled');
 }
 
+/**
+ * A phone's detail page has its one way back pinned at its top (#6365):
+ * "‹ Events", named "Back to Events", wholly on screen, and a tap on it
+ * lands on it rather than on something drawn over it.
+ */
+async function expectBackBar(gate: Locator): Promise<void> {
+    const bar = gate.locator('[data-set-out-page-back]');
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveAccessibleName('Back to Events');
+    await expect(bar).toContainText('Events');
+    await expectInWindow(gate.page(), bar);
+    const hit = await bar.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        return !!top && el.contains(top);
+    });
+    expect(hit, 'a tap on the back bar lands on it').toBe(true);
+}
+
 /** Opens the gate on its list, on the Events tab. */
 async function openEvents(page: Page): Promise<Locator> {
     await openGateMap(page);
@@ -149,11 +168,16 @@ test.describe('the gate explains its events', () => {
             await expect(panel.locator('.event-countdown')).toHaveText(/\d+(d|h|m)/);
 
             for (const viewport of VIEWPORTS) {
-                // The layout follows the pane's own size (a ResizeObserver): wait for the
-                // phone's detail page, or the wide layout's detail, to be the one showing.
+                // The layout follows the pane's own size (a ResizeObserver): wait for it.
                 await resizeSettled(page, gate, viewport);
                 const narrow = viewport.width < 600;
                 await expect(gate).toHaveAttribute('data-layout', narrow ? 'narrow' : 'wide');
+                if (narrow) {
+                    // Side by side a press selects and keeps nothing (#6365): on a
+                    // phone the detail is its own page, reached by choosing the row.
+                    await gate.locator('.place-list button.place[data-kind="raid"]').click();
+                    await expectBackBar(gate);
+                }
                 await expect(panel).toBeVisible();
                 await expectInWindow(page, gate.locator('[data-set-out-enter]'));
                 await shot(page, `raid-${viewport.name}`);
@@ -192,6 +216,7 @@ test.describe('the gate explains its events', () => {
                 if (viewport.width < 600) {
                     // On a phone the detail is its own page, reached by choosing the row.
                     await row.click();
+                    await expectBackBar(gate);
                 }
                 await expect(panel).toBeVisible();
                 await expectInWindow(page, gate.locator('[data-set-out-enter]'));

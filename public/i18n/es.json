@@ -19229,7 +19229,8 @@
                 "cap_none_label": "Nivel del equipo",
                 "cap_value": "Nv {{level}}"
             },
-            "tiles_label": "De un vistazo"
+            "tiles_label": "De un vistazo",
+            "back_to": "Volver a {{tab}}"
         },
         "regions": {
             "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
@@ -19321,7 +19322,6 @@
             "notices": "Con encargos"
         },
         "footer": {
-            "back": "Volver",
             "enter": "¡Entrar!",
             "enter_aria": "Entrar en {{place}}",
             "enter_none": "Elige primero un lugar",
