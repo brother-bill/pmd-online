@@ -2890,12 +2890,13 @@ export const BALANCE = {
         /** Steadfast / Unburden: movement-speed levels gained per trigger. */
         speedLevelsPerBoost: 1,
         /**
-         * Gluttony: scale on the team's belly drain while the leader holds it.
-         * EoS's double rate ("empties twice as fast", Bulbapedia's Mystery
-         * Dungeon section; the Mystery Dungeon wiki's list: "Speeds up the
-         * Belly's food consumption").
+         * Gluttony: steps UP `BALANCE.bellyDrainStepScales` while the leader
+         * holds it (#6317, `docs/audit/belly-costs.md` row 4). Explorers of
+         * Sky adds one to the drain's index for `ABILITY_GLUTTONY` (pret/pmd-sky
+         * `src/overlay_29_02311010.c` L191), so alone it is x2 and beside
+         * Energy Saver the two cancel to plain 0.1.
          */
-        gluttonyBellyDrainScalar: 2,
+        gluttonyBellyDrainSteps: 1,
         /** Contrary: every stat-stage change on the holder is reversed. */
         contraryStatScalar: -1,
     },
@@ -3538,10 +3539,16 @@ export const BALANCE = {
      */
     buriedItemDensity: 3,
     /**
-     * Belly spent to break one wall tile, Explorers of Sky's Forge a Path
-     * price (one belly per tile dug).
+     * Belly spent to break one wall tile with Absolute Mover, on top of the
+     * step's own drain: none (#6317, `docs/audit/belly-costs.md` row 7).
+     * Explorers of Sky's `AbsoluteMoverSmashWall`, reached from
+     * `CheckLeaderTile` and `CheckNonLeaderTile` (pret/pmd-sky
+     * `asm/overlay_29_022F2B3C.s` L798, `src/overlay_29_0230558C.c`
+     * L87-L107), never touches the belly, and the wall is floor before the
+     * in-wall drain (`inWallBellyPerTurn`) could read it. Was 1, our own
+     * price, until the owner's EoS-faithful call on 2026-12-12.
      */
-    wallBreakBellyCost: 1,
+    wallBreakBellyCost: 0,
     /**
      * How many tiles longer an open route may be before an Absolute Mover
      * ally digs the shorter one instead, on its way to the leader or a foe
@@ -3552,11 +3559,16 @@ export const BALANCE = {
      */
     allyWallBreakDetourTiles: 4,
     /**
-     * Belly drained each turn a walker spends inside a wall. Explorers of Sky
-     * charges 5; this starts lower, at 2, as the owner's brief allows, and can
-     * rise toward 5 once playtests show what the dig feels like.
+     * Belly drained each turn the leader spends inside a wall (a Ghost
+     * phasing through), on top of the drain: Explorers of Sky's 5 (#6317,
+     * `docs/audit/belly-costs.md` row 11). `ActivateTerrainEffects` takes
+     * `BELLY_DRAIN_IN_WALLS` from the team leader on a `TERRAIN_WALL` tile
+     * (pret/pmd-sky `asm/overlay_29_022F9744.s` L539-L580), integer part 5,
+     * thousandths 0 (`asm/overlay_29_rodata_0235179C.s` L412-L414;
+     * pmdsky-debug `symbols/overlay29.yml` L12599-L12618). It started at 2
+     * (#5595) and went to 5 on the owner's EoS-faithful call, 2026-12-12.
      */
-    inWallBellyPerTurn: 2,
+    inWallBellyPerTurn: 5,
     /**
      * Belly the local player's own turn costs, in THOUSANDTHS of a point
      * (#5509, EoS parity). Explorers of Sky drains 0.1 a turn: pmdsky-debug,
@@ -3598,21 +3610,52 @@ export const BALANCE = {
      */
     starvationDamagePerTurn: 1,
     /**
-     * Energy Saver [Leader]: the drain above, scaled. EoS only says the Belly
-     * "empties slower" (the skill is `IQ_ENERGY_SAVER = 16` in pmdsky-debug's
-     * `headers/types/common/enums.h`, and no source found gives its number),
-     * so this keeps the game's old relative slow-down, 1 every 4 turns
-     * against 3: x3/4. A scale, never an interval, so it can never drain
-     * faster than no skill at all.
+     * The drain's step table (#6317, `docs/audit/belly-costs.md` rows 1-4,
+     * owner 2026-12-12): the per-turn drain above is multiplied by
+     * `bellyDrainStepScales[bellyDrainBaseStep + steps]`, where each
+     * slow-down (Energy Saver, a held Stamina Band, a hearty café meal) is
+     * one step DOWN and each speed-up (Gluttony) one step UP, summed and
+     * clamped to the table. Explorers of Sky's own table, copied whole:
+     * `ov10_022C4FC4` (pret/pmd-sky `asm/overlay_10_rodata_022C490C.s`
+     * L271-L282), read at index 10 for no modifier by the end-of-turn drain
+     * (`src/overlay_29_02311010.c` L182-L201). So Energy Saver alone is
+     * 0.075, with the band 0.05, and with Gluttony a plain 0.1. It replaced
+     * "the smallest scale wins" (#5813), which was our own rule. The table
+     * is whole steps, never a product, and a step past either end is the
+     * end's row.
      */
-    energySaverBellyDrainScale: 0.75,
+    bellyDrainStepScales: [0, 0, 0, 0, 0, 0, 0.1, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 32, 64, 128, 128, 128] as readonly number[],
+    /** The step a leader with no slow-down or speed-up drains at: EoS's index 10, x1. */
+    bellyDrainBaseStep: 10,
     /**
-     * Stamina Band, held by the leader: the drain above, halved (Explorers
-     * of Sky's "slows the Belly's decrease", owner 2026-12-06). Like Energy
-     * Saver and a hearty café meal it is a scale, and the engine takes the
-     * smallest of the three, never their product.
+     * Energy Saver [Leader]: one step down the table (x0.75 alone). EoS
+     * subtracts one from the drain's index for `IQ_ENERGY_SAVER` (pret/pmd-sky
+     * `src/overlay_29_02311010.c` L186-L187), `docs/audit/belly-costs.md`
+     * row 2.
      */
-    staminaBandBellyDrainScale: 0.5,
+    energySaverBellyDrainSteps: -1,
+    /**
+     * Stamina Band, held by the leader: one step down the table (x0.75
+     * alone, x0.5 with Energy Saver). EoS subtracts one for the held
+     * `ITEM_STAMINA_BAND` (pret/pmd-sky `src/overlay_29_02311010.c` L185),
+     * the same as Energy Saver, `docs/audit/belly-costs.md` row 3. It was a
+     * x0.5 of its own (owner 2026-12-06) until #6317.
+     */
+    staminaBandBellyDrainSteps: -1,
+    /**
+     * Belly a linked chain costs the leader, by how many of its moves were
+     * cast this turn, whole points added after the step table (so nothing
+     * scales it, a Tight Belt in EoS included): +1 for 2, +2 for 3, +4 for
+     * 4 (#6317, `docs/audit/belly-costs.md` row 8). EoS counts each move of
+     * a chain it executes, capped at 4 (pret/pmd-sky
+     * `asm/overlay_29_0232145C.s` L1396-L1401), and the leader's
+     * end-of-turn drain adds `ov10_022C4A5C[count]` when the count is above
+     * 1 (`src/overlay_29_02311010.c` L199-L201; the table `{1, 1, 1, 2, 4}`,
+     * `asm/overlay_10_rodata_022C490C.s` L72-L74). Rows 0 and 1 are 0 here
+     * because a single move is no chain. Indexed by the count, capped at
+     * the last row.
+     */
+    linkedChainBelly: [0, 0, 1, 2, 4] as readonly number[],
     /**
      * The highest a run's max belly can be raised by eating an apple with
      * the belly full (`maxBellyRaise` on the apples' `heal-belly`, owner
@@ -6670,13 +6713,14 @@ export const BALANCE = {
      *    (`byTier`, the last row for any higher tier), never more than `max`.
      *    It lasts the whole run and stacks with Well rested (sleep is not
      *    food).
-     *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
-     *    LARGER of it and its IQ skill, never the product, so a meal never
-     *    stacks past what Energy Saver or Exp. Elite already give.
-     *    `hearty`: the belly drain (`bellyDrainPerTurnThousandths`) is
-     *    scaled by `bellyDrainScale`, Energy Saver's x3/4. The smaller
-     *    scale of the two wins (the larger slow-down), never their product.
-     *    `bright`: the player's own EXP ×`xpMult`.
+     *  - `buffs`: the one meal buff slot's two buffs.
+     *    `hearty`: `bellyDrainSteps` steps on the belly drain's table
+     *    (`bellyDrainStepScales`), one slow-down step like Energy Saver's
+     *    (#6317, owner 2026-12-12: the meal has no Explorers of Sky
+     *    counterpart, and it stacks as one more step), so alone it is x3/4
+     *    and with Energy Saver x1/2.
+     *    `bright`: the player's own EXP ×`xpMult`, taken as the LARGER of it
+     *    and Exp. Elite's, never the product.
      */
     cafeMeal: {
         price: 80,
@@ -6686,7 +6730,7 @@ export const BALANCE = {
         validGameDays: 2,
         maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
         buffs: {
-            hearty: { bellyDrainScale: 0.75 },
+            hearty: { bellyDrainSteps: -1 },
             bright: { xpMult: 1.05 },
         },
     },
