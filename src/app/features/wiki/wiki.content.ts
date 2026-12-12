@@ -651,7 +651,27 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
  * `foundIn`) for every regional form, so a spawn row that names one fails
  * there until it is added here. A form not listed lives in no dungeon.
  */
-export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {
+    // Wave 1, the Alolan forms (#6340, owner 2026-12-10).
+    'Vulpix-Alola': ['mt-faraway'],
+    'Sandshrew-Alola': ['aegis-cave-ice'],
+    'Diglett-Alola': ['aegis-cave-steel'],
+    'Rattata-Alola': ['foggy-forest'],
+    'Raticate-Alola': ['foggy-forest'],
+    'Meowth-Alola': ['the-nightmare'],
+    'Persian-Alola': ['the-nightmare'],
+    'Marowak-Alola': ['dark-crater'],
+    'Dugtrio-Alola': ['mt-steel-depths'],
+    'Geodude-Alola': ['amp-plains'],
+    'Graveler-Alola': ['amp-plains'],
+    'Golem-Alola': ['far-amp-plains'],
+    'Sandslash-Alola': ['vast-ice-mountain'],
+    'Ninetales-Alola': ['vast-ice-mountain'],
+    'Raichu-Alola': ['electric-maze'],
+    'Exeggutor-Alola': ['joyous-tower'],
+    'Grimer-Alola': ['poison-maze'],
+    'Muk-Alola': ['murky-cave'],
+};
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
 
