@@ -1,17 +1,20 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     SecurityContext,
+    afterRenderEffect,
     computed,
     effect,
     inject,
     signal,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
-import { renderPatchNoteMarkdown } from './patch-note-markdown';
+import { PATCH_NOTE_ANCHOR_CLASS, patchNoteAnchorPrefix, renderPatchNoteMarkdown } from './patch-note-markdown';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { WikiVoteComponent } from '../wiki-votes/wiki-vote.component';
 import { WikiVotesService } from '../wiki-votes/wiki-votes.service';
@@ -43,6 +46,17 @@ interface RenderedNote {
  * `{ kind: 'patch_note', tag }`: no optimistic counts, a guest sees the
  * counts as text, and no `votes` draws nothing. A tally the server answers goes into the list on screen AND into the
  * service's kept first page, so the next visit draws today's count.
+ *
+ * **Anchors** (2026-12-09): a numbered note's lettered sections and numbered
+ * items (`## A. New`, `- **A3.** …`, written by api-time) get ids,
+ * `pn-<slug>-a` and `pn-<slug>-a3`, so a feedback reply or a player can link
+ * `/wiki#pn-<slug>-a3` and land on the item. The renderer marks them with a
+ * class, because the sanitiser drops `id`; {@link placeAnchors} sets each id
+ * (with `tabindex="-1"`, so the wiki's scroll can focus it, and
+ * `data-lib-cursor`, so the game focus ring outlines it) after render. The
+ * notes load after the page, so the wiki's own fragment handling has run by
+ * then: once a `#pn-…` fragment's target exists, this asks the wiki to scroll
+ * to it again, with the same `hashchange` its own links send.
  */
 @Component({
     imports: [LibGameButtonDirective, WikiVoteComponent],
@@ -56,6 +70,10 @@ export class WikiPatchNotesComponent {
     private readonly trans = inject(TranslationService);
     private readonly sanitizer = inject(DomSanitizer);
     private readonly votes = inject(WikiVotesService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly document = inject(DOCUMENT);
+    /** The `#pn-…` fragment already scrolled to, so a re-render does not scroll the reader back. */
+    private scrolledTo: string | null = null;
 
     private readonly notes = signal<readonly PatchNote[]>([]);
     protected readonly cursor = signal<string | null>(null);
@@ -79,7 +97,7 @@ export class WikiPatchNotesComponent {
         const newTabLabel = this.t('story.wiki.patchNotes.opensInNewTab');
         return this.notes().map(note => ({
             note,
-            html: this.renderBody(note.body, newTabLabel),
+            html: this.renderBody(note, newTabLabel),
             hasDetails: note.body.trim().length > 0,
         }));
     });
@@ -97,6 +115,11 @@ export class WikiPatchNotesComponent {
         // viewer. The service keeps its first
         // page per viewer, so this is a real read. First run skipped: the
         // lines above already drew page one.
+        afterRenderEffect(() => {
+            this.rendered();
+            this.placeAnchors();
+        });
+
         let wasSignedIn = this.signedIn();
         effect(() => {
             const signedIn = this.signedIn();
@@ -201,8 +224,44 @@ export class WikiPatchNotesComponent {
      * Markdown → allowlisted HTML → Angular's sanitiser. A note's `#` lands at
      * h4: the page is h1, this section h2, the note's own title h3.
      */
-    private renderBody(body: string, newTabLabel: string): string {
-        const html = renderPatchNoteMarkdown(body, { topHeadingLevel: 4, newTabLabel });
+    private renderBody(note: PatchNote, newTabLabel: string): string {
+        const html = renderPatchNoteMarkdown(note.body, {
+            topHeadingLevel: 4,
+            newTabLabel,
+            anchorPrefix: patchNoteAnchorPrefix(note.tag),
+        });
         return this.sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
+    }
+
+    /**
+     * Each marked anchor target's id, from its `pn-anchor-<id>` class; then,
+     * when the page's fragment names one of this list's ids and it has not
+     * been scrolled to yet, the wiki's `hashchange`, which scrolls there.
+     */
+    private placeAnchors(): void {
+        const root = this.host.nativeElement;
+        const marker = `${PATCH_NOTE_ANCHOR_CLASS}-`;
+        for (const node of root.querySelectorAll<HTMLElement>(`.${PATCH_NOTE_ANCHOR_CLASS}`)) {
+            const id = [...node.classList].find(name => name.startsWith(marker))?.slice(marker.length);
+            if (!id || node.id === id) continue;
+            node.id = id;
+            node.tabIndex = -1;
+            // The shared game focus ring draws on it, so the item a link
+            // opened at is outlined (no focus style of this component's own).
+            node.setAttribute('data-lib-cursor', '');
+        }
+        const fragment = safeDecode(this.document.location.hash.slice(1));
+        if (!fragment.startsWith('pn-') || fragment === this.scrolledTo) return;
+        if (![...root.querySelectorAll('[id]')].some(node => node.id === fragment)) return;
+        this.scrolledTo = fragment;
+        this.document.defaultView?.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+}
+
+function safeDecode(text: string): string {
+    try {
+        return decodeURIComponent(text);
+    } catch {
+        return text;
     }
 }

@@ -4,6 +4,7 @@ vi.mock('phaser', async () =>
 );
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
 import { DungeonMoveCardsComponent, MOVE_CARD_PIPS, MOVE_CARD_RANGE_KEYS, ppPips } from './dungeon-move-cards.component';
@@ -23,7 +24,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
  * through the same guard as the move wheel.
  */
 
-/** Let a confirm's promise settle. */
+/** Let the friendly-fire prompt's promise settle. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 interface Gates {
@@ -39,7 +40,8 @@ interface Gates {
 function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     TestBed.resetTestingModule();
     const submitAction = vi.fn();
-    const confirm = vi.fn(async () => gates.answer ?? false);
+    // The friendly-fire prompt (`FriendlyFireDialogComponent`), answered at once.
+    const confirm = vi.fn(() => ({ closed: of({ go: gates.answer ?? false, snooze: false }) }));
     const play = vi.fn();
     const requestMoveWheel = vi.fn();
     const player = signal({ id: 'player', moveSlots: slots });
@@ -61,7 +63,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
             { provide: DungeonActionService, useValue: { submitAction } },
             // The blips go through the one UI-sound guard, which never throws.
             { provide: UiSfxService, useValue: { play } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, confirm } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, open: confirm } },
             // The friendly-fire guard keys its once-a-run answer on this.
             { provide: DungeonRunService, useValue: { runInstanceId: () => 'run-1' } },
             {
@@ -132,6 +134,13 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         expect(view.card(1).getAttribute('aria-disabled')).toBeNull();
         expect(view.card(1).querySelector('.name')?.textContent?.trim()).toBe('Tackle');
         expect(view.card(1).querySelector('.pp')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PP 12/35');
+    });
+
+    it('prints a line move’s reach in tiles, and says it in the card’s name', () => {
+        const view = render([{ name: 'Flamethrower', currentPp: 12, maxPp: 12 }, { name: 'Sleep Powder', currentPp: 13, maxPp: 13 }]);
+        expect(view.card(1).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Fire · Line 10 tiles');
+        expect(view.card(1).getAttribute('aria-label')).toContain(', Fire, Line 10 tiles, ');
+        expect(view.card(2).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Grass · Around user');
     });
 
     it('marks a sealed card and an empty-PP card refused in words, not only dimmed', () => {

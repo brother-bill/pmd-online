@@ -2,6 +2,7 @@ import type { Specie, TypeName } from '@pkmn/data';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_EVOLUTIONS, type EvoReq } from './pmd-evolution.generated';
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { regionalSpringFor } from './regional-evolution';
 
 /**
  * Evolution conditions (design doc 12 + doc 16): PMD-faithful — only at the
@@ -10,6 +11,12 @@ import { getItemDef } from '../../../../shared/config/item-registry';
  * level / gender / item / IQ / move — and wins over @pkmn for its targets.
  * Species not in the table (gen 5+) fall back to @pkmn: level → level, anything
  * else → the generic Luminous Ribbon.
+ *
+ * A regional form (Raichu-Alola, Typhlosion-Hisui) is evolved into only at
+ * the Spring in its own region (`regional-evolution.ts`), on the same
+ * requirement as its usual form where Explorers of Sky has one (Pikachu's
+ * Thunder Stone, Cubone's level 28), and otherwise on the fallback above,
+ * read off the form itself.
  */
 
 export const LUMINOUS_RIBBON_ID = 'luminous_ribbon';
@@ -33,6 +40,25 @@ export interface EvolutionOption {
     /** For item conditions: the evolution-item id consumed (and its display name). */
     evoItem?: string;
     evoItemName?: string;
+    /** A regional form: the game region whose Spring offers it (`REGIONAL_SPRINGS`). */
+    regionId?: string;
+}
+
+/**
+ * Where the evolving happens, and for whom (`evolutionOptionsFor`'s last
+ * argument). Absent: the town's own Spring, for a Pokémon the Guild
+ * Register does not hold.
+ */
+export interface EvolutionSite {
+    /** The game region whose Spring this is; absent or null for the town's Spring. */
+    springRegion?: string | null;
+    /**
+     * For a registered Pokémon: does the Guild Register accept it as
+     * `toSpecies`? An evolution it refuses would have every later save of
+     * the team refused whole (doc 28), so it is never offered, and shows as
+     * a `register` need instead. Absent: anything goes.
+     */
+    accepts?: (toSpecies: string) => boolean;
 }
 
 /** Context an EvoReq is evaluated against. */
@@ -88,6 +114,8 @@ interface EvolutionEdge {
     evolved: Specie;
     /** The PMD requirement, or null for the @pkmn fallback (gen 5+). */
     req: EvoReq | null;
+    /** A regional form: the game region whose Spring alone offers it. */
+    regionId?: string;
 }
 
 /**
@@ -122,6 +150,33 @@ function evolutionEdges(species: string): EvolutionEdge[] {
     return edges;
 }
 
+/**
+ * The regional forms `species` evolves into (Pikachu → Raichu-Alola), each
+ * tied to its region's Spring. The requirement is the usual form's PMD one
+ * when its edge has one, so a Raichu-Alola takes the Thunder Stone a Raichu
+ * does; otherwise null, the fallback read off the regional form itself.
+ */
+function regionalEdges(species: string): EvolutionEdge[] {
+    const gen = pmdGenerations.get(9);
+    const current = gen.species.get(species);
+    if (!current) return [];
+    const usual = evolutionEdges(species);
+    const edges: EvolutionEdge[] = [];
+    for (const evoName of current.evos ?? []) {
+        const evolved = gen.species.get(evoName);
+        const spring = evolved ? regionalSpringFor(evolved) : null;
+        if (!evolved || !spring) continue;
+        const sibling = usual.find(edge => edge.evolved.name === evolved.baseSpecies);
+        edges.push({ evolved, req: sibling?.req ?? null, regionId: spring.regionId });
+    }
+    return edges;
+}
+
+/** Every edge the Spring walks for `species`: the usual ones, then the regional ones. */
+function springEdges(species: string): EvolutionEdge[] {
+    return [...evolutionEdges(species), ...regionalEdges(species)];
+}
+
 /** The @pkmn fallback's rule: level → level, anything else → the Luminous Ribbon. */
 function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): EvoMeta | undefined {
     if (evolved.evoLevel) {
@@ -142,6 +197,7 @@ function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): Evo
  * @param bagItemIds - item ids in the bag (gates item-based evolutions; doc 16)
  * @param moves - the member's known moves (gates move-based evolutions; doc 16)
  * @param gender - the member's gender (gates gender-based evolutions; doc 16)
+ * @param site - which Spring, and for a registered Pokémon what the register accepts (`EvolutionSite`)
  */
 export function evolutionOptionsFor(
     species: string,
@@ -151,10 +207,13 @@ export function evolutionOptionsFor(
     bagItemIds: readonly string[] = [],
     moves: readonly string[] = [],
     gender?: 'M' | 'F',
+    site: EvolutionSite = {},
 ): EvolutionOption[] {
     const ctx: EvoContext = { level, iq, ribbonsInBag, bagItemIds, moves, gender };
     const options: EvolutionOption[] = [];
-    for (const { evolved, req } of evolutionEdges(species)) {
+    for (const edge of springEdges(species)) {
+        if (!edgeHere(edge, site) || !edgeAccepted(edge, site)) continue;
+        const { evolved, req, regionId } = edge;
         const meta = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
         if (meta) {
             options.push({
@@ -162,10 +221,21 @@ export function evolutionOptionsFor(
                 toDexNo: evolved.num,
                 toTypes: [...evolved.types] as TypeName[],
                 ...meta,
+                ...(regionId ? { regionId } : {}),
             });
         }
     }
     return options;
+}
+
+/** The edge can be taken at this Spring: a usual one anywhere, a regional one only in its region. */
+function edgeHere(edge: EvolutionEdge, site: EvolutionSite): boolean {
+    return !edge.regionId || edge.regionId === (site.springRegion ?? null);
+}
+
+/** The Guild Register accepts the edge's target for this Pokémon (always, for one it does not hold). */
+function edgeAccepted(edge: EvolutionEdge, site: EvolutionSite): boolean {
+    return site.accepts?.(edge.evolved.name) ?? true;
 }
 
 /**
@@ -180,7 +250,12 @@ export function evolutionOptionsFor(
  *    (EoS's Sun / Lunar Ribbon evolutions);
  *  - `ribbon`: the Luminous Ribbon on its own (a trade or friendship
  *    evolution the PMD table does not cover);
- *  - `move`: a move it must know, from a level on.
+ *  - `move`: a move it must know, from a level on;
+ *  - `region`: a regional form it is otherwise ready for, which only the
+ *    Spring in `regionId` offers (listed only once it is ready, so a
+ *    level-5 Cubone is not told about Alola);
+ *  - `register`: an evolution the Guild Register does not accept for this
+ *    registered Pokémon yet (`EvolutionSite.accepts`).
  *
  * Plain level evolutions (and the level-gated gender ones) are left out:
  * the level is the whole requirement and the team menu already shows it.
@@ -190,7 +265,7 @@ export function evolutionOptionsFor(
 export interface EvolutionNeed {
     toSpecies: string;
     toDexNo: number;
-    need: 'item' | 'iq' | 'ribbon' | 'move';
+    need: 'item' | 'iq' | 'ribbon' | 'move' | 'region' | 'register';
     /** item: the evolution item's id. */
     item?: string;
     /** iq: the IQ it must reach. */
@@ -200,6 +275,8 @@ export interface EvolutionNeed {
     /** move: the move it must know, and the level it must be at least. */
     move?: string;
     level?: number;
+    /** region: the game region whose Spring offers it. */
+    regionId?: string;
 }
 
 /** The requirement behind one edge this member cannot take yet, or undefined. */
@@ -233,14 +310,28 @@ export function evolutionNeedsFor(
     bagItemIds: readonly string[] = [],
     moves: readonly string[] = [],
     gender?: 'M' | 'F',
+    site: EvolutionSite = {},
 ): EvolutionNeed[] {
     const ctx: EvoContext = { level, iq, ribbonsInBag, bagItemIds, moves, gender };
     const needs: EvolutionNeed[] = [];
-    for (const { evolved, req } of evolutionEdges(species)) {
+    for (const edge of springEdges(species)) {
+        const { evolved, req, regionId } = edge;
+        const target = { toSpecies: evolved.name, toDexNo: evolved.num };
         const ready = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
+        const here = edgeHere(edge, site);
+        // A wrong gender is never anything to work toward, here or elsewhere.
+        if (req?.method === 'item' && req.gender && gender !== req.gender) continue;
+        if (!edgeAccepted(edge, site)) {
+            if (here || ready) needs.push({ ...target, need: 'register' });
+            continue;
+        }
+        if (!here) {
+            if (ready && regionId) needs.push({ ...target, need: 'region', regionId });
+            continue;
+        }
         if (ready) continue;
         const need = req ? needOf(req, gender) : evolved.evoLevel ? undefined : { need: 'ribbon' as const };
-        if (need) needs.push({ toSpecies: evolved.name, toDexNo: evolved.num, ...need });
+        if (need) needs.push({ ...target, ...need });
     }
     return needs;
 }
@@ -261,6 +352,24 @@ export function evolutionTargets(species: string): { toSpecies: string; toDexNo:
         toSpecies: evolved.name,
         toDexNo: evolved.num,
     }));
+}
+
+/**
+ * The regional forms `species` can become, each at its region's Spring
+ * (Pikachu → Raichu-Alola at the Sealed Coast).
+ *
+ * Kept apart from `evolutionTargets` because the Guild Register does not
+ * carry these edges yet: `EVOLUTION_EDGES` is generated into
+ * `@singularity/pmd-contracts`, a repository of its own, and api-time reads
+ * it there. Until a pmd-shared change adds them, the Spring offers a
+ * regional form to an unregistered Pokémon only, and a registered one is
+ * told why (`EvolutionSite.accepts`, the `register` need). Once the table
+ * carries them, the generator walks both lists and nothing here changes.
+ */
+export function regionalEvolutionTargets(species: string): { toSpecies: string; toDexNo: number; regionId: string }[] {
+    return regionalEdges(species).flatMap(({ evolved, regionId }) =>
+        regionId ? [{ toSpecies: evolved.name, toDexNo: evolved.num, regionId }] : [],
+    );
 }
 
 /**

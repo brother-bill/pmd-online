@@ -54,8 +54,9 @@ export const AppEvents = {
      *  shared ledger counts it to the same answer. */
     TRAP_SPENT: 'trap-spent',
     /** Floor items were destroyed by something that is NOT a pick-up (the
-     *  Pokémon trap turning them into enemies) — re-render, and in a party
-     *  claim the tiles so they vanish for everyone. */
+     *  Pokémon trap turning them into enemies, an explosion's blast) —
+     *  re-render, and in a party claim the tiles so they vanish for
+     *  everyone. */
     FLOOR_ITEMS_CONSUMED: 'floor-items-consumed',
     FLOOR_ADVANCED: 'floor-advanced',
     /** A floor is staged and fading in — the HUD's title card (doc 30 §1.7). */
@@ -295,8 +296,9 @@ export interface EventMap {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
         /** `pickup`: an ally's Pickup ability took them (a pickup, with its
          *  sound). `reinforcement`: a Pokémon trap turned them into
-         *  Pokémon, and nobody picked anything up. */
-        cause: 'pickup' | 'reinforcement';
+         *  Pokémon, and nobody picked anything up. `blast`: an explosion
+         *  destroyed them. */
+        cause: 'pickup' | 'reinforcement' | 'blast';
     };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     /** Arrival on a floor: the name and depth the card announces. */

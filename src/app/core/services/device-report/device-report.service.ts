@@ -86,7 +86,8 @@ export function deviceReportRecorded(status: number): boolean {
  * for what is kept, and for how long).
  *
  * **When.** On the first signed-in `/pmd` request of each account session
- * (the boot cloud sync's `GET /pmd/save`), and again on the first one at
+ * (whichever of the boot cloud sync's `GET /pmd/save` and the Helper
+ * badge's `GET /pmd/players/me` goes first), and again on the first one at
  * least `BALANCE.deviceReport.intervalMs` (30 minutes) after the last report
  * the server recorded. `deviceReportInterceptor` asks `claim()` before each
  * such request and calls `settle()` when it ends. One request carries it at
