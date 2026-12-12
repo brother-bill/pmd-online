@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import type { Listing } from '@singularity/pmd-contracts';
 import { transStub } from '../../../../../../testing/trade-post-harness';
 import {
@@ -66,7 +67,14 @@ describe('Trade Post labels', () => {
 
     it('never invents a level for a Pokémon nobody has played yet', () => {
         expect(
-            pickLabel(labels, { key: 'mon:1', kind: 'pokemon', pokemonId: '1', species: 'pichu', level: null }),
+            pickLabel(labels, {
+                key: 'mon:1',
+                kind: 'pokemon',
+                pokemonId: '1',
+                species: 'pichu',
+                level: null,
+                portrait: speciesPortrait('pichu'),
+            }),
         ).toBe(transStub.instant('story.market.good.species', { name: 'PICHU' }));
         expect(pickLabel(labels, { key: 'item:1', kind: 'item', itemId: 'oran_berry', qty: 4 })).toBe(
             'Oran Berry ×4',

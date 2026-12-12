@@ -80,6 +80,8 @@ export interface PartyStatusPresence {
     peerId: string;
     name: string;
     species: string;
+    /** 1 for a shiny leader (`PeerPresence.shiny`): the row's portrait is its recolor. */
+    shiny?: number;
     badge: string;
     rankTier?: number;
     location?: PresenceLocation;
@@ -137,6 +139,8 @@ export interface PartyStatusRow {
      * `species`.
      */
     face: string;
+    /** The leader wears its shiny coat, so the row's portrait is the shiny one. */
+    shiny: boolean;
     badge: string;
     rankTier: number;
     level: number | null;
@@ -213,6 +217,7 @@ function toRow(
         name: presence.name,
         species: presence.species,
         face: currentFormeSpecies(presence.species, presenceBattleForme(presence)),
+        shiny: presence.shiny === 1,
         badge: presence.badge,
         rankTier: finite(presence.rankTier),
         level: level > 0 ? level : null,
