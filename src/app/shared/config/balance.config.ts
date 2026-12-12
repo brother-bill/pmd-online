@@ -2634,7 +2634,9 @@ export const BALANCE = {
      * (identical on every party member's screen). Pit trial and weekly raid
      * bosses are always shiny. A shiny always asks to join, a wild one the
      * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
-     * #5810), and keeps its coat (roster `shiny`).
+     * #5810), and keeps its coat (roster `shiny`). The wild rate was
+     * reviewed for that change and kept at 1/256, the pond's odds with it
+     * (owner 2026-12-12): no cut to pay for "always joins".
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
