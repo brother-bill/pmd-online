@@ -4815,7 +4815,9 @@
                 "town_look_end_hint": "Look like your leader in town again",
                 "forme": "Switch to {{forme}}",
                 "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
-                "forme_refused": "Learns {{move}} first"
+                "forme_refused": "Learns {{move}} first",
+                "iq": "IQ skills",
+                "iq_hint": "Switch its IQ skills on or off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4973,7 +4975,9 @@
                 "favorite_off": "{{name}} is no longer a favorite.",
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
                 "town_look_off": "In town you look like your leader again.",
-                "forme": "{{name}} is in {{forme}} now and enters dungeons that way."
+                "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
+                "iq_on": "{{name}}'s {{skill}} is on again.",
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -5000,6 +5004,14 @@
             "forme": {
                 "aria": "Aria Forme",
                 "pirouette": "Pirouette Forme"
+            },
+            "iq": {
+                "title": "{{species}}'s IQ skills",
+                "hint": "A skill you switch off stays learned but does nothing in dungeons until you switch it back on.",
+                "list_label": "IQ skills, each a switch",
+                "on": "On",
+                "off": "Off",
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             }
         },
         "yard": {
@@ -9714,7 +9726,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "off": "(off)"
             }
         },
         "wiki": {

@@ -111,6 +111,7 @@ import {
     captureEnemyCarry,
     createEntityStats,
     createRosterStats,
+    setIqSkillsOff,
     reformStats,
     createKecleonStats,
     createOutlawStats,
@@ -3629,6 +3630,9 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.dexNo ?? 0,
             getPMDSpecies(adapter.speciesName)?.eggGroups ?? [],
         );
+        // The skills switched off at the team desk (owner 2026-12-10) are
+        // read from the roster on every floor, so the entry is the one word.
+        setIqSkillsOff(adapter.stats, this.leaderEntry?.iqSkillsOff);
         adapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
@@ -9480,6 +9484,7 @@ export class DungeonScene extends BaseScene {
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+        setIqSkillsOff(stats, entry.iqSkillsOff);
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
         const accessoryIds = await this.appearance.get(entry.id);

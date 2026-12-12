@@ -3066,7 +3066,9 @@
                 "town_look_end_hint": "Vuelve a lucir como tu líder en el pueblo",
                 "forme": "Cambiar a {{forme}}",
                 "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
-                "forme_refused": "Primero aprende {{move}}"
+                "forme_refused": "Primero aprende {{move}}",
+                "iq": "Habilidades de CI",
+                "iq_hint": "Activa o desactiva sus habilidades de CI"
             },
             "origin": {
                 "quiz": "Inicial del test",
@@ -3224,7 +3226,9 @@
                 "favorite_off": "{{name}} ya no es favorito.",
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
                 "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
-                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras."
+                "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras.",
+                "iq_on": "{{skill}} de {{name}} vuelve a estar activada.",
+                "iq_off": "{{skill}} de {{name}} está desactivada. No hace nada en las mazmorras hasta que la vuelvas a activar."
             },
             "release": {
                 "title_one": "¿Liberar a {{species}}?",
@@ -3251,6 +3255,14 @@
             "forme": {
                 "aria": "Forma Lírica",
                 "pirouette": "Forma Danza"
+            },
+            "iq": {
+                "title": "Habilidades de CI de {{species}}",
+                "hint": "Una habilidad desactivada sigue aprendida, pero no hace nada en las mazmorras hasta que la vuelvas a activar.",
+                "list_label": "Habilidades de CI, cada una un interruptor",
+                "on": "Activada",
+                "off": "Desactivada",
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             }
         },
         "yard": {
@@ -7955,7 +7967,8 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
+                "off": "(desactivada)"
             }
         },
         "wiki": {
