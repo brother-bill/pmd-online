@@ -24,6 +24,7 @@ import { Subject, NEVER, of } from 'rxjs';
 import { TownItemUseDialogComponent } from '../town-item-use-dialog/town-item-use-dialog.component';
 import { tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -873,6 +874,8 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(false);
         expect(el.querySelectorAll('.filter')).toHaveLength(1);
         expect(el.querySelector('.head-row .filter select')).not.toBeNull();
+        expect(el.querySelectorAll('lib-game-search')).toHaveLength(1);
+        expect(el.querySelector('.head-row lib-game-search')).not.toBeNull();
         const foot = el.querySelector<HTMLElement>('.shelf-foot.row')!;
         expect(foot.querySelector('.section')).not.toBeNull();
         expect(foot.querySelector('app-pmd-cursor-rail')).not.toBeNull();
@@ -894,6 +897,8 @@ describe('StorageDialogComponent', () => {
         await settle();
         expect(frame.style.getPropertyValue('--pmd-frame-fill-body-min')).toBe('');
         expect(el.querySelector('.head-row .filter')).toBeNull();
+        expect(el.querySelector('.head-row lib-game-search')).toBeNull();
+        expect(el.querySelectorAll('lib-game-search')).toHaveLength(1);
         expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();
     });
@@ -1289,6 +1294,303 @@ describe('StorageDialogComponent', () => {
             actions(el)[1].click();
             await settle();
             expect(withdraw).toHaveBeenCalledWith('wood', 30);
+        });
+    });
+
+    /**
+     * The search (owner, 2026-12-09): typing narrows both tabs by item name,
+     * within the chosen kind; a clear button and Escape empty it; the empty
+     * cell says nothing matches; a pad types through Team Talk's keys under
+     * an input claim. The matching itself is `storage-search.spec.ts`'s;
+     * this is the dialog's half: the wiring, the words, focus and keys.
+     */
+    describe('the search', () => {
+        const ROWS = [
+            { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+            { itemId: 'power_band', qty: 1, stickyQty: 0 },
+            { itemId: 'wood', qty: 30, stickyQty: 0 },
+            { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
+            { itemId: 'watering_can', qty: 1, stickyQty: 0 },
+            { itemId: 'reviver_seed', qty: 3, stickyQty: 0 },
+        ];
+
+        /**
+         * The dialog over ROWS on both sides. Stubbed here rather than in a
+         * beforeEach, so a test can still override a provider first.
+         */
+        async function renderRows(): Promise<HTMLElement> {
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'getBag').mockResolvedValue(ROWS);
+            vi.spyOn(save, 'getStorage').mockResolvedValue(ROWS.map(row => ({ ...row, lockedQty: 0 })));
+            return render();
+        }
+
+        function field(el: HTMLElement): HTMLInputElement {
+            return el.querySelector<HTMLInputElement>('lib-game-search input[type="search"]')!;
+        }
+
+        function clearButton(el: HTMLElement): HTMLButtonElement | null {
+            return el.querySelector<HTMLButtonElement>('lib-game-search .lib-game-search__clear');
+        }
+
+        function type(el: HTMLElement, text: string): void {
+            field(el).value = text;
+            field(el).dispatchEvent(new Event('input', { bubbles: true }));
+            fixture.detectChanges();
+        }
+
+        function filter(el: HTMLElement, kind: string): void {
+            const select = el.querySelector<HTMLSelectElement>('.filter-input')!;
+            select.value = kind;
+            select.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+        }
+
+        function shownIds(): string[] {
+            return fixture.debugElement.query(By.directive(PmdIconGridDirective))
+                .injector.get(PmdIconGridDirective).items().map((cell: { itemId: string }) => cell.itemId);
+        }
+
+        function status(el: HTMLElement): string {
+            return el.querySelector('p.sr-only[role="status"]')!.textContent!.trim();
+        }
+
+        it('is a labelled ngx-ui search field beside the kind filter, empty at first', async () => {
+            const el = await renderRows();
+            const search = el.querySelector('.finders lib-game-search')!;
+            expect(search).not.toBeNull();
+            expect(search.previousElementSibling!.classList).toContain('filter');
+            const label = search.querySelector('label')!;
+            expect(label.textContent!.trim()).toBe('story.storage.search.label');
+            expect(label.getAttribute('for')).toBe(field(el).id);
+            expect(field(el).getAttribute('placeholder')).toBe('story.storage.search.placeholder');
+            expect(field(el).value).toBe('');
+            expect(clearButton(el)).toBeNull();
+            expect(status(el)).toBe('');
+            expect(shownIds()).toEqual(ROWS.map(row => row.itemId));
+        });
+
+        it('narrows by name as the player types, ignoring case and accents, on both tabs', async () => {
+            const el = await renderRows();
+            type(el, 'BERRY');
+            expect(shownIds()).toEqual(['oran_berry']);
+            type(el, 'órán');
+            expect(shownIds()).toEqual(['oran_berry']);
+            // Every word, in any order.
+            type(el, 'seed reviver');
+            expect(shownIds()).toEqual(['reviver_seed']);
+            // One query for both tabs, as the kind filter is one.
+            await openSide(el, 'vault');
+            expect(field(el).value).toBe('seed reviver');
+            expect(shownIds()).toEqual(['reviver_seed']);
+            expect(paneTitle(el)).toBe('Reviver Seed');
+        });
+
+        it('searches within the chosen kind, and keeps the query when the kind changes', async () => {
+            const el = await renderRows();
+            type(el, 'an');
+            expect(shownIds()).toEqual(['oran_berry', 'power_band', 'watering_can']);
+            filter(el, 'held');
+            expect(field(el).value).toBe('an');
+            expect(shownIds()).toEqual(['power_band']);
+            filter(el, 'dungeon');
+            expect(shownIds()).toEqual(['oran_berry']);
+            filter(el, 'furniture');
+            expect(shownIds()).toEqual(['watering_can']);
+            type(el, '');
+            expect(shownIds()).toEqual(['stump_chair', 'watering_can']);
+        });
+
+        it('says nothing matches, naming the kind when one is chosen, and counts matches for a screen reader', async () => {
+            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            const el = await renderRows();
+            type(el, 'an');
+            expect(status(el)).toBe(logText('story.storage.search.count', { count: 3 }));
+            type(el, '  zzz ');
+            expect(cells(el)).toHaveLength(1); // the Aria grid's empty placeholder
+            expect(el.querySelector('.cell.empty')!.textContent!.trim()).toBe(
+                logText('story.storage.search.empty', { query: 'zzz' }),
+            );
+            expect(status(el)).toBe(logText('story.storage.search.count', { count: 0 }));
+            filter(el, 'held');
+            expect(el.querySelector('.cell.empty')!.textContent!.trim()).toBe(
+                logText('story.storage.search.emptyKind', {
+                    query: 'zzz',
+                    kind: logText('story.storage.filter.held'),
+                }),
+            );
+            // No pane for an empty list, so no move can reach a hidden pile.
+            expect(el.querySelector('.panel')).toBeNull();
+            // Spaces alone are no search: the kind's own empty line is back.
+            filter(el, 'materials');
+            type(el, '   ');
+            expect(shownIds()).toEqual(['wood']);
+            expect(status(el)).toBe('');
+        });
+
+        it('starts the cursor and the picker again at the first match, and moves the visible pile', async () => {
+            const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
+            const el = await renderRows();
+            await openCell(el, 2);
+            expect(paneTitle(el)).toBe('Wood');
+            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            fixture.detectChanges();
+            expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('2');
+            type(el, 'seed');
+            const grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
+            expect(grid.cursor()).toBe(0);
+            expect(paneTitle(el)).toBe('Reviver Seed');
+            expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('1');
+            await openCell(el, 0);
+            actions(el)[0].click();
+            await settle();
+            expect(deposit).toHaveBeenCalledWith('reviver_seed', 1);
+        });
+
+        it('clears on its button, with focus back in the field', async () => {
+            const el = await renderRows();
+            type(el, 'wood');
+            expect(shownIds()).toEqual(['wood']);
+            clearButton(el)!.focus();
+            clearButton(el)!.click();
+            fixture.detectChanges();
+            expect(field(el).value).toBe('');
+            expect(shownIds()).toEqual(ROWS.map(row => row.itemId));
+            expect(clearButton(el)).toBeNull();
+            expect(document.activeElement).toBe(field(el));
+        });
+
+        it('clears on Escape without closing the dialog, and only an empty field lets Escape through', async () => {
+            const el = await renderRows();
+            const reachedDocument = vi.fn();
+            document.addEventListener('keydown', reachedDocument);
+            try {
+                field(el).focus();
+                type(el, 'wood');
+                const first = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+                field(el).dispatchEvent(first);
+                fixture.detectChanges();
+                expect(first.defaultPrevented).toBe(true);
+                expect(reachedDocument).not.toHaveBeenCalled();
+                expect(field(el).value).toBe('');
+                expect(shownIds()).toEqual(ROWS.map(row => row.itemId));
+                expect(document.activeElement).toBe(field(el));
+                // The second Escape is the dialog's again: it reaches the
+                // overlay's document listener, which closes it.
+                const second = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+                field(el).dispatchEvent(second);
+                expect(second.defaultPrevented).toBe(false);
+                expect(reachedDocument).toHaveBeenCalledTimes(1);
+            } finally {
+                document.removeEventListener('keydown', reachedDocument);
+            }
+        });
+
+        /**
+         * The keyboard walk. jsdom has no Tab, so the walk is the tab
+         * sequence in document order: the tabs, the kind filter, the search
+         * field, its clear button once something is typed, then the grid's
+         * ONE stop. Typing keeps focus in the field, and the caret's keys
+         * stay the field's: none of them is taken by the dialog.
+         */
+        it('walks tabs, filter, search, clear, then the grid, and leaves the caret keys to the field', async () => {
+            const el = await renderRows();
+            const tabbable = () =>
+                [...el.querySelectorAll<HTMLElement>('button, select, input, [tabindex]')].filter(
+                    node => node.tabIndex >= 0 && !(node as HTMLButtonElement).disabled && !node.closest('.panel'),
+                );
+            const describeNode = (node: HTMLElement) =>
+                node.getAttribute('role') === 'tab'
+                    ? 'tab'
+                    : node.tagName === 'SELECT'
+                      ? 'filter'
+                      : node.matches('input[type="search"]')
+                        ? 'search'
+                        : node.classList.contains('lib-game-search__clear')
+                          ? 'clear'
+                          : node.closest('.grid')
+                            ? 'grid'
+                            : 'later';
+            // The rail's arrows and the unpack button come after the grid.
+            const order = () => tabbable().map(describeNode);
+            expect(order().slice(0, 4)).toEqual(['tab', 'filter', 'search', 'grid']);
+
+            field(el).focus();
+            type(el, 'oran');
+            expect(document.activeElement).toBe(field(el));
+            expect(order().slice(0, 5)).toEqual(['tab', 'filter', 'search', 'clear', 'grid']);
+            for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' ']) {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                field(el).dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+            }
+            expect(document.activeElement).toBe(field(el));
+            // The grid's stop is the first match, ready for Enter.
+            const stop = el.querySelector<HTMLElement>('.grid [tabindex="0"]')!;
+            expect(stop.closest('[role="gridcell"]')).toBe(cells(el)[0]);
+            expect(stop.getAttribute('aria-label')).toContain('Oran Berry');
+        });
+
+        describe('on a pad', () => {
+            /** The real service, told the pad is in use (the device a pad press sets). */
+            beforeEach(() => TestBed.inject(InputDeviceService).use('gamepad'));
+
+            it('opens Team Talk’s keys under a claim on A; the keys type the query; B puts them away', async () => {
+                const dialogs = TestBed.inject(DialogService);
+                const claims: { element: HTMLElement; cancel?: () => void }[] = [];
+                vi.spyOn(dialogs, 'claimInput').mockImplementation(claim => {
+                    claims.push(claim);
+                    return () => claims.splice(claims.indexOf(claim), 1);
+                });
+                const el = await renderRows();
+                field(el).focus();
+                // The pad's A is a click on the focused element.
+                field(el).click();
+                fixture.detectChanges();
+                await fixture.whenStable();
+                const keys = el.querySelector('app-chat-keyboard');
+                expect(keys).not.toBeNull();
+                expect(field(el).readOnly).toBe(true);
+                expect(claims).toHaveLength(1);
+                expect(claims[0].element.contains(keys)).toBe(true);
+
+                // 'o' is a key on the first row; the shelf narrows under it.
+                const key = [...keys!.querySelectorAll<HTMLButtonElement>('button')].find(
+                    button => button.textContent!.trim() === 'o',
+                )!;
+                key.click();
+                fixture.detectChanges();
+                expect(field(el).value).toBe('o');
+                // Oran Berry, Power Band, Wood and Stump Stool have an "o".
+                expect(shownIds()).toEqual(['oran_berry', 'power_band', 'wood', 'stump_chair']);
+
+                claims[0].cancel!();
+                fixture.detectChanges();
+                await settle();
+                expect(el.querySelector('app-chat-keyboard')).toBeNull();
+                expect(claims).toHaveLength(0);
+                expect(field(el).readOnly).toBe(false);
+                expect(field(el).value).toBe('o');
+                expect(document.activeElement).toBe(field(el));
+            });
+
+            it('closes the keys on their Done key too, and opens none for a mouse or a keyboard', async () => {
+                const el = await renderRows();
+                field(el).click();
+                fixture.detectChanges();
+                await fixture.whenStable();
+                const done = el.querySelector<HTMLButtonElement>('app-chat-keyboard [data-edit-key="send"]')!;
+                expect(done.textContent!.trim()).toBe('story.storage.search.done');
+                done.click();
+                fixture.detectChanges();
+                expect(el.querySelector('app-chat-keyboard')).toBeNull();
+
+                TestBed.inject(InputDeviceService).use('keyboard');
+                field(el).click();
+                fixture.detectChanges();
+                expect(el.querySelector('app-chat-keyboard')).toBeNull();
+                expect(field(el).readOnly).toBe(false);
+            });
         });
     });
 

@@ -6666,6 +6666,15 @@
             },
             "kangaskhan": {
                 "title": "Almacén de Kangaskhan"
+            },
+            "search": {
+                "label": "Buscar",
+                "placeholder": "Nombre del objeto",
+                "clear": "Borrar búsqueda",
+                "empty": "Aquí nada coincide con «{{query}}».",
+                "emptyKind": "{{kind}}: nada coincide con «{{query}}».",
+                "count": "Coincidencias: {{count}}",
+                "done": "Listo"
             }
         },
         "bag": {

@@ -6666,6 +6666,15 @@
             },
             "kangaskhan": {
                 "title": "ガルーラの そうこ"
+            },
+            "search": {
+                "label": "さがす",
+                "placeholder": "どうぐの なまえ",
+                "clear": "けんさくを けす",
+                "empty": "「{{query}}」に あう ものは ありません。",
+                "emptyKind": "{{kind}}：「{{query}}」に あう ものは ありません。",
+                "count": "みつかった かず：{{count}}",
+                "done": "けってい"
             }
         },
         "bag": {
