@@ -24,6 +24,7 @@ import type { DungeonEntity, EntityAction } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 import { canEnterTile, traversalOf } from './terrain-traversal';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Absolute Mover breaks walls (it used to phase through them, as a Ghost
@@ -76,7 +77,7 @@ function fixture(opts: FixtureOptions = {}) {
     const dataManager = renderer.getDataManager();
 
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     let turns = 0;
     let belly = 100;

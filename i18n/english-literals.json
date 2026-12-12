@@ -51,8 +51,8 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 14,
-            "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
+            "count": 19,
+            "reason": "internal 19: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
             "count": 2,
@@ -67,12 +67,12 @@
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
         },
         "src/app/core/services/database/save-database-closed.ts": {
-            "count": 5,
-            "reason": "internal 5: degradation report message (CrashReportService), never rendered"
+            "count": 6,
+            "reason": "internal 6: degradation report message (CrashReportService), never rendered"
         },
         "src/app/core/services/database/save-database-deleted.ts": {
-            "count": 3,
-            "reason": "internal 3: browser error text matched to detect a deleted database"
+            "count": 4,
+            "reason": "internal 4: browser and Dexie error text matched to detect a deleted database or a bare transaction abort"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 2,

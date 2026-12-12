@@ -20,6 +20,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Thrown food between teammates (owner report 2026-09-25): "I threw an Apple
@@ -250,7 +251,7 @@ function corridor(): DungeonStateManager {
         }
     }
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     return state;
 }
 
