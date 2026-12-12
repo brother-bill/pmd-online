@@ -143,12 +143,27 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         expect(view.card(2).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Grass · Around user');
     });
 
-    it('marks a sealed card and an empty-PP card refused in words, not only dimmed', () => {
-        const view = render([{ ...TACKLE, sealed: true }, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
+    it('marks a sealed card and a status-locked card refused in words, not only dimmed', () => {
+        const view = render([{ ...TACKLE, sealed: true }, { name: 'Ember', currentPp: 10, maxPp: 25, lockedBy: 'taunt' }]);
         for (const slot of [1, 2]) expect(view.card(slot).getAttribute('aria-disabled')).toBe('true');
         expect(view.card(1).getAttribute('aria-label')).toMatch(/, Sealed$/i);
-        expect(view.card(2).getAttribute('aria-label')).toMatch(/no PP/i);
         expect(view.card(1).querySelector('.state')?.textContent?.trim()).toMatch(/sealed/i);
+        for (const slot of [1, 2]) expect(view.card(slot).hasAttribute('data-restore')).toBe(false);
+    });
+
+    it('keeps a dry card pressable: "No PP" on the card, "press to restore" in its name (#6373)', () => {
+        const view = render([TACKLE, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
+        const dry = view.card(2);
+        expect(dry.tagName).toBe('BUTTON');
+        expect(dry.getAttribute('aria-disabled')).toBeNull();
+        expect(dry.hasAttribute('disabled')).toBe(false);
+        expect(dry.hasAttribute('data-restore')).toBe(true);
+        expect(dry.classList).toContain('no-pp');
+        expect(dry.querySelector('.state')?.textContent?.trim()).toBe('No PP');
+        expect(dry.getAttribute('aria-label')).toMatch(/^2, Ember, .*, 0 of 25 PP, No PP, press to restore$/);
+        // A ready card says nothing of the kind.
+        expect(view.card(1).getAttribute('aria-label')).not.toMatch(/restore/);
+        expect(view.card(1).hasAttribute('data-restore')).toBe(false);
     });
 
     it('warns of teammates in a room-wide blast, and of a linked move', () => {
@@ -203,6 +218,50 @@ describe('casting from a card', () => {
         expect(view.cmp.cast(3)).toBe('refused');
         expect(view.submitAction).not.toHaveBeenCalled();
         expect(view.play).toHaveBeenCalledWith('menuCancel', expect.anything());
+    });
+
+    it('a click on a dry card asks for its restore page and submits nothing (#6373)', () => {
+        const view = render([TACKLE, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
+        const asked: unknown[] = [];
+        view.cmp.restore.subscribe(press => asked.push(press));
+        view.card(2).click();
+        expect(asked).toEqual([{ index: 1, moveName: 'Ember' }]);
+        expect(view.submitAction).not.toHaveBeenCalled();
+        // The restore page makes its own sound (the confirm, or the cancel
+        // when the bag has nothing to offer): the card adds none.
+        expect(view.play).not.toHaveBeenCalled();
+    });
+
+    it('its slot key (the overlay’s cast) does the same', () => {
+        const view = render([TACKLE, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
+        const asked: unknown[] = [];
+        view.cmp.restore.subscribe(press => asked.push(press));
+        expect(view.cmp.cast(1)).toBe('restore');
+        expect(asked).toEqual([{ index: 1, moveName: 'Ember' }]);
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+
+    it('a sealed or locked card out of PP still refuses, and asks for nothing', () => {
+        const view = render([
+            { name: 'Ember', currentPp: 0, maxPp: 25, sealed: true },
+            { name: 'Growl', currentPp: 0, maxPp: 40, lockedBy: 'taunt' },
+        ]);
+        const asked: unknown[] = [];
+        view.cmp.restore.subscribe(press => asked.push(press));
+        expect(view.cmp.cast(0)).toBe('refused');
+        view.card(2).click();
+        expect(asked).toEqual([]);
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.play).toHaveBeenCalledTimes(2);
+        expect(view.play).toHaveBeenCalledWith('menuCancel', expect.anything());
+    });
+
+    it('a dry card is blocked like any other while something else owns input', () => {
+        const view = render([{ name: 'Ember', currentPp: 0, maxPp: 25 }], { groundMenu: true });
+        const asked: unknown[] = [];
+        view.cmp.restore.subscribe(press => asked.push(press));
+        expect(view.cmp.cast(0)).toBe('blocked');
+        expect(asked).toEqual([]);
     });
 
     it('asks first when teammates stand in the blast, and casts only on yes', async () => {

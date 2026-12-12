@@ -321,7 +321,8 @@ describe('the Moves page: a dry move opens “Restore ‹move›’s PP”', () 
 describe('offerMoveRestore: the page opened from the HUD', () => {
     it('opens on the page itself, the cursor on the first single-move item', async () => {
         const view = render(threeDrinks);
-        view.menu.offerMoveRestore('Ember');
+        // True when the page opened: the HUD keeps focus mode on the card when not.
+        expect(view.menu.offerMoveRestore('Ember')).toBe(true);
         await view.settle();
         expect(view.state()).toBe('restore-pp');
         expect(view.title()).toBe('Restore Ember’s PP');
@@ -374,7 +375,7 @@ describe('offerMoveRestore: the page opened from the HUD', () => {
     it('with no PP item in the bag the menu stays shut, says so, and costs no turn', () => {
         const view = render(store => store.addToInventory('oran_berry', 1));
         const before = view.store.messages().length;
-        view.menu.offerMoveRestore('Ember');
+        expect(view.menu.offerMoveRestore('Ember')).toBe(false);
         view.fixture.detectChanges();
         expect(view.state()).toBe('closed');
         expect(view.announced()).toBe('No item in your bag restores PP.');
@@ -396,7 +397,7 @@ describe('offerMoveRestore: the page opened from the HUD', () => {
     it('opens only on the player’s turn, never over a dialog, and not for a move the leader lacks', () => {
         const offTurn = render(threeDrinks);
         offTurn.store.setPhase('enemy');
-        offTurn.menu.offerMoveRestore('Ember');
+        expect(offTurn.menu.offerMoveRestore('Ember')).toBe(false);
         expect(offTurn.state()).toBe('closed');
 
         const covered = render(threeDrinks, { dialogUp: true });

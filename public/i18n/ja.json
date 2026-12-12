@@ -18394,6 +18394,7 @@
                 "more": "ほかの わざ",
                 "more_aria": "ほかの わざ：わざホイールを ひらく",
                 "no_pp": "PPなし",
+                "restore_aria": "おすと PPを かいふく",
                 "power": "{{category}} ・ {{power}}",
                 "pp": "PP",
                 "pp_aria": "PP {{current}}／{{max}}",

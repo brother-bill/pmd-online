@@ -18746,6 +18746,7 @@
                 "empty": "Empty",
                 "empty_aria": "{{slot}}, empty move slot",
                 "no_pp": "No PP",
+                "restore_aria": "press to restore",
                 "sealed": "Sealed",
                 "linked": "Linked",
                 "allies": "Allies in range",
