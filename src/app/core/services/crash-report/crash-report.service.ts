@@ -19,7 +19,7 @@ import {
     type SaveClosedDetail,
     type SaveClosedVia,
 } from '../database/save-database-closed';
-import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
+import { SaveDatabaseDeletedService, isBareTransactionAbort, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_QUOTA_REPORT, isQuotaExceededError } from '../database/save-storage-unavailable';
 import {
@@ -41,6 +41,15 @@ export type { RecentClientError } from './recent-errors';
  * throw arrive; a `reportRejection` is the game's own call site.
  */
 const UNHANDLED_WHERE = 'unhandled';
+
+/**
+ * Whether the page is hidden: in the background, frozen (only a hidden page
+ * is frozen) or being torn down (unloading a document sets it hidden before
+ * `pagehide`, HTML's "unload a document" steps).
+ */
+function pageHidden(): boolean {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
 
 /** localStorage throws outright in some privacy modes. */
 function tallyStorage(): TallyStorage | null {
@@ -206,6 +215,16 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    `save-database-deleted.ts`): the raw IndexedDB errors that throws go to
  *    devtools only, since the open reports the deletion once, as a
  *    degradation. Deleted under an open save, it is the closed save above.
+ *  - A bare Dexie transaction abort ("AbortError: Transaction aborted",
+ *    no inner error: `isBareTransactionAbort`) while the save still reads
+ *    open: what the browser leaves when it takes the connection away, and
+ *    it aborts the transactions BEFORE the close event fires (page teardown
+ *    fires none at all). On a hidden page (background, freeze, unload) it is
+ *    a breadcrumb only. On a visible one it is held
+ *    `BALANCE.crashReportSaveAbortHoldMs`: a breadcrumb when the save closed
+ *    or started reopening meanwhile (the closed save's own report covers
+ *    it), or the page went hidden, and sent as the error it then is (a lost
+ *    write) when neither happened (`absorbBareAbort`).
  *  - A save write the browser refused because its storage is full
  *    (`QuotaExceededError`, PMD-ONLINE-9R) is a state of the device, not a
  *    fault: once a page, as a degradation (`SAVE_QUOTA_REPORT`). That write
@@ -297,6 +316,12 @@ export class CrashReportService extends SharedCrashReportService {
      * records nothing a second time.
      */
     private deduplicating = false;
+    /**
+     * Bare transaction aborts a hold has let go of, while they are re-sent
+     * through the path they first came by (`absorbBareAbort`): that pass
+     * skips every rule they already went through.
+     */
+    private readonly releasedAborts = new WeakSet<object>();
 
     constructor() {
         super();
@@ -484,6 +509,7 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
+        if (this.isReleasedAbort(error)) return false;
         if (where === UNHANDLED_WHERE && this.dropForeign(error)) return true;
         if (isCutsceneCancelled(error)) return true;
         if (isMediaStartRefusal(error)) {
@@ -503,7 +529,11 @@ export class CrashReportService extends SharedCrashReportService {
         // the latest error the player met.
         this.recent.record(error, where);
         if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
-        return this.absorbSaveFailure(error, where);
+        // A held abort let go is sent again by the path it came by, under
+        // the same dedupe: `captureUnhandled`'s `where` or the rejection's.
+        return this.absorbSaveFailure(error, where, () =>
+            where === UNHANDLED_WHERE ? this.captureUnhandled(error) : this.reportRejection(where)(error),
+        );
     }
 
     /**
@@ -516,16 +546,20 @@ export class CrashReportService extends SharedCrashReportService {
      */
     override captureException(error: unknown, context: CrashReportContext): void {
         if (!this.deduplicating) this.recent.record(error, context.tags['where'] ?? 'direct');
-        if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, context.tags['where'] ?? 'direct')) return;
+        const where = context.tags['where'] ?? 'direct';
+        if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, where, () => super.captureException(error, context))) {
+            return;
+        }
         super.captureException(error, context);
     }
 
     /**
      * The save's failures that are not errors of their own, wherever they
      * were caught: true when dealt with here (reported as the state they
-     * are, or to devtools only).
+     * are, or to devtools only, or held for a moment). `release` sends it as
+     * it would have been sent, for a hold that lets it go.
      */
-    private absorbSaveFailure(error: unknown, where: string): boolean {
+    private absorbSaveFailure(error: unknown, where: string, release: () => void): boolean {
         if (this.deletedSave.absorbs(error)) {
             // The browser deleted the save while it was opening
             // (PMD-ONLINE-14): the open reports that once, as a degradation.
@@ -545,6 +579,7 @@ export class CrashReportService extends SharedCrashReportService {
             console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
             return true;
         }
+        if (isBareTransactionAbort(error)) return this.absorbBareAbort(error, where, release);
         if (isQuotaExceededError(error)) {
             // The browser's storage is full (PMD-ONLINE-9R): a state of the
             // device, and this write is lost. Once a page, as a degradation.
@@ -558,6 +593,63 @@ export class CrashReportService extends SharedCrashReportService {
         // `getTownRecords`). Still `write`: a failed call, whichever it was.
         this.reportSaveClosed('write', { at: where });
         return true;
+    }
+
+    /**
+     * A bare Dexie transaction abort while the save reads open (Sentry:
+     * "AbortError: Transaction aborted", `where=unhandled`, 447 events).
+     * IndexedDB aborts a connection's transactions before its `close` event
+     * fires, and page teardown fires no close at all, so the state that
+     * would explain it has not arrived yet:
+     *
+     *  - on a hidden page (background, freeze, unload) it is a breadcrumb;
+     *  - on a visible one it is held `BALANCE.crashReportSaveAbortHoldMs`.
+     *    If the save closed or started reopening in that time (its close
+     *    count moved), the open failed on a deletion, or the page went
+     *    hidden, it is a breadcrumb; the closed save reports itself.
+     *    Otherwise it is sent, through `release`, as the error it is: a
+     *    write lost on a visible page with the save open.
+     */
+    private absorbBareAbort(error: unknown, where: string, release: () => void): boolean {
+        if (this.isReleasedAbort(error)) return false;
+        if (pageHidden()) {
+            this.noteBareAbort(where, 'page hidden', error);
+            return true;
+        }
+        if (typeof error !== 'object' || error === null) return false;
+        const closures = this.closedSave.closeCount();
+        setTimeout(() => {
+            if (this.closedSave.closeCount() !== closures || this.closedSave.isClosed()) {
+                this.noteBareAbort(where, 'save closed', error);
+            } else if (this.deletedSave.absorbs(error)) {
+                this.noteBareAbort(where, 'save deleted while opening', error);
+            } else if (pageHidden()) {
+                this.noteBareAbort(where, 'page hidden', error);
+            } else {
+                this.releasedAborts.add(error);
+                try {
+                    release();
+                } finally {
+                    this.releasedAborts.delete(error);
+                }
+            }
+        }, BALANCE.crashReportSaveAbortHoldMs);
+        return true;
+    }
+
+    private isReleasedAbort(error: unknown): boolean {
+        return typeof error === 'object' && error !== null && this.releasedAborts.has(error);
+    }
+
+    /** A bare transaction abort that is not sent: devtools, and a breadcrumb on the next real report. */
+    private noteBareAbort(where: string, why: string, error: unknown): void {
+        console.info(`[crash-report] (transaction aborted, not reported: ${why})`, { where }, error);
+        this.addBreadcrumb({
+            category: 'save',
+            message: 'transaction aborted',
+            timestamp: Date.now() / 1000,
+            data: { where, why },
+        });
     }
 
     /**
