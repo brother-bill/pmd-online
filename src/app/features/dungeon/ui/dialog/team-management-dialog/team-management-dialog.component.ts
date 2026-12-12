@@ -96,9 +96,6 @@ import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features'
 import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog.component';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { HeldItemService, type HeldItemOutcome } from '../../../services/held-item/held-item.service';
-import { GummiFeedService, describeGummiFeed } from '../../../services/gummi-feed/gummi-feed.service';
-import { GummiQtyComponent } from '../../gummi-qty/gummi-qty.component';
-import { planGummiFeed } from '../../../lib/gummi-feed';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../lib/mega-floor-hint';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
@@ -162,28 +159,19 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 const PARTY_SIZE_PARAMS = { count: MAX_PARTY_SLOT } as const;
 
 /**
- * Which of the body's four faces is showing. Info, Give and Feed are
+ * Which of the body's three faces is showing. Info and Give are
  * sub-panels that REPLACE the box: a page of prose cannot live in a 48px
  * cell, and a cell whose size depends on its state cannot be measured
  * (doc 29 §6.1).
  */
-type BoardPanel = 'list' | 'details' | 'give' | 'feed';
-
-/** A Gummi in the bag, as the Feed panel offers it to the panel's Pokémon. */
-interface FeedOption {
-    itemId: string;
-    name: string;
-    /** Loose copies in the bag (stuck ones cannot be eaten, doc 30 §1.4). */
-    qty: number;
-    /** IQ one of them gives this Pokémon. */
-    gain: number;
-}
+type BoardPanel = 'list' | 'details' | 'give';
 
 /**
- * The actions a cell's menu offers, in the order the menu lists them. Eight
- * on every row, and a ninth, `forme`, on a species with formes to pick.
+ * The actions a cell's menu offers, in the order the menu lists them. Seven
+ * on every row, and an eighth, `forme`, on a species with formes to pick.
+ * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed' | 'favorite' | 'look' | 'forme' | 'free';
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'favorite' | 'look' | 'forme' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -220,7 +208,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  *   A cell names itself in words (`cellAria`), so the pane and the card are
  *   second renderings of facts the focused cell already announced.
  * - **Pressing a cell opens the row menu** it always opened (Info / Lead /
- *   Join or Rest / Give or Take / Feed / Set free), anchored to the cell,
+ *   Join or Rest / Give or Take / Set free), anchored to the cell,
  *   and focus comes back to the cell when it closes. Info still opens the
  *   details sub-panel.
  *
@@ -321,7 +309,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         StatusSheetComponent,
         MoveReorderListComponent,
         TravellingPokemonPaneComponent,
-        GummiQtyComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -524,43 +511,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
                     }
                 </div>
-                <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
-                    {{ t('story.register.panel.back') }}
-                </button>
-            </div>
-            } @case ('feed') {
-            <!-- Which Gummi, and how many (owner, 2026-12-06): one press
-                 feeds the lot, and one line in the footer says what it did. -->
-            <div class="panel">
-                <h3 class="panel-title">{{ panelTitle() }}</h3>
-                @if (panelMember(); as pm) {
-                <p class="detail-line">{{ t('story.register.feed.iq', { iq: pm.iq ?? 0 }) }}</p>
-                }
-                <div class="give-picker" role="group" [attr.aria-label]="t('story.register.feed.pick_label')">
-                    @for (option of feedOptions(); track option.itemId) {
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="action gummi"
-                        [attr.aria-pressed]="feedPicked()?.itemId === option.itemId"
-                        (click)="pickGummi(option.itemId)">
-                        {{ t('story.register.feed.option', { item: option.name, qty: option.qty, gain: option.gain }) }}
-                    </button>
-                    } @empty {
-                    <span class="empty-hint">{{ t('story.register.notice.no-gummis') }}</span>
-                    }
-                </div>
-                @if (feedPicked(); as picked) {
-                @if (picked.qty > 1) {
-                <app-gummi-qty class="feed-qty" [max]="picked.qty" [(value)]="feedQty" />
-                }
-                <p class="detail-line feed-preview">{{ feedPreview() }}</p>
-                <button
-                    type="button"
-                    libGameBtn class="action feed-go"
-                    (click)="feedPanel()">
-                    {{ t('story.register.feed.go', { count: feedCount(), item: picked.name }) }}
-                </button>
-                }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
@@ -1538,7 +1488,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
-    private readonly gummis = inject(GummiFeedService);
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
@@ -1720,46 +1669,6 @@ export class TeamManagementDialogComponent {
         return rankBadgeView(tier);
     }
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
-    /** The bag's Gummis, loose copies only, for the Feed panel. */
-    private readonly bagGummis = signal<{ itemId: string; name: string; qty: number }[]>([]);
-    /** The Gummi the Feed panel has picked; null picks the best for this Pokémon. */
-    private readonly feedPick = signal<string | null>(null);
-    /** How many the Feed panel feeds (the stepper's). */
-    protected readonly feedQty = signal(1);
-
-    /** The bag's Gummis with what each gives the panel's Pokémon, best first. */
-    protected readonly feedOptions = computed<FeedOption[]>(() => {
-        const member = this.panelMember();
-        if (!member) return [];
-        return this.bagGummis()
-            .map(g => ({ ...g, gain: this.gummis.gainFor(member, g.itemId) }))
-            .filter(g => g.gain > 0)
-            .sort((a, b) => b.gain - a.gain || a.name.localeCompare(b.name));
-    });
-
-    /** The picked Gummi, or the best one while none is picked (or the pick ran out). */
-    protected readonly feedPicked = computed<FeedOption | null>(() => {
-        const options = this.feedOptions();
-        return options.find(o => o.itemId === this.feedPick()) ?? options[0] ?? null;
-    });
-
-    /** What a press feeds: the stepper's count, held to the copies left. */
-    protected readonly feedCount = computed(() =>
-        Math.max(1, Math.min(this.feedQty(), this.feedPicked()?.qty ?? 1)),
-    );
-
-    /** Where that many takes the IQ, before it is fed (it stops at the cap). */
-    protected readonly feedPreview = computed(() => {
-        const member = this.panelMember();
-        const picked = this.feedPicked();
-        if (!member || !picked) return '';
-        const plan = planGummiFeed(member.iq ?? 0, picked.gain, this.feedCount());
-        return this.t('story.register.feed.preview', {
-            iq: plan.iqBefore,
-            after: plan.iqAfter,
-            count: plan.eaten,
-        });
-    });
     /**
      * Marked to be set free, by id. The entry rides along so the confirm can
      * count the SEALED ones among a selection made across several pages —
@@ -1978,11 +1887,6 @@ export class TeamManagementDialogComponent {
                           : 'story.register.menu.give_hint',
                 ),
                 disabled: stuck,
-            },
-            {
-                id: 'feed' satisfies RowAction,
-                label: this.t('story.register.menu.feed'),
-                hint: this.t('story.register.menu.feed_hint'),
             },
             {
                 // The star (owner 2026-12-06): favorites sort first in the
@@ -2572,26 +2476,6 @@ export class TeamManagementDialogComponent {
         this.openPanel('give', member);
     }
 
-    /**
-     * The Feed panel: which Gummi and how many. With no Gummi in the bag
-     * the notice says so and the box stays, as it always did.
-     */
-    protected openFeed(member: PmdRosterEntry): void {
-        if (!this.bagGummis().some(g => this.gummis.gainFor(member, g.itemId) > 0)) {
-            this.notice.set(this.t('story.register.notice.no-gummis'));
-            return;
-        }
-        this.panelDetails.set(null);
-        this.feedPick.set(null);
-        this.feedQty.set(1);
-        this.openPanel('feed', member);
-    }
-
-    protected pickGummi(itemId: string): void {
-        this.feedPick.set(itemId);
-        this.feedQty.set(1);
-    }
-
     private openPanel(panel: BoardPanel, member: PmdRosterEntry): void {
         this.panelMemberId.set(member.id);
         this.panel.set(panel);
@@ -2694,11 +2578,7 @@ export class TeamManagementDialogComponent {
         const member = this.panelMember();
         const species = member ? this.nameOf(member) : '';
         return this.t(
-            this.panel() === 'give'
-                ? 'story.register.give.title'
-                : this.panel() === 'feed'
-                  ? 'story.register.feed.title'
-                  : 'story.register.details.title',
+            this.panel() === 'give' ? 'story.register.give.title' : 'story.register.details.title',
             { species },
         );
     }
@@ -2993,9 +2873,6 @@ export class TeamManagementDialogComponent {
                 if (member.heldItem) void this.take(member);
                 else this.openGive(member);
                 break;
-            case 'feed':
-                this.openFeed(member);
-                break;
             case 'favorite':
                 void this.toggleFavorite(member);
                 break;
@@ -3135,22 +3012,6 @@ export class TeamManagementDialogComponent {
         await this.refresh();
     }
 
-    /**
-     * Feed the Feed panel's Gummi, as many as its stepper says, in one go:
-     * one write and one line (IQ gained, any IQ skill learned), never one
-     * per Gummi (`GummiFeedService`, the town Bag's feed too). The panel
-     * stays up, re-read, so another Gummi can follow.
-     */
-    protected async feedPanel(): Promise<void> {
-        const member = this.panelMember();
-        const picked = this.feedPicked();
-        if (!member || !picked) return;
-        const outcome = await this.gummis.feed(member.id, picked.itemId, 'bag', this.feedCount());
-        this.notice.set(describeGummiFeed(outcome, picked.name, (key, params) => this.t(key, params)));
-        await this.refresh();
-        if (this.feedQty() > (this.feedPicked()?.qty ?? 1)) this.feedQty.set(Math.max(1, this.feedPicked()?.qty ?? 1));
-    }
-
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
         const outcome = await this.heldItems.take(member.id);
@@ -3240,11 +3101,6 @@ export class TeamManagementDialogComponent {
             bag
                 .filter(e => e.qty > 0 && getItemDef(e.itemId)?.category === 'held')
                 .map(e => ({ itemId: e.itemId, name: this.itemName(e.itemId), qty: e.qty })),
-        );
-        this.bagGummis.set(
-            bag
-                .map(e => ({ itemId: e.itemId, name: this.itemName(e.itemId), qty: e.qty - (e.stickyQty ?? 0) }))
-                .filter(e => e.qty > 0 && getItemDef(e.itemId)?.effect.kind === 'iq-gain'),
         );
     }
 }

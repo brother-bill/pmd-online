@@ -4784,8 +4784,6 @@
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
-                "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
                 "free_refused_leader": "Make another Pokémon leader first",
@@ -4947,7 +4945,6 @@
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
                 "holding": "{{name}} is now holding the {{item}}.",
-                "no-gummis": "No Gummis in the bag to feed.",
                 "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
@@ -4973,14 +4970,6 @@
                 "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
                 "yes": "Set free",
                 "no": "Keep"
-            },
-            "feed": {
-                "title": "Feed {{species}} a Gummi",
-                "iq": "IQ now: {{iq}}",
-                "pick_label": "Which Gummi",
-                "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
-                "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
-                "go": "Feed {{count}}"
             },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "town_look": {
@@ -9654,7 +9643,7 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             }
         },
         "wiki": {
@@ -10896,11 +10885,12 @@
                 },
                 "items": "Items Spinda can blend",
                 "hint": {
-                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "items": "Spinda blends Gummis, vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
                     "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
-                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it.",
+                    "iq": "It raises IQ for good, just as it would in a dungeon. Each Pokémon’s tile says how much one gives it."
                 },
-                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "empty": "Nothing to blend. Gummis, vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -10910,7 +10900,9 @@
                 },
                 "effect": {
                     "stat": "raises {{stat}} by {{amount}}",
-                    "level": "raises the level by {{delta}}"
+                    "level": "raises the level by {{delta}}",
+                    "iq": "raises IQ (most for a Pokémon of its type)",
+                    "iqFlat": "raises IQ by {{amount}}"
                 },
                 "left": "{{count}} left {{source}}",
                 "noRoster": "No Pokémon on your team yet.",
@@ -10921,7 +10913,8 @@
                     "stat": "{{stat}} +{{boost}} so far",
                     "level": "Lv. {{level}} → {{after}}",
                     "levelMax": "already at Lv. {{max}}",
-                    "unusable": "can't drink this"
+                    "unusable": "can't drink this",
+                    "iq": "IQ {{iq}} → {{after}} (+{{gain}} each)"
                 },
                 "other": "Other items",
                 "done": {
@@ -10931,7 +10924,8 @@
                     "level": "Its level rose from {{before}} to {{after}}!",
                     "learned": "{{name}} learned {{move}}!",
                     "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
-                    "kept": "{{name}} didn't learn {{move}}."
+                    "kept": "{{name}} didn't learn {{move}}.",
+                    "iq": "IQ +{{gain}} (now {{iq}})!"
                 },
                 "lastOne": "That was the last {{item}} {{source}}.",
                 "refused": {
@@ -10939,12 +10933,16 @@
                     "noMember": "That Pokémon isn't on your team anymore.",
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
-                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again.",
+                    "noIq": "The {{item}} does nothing for {{name}}. Nothing was used."
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Lv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}"
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ IQ",
+                    "iqFlat": "▲ IQ +{{amount}}",
+                    "iq": "IQ {{iq}} ▲{{gain}}"
                 },
                 "pane": {
                     "itemLabel": "What the {{item}} juice does",
@@ -10962,7 +10960,8 @@
                     "role": {
                         "leader": "Your team's leader",
                         "party": "In your party"
-                    }
+                    },
+                    "refusedIq": "The {{item}} does nothing for {{name}}."
                 }
             }
         },

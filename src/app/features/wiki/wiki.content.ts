@@ -38,6 +38,8 @@ import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-e
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
+import { MAX_LEVEL } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -2454,6 +2456,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
+                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
@@ -2946,6 +2949,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/restaurant/lib/kitchen/kitchen-machine.ts',
             'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
             'src/app/features/restaurant/scenes/restaurant.scene.ts',
+            'src/app/features/restaurant/ui/dialog/juice-bar/juice-bar.model.ts',
+            'src/app/features/dungeon/lib/gummi-feed.ts',
         ],
         topics: [
             { title: 'Starting a shift', paragraphs: [
@@ -2980,6 +2985,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',
             ], table: CAFE_ASSIST_TABLE },
+            { title: 'The juice bar', paragraphs: [
+                'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+            ] },
         ],
     },
     {
