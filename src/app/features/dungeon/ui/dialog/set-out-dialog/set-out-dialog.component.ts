@@ -836,7 +836,8 @@ const PAD_ENTER = 'pmdSetOutEnter';
                 align-items: center;
                 gap: var(--ui-space-2);
                 min-height: max(var(--ui-target-min), calc(26px * var(--ui-chrome, 1)));
-                padding: calc(4px * var(--ui-chrome, 1)) var(--ui-space-3);
+                /* 5px: the focus ring is painted 5px in from the border edge, so less puts it on the name. */
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
                 font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.2;
                 white-space: nowrap;
