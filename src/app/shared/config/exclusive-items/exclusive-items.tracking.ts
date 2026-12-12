@@ -2,7 +2,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
 
 /**
  * Adherence tracking for Explorers of Sky's exclusive items (owner,
- * 2026-12-12: "adhere faithfully … and TRACK adherence"; doc 88 §8).
+ * 2026-12-12: "adhere faithfully … and TRACK adherence"; doc 88 §7).
  *
  * An item's status is computed, never written down:
  *   - built: an `ITEM_REGISTRY` row carries `exclusive` with this item's
@@ -17,12 +17,13 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  */
 
 /**
- * How many source items are not built yet. A counted allowlist like
+ * How many source items are not built yet: EoS's 906 and the Fairy
+ * family's four (doc 88 §2.5). A counted allowlist like
  * `eslint-rules/lib-allowlist.mjs`: it only goes DOWN. The spec fails when
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 906;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 910;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when

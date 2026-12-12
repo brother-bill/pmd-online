@@ -1,11 +1,11 @@
 import { ITEM_REGISTRY } from '../item-registry';
-import { EOS_EXCLUSIVE_ITEMS } from './eos-exclusive-items.generated';
+import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import { EXCLUSIVE_EFFECT_KINDS_WIRED, EXCLUSIVE_ITEMS_VERIFIED } from './exclusive-items.tracking';
 
 export type ExclusiveItemStatus = 'not-started' | 'built' | 'verified';
 
 export interface ExclusiveItemStatusEntry {
-    /** The source item's name (`EOS_EXCLUSIVE_ITEMS`). */
+    /** The source item's name (`EXCLUSIVE_ITEMS_TABLE`: EoS's, then this game's additions). */
     name: string;
     status: ExclusiveItemStatus;
     /** The registry row implementing it, when there is one. */
@@ -22,7 +22,7 @@ export function exclusiveItemStatuses(): ExclusiveItemStatusEntry[] {
     const rows = new Map(
         Object.values(ITEM_REGISTRY).filter(def => def.exclusive).map(def => [def.exclusive!.eosName, def] as const),
     );
-    return EOS_EXCLUSIVE_ITEMS.map(source => {
+    return EXCLUSIVE_ITEMS_TABLE.map(source => {
         const def = rows.get(source.name);
         if (!def) return { name: source.name, status: 'not-started' };
         const facts = def.exclusive!;

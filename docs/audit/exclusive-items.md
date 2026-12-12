@@ -6,18 +6,20 @@
 Every Explorers of Sky exclusive item, what it does from the bag, where EoS gives it, and whether this game has built it
 (owner, 2026-12-12: "adhere faithfully to Explorers of Sky's exclusive items, and TRACK adherence"). The plan is
 [doc 88](../design/88-exclusive-items.md). The source table is `EOS_EXCLUSIVE_ITEMS`, generated from the Mystery
-Dungeon Wiki's per-item pages (`pnpm run generate:exclusive-items`, doc 88 §2.1); the effect wording below is this
-audit's own.
+Dungeon Wiki's per-item pages (`pnpm run generate:exclusive-items`, doc 88 §2.1), plus the Fairy family the owner
+added where EoS has no Fairy type (`EXCLUSIVE_ITEM_ADDITIONS`, doc 88 §2.5, marked "addition" below). The effect
+wording below is this audit's own.
 
 ## Summary
 
-- **906** exclusive items in **509** families.
-- Type items: **68** (17 types, Silk, Dust, Gem and Globe each).
+- **910** exclusive items in **510** families.
+- Type items: **72** (18 types, Silk, Dust, Gem and Globe each: EoS's 17 and the added Fairy family).
+- Additions (not in EoS): **4**.
 - Species items: **790**, of which 340 are single 3★ items any five exclusive items buy.
 - Legendary items: **33**, one each, at a fixed floor behind a Key.
 - Egg items: **15**, for the one Pokémon that hatched with it.
-- By rarity: 1★ 254, 2★ 127, 3★ 525.
-- Status: **906** not started, **0** built, **0** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 906).
+- By rarity: 1★ 256, 2★ 128, 3★ 526.
+- Status: **910** not started, **0** built, **0** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 910).
 
 ## How to read the status
 
@@ -27,7 +29,9 @@ audit's own.
 
 ## Gaps in the source
 
-Facts the source does not settle. Each is an owner question in doc 88 §10 until it is answered.
+Facts the source does not settle, and how doc 88 settles them. Stars follow the swap rule (doc 88 §2.3), and
+Serebii's Croagunk Swap Shop table (read 2026-12-12) gives the swap rule's stars for every row it lists below.
+What stays open is in doc 88 §11.
 
 - **Kindle Scarf** (Charmeleon): the source gives no ROM item id.
 - **Guard Sand** (Bonsly): the source page says no rarity; its source makes it 3★.
@@ -43,17 +47,17 @@ Facts the source does not settle. Each is an owner question in doc 88 §10 until
 
 | Kind | Items | Engine today | Where | Wired from the bag |
 |---|---|---|---|---|
-| `statBoost` | 358 | exists | `addCombatBonus` (held bands, vitamins) | no |
+| `statBoost` | 360 | exists | `addCombatBonus` (held bands, vitamins) | no |
 | `typeAbsorb` | 176 | exists | ability kind `typeAbsorb` (Volt Absorb) | no |
 | `counterStatus` | 58 | adapt | ability kinds `contactStatus` / `contactStatusAny` / `immobiliseAttacker`; Seal, Constriction and a male-only Cute Charm are new statuses or gates | no |
 | `maxHpBoost` | 30 | exists | `applyPermanentBoosts` maxHp path | no |
 | `weatherSpeed` | 26 | adapt | travel level (`CombatResolver.stepTravelSpeed`), gated on the floor weather | no |
 | `statusImmunity` | 19 | exists | ability kind `statusImmunity`, held `immuneStatuses`; `disable` and Seal need their statuses listed | no |
+| `typeGuard` | 18 | adapt | ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`) | no |
 | `weatherEvasion` | 18 | exists | ability kind `weatherEvasion` (Sand Veil); `clear` needs the null-weather case | no |
-| `typeGuard` | 17 | adapt | ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`) | no |
 | `explosionGuard` | 13 | new | explosion resolution (ability kind `suppressExplosions` stops them outright) | no |
 | `pierceScreens` | 13 | new | damage path: skip `reflect` / `lightScreen` on the target (Infiltrator is not built) | no |
-| `weatherStatusGuard` | 12 | adapt | ability kind `statusImmunity`, gated on the floor weather | no |
+| `weatherStatusGuard` | 13 | adapt | ability kind `statusImmunity`, gated on the floor weather | no |
 | `critImmunity` | 11 | exists | ability kind `critImmunity` (Battle Armor) | no |
 | `ppBoost` | 11 | new | move PP maximum at floor entry | no |
 | `physicalCounter` | 10 | adapt | the `counter` status (Counter) as a permanent share | no |
@@ -96,7 +100,66 @@ Facts the source does not settle. Each is an owner question in doc 88 §10 until
 | `waterCure` | 1 | new | status cure on a water tile | no |
 | `weatherStatusImmunity` | 1 | adapt | ability kind `statusImmunity`, gated on Clear | no |
 
-Items by what their effect needs: **627** exist, **193** adapt, **86** new.
+Items by what their effect needs: **629** exist, **195** adapt, **86** new.
+
+## Locked-chamber placements
+
+Where each chamber item sits in this game (owner 2026-12-12, doc 88 §5.1): our deepest dungeon whose theme matches
+the item's type, at the EoS floor number.
+
+| Item | Type | EoS location | Theme | Here |
+|---|---|---|---|---|
+| Freeze Veil | Ice | Zero Isle North B19F | ice | Ice Maze B19F |
+| Thunder Veil | Electric | Zero Isle North B19F | electric | Sealed Ruin B19F |
+| Fire Veil | Fire | Zero Isle North B19F | fire | Golden Chamber B19F |
+| Havoc Robe | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F |
+| Life Ring | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F |
+| Bolt Fang | Electric | Zero Isle South B25F | electric | Sealed Ruin B25F |
+| Flare Fang | Fire | Zero Isle South B25F | fire | Golden Chamber B25F |
+| Aqua Mantle | Water | Zero Isle South B25F | water | Water Maze B25F |
+| Silver Veil | Psychic | Miracle Sea (Deep Miracle Sea 3) | space | Future Temporal Tower B3F |
+| Rainbow Veil | Fire | Zero Isle South B25F | fire | Golden Chamber B25F |
+| Chrono Veil | Psychic | Zero Isle South B15F | space | Future Temporal Tower B15F |
+| Rock Sash | Rock | Concealed Ruins B29F | rock | Rock Path B29F |
+| Ice Sash | Ice | Concealed Ruins B29F | ice | Ice Maze B29F |
+| Steel Sash | Steel | Concealed Ruins B29F | steel | Future Temporal Tower B29F |
+| Heart Brooch | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F |
+| Eon Veil | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F |
+| Seabed Veil | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F |
+| Terra Ring | Ground | Zero Isle West B25F | desert | Desert Region B25F |
+| SkyHigh Veil | Dragon | Spacial Rift (Deep Spacial Rift 9) | sky | Hidden Highland B9F |
+| Wish Mantle | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F |
+| Revive Robe | Psychic | Zero Isle North B22F | space | Future Temporal Tower B22F |
+| Shadow Veil | Ghost | Zero Isle North B22F | spooky | Silent Chasm B22F |
+| Plasma Veil | Electric | Spacial Rift (Deep Spacial Rift 9) | electric | Sealed Ruin B9F |
+| Edify Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
+| Charity Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
+| Hope Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
+| Time Shield | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F |
+| Air Blade | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F |
+| Searing Ring | Fire | Zero Isle West B25F | fire | Golden Chamber B25F |
+| Ancient Ring | Normal | Concealed Ruins B29F | meadow | Side Path B29F |
+| Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F |
+| Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F |
+| Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F |
+| White Silk | Normal | Zero Isle East B40F | meadow | Side Path B40F |
+| Red Silk | Fire | Midnight Forest B15F | fire | Golden Chamber B15F |
+| Blue Silk | Water | Lake Afar B15F | water | Water Maze B15F |
+| Grass Silk | Grass | Mt. Mistral B15F | grass | Uproar Forest B15F |
+| Yellow Silk | Electric | Shimmer Hill B15F | electric | Sealed Ruin B15F |
+| Clear Silk | Ice | Zero Isle North B16F | ice | Ice Maze B16F |
+| Orange Silk | Fighting | Zero Isle North B26F | mountain | Northern Range Peak B26F |
+| Pink Silk | Poison | Zero Isle West B9F | poison | Silent Chasm B9F |
+| Brown Silk | Ground | Zero Isle North B10F | desert | Desert Region B10F |
+| Sky Silk | Flying | Zero Isle North B13F | sky | Hidden Highland B13F |
+| Gold Silk | Psychic | Zero Isle West B13F | space | Future Temporal Tower B13F |
+| Green Silk | Bug | Zero Isle North B30F | forest | Uproar Forest B30F |
+| Gray Silk | Rock | Zero Isle West B21F | rock | Rock Path B21F |
+| Purple Silk | Ghost | Zero Isle West B29F | spooky | Silent Chasm B29F |
+| Royal Silk | Dragon | Zero Isle East B20F | sky | Hidden Highland B20F |
+| Black Silk | Dark | Zero Isle West B33F | spooky | Silent Chasm B33F |
+| Iron Silk | Steel | Zero Isle North B35F | steel | Future Temporal Tower B35F |
+| Pixie Silk | Fairy | none (addition; B15F, as the Silks outside Zero Isle) | meadow | Side Path B15F |
 
 ## Type items
 
@@ -170,6 +233,10 @@ Items by what their effect needs: **627** exist, **193** adapt, **86** new.
 | type:Steel | Steel Dust | 571 | 1 | every Steel type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
 | type:Steel | Metal Gem | 572 | 2 | every Steel type | no negative status in Sandstorm | swap: Iron Silk + Steel Dust | not-started |
 | type:Steel | Steel Globe | 573 | 3 | every Steel type | Ground moves do no damage | swap: Iron Silk + Steel Dust + Metal Gem | not-started |
+| type:Fairy | Pixie Silk (addition) | — | 1 | every Fairy type | Sp. Atk +10, Sp. Def +7 | Side Path B15F, locked chamber (Key) | not-started |
+| type:Fairy | Fairy Dust (addition) | — | 1 | every Fairy type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Fairy | Fairy Gem (addition) | — | 2 | every Fairy type | no negative status in Fog | swap: Pixie Silk + Fairy Dust | not-started |
+| type:Fairy | Pixie Globe (addition) | — | 3 | every Fairy type | Poison moves do no damage | swap: Pixie Silk + Fairy Dust + Fairy Gem | not-started |
 
 ## Legendary items
 

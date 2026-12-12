@@ -1,4 +1,4 @@
-import type { EosType, ExclusiveEffect } from './exclusive-effects';
+import type { ExclusiveEffect, ExclusiveType } from './exclusive-effects';
 
 /**
  * One Explorers of Sky exclusive item, as the source table records it (doc 88
@@ -30,10 +30,17 @@ export interface EosExclusiveItem {
      * spelling (formes in parentheses). An egg item helps only the hatched
      * Pokémon itself (doc 88 §2.4), and lists that species.
      */
-    appliesTo: { type: EosType } | { species: readonly string[] };
+    appliesTo: { type: ExclusiveType } | { species: readonly string[] };
     effect: ExclusiveEffect;
     /** Every way EoS gives it, in the source's order. */
     sources: readonly ExclusiveSource[];
+    /**
+     * Present only on a row this game adds where EoS has nothing to copy
+     * (owner 2026-12-12: "use mainline Pokémon when EoS lacks them"), and
+     * says what it stands on. The generated table never carries one; the
+     * additions are `EXCLUSIVE_ITEM_ADDITIONS` (doc 88 §2.5).
+     */
+    addition?: string;
 }
 
 /**

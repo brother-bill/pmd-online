@@ -8,15 +8,18 @@
  *   pnpm run audit:exclusive-items -- --check   fail when the report is stale
  *
  * Everything is read off code, never restated: the source table
- * (`EOS_EXCLUSIVE_ITEMS`), the engine map (`EXCLUSIVE_EFFECT_ENGINE`) and
- * the computed statuses (`exclusiveItemStatuses`). The effect lines are this
+ * (`EXCLUSIVE_ITEMS_TABLE`: EoS's items and the Fairy family), the engine map (`EXCLUSIVE_EFFECT_ENGINE`) and
+ * the computed statuses (`exclusiveItemStatuses`) and the chamber
+ * placements (`chamberPlacements`). The effect lines are this
  * script's own words for each kind.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EOS_EXCLUSIVE_ITEMS } from '../src/app/shared/config/exclusive-items/eos-exclusive-items.generated';
+import { chamberPlacements } from '../src/app/shared/config/exclusive-items/exclusive-chamber-placements';
+import { EXCLUSIVE_ITEMS_TABLE } from '../src/app/shared/config/exclusive-items/exclusive-item-additions';
+import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry';
 import { EXCLUSIVE_EFFECT_ENGINE } from '../src/app/shared/config/exclusive-items/exclusive-effects';
 import type { ExclusiveEffect, ExclusiveEffectKind } from '../src/app/shared/config/exclusive-items/exclusive-effects';
 import type { EosExclusiveItem, ExclusiveSource } from '../src/app/shared/config/exclusive-items/exclusive-item-source';
@@ -128,7 +131,7 @@ const cell = (text: string): string => text.replace(/\|/g, '\\|');
 
 export function report(): string {
     const statuses = new Map(exclusiveItemStatuses().map(entry => [entry.name, entry]));
-    const rows = EOS_EXCLUSIVE_ITEMS;
+    const rows = EXCLUSIVE_ITEMS_TABLE;
     const count = (pred: (row: EosExclusiveItem) => boolean): number => rows.filter(pred).length;
     const statusCount = (status: string): number => [...statuses.values()].filter(entry => entry.status === status).length;
     const out: string[] = [];
@@ -139,13 +142,15 @@ export function report(): string {
         'Every Explorers of Sky exclusive item, what it does from the bag, where EoS gives it, and whether this game has built it',
         '(owner, 2026-12-12: "adhere faithfully to Explorers of Sky\'s exclusive items, and TRACK adherence"). The plan is',
         '[doc 88](../design/88-exclusive-items.md). The source table is `EOS_EXCLUSIVE_ITEMS`, generated from the Mystery',
-        'Dungeon Wiki\'s per-item pages (`pnpm run generate:exclusive-items`, doc 88 §2.1); the effect wording below is this',
-        'audit\'s own.',
+        'Dungeon Wiki\'s per-item pages (`pnpm run generate:exclusive-items`, doc 88 §2.1), plus the Fairy family the owner',
+        'added where EoS has no Fairy type (`EXCLUSIVE_ITEM_ADDITIONS`, doc 88 §2.5, marked "addition" below). The effect',
+        'wording below is this audit\'s own.',
         '',
         '## Summary',
         '',
         `- **${rows.length}** exclusive items in **${new Set(rows.map(row => row.family)).size}** families.`,
-        `- Type items: **${count(row => row.group === 'type')}** (17 types, Silk, Dust, Gem and Globe each).`,
+        `- Type items: **${count(row => row.group === 'type')}** (18 types, Silk, Dust, Gem and Globe each: EoS's 17 and the added Fairy family).`,
+        `- Additions (not in EoS): **${count(row => row.addition !== undefined)}**.`,
         `- Species items: **${count(row => row.group === 'species')}**, of which ${count(row => row.group === 'species' && row.sources.some(source => source.kind === 'swap-any'))} are single 3★ items any five exclusive items buy.`,
         `- Legendary items: **${count(row => row.group === 'legend')}**, one each, at a fixed floor behind a Key.`,
         `- Egg items: **${count(row => row.group === 'egg')}**, for the one Pokémon that hatched with it.`,
@@ -160,8 +165,15 @@ export function report(): string {
         '',
     );
 
-    out.push('## Gaps in the source', '', 'Facts the source does not settle. Each is an owner question in doc 88 §10 until it is answered.', '');
-    for (const row of rows.filter(r => r.romId === null)) out.push(`- **${row.name}** (${row.family}): the source gives no ROM item id.`);
+    out.push(
+        '## Gaps in the source',
+        '',
+        'Facts the source does not settle, and how doc 88 settles them. Stars follow the swap rule (doc 88 §2.3), and',
+        'Serebii\'s Croagunk Swap Shop table (read 2026-12-12) gives the swap rule\'s stars for every row it lists below.',
+        'What stays open is in doc 88 §11.',
+        '',
+    );
+    for (const row of rows.filter(r => r.romId === null && r.addition === undefined)) out.push(`- **${row.name}** (${row.family}): the source gives no ROM item id.`);
     for (const row of rows.filter(r => r.sourceRarity !== undefined)) {
         out.push(`- **${row.name}** (${row.family}): the source page says ${row.sourceRarity === 0 ? 'no rarity' : `${row.sourceRarity}★`}; its source makes it ${row.stars}★.`);
     }
@@ -178,6 +190,25 @@ export function report(): string {
     const support = (level: string): number => rows.filter(row => row.effect.kind !== 'unclassified' && EXCLUSIVE_EFFECT_ENGINE[row.effect.kind].support === level).length;
     out.push('', `Items by what their effect needs: **${support('exists')}** exist, **${support('adapt')}** adapt, **${support('new')}** new.`, '');
 
+    out.push(
+        '## Locked-chamber placements',
+        '',
+        'Where each chamber item sits in this game (owner 2026-12-12, doc 88 §5.1): our deepest dungeon whose theme matches',
+        'the item\'s type, at the EoS floor number.',
+        '',
+        '| Item | Type | EoS location | Theme | Here |',
+        '|---|---|---|---|---|',
+    );
+    const dungeonName = new Map(DUNGEON_REGISTRY.map(def => [def.id, def.displayName]));
+    for (const entry of chamberPlacements()) {
+        const added = rows.find(row => row.name === entry.item)?.addition !== undefined;
+        const eos = added
+            ? `none (addition; B${entry.eosFloor}F, as the Silks outside Zero Isle)`
+            : /^\d+$/.test(entry.eosFloor) ? `${entry.eosDungeon} B${entry.eosFloor}F` : `${entry.eosDungeon} (${entry.eosFloor})`;
+        out.push(`| ${cell(entry.item)} | ${entry.type} | ${cell(eos)} | ${entry.theme} | ${cell(dungeonName.get(entry.dungeonId) ?? entry.dungeonId)} B${entry.floor}F |`);
+    }
+    out.push('');
+
     const groups: [EosExclusiveItem['group'], string][] = [
         ['type', 'Type items'], ['legend', 'Legendary items'], ['species', 'Species items'], ['egg', 'Egg items'],
     ];
@@ -186,7 +217,7 @@ export function report(): string {
         out.push('| Family | Item | ROM id | ★ | Helps | Effect | Source | Status |', '|---|---|---|---|---|---|---|---|');
         for (const row of rows.filter(r => r.group === group)) {
             out.push(
-                `| ${cell(row.family)} | ${cell(row.name)} | ${row.romId ?? '?'} | ${row.stars} | ${cell(helps(row))} | ${cell(describeEffect(row.effect))} | ${cell(row.sources.map(describeSource).join('; '))} | ${statuses.get(row.name)?.status ?? 'not-started'} |`,
+                `| ${cell(row.family)} | ${cell(row.name)}${row.addition ? ' (addition)' : ''} | ${row.romId ?? (row.addition ? '—' : '?')} | ${row.stars} | ${cell(helps(row))} | ${cell(describeEffect(row.effect))} | ${cell(row.sources.map(describeSource).join('; '))} | ${statuses.get(row.name)?.status ?? 'not-started'} |`,
             );
         }
         out.push('');

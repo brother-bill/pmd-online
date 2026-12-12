@@ -618,6 +618,10 @@
             "count": 42,
             "reason": "internal 42: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
         },
+        "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
+            "count": 14,
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+        },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"

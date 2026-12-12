@@ -28,6 +28,14 @@ export type EosType =
     | 'Normal' | 'Fire' | 'Water' | 'Grass' | 'Electric' | 'Ice' | 'Fighting' | 'Poison' | 'Ground'
     | 'Flying' | 'Psychic' | 'Bug' | 'Rock' | 'Ghost' | 'Dragon' | 'Dark' | 'Steel';
 
+/**
+ * A type an exclusive item can belong to: EoS's 17 and Fairy. Fairy is the
+ * one type this game has and EoS lacks, and the owner's rule is to follow
+ * mainline Pokémon there (2026-12-12, doc 88 §2.5), so it has a family of
+ * its own (`exclusive-item-additions.ts`).
+ */
+export type ExclusiveType = EosType | 'Fairy';
+
 /** A stat an exclusive item raises by a flat amount. */
 export type ExclusiveStat = 'atk' | 'spAtk' | 'def' | 'spDef';
 

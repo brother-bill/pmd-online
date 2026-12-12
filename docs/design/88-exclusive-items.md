@@ -10,17 +10,24 @@ the same day by fleet job 9129. It was renumbered 88 because two other
 documents took 87 (move ranks #2651, seeded runs #2653). The fidelity rule in
 §1 is the owner's, from the Bulbapedia page they pasted. The source table, the
 engine map and the tracking are this job's, and they are built. No item is in
-the game yet: content waits for the owner's approval (§10)._
+the game yet: content lands through the tickets in §8.
+**The owner answered §10 on 2026-12-12 with changes** (fleet job 9193): Q1
+and Q5 as recommended; eggs get a hatching plan and a ticket instead of being left
+unbuilt (EX-8, §11); a Fairy family after mainline (§2.5); and the swap rule
+written out in plain words (§2.3). This revision carries those answers._
 
 ## §0 In one screen
 
 - **The rule** (§1, owner): build Explorers of Sky's exclusive items as EoS
-  has them, and nothing else. Every item, its effect, who it helps and where
-  it comes from follow EoS.
+  has them. Every item, its effect, who it helps and where it comes from
+  follow EoS. Where EoS lacks something this game has, follow mainline
+  Pokémon (owner, 2026-12-12): that adds one Fairy family (§2.5).
 - **The source table is built** (§2): `EOS_EXCLUSIVE_ITEMS`, 906 items in 509
   families, generated from the Mystery Dungeon Wiki's per-item pages (ROM item
-  id, rarity, compatible Pokémon, location, swap inputs and effect).
-  - 68 type items: 17 types × Silk, Dust, Gem and Globe.
+  id, rarity, compatible Pokémon, location, swap inputs and effect), plus the
+  four Fairy items (`EXCLUSIVE_ITEM_ADDITIONS`): 910 to build.
+  - 72 type items: 18 types × Silk, Dust, Gem and Globe (EoS's 17 and
+    Fairy).
   - 790 species items: 108 full lines of 1★, 1★, 2★ and 3★; 340 single 3★
     items that any five exclusive items buy; and the Eevee and Tyrogue
     branches.
@@ -30,25 +37,33 @@ the game yet: content waits for the owner's approval (§10)._
 - **The engine map is built** (§4): 52 effect kinds, each marked as existing
   (most are ability effects the engine already runs, such as `typeAbsorb`,
   `contactStatus` and `critImmunity`), adaptable, or new.
-  - By item: 627 effects exist, 193 adapt and 86 are new.
+  - By item: 629 effects exist, 195 adapt and 86 are new.
 - **The tracking is built** (§7):
   - a generated table of every item with its status
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT = 906`) that fails when an
-    item loses its implementation, and that only goes down.
-- **§11 Q1–Q5 re-answered by the rule** (§9):
-  - Q1 (the set): all 906 items, in waves.
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT = 910`) that fails when an
+    item loses its implementation, and that only goes down;
+  - every locked-chamber item's place in this game, computed and checked
+    (§5.1).
+- **The first plan's Q1–Q5, re-answered by the rule** (§9):
+  - Q1 (the set): all 910 items, in waves.
   - Q2 (co-op): the bag helps the whole team, as EoS's helps escort clients.
   - Q3 (faint): lost like any item.
   - Q4 (swaps): Croagunk's Swap Shop with EoS's recipes, at no extra cost.
   - Q5 (trading): kept off the market.
   - What changed from the first plan is in §9.
-- **Owner questions left** (§10): what EoS has that this game lacks or the
-  source cannot settle. That covers where the chamber items go when the
-  dungeon is not ours, eggs, Fairy, one missing ROM id, nine rarity
-  disagreements, and the Phione and Manaphy items.
+- **Owner questions answered** (§10, 2026-12-12):
+  - chamber items go to our deepest dungeon of the item's theme, at the EoS
+    floor number (§5.1);
+  - eggs get a hatching plan and a ticket, EX-8 (§11);
+  - a Fairy family, after mainline (§2.5);
+  - stars follow the swap rule, which Serebii's Swap Shop table confirms for
+    all nine disputed items (§2.3);
+  - the Phione and Manaphy items stay any-five swaps.
+- **Open items** (§11): eggs (EX-8), and the source facts still in
+  question.
 
 ---
 
@@ -88,10 +103,16 @@ From the Bulbapedia "Exclusive item" page the owner pasted, restated:
 5. **Croagunk's Swap Shop does the trades.**
 6. **Phione and Manaphy have event items.**
 
+7. **Where EoS lacks something this game has, follow mainline Pokémon**
+   (owner, 2026-12-12, answering §10 Q3). EoS has 17 types. This game has
+   mainline's 18, so Fairy gets a family (§2.5).
+
 **Fidelity means:** an item is implemented with exactly the source table's
 stars, compatibility and effect, from EoS's sources, and the spec holds that
 (§7). Where this game lacks the thing EoS uses (a dungeon, eggs, foe drops),
-the gap is an owner question (§10), never a substitute this job picked.
+the gap is an owner question (§10), never a substitute this job picked. The
+owner's answers are the rules for those gaps now: §5.1 for dungeons, §11 for
+eggs, §2.5 for Fairy.
 
 ## §2 The source table
 
@@ -128,12 +149,13 @@ the gap is an owner question (§10), never a substitute this job picked.
 
 | Group | Items | Shape |
 |---|---|---|
-| Type | 68 | 17 families (EoS has no Fairy): Silk 1★ (locked chamber), Dust 1★ (5★+ job), Gem 2★ (Silk + Dust), Globe 3★ (all three) |
+| Type | 72 | 18 families, EoS's 17 and Fairy (§2.5): Silk 1★ (locked chamber), Dust 1★ (5★+ job), Gem 2★ (Silk + Dust), Globe 3★ (all three) |
 | Species | 790 | 108 lines of 1★, 1★, 2★, 3★; 340 single 3★ items for any five exclusive items; the Eevee and Tyrogue branches (one 3★ per evolution, traded from the base form's three); the Phione line also has the any-five Marine Cache |
 | Legend | 33 | one 3★ item per legendary, a fixed floor of Zero Isle (N, E, S, W), Deep Miracle Sea, Concealed Ruins or Deep Spacial Rift |
 | Egg | 15 | one per baby Pokémon (Pichu's Thundershard, Togepi's Egg Shard …), 3★, may come with that baby from an Egg |
 
-By rarity: 254 1★, 127 2★, 525 3★. The two families in the request are both
+By rarity, EoS's 906: 254 1★, 127 2★, 525 3★. Fairy adds two 1★, one 2★
+and one 3★. The two families in the request are both
 there:
 
 - **Grass:** Grass Silk (Sp. Atk +10, Sp. Def +7; Mt. Mistral B15F
@@ -146,22 +168,67 @@ there:
 
 ### 2.3 Stars come from the swap rule
 
-A found item is 1★, a two-item swap makes 2★, and a three-item or any-five
-swap makes 3★. Legend and egg items are 3★. The wiki's rarity field
-disagrees on nine pages: four are blank, four 2★ swaps are marked 1★, and a
-3★ triple swap is marked 1★. Each disagreement is kept on the row
-(`sourceRarity`) and listed in the audit's "Gaps in the source" (§10 Q4).
+**The swap rule, in plain words.** Stars say how rare an exclusive item is,
+and in EoS they follow from how you get the item:
+
+- **1★ is found.** It sits in a locked chamber, is paid for a job, or comes
+  out of a Treasure Box.
+- **2★ is a trade of two.** Hand Croagunk a family's two 1★ items and he
+  gives you its 2★ item. Grass Silk + Grass Dust → Grass Gem.
+- **3★ is a trade of three.** Hand him the two 1★ items and the 2★ item and
+  he gives you the 3★ item. Grass Silk + Grass Dust + Grass Gem → Soothe
+  Globe.
+- **3★ is also any five.** A family with no 1★ and 2★ chain has a single 3★
+  item, and Croagunk gives it for any five exclusive items.
+- **Legend and egg items are 3★**, and Croagunk never trades for them.
+
+So the way to get an item fixes its stars, and the table takes stars from
+the way, not from a rarity field.
+
+**Checked against Serebii.** The wiki's rarity field disagrees with the
+rule on nine pages: four are blank, four 2★ swaps are marked 1★, and a 3★
+triple swap is marked 1★. Serebii's Croagunk Swap Shop table
+(<https://www.serebii.net/dungeonsky/croagunk.shtml>, read 2026-12-12)
+lists all nine. Its stars agree with the swap rule on every one: Dawn
+Jewel, Endure Rock and Flash Tag are 2★, Kindle Scarf, Guard Sand and Value
+Ruff are 3★, and Meowth Fang, Luxray Claw and Buizel Card are 1★. Serebii
+calls Value Ruff "Playful Ruff", with the same effect and recipe. So the
+owner does not need to paste anything for the stars. Each disagreement stays
+on its row (`sourceRarity`) and in the audit's "Gaps in the source".
 
 ### 2.4 Who an item helps
 
 - **Type item:** every team member of that type, either of its two types.
   The row says `{ type }`, never a species list, so a species EoS never had
-  (generation 5 and later) is helped when it has the type.
+  (generation 5 and later) is helped when it has the type. The type is the
+  one this game gives the species, which is mainline's today. So Clefairy,
+  Normal in EoS and Fairy here, is helped by the Fairy items and not the
+  Normal ones.
 - **Species item:** the listed species, EoS's spelling (formes in
   parentheses). A species EoS never had has no items.
 - **Egg item:** the one Pokémon that hatched with it, not its species.
 - **Escort clients** count as team members while they travel with the team
   (rule 3).
+
+### 2.5 The Fairy family (owner, 2026-12-12)
+
+EoS has 17 types and no Fairy family. The owner's rule for a gap like this is
+to follow mainline Pokémon, and mainline has Fairy, so the game adds one
+family in the type families' exact pattern. The rows are
+`EXCLUSIVE_ITEM_ADDITIONS` (`exclusive-item-additions.ts`), and each is
+marked as an addition, so the audit and the spec keep EoS's 906 apart.
+
+| Item | ★ | Effect | Source | Why this one |
+|---|---|---|---|---|
+| Pixie Silk | 1 | Sp. Atk +10, Sp. Def +7 | locked chamber, Side Path B15F | EoS gives this pair to the special-leaning types (Fire, Water, Grass, Electric, Ice, Psychic). B15F is where all four Silks outside Zero Isle sit. The dungeon is §5.1's rule for Fairy |
+| Fairy Dust | 1 | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | the defensive Dust (Water, Grass, Ice, Rock, Steel) |
+| Fairy Gem | 2 | no negative status in Fog | swap: Pixie Silk + Fairy Dust | mainline's Misty Terrain is the Fairy field that stops status, and Fog is EoS's misty weather |
+| Pixie Globe | 3 | Poison moves do no damage | swap: all three | every EoS Globe guards against a type its own type is weak to. Fairy's weaknesses are Poison and Steel, and Rock's Globe already takes Steel |
+
+The names are mainline's where it has one (the Fairy Gem, from generation
+6), and otherwise follow the Pixie Plate, mainline's Fairy plate. The Fairy
+family takes no species items: mainline has no exclusive items to copy, and
+EoS's species lines stay EoS's.
 
 ## §3 How bag items work
 
@@ -192,17 +259,17 @@ carries the same table with each kind's path and whether it is wired yet.
 
 | Kind | Items | Engine | Kind | Items | Engine |
 |---|---|---|---|---|---|
-| `statBoost` | 358 | exists | `berryHeal` | 6 | new |
+| `statBoost` | 360 | exists | `berryHeal` | 6 | new |
 | `typeAbsorb` | 176 | exists | `xpOnDamage` | 6 | adapt |
 | `counterStatus` | 58 | adapt | `boxDropUp` | 5 | adapt |
 | `maxHpBoost` | 30 | exists | `drainFull` | 5 | new |
 | `weatherSpeed` | 26 | adapt | `hiddenStairsUp` | 5 | adapt |
 | `statusImmunity` | 19 | exists | `ppSaver` | 5 | exists |
 | `weatherEvasion` | 18 | exists | `thrownBounce` | 5 | adapt |
-| `typeGuard` | 17 | adapt | `weatherDamageImmunity` | 5 | new |
+| `typeGuard` | 18 | adapt | `weatherDamageImmunity` | 5 | new |
 | `explosionGuard` | 13 | new | `weatherDoubleStrike` | 5 | exists |
 | `pierceScreens` | 13 | new | `extraPpCost` | 4 | exists |
-| `weatherStatusGuard` | 12 | adapt | `kecleonShopUp` | 4 | adapt |
+| `weatherStatusGuard` | 13 | adapt | `kecleonShopUp` | 4 | adapt |
 | `critImmunity` | 11 | exists | `thrownGuard` | 4 | adapt |
 | `ppBoost` | 11 | new | `endureChance` | 3 | adapt |
 | `physicalCounter` | 10 | adapt | `longToss` | 3 | new |
@@ -225,7 +292,7 @@ Four of these need more than a hook:
   the species. That is why the ability table declines Color Change.
 - **`counterStatus`**: Seal, Constriction and a male-only infatuation are
   statuses or gates the engine does not have.
-- **`xpScale`**: Evolve Charm gives no number in the source (§10 Q4).
+- **`xpScale`**: Evolve Charm gives no number in the source (§11.2).
 - **`typeMatchupUp`**: the source says "more damage". EX-1 confirms EoS's
   multiplier before it ships.
 
@@ -233,13 +300,47 @@ Four of these need more than a hook:
 
 | EoS source | Items | Here |
 |---|---|---|
-| Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items | Sealed chambers exist (doc 30 §1.3.3). Of the ten EoS dungeons named, three are ours: Miracle Sea, Concealed Ruins and Spacial Rift (no "Deep" variants, and mid-game here, not post-game). Mt. Mistral, Midnight Forest, Lake Afar, Shimmer Hill and Zero Isle's four are not (§10 Q1) |
+| Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
 | Treasure Box, appraised (foes drop them) | 220 species 1★ | Xatu appraises deposit boxes, but foes drop nothing today except a Collector's 4% box. A foe box drop is a new mechanic (it is also what `boxDropUp` needs) |
 | Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
-| Hatched from an Egg | 15 | The game hatches no eggs (§10 Q2) |
+| Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
 | Special Episode | 1 (Sun Scarf, also any-five) | No Special Episodes; the swap is enough |
+
+### 5.1 Where the chamber items go (owner, 2026-12-12)
+
+**The rule:** each chamber item goes to our deepest dungeon whose theme
+matches the item's type, at the EoS floor number. It covers all 51 (17
+Silks, 33 legend items and the Pixie Silk), because none of EoS's ten
+chamber dungeons can hold its items here:
+
+- 40 sit in dungeons this game does not have: Zero Isle's four (36) and
+  Midnight Forest, Lake Afar, Mt. Mistral and Shimmer Hill (one Silk each).
+- 6 sit in Deep Miracle Sea and Deep Spacial Rift. Our Miracle Sea and
+  Spacial Rift are mid-game dungeons with no "Deep" post-game variant.
+- 4 sit at Concealed Ruins B29F, and our Concealed Ruins has 22 floors.
+
+How the rule reads, as `chamberPlacements()` computes it
+(`exclusive-chamber-placements.ts`):
+
+- **The item's type.** A type item's own type. A legend item's legend's
+  primary type in this game (`LEGEND_TYPE`, which the spec holds to the
+  species data).
+- **The theme.** `TYPE_THEME` maps each type onto the registry's theme tags.
+  Normal and Fairy go to meadow, Fighting to mountain, Ground to desert,
+  Psychic to space, Bug to forest, Ghost and Dark to spooky, Dragon to sky,
+  and every other type to the tag of the same name.
+- **The deepest.** The most regular floors, the later unlock on a tie.
+- **The floor.** The EoS number (B19F stays B19F, and "Deep Miracle Sea 3"
+  is B3F). Every one fits its dungeon, and the spec fails the day one would
+  not.
+
+Where they land: Future Temporal Tower 14 (Psychic and Steel), Silent Chasm
+6 (Ghost, Dark and Poison), Golden Chamber 5, Hidden Highland 5, Sealed Ruin
+4, Water Maze 4, Ice Maze 3, Side Path 3, Desert Region 2, Rock Path 2,
+Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
+"Locked-chamber placements". EX-3 and EX-5 build the chambers there.
 
 ## §6 Bag impact
 
@@ -247,7 +348,7 @@ Four of these need more than a hook:
   EoS's bag either). Bags are 16 to 56 slots by rank (`rank.config.ts`), so
   a full type family is 4 slots. A swap spends its inputs, so a Globe is 1
   slot where its three inputs were 3. That is EoS's trade, kept.
-- **Storage.** Kangaskhan, one space per copy (doc 57 §1). 906 kinds is four
+- **Storage.** Kangaskhan, one space per copy (doc 57 §1). 910 kinds is four
   times what doc 57 sized her top tier against (about 220). Nobody holds
   them all, and the limit stays a choice for a hoarder.
 - **The bag row** (doc 85's `app-bag-row`) gets a "works from the bag"
@@ -259,8 +360,10 @@ Four of these need more than a hook:
 | File | What it is |
 |---|---|
 | `shared/config/exclusive-items/eos-exclusive-items.generated.ts` | the source table, 906 rows (§2) |
+| `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
+| `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (906), `EXCLUSIVE_EFFECT_KINDS_WIRED` (empty), `EXCLUSIVE_ITEMS_VERIFIED` (empty) |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (910), `EXCLUSIVE_EFFECT_KINDS_WIRED` (empty), `EXCLUSIVE_ITEMS_VERIFIED` (empty) |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. No row has one yet |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
@@ -283,9 +386,13 @@ Four of these need more than a hook:
   `lib-allowlist.mjs`;
 - a source sentence left unclassified, or an effect kind with no engine row;
 - a verified item that is not built, or whose spec does not exist;
-- the families drifting from EoS's shape: 17 type families of 1/1/2/3★,
-  33 legend chamber items, every swap input an item, and the request's
-  Grass and Scizor rows.
+- the families drifting from EoS's shape: 17 EoS type families and the
+  Fairy family, each of 1/1/2/3★, 33 legend chamber items, every swap input
+  an item, and the request's Grass and Scizor rows;
+- an addition other than the Fairy family's four, or one not marked;
+- a chamber item with no place here, a floor that is not the EoS number or
+  past the dungeon's end, or a dungeon that is not the deepest of the
+  item's theme (`exclusive-chamber-placements.spec.ts`).
 
 ## §8 Children
 
@@ -293,18 +400,18 @@ Four of these need more than a hook:
 |---|---|---|
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
 | EX-2 | Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
-| EX-3 | The type families (68): chamber Silks where §10 Q1 says, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
+| EX-3 | The type families (72, Fairy included): chamber Silks where §5.1 puts them, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first | EX-2 |
-| EX-5 | The legend items at their floors (§10 Q1) | EX-3 |
+| EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: an icon per shape (Silk, Dust, Gem, Globe, Claw, Fang, Card, Scarf …), tinted per type; PMDO's `Silk_*` exist on the CDN | in parallel |
-| later | Eggs (§10 Q2), Fairy (§10 Q3) | owner |
+| EX-8 | Eggs that hatch after one day: the plan (§11.1), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
 
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
 |---|---|---|---|
-| Q1 | The set | All 906 EoS items, delivered in waves and tracked to the last one | was 18 type families plus Scizor, with a starter wave later; now EoS's whole set, 17 types (no Fairy, §10 Q3), every species line and legend |
+| Q1 | The set | All 906 EoS items and the Fairy family, delivered in waves and tracked to the last one | was 18 type families plus Scizor, with a starter wave later; now EoS's whole set, every species line and legend, and 18 type families again because the owner added Fairy after mainline (§2.5) |
 | Q2 | Whose team a bag helps in co-op | The whole team, other players' Pokémon included. EoS has no co-op, but rule 3 says an escort client, a Pokémon the player does not own, is helped because it is on the team. So being on the team is the test, not ownership. Copies across players are one item (rule 2) | was the bag owner's Pokémon only; now the team, and the item names cross the wire |
 | Q3 | Lost on a faint | Like any item (rule 4): the collapse cut | unchanged |
 | Q4 | Swap cost | Croagunk's Swap Shop (rule 5), EoS's recipes, the inputs only | was a crafting recipe costing a crystal shard or stardust; the crafting tie-in is dropped |
@@ -317,16 +424,70 @@ Also changed:
   jobs and appraised boxes dropped by foes, so floor loot is gone and foe
   drops are a new mechanic (§5).
 - **Effects.** The first plan's four effect kinds are now EoS's 52 (§4).
-- **Fairy.** The first plan's invented Fairy family is gone (§10 Q3).
+- **Fairy.** The first plan's Fairy family was invented. This one is the
+  owner's call (§10 Q3), built in EoS's pattern and marked as an addition
+  (§2.5).
 
-## §10 Questions for the owner
+## §10 Questions for the owner (answered 2026-12-12)
 
-Each names what the source or the game cannot settle.
-
-| # | Question | Recommended | Alternative |
+| # | Question | Owner's answer | Where it lives now |
 |---|---|---|---|
-| Q1 | **Chambers in dungeons this game does not have.** Five Silks (Normal at Zero Isle East B40F, Fire at Midnight Forest B15F, Water at Lake Afar B15F, Grass at Mt. Mistral B15F, Electric at Shimmer Hill B15F) and 36 more of the 50 chamber items sit in Zero Isle N/E/S/W, which is not ours. Six are in Deep Miracle Sea and Deep Spacial Rift, whose plain dungeons are ours but at mid-game. Only Concealed Ruins' four (the Regis) have a dungeon of the same name | Put each in our deepest dungeon whose theme matches, at its EoS floor number or the dungeon's last floor, and list every placement in the audit | Add the missing EoS dungeons first; or leave those items unbuilt |
-| Q2 | **Egg items** (15, one per baby Pokémon). The game hatches no eggs | Leave them unbuilt (tracked as not started) until eggs exist | Give each baby its item when recruited |
-| Q3 | **Fairy.** The pasted page says 18 types; Explorers of Sky has 17 and no Fairy family | No Fairy items (fidelity); Fairy dual types use their other type's | A Fairy family made in EoS's pattern, marked as an addition |
-| Q4 | **Source gaps.** The Kindle Scarf (Charmeleon's 3★) has no ROM id on its page. Nine pages' rarity disagrees with their swap rule (`docs/audit/exclusive-items.md`, "Gaps in the source"). Evolve Charm gives no number | Stars by the swap rule, as built; the Kindle Scarf keyed by name; paste Bulbapedia's rows for the Charmeleon, Chikorita, Wobbuffet, Shinx, Phanpy and Eevee families if they say otherwise | Take the wiki's rarity field as written |
-| Q5 | **Phione and Manaphy** (rule 6, "event items"). The source lists the Marine Cache (Phione) and Tidal Cape (Manaphy) as any-five swaps, and Phione's own line (Phione Song, Phione Card, Wave Jewel, Ripple Cape) as an ordinary line | As the source says: any-five swaps, no event | Paste Bulbapedia's Phione and Manaphy rows if they name an event; a reward for a fixed story beat would stand in for it |
+| Q1 | Chambers in dungeons this game does not have | As recommended: our deepest dungeon whose theme matches, at the EoS floor number | §5.1, `chamberPlacements()`, the audit's placement table |
+| Q2 | Egg items (15). The game hatches no eggs | Do not just leave them unbuilt. Record them under Open items with a ticket, and plan egg hatching (an egg hatches after one real-life game day), so egg moves and egg items become possible | §11.1, ticket EX-8 |
+| Q3 | Fairy | Follow mainline Pokémon where EoS lacks something. This game has Fairy Pokémon, so add a Fairy family: 18 types, not 17 | §2.5, `EXCLUSIVE_ITEM_ADDITIONS` |
+| Q4 | Source gaps (stars, the Kindle Scarf's ROM id, Evolve Charm) | Explain the swap rule in plain words; check Serebii's Croagunk page and ask for a paste only if needed | §2.3. Serebii confirms all nine; no paste needed. The Kindle Scarf is keyed by name. Evolve Charm is in §11.2 |
+| Q5 | Phione and Manaphy | As recommended: any-five swaps, as the source says | unchanged; Serebii's disagreement is in §11.2 |
+
+## §11 Open items
+
+### 11.1 Eggs: ticket EX-8 (owner, 2026-12-12)
+
+**What waits on it.** The 15 egg items (Pichu's Thundershard, Togepi's Egg
+Shard and the rest, the audit's "Egg items") stay "not started" in the
+tracking until eggs exist. They are counted in `EXCLUSIVE_ITEMS_NOT_BUILT`
+like every other item, so they cannot be dropped in silence.
+
+**The plan EX-8 designs and builds:**
+
+- **An egg is an item that hatches after one game day.** The game's day is
+  the real day, so an egg hatches once a full real day has passed since it
+  arrived, timed by the server clock (`ServerClock`), never the device
+  clock, so changing the device's date cannot hatch it. EX-8 settles the
+  exact boundary: 24 hours, or the first daily roll at least that far off.
+- **Where an egg waits.** At home or in storage, never in the bag, so a
+  faint cannot lose it.
+- **Where eggs come from.** EoS gives them as job rewards. EX-8 proposes the
+  sources: a 5★+ notice's "???" reward, as the Dusts (§5), is the first
+  candidate.
+- **What hatches.** One of the 15 baby Pokémon EoS hatches. It joins the
+  roster at the starting level, knowing one egg move. Egg moves exist
+  already, at the Guild Grounds' move relearner (`eggMovesFor`,
+  `BALANCE.eggMovesEnabled`), so the hatch only picks one.
+- **The egg item.** In EoS a baby sometimes hatches holding its egg item,
+  and the item helps only that exact Pokémon, not its species (§2.4). So the
+  item records the roster entry it belongs to, and the bag hook (EX-1)
+  checks the entry, not the species.
+- **What it touches.** A new save collection or a schema bump for the egg
+  and its hatch time (`database.schema.ts`), the hatch dialog and its i18n
+  keys, and the sources' rewards. The design goes to the owner before
+  content lands, like this one.
+
+### 11.2 Source facts still in question
+
+Nothing here blocks EX-1 to EX-3. Each is settled before its own item is
+built.
+
+- **Evolve Charm** (Eevee line, 2★). The wiki says it raises Exp. Points and
+  gives no number. Serebii says Def +3 and Sp. Def +3, which is what every
+  other 2★ species item does. The table keeps the wiki's `xpScale` until the
+  owner pastes Bulbapedia's row. If none comes, EX-6 takes Serebii's, since
+  it fits the pattern.
+- **Marine Cache** (Phione). The wiki gives it as an any-five swap, and Q5
+  keeps that. Serebii lists it as "held by hatched Phione", which would make
+  it an egg item. EX-8 revisits it once eggs exist. Serebii also lists the
+  Tidal Cape (Manaphy) as "location currently unknown".
+- **Kindle Scarf** (Charmeleon line). No ROM id in the source. It is keyed
+  by name, as every row is. Serebii confirms the item, its recipe and its
+  stars.
+- **Names.** Serebii calls Value Ruff "Playful Ruff". The table keeps the
+  wiki's names, which come with ROM ids.
