@@ -1497,6 +1497,17 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * The bug report's diagnostics (#6342). `recentErrors` is how many of
+     * the client's latest errors `CrashReportService.recentErrors()` keeps,
+     * in memory only, and `recentErrorMessageChars` the most characters of
+     * each one's "name: message" it keeps. Not balance.
+     */
+    bugReport: {
+        recentErrors: 5,
+        recentErrorMessageChars: 300,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
@@ -7672,11 +7683,13 @@ export const BALANCE = {
      */
     linkedMovesEnabled: true,
     /**
-     * Longest chain, in moves. EoS lets a full moveset link; two or three is
-     * what this game ships, and it is also where the accuracy tax below
-     * stops being a trade and starts being a coin flip.
+     * Longest chain, in moves: the whole moveset, as in Explorers of Sky
+     * (owner, 2026-12-10, raised from 3). A four-move chain costs three Link
+     * Boxes in a dungeon (one per link), and every move in it takes the
+     * accuracy tax below, so the full chain is a real price, not a free
+     * extra turn.
      */
-    maxLinkedMoves: 3,
+    maxLinkedMoves: 4,
     /**
      * EoS's linked-move accuracy penalty, as a multiplier applied to EVERY
      * move in a chain of two or more (not just the later ones — Sky taxes
@@ -7685,7 +7698,11 @@ export const BALANCE = {
      *
      * 0.9 is the transcription of Sky's "linked moves are slightly less
      * accurate"; the wiki never published the exact figure, so this is the
-     * knob to move if the owner has the real one.
+     * knob to move if the owner has the real one. It is flat: a four-move
+     * chain pays the same 0.9 per move as a two-move one (re-checked
+     * 2026-12-10 when the cap went to 4). Four 90% casts land all four about
+     * two times in three (0.9^4 = 0.66), which keeps the long chain a gamble
+     * and not a coin flip, so it did not need its own tier.
      */
     linkedMoveAccuracyScale: 0.9,
     /**
@@ -7696,7 +7713,7 @@ export const BALANCE = {
      * available".
      *
      * ON, the item is spent per LINK OPERATION: one box turns one gap on, so
-     * a three-move chain costs two. Breaking a link is always free, in the
+     * a four-move chain costs three. Breaking a link is always free, in the
      * dungeon and everywhere else — a cost to UNDO a purchase would trap a
      * player behind their own arrangement.
      *

@@ -178,6 +178,17 @@ describe('a partner holds links of its own', () => {
         expect(h.leader.moves).toEqual(['Ember', 'Thunder Shock', 'Growl']);
     });
 
+    it('links two partner moves that are not neighbors, the second brought under the first', () => {
+        const h = harness({ partner: ['Vine Whip', 'Tackle', 'Growl'], boxes: 1 });
+        expect(h.engine.linkMoves(0, 2, h.partner.id)).toEqual({ firstAt: 0, secondAt: 1 });
+        expect(h.partner.moves).toEqual(['Vine Whip', 'Growl', 'Tackle']);
+        expect(h.engine.getMoveLinks(h.partner.id)).toEqual([true, false]);
+        expect(h.store.linkBoxesLeft()).toBe(0);
+        // The leader's moves are another Pokémon's and did not move.
+        expect(h.leader.moves).toEqual(['Ember', 'Thunder Shock', 'Growl']);
+        expect(h.engine.linkMoves(0, 2, 'escort-client')).toBeNull();
+    });
+
     it('normalizes stored links against the moveset on every read', () => {
         const h = harness({ partner: ['Vine Whip', 'Tackle'] });
         // Stale flags from a longer moveset trim to the one gap there is
