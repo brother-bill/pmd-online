@@ -6,6 +6,7 @@ import type { SaveClosedDetail, SaveClosedVia } from './save-database-closed';
 import {
     SAVE_DELETED_REPORT,
     SaveDatabaseDeletedService,
+    isBareTransactionAbort,
     isIndexedDbError,
     isSaveStorageDeletedError,
 } from './save-database-deleted';
@@ -65,6 +66,27 @@ describe('isIndexedDbError', () => {
         expect(isIndexedDbError({ name: 'BulkError', failures: [Object.assign(new Error('x'), { name: 'ConstraintError' })] })).toBe(false);
         expect(isIndexedDbError(new TypeError('x is undefined'))).toBe(false);
         expect(isIndexedDbError(new Error('AbortError'))).toBe(false);
+    });
+});
+
+describe('isBareTransactionAbort', () => {
+    /** Dexie 4.0.10's `new exceptions.Abort()`: no inner error, its default text. */
+    function bareAbort(): Error {
+        return Object.assign(new Error('Transaction aborted'), { name: 'AbortError', inner: null });
+    }
+
+    it("knows Dexie's abort with nothing inside it, bare or wrapped, and not an abort that carries the request's error", () => {
+        expect(isBareTransactionAbort(bareAbort())).toBe(true);
+        // RxDB hands Dexie's errors on in `parameters.error`.
+        expect(isBareTransactionAbort({ name: 'RxError', parameters: { error: bareAbort() } })).toBe(true);
+        // A request that failed: Dexie wraps its error, so the abort says why.
+        expect(isBareTransactionAbort(abortedRequest())).toBe(false);
+        const withInner = Object.assign(new Error('Transaction aborted'), { name: 'AbortError', inner: abortedRequest() });
+        expect(isBareTransactionAbort(withInner)).toBe(false);
+        // The browser's own AbortError (no `inner` at all) and other names.
+        expect(isBareTransactionAbort(new DOMException('Transaction aborted', 'AbortError'))).toBe(false);
+        expect(isBareTransactionAbort(Object.assign(new Error('Transaction aborted'), { name: 'Error', inner: null }))).toBe(false);
+        expect(isBareTransactionAbort(null)).toBe(false);
     });
 });
 
