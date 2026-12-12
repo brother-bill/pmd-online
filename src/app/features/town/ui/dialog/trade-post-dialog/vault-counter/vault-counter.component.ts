@@ -226,7 +226,7 @@ let nextId = 0;
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (row.pick?.kind === 'pokemon') {
-                            <app-pokemon-icon class="art" [portraitUrl]="portrait(row)" />
+                            <app-pokemon-icon class="art" [portraitUrl]="portrait(row)" [shiny]="shiny(row)" />
                             }
                         </button>
                     </span>
@@ -245,7 +245,7 @@ let nextId = 0;
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selected(); as row) {
                 @if (row.pick?.kind === 'pokemon') {
-                <app-pokemon-icon class="art" [portraitUrl]="portrait(row)" />
+                <app-pokemon-icon class="art" [portraitUrl]="portrait(row)" [shiny]="shiny(row)" />
                 } @else if (tileIcon(row); as id) {
                 <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
@@ -592,7 +592,7 @@ export class VaultCounterComponent {
         effect(() => this.store.summary.set(this.summary()));
         effect(() => {
             const species = this.vaultRows().flatMap(row =>
-                row.pick?.kind === 'pokemon' ? [{ species: row.pick.species }] : [],
+                row.pick?.kind === 'pokemon' ? [row.pick.portrait] : [],
             );
             // Never rejects: a lookup that fails resolves to no portrait.
             if (species.length > 0) void this.art.load(species);
@@ -644,8 +644,13 @@ export class VaultCounterComponent {
         return this.tileIcon(row) ? null : TRADE_SUMMARY_ITEM_GLYPH;
     }
 
+    /** A shiny register row: its ✨ badge beside the portrait. */
+    protected shiny(row: VaultRow): boolean {
+        return row.pick?.kind === 'pokemon' && row.pick.portrait.shiny;
+    }
+
     protected portrait(row: VaultRow): string | undefined {
-        return row.pick?.kind === 'pokemon' ? (this.art.url(row.pick.species) ?? undefined) : undefined;
+        return row.pick?.kind === 'pokemon' ? (this.art.url(row.pick.portrait) ?? undefined) : undefined;
     }
 
     protected iconFailed(itemId: string): void {
@@ -688,7 +693,7 @@ export class VaultCounterComponent {
         if (row.pick === null) return { kind: 'poke', amount: qty };
         return row.pick.kind === 'item'
             ? { kind: 'item', itemId: row.pick.itemId, qty }
-            : { kind: 'pokemon', species: row.pick.species, level: row.pick.level };
+            : { kind: 'pokemon', species: row.pick.species, level: row.pick.level, portrait: row.pick.portrait };
     }
 
     private signature(row: VaultRow, qty: number): string {

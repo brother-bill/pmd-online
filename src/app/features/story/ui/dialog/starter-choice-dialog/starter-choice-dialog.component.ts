@@ -12,7 +12,7 @@ import { PmdIconGridDirective } from '../../../../../shared/components/cursor-li
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
 import type { StarterGender } from '../../../scenes/personality-quiz/starter-gender';
@@ -547,7 +547,7 @@ export class StarterChoiceDialogComponent {
             species
                 .filter(name => !this.portraitUrls().has(name))
                 .map(async name => {
-                    const url = await loadSpeciesPortraitUrl(this.portraits, name);
+                    const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(name));
                     if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
                 }),
         );

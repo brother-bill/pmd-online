@@ -1941,6 +1941,7 @@ export class DungeonScene extends BaseScene {
                     driver: driver ?? null,
                     head: bubbleAnchor(key),
                     spriteId: driver?.spriteId ?? null,
+                    coat: driver?.portraitCoat,
                     // The MANIFEST, not what has loaded — see the accessor's
                     // own comment in pmd-animation-driver.ts.
                     hasAnimation: name => driver?.hasAnimationInManifest?.(name) ?? false,

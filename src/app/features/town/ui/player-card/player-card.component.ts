@@ -33,7 +33,7 @@ import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
-import { loadSpeciesArt, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesArt, portraitOf, type SpeciesArt } from '../../../../shared/lib/portraits/species-portrait';
 import { cardBadges, playerBadgesOf } from '../../../../shared/lib/player-badges/player-badges';
 import {
     FriendActionComponent,
@@ -1189,7 +1189,7 @@ export class PlayerCardComponent {
     }
 
     private loadArt(opening: number, species: string, shiny: boolean): void {
-        void loadSpeciesArt(this.portraits, species, { shiny }).then(
+        void loadSpeciesArt(this.portraits, portraitOf({ species, shiny })).then(
             art => {
                 if (this.cardService.opening() === opening) this.art.set(art);
             },
