@@ -27,12 +27,14 @@ import type { SettingOutMember } from './setting-out';
  * - **Invite** (only while you are in a Zosma world room): the world roster,
  *   filtered to players you can invite.
  * - **Play Together**: the party dialog, the same surface as Chimecho.
- * - **Back** (only while a place is chosen) and **Enter**, the primary.
- *   Nothing here takes focus by itself (owner 2026-11-03): Tab, the pad's
- *   walk or a pointer reaches Enter.
+ * - **Enter**, the primary, naming the selected place. Nothing here takes
+ *   focus by itself (owner 2026-11-03): Tab, the pad's walk or a pointer
+ *   reaches Enter. There is no Back (#6365): a phone's detail page has its
+ *   own back bar, and side by side there is nothing to go back from.
  *
  * The buttons are `libGameBtn`s in DOM order, so Tab, the pad's walk and a
- * pointer all reach them; X is Play Together on a pad (the dialog binds it).
+ * pointer all reach them; X is Play Together and Start is Enter on a pad
+ * (the dialog binds both).
  */
 @Component({
     selector: 'app-set-out-footer',
@@ -107,17 +109,6 @@ import type { SettingOutMember } from './setting-out';
                 <span class="hint" aria-hidden="true">{{ padHint() }}</span>
                 }
             </button>
-            @if (armed()) {
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="action back"
-                [attr.aria-describedby]="warning() ? warningId : null"
-                (click)="back.emit()">
-                {{ t('set_out.footer.back') }}
-            </button>
-            }
             <button
                 type="button"
                 libGameBtn
@@ -133,6 +124,12 @@ import type { SettingOutMember } from './setting-out';
                     <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
                 </svg>
                 <span>{{ t('set_out.footer.enter') }}</span>
+                @if (enterLabel()) {
+                <span class="enter-place" data-set-out-enter-place>{{ enterLabel() }}</span>
+                }
+                @if (enterPadHint()) {
+                <span class="hint" aria-hidden="true">{{ enterPadHint() }}</span>
+                }
             </button>
         </div>
     `,
@@ -259,7 +256,19 @@ import type { SettingOutMember } from './setting-out';
                 justify-content: center;
                 gap: var(--ui-space-3);
                 min-width: 104px;
+                max-width: 100%;
                 font-size: 14px;
+            }
+
+            /* The place's name, cut short before it can push the row wider
+               than a phone (the accessible name says it whole). */
+            .enter-place {
+                min-width: 0;
+                max-width: 14em;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.75rem;
             }
 
             .enter-icon {
@@ -349,20 +358,19 @@ export class SetOutFooterComponent {
     readonly bagSummary = input('');
     /** The one rule worth reading before leaving (the first of the place's rules). */
     readonly ruleLine = input('');
-    /** The under-level warning, or '' (both Back and Enter are described by it). */
+    /** The under-level warning, or '' (Enter is described by it). */
     readonly warning = input('');
-    /** A place is chosen: Back shows, and Escape/B step back to the list. */
-    readonly armed = input(false);
-    /** The chosen place's name, or '' when nothing enterable is selected. */
+    /** The selected place's name, or '' when nothing enterable is selected. */
     readonly enterLabel = input('');
     readonly showInvite = input(false);
     /** "(X)" on a pad, '' otherwise: the Play Together button's pad cue. */
     readonly padHint = input('');
+    /** "(Start)" on a pad, '' otherwise: Enter's pad cue. */
+    readonly enterPadHint = input('');
     /** A short pane: one line of faces, no heading line, tighter buttons. */
     readonly compact = input(false);
 
     readonly enter = output<void>();
-    readonly back = output<void>();
     readonly playTogether = output<void>();
     readonly invite = output<void>();
 

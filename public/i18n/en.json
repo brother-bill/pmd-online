@@ -452,7 +452,8 @@
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
-            "more_pad": "More below: scroll with the right stick"
+            "more_pad": "More below: scroll with the right stick",
+            "back_to": "Back to {{tab}}"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -478,7 +479,6 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "back": "Back",
             "pad_hint": "({{button}})"
         },
         "filter": {

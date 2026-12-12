@@ -468,7 +468,7 @@ export const EVOLUTION_SECTION: WikiSection = {
     id: EVOLUTION_SECTION_ID, title: 'Evolution & evolution items',
     summary: 'How a Pokémon evolves at the Luminous Spring, what each evolution needs, and where to find evolution items and the Luminous Ribbon.',
     inShort: [
-        'Pokémon evolve only at a Luminous Spring: the one in town, or for a regional form the one in its own region. Bring what the evolution needs in your bag.',
+        'Pokémon evolve only at a Luminous Spring: the one in town, or, for a usual form becoming a regional one, the Spring in that form’s region. Bring what the evolution needs in your bag.',
         SYLVEON && VAPOREON
             ? `Moves never matter for Eevee: ${takes(VAPOREON.condition)} gives Vaporeon, and ${takes(SYLVEON.condition)} gives Sylveon.`
             : 'Moves never matter for Eevee: each of its evolutions takes an item, an IQ or a Luminous Ribbon.',

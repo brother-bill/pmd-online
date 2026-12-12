@@ -69,7 +69,7 @@ test.describe('expedition board (multi-run parking)', () => {
 
         // Run 2: enter the pit, descend to floor 2, then Rest there too
         // (The Pit is a node on the gate's Map view. The node opens its row
-        // on the Events tab; choosing the row, then Enter!, enters.)
+        // on the Events tab; selecting the row, then Enter!, enters.)
         const map = await openGateMap(page);
         await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
         const gate = page.locator('app-set-out-dialog');
