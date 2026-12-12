@@ -4,6 +4,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { StatusEngine, statusRefused } from './status-engine';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { eosMoveAiWeight } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
@@ -285,7 +286,9 @@ describe('a partner uses its support moves from range (owner 2026-12-09)', () =>
         const kit: BodySpec = { species: 'Eevee', moves: ['Growl', 'Tackle'] };
         const picks = enemyPicksAtRange(kit, { species: 'Pikachu' });
         const growls = picks.get('Growl') ?? 0;
-        const share = BALANCE.enemyMoveAiWeight / (2 * BALANCE.enemyMoveAiWeight + BALANCE.enemyRegularAttackWeights[2]!);
+        // Each move at its EoS weight (Growl 10, Tackle 25).
+        const growl = eosMoveAiWeight('growl')!;
+        const share = growl / (growl + eosMoveAiWeight('tackle')! + BALANCE.enemyRegularAttackWeights[2]!);
         expect(growls).toBeGreaterThan(DECIDES * share * 0.5);
         expect(growls).toBeLessThan(DECIDES * share * 1.5);
         expect(picks.get('Tackle') ?? 0).toBe(0);
