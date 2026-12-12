@@ -3469,6 +3469,187 @@ export const BALANCE = {
     /** Share of floor item spawns that are Poké piles instead of items. */
     moneyPileChance: 0.22,
     /**
+     * Floor loot by dungeon theme and level band (docs/audit/loot-pool-sources.md
+     * §7 and §8; owner 2026-12-09, option A). A floor's pool is
+     * `floorLootPool(key)` (`shared/lib/items/floor-loot-pool.ts`): every
+     * non-treasure `floorLoot` row's base weight times its theme multiplier,
+     * its band multiplier and, on a namesake's signature range, the
+     * signature boost. NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
+     * `FLOOR_LOOT_POOL`, and the switch is its own ticket (a
+     * `GENERATOR_VERSION` bump). Tuning values, held by
+     * `floor-loot-pool.spec.ts`.
+     */
+    floorLoot: {
+        /**
+         * Level bands, on the breakpoints `floorItemDensityByDL` already
+         * uses (§3), so "how many" and "how good" step together. A level
+         * past the last band reads as the last band.
+         */
+        bands: [
+            { maxDL: 14, band: 'beginner' },
+            { maxDL: 40, band: 'middle' },
+            { maxDL: 69, band: 'late' },
+            { maxDL: 100, band: 'deep' },
+        ],
+        /**
+         * Per loot theme (the run's dungeon's FIRST `themeTag`, `lootThemeFor`),
+         * per item id: a multiplier on the row's base weight. An item absent
+         * from a theme's row is 1. The `neutral` theme (a run with no tags)
+         * has no row: every multiplier 1. Starting values are §8's table,
+         * with Cavern's apples raised to clear the food floor (below).
+         * "Seeds" there means the tactical seeds: the Reviver Seed keeps its
+         * own supply rule (`reviverSeedSupply`), the Golden and Joy Seeds
+         * their band rule (`bandMultipliers`), and the Life Seed is a
+         * permanent stat, so no theme touches those four.
+         */
+        themeMultipliers: {
+            orchard: {
+                apple_red: 2,
+                big_apple: 2,
+                oran_berry: 1.5,
+                sitrus_berry: 1.5,
+                lum_berry: 1.5,
+                pecha_berry: 1.5,
+                cheri_berry: 1.5,
+                chesto_berry: 1.5,
+                rawst_berry: 1.5,
+                aspear_berry: 1.5,
+                gravelerock: 0.5,
+                geo_pebble: 0.5,
+            },
+            highland: {
+                gravelerock: 2,
+                geo_pebble: 2,
+                iron_thorn: 2,
+                silver_spike: 2,
+                golden_thorn: 2,
+                apple_red: 0.4,
+                oran_berry: 0.75,
+                sitrus_berry: 0.75,
+                lum_berry: 0.75,
+                pecha_berry: 0.75,
+                cheri_berry: 0.75,
+                chesto_berry: 0.75,
+                rawst_berry: 0.75,
+                aspear_berry: 0.75,
+                leppa_berry: 0.75,
+            },
+            cavern: {
+                blast_seed: 1.5,
+                sleep_seed: 1.5,
+                stun_seed: 1.5,
+                warp_seed: 1.5,
+                heal_seed: 1.5,
+                doom_seed: 1.5,
+                blinker_seed: 1.5,
+                eyedrop_seed: 1.5,
+                totter_seed: 1.5,
+                violent_seed: 1.5,
+                vile_seed: 1.5,
+                quick_seed: 1.5,
+                wonder_orb: 1.25,
+                escape_orb: 1.25,
+                petrify_orb: 1.25,
+                luminous_orb: 1.25,
+                all_mach_orb: 1.25,
+                totter_orb: 1.25,
+                foe_hold_orb: 1.25,
+                warp_orb: 1.25,
+                cleanse_orb: 1.25,
+                slumber_orb: 1.25,
+                invisify_orb: 1.25,
+                all_protect_orb: 1.25,
+                // §8 started these at 0.5, which left every Cavern pool
+                // under `minBellyPerItemTile` (4.11 to 4.16 a tile, the
+                // seeds and orbs above diluting the food). 0.75, the other
+                // themes' apple cut, keeps the theme's apples down and
+                // clears the floor (4.69 to 4.75).
+                apple_red: 0.75,
+                big_apple: 0.75,
+            },
+            shore: {
+                oran_berry: 1.5,
+                rawst_berry: 1.5,
+                aspear_berry: 1.5,
+                leppa_berry: 1.5,
+                apple_red: 0.75,
+            },
+            heat: {
+                rawst_berry: 2,
+                cheri_berry: 2,
+                gravelerock: 1.5,
+                geo_pebble: 1.5,
+                iron_thorn: 1.5,
+                silver_spike: 1.5,
+                golden_thorn: 1.5,
+                apple_red: 0.75,
+            },
+            mystic: {
+                wonder_orb: 2,
+                escape_orb: 1.5,
+                petrify_orb: 1.5,
+                luminous_orb: 1.5,
+                all_mach_orb: 1.5,
+                totter_orb: 1.5,
+                foe_hold_orb: 1.5,
+                warp_orb: 1.5,
+                cleanse_orb: 1.5,
+                slumber_orb: 1.5,
+                invisify_orb: 1.5,
+                all_protect_orb: 1.5,
+                apple_red: 0.75,
+            },
+        } as Readonly<
+            Record<'orchard' | 'highland' | 'cavern' | 'shore' | 'heat' | 'mystic', Readonly<Record<string, number>>>
+        >,
+        /**
+         * Per band, per item id; absent is 1. A 0 takes the row out of the
+         * pool whatever else multiplies it (a signature included): Golden
+         * Seeds are on floors only from DL 41, Joy Seeds only from DL 15
+         * (owner 2026-12-09: ABSENT below, not rarer). Boss drops and
+         * first-clear items are their own tables and unchanged. Deep is
+         * where the request's "special dungeons" land (§7, choice 3).
+         */
+        bandMultipliers: {
+            beginner: { golden_seed: 0, joy_seed: 0 },
+            middle: { golden_seed: 0, joy_seed: 1 },
+            late: { golden_seed: 1, joy_seed: 1 },
+            deep: { golden_seed: 2, joy_seed: 1.5 },
+        } as Readonly<Record<'beginner' | 'middle' | 'late' | 'deep', Readonly<Record<string, number>>>>,
+        /**
+         * The multiplier an EoS signature item gets on its namesake's floor
+         * range (`EOS_SIGNATURE_LOOT`, from #6021). A flavor touch, never a
+         * copied table (§8).
+         */
+        signatureBoost: 3,
+        /**
+         * The food floor: each pool's expected belly per floor item tile
+         * (Poké piles and the treasure share counted as tiles that feed
+         * nobody, the basis of §4's 6.0 today) may not go under this.
+         * Apples 50, Big Apple 100, Huge Apple `maxBellyCeiling`, Grimy Food
+         * 30, Gummis and Nectar `gummiDungeonBelly`. PROVISIONAL: 75% of
+         * today's 6.0, until #6022 sets its target.
+         */
+        minBellyPerItemTile: 4.5,
+        /**
+         * Entries per unit of weight in a theme × band pool. 4, twice
+         * `reviverSeedSupply.floorLootPoolResolution`, so a 0.75 or 0.4
+         * multiplier on a weight-1 row still lands on a whole entry.
+         */
+        poolResolution: 4,
+        /**
+         * The share of the non-pile floor draws that go to the treasure
+         * sub-pool (`TREASURE_SUBPOOL`: the Key and the four `onFloors`
+         * deposit boxes), so a treasure's odds stay one number in every
+         * dungeon. TODAY's combined share of those rows in `FLOOR_LOOT_POOL`:
+         * 10 of its 491 entries (the Key's 2, each box's 2). Spelled as the
+         * ratio because this file cannot import the registry (it imports
+         * this file); `floor-loot-pool.spec.ts` recounts it from the live
+         * weights and fails when they move.
+         */
+        treasureShare: 10 / 491,
+    },
+    /**
      * One Poké pile = moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1)),
      * ±moneyPileVariance (`moneyPileCenter`, `features/dungeon/lib/money-curve.ts`).
      *
