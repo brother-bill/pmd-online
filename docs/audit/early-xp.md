@@ -1,5 +1,7 @@
 # Early-game XP audit (2026-12-09)
 
+<!-- doc-followups-baseline: 1 -->
+
 Players on the PMD Online wiki say the beginning is a grind: faint, repeat,
 and it is hard to level in Tiny Woods without dying over and over. The owner
 replied on 2026-12-09 that Bidoof was nerfed and the early game eased, and

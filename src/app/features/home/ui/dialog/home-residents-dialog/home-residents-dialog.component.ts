@@ -28,7 +28,8 @@ import type {
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { entryFormeSpecies, getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -172,7 +173,7 @@ type ResidentSide = 'here' | 'waiting';
                                     (pointerenter)="hoverCell($event, grid, slot.index)"
                                     (focus)="point(slot.index)"
                                     (click)="openPanel(slot.item, slot.index)">
-                                    @if (portraitUrls().get(face(slot.item)); as url) {
+                                    @if (portraitUrl(slot.item); as url) {
                                     <img class="art" [src]="url" alt="" />
                                     } @else {
                                     <span class="art placeholder" aria-hidden="true">?</span>
@@ -218,7 +219,7 @@ type ResidentSide = 'here' | 'waiting';
                         </button>
                         <div class="panel-head">
                             <span class="portrait large" aria-hidden="true">
-                                @if (portraitUrls().get(face(entry)); as url) {
+                                @if (portraitUrl(entry); as url) {
                                 <img class="art" [src]="url" alt="" />
                                 } @else { ? }
                             </span>
@@ -611,7 +612,6 @@ export class HomeResidentsDialogComponent {
     private readonly service = inject(HomeResidentsService);
     private readonly trans = inject(TranslationService);
     private readonly dialog = inject(DialogService);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -629,8 +629,8 @@ export class HomeResidentsDialogComponent {
     protected readonly capacity = signal(0);
     protected readonly notice = signal('');
 
-    /** species → portrait URL; a missing one degrades to a "?" placeholder. */
-    protected readonly portraitUrls = signal(new Map<string, string>());
+    /** Each entry's portrait by species, coat and arrived form; a miss is the "?". */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     /** The cell whose action menu is open; null while the grid is showing. */
     protected readonly panelEntry = signal<PmdRosterEntry | null>(null);
@@ -783,7 +783,7 @@ export class HomeResidentsDialogComponent {
         return {
             title: pokemonName(entry),
             subtitle: this.summary(entry),
-            iconUrl: this.portraitUrls().get(this.face(entry)),
+            iconUrl: this.portraitUrl(entry),
             actions: [action],
         };
     });
@@ -874,22 +874,27 @@ export class HomeResidentsDialogComponent {
     }
 
     /**
-     * One static portrait per unique species (the register's pattern):
-     * best-effort, cached by the loader, missing art keeps the placeholder.
-     * Both sides at once rather than per page — the roster is already in
-     * hand here, and the loader dedupes by species. Each in the forme it
-     * is kept in (`face`).
+     * Every resident's and candidate's own portrait, both sides at once
+     * rather than per page: the roster is already in hand here, and the
+     * cache asks each subject once. Best-effort; missing art keeps the
+     * placeholder.
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
-        const species = [...new Set(roster.map(m => this.face(m)))].filter(
-            s => !this.portraitUrls().has(s),
-        );
-        await Promise.all(
-            species.map(async name => {
-                const url = await loadSpeciesPortraitUrl(this.portraits, name);
-                if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
-            }),
-        );
+        await this.art.load(roster.map(entry => this.subject(entry)));
+    }
+
+    /** A roster entry's portrait, or undefined while (or when) there is none. */
+    protected portraitUrl(entry: PmdRosterEntry): string | undefined {
+        return this.art.url(this.subject(entry)) ?? undefined;
+    }
+
+    /**
+     * Whose face a resident shows: its coat and arrived form (`portraitOf`),
+     * in the forme it is kept in (`face`): a shiny Meloetta kept in
+     * Pirouette is the shiny Pirouette portrait.
+     */
+    private subject(entry: PmdRosterEntry) {
+        return portraitOf({ ...entry, species: this.face(entry) });
     }
 
     /**

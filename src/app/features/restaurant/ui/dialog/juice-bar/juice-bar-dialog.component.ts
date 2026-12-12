@@ -26,6 +26,7 @@ import {
 } from '../../../../../shared/components/item-icon/item-shelf.component';
 import { PokemonIconComponent, type PokemonIconHeld } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -606,7 +607,7 @@ export class JuiceBarDialogComponent {
     }
 
     protected portrait(entry: PmdRosterEntry): string | undefined {
-        return this.art.url(entry.species, entry.shiny === true, entry.arrivedAs) ?? undefined;
+        return this.art.url(portraitOf(entry)) ?? undefined;
     }
 
     protected heldState(entry: PmdRosterEntry): PokemonIconHeld {
@@ -668,7 +669,7 @@ export class JuiceBarDialogComponent {
         }
         this.itemCursor.update(cursor => Math.min(cursor, Math.max(0, piles.length - 1)));
         // Portraits are best effort: a missing one is the face's "?".
-        void this.art.load(roster);
+        void this.art.load(roster.map(entry => portraitOf(entry)));
     }
 
     /** Step two for this pile, with focus on its first Pokémon. */

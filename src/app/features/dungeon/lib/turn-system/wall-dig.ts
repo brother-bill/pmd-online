@@ -10,10 +10,10 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
  * so a party floor shares every wall they open the way it shares Absolute
  * Mover's, and the buried item in each wall comes out onto the new ground.
  *
- * None costs Belly. Forge a Path's one Belly a wall
- * (`BALANCE.wallBreakBellyCost`) is the price of digging with your own body
- * as you walk; Rock Smash and the explosions are paid for in PP, and the
- * wand is a rare item that is spent on use.
+ * None costs Belly, and since #6317 neither does Absolute Mover's dig
+ * (`BALANCE.wallBreakBellyCost` is 0): Explorers of Sky charges nothing to
+ * break a wall by any means. Rock Smash and the explosions are paid for in
+ * PP, and the wand is a rare item that is spent on use.
  */
 
 /** Longer than any floor is wide (`DungeonConfig`'s 56 columns). */

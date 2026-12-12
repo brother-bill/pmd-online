@@ -57,8 +57,15 @@ export type ItemEffect =
      * grows by this much for the rest of the expedition, never past
      * `BALANCE.maxBellyCeiling` (Explorers of Sky's apples, owner 2026-12-06).
      * Never permanent: the run store starts every run at its base again.
+     * `raisesAlways`: the raise happens however full the belly was, and
+     * before the refill, so the eater ends full at the new max. Explorers
+     * of Sky's `TryIncreaseBelly` raises max belly for a restore of 999
+     * whatever the belly (pret/pmd-sky `asm/overlay_29_0231516C.s` from
+     * L2055; the Huge and Golden Apples are its 999 callers,
+     * `src/overlay_29_0231CBC8.c` L360-L368, L432-L434), #6317,
+     * `docs/audit/belly-costs.md` row 13.
      */
-    | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean; maxBellyRaise?: number }
+    | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean; maxBellyRaise?: number; raisesAlways?: boolean }
     | { kind: 'restore-pp'; amount: number | 'all' }
     | { kind: 'cure-status'; statuses: StatusType[] | 'all' }
     | { kind: 'apply-status'; status: StatusType }
@@ -222,12 +229,12 @@ export interface HeldBonuses {
      */
     thrownPierce?: boolean;
     /**
-     * Stamina Band: the belly drain's scale while the LEADER holds it
-     * (`BALANCE.bellyDrainPerTurnThousandths` times this). Read through
-     * `heldBellyDrainScale()`; the turn engine takes the smallest of it,
-     * Energy Saver's and a hearty café meal's, never their product.
+     * Stamina Band: steps on the belly drain's table while the LEADER holds
+     * it (`BALANCE.bellyDrainStepScales`, negative = slower). Read through
+     * `heldBellyDrainSteps()`; the turn engine sums it with Energy Saver's,
+     * a hearty café meal's and Gluttony's (#6317, Explorers of Sky's index).
      */
-    bellyDrainScale?: number;
+    bellyDrainSteps?: number;
 }
 
 export interface ItemDef {
@@ -902,8 +909,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // weight (1, rarer than any berry); the Golden Apple only comes out
         // of a wall, a rare row of `BURIED_LOOT_TABLE`. Both restore
         // `BALANCE.maxBellyCeiling`, so either fills any belly there is.
-        def({ id: 'huge_apple', name: 'Huge Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 10 }, shopWeight: 0, floorLoot: true, lootWeight: 1, stackable: true }),
-        def({ id: 'golden_apple', name: 'Golden Apple', category: 'food', texture: 'Apple_Gold.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 50 }, shopWeight: 0, stackable: true }),
+        def({ id: 'huge_apple', name: 'Huge Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 10, raisesAlways: true }, shopWeight: 0, floorLoot: true, lootWeight: 1, stackable: true }),
+        def({ id: 'golden_apple', name: 'Golden Apple', category: 'food', texture: 'Apple_Gold.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'heal-belly', amount: BALANCE.maxBellyCeiling, maxBellyRaise: 50, raisesAlways: true }, shopWeight: 0, stackable: true }),
         def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
         def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'iq-gain', allTypes: true, belly: 30 }, shopWeight: 1, stackable: true }),
         // Crafting v2 (doc 53 §15). The order asked for a belly fill AND a
@@ -1138,7 +1145,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // a floor item at the pool's smallest weight (1) and no shop weight.
         // Its icon is the light-blue belt, an existing CDN sprite (no band
         // of that color was free; the Pierce Band wears a belt too).
-        def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainScale: BALANCE.staminaBandBellyDrainScale }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
+        def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainSteps: BALANCE.staminaBandBellyDrainSteps }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
@@ -1392,13 +1399,13 @@ export function canZoomDungeon(heldItemId: string | null | undefined): boolean {
 }
 
 /**
- * The belly drain's scale for a leader holding `heldItemId`: the Stamina
- * Band's `bellyDrainScale`, else 1. Read in the turn engine's belly clock,
- * which takes the smallest of this, Energy Saver's and a hearty meal's.
+ * The belly drain's steps for a leader holding `heldItemId`: the Stamina
+ * Band's `bellyDrainSteps`, else 0. Read in the turn engine's belly clock,
+ * which sums it with Energy Saver's, a hearty meal's and Gluttony's.
  */
-export function heldBellyDrainScale(heldItemId: string | null | undefined): number {
-    if (!heldItemId) return 1;
-    return getItemDef(heldItemId)?.held?.bellyDrainScale ?? 1;
+export function heldBellyDrainSteps(heldItemId: string | null | undefined): number {
+    if (!heldItemId) return 0;
+    return getItemDef(heldItemId)?.held?.bellyDrainSteps ?? 0;
 }
 
 // ─── Info text (docs 06/08: item Info panels) ───
@@ -1499,7 +1506,7 @@ function describeItemEffect(effect: ItemEffect): string {
                     : ''
             }.${
                 effect.maxBellyRaise
-                    ? ` Eaten with a full belly, it raises max belly by ${effect.maxBellyRaise} for the rest of the expedition (up to ${BALANCE.maxBellyCeiling}).`
+                    ? ` ${effect.raisesAlways ? 'It also raises' : 'Eaten with a full belly, it raises'} max belly by ${effect.maxBellyRaise} for the rest of the expedition (up to ${BALANCE.maxBellyCeiling}).`
                     : ''
             }`;
         case 'restore-pp':
@@ -1660,7 +1667,7 @@ export function describeItem(itemId: string): string {
         if (h.thrownPierce) {
             bits.push('every item it throws pierces the whole line');
         }
-        if (h.bellyDrainScale !== undefined && h.bellyDrainScale < 1) {
+        if (h.bellyDrainSteps !== undefined && h.bellyDrainSteps < 0) {
             bits.push('the leader holding it gets hungry more slowly');
         }
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);

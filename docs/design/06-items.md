@@ -351,6 +351,54 @@ Refactor `item-use-handler.ts` from a switch into an executor keyed by the
 function over turn-store state + EventBus emissions → unit-testable per
 effect (doc 11).
 
+## §4.1 Restoring PP
+
+#6373 part 1, approved by the owner on 2026-12-12 (options A and B). The goal is fewer
+presses to get PP back. PP is not cheaper: potency, PP values and drop rates are
+unchanged, and the engine's `useItem { itemKey, targetId?, targetMove? }` is the same
+action it always was.
+
+**The rule: nothing spends an item without a press.** Each path below only lists items
+and places the cursor. An item is used when the player confirms a row (Enter, Space, A
+or a click), and every way back out (Escape, Backspace, B, the backdrop) spends nothing.
+
+There are three paths, and all three end in the same action:
+
+1. **The bag.** Items, then the item, then Use. A party with more than one member is asked
+   "Use the ‹item› on…", and a single-move item (Leppa Berry, Elixir) then asks "Restore
+   which move?". The quick slots open this same list.
+2. **The Moves page.** A dry move (0 PP, neither sealed nor locked by a status) is no
+   longer disabled. Choosing it opens "Restore ‹move›'s PP" on top of the Moves page, and
+   Back returns to it. Its accessible name adds "no PP, choose to restore". A sealed or
+   locked move stays refused, because PP would not make it usable.
+3. **The HUD.** `DungeonGroundMenuComponent.offerMoveRestore(move, { returnFocus })`
+   opens the same page for one of the leader's moves. It has the quick slots' guards
+   (no dialog open, move wheel closed, the player's turn), and Back closes to the floor
+   and hands focus back (WCAG 2.4.3).
+
+**The restore page** (`features/dungeon/lib/pp-restore/`). It has one row per PP item in
+the bag with the clean count: "x3, +10 PP" for a single-move item, "x1, every move" for a
+Max Elixir. Single-move items come first, ordered by ascending `sellPrice` and then by
+registry order, so a Leppa Berry comes before an Elixir. Items that restore every move
+come last. The cursor opens on the first single-move item that can be spent, so Max
+Elixir is the default only when it is the only offer. A stack that is only sticky is
+listed and refused with the bag's own line ("stuck to your bag"), and that costs no turn.
+With no PP item in the bag for the move, no page opens. The player hears "No item in your
+bag restores PP." and the same line goes to the log. A move that is already full gets "PP
+already full" in the same way.
+
+**Cursor defaults (option B).** These change where the cursor starts, never what is
+spent:
+
+- "Restore which move?" opens on the emptiest move: the first slot that is not full, with
+  the lowest currentPp / maxPp. The earliest slot wins a tie.
+- For a PP item, "Use the ‹item› on…" opens on the member whose emptiest move is the
+  emptiest. The leader wins a tie.
+- Every other item keeps the leader on row 0.
+
+The fact column uses ASCII `x` and a comma rather than `×` and `·`. Pokemon-MD has
+neither glyph, and the ground menu's rows have one fixed height (see the menu's styles).
+
 ## §5 Asset audit (prereq)
 
 Item textures load from CDN `item/{texture}.png` but no manifest exists in

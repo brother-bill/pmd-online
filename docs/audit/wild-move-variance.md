@@ -1,5 +1,7 @@
 # Wild move variance audit
 
+<!-- doc-followups-baseline: 3 -->
+
 Phase 1 of the "wild Pokémon movesets" player request: a report only, no
 code change. Players reported on Discord (2026-12-08) that dungeon Pokémon
 all know the same moves. One proposal was 1-2 support moves, 1-2 strong (not

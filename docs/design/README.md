@@ -1,5 +1,7 @@
 # PMD-Online — Game Design & Implementation Plan
 
+<!-- doc-followups-baseline: 4 -->
+
 _Last updated: 2026-11-03 (a story truth pass after the owner answered doc 61: the boss-roster decision, rows 02, 03, 05, 13, 14, 15, 19, 20, 21, 35, 60 and the four doc-61 files, a row for doc 63, which had none, a row for doc 68's four-act spine, rows for docs 70 and 71, the Act 3 and Act 4 playouts, and the M-A to M-D, M-G, M-I and M-J milestone lines); 2026-11-02 (a row for doc 67, the base camp in 3D); 2026-10-16 (rows for docs 61 and 62, and a note on the three docs that share the number 61); 2026-10-13 (a truth pass: row 46 states its status, rows 56 and 59 no longer flag their own bodies — the bodies were fixed — M-E, M-G, M-H and M-J carry checked markers, the struck "current state" block's suite counts are today's, and the playtest round's "pmd-online has no CI" says where its CI actually runs; `records/archive/handoffs/2026-10-12-docs-code-corrections.md` has the evidence); 2026-10-12 (a correction pass against the code and git log: row 18 no longer claims the #243 raid gate ships — it was reverted on 2026-09-22; rows 50–58 say what landed, with PR numbers, instead of PLAN; row 52 records phase A's acceptance; row 30's status count is doc 30's 37; row 59 records what shipped the day it was written); 2026-10-07 (doc 48 retired, doc 45 2D only, a row for doc 58); 2026-10-05 (a row for doc 55, host-authoritative combat); 2026-10-04 (rows for doc 53, crafting, and doc 54, player trade); before that 2026-09-28 (status corrections with evidence for docs 39, 44, 45 and 47, and a row for doc 48; the last full passthrough was 2026-09-21 — `records/audit/2026-09-21-docs-passthrough.md`). This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **Read a document's `_Provenance:_` line before building from it.**
@@ -90,6 +92,40 @@ merges, and add one for each new pilot branch.
 | **Offline** | The game is **fully playable offline, including saving progress**. RxDB is the authority; sync is a backup. No progression gate may depend on a server answer. Same force as the client-authoritative rule — see [doc 21 §6](21-progression-web.md) |
 | **Unlocking** | A **story-gated web**, not a linear chain. `DungeonDef.index` stays as a stable Dex-order ordinal but is no longer the unlock order, the difficulty curve, or the floor curve — see [doc 21](21-progression-web.md) |
 
+## Where a doc keeps the work it leaves undone
+
+A doc under `docs/design/` or `docs/audit/` that leaves work undone says so
+in ONE place, a section headed `## Open items`, and every bullet there names
+the ticket that holds the work (#6319). A sentence in the middle of §4 saying
+the rest is `deferred` or a `follow-up` is how work got lost before: nobody
+reads a closed design doc looking for it.
+
+- Each `## Open items` bullet starts with a ticket id, `#1234` (another
+  repository's is `api-time#620`), or with `none (<reason>)` when the work
+  needs no ticket, the reason saying why.
+- After its id a bullet may say `done`, or `superseded by #5678`:
+  `- #1234 done: the gate reads the ledger.`
+- Anywhere else in the doc, a block (a paragraph, a list item, a table row
+  or a heading) holding one of the marker words `phase 2`, `deferred`,
+  `follow-up`, `TODO`, `not yet checked` or `open question` names its ticket
+  in the same block. Code spans and fences are not read, so a marker word
+  quoted as a name goes in backticks.
+- A word that is a NAME rather than undone work (the move category
+  `mechanic:deferred`) goes in `scripts/doc-followups/allowlist.mjs`, with a
+  reason.
+- A generated audit (one with a `<!-- GENERATED` comment) emits a
+  `## Needs a decision` section, one bullet per candidate with its name
+  first, and a `## Open items` section with a bullet naming every candidate.
+  The generator writes both; the region is never edited by hand.
+
+`pnpm run lint:doc-followups` checks it, inside `pnpm run lint`
+(`scripts/doc-followups/check.mjs`; `readOpenItems(file)` there is the parser
+for anything that reads the bullets). The docs that broke the rule before the
+check carry `<!-- doc-followups-baseline: N -->` under their title: N is how
+many such blocks they still have, the check fails above it, and below it asks
+for the lower number. The counts only shrink; the backfill tickets of #6319
+take them to zero.
+
 ## Document index
 
 | Doc | Covers |
@@ -176,6 +212,8 @@ merges, and add one for each new pilot branch.
 | [84-chat-channels.md](84-chat-channels.md) | **Plan, with step 1 built; merge held for the owner** (automated job 7985, 2026-12-04, from player feedback and the owner's direction: a chat channel toggle, "be careful (moderation, abuse, scope)"). Maps where each chat line travels today (party room, Zosma world room, local) and the gap players hit: in Zosma with a party every line reaches strangers too. **Step 1, built:** a Team / Town toggle in the chat log's head while a party and a world are both held; Team marks a line `c: 'p'` and the session keeps it off the world room (no relay or contract change); Town is today's behavior and the default; every line carries its channel as a word, on screen and in its spoken name. **Step 2, planned:** direct messages to mutual friends over the pmd-world relay (the one live server), which needs an api-time block relation, a per-account setting, a relay friend check, a `dm` rate limit and Report. A lobby wider than the room is not planned. Five owner questions in §8 |
 | [85-bag-and-move-lists.md](85-bag-and-move-lists.md) | **Design with mockups, docs only** (automated job 8035, 2026-12-04, from Discord feedback and the owner's decision the same day: "a design ticket with mockups first", PixelLab for art). The bag and move lists outside battle (hub Tab menu, dungeon ground menu, Team box Info panel, Move Relearner) become two shared display rows drawn inside today's row buttons: `app-move-row` (type accent, type badge, name, category glyph, power, PP) and `app-bag-row` (the item's sprite, name, Sticky / Use-in-town / TM-type markers in glyph and word, count), plus a detail box that replaces the English info line and retires its raw `front-1` range. No new list model or primitive. Seven SVG mockups in `85-bag-and-move-lists/`; a five-icon PixelLab order (`docs/art/orders/2026-12-04-bag-and-move-icons.md`) with vector fallbacks so no child waits on art. Five owner questions in §9 (rec.: an EoS Sort command; 24px art in 36px rows; the compact move box; no whole-row tint; order the art) and children BM-1 to BM-8 in §10 |
 | [86-input-focus-standards.md](86-input-focus-standards.md) | **Standard, agreed by the owner and the operator 2026-12-04; first surface built** (fleet job 8048). The game's input and focus rules for every list and HUD group on keyboard, pad, mouse and touch: one Tab stop per composite widget (roving tabindex, F6 / R3 between HUD groups), arrows / Home / End / Enter-Space-A / Escape-B inside a group, an Enter / A opt-in for a group whose arrows would also walk, Q/E and LB/RB for tabs and PageUp/PageDown and LT/RT for pages (the existing `DIALOG_TAB_*` / `DIALOG_PAGE_*` bindings, through `PageOwnerService`), visible arrows or counts for more, a pointer path and a key path for every action, focus visible and restored, every binding in `input-bindings.config.ts`. §4: the dungeon HUD's quick item strip, built to it (every usable stack in pages of eight, ‹ › and a page count, the wheel and a swipe). §6 lists seven surfaces that do not conform yet |
+| [87-seeded-runs.md](87-seeded-runs.md) | **Plan; phases 1 to 3 approved by the owner 2026-12-12, tickets SR-1 to SR-8 filed** (fleet job 9103, 2026-12-10, epic #84; phase 1 now, phases 2 and 3 after #5940; from a Discord request: a same-seed daily 99-floor run and a weekly preset-team run with depth and speed boards, frozen by the owner on 2026-12-09 over cheating and unfrozen on 2026-12-10 as "plan first"). The seed half exists: a run's seed fixes its layout and Pokémon, and the contents salt rerolls items and shinies (the owner's rule). The ranking half does not: api-time can vouch for who played, when each report arrived and how often, but not for depth, team or bag, and save verification (#5940) does not close that for a run that never touches the save. Phases in order of what can be trusted: **1** a Seed of the Day with no ranking and no rewards (Pit-shaped 99-floor Daily Descent, a Weekly Trial with a preset team, both solo, nothing persists, a generator-version pin, a Copy result line), with no server change; **2** server-issued attempts with checkpoints on the acquisition run's pace rule, a server-held seed and a friends-only board; **3** a public board, the weekly first (its team comes from the server), with an input log and a review hold, gated on #5940; **4** replay verification, not planned. §7's recommended picks accepted by the owner 2026-12-12 (Q1 to Q7 all answered), tickets SR-1 to SR-8 in §8 |
+| [87-move-ranks.md](87-move-ranks.md) | **Design, approved by the owner 2026-12-12** (fleet jobs 9100 and 9121, epic #84, from phearow's Discord request and the owner's "subtle buffs" reply). Rescue Team DX's Move Growth researched (grow by use, shared per move across the team, status moves excluded, accuracy almost to the top of the bar), then a much smaller version: ranks 1 to 5 from rank points (1 per damaging use, 10 a move per floor, thresholds 15/50/120/250), power +2.5% a rank (+10% at rank 5), accuracy +1 a rank only for moves at 70 to 95 and never above 95, max PP +1 at rank 3 and +2 at rank 5. Status, fixed-damage, one-hit-KO and counter moves never rank. One optional `moveRanks` points record on the profile (~1 KB typical, ~9 KB worst), contracts first; each co-op player's ranks ride the `CombatSheet` to the host; no new RNG draw; PvP and called moves at rank 1. The owner added an exp bar for rank progress on every move list (§7). Alternatives in §9; children MR-1 to MR-6 in §8, filed |
 | [music-catalog.md](music-catalog.md) | **Built** (automated job 7361, 2026-11-28, from the owner's listening pass of the whole soundtrack library). Sixteen scene uses over 298 tracks, `pickTrack` (favorites weighted 3x, never the track that just played, deterministic for a seed), the variety rules a spec enforces (every use three tracks or more, no track the fixed choice of more than three scenes but a shrink-only allowlist), the 18 retired tracks, and every favorite in the café's jukebox. |
 
 ### Archived design documents

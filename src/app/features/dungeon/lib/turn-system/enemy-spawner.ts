@@ -19,7 +19,7 @@ import { clampSpawnLevel } from '../../../../shared/config/dungeon-registry';
 import { canSpawnOnSecondary } from '../../config/secondary-terrain.config';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import { traversalFor } from './terrain-traversal';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpecies, isLegendarySpecies } from '../../../../shared/lib/pokemon-data';
 
 
 export interface SpawnOptions {
@@ -55,9 +55,9 @@ export interface SpawnOptions {
      * coat comes from it, while
      * the gameplay stream's shiny draw is still taken, so the species and
      * levels after it are the seed's. Absent → the gameplay draw decides,
-     * exactly as before.
+     * exactly as before. `legendary` asks for a legendary's odds.
      */
-    shinyRoll?: () => boolean;
+    shinyRoll?: (legendary: boolean) => boolean;
     /**
      * The floor's layout seed (`DungeonRunService.floorSeed`), on a run's
      * floor. Present → each wild Pokémon rolls Explorers of Sky's random
@@ -91,10 +91,17 @@ export function spawnMovesetFor(
  * part of the stream every later species and level is rolled on, so a
  * floor whose coats reroll (`SpawnOptions.shinyRoll`) still deals the
  * seed's roster.
+ *
+ * A legendary or mythical rolls `BALANCE.legendaryShinyChance` (1 in 512)
+ * instead of the wild 1 in 256 (owner, 2026-12-12): a shiny legendary is
+ * the sure prize of a Pit trial and the weekly raid, and a rare find
+ * anywhere else. It is still ONE draw either way, so the stream after it,
+ * and every other spawn's coat, species and level, stays the seed's.
  */
-function rollShiny(options?: SpawnOptions): boolean {
-    const seeded = chance(BALANCE.shinySpawnChance);
-    return options?.shinyRoll ? options.shinyRoll() : seeded;
+function rollShiny(species: string, options?: SpawnOptions): boolean {
+    const legendary = isLegendarySpecies(species);
+    const seeded = chance(legendary ? BALANCE.legendaryShinyChance : BALANCE.shinySpawnChance);
+    return options?.shinyRoll ? options.shinyRoll(legendary) : seeded;
 }
 
 /** A candidate spawn tile and whether it is secondary terrain. */
@@ -365,7 +372,7 @@ export class EnemySpawner {
                 // level, fitted to this dungeon's curve;
                 // otherwise roll the per-floor formula range.
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(options);
+                const shiny = rollShiny(species.name, options);
                 return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -530,7 +537,7 @@ export class EnemySpawner {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(options);
+                const shiny = rollShiny(species.name, options);
                 return { pos, species, level, shiny, id: `enemy-mh${i}-${waveStamp}` };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -698,7 +705,7 @@ export class EnemySpawner {
         try {
             // Host-only path in MP (spawns are announced) — the shiny flag
             // rides the enemyReinforced event to the party
-            const shiny = rollShiny(options);
+            const shiny = rollShiny(species.name, options);
             // Both seeded draws (shiny, then level) are taken here, BEFORE
             // the sprite load, so the stream advances by the same amount
             // whether or not the CDN hands back a manager — the level is

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { floorContentsSeed, freshContentsSalt } from '../floor-contents';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
-import { bossAlwaysShiny, bossForme, storyBossShiny } from './boss-variant';
+import { bossAlwaysShiny, bossForme, storyBossShiny, storyBossShinyChance } from './boss-variant';
 
 /**
  * What a boss spawns as, stated once for the boss floor and the Set Out gate
@@ -44,6 +45,22 @@ describe('bossAlwaysShiny', () => {
         expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
         expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
         expect(bossAlwaysShiny({ isPit: false, isRaid: false })).toBe(false);
+    });
+});
+
+describe('storyBossShinyChance (owner 2026-12-12)', () => {
+    it('a legendary or mythical story boss rolls the legendary odds; anyone else the boss odds', () => {
+        for (const species of ['Groudon', 'Articuno', 'Darkrai', 'Giratina-Origin']) {
+            expect(storyBossShinyChance(species), species).toBe(BALANCE.legendaryShinyChance);
+        }
+        expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
+        expect(storyBossShinyChance('Gengar')).toBe(BALANCE.shinyBossChance);
+        expect(BALANCE.legendaryShinyChance).toBe(1 / 512);
+    });
+
+    it('every raid boss is a legendary, and the raid still never rolls: it is always shiny', () => {
+        for (const week of RAID_SCHEDULE) expect(storyBossShinyChance(week.boss), week.boss).toBe(BALANCE.legendaryShinyChance);
+        expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
     });
 });
 

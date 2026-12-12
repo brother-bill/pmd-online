@@ -279,8 +279,11 @@ export type PMDAbilityMechanic =
      * the seeded stream does not move.
      */
     | { kind: 'noSecondaries' }
-    /** Gluttony: while the LEADER holds it, the team's belly drains `scalar`× as fast. */
-    | { kind: 'bellyDrainScalar'; scalar: number };
+    /**
+     * Gluttony: while the LEADER holds it, the team's belly drain moves
+     * `steps` up its table (`BALANCE.bellyDrainStepScales`): x2 alone.
+     */
+    | { kind: 'bellyDrainSteps'; steps: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1153,10 +1156,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Gluttony: {
         name: 'Gluttony',
-        description: "While it leads the team, the team's Belly empties twice as fast.",
-        // Explorers of Sky's rule, a cost and not a gift (header). The belly
-        // is the team's and its clock is the leader's, as Energy Saver's is.
-        mechanic: { kind: 'bellyDrainScalar', scalar: ABILITY_TUNING.gluttonyBellyDrainScalar },
+        description:
+            "While it leads the team, the team's Belly empties twice as fast. Beside a slow-down such as Energy Saver, the two cancel out.",
+        // Explorers of Sky's rule, a cost and not a gift (header): one step
+        // up the drain's table, so a slow-down one step down cancels it.
+        // The belly is the team's and its clock is the leader's.
+        mechanic: { kind: 'bellyDrainSteps', steps: ABILITY_TUNING.gluttonyBellyDrainSteps },
     },
 };
 

@@ -1,5 +1,7 @@
 # 45 — The Restaurant: a multiplayer cooking game
 
+<!-- doc-followups-baseline: 5 -->
+
 _Provenance: **written by an automated job as a proposal**, not by the owner — automated
 job #1158, 2026-09-23, from the owner's brief the same day ("an in-depth,
 detailed cooking game inside pmd-online … a restaurant building in the hub

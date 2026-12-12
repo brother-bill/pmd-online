@@ -5,6 +5,7 @@
  */
 import type { TypeName } from '@pkmn/data';
 import type { SpawnEntry } from '../../../shared/config/dungeon-registry';
+import type { RegionalFormOf } from '../../../shared/lib/pokemon-data';
 import type { FishPoolEntry, FishTier } from '../../../shared/config/fishing/fishing.config';
 import type { WildTier } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import type { EvolutionLine } from './evolution-line';
@@ -64,19 +65,20 @@ export type OtherSource =
     | { readonly kind: 'pit'; readonly floor: number }
     | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
     | { readonly kind: 'partner' }
-    /** A regional form: it comes from another game, keeping its form (`catalogueToCobblemon` is exact). */
-    | { readonly kind: 'travel' }
+    /**
+     * A regional form: it comes from another game, keeping its form
+     * (`catalogueToCobblemon` is exact). `only` when the form has no other
+     * way in, no dungeon and no other source, so the words say "only".
+     */
+    | { readonly kind: 'travel'; readonly only: boolean }
     /** A regional form: evolved into from `from` at the Luminous Spring in `regionId` (`regional-springs.ts`). */
     | { readonly kind: 'spring'; readonly from: string; readonly regionId: string };
 
-/** The four regions with forms of their own, as the dex spells the forme. */
-export type FormRegion = 'Alola' | 'Galar' | 'Hisui' | 'Paldea';
+/** The four regions with forms of their own, as the dex spells the forme (`regional-form.ts`). */
+export type { FormRegion } from '../../../shared/lib/pokemon-data';
 
-/** A regional form (`Linoone-Galar`): the region, its base species and its names in words. */
-export interface RegionalForm {
-    readonly region: FormRegion;
-    /** The base species, `Linoone`. */
-    readonly base: string;
+/** A regional form (`Linoone-Galar`): the region, its base species (`regionalFormOf`) and its names in words. */
+export interface RegionalForm extends RegionalFormOf {
     /** As players say it: `Galarian Linoone`, `Paldean Tauros (Combat Breed)`. */
     readonly label: string;
 }

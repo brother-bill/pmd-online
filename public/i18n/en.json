@@ -1792,6 +1792,11 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "line": {
+            "main": {
+                "name": "Main Story"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Learned: {{name}}"
@@ -8412,6 +8417,15 @@
             },
             "kangaskhan": {
                 "title": "Kangaskhan Storage"
+            },
+            "search": {
+                "label": "Search",
+                "placeholder": "Item name",
+                "clear": "Clear search",
+                "empty": "Nothing here matches “{{query}}”.",
+                "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
+                "count": "Matches: {{count}}",
+                "done": "Done"
             }
         },
         "bag": {
@@ -8444,6 +8458,16 @@
             },
             "restore": {
                 "title": "Restore which move?"
+            },
+            "restore-pp": {
+                "title": "Restore {{move}}’s PP",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, every move",
+                "stuck": "x{{count}}, stuck",
+                "one_aria": "{{count}} in the bag, restores {{amount}} PP",
+                "all_aria": "{{count}} in the bag, restores the PP of every move",
+                "stuck_aria": "{{count}} in the bag, stuck to the bag",
+                "none": "No item in your bag restores PP."
             },
             "sort": {
                 "label": "Sort",
@@ -18549,7 +18573,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "The rescue could not be confirmed. Try again.",
+                "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
@@ -18647,7 +18671,8 @@
                 "sealed": "(sealed)",
                 "hits_allies": "Hits allies",
                 "pp_aria": "{{current}} of {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "no PP, choose to restore"
             },
             "menu": {
                 "actions": "Actions",
