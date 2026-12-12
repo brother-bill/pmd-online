@@ -1,7 +1,8 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SpawnIndex } from '../lib/spawn-index';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
-import { DEX_GENERATIONS } from '../lib/spawn-words';
+import { TRAVEL_ONLY_SHORT } from '../lib/spawn-index';
+import { DEX_GENERATIONS, evolutionShort } from '../lib/spawn-words';
 import { STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
 import { liveSpawnIndex } from './spawn-finder-data';
 import { FINDER_RESULT_LIMIT, WikiSpawnFinderComponent } from './spawn-finder.component';
@@ -55,7 +56,9 @@ describe('WikiSpawnFinderComponent', () => {
         expect(text(card.querySelector('.card-title'))).toContain('Linoone-Galar');
         expect(text(card.querySelector('.card-title'))).toContain('Galarian Linoone');
         expect(text(card)).toContain('Not found in dungeons.');
-        expect(text(card)).toContain('One caught in this form on the Minecraft server keeps it');
+        // The Spring brings one too, so Minecraft is not the only way in.
+        expect(text(card)).toContain('Also travels here from the Minecraft server');
+        expect(text(card)).not.toContain('only from the Minecraft server');
         expect(text(card)).toContain('Evolves from Zigzagoon-Galar at the Luminous Spring at Harrowfield, in The Hollow Crown.');
         expect(text(card)).toContain('Linoone-Galar → Obstagoon at level 35');
 
@@ -209,10 +212,14 @@ describe('WikiSpawnFinderComponent', () => {
         const haunterRow = rows().find(row => text(row.querySelector('th button')) === 'Haunter')!;
         expect([...haunterRow.children[4].querySelectorAll('li')].map(text)).toEqual(['From Gastly at level 25', 'Into Gengar with a Link Cable']);
         expect(text(mewtwoRow.children[4])).toBe('Does not evolve');
-        // A regional form has its own row, next to the usual one.
-        const vulpixRow = rows().find(row => text(row.querySelector('th button')) === 'Vulpix-Alola')!;
-        expect(text(vulpixRow.children[2])).toBe('Travels here from Minecraft');
-        expect(text(vulpixRow.children[4])).toBe('Into Ninetales-Alola with a Luminous Ribbon at the Luminous Spring in The Sealed Coast');
+        // A regional form has its own row, next to the usual one. The example
+        // is read off the index (one that only travels here), not named: a
+        // form that gains a dungeon says so on its row instead.
+        const traveler = kanto.find(s => s.regional && s.foundIn.length === 0 && s.other.every(o => o.kind === 'travel'))!;
+        expect(traveler, 'a Kanto regional form with no way in but Minecraft').toBeDefined();
+        const travelerRow = rows().find(row => text(row.querySelector('th button')) === traveler.name)!;
+        expect(text(travelerRow.children[2])).toBe(TRAVEL_ONLY_SHORT);
+        expect(text(travelerRow.children[4])).toBe(evolutionShort(traveler).join(' ') || 'Does not evolve');
 
         // Another generation, then a type filter on it.
         const select = root.querySelector<HTMLSelectElement>('.filters select')!;

@@ -20,9 +20,11 @@
  *  - evolution from `evolutionLine` (the Luminous Spring's edges);
  *  - the other ways in from the boss rows, the weekly raid schedule, the Pit's
  *    trial floors, the fishing pools and the partner list;
- *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: no table
- *    spawns one, so the ways in are another game and the regional Springs
- *    (`regional-springs.ts`);
+ *  - the regional forms (Linoone-Galar) from `regional-forms.ts`: each
+ *    travels here from the Minecraft server, and may also spawn in a
+ *    dungeon or be evolved into at its region's Spring
+ *    (`regional-springs.ts`); the travel line says "only" when nothing
+ *    else brings one;
  *  - the Friend Area it lives in, its name and its price from
  *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
  */
@@ -231,9 +233,19 @@ function otherSources(sources: SpawnIndexSources): Map<string, OtherSource[]> {
         }
     }
     for (const species of PARTNER_CANDIDATES) add(species, { kind: 'partner' });
-    for (const species of regionalFormNames()) add(species, { kind: 'travel' });
+    for (const species of regionalFormNames()) add(species, { kind: 'travel', only: true });
     for (const evo of regionalEvolutions()) add(evo.to, { kind: 'spring', from: evo.from, regionId: evo.regionId });
     return out;
+}
+
+/**
+ * `sources` with a regional form's travel source told whether it is the only
+ * way in: true only when the form spawns nowhere (`spawns`) and nothing
+ * else names it.
+ */
+function withTravelOnly(sources: readonly OtherSource[], spawns: boolean): OtherSource[] {
+    const only = !spawns && sources.every(source => source.kind === 'travel');
+    return sources.map(source => (source.kind === 'travel' ? { kind: 'travel', only } : source));
 }
 
 /** Every species worth a row: the dex's base formes, the regional forms, and any forme a source names. */
@@ -259,6 +271,7 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
     }
     const other = otherSources(sources);
     const species: SpeciesSpawns[] = speciesNames([...foundIn.keys(), ...other.keys()]).map(name => {
+        const ways = withTravelOnly(other.get(name) ?? [], foundIn.has(name));
         const info = getPMDSpecies(name);
         const dexNo = info?.num ?? 0;
         const recruit = recruitInfo(name);
@@ -278,12 +291,12 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             family,
             regional,
             evolvesElsewhere: evolvesElsewhere(name, family),
-            other: other.get(name) ?? [],
+            other: ways,
             recruitLine: recruitText(recruit),
-            otherLines: (other.get(name) ?? []).map(otherSourceText),
-            otherShort: (other.get(name) ?? []).map(otherSourceShort),
+            otherLines: ways.map(otherSourceText),
+            otherShort: ways.map(otherSourceShort),
             friendArea: friendAreaHome(name),
-            starter: (other.get(name) ?? []).some(source => source.kind === 'partner'),
+            starter: ways.some(source => source.kind === 'partner'),
         };
     });
     species.sort((a, b) => a.dexNo - b.dexNo || a.name.localeCompare(b.name));
@@ -306,6 +319,11 @@ export function recruitText(recruit: RecruitInfo): string {
     return `${percentText(recruit.baseRate)} base rate (up to ${percentText(recruit.best)})`;
 }
 
+/** A regional form nothing else brings: the long words start with these. */
+export const TRAVEL_ONLY_TEXT = 'Comes only from the Minecraft server.';
+/** A regional form nothing else brings, in a Pokédex row's few words. */
+export const TRAVEL_ONLY_SHORT = 'Travels here from Minecraft';
+
 export function otherSourceText(source: OtherSource): string {
     switch (source.kind) {
         case 'boss': return source.group
@@ -317,7 +335,9 @@ export function otherSourceText(source: OtherSource): string {
             ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
         case 'partner': return 'Offered as a partner after the personality quiz.';
-        case 'travel': return 'No dungeon has one. One caught in this form on the Minecraft server keeps it when it travels here.';
+        case 'travel': return source.only
+            ? `${TRAVEL_ONLY_TEXT} One caught in this form there keeps it when it travels here.`
+            : 'Also travels here from the Minecraft server: one caught in this form there keeps it.';
         case 'spring': return `Evolves from ${source.from} at the Luminous Spring at ${springPlaceOf(source.regionId)}, in ${regionNameOf(source.regionId)}.`;
     }
 }
@@ -332,7 +352,7 @@ export function otherSourceShort(source: OtherSource): string {
         case 'pit': return `${PIT_NAME}, floor ${source.floor}`;
         case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
         case 'partner': return 'Partner choice';
-        case 'travel': return 'Travels here from Minecraft';
+        case 'travel': return source.only ? TRAVEL_ONLY_SHORT : 'Also travels here from Minecraft';
         case 'spring': return `Evolves at the ${springPlaceOf(source.regionId)} Spring`;
     }
 }

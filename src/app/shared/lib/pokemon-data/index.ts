@@ -202,3 +202,7 @@ export {
     weatherSkipsCharge,
     type HiddenPlace,
 } from './move-rules/deferred';
+
+// Regional forms (Alolan Raichu): which region a forme is named for, or null
+export type { FormRegion, RegionalFormFields, RegionalFormOf } from './regional-form';
+export { FORM_REGIONS, regionalFormOf, regionalFormOfSpecies } from './regional-form';

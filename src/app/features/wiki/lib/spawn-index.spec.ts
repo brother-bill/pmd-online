@@ -10,13 +10,14 @@ import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared
 import { enText } from '../../../../testing/en-pack';
 import { liveSpawnIndex } from '../spawn-finder/spawn-finder-data';
 import { SPECIES_NAMES_ES, SPECIES_NAMES_JA } from './species-names.generated';
-import { REGION_NAMES, gateClause, otherSourceShort, reachText, recruitText } from './spawn-index';
+import {
+    REGION_NAMES, TRAVEL_ONLY_SHORT, buildSpawnIndex, gateClause, otherSourceShort, reachText, recruitText, type SpeciesSpawns,
+} from './spawn-index';
 import {
     DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchKey, searchSpecies,
     speciesOfGeneration,
 } from './spawn-words';
 import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
-import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { regionalForm, regionalFormNames } from './regional-forms';
 import { friendAreaFor } from '../../../shared/config/zones/friend-area';
 import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry.generated';
@@ -245,6 +246,9 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
         expect(names).toContain('Tauros-Paldea-Combat');
         expect(names).not.toContain('Raticate-Alola-Totem');
         expect(names).not.toContain('Darmanitan-Galar-Zen');
+        // The Alola cap Pikachu is a costume, not an Alolan Pikachu.
+        expect(names).not.toContain('Pikachu-Alola');
+        expect(regionalForm('Pikachu-Alola')).toBeNull();
         expect(regionalForm('Tauros-Paldea-Combat')?.label).toBe('Paldean Tauros (Combat Breed)');
         expect(regionalForm('Linoone')).toBeNull();
     });
@@ -256,34 +260,71 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
         }
     });
 
-    it('has no other way in: no spawn table, boss, raid, Pit, fishing pool or partner list names one', () => {
-        const named = new Set([
-            ...Object.values(DUNGEON_SPAWN_TABLES).flatMap(table => table.map(entry => entry.species)),
-            ...DUNGEON_REGISTRY.map(def => def.boss.species),
-            ...RAID_SCHEDULE.map(week => week.boss),
-            ...Object.values(FISHING_POOLS).flatMap(pool => pool.map(entry => entry.species)),
-            ...PARTNER_CANDIDATES,
-        ]);
+    it('keeps a way in from Minecraft, every one of them', () => {
         for (const name of names) {
-            expect(named.has(name), name).toBe(false);
             const row = index.speciesByName.get(name)!;
             expect(row.regional?.label, name).toBe(regionalForm(name)!.label);
-            // Travel first; anything after it is a regional Spring (Discord 2026-12-10, epic #84).
-            expect(row.other[0], name).toEqual({ kind: 'travel' });
-            expect(row.otherShort[0]).toBe('Travels here from Minecraft');
-            for (const source of row.other.slice(1)) expect(source.kind, name).toBe('spring');
+            expect(row.other.filter(source => source.kind === 'travel'), name).toHaveLength(1);
+        }
+        // No other Pokémon travels as a form of its own.
+        for (const row of index.species) {
+            if (!row.regional) expect(row.other.some(source => source.kind === 'travel'), row.name).toBe(false);
         }
     });
 
-    it('is evolved into only at its own region’s Spring, never the town’s, and says so on the row', () => {
+    it('says "only from the Minecraft server" exactly when nothing else brings one', () => {
+        const onlyText = (row: SpeciesSpawns) => row.otherLines.some(line => line.includes('only from the Minecraft server'));
+        const onlyShort = (row: SpeciesSpawns) => row.otherShort.includes(TRAVEL_ONLY_SHORT);
+        let only = 0;
+        let also = 0;
+        for (const row of index.species) {
+            const alone = row.regional !== null && row.foundIn.length === 0 && row.other.every(source => source.kind === 'travel');
+            expect(onlyText(row), row.name).toBe(alone);
+            expect(onlyShort(row), row.name).toBe(alone);
+            if (row.regional && !alone) {
+                expect(row.otherShort, row.name).toContain('Also travels here from Minecraft');
+                expect(row.otherLines.some(line => line.startsWith('Also travels here from the Minecraft server')), row.name).toBe(true);
+                also++;
+            }
+            if (alone) only++;
+        }
+        // Today both kinds exist: forms evolved into at a regional Spring, and forms only Minecraft brings.
+        expect(only).toBeGreaterThan(0);
+        expect(also).toBeGreaterThan(0);
+    });
+
+    it('lists the dungeon of a form that spawns in foundIn, and then Minecraft is no longer the only way in', () => {
+        // The live tables: every form a table spawns is found there.
+        for (const [dungeonId, table] of Object.entries(DUNGEON_SPAWN_TABLES)) {
+            for (const entry of table) {
+                if (!regionalForm(entry.species) || entry.weight <= 0 || !getPMDSpriteInfo(entry.species).hasSprite) continue;
+                const row = index.speciesByName.get(entry.species)!;
+                expect(row.foundIn.map(place => place.dungeonId), `${dungeonId}: ${entry.species}`).toContain(dungeonId);
+            }
+        }
+        // A table naming one, built here, so the rule is exercised before any real row does.
+        const form = names.find(name => getPMDSpriteInfo(name).hasSprite && index.speciesByName.get(name)!.other.length === 1)!;
+        const tables = { ...DUNGEON_SPAWN_TABLES, 'tiny-woods': [...DUNGEON_SPAWN_TABLES['tiny-woods'], { species: form, weight: 10 }] };
+        const built = buildSpawnIndex({ tables, names: { es: SPECIES_NAMES_ES, ja: SPECIES_NAMES_JA }, fishing: FISHING_POOLS });
+        const row = built.speciesByName.get(form)!;
+        expect(row.foundIn.map(place => place.dungeonId), form).toEqual(['tiny-woods']);
+        expect(row.other, form).toEqual([{ kind: 'travel', only: false }]);
+        expect(row.otherShort, form).toEqual(['Also travels here from Minecraft']);
+        expect(index.speciesByName.get(form)!.otherShort, form).toEqual([TRAVEL_ONLY_SHORT]);
+    });
+
+    it('is evolved into at the town’s Spring only from a regional form of the same region, and at its own region’s Spring', () => {
         for (const species of pmdGenerations.get(9).species) {
-            for (const target of evolutionTargets(species.name)) expect(regionalForm(target.toSpecies), target.toSpecies).toBeNull();
+            for (const target of evolutionTargets(species.name)) {
+                const into = regionalForm(target.toSpecies);
+                if (into) expect(regionalForm(species.name)?.region, `${species.name} → ${target.toSpecies}`).toBe(into.region);
+            }
         }
         // Every regional evolution has a Spring now, so none is missing from a row.
         for (const row of index.species) expect(row.evolvesElsewhere, row.name).toEqual([]);
         const raichu = index.speciesByName.get('Raichu-Alola')!;
-        expect(raichu.other).toEqual([{ kind: 'travel' }, { kind: 'spring', from: 'Pikachu', regionId: 'the-sealed-coast' }]);
-        expect(raichu.otherShort).toEqual(['Travels here from Minecraft', 'Evolves at the Saltlight Spring']);
+        expect(raichu.other).toEqual([{ kind: 'travel', only: false }, { kind: 'spring', from: 'Pikachu', regionId: 'the-sealed-coast' }]);
+        expect(raichu.otherShort).toEqual(['Also travels here from Minecraft', 'Evolves at the Saltlight Spring']);
         expect(raichu.otherLines[1]).toBe('Evolves from Pikachu at the Luminous Spring at Saltlight, in The Sealed Coast.');
         expect(evolutionShort(index.speciesByName.get('Cubone')!)).toEqual([
             'Into Marowak at level 28',
